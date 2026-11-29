@@ -31,4 +31,9 @@ RAWK="$HERE/raw/jb7k6295r7-bot_tw-stock-data"
 [ -d "$RAWK/.git" ] || git clone -q --filter=blob:none --no-checkout --depth=1 https://github.com/jb7k6295r7-bot/tw-stock-data "$RAWK" || echo "clone 失敗 raw"
 # 正式引擎（cslib）用 GIT_NO_LAZY_FETCH 讀日 K，所以要先把 data/universe/daily 的內容一次取回本機
 git -C "$RAWK" ls-tree HEAD data/universe/daily/ | awk '{print $3}' | git -C "$RAWK" -c fetch.negotiationAlgorithm=noop fetch origin --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin >/dev/null 2>&1 || echo "注意：日 K 內容取回失敗"
+# 4.（2026-11-30 加，ENG-DRY12 問題 1）tsd 只有部分內容時，build_raw_archives.py 會把減資／0050 分割封存寫壞且不報錯；
+#    先把事件檔內容全部取回本機（exright、reduce、etfsplit、parvalue 與上櫃對應目錄）。
+for sub in exright reduce etfsplit parvalue otcexright otcreduce otcparvalue; do
+  git -C "$TSD" ls-tree HEAD "data/universe/$sub/" 2>/dev/null | awk '{print $3}'
+done | git -C "$TSD" -c fetch.negotiationAlgorithm=noop fetch origin --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin >/dev/null 2>&1 || echo "注意：事件檔內容取回失敗"
 echo "還原完成；接著照 xq_scripts/site/state/README.md 跑每日例行"

@@ -1,0 +1,103 @@
+12/11～12/14 執行清單（ENG-DRY12 演練後整理；時間＝台北）
+================================================================================
+代號：<tsd>＝/tmp/claude-0/-home-user--/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/tsd
+      <L>＝research/tw_stock_selection/agents/s18_live_list/lists
+      <A>＝research/tw_stock_selection/agents
+全部在 /home/user/- 下執行，python3 -I -B。日期：訊號日 12/11（五）、執行日 12/14（一）；下次 2027-01-12／01-13。
+
+======== 事前（12/10 以前必須處理，否則 12/11 當晚會卡住）========
+P1. 每日回測檢查要回到 PASS：audit_daily/log.csv 11/28 起連續 FAIL（只有 N 不同）。rebalance_readiness.py 的 (e) 要求「今天 PASS」，
+    不處理的話總檢查一定印【還不能出名單】。→ 總監決定：重存 res_official.json 基準，或讓總檢查接受「四項數字相符、只有 N 不同」。（issues I03）
+P2. build_raw_archives.py 不能照現狀直接跑：tsd 本機缺 219 個減資事件檔與全部 ETF 分割檔，它會把正式減資封存寫成 2 列、0050 含息基準寫壞。
+    → 先抓齊 blob（下面 S3 的指令），並改成「先寫到暫存、比對後才複製」。（issues I01）
+P3. 跟產品擁有者確認：零股怎麼掛價、要留多少現金緩衝、1 月起用自己的實際持股出名單（issues I06、I07、I08）。
+
+======== 12/10（四）營收法定期限 ========
+- 照每日例行。晚上可先看進度（只讀）：
+  python3 -I -B <A>/eng_audit_fixes_2026-11/check_revenue_ready.py --month 2026-11 --tsd <tsd>
+  預期：結束碼 2（檔案還沒有）或 1（涵蓋率不夠）。這天出現【還不能】是正常的。
+
+======== 12/11（五）訊號日 ========
+S0. 早上每日例行照常（tsd 更新 → update_daily.py → daily_source_check.py → make_thermo → daily_check.py）。
+    檢查點：daily_check 當天 PASS（見 P1）。daily_source_check 會向證交所主站要 1 次 TWT49U，當天主站額度已用 1／4。
+
+S1. 18:30 第一次檢查
+  1) 更新 tsd 到最新（每日排程同一個做法）。
+  2) python3 -I -B research/tw_stock_selection/raw/tsd_extra/update_daily.py <tsd>
+     （它會把新的月營收彙總表、首見紀錄、事件檔的 blob 抓進 tsd；後面的檢查都設 GIT_NO_LAZY_FETCH，沒抓到會誤判「還不能」）
+  3) python3 -I -B <A>/eng_audit_fixes_2026-11/check_revenue_ready.py --month 2026-11 --tsd <tsd> --cutoff 2026-12-11T14:00:00Z --holdings xq_scripts/site/state/holdings_after_2026-11.csv --json /tmp/…/rev_ready_1830.json
+     預期：上市涵蓋率 A ≥ 95%、持股（3311 已賣後仍以持股檔為準）都有營收 →【可以出名單】。金融保險股 15 家出現在「截止後」或「沒有」屬正常。
+     若印「本機讀不到內容（部分複製）」：跑 S3 的 blob 預抓，再跑一次。
+  4) 總檢查（會向官方各請求 1 次，不要重複跑）：
+     python3 -I -B <A>/eng_official_second_source/rebalance_readiness.py --signal-date 2026-12-11 --tsd <tsd> --holdings xq_scripts/site/state/holdings_after_2026-11.csv --rev-cutoff 2026-12-11T14:00:00Z
+     它檢查：(a) 日 K 最新日 ≥ 12/11；(b) 11 月營收兩來源家數、名單產生器口徑涵蓋率（呼叫 check_revenue_ready）、站上季線候選缺營收；
+     (c) TWT49U 封存是否含到 12/11 的每筆除權息、GitHub 與官方逐筆一致；(d) 減資封存是否含 120 天內每筆（GitHub、官方 TWTAUU）；
+     (e) 每日回測檢查最後一列是今天且 PASS；(f) 兩來源營收不同的公司若在季線上前 30 名，兩版各算前 20／F1，不同就判還不能（人工確認後加 --ack-mismatch）。
+     注意：(d) 對「GitHub 事件檔本機讀不到」只記錄、不警告，所以減資封存壞了不一定抓得到（issues I01）。
+  失敗時：日 K 還沒 12/11 → 等 19:30、20:30 再更新；營收不夠 → 等 S2、S3；(e) FAIL → 見 P1。
+
+S2. 20:55 前 抓官方營收備援快照（必須在 22:00 截止前，抓取時間就是可得時點）
+     python3 -I -B <A>/eng_official_second_source/fetch_official.py revenue    （上市、上櫃各 1 次請求）
+     檢查點：raw/official_snapshots/revenue/index.csv 最後一列 data_period＝2026-11。若還是 2026-10＝官方還沒切月，不能拿來用。
+
+S3. 21:30 正式準備
+  1) 再更新 tsd、跑 update_daily.py；再預抓一次 blob（不只抓新檔，也補齊歷史事件檔，給 build_raw_archives 用）：
+     git -C <tsd> ls-tree -r HEAD data/mops/revenue_hist/ data/meta/revenue_seen/2026-11/ data/universe/exright/ data/universe/reduce/ data/universe/parvalue/ data/universe/etfsplit/ \
+       | awk '{print $3}' | git -C <tsd> -c fetch.negotiationAlgorithm=noop fetch origin --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin
+     （連 GitHub，不是官方網站；同 restore_env.sh 抓日 K 的寫法）
+  2) TWT49U 封存補到 12/11：
+     python3 -I -B <A>/eng_audit_fixes_2026-11/convert_exright.py verify <tsd> research/tw_stock_selection/raw/twt49u/twse-exright /tmp/…/twt49u_verify.json   → rows_different 必須 0、repo_unreadable_days 應為 []
+     python3 -I -B <A>/eng_audit_fixes_2026-11/convert_exright.py build <tsd> /tmp/…/twt49u_new 2026-11-01
+     cp /tmp/…/twt49u_new/2026/2026-1[12].csv.gz research/tw_stock_selection/raw/twt49u/twse-exright/2026/   （只複製這兩個 .csv.gz；之後照 plan.json 第 1 項更新 SHA256SUMS）
+     失敗時：build 說有事件檔讀不到 → 回到 1) 預抓；還是不行就不要覆蓋，名單 meta.exright 會列出未涵蓋日，人工看影響。
+  3) 減資封存與 0050 含息基準（只有 P2 修好後才做）：
+     python3 -I -B <A>/eng_v2_candidate_and_site/build_raw_archives.py /tmp/…/raw_new <tsd>    （輸出到暫存，不要省略第一個參數；不要加 --check，它會和 11/21 凍結的稽核檔比、一定失敗）
+     檢查點：/tmp/…/raw_new/twse_reduce/build_info.json 的 source.reduce.unreadable 只剩 2015 那 4 個（和正式版相同）、parvalue／etfsplit unreadable＝[]；
+             twse_reduce_events.csv 列數 ≥ 正式版 320 列＋新事件（至少多 2026-11-23 1808）；舊列逐列相同（diff 只該多新列）；
+             e50 的 etf_0050_tr.csv 和正式版重疊日數值相同。都過才複製到 raw/twse_reduce、raw/e50_tr_official。
+     失敗時：不要覆蓋正式檔。減資封存缺 11/17 以後事件時，名單仍可出，但在回報寫明缺哪些事件（演練：缺 1808 不影響名單）。
+  4) 總檢查第二次（加 --refetch-events，只加這一次；證交所主站一天第 4 次會被擋，近 5 天已有 3 天 TWT49U 被擋）：
+     rebalance_readiness.py …（同 S1-4）--refetch-events
+     判讀：【可以出名單】→ S4；【可以出名單（GitHub 營收還沒到，改用官方備援）】→ S4 改走備援；兩來源前 20／F1 不同 → 人工到公開資訊觀測站確認後加 --ack-mismatch。
+  5) 最後一次 check_revenue_ready（同 S1-3）。
+
+S4. 22:00 後 出名單（正式路徑；這一步會寫 <L> 與 state/orders）
+     python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-12 --tsd <tsd> --rev-cutoff 2026-12-11T14:00:00Z
+     官方備援時先：python3 -I -B <A>/eng_official_second_source/official_to_repo.py 2026-11 <固定資料夾，例如 research/tw_stock_selection/raw/official_backup/2026-11>
+                   plan（以及 12/14 settle）都加 --extra-repo <同一個資料夾>。（--extra-repo 已在演練實跑通過）
+     預期輸出：<L>/2026-12.{csv,json,md}、<L>/2026-12_strategy.{csv,json,md}、state/orders/orders_2026-12_strategy.csv、orders_2026-12_new1m.csv、orders_2026-12.md、holdings_before_2026-12.csv。
+     檢查點（打開 <L>/2026-12.json）：
+       - status＝有訊號、sig_date＝2026-12-11、rev_month＝2026-11、exec_date＝null（當晚正常）
+       - meta.rev.supplement['2026-11']：coverage ≥ 0.95、cutoff＝2026-12-11 14:00:00+00:00（備援時寫「未做時點檢查」）、source 指到正確倉庫
+       - meta.rev.supplement['2026-10'] 也在（tw_revenue.csv 只到 2026-09，10 月同樣從倉庫補）
+       - meta.exright.days_after_twt49u_in_window＝[]；unverified 若有列，逐格看
+       - meta.reduce.reduce_last ≥ 最近一次減資事件日；cells_in_top20_f1_holdings 有列就人工看
+       - 程式自己會擋：兩版前 20 名或訊號日不同就停
+       - 空倉版 0050 占比：F1 檔數少時會很高（演練 72%），屬規則，先告訴產品擁有者
+     失敗時：「資料不足」看 reason（日 K 沒 12/11／營收涵蓋率不到 95%）→ 等下一次更新；最晚目標 23:30；12/12 12:00 前沒有名單要通知產品擁有者；
+             絕對底線 12/14 07:30。不要用上月營收、涵蓋率不到 95% 的營收或估計值頂替。名單出來前不換股。
+
+S5. 網站資料（名單是「預計」）
+     python3 -I -B xq_scripts/site/build_site_data.py <L>/2026-12.csv <L>/2026-12_strategy.csv <L>/2026-12_strategy.json xq_scripts/site/profit.json 2026-12-11 2027-01-12 2027-01-13 xq_scripts/site/data <tsd> xq_scripts/site/state/segments.csv -
+     預期：印 ok …；status 名單狀態＝預計、預估執行日 12/14。之後 preview_today.py 與 make_screener.py 的訊號月份改成 2026-12。
+     核對：preview_today（月份 2026-12）的買賣應和策略帳戶版名單相同（差別只有期間現金股利：preview 不加股利）。
+
+S6. 交給產品擁有者：orders_2026-12.md 的「空倉 100 萬版」一節＋order_guide_1214.txt。只給空倉版，不要給策略帳戶版或 preview。
+
+======== 12/12～12/13（週末）========
+- 12/13 20:00：rebalance_readiness.py … --no-fetch 再看一次（不連網）。
+- 營收彙總表若換了版本（GitHub 事後更正，如 6472 這次）：用 make_list.py 加 --out-prefix 暫存路徑重出一次，比對前 20／F1；不同就停下來回報，不自動改名單。
+  （settle 會用同一個 --rev-cutoff 重算，名單不同會停，要確定才加 --force）
+- 查 12/14 有沒有要買的股票除權息（TWT49U 會事先公告；FINDINGS 排在 12/14 07:30 用 fetch_official.py exright 查一次）。有的話漲跌停要用公告參考價重算。
+
+======== 12/14（一）執行日 ========
+E1. 07:30 每日回測 PASS；除權息查核（上面）。
+E2. 08:30～08:59 產品擁有者送整股單（見 order_guide_1214.txt）。09:00 看成交回報；沒成交（開盤漲停）立刻刪單、不追。零股依事先決定的方式處理。
+E3. 收盤後：
+  1) 更新 tsd 到 12/14、update_daily.py。
+  2) python3 -I -B xq_scripts/site/monthly_rebalance.py settle --month 2026-12 --tsd <tsd>（備援時加 --extra-repo 同一資料夾）
+     預期：印「2026-12 結算完成」、賣出／買進股數、交易成本（演練 0.5% 成交金額）、寫 holdings_after_2026-12.csv、cash_after_2026-12.txt、rebalance_2026-12.json、segments.csv 加一列。
+     失敗時：「名單不同」→ 先查營收版本有無更動（不要直接 --force）；「已結算過」→ 不要重跑；「交易成本不像」→ 檔案已寫出，人工查後再刪或改；
+             有「沒買進（開盤漲停）」「沒賣出（開盤跌停）」→ 人工核對 rebalance_2026-12.json（這兩個分支沒有實際演練過）。
+  3) build_site_data.py（同 S5，「今天」改 2026-12-14）。
+  4) 產品擁有者的成交記到 state/fill_log_template.csv 格式（一筆委託一列）。
