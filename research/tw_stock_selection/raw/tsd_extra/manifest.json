@@ -86,7 +86,7 @@
    "source_files": 2901
   },
   "daily": {
-   "bytes": 129549478,
+   "bytes": 129548749,
    "columns": {
     "amount": "int",
     "change": "float",
@@ -110,13 +110,13 @@
    "empty_source_days": [],
    "files": 143,
    "first_key": "2015-01-05",
-   "last_change_commit": "3c233af6489fcf909f4d8496318ffdb32bda715f",
-   "last_change_commit_time": "2026-11-30T13:18:09+00:00",
+   "last_change_commit": "4351790e4f9ff30559f3626c65001629d6791c01",
+   "last_change_commit_time": "2026-11-30T21:41:38+00:00",
    "last_key": "2026-11-30",
    "layout": "<年>/<分檔>.parquet；每年資料夾有 SHA256SUMS、_parts.tsv、_sources.tsv",
-   "max_file_bytes": 1376959,
+   "max_file_bytes": 1376230,
    "missing_days_vs_daily_calendar": [],
-   "revised_source_files": 0,
+   "revised_source_files": 1,
    "rows": 5770675,
    "source_dirs": [
     "data/universe/daily"
@@ -221,7 +221,7 @@
    "source_files": 2901
   },
   "inst_tpex": {
-   "bytes": 17224109,
+   "bytes": 17224111,
    "columns": {
     "code": "str",
     "date": "date",
@@ -237,13 +237,13 @@
    "empty_source_days": [],
    "files": 143,
    "first_key": "2015-01-05",
-   "last_change_commit": "3c233af6489fcf909f4d8496318ffdb32bda715f",
-   "last_change_commit_time": "2026-11-30T13:18:09+00:00",
+   "last_change_commit": "4351790e4f9ff30559f3626c65001629d6791c01",
+   "last_change_commit_time": "2026-11-30T21:41:38+00:00",
    "last_key": "2026-11-30",
    "layout": "<年>/<分檔>.parquet；每年資料夾有 SHA256SUMS、_parts.tsv、_sources.tsv",
    "max_file_bytes": 272301,
    "missing_days_vs_daily_calendar": [],
-   "revised_source_files": 0,
+   "revised_source_files": 1,
    "rows": 1886402,
    "source_dirs": [
     "data/universe/otcinst"
@@ -251,7 +251,7 @@
    "source_files": 2901
   },
   "inst_twse": {
-   "bytes": 38507611,
+   "bytes": 38507449,
    "columns": {
     "code": "str",
     "date": "date",
@@ -267,14 +267,14 @@
    "empty_source_days": [],
    "files": 143,
    "first_key": "2015-01-05",
-   "last_change_commit": "3c233af6489fcf909f4d8496318ffdb32bda715f",
-   "last_change_commit_time": "2026-11-30T13:18:09+00:00",
+   "last_change_commit": "4351790e4f9ff30559f3626c65001629d6791c01",
+   "last_change_commit_time": "2026-11-30T21:41:38+00:00",
    "last_key": "2026-11-30",
    "layout": "<年>/<分檔>.parquet；每年資料夾有 SHA256SUMS、_parts.tsv、_sources.tsv",
    "max_file_bytes": 521107,
    "missing_days_vs_daily_calendar": [],
-   "revised_source_files": 0,
-   "rows": 3037574,
+   "revised_source_files": 1,
+   "rows": 3037578,
    "source_dirs": [
     "data/universe/inst"
    ],
@@ -388,7 +388,7 @@
    "source_files": 2672
   },
   "margin_tpex": {
-   "bytes": 23515631,
+   "bytes": 23522645,
    "columns": {
     "code": "str",
     "date": "date",
@@ -405,25 +405,23 @@
     "s_ret": "int",
     "s_sell": "int"
    },
-   "days": 2900,
+   "days": 2901,
    "description": "上櫃融資融券逐股，單位＝張（交易單位）。m_＝融資：buy 買進、sell 賣出、ret 現金償還、prev 前日餘額、balance 今日餘額、limit 限額；s_＝融券：sell 賣出、buy 買進（回補）、ret 現券償還、prev 前日餘額、balance 今日餘額。note＝官方註記（O 停止融資、X 停止融券等）。券資比＝s_balance÷m_balance，自己算。",
    "empty_source_days": [],
    "files": 143,
    "first_key": "2015-01-05",
-   "last_change_commit": "e094f5a03cd191fe9ecb0a1add685620b7b71ad8",
-   "last_change_commit_time": "2026-11-27T22:41:04+00:00",
-   "last_key": "2026-11-27",
+   "last_change_commit": "4351790e4f9ff30559f3626c65001629d6791c01",
+   "last_change_commit_time": "2026-11-30T21:41:38+00:00",
+   "last_key": "2026-11-30",
    "layout": "<年>/<分檔>.parquet；每年資料夾有 SHA256SUMS、_parts.tsv、_sources.tsv",
    "max_file_bytes": 213739,
-   "missing_days_vs_daily_calendar": [
-    "2026-11-30"
-   ],
+   "missing_days_vs_daily_calendar": [],
    "revised_source_files": 0,
-   "rows": 2107119,
+   "rows": 2108043,
    "source_dirs": [
     "data/universe/otcmargin"
    ],
-   "source_files": 2900
+   "source_files": 2901
   },
   "margin_tpex_early": {
    "bytes": 12587086,
@@ -459,7 +457,7 @@
    "source_files": 1870
   },
   "margin_twse": {
-   "bytes": 44262180,
+   "bytes": 44275471,
    "columns": {
     "code": "str",
     "date": "date",
@@ -476,28 +474,26 @@
     "s_ret": "int",
     "s_sell": "int"
    },
-   "days": 2900,
+   "days": 2901,
    "description": "上市融資融券逐股，單位＝張（交易單位）。m_＝融資：buy 買進、sell 賣出、ret 現金償還、prev 前日餘額、balance 今日餘額、limit 限額；s_＝融券：sell 賣出、buy 買進（回補）、ret 現券償還、prev 前日餘額、balance 今日餘額。note＝官方註記（O 停止融資、X 停止融券等）。券資比＝s_balance÷m_balance，自己算。",
    "empty_source_days": [],
    "files": 143,
    "first_key": "2015-01-05",
-   "last_change_commit": "e094f5a03cd191fe9ecb0a1add685620b7b71ad8",
-   "last_change_commit_time": "2026-11-27T22:41:04+00:00",
-   "last_key": "2026-11-27",
+   "last_change_commit": "4351790e4f9ff30559f3626c65001629d6791c01",
+   "last_change_commit_time": "2026-11-30T21:41:38+00:00",
+   "last_key": "2026-11-30",
    "layout": "<年>/<分檔>.parquet；每年資料夾有 SHA256SUMS、_parts.tsv、_sources.tsv",
    "max_file_bytes": 381813,
-   "missing_days_vs_daily_calendar": [
-    "2026-11-30"
-   ],
+   "missing_days_vs_daily_calendar": [],
    "revised_source_files": 0,
-   "rows": 3098738,
+   "rows": 3100050,
    "source_dirs": [
     "data/universe/margin"
    ],
-   "source_files": 2900
+   "source_files": 2901
   },
   "marginmkt_twse_market": {
-   "bytes": 233695,
+   "bytes": 233805,
    "columns": {
     "balance": "int",
     "buy": "int",
@@ -507,25 +503,23 @@
     "repay": "int",
     "sell": "int"
    },
-   "days": 2900,
+   "days": 2901,
    "description": "上市融資融券全市場統計：融資（交易單位）、融券（交易單位）、融資金額（仟元）。",
    "empty_source_days": [],
    "files": 12,
    "first_key": "2015-01-05",
-   "last_change_commit": "e094f5a03cd191fe9ecb0a1add685620b7b71ad8",
-   "last_change_commit_time": "2026-11-27T22:41:04+00:00",
-   "last_key": "2026-11-27",
+   "last_change_commit": "4351790e4f9ff30559f3626c65001629d6791c01",
+   "last_change_commit_time": "2026-11-30T21:41:38+00:00",
+   "last_key": "2026-11-30",
    "layout": "<年>/<分檔>.parquet；每年資料夾有 SHA256SUMS、_parts.tsv、_sources.tsv",
    "max_file_bytes": 19824,
-   "missing_days_vs_daily_calendar": [
-    "2026-11-30"
-   ],
+   "missing_days_vs_daily_calendar": [],
    "revised_source_files": 0,
-   "rows": 8700,
+   "rows": 8703,
    "source_dirs": [
     "data/universe/marginmkt"
    ],
-   "source_files": 2900
+   "source_files": 2901
   },
   "marginmkt_twse_market_early": {
    "bytes": 220030,
@@ -588,7 +582,7 @@
    "source_files": 2900
   },
   "otc_exright": {
-   "bytes": 296289,
+   "bytes": 296312,
    "columns": {
     "code": "str",
     "date": "date",
@@ -603,17 +597,17 @@
    "description": "上櫃除權息事件，欄位比照上市封存（date, code, prev_close 前收, ref_price 除權息參考價, value 權值＋息值, type 權／息／權息）。type 已去掉「除」字以對齊上市封存寫法，原字在 kind_raw；open_base 開盤競價基準；source 上游取得管道（exDailyQ＝櫃買中心；finmind＝第三方補的早年資料）。",
    "files": 19,
    "first_key": "2008-01-10",
-   "last_change_commit": "9374fca09d68c686457e398967bcc9c4be18b3bb",
-   "last_change_commit_time": "2026-11-25T22:32:26+00:00",
-   "last_key": "2026-11-26",
+   "last_change_commit": "4351790e4f9ff30559f3626c65001629d6791c01",
+   "last_change_commit_time": "2026-11-30T21:41:38+00:00",
+   "last_key": "2026-12-01",
    "layout": "<年>/<分檔>.parquet；每年資料夾有 SHA256SUMS、_parts.tsv、_sources.tsv",
    "max_file_bytes": 26464,
    "revised_source_files": 0,
-   "rows": 13386,
+   "rows": 13388,
    "source_dirs": [
     "data/universe/otcexright"
    ],
-   "source_files": 2422
+   "source_files": 2423
   },
   "otc_parvalue": {
    "bytes": 13717,
@@ -830,7 +824,7 @@
    "stored_files": 755
   },
   "sbl_tpex": {
-   "bytes": 27144510,
+   "bytes": 27153835,
    "columns": {
     "code": "str",
     "date": "date",
@@ -848,28 +842,26 @@
     "sbl_return": "int",
     "sbl_sell": "int"
    },
-   "days": 2900,
+   "days": 2901,
    "description": "上櫃信用額度總量管制餘額表，單位＝股。s_＝融券（同融資融券表、乘 1000）；sbl_＝借券賣出：prev 前日餘額、sell 當日賣出、return 當日還券、adj 當日調整、balance 當日餘額（＝借券賣出餘額）、limit 次一營業日可限額。",
    "empty_source_days": [],
    "files": 143,
    "first_key": "2015-01-05",
-   "last_change_commit": "e094f5a03cd191fe9ecb0a1add685620b7b71ad8",
-   "last_change_commit_time": "2026-11-27T22:41:04+00:00",
-   "last_key": "2026-11-27",
+   "last_change_commit": "4351790e4f9ff30559f3626c65001629d6791c01",
+   "last_change_commit_time": "2026-11-30T21:41:38+00:00",
+   "last_key": "2026-11-30",
    "layout": "<年>/<分檔>.parquet；每年資料夾有 SHA256SUMS、_parts.tsv、_sources.tsv",
    "max_file_bytes": 303217,
-   "missing_days_vs_daily_calendar": [
-    "2026-11-30"
-   ],
+   "missing_days_vs_daily_calendar": [],
    "revised_source_files": 0,
-   "rows": 2168497,
+   "rows": 2169432,
    "source_dirs": [
     "data/universe/otcsbl"
    ],
-   "source_files": 2900
+   "source_files": 2901
   },
   "sbl_twse": {
-   "bytes": 56167895,
+   "bytes": 56185887,
    "columns": {
     "code": "str",
     "date": "date",
@@ -887,25 +879,23 @@
     "sbl_return": "int",
     "sbl_sell": "int"
    },
-   "days": 2900,
+   "days": 2901,
    "description": "上市信用額度總量管制餘額表，單位＝股。s_＝融券（同融資融券表、乘 1000）；sbl_＝借券賣出：prev 前日餘額、sell 當日賣出、return 當日還券、adj 當日調整、balance 當日餘額（＝借券賣出餘額）、limit 次一營業日可限額。",
    "empty_source_days": [],
    "files": 143,
    "first_key": "2015-01-05",
-   "last_change_commit": "e094f5a03cd191fe9ecb0a1add685620b7b71ad8",
-   "last_change_commit_time": "2026-11-27T22:41:04+00:00",
-   "last_key": "2026-11-27",
+   "last_change_commit": "4351790e4f9ff30559f3626c65001629d6791c01",
+   "last_change_commit_time": "2026-11-30T21:41:38+00:00",
+   "last_key": "2026-11-30",
    "layout": "<年>/<分檔>.parquet；每年資料夾有 SHA256SUMS、_parts.tsv、_sources.tsv",
    "max_file_bytes": 548198,
-   "missing_days_vs_daily_calendar": [
-    "2026-11-30"
-   ],
+   "missing_days_vs_daily_calendar": [],
    "revised_source_files": 0,
-   "rows": 3108828,
+   "rows": 3110145,
    "source_dirs": [
     "data/universe/sbl"
    ],
-   "source_files": 2900
+   "source_files": 2901
   },
   "stophalt": {
    "bytes": 4468,
@@ -1030,7 +1020,7 @@
    "source_files": 1014
   }
  },
- "total_bytes": 591627947,
+ "total_bytes": 591674813,
  "update_command": "python3 -I -B research/tw_stock_selection/raw/tsd_extra/update_daily.py <官方倉庫 clone 路徑>",
  "upstream_repo": "https://github.com/jb7k6295r7-bot/tw-stock-data",
  "what": "官方資料倉庫 tw-stock-data 的自有快照；由 update_daily.py 建置與每日增量更新",
