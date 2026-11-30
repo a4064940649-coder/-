@@ -1,0 +1,244 @@
+ENG-ARCH-SAFE 測試紀錄（2026-11-30；全部在沙盒，正式封存只讀）
+================================================================================
+測試腳本：research/tw_stock_selection/agents/eng_arch_safe_2026-12/run_tests.sh（bash run_tests.sh；約 40 秒）
+沙盒：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/arch_safe/
+  ・「正式封存」一律用 raw/twse_reduce、raw/e50_tr_official 的副本（off_*），用 --official-dir 指過去；真正的 raw/ 只被讀（1f --check）。
+  ・tsd_full＝沙盒 git 倉庫：objects/info/alternates 指向 tsd（tsd 只讀、未改），HEAD＝tsd HEAD 4351790；
+    tsd 本機缺 exright/2026-12-01.csv 一個 blob，用 checklist S3-1 同樣的 git fetch --stdin 從 GitHub 抓進沙盒倉庫自己的 objects（沒有連官方網站）。
+  ・模擬缺檔用 BUILD_RAW_SIMULATE_MISSING；模擬列數變少／歷史被改是直接改副本 off_3*。
+
+結果摘要
+  測試 1 正常（事件檔齊全）
+    1a 嚴格（無 --tail-only）：結束碼 4。減資 320→325：尾端 +1（2026-11-23 1808），另有 2015-01-23/03-20/04-10/04-16 四列插在歷史最前面
+       （這 4 個減資檔以前讀不到、總監預抓後可讀）→ 嚴格規則擋下，正確。
+    1b --tail-only 到暫存：結束碼 0。和現行正式封存逐行 diff 只有尾端新增：減資 +1 列、0050 +6 天（11/23～11/30），0050 事件 23 筆不變；歷史逐列相同。
+    1c 舊用法（--out-dir＝正式根目錄）：結束碼 0，原子覆蓋沙盒正式副本，內容與 1b 相同、SHA256SUMS 驗證 OK、README.md 保留、系統暫存資料夾已清。
+    1d --install＋分開 --out-dir：結束碼 0，結果與 1c 完全相同。1e 覆蓋後重跑：尾端新增 0、通過（冪等）。
+    1f --check（--official-dir＝真正的 raw/，只讀）：結束碼 0；和 11/21 稽核檔重疊期間 0050 2890 天差 0、減資逐欄相同，新日子列為資訊。
+    1g --check 不給 --out-dir：拒絕，結束碼 2。
+  測試 2 缺檔（全部結束碼 2、不寫任何檔、模擬正式副本 SHA256 不變、分開的 --out-dir 沒被建立、沒留暫存資料夾）
+    2a 原封不動的 tsd（實際狀況）：缺 exright/2026-12-01.csv 1 個 → 結束碼 2。
+    2b 模擬整個 reduce 目錄不在本機（重現 I01）：列出缺 221 個 → 結束碼 2（原版會寫出 2 列的減資封存且結束碼 0）。
+    2c 只缺 etfsplit/2026-11-17.csv＋--install：結束碼 2。
+  測試 3 列數變少／歷史被改（全部結束碼 4、不覆蓋、副本 SHA256 不變）
+    3a 正式比新產出多 5 列減資、多 3 天 0050（舊用法，會嘗試覆蓋）：少了 5／少了 3 → 結束碼 4。
+    3b 正式的 0050 2020-06-30 值、減資 1516 參考價和新產出不同（--install）：歷史列改變 1／1 → 結束碼 4，差異摘要印出新舊值。
+    3c 正式少 2026-10-27 6142（模擬晚進倉庫的近期事件）＋--tail-only＋--install：插在歷史中間 1 → 結束碼 4（--tail-only 不會丟 2015-07-01 以後的列）。
+  正式封存：測試前後 9 個檔 SHA256 完全相同；git diff --stat research/tw_stock_selection/raw 為空。
+
+======================================== 完整輸出（run_tests.sh；JSON 差異摘要內文略去，每行截 400 字）
+######## 0. 正式封存 SHA256（測試前）
+37c78001d94a5908ba773605036e52105e0bf3b99f636a9293564d491d1c0337  twse_reduce/README.md
+6abed4f7af245ed69f4ff82b2a24e2459d3b3507d0f399e2160b6d65c2013595  twse_reduce/SHA256SUMS
+18e86a88a2fb1930795398773ccca90ad3012df569b11214b01c264f0bf29d88  twse_reduce/build_info.json
+a3fe609e22876d32f787627a66098dabd71ed255639ec5a8178ccf8f44b7332e  twse_reduce/twse_reduce_events.csv
+09574f084c412de1005942371a1a35d61a6d097133cfeb26325f88308dd97097  e50_tr_official/README.md
+68acbf18693f6a14526c2bedcc23502823aa0add873c2585709ff5da81c2d4df  e50_tr_official/SHA256SUMS
+8d467a7e0d73b7e034f1fb3cbcc13754e5795f63ebdf4c5ca936e4a148658c02  e50_tr_official/build_info.json
+6bf27f1a7d3159f8b661517d081a887ca7ed9fe5adcf7ff66a926953c1c7e345  e50_tr_official/etf_0050_events.csv
+cf4175dac641dd157f6b37191700b07980a6a0897df71584a906333f379a5694  e50_tr_official/etf_0050_tr.csv
+
+######## 測試 1：正常情況（事件檔齊全）
+--- 1a 嚴格模式（不加 --tail-only）輸出到暫存
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_1 --out-dir <SB>/out_1a --tsd <SB>/tsd_full
+完整性檢查通過： {'exright': 1803, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2901 天
+日K raw {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'daily': {'raw': {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-11-30', 'n_days': 2896, 'n_events': 23, 'n_dividend': 22, 'n_spl
+減資 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'tail_only_dropped': [], 'source': {'reduce': {'files': 221, 'unreadable': [], 'rows': 318}, 'parvalue': {'files': 10, 'unreadable': [], 'rows': 10}}, 'n_rows_raw': 328, 'n_rows': 325, 'n_dropped_duplicates': 3, 'first': '2015-01-23', 'last': '2026-11-23', 'by_reason': {'退還�
+比對 減資封存：正式 320 → 新 325；尾端新增 1、少了 0、歷史列改變 0、插在歷史中間 4 → 不通過
+比對 0050 含息序列：正式 2890 → 新 2896；尾端新增 6、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+錯誤：新產出和正式封存比對不通過（列數變少、歷史列被改或新列插在歷史中間），不覆蓋正式檔。差異摘要：
+ }
+（正式封存未改動）
+→ 結束碼 4
+--- 1b --tail-only 輸出到暫存（不覆蓋）
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_1 --out-dir <SB>/out_1b --tsd <SB>/tsd_full --tail-only
+完整性檢查通過： {'exright': 1803, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2901 天
+日K raw {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'daily': {'raw': {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-11-30', 'n_days': 2896, 'n_events': 23, 'n_dividend': 22, 'n_spl
+減資 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'tail_only_dropped': [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']], 'source': {'reduce': {'files
+比對 減資封存：正式 320 → 新 321；尾端新增 1、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 含息序列：正式 2890 → 新 2896；尾端新增 6、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對通過；新封存在 <SB>/out_1b（差異見 compare_vs_official.json）。正式封存未改動；要覆蓋請加 --install 再跑一次。
+→ 結束碼 0
+--- 1b 和現行正式封存逐行 diff（只該有尾端新增）
+== twse_reduce/twse_reduce_events.csv
+321a322
+> 2026-11-23,1808,31.00,36.25,退還股款
+== e50_tr_official/etf_0050_tr.csv
+2891a2892,2897
+> 2026-11-23,496.00470723176653
+> 2026-11-24,545.6051779549432
+> 2026-11-25,514.8186788853852
+> 2026-11-26,529.3567478904542
+> 2026-11-27,526.7912063013245
+> 2026-11-30,552.4466221926227
+== e50_tr_official/etf_0050_events.csv
+tail_only_dropped [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']]
+reduce unreadable {'reduce': [], 'parvalue': []}
+--- 1c 舊用法（--out-dir＝正式根目錄，用沙盒副本當正式）→ 比對通過後原子覆蓋
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py <SB>/off_1c <SB>/tsd_full --official-dir <SB>/off_1c --tail-only
+完整性檢查通過： {'exright': 1803, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2901 天
+日K raw {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'daily': {'raw': {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-11-30', 'n_days': 2896, 'n_events': 23, 'n_dividend': 22, 'n_spl
+減資 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'tail_only_dropped': [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']], 'source': {'reduce': {'files
+比對 減資封存：正式 320 → 新 321；尾端新增 1、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 含息序列：正式 2890 → 新 2896；尾端新增 6、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+已覆蓋正式封存 <SB>/off_1c（twse_reduce、e50_tr_official；尾端新增 減資 1 列、0050 6 天、事件 0 筆）
+→ 結束碼 0
+覆蓋後與 1b 相同：twse_reduce/twse_reduce_events.csv
+覆蓋後與 1b 相同：e50_tr_official/etf_0050_tr.csv
+覆蓋後與 1b 相同：e50_tr_official/etf_0050_events.csv
+twse_reduce_events.csv: OK
+etf_0050_events.csv: OK
+etf_0050_tr.csv: OK
+off_1c/e50_tr_official/: README.md SHA256SUMS build_info.json etf_0050_events.csv etf_0050_tr.csv  off_1c/twse_reduce/: README.md SHA256SUMS build_info.json twse_reduce_events.csv 
+系統暫存資料夾已清掉
+--- 1d --install（分開的 --out-dir）
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_1d --out-dir <SB>/out_1d --tsd <SB>/tsd_full --tail-only --install
+完整性檢查通過： {'exright': 1803, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2901 天
+日K raw {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'daily': {'raw': {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-11-30', 'n_days': 2896, 'n_events': 23, 'n_dividend': 22, 'n_spl
+減資 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'tail_only_dropped': [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']], 'source': {'reduce': {'files
+比對 減資封存：正式 320 → 新 321；尾端新增 1、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 含息序列：正式 2890 → 新 2896；尾端新增 6、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+已覆蓋正式封存 <SB>/off_1d（twse_reduce、e50_tr_official；尾端新增 減資 1 列、0050 6 天、事件 0 筆）
+→ 結束碼 0
+1d 覆蓋結果＝1c
+--- 1e 覆蓋後重跑（應尾端新增 0、通過）
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_1d --out-dir <SB>/out_1e --tsd <SB>/tsd_full --tail-only
+完整性檢查通過： {'exright': 1803, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2901 天
+日K raw {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'daily': {'raw': {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-11-30', 'n_days': 2896, 'n_events': 23, 'n_dividend': 22, 'n_spl
+減資 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'tail_only_dropped': [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']], 'source': {'reduce': {'files
+比對 減資封存：正式 321 → 新 321；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 含息序列：正式 2896 → 新 2896；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對通過；新封存在 <SB>/out_1e（差異見 compare_vs_official.json）。正式封存未改動；要覆蓋請加 --install 再跑一次。
+→ 結束碼 0
+--- 1f --check（正式封存只讀；結果寫 out-dir）
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir research/tw_stock_selection/raw --out-dir <SB>/out_1f --tsd <SB>/tsd_full --tail-only --check
+完整性檢查通過： {'exright': 1803, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2901 天
+日K raw {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'daily': {'raw': {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-11-30', 'n_days': 2896, 'n_events': 23, 'n_dividend': 22, 'n_spl
+減資 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'tail_only_dropped': [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']], 'source': {'reduce': {'files
+比對 減資封存：正式 320 → 新 321；尾端新增 1、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 含息序列：正式 2890 → 新 2896；尾端新增 6、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+稽核比對（重疊期間） {'e50': {'n_mine': 2896, 'n_audit': 2890, 'audit_last': '2026-11-20', 'n_overlap': 2890, 'info_new_after_audit': ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-30'], 'only_mine_within_audit': [], 'only_audit': [], 'n_value_diff': 0, 'max_abs_diff': 0.0, 'file_roundtrip_same': True}, 'reduce': {'n_mine': 321, 'n_audit': 320, 'audit_las
+比對通過；新封存在 <SB>/out_1f（差異見 compare_vs_official.json）。正式封存未改動（--check）。
+→ 結束碼 0
+archives_check_vs_audit.json
+compare_vs_official.json
+e50_tr_official
+twse_reduce
+--- 1g --check 不給 --out-dir（必須拒絕）
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_1d --tsd <SB>/tsd_full --check
+錯誤：--check 只比對、不寫正式檔，必須給正式封存以外的 --out-dir，且不能加 --install。
+→ 結束碼 2
+
+######## 測試 2：模擬缺檔（必須結束碼 2、不寫任何檔）
+--- 2a 現實狀況：原封不動的 tsd（exright/2026-12-01.csv 不在本機），舊用法
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_2 --out-dir <SB>/off_2 --tsd <tsd> --tail-only
+錯誤：本機缺下列檔案內容（blob 不在本機；GIT_NO_LAZY_FETCH 不會自動抓），不寫任何檔：
+  tsd data/universe/exright：1 個：2026-12-01.csv
+處理：照 checklist_1211_1214.txt S3-1 用 git fetch --stdin 把這些目錄的 blob 抓齊後再跑。正式封存未改動。
+→ 結束碼 2
+--- 2b BUILD_RAW_SIMULATE_MISSING＝整個 reduce 目錄（重現 I01：減資檔讀不到）
+$ env BUILD_RAW_SIMULATE_MISSING=data/universe/reduce/ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_2 --out-dir <SB>/off_2 --tsd <SB>/tsd_full --tail-only
+錯誤：本機缺下列檔案內容（blob 不在本機；GIT_NO_LAZY_FETCH 不會自動抓），不寫任何檔：
+  tsd data/universe/reduce：221 個：2015-01-23.csv 2015-03-20.csv 2015-04-10.csv 2015-04-16.csv 2015-08-24.csv 2015-09-11.csv 2015-09-17.csv 2015-09-18.csv 2015-09-25.csv 2015-10-02.csv 2015-10-05.csv 2015-10-08.csv 2015-10-22.csv 2015-10-26.csv 2015-10-30.csv 2015-11-09.csv 2015-11-10.csv 2015-11-17.csv 2015-12-01.csv 2015-12-15.csv 2015-12-21.csv 2015-12-30.csv 2016-01-05.csv 2016-02-02.csv 2
+處理：照 checklist_1211_1214.txt S3-1 用 git fetch --stdin 把這些目錄的 blob 抓齊後再跑。正式封存未改動。
+→ 結束碼 2
+--- 2c 只缺一個 ETF 分割檔，分開的 --out-dir＋--install
+$ env BUILD_RAW_SIMULATE_MISSING=data/universe/etfsplit/2026-11-17.csv python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_2 --out-dir <SB>/out_2c --tsd <SB>/tsd_full --tail-only --install
+錯誤：本機缺下列檔案內容（blob 不在本機；GIT_NO_LAZY_FETCH 不會自動抓），不寫任何檔：
+  tsd data/universe/etfsplit：1 個：2026-11-17.csv
+處理：照 checklist_1211_1214.txt S3-1 用 git fetch --stdin 把這些目錄的 blob 抓齊後再跑。正式封存未改動。
+→ 結束碼 2
+out_2c 沒有被建立
+off_2（模擬正式封存）未改動
+沒有留下系統暫存資料夾
+
+######## 測試 3：模擬列數變少／歷史被改（必須結束碼 4、不覆蓋）
+--- 3a 正式封存比新產出多 5 列減資、多 3 天 0050（舊用法，會嘗試覆蓋）
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_3a --out-dir <SB>/off_3a --tsd <SB>/tsd_full --tail-only
+完整性檢查通過： {'exright': 1803, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2901 天
+日K raw {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'daily': {'raw': {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-11-30', 'n_days': 2896, 'n_events': 23, 'n_dividend': 22, 'n_spl
+減資 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'tail_only_dropped': [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']], 'source': {'reduce': {'files
+比對 減資封存：正式 325 → 新 321；尾端新增 1、少了 5、歷史列改變 0、插在歷史中間 0 → 不通過
+比對 0050 含息序列：正式 2893 → 新 2896；尾端新增 0、少了 3、歷史列改變 0、插在歷史中間 6 → 不通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+錯誤：新產出和正式封存比對不通過（列數變少、歷史列被改或新列插在歷史中間），不覆蓋正式檔。差異摘要：
+ },
+ }
+（暫存輸出留在 /tmp/build_raw_stage_ggl8xa5o 供檢查；正式封存未改動）
+→ 結束碼 4
+off_3a 未改動
+--- 3b 歷史數值不同（0050 2020-06-30、減資 1516 參考價），--install
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_3b --out-dir <SB>/out_3b --tsd <SB>/tsd_full --tail-only --install
+完整性檢查通過： {'exright': 1803, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2901 天
+日K raw {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'daily': {'raw': {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-11-30', 'n_days': 2896, 'n_events': 23, 'n_dividend': 22, 'n_spl
+減資 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'tail_only_dropped': [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']], 'source': {'reduce': {'files
+比對 減資封存：正式 320 → 新 321；尾端新增 1、少了 0、歷史列改變 1、插在歷史中間 0 → 不通過
+比對 0050 含息序列：正式 2890 → 新 2896；尾端新增 6、少了 0、歷史列改變 1、插在歷史中間 0 → 不通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+錯誤：新產出和正式封存比對不通過（列數變少、歷史列被改或新列插在歷史中間），不覆蓋正式檔。差異摘要：
+   {
+    },
+    }
+   }
+ },
+   {
+    },
+    }
+   }
+ }
+（正式封存未改動）
+→ 結束碼 4
+off_3b 未改動
+--- 3c 晚進倉庫的近期事件插在歷史中間（正式少 2026-10-27 6142），--tail-only 也不能丟，必須擋
+$ python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --official-dir <SB>/off_3c --out-dir <SB>/out_3c --tsd <SB>/tsd_full --tail-only --install
+完整性檢查通過： {'exright': 1803, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2901 天
+日K raw {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'daily': {'raw': {'files': 2901, 'unreadable': 0, 'rows_0050': 2896, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2901, 'unreadable': 2887, 'rows_0050': 14, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-11-30', 'n_days': 2896, 'n_events': 23, 'n_dividend': 22, 'n_spl
+減資 {'heads': {'tsd': '4351790e4f9ff30559f3626c65001629d6791c01', 'raw': '3c233af6489fcf909f4d8496318ffdb32bda715f'}, 'tail_only_dropped': [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']], 'source': {'reduce': {'files
+比對 減資封存：正式 319 → 新 321；尾端新增 1、少了 0、歷史列改變 0、插在歷史中間 1 → 不通過
+比對 0050 含息序列：正式 2890 → 新 2896；尾端新增 6、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+錯誤：新產出和正式封存比對不通過（列數變少、歷史列被改或新列插在歷史中間），不覆蓋正式檔。差異摘要：
+ }
+（正式封存未改動）
+→ 結束碼 4
+off_3c 未改動
+
+######## 4. 正式封存 SHA256（測試後）與 git
+37c78001d94a5908ba773605036e52105e0bf3b99f636a9293564d491d1c0337  twse_reduce/README.md
+6abed4f7af245ed69f4ff82b2a24e2459d3b3507d0f399e2160b6d65c2013595  twse_reduce/SHA256SUMS
+18e86a88a2fb1930795398773ccca90ad3012df569b11214b01c264f0bf29d88  twse_reduce/build_info.json
+a3fe609e22876d32f787627a66098dabd71ed255639ec5a8178ccf8f44b7332e  twse_reduce/twse_reduce_events.csv
+09574f084c412de1005942371a1a35d61a6d097133cfeb26325f88308dd97097  e50_tr_official/README.md
+68acbf18693f6a14526c2bedcc23502823aa0add873c2585709ff5da81c2d4df  e50_tr_official/SHA256SUMS
+8d467a7e0d73b7e034f1fb3cbcc13754e5795f63ebdf4c5ca936e4a148658c02  e50_tr_official/build_info.json
+6bf27f1a7d3159f8b661517d081a887ca7ed9fe5adcf7ff66a926953c1c7e345  e50_tr_official/etf_0050_events.csv
+cf4175dac641dd157f6b37191700b07980a6a0897df71584a906333f379a5694  e50_tr_official/etf_0050_tr.csv
+ M research/tw_stock_selection/agents/eng_dryrun_2026-12/checklist_1211_1214.txt
+ M research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py
+ M xq_scripts/site/state/README.md
+?? research/tw_stock_selection/agents/eng_arch_safe_2026-12/
+git diff --stat raw: []

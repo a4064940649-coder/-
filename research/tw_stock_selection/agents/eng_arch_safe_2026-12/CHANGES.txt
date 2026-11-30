@@ -1,0 +1,61 @@
+ENG-ARCH-SAFE（2026-11-30）build_raw_archives.py 安全版：改了什麼、為什麼
+================================================================================
+對應問題：eng_dryrun_2026-12/issues.json I01（高）、I02（中）；checklist_1211_1214.txt P2、S3-3。
+改動檔案：
+  research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py（程式）
+  xq_scripts/site/state/README.md（第 15 行重產封存的指令）
+  research/tw_stock_selection/agents/eng_dryrun_2026-12/checklist_1211_1214.txt（P2 加「已修」、S3-3 改成新指令與預期輸出）
+沒有改：0050 含息序列與減資事件的計算（第 (1)(2) 段算式逐行保留）、任何策略規則、回測引擎、正式封存檔本身。
+
+一、原本的問題（讀程式確認）
+  1. 讀的 tsd 目錄：data/universe/daily（日 K，raw/jb7k… 沒有的日子才用 tsd）、exright（除息）、etfsplit（ETF 分割）、reduce（減資）、parvalue（面額變更）。
+  2. git 一律 GIT_NO_LAZY_FETCH=1；blob 不在本機時 blobs() 回傳 None，程式只把檔名記在 build_info.json 的 unreadable，照樣產生並直接寫進輸出根目錄
+     （預設＝正式 raw/）。tsd 是 blob:none 部分複製 → 事件檔大多不在本機時，減資封存剩 2 列、0050 少分割倍數，而且結束碼 0。
+  3. --check 先照常寫輸出根目錄（預設 raw/），再寫 agents/eng_v2_candidate_and_site/verify/archives_check_vs_audit.json；
+     和 11/21 凍結的稽核檔比全部日子，之後每多一個交易日就一定失敗（結束碼 3）。
+
+二、改法（最小改動；只加檢查與寫檔流程）
+  a. 參數：--out-dir、--tsd、--official-dir（預設 research/tw_stock_selection/raw）、--install、--check、--tail-only。
+     舊式位置參數 [輸出根目錄] [tsd] 仍可用（等同 --out-dir、--tsd）。
+     ・--out-dir 預設＝正式封存根目錄（相容舊用法）。此時改成「先寫到系統暫存資料夾 → 比對通過才覆蓋正式檔」。
+     ・--out-dir 指到別處（建議）：新封存＋compare_vs_official.json 寫在那裡，不碰正式檔；加 --install 才在比對通過後覆蓋。
+     ・--out-dir 不能在正式封存根目錄底下的其他資料夾（避免把暫存檔留在 raw/）。
+  b. 完整性檢查（寫任何檔之前）：tsd 的 exright／etfsplit／reduce／parvalue 每個 .csv 的 blob 都必須在本機
+     （先看 git cat-file --batch-all-objects，不在的再逐個 git cat-file -e 確認；
+      註：這個 promisor 倉庫用 git cat-file --batch-check 遇到缺的 blob 會整個 fatal 結束，所以沒用它）；
+     日 K 每一天至少一個倉庫（raw 或 tsd）讀得到。缺任何一個 → 結束碼 2，列出缺哪些目錄、幾個、檔名，什麼都不寫
+     （分開的 --out-dir 也不會被建立）。原本「記在 unreadable 照樣寫」改成 assert 不可能發生。
+     不再保留「2015 年 4 個減資檔讀不到可接受」的例外：總監已預抓，現在 reduce 221/221 都在本機。
+  c. 新舊比對（compare_vs_official.json）：減資封存、0050 含息序列、0050 事件三個 csv。
+     規則：新列數 ≥ 正式列數；正式封存每一列都要在新檔且逐欄字串相同；新增列的日期必須晚於正式封存最後一天（只允許尾端新增）。
+     任一不符 → 結束碼 4，印差異摘要（少了哪些、哪些列改了〔新舊值〕、哪些插在歷史中間），不覆蓋。
+  d. 覆蓋：比對通過且（舊用法或 --install）時，每個檔先寫到同資料夾的暫存檔（fsync）再 os.replace（原子 rename）；
+     順序＝資料 csv 先、build_info.json／SHA256SUMS 最後；覆蓋後再用 SHA256SUMS 驗一次。README.md 不動。
+     舊用法通過後刪掉系統暫存資料夾；失敗時留著並印出路徑供檢查。
+  e. --check：只比對、絕不寫正式檔；必須給正式封存以外的 --out-dir，且不能和 --install 同用。
+     和稽核檔只比重疊期間（稽核最後一天之後的新日子／新事件列為 info_new_after_audit，不算失敗）；
+     結果寫 <out-dir>/archives_check_vs_audit.json（不再寫 verify/）。
+  f. --tail-only（新增，需明確指定）：正式封存沒有、日期早於回測起點 2015-07-01 的列不寫入，歷史維持和正式封存逐列相同；
+     丟掉的列記在 build_info.json 的 tail_only_dropped。為什麼需要：tsd 事件檔抓齊後，2015-01-23／03-20／04-10／04-16
+     四個先前讀不到的減資檔可讀了，會在正式封存最前面多 4 列（3040、3536、9929、2434；都在回測起點 2015-07-01 前）。
+     不加 --tail-only 時嚴格規則會擋下（結束碼 4）。
+     2015-07-01 以後插在歷史中間的新列（例：晚進倉庫的近期減資）即使加 --tail-only 也不會被丟，照樣結束碼 4 要人看（測試 3c）。這 4 列要不要收進正式封存涉及引擎資料口徑（暖身期是否用到），
+     不是工程能決定的，留給總監；決定前 12/11 一律加 --tail-only。0050 事件若插在歷史中間不會被丟（會改變後面的累乘倍數），照樣擋。
+  g. 測試用環境變數 BUILD_RAW_SIMULATE_MISSING（逗號分隔的 tsd 路徑，檔案或以 / 結尾的資料夾）：讓程式把那些 blob 當成不在本機。
+  h. 結束碼：0 通過；2 參數錯或缺內容（沒寫檔）；3 --check 重疊期間和稽核檔不同；4 新舊比對不通過（沒覆蓋）。
+
+三、現況實測（tsd HEAD 4351790、raw HEAD 3c233af，沙盒）
+  ・原封不動的 tsd：exright/2026-12-01.csv（明天的除權息檔，今晚才進倉庫）blob 不在本機 → 結束碼 2。12/11 照 S3-1 預抓即可。
+  ・事件檔齊全（沙盒倉庫補抓該 blob）＋ --tail-only：減資 320 → 321（尾端只多 2026-11-23 1808 退還股款），
+    0050 2890 → 2896 天（只多 11/23～11/30 六天），事件 23 筆不變；歷史逐列相同。和 11/21 稽核檔重疊期間 0050 2890 天差 0、減資逐欄相同。
+
+四、仍存在的風險
+  1. 這支程式只看「本機有沒有 blob」與「和正式封存一致」；tsd 事件檔本身若漏了某天（倉庫端沒抓到），程式不會知道 → 仍靠 rebalance_readiness (d) 和官方 TWTAUU 核對。
+     rebalance_readiness (d) 對讀不到的事件檔只記錄不警告的問題（I01 ④）這次沒改（不在任務範圍）。
+  2. 尾端判斷用「正式封存最後一天」；若 tsd 晚補一個早於該日的新事件（例如 11/10 的減資 11/25 才進倉庫），會被判成插在歷史中間 → 結束碼 4、不覆蓋。
+     12/11 若遇到，要人看 compare_vs_official.json 的 added_in_history，確認是真的新事件後由總監決定（可暫時用 --official-dir 指到手動補好的副本，或手動補列）；
+     程式沒有「允許插入」的開關（刻意不給）。名單仍可照 checklist 用現有封存出，回報寫明缺哪個事件。
+  3. 覆蓋是逐檔原子，不是兩個資料夾整批原子；中途斷電可能出現減資已換、0050 未換。重跑一次即可（比對會通過、只差尾端）。
+  4. 日 K 主要來源 raw/jb7k… 倉庫若比 tsd 舊，而 tsd 日 K blob 沒抓，會被完整性檢查擋下（結束碼 2）；需照 restore_env.sh 抓 raw 的日 K。
+  5. 舊用法（不給 --out-dir、不加 --tail-only）在現在的 tsd 會因 2015 那 4 列結束碼 4（安全，不寫檔），但當天若有人照舊文件跑會以為壞了；文件已改。
+  6. 舊用法的系統暫存資料夾（/tmp/build_raw_stage_*）在比對失敗或程式被中斷時會留下，要手動刪。

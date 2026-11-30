@@ -10,6 +10,8 @@ P1. 每日回測檢查要回到 PASS：audit_daily/log.csv 11/28 起連續 FAIL�
     不處理的話總檢查一定印【還不能出名單】。→ 總監決定：重存 res_official.json 基準，或讓總檢查接受「四項數字相符、只有 N 不同」。（issues I03）
 P2. build_raw_archives.py 不能照現狀直接跑：tsd 本機缺 219 個減資事件檔與全部 ETF 分割檔，它會把正式減資封存寫成 2 列、0050 含息基準寫壞。
     → 先抓齊 blob（下面 S3 的指令），並改成「先寫到暫存、比對後才複製」。（issues I01）
+    【2026-11-30 已修（ENG-ARCH-SAFE，見 <A>/eng_arch_safe_2026-12/CHANGES.txt）】程式現在：缺任何事件檔 blob 就結束碼 2、不寫檔；
+    新產出列數變少／歷史列被改／插在歷史中間就結束碼 4、不覆蓋；比對通過且加 --install 才原子覆蓋。仍要先跑 S3-1 抓齊 blob。
 P3. 跟產品擁有者確認：零股怎麼掛價、要留多少現金緩衝、1 月起用自己的實際持股出名單（issues I06、I07、I08）。
 
 ======== 12/10（四）營收法定期限 ========
@@ -50,11 +52,21 @@ S3. 21:30 正式準備
      python3 -I -B <A>/eng_audit_fixes_2026-11/convert_exright.py build <tsd> /tmp/…/twt49u_new 2026-11-01
      cp /tmp/…/twt49u_new/2026/2026-1[12].csv.gz research/tw_stock_selection/raw/twt49u/twse-exright/2026/   （只複製這兩個 .csv.gz；之後照 plan.json 第 1 項更新 SHA256SUMS）
      失敗時：build 說有事件檔讀不到 → 回到 1) 預抓；還是不行就不要覆蓋，名單 meta.exright 會列出未涵蓋日，人工看影響。
-  3) 減資封存與 0050 含息基準（只有 P2 修好後才做）：
-     python3 -I -B <A>/eng_v2_candidate_and_site/build_raw_archives.py /tmp/…/raw_new <tsd>    （輸出到暫存，不要省略第一個參數；不要加 --check，它會和 11/21 凍結的稽核檔比、一定失敗）
-     檢查點：/tmp/…/raw_new/twse_reduce/build_info.json 的 source.reduce.unreadable 只剩 2015 那 4 個（和正式版相同）、parvalue／etfsplit unreadable＝[]；
-             twse_reduce_events.csv 列數 ≥ 正式版 320 列＋新事件（至少多 2026-11-23 1808）；舊列逐列相同（diff 只該多新列）；
-             e50 的 etf_0050_tr.csv 和正式版重疊日數值相同。都過才複製到 raw/twse_reduce、raw/e50_tr_official。
+  3) 減資封存與 0050 含息基準（P2 已修；安全版 2026-11-30）：
+     a) 先產生到暫存比對（不碰正式檔）：
+        python3 -I -B <A>/eng_v2_candidate_and_site/build_raw_archives.py --out-dir /tmp/…/raw_new --tsd <tsd> --tail-only
+        預期輸出：「完整性檢查通過：{'exright': …, 'etfsplit': ≥11, 'reduce': ≥221, 'parvalue': ≥10} 日K … 天」；
+                  「比對 減資封存：正式 N → 新 N+k；尾端新增 k、少了 0、歷史列改變 0、插在歷史中間 0 → 通過」（k ≥ 1，至少多 2026-11-23 1808；若已覆蓋過就從新的正式列數算）；
+                  0050 含息序列、0050 事件同樣「少了 0、歷史列改變 0、插在歷史中間 0 → 通過」；最後「比對通過；新封存在 …」、結束碼 0。
+                  /tmp/…/raw_new/compare_vs_official.json 的 added_tail 就是新增列；twse_reduce/build_info.json 的 tail_only_dropped 應只有 2015-01-23／03-20／04-10／04-16 四列。
+        結束碼 2「本機缺下列檔案內容」→ 回到 1) 預抓，再跑一次（什麼都沒寫）。
+        結束碼 4「比對不通過」→ 不要覆蓋；看 compare_vs_official.json 的 removed／changed／added_in_history，回報總監。
+            （--tail-only 只丟 2015-07-01 以前插進歷史的列；晚進倉庫的近期事件插在中間一樣會結束碼 4，要人看。）
+     b) a) 結束碼 0 才覆蓋正式檔（同一指令加 --install；會再完整檢查與比對一次，通過才以原子 rename 覆蓋 raw/twse_reduce、raw/e50_tr_official）：
+        python3 -I -B <A>/eng_v2_candidate_and_site/build_raw_archives.py --out-dir /tmp/…/raw_new2 --tsd <tsd> --tail-only --install
+        預期最後一行：「已覆蓋正式封存 …/raw（twse_reduce、e50_tr_official；尾端新增 減資 k 列、0050 m 天、事件 e 筆）」。
+        之後 git diff research/tw_stock_selection/raw 應只有 csv 尾端新增列與 build_info.json／SHA256SUMS 改變。
+     不要加 --check（它和 11/21 凍結的稽核檔比，只是資訊；要跑也必須另給 --out-dir，不會寫正式檔）。
      失敗時：不要覆蓋正式檔。減資封存缺 11/17 以後事件時，名單仍可出，但在回報寫明缺哪些事件（演練：缺 1808 不影響名單）。
   4) 總檢查第二次（加 --refetch-events，只加這一次；證交所主站一天第 4 次會被擋，近 5 天已有 3 天 TWT49U 被擋）：
      rebalance_readiness.py …（同 S1-4）--refetch-events
