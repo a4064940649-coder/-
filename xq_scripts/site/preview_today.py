@@ -33,7 +33,10 @@ def main():
         for t in pl['keeps']:
             rows.append({'基準日': asof, '動作': '試算續抱', '代號': t['code'], '名稱': t['name'], '名次': t.get('rank_ma'), 'SURGE': round(t['surge'], 2) if t.get('surge') is not None else None,
                          '前20日漲幅%': pct(t.get('ret20')), '距季線%': pct(t.get('dist_ma60')), '收盤': t.get('close'), '股數': t.get('shares'), '金額': round(t.get('value') or 0), '原因': '仍在前 20 名且在季線上'})
+        kept = {t['code'] for t in pl['keeps']}
         for t in pl['buys']:
+            if t['code'] in kept and not t.get('shares'):
+                continue   # 已持有、續抱，計畫裡 0 股的買進列不顯示（2026-12-01）
             rows.append({'基準日': asof, '動作': '試算買進', '代號': t['code'], '名稱': t['name'], '名次': t.get('rank_ma'), 'SURGE': round(t['surge'], 2),
                          '前20日漲幅%': pct(t.get('ret20')), '距季線%': pct(t.get('dist_ma60')), '收盤': t.get('close'), '股數': t.get('shares'), '金額': round(t.get('est_value') or 0),
                          '原因': '前 10 名且前 20 日漲幅超過 10%' + (('；' + t['warn']) if t.get('warn') else '')})
