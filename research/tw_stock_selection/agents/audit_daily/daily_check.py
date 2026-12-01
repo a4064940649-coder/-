@@ -56,12 +56,17 @@ else:
     nums_ok = round(c19 * 100, 2) == 48.86 and round(cfull * 100, 2) == 34.46 and round(pmed * 100, 2) == 46.42 and row['trades'] == '381'
     note.append('除權息封存到 %s' % res.get('exright_info', {}).get('twt49u_last'))   # 封存每月補檔會讓 exright_info 變，不列入比對；淨值逐日差才是判準
     if not nums_ok: note.append('驗收數字不符 %.4f %.4f %.4f' % (c19, cfull, pmed))
+    diff_keys = set()
     if not res_same:
         a_, b_ = strip(res), strip(ref)
-        note.append('不同的頂層鍵：' + ','.join(k for k in set(a_) | set(b_) if a_.get(k) != b_.get(k)))
-    ok = same_shape and dmax == 0 and res_same and nums_ok
+        diff_keys = {k for k in set(a_) | set(b_) if a_.get(k) != b_.get(k)}
+        note.append('不同的頂層鍵：' + ','.join(sorted(diff_keys)))
+    # 2026-12-01 產品擁有者決定：只有 N（面板股票檔數，隨上游快照變）不同、且四項數字與逐日淨值差 0 時，判 PASS
+    res_ok = res_same or diff_keys <= {'N'}
+    if not res_same and res_ok: note.append('只有 N 不同（產品擁有者 2026-12-01 決定視為通過）')
+    ok = same_shape and dmax == 0 and res_ok and nums_ok
     if not same_shape: note.append('淨值檔形狀不同')
-    if not res_same: note.append('res_official.json 與存檔不同')
+    if not res_ok: note.append('res_official.json 與存檔不同')
 st = json.loads((SITE / 'data' / 'status.json').read_text(encoding='utf-8'))['rows'][0]
 lv = json.loads((SITE / 'data' / 'live.json').read_text(encoding='utf-8'))['rows'][-1]
 row['site_total_ok'] = int(st['目前總資產'] == lv['策略'])
