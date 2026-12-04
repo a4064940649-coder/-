@@ -143,7 +143,7 @@ def slip_stats(fills):
         for side in ("買", "賣", "買＋賣"):
             fs = [f for f in fills if f["類別"] == kind and f["成交股數"] and f.get("不利差%") is not None and (side == "買＋賣" or f["買賣"] == side)]
             if not fs: out.append(dict(類別=kind, 買賣=side, 筆數=0)); continue
-            amt = sum(f["成交金額"] for f in fs); x = [f["不利差%"] for f in fs]
+            amt = sum(f["成交金額"] for f in fs); x = [round(f["不利差%"], 9) + 0.0 for f in fs]
             out.append(dict(類別=kind, 買賣=side, 筆數=len(fs), 成交金額=amt, 平均不利差=sum(x) / len(x), 金額加權不利差=sum(f["不利差%"] * f["成交金額"] for f in fs) / amt,
                             最大不利差=max(x), 最小不利差=min(x), 多付或少收的錢=sum(f["不利差%"] / 100 * f["成交股數"] * f["開盤"] for f in fs)))
     return out
