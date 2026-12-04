@@ -17,26 +17,34 @@ A = pd.concat(fr, ignore_index=True); A['date'] = pd.to_datetime(A['date'])
 A = A[(A['date'] >= TD[0]) & (A['date'] <= TD[-1])]
 A['is_td'] = A['date'].isin(TD); A['four'] = A['code'].str.fullmatch(r'[1-9]\d{3}')
 # 2) 倉庫事件檔（上市 exright、上櫃 otcexright）
-def repo_events(d):
+ENV = {'GIT_NO_LAZY_FETCH': '1', 'PATH': '/usr/bin:/bin'}
+LOCAL = set(x.split()[0] for x in subprocess.run(['git', '-C', REPO, 'cat-file', '--batch-check', '--batch-all-objects'], capture_output=True, env=ENV).stdout.decode().splitlines())
+def repo_files(d):
+    """倉庫事件檔：本機是部分複製（partial clone），多數舊檔只有檔名沒有內容。回傳 [(事件日＝檔名, blob, 本機有內容?)]。"""
     out = []
-    names = [x for x in ls(d) if x.endswith('.csv')]
-    blob = subprocess.run(['git', '-C', REPO, 'cat-file', '--batch'], input='\n'.join(f'HEAD:{d}/{n}' for n in names).encode(), capture_output=True, check=True,
-                          env={'GIT_NO_LAZY_FETCH': '1', 'PATH': '/usr/bin:/bin'}).stdout
-    p = 0
-    for n in names:
-        e = blob.index(b'\n', p); hdr = blob[p:e].split(); assert hdr[1] == b'blob', (n, hdr)
-        sz = int(hdr[2]); txt = blob[e + 1:e + 1 + sz]; p = e + 1 + sz + 1
-        df = pd.read_csv(io.BytesIO(txt), dtype=str); df['file'] = n[:-4]; out.append(df)
-    return pd.concat(out, ignore_index=True)
-W = repo_events('data/universe/exright'); W['date'] = pd.to_datetime(W['date'])
-print('倉庫 exright 欄位', list(W.columns), len(W), '檔名日≠事件日', int((W['file'] != W['date'].dt.strftime('%Y-%m-%d')).sum()))
-W = W[(W['date'] >= TD[0]) & (W['date'] <= TD[-1])]
-W['is_td'] = W['date'].isin(TD); W['four'] = W['stock_id'].str.fullmatch(r'[1-9]\d{3}')
-try:
-    O = repo_events('data/universe/otcexright'); print('otc 欄位', list(O.columns), len(O))
-except Exception as ex:
-    O = None; print('otc 讀取失敗', ex)
+    for ln in git('ls-tree', 'HEAD', d + '/').decode().splitlines():
+        meta, name = ln.split('\t'); h = meta.split()[2]; n = name.split('/')[-1]
+        if n.endswith('.csv') and n[:4].isdigit(): out.append((pd.Timestamp(n[:-4]), h, h in LOCAL))
+    return out
+def repo_nontd(d, name):
+    fs = repo_files(d); fs = [f for f in fs if TD[0] <= f[0] <= TD[-1]]
+    bad = [f for f in fs if f[0] not in TD]
+    r = dict(n_files=len(fs), n_files_with_local_content=sum(f[2] for f in fs), n_files_nontd=len(bad), files_nontd=[])
+    for d0, h, loc in bad:
+        e = dict(date=str(d0.date()), weekday='一二三四五六日'[d0.weekday()], local_content=bool(loc), next_td=str(TD[TD.searchsorted(d0)].date()))
+        if loc:
+            df = pd.read_csv(io.BytesIO(git('cat-file', 'blob', h)), dtype=str)
+            e['rows'] = df.to_dict('records'); e['n'] = len(df)
+        r['files_nontd'].append(e)
+    res[name] = r; print(name, {k: v for k, v in r.items() if k != 'files_nontd'}); [print('  ', {k: v for k, v in e.items() if k != 'rows'}) for e in r['files_nontd']]
+    return fs
 res = {}
+FW = repo_nontd('data/universe/exright', 'repo_exright')
+FO = repo_nontd('data/universe/otcexright', 'repo_otcexright')
+W = []
+for d0, h, loc in FW:
+    if loc: W.append(pd.read_csv(io.BytesIO(git('cat-file', 'blob', h)), dtype=str))
+W = pd.concat(W, ignore_index=True); W['date'] = pd.to_datetime(W['date'])
 def summ(df, codecol, kindcol, name):
     x = df[~df['is_td']]
     r = dict(n_all=int(len(df)), n_all_four=int(df['four'].sum()), n_nontd=int(len(x)), n_nontd_four=int(x['four'].sum()),
@@ -47,12 +55,6 @@ def summ(df, codecol, kindcol, name):
     res[name] = r; print(name, {k: v for k, v in r.items() if k != 'by_date'})
     for k, v in r['by_date'].items(): print('  ', k, v['n'], v['n_four'], v['kinds'], '→', v['next_td'], v['codes'])
 summ(A, 'code', 'type', 'twt49u_archive')
-summ(W, 'stock_id', 'kind', 'repo_exright')
-if O is not None:
-    dc = 'date'; O[dc] = pd.to_datetime(O[dc]); O = O[(O[dc] >= TD[0]) & (O[dc] <= TD[-1])]
-    O['is_td'] = O[dc].isin(TD); cc = 'stock_id' if 'stock_id' in O else O.columns[1]; O['four'] = O[cc].str.fullmatch(r'[1-9]\d{3}')
-    kc = 'kind' if 'kind' in O else O.columns[5]
-    summ(O, cc, kc, 'repo_otcexright')
 # 3) 這些事件在下一個交易日：封存／倉庫有沒有再列一次、官方日 K 的收盤與漲跌價差
 def daily(d):
     df = pd.read_csv(io.BytesIO(git('show', f'HEAD:data/universe/daily/{d}.csv')), dtype=str)
@@ -71,7 +73,7 @@ for _, r in x.iterrows():
     rows.append(dict(event_date=str(r['date'].date()), code=r['code'], type=r['type'], value=r['value'], prev_close_evt=r['prev_close'], ref_price=r['ref_price'],
                      prev_td=str(pd_.date()), prev_td_close=(b.iloc[0].to_dict() if len(b) else None), next_td=str(nd.date()), next_td_row=(a.iloc[0].to_dict() if len(a) else None),
                      relisted_in_archive_next_td=bool(((A['date'] == nd) & (A['code'] == r['code'])).any()),
-                     relisted_in_repo_next_td=bool(((W['date'] == nd) & (W['stock_id'] == r['code'])).any())))
+                     relisted_in_repo_next_td=(bool(((W['date'] == nd) & (W['stock_id'] == r['code'])).any()) if (W['date'] == nd).any() else None)))
 print('日 K 欄位', list(cache[next(iter(cache))].columns))
 res['nontd_events_detail'] = rows
 json.dump(res, open(HERE / 'census.json', 'w'), ensure_ascii=False, indent=1, default=str)
