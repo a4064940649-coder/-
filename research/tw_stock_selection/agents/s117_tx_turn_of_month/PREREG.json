@@ -1,0 +1,94 @@
+{
+ "id": "S117 台指期月底月初效應（TX 期貨版）",
+ "prior_knowledge": [
+  "idea01_candidates 初篩看過 TX (1,3) 窗口 2016-10～2021 的結果（64 筆、每筆淨 +0.46%、t 2.07，成本 0.04% 來回），即訓練期 G1 的近似數字。",
+  "tw_rule_edges/TAIEX_index_tests.json：加權 1999～2026 全期月初 t 3.41（含驗證期）。",
+  "w12_turn_of_month_0050/FINDINGS：加權指數 (1,3) 窗口在 2019-05～2026 的窗口內外日均差只有 +0.035%（t 0.14），亦即驗證期在指數層面的效應已部分被看過且偏弱；此偏誤只會讓本研究「通過」更可疑，不會讓「不通過」變成誤判。",
+  "S114（隔夜）、S112（外資部位）FINDINGS：成本口徑、換月、收盤成交假設、探索稿前視問題。"
+ ],
+ "periods": {
+  "train": [
+   "2016-10-01",
+   "2021-12-31"
+  ],
+  "valid": [
+   "2022-01-01",
+   "2026-10-31"
+  ],
+  "long_history_descriptive": [
+   "1999-01-01",
+   "2016-09-30"
+  ],
+  "assignment": "訓練＝出場日 ≤ 2021-12-31 的交易；驗證＝進場日 ≥ 2022-01-01 且出場日在資料內（資料到 2026-10-05）。跨年那一筆（2021-12 月底→2022-01）兩邊都不用，另列。"
+ },
+ "window_definition": "窗口 (a,b)：月 M 倒數第 (a+1) 個交易日 TX 日盤收盤買進，次月第 b 個交易日日盤收盤賣出。持有月 M 最後 a 日＋次月前 b 日。交易日＝實際資料日曆（TX 期間用 TX 日期）。",
+ "contract_and_settlement": "用「進場日有交易、且結算日嚴格晚於出場日」的最近月份契約（一般＝進場日近月＝次月到期契約），整筆用同一契約收盤價計價，窗口內不換月、不持有到結算。春節使結算日順延到月底（2023-01、2026-02）時近月會在窗口內到期，改用次一月份（data_check 列出）。",
+ "grids": {
+  "G1": {
+   "a": 1,
+   "b": 3,
+   "taiex_20ma_filter": false
+  },
+  "G2": {
+   "a": 2,
+   "b": 3,
+   "taiex_20ma_filter": false
+  },
+  "G3": {
+   "a": 3,
+   "b": 4,
+   "taiex_20ma_filter": false
+  },
+  "G4": {
+   "a": 1,
+   "b": 3,
+   "taiex_20ma_filter": true
+  },
+  "G5": {
+   "a": 2,
+   "b": 3,
+   "taiex_20ma_filter": true
+  },
+  "G6": {
+   "a": 3,
+   "b": 4,
+   "taiex_20ma_filter": true
+  }
+ },
+ "filter": "加權指數進場日收盤 > 含當日的 20 日均線才進場（加權 13:30 收盤，早於 TX 13:45），否則該月不做。",
+ "exposure": "1 倍名目（名目＝帳戶淨值），口數不取整；窗口外空手、現金 0 利率。",
+ "costs": {
+  "tax": "期交稅 0.002% 每邊（按成交價）",
+  "fee": "每口每邊 50 元（TX 0.25 點、MTX 1 點、TMF 5 點）",
+  "slippage": "主設定每邊 2 點；敏感度 1、3 點",
+  "other_sensitivity": [
+   "手續費×2",
+   "全部成本×2"
+  ],
+  "per_trade": "每筆一趟來回"
+ },
+ "benchmark": "TX 近月買進持有：同契約收盤→收盤，結算日收盤換月扣兩邊成本（2 點滑價），1 倍名目。",
+ "metrics": "逐筆淨報酬平均、t（逐筆，每月最多 1 筆，彼此不重疊）、勝率、拿掉最賺 5 筆後平均、最差單筆、逐年；逐日序列（窗口外 0）的年化、波動、Sharpe（rf 0、×√245）、MDD；與 SURGE（navs_official E0|W10_70）日報酬相關；隔夜／日內拆解（與 S114 重疊程度）。",
+ "selection_rule": "訓練期主成本下，先篩「逐筆淨平均 > 0 且 t ≥ 2」的格子，在其中取逐筆淨 t 最高者凍結；若沒有格子過門檻，仍凍結 t 最高者並註記「訓練期未過門檻」。只凍結一格。長歷史描述不參與選格。",
+ "validation_criteria(四項全成立才算通過)": {
+  "C1": "驗證期主成本逐筆淨平均 > 0 且 t ≥ 2",
+  "C2": "驗證期逐日序列 Sharpe > TX 買進持有 Sharpe（同期間、同成本口徑）",
+  "C3": "拿掉淨報酬最高的 5 筆後，平均仍 > 0",
+  "C4": "全部成本×2 時逐筆淨平均仍 > 0"
+ },
+ "validation_runs_once": "results.json 存在就拒跑。",
+ "long_history": "加權指數 1999-01～2016-09，六格同窗口（含 20MA 濾網），收盤→收盤、不扣成本，只描述效應穩定度（分段、逐年、窗口內外日均）。不參與判定。",
+ "mini_micro": "凍結格驗證期另用 MTX（50 元/點）、TMF（10 元/點）計算成本，價格用 TX 近似；報 1 口名目＝最低資金門檻、成本占毛報酬比。",
+ "surge_combo": "只描述不判定：SURGE 單獨；50/50 每日再平衡；SURGE 85%＋期貨保證金帳戶 15%（窗口內 TX 名目＝總資產 1 倍）。",
+ "written": "2026-12-04T12:29:29",
+ "data_sha256": {
+  "/home/user/chijiun/tx-flow-trend-backtest/input/prices.csv": "76ad5d25ae640156048c1fb71ec78b6f5d614e744d0d68f9d62112aab6e74eeb",
+  "/home/user/chijiun/tx-flow-trend-backtest/input/all_contracts.csv": "0227209ace6f044e143e0d7dd369f9927d801d5fc0125e30b6b3a3640a361d43",
+  "/home/user/-/research/tw_stock_selection/agents/integrate_o6/data/taiex_twii.csv": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "/home/user/-/xq_scripts/site/navs_official.csv.gz": "b17733f90dd324706b49050b1f327d8113d8454402ca3d5ecf499fc19aaa580c"
+ },
+ "code_sha256": {
+  "s117lib.py": "00befdecc7aa808a3169c2ff6a9370161f4a37fc81b1718d1e8ee900d2ca387d",
+  "run_s117.py": "5b8988761ead83a6c5d381127299ff74e555331d3db19ebd23aa745db3d24305"
+ }
+}

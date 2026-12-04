@@ -1,0 +1,999 @@
+{
+ "stage": "validate",
+ "frozen_grid": "G1",
+ "period": [
+  "2022-01-01",
+  "2026-10-31"
+ ],
+ "data_end": "2026-10-05",
+ "code_matches_prereg": true,
+ "data_matches_prereg": true,
+ "frozen_sha256": "a35311350e80a64818823b1ccc7f1862a77616f10816c1822fb1eb52d87a8cd2",
+ "frozen_result": {
+  "window": "(1,3)",
+  "filter20": false,
+  "bad_trades": [],
+  "trades_net": {
+   "n": 57,
+   "mean_pct": 0.3179,
+   "median_pct": 0.6684,
+   "std_pct": 3.7796,
+   "t": 0.6351,
+   "win_rate": 0.6491,
+   "sum_pct": 18.1218,
+   "mean_ex_top5_pct": -0.2869,
+   "worst_pct": -12.9342,
+   "worst_entry": "2024-07-30",
+   "best_pct": 10.5235,
+   "by_entry_year": {
+    "2022": {
+     "n": 12,
+     "mean_pct": 0.187,
+     "sum_pct": 2.24
+    },
+    "2023": {
+     "n": 12,
+     "mean_pct": 0.127,
+     "sum_pct": 1.53
+    },
+    "2024": {
+     "n": 12,
+     "mean_pct": -0.546,
+     "sum_pct": -6.55
+    },
+    "2025": {
+     "n": 12,
+     "mean_pct": -0.134,
+     "sum_pct": -1.61
+    },
+    "2026": {
+     "n": 9,
+     "mean_pct": 2.502,
+     "sum_pct": 22.52
+    }
+   }
+  },
+  "trades_gross": {
+   "n": 57,
+   "mean_pct": 0.3441,
+   "median_pct": 0.692,
+   "std_pct": 3.7785,
+   "t": 0.6875,
+   "win_rate": 0.6667,
+   "sum_pct": 19.6136,
+   "mean_ex_top5_pct": -0.2597,
+   "worst_pct": -12.9102,
+   "worst_entry": "2024-07-30",
+   "best_pct": 10.5389
+  },
+  "daily": {
+   "n_days": 1152,
+   "CAGR": 0.0302,
+   "vol": 0.1233,
+   "sharpe": 0.3042,
+   "maxDD": -0.2702,
+   "maxDD_trough": "2025-06-02",
+   "yearly": {
+    "2022": 0.0079,
+    "2023": 0.0443,
+    "2024": -0.1135,
+    "2025": -0.0545,
+    "2026": 0.3039
+   }
+  },
+  "in_market": 0.1979,
+  "cost_share_of_gross": 0.0761,
+  "avg_cost_bps": 2.6172,
+  "overnight_vs_intraday": {
+   "overnight_mean_pct": 0.1063,
+   "intraday_mean_pct": 0.227,
+   "t_overnight": 0.2937,
+   "t_intraday": 0.7885
+  },
+  "sensitivity": {
+   "slip1": {
+    "mean_pct": 0.3278,
+    "t": 0.6548
+   },
+   "slip3": {
+    "mean_pct": 0.3081,
+    "t": 0.6153
+   },
+   "fee_x2": {
+    "mean_pct": 0.3155,
+    "t": 0.6301
+   },
+   "all_cost_x2": {
+    "mean_pct": 0.2918,
+    "t": 0.5826
+   }
+  },
+  "corr_surge": {
+   "same_day_all": 0.4281,
+   "same_day_in_window_only": 0.8442,
+   "n": 1152
+  },
+  "sharpe_minus_bh": -0.7728
+ },
+ "bh_tx": {
+  "n_days": 1152,
+  "CAGR": 0.2437,
+  "vol": 0.2265,
+  "sharpe": 1.077,
+  "maxDD": -0.31,
+  "maxDD_trough": "2025-04-09",
+  "yearly": {
+   "2022": -0.1762,
+   "2023": 0.2818,
+   "2024": 0.2532,
+   "2025": 0.2857,
+   "2026": 0.6388
+  },
+  "corr_surge": 0.8044
+ },
+ "criteria": {
+  "C1": {
+   "value": [
+    0.3179,
+    0.6351
+   ],
+   "pass": false
+  },
+  "C2": {
+   "value": [
+    0.3042,
+    1.077
+   ],
+   "pass": false
+  },
+  "C3": {
+   "value": -0.2869,
+   "pass": false
+  },
+  "C4": {
+   "value": 0.2918,
+   "pass": true
+  }
+ },
+ "PASS": false,
+ "trades": [
+  {
+   "month": "2022-01",
+   "entry": "2022-01-25",
+   "exit": "2022-02-09",
+   "contract": "TX202202",
+   "p_entry": 17678.0,
+   "p_exit": 18167.0,
+   "gross_pct": 2.766,
+   "net_pct": 2.737
+  },
+  {
+   "month": "2022-02",
+   "entry": "2022-02-24",
+   "exit": "2022-03-03",
+   "contract": "TX202203",
+   "p_entry": 17516.0,
+   "p_exit": 17929.0,
+   "gross_pct": 2.358,
+   "net_pct": 2.328
+  },
+  {
+   "month": "2022-03",
+   "entry": "2022-03-30",
+   "exit": "2022-04-07",
+   "contract": "TX202204",
+   "p_entry": 17741.0,
+   "p_exit": 17143.0,
+   "gross_pct": -3.371,
+   "net_pct": -3.4
+  },
+  {
+   "month": "2022-04",
+   "entry": "2022-04-28",
+   "exit": "2022-05-05",
+   "contract": "TX202205",
+   "p_entry": 16387.0,
+   "p_exit": 16684.0,
+   "gross_pct": 1.812,
+   "net_pct": 1.781
+  },
+  {
+   "month": "2022-05",
+   "entry": "2022-05-30",
+   "exit": "2022-06-06",
+   "contract": "TX202206",
+   "p_entry": 16560.0,
+   "p_exit": 16600.0,
+   "gross_pct": 0.242,
+   "net_pct": 0.21
+  },
+  {
+   "month": "2022-06",
+   "entry": "2022-06-29",
+   "exit": "2022-07-05",
+   "contract": "TX202207",
+   "p_entry": 15019.0,
+   "p_exit": 14231.0,
+   "gross_pct": -5.247,
+   "net_pct": -5.281
+  },
+  {
+   "month": "2022-07",
+   "entry": "2022-07-28",
+   "exit": "2022-08-03",
+   "contract": "TX202208",
+   "p_entry": 14831.0,
+   "p_exit": 14669.0,
+   "gross_pct": -1.092,
+   "net_pct": -1.127
+  },
+  {
+   "month": "2022-08",
+   "entry": "2022-08-30",
+   "exit": "2022-09-05",
+   "contract": "TX202209",
+   "p_entry": 14948.0,
+   "p_exit": 14611.0,
+   "gross_pct": -2.254,
+   "net_pct": -2.289
+  },
+  {
+   "month": "2022-09",
+   "entry": "2022-09-29",
+   "exit": "2022-10-05",
+   "contract": "TX202210",
+   "p_entry": 13524.0,
+   "p_exit": 13820.0,
+   "gross_pct": 2.189,
+   "net_pct": 2.151
+  },
+  {
+   "month": "2022-10",
+   "entry": "2022-10-28",
+   "exit": "2022-11-03",
+   "contract": "TX202211",
+   "p_entry": 12764.0,
+   "p_exit": 12958.0,
+   "gross_pct": 1.52,
+   "net_pct": 1.481
+  },
+  {
+   "month": "2022-11",
+   "entry": "2022-11-29",
+   "exit": "2022-12-05",
+   "contract": "TX202212",
+   "p_entry": 14658.0,
+   "p_exit": 14935.0,
+   "gross_pct": 1.89,
+   "net_pct": 1.855
+  },
+  {
+   "month": "2022-12",
+   "entry": "2022-12-29",
+   "exit": "2023-01-05",
+   "contract": "TX202301",
+   "p_entry": 14032.0,
+   "p_exit": 14289.0,
+   "gross_pct": 1.832,
+   "net_pct": 1.795
+  },
+  {
+   "month": "2023-01",
+   "entry": "2023-01-30",
+   "exit": "2023-02-03",
+   "contract": "TX202302",
+   "p_entry": 15458.0,
+   "p_exit": 15579.0,
+   "gross_pct": 0.783,
+   "net_pct": 0.75
+  },
+  {
+   "month": "2023-02",
+   "entry": "2023-02-23",
+   "exit": "2023-03-03",
+   "contract": "TX202303",
+   "p_entry": 15597.0,
+   "p_exit": 15619.0,
+   "gross_pct": 0.141,
+   "net_pct": 0.108
+  },
+  {
+   "month": "2023-03",
+   "entry": "2023-03-30",
+   "exit": "2023-04-10",
+   "contract": "TX202304",
+   "p_entry": 15821.0,
+   "p_exit": 15849.0,
+   "gross_pct": 0.177,
+   "net_pct": 0.145
+  },
+  {
+   "month": "2023-04",
+   "entry": "2023-04-27",
+   "exit": "2023-05-04",
+   "contract": "TX202305",
+   "p_entry": 15427.0,
+   "p_exit": 15609.0,
+   "gross_pct": 1.18,
+   "net_pct": 1.147
+  },
+  {
+   "month": "2023-05",
+   "entry": "2023-05-30",
+   "exit": "2023-06-05",
+   "contract": "TX202306",
+   "p_entry": 16576.0,
+   "p_exit": 16681.0,
+   "gross_pct": 0.633,
+   "net_pct": 0.602
+  },
+  {
+   "month": "2023-06",
+   "entry": "2023-06-29",
+   "exit": "2023-07-05",
+   "contract": "TX202307",
+   "p_entry": 16756.0,
+   "p_exit": 17005.0,
+   "gross_pct": 1.486,
+   "net_pct": 1.455
+  },
+  {
+   "month": "2023-07",
+   "entry": "2023-07-28",
+   "exit": "2023-08-04",
+   "contract": "TX202308",
+   "p_entry": 17262.0,
+   "p_exit": 16824.0,
+   "gross_pct": -2.537,
+   "net_pct": -2.567
+  },
+  {
+   "month": "2023-08",
+   "entry": "2023-08-30",
+   "exit": "2023-09-05",
+   "contract": "TX202309",
+   "p_entry": 16724.0,
+   "p_exit": 16754.0,
+   "gross_pct": 0.179,
+   "net_pct": 0.148
+  },
+  {
+   "month": "2023-09",
+   "entry": "2023-09-27",
+   "exit": "2023-10-04",
+   "contract": "TX202310",
+   "p_entry": 16311.0,
+   "p_exit": 16245.0,
+   "gross_pct": -0.405,
+   "net_pct": -0.436
+  },
+  {
+   "month": "2023-10",
+   "entry": "2023-10-30",
+   "exit": "2023-11-03",
+   "contract": "TX202311",
+   "p_entry": 16157.0,
+   "p_exit": 16512.0,
+   "gross_pct": 2.197,
+   "net_pct": 2.165
+  },
+  {
+   "month": "2023-11",
+   "entry": "2023-11-29",
+   "exit": "2023-12-05",
+   "contract": "TX202312",
+   "p_entry": 17334.0,
+   "p_exit": 17309.0,
+   "gross_pct": -0.144,
+   "net_pct": -0.174
+  },
+  {
+   "month": "2023-12",
+   "entry": "2023-12-28",
+   "exit": "2024-01-04",
+   "contract": "TX202401",
+   "p_entry": 17865.0,
+   "p_exit": 17546.0,
+   "gross_pct": -1.786,
+   "net_pct": -1.815
+  },
+  {
+   "month": "2024-01",
+   "entry": "2024-01-30",
+   "exit": "2024-02-05",
+   "contract": "TX202402",
+   "p_entry": 18081.0,
+   "p_exit": 18086.0,
+   "gross_pct": 0.028,
+   "net_pct": -0.001
+  },
+  {
+   "month": "2024-02",
+   "entry": "2024-02-27",
+   "exit": "2024-03-05",
+   "contract": "TX202403",
+   "p_entry": 18867.0,
+   "p_exit": 19389.0,
+   "gross_pct": 2.767,
+   "net_pct": 2.739
+  },
+  {
+   "month": "2024-03",
+   "entry": "2024-03-28",
+   "exit": "2024-04-03",
+   "contract": "TX202404",
+   "p_entry": 20203.0,
+   "p_exit": 20349.0,
+   "gross_pct": 0.723,
+   "net_pct": 0.696
+  },
+  {
+   "month": "2024-04",
+   "entry": "2024-04-29",
+   "exit": "2024-05-06",
+   "contract": "TX202405",
+   "p_entry": 20552.0,
+   "p_exit": 20602.0,
+   "gross_pct": 0.243,
+   "net_pct": 0.217
+  },
+  {
+   "month": "2024-05",
+   "entry": "2024-05-30",
+   "exit": "2024-06-05",
+   "contract": "TX202406",
+   "p_entry": 21391.0,
+   "p_exit": 21463.0,
+   "gross_pct": 0.337,
+   "net_pct": 0.312
+  },
+  {
+   "month": "2024-06",
+   "entry": "2024-06-27",
+   "exit": "2024-07-03",
+   "contract": "TX202407",
+   "p_entry": 22793.0,
+   "p_exit": 23185.0,
+   "gross_pct": 1.72,
+   "net_pct": 1.696
+  },
+  {
+   "month": "2024-07",
+   "entry": "2024-07-30",
+   "exit": "2024-08-05",
+   "contract": "TX202408",
+   "p_entry": 22246.0,
+   "p_exit": 19374.0,
+   "gross_pct": -12.91,
+   "net_pct": -12.934
+  },
+  {
+   "month": "2024-08",
+   "entry": "2024-08-29",
+   "exit": "2024-09-04",
+   "contract": "TX202409",
+   "p_entry": 22176.0,
+   "p_exit": 20947.0,
+   "gross_pct": -5.542,
+   "net_pct": -5.566
+  },
+  {
+   "month": "2024-09",
+   "entry": "2024-09-27",
+   "exit": "2024-10-07",
+   "contract": "TX202410",
+   "p_entry": 22884.0,
+   "p_exit": 22779.0,
+   "gross_pct": -0.459,
+   "net_pct": -0.482
+  },
+  {
+   "month": "2024-10",
+   "entry": "2024-10-29",
+   "exit": "2024-11-05",
+   "contract": "TX202411",
+   "p_entry": 22976.0,
+   "p_exit": 23135.0,
+   "gross_pct": 0.692,
+   "net_pct": 0.668
+  },
+  {
+   "month": "2024-11",
+   "entry": "2024-11-28",
+   "exit": "2024-12-04",
+   "contract": "TX202412",
+   "p_entry": 22337.0,
+   "p_exit": 23294.0,
+   "gross_pct": 4.284,
+   "net_pct": 4.26
+  },
+  {
+   "month": "2024-12",
+   "entry": "2024-12-30",
+   "exit": "2025-01-06",
+   "contract": "TX202501",
+   "p_entry": 23177.0,
+   "p_exit": 23609.0,
+   "gross_pct": 1.864,
+   "net_pct": 1.84
+  },
+  {
+   "month": "2025-01",
+   "entry": "2025-01-21",
+   "exit": "2025-02-05",
+   "contract": "TX202502",
+   "p_entry": 23365.0,
+   "p_exit": 23133.0,
+   "gross_pct": -0.993,
+   "net_pct": -1.016
+  },
+  {
+   "month": "2025-02",
+   "entry": "2025-02-26",
+   "exit": "2025-03-05",
+   "contract": "TX202503",
+   "p_entry": 23421.0,
+   "p_exit": 22888.0,
+   "gross_pct": -2.276,
+   "net_pct": -2.299
+  },
+  {
+   "month": "2025-03",
+   "entry": "2025-03-28",
+   "exit": "2025-04-07",
+   "contract": "TX202504",
+   "p_entry": 21603.0,
+   "p_exit": 19167.0,
+   "gross_pct": -11.276,
+   "net_pct": -11.301
+  },
+  {
+   "month": "2025-04",
+   "entry": "2025-04-29",
+   "exit": "2025-05-06",
+   "contract": "TX202505",
+   "p_entry": 20154.0,
+   "p_exit": 20337.0,
+   "gross_pct": 0.908,
+   "net_pct": 0.882
+  },
+  {
+   "month": "2025-05",
+   "entry": "2025-05-28",
+   "exit": "2025-06-04",
+   "contract": "TX202506",
+   "p_entry": 21252.0,
+   "p_exit": 21482.0,
+   "gross_pct": 1.082,
+   "net_pct": 1.057
+  },
+  {
+   "month": "2025-06",
+   "entry": "2025-06-27",
+   "exit": "2025-07-03",
+   "contract": "TX202507",
+   "p_entry": 22121.0,
+   "p_exit": 22675.0,
+   "gross_pct": 2.504,
+   "net_pct": 2.48
+  },
+  {
+   "month": "2025-07",
+   "entry": "2025-07-30",
+   "exit": "2025-08-05",
+   "contract": "TX202508",
+   "p_entry": 23361.0,
+   "p_exit": 23575.0,
+   "gross_pct": 0.916,
+   "net_pct": 0.893
+  },
+  {
+   "month": "2025-08",
+   "entry": "2025-08-28",
+   "exit": "2025-09-03",
+   "contract": "TX202509",
+   "p_entry": 24228.0,
+   "p_exit": 23997.0,
+   "gross_pct": -0.953,
+   "net_pct": -0.976
+  },
+  {
+   "month": "2025-09",
+   "entry": "2025-09-26",
+   "exit": "2025-10-03",
+   "contract": "TX202510",
+   "p_entry": 25669.0,
+   "p_exit": 26745.0,
+   "gross_pct": 4.192,
+   "net_pct": 4.17
+  },
+  {
+   "month": "2025-10",
+   "entry": "2025-10-30",
+   "exit": "2025-11-05",
+   "contract": "TX202511",
+   "p_entry": 28398.0,
+   "p_exit": 27805.0,
+   "gross_pct": -2.088,
+   "net_pct": -2.108
+  },
+  {
+   "month": "2025-11",
+   "entry": "2025-11-27",
+   "exit": "2025-12-03",
+   "contract": "TX202512",
+   "p_entry": 27583.0,
+   "p_exit": 27758.0,
+   "gross_pct": 0.634,
+   "net_pct": 0.614
+  },
+  {
+   "month": "2025-12",
+   "entry": "2025-12-30",
+   "exit": "2026-01-06",
+   "contract": "TX202601",
+   "p_entry": 28881.0,
+   "p_exit": 30617.0,
+   "gross_pct": 6.011,
+   "net_pct": 5.991
+  },
+  {
+   "month": "2026-01",
+   "entry": "2026-01-29",
+   "exit": "2026-02-04",
+   "contract": "TX202602",
+   "p_entry": 32777.0,
+   "p_exit": 32423.0,
+   "gross_pct": -1.08,
+   "net_pct": -1.098
+  },
+  {
+   "month": "2026-02",
+   "entry": "2026-02-25",
+   "exit": "2026-03-04",
+   "contract": "TX202603",
+   "p_entry": 35490.0,
+   "p_exit": 32834.0,
+   "gross_pct": -7.484,
+   "net_pct": -7.5
+  },
+  {
+   "month": "2026-03",
+   "entry": "2026-03-30",
+   "exit": "2026-04-07",
+   "contract": "TX202604",
+   "p_entry": 32468.0,
+   "p_exit": 33159.0,
+   "gross_pct": 2.128,
+   "net_pct": 2.11
+  },
+  {
+   "month": "2026-04",
+   "entry": "2026-04-29",
+   "exit": "2026-05-06",
+   "contract": "TX202605",
+   "p_entry": 39490.0,
+   "p_exit": 41503.0,
+   "gross_pct": 5.097,
+   "net_pct": 5.082
+  },
+  {
+   "month": "2026-05",
+   "entry": "2026-05-28",
+   "exit": "2026-06-03",
+   "contract": "TX202606",
+   "p_entry": 43842.0,
+   "p_exit": 46868.0,
+   "gross_pct": 6.902,
+   "net_pct": 6.888
+  },
+  {
+   "month": "2026-06",
+   "entry": "2026-06-29",
+   "exit": "2026-07-03",
+   "contract": "TX202607",
+   "p_entry": 45550.0,
+   "p_exit": 46966.0,
+   "gross_pct": 3.109,
+   "net_pct": 3.095
+  },
+  {
+   "month": "2026-07",
+   "entry": "2026-07-30",
+   "exit": "2026-08-05",
+   "contract": "TX202608",
+   "p_entry": 40270.0,
+   "p_exit": 44514.0,
+   "gross_pct": 10.539,
+   "net_pct": 10.523
+  },
+  {
+   "month": "2026-08",
+   "entry": "2026-08-28",
+   "exit": "2026-09-03",
+   "contract": "TX202609",
+   "p_entry": 46357.0,
+   "p_exit": 45837.0,
+   "gross_pct": -1.122,
+   "net_pct": -1.135
+  },
+  {
+   "month": "2026-09",
+   "entry": "2026-09-29",
+   "exit": "2026-10-05",
+   "contract": "TX202610",
+   "p_entry": 47767.0,
+   "p_exit": 49949.0,
+   "gross_pct": 4.568,
+   "net_pct": 4.554
+  }
+ ],
+ "boundary_trade_2021_12_excluded": [
+  {
+   "month": "2021-12",
+   "net": 0.0109
+  }
+ ],
+ "mini_micro": {
+  "TX": {
+   "mult_per_pt": 200,
+   "one_lot_notional_2026_10_05": 9989800.0,
+   "one_lot_notional_2022_01_03": 3654600.0,
+   "margin_assumed_15pct_2026_10": 1498470.0,
+   "round_trip_cost_pts_at_2026_10": 6.498,
+   "round_trip_cost_bps_at_2026_10": 1.3009,
+   "valid_net_mean_pct": 0.3179,
+   "valid_t": 0.6351,
+   "valid_sharpe": 0.3042,
+   "valid_CAGR": 0.0302,
+   "cost_share_of_gross": 0.0761,
+   "avg_cost_bps": 2.6172
+  },
+  "MTX": {
+   "mult_per_pt": 50,
+   "one_lot_notional_2026_10_05": 2497450.0,
+   "one_lot_notional_2022_01_03": 913650.0,
+   "margin_assumed_15pct_2026_10": 374617.5,
+   "round_trip_cost_pts_at_2026_10": 7.998,
+   "round_trip_cost_bps_at_2026_10": 1.6012,
+   "valid_net_mean_pct": 0.3105,
+   "valid_t": 0.6203,
+   "valid_sharpe": 0.297,
+   "valid_CAGR": 0.0293,
+   "cost_share_of_gross": 0.0975,
+   "avg_cost_bps": 3.356
+  },
+  "TMF": {
+   "mult_per_pt": 10,
+   "one_lot_notional_2026_10_05": 499490.0,
+   "one_lot_notional_2022_01_03": 182730.0,
+   "margin_assumed_15pct_2026_10": 74923.5,
+   "round_trip_cost_pts_at_2026_10": 15.998,
+   "round_trip_cost_bps_at_2026_10": 3.2029,
+   "valid_net_mean_pct": 0.2711,
+   "valid_t": 0.5413,
+   "valid_sharpe": 0.2582,
+   "valid_CAGR": 0.0244,
+   "cost_share_of_gross": 0.212,
+   "avg_cost_bps": 7.2964
+  },
+  "note": "MTX、TMF 價格用 TX 近似（本機無其行情）；TMF 2024-07 才上市，之前為假想；保證金 15% 為假設（本機無期交所保證金表）。"
+ },
+ "surge_combo_valid": {
+  "SURGE_alone": {
+   "n_days": 1152,
+   "CAGR": 0.4917,
+   "vol": 0.2734,
+   "sharpe": 1.6006,
+   "maxDD": -0.3161,
+   "maxDD_trough": "2025-04-09",
+   "yearly": {
+    "2022": -0.1745,
+    "2023": 0.5772,
+    "2024": 0.6463,
+    "2025": 0.5674,
+    "2026": 0.9513
+   },
+   "worst_day": -0.0999,
+   "worst_day_date": "2025-04-07"
+  },
+  "SURGE50_TOM50_daily_rebal": {
+   "n_days": 1152,
+   "CAGR": 0.2492,
+   "vol": 0.1723,
+   "sharpe": 1.3785,
+   "maxDD": -0.2806,
+   "maxDD_trough": "2025-04-09",
+   "yearly": {
+    "2022": -0.0818,
+    "2023": 0.288,
+    "2024": 0.2149,
+    "2025": 0.226,
+    "2026": 0.6163
+   },
+   "worst_day": -0.1002,
+   "worst_day_date": "2025-04-07"
+  },
+  "SURGE85_plus_TOM_overlay_1x(15%保證金帳戶)": {
+   "n_days": 1152,
+   "CAGR": 0.4357,
+   "vol": 0.3062,
+   "sharpe": 1.3375,
+   "maxDD": -0.4698,
+   "maxDD_trough": "2025-04-09",
+   "yearly": {
+    "2022": -0.145,
+    "2023": 0.5372,
+    "2024": 0.34,
+    "2025": 0.3664,
+    "2026": 1.2761
+   },
+   "worst_day": -0.1854,
+   "worst_day_date": "2025-04-07"
+  },
+  "SURGE50_TXBH50_daily_rebal(對照)": {
+   "n_days": 1152,
+   "CAGR": 0.3666,
+   "vol": 0.2375,
+   "sharpe": 1.4347,
+   "maxDD": -0.3056,
+   "maxDD_trough": "2025-04-09",
+   "yearly": {
+    "2022": -0.174,
+    "2023": 0.4246,
+    "2024": 0.4415,
+    "2025": 0.4232,
+    "2026": 0.7989
+   },
+   "worst_day": -0.1001,
+   "worst_day_date": "2025-04-07"
+  },
+  "TOM_alone": {
+   "n_days": 1152,
+   "CAGR": 0.0302,
+   "vol": 0.1233,
+   "sharpe": 0.3042,
+   "maxDD": -0.2702,
+   "maxDD_trough": "2025-06-02",
+   "yearly": {
+    "2022": 0.0079,
+    "2023": 0.0443,
+    "2024": -0.1135,
+    "2025": -0.0545,
+    "2026": 0.3039
+   },
+   "worst_day": -0.1004,
+   "worst_day_date": "2025-04-07"
+  },
+  "note": "每日再平衡近似、不計再平衡成本；overlay 版窗口內期貨名目＝總資產 1 倍、保證金放 15%（假設），保證金現金 0 利率、未模擬追繳。"
+ },
+ "other_grids_reference_only": {
+  "G2": {
+   "window": "(2,3)",
+   "filter20": false,
+   "n": 57,
+   "net_mean_pct": 0.2818,
+   "t": 0.5568,
+   "ex_top5_pct": -0.2837,
+   "sharpe": 0.2595,
+   "cost_x2_pct": 0.2557
+  },
+  "G3": {
+   "window": "(3,4)",
+   "filter20": false,
+   "n": 56,
+   "net_mean_pct": 0.5305,
+   "t": 1.0029,
+   "ex_top5_pct": 0.0134,
+   "sharpe": 0.433,
+   "cost_x2_pct": 0.5041
+  },
+  "G4": {
+   "window": "(1,3)",
+   "filter20": true,
+   "n": 38,
+   "net_mean_pct": 0.3333,
+   "t": 0.7269,
+   "ex_top5_pct": -0.4249,
+   "sharpe": 0.3502,
+   "cost_x2_pct": 0.3083
+  },
+  "G5": {
+   "window": "(2,3)",
+   "filter20": true,
+   "n": 34,
+   "net_mean_pct": 0.4181,
+   "t": 0.8848,
+   "ex_top5_pct": -0.3021,
+   "sharpe": 0.3822,
+   "cost_x2_pct": 0.3933
+  },
+  "G6": {
+   "window": "(3,4)",
+   "filter20": true,
+   "n": 36,
+   "net_mean_pct": 0.893,
+   "t": 2.1042,
+   "ex_top5_pct": 0.1996,
+   "sharpe": 0.7288,
+   "cost_x2_pct": 0.868
+  }
+ },
+ "position_decomposition_tx_valid_gross": {
+  "月底倒數第4日": {
+   "mean_bps": -9.4109,
+   "t": -0.5697,
+   "n": 57
+  },
+  "月底倒數第3日": {
+   "mean_bps": 0.4864,
+   "t": 0.0281,
+   "n": 58
+  },
+  "月底倒數第2日": {
+   "mean_bps": -3.3695,
+   "t": -0.2187,
+   "n": 58
+  },
+  "月底倒數第1日": {
+   "mean_bps": 20.0154,
+   "t": 0.9353,
+   "n": 58
+  },
+  "月初第1日": {
+   "mean_bps": 20.1943,
+   "t": 0.9729,
+   "n": 58
+  },
+  "月初第2日": {
+   "mean_bps": -3.8897,
+   "t": -0.2186,
+   "n": 58
+  },
+  "月初第3日": {
+   "mean_bps": 3.7033,
+   "t": 0.1191,
+   "n": 58
+  },
+  "月初第4日": {
+   "mean_bps": 30.5297,
+   "t": 1.3736,
+   "n": 57
+  },
+  "月初第5日": {
+   "mean_bps": -2.8234,
+   "t": -0.1407,
+   "n": 57
+  },
+  "所有日": {
+   "mean_bps": 10.0525,
+   "n": 1152
+  }
+ },
+ "same_window_taiex_valid_descriptive": {
+  "n": 57,
+  "mean_pct": 0.3939,
+  "median_pct": 0.6736,
+  "std_pct": 3.6637,
+  "t": 0.8116,
+  "win_rate": 0.6316,
+  "sum_pct": 22.4502,
+  "mean_ex_top5_pct": -0.2217,
+  "worst_pct": -10.9733,
+  "worst_entry": "2025-03-28",
+  "best_pct": 11.7153
+ },
+ "same_window_taiex_train_descriptive": {
+  "n": 62,
+  "mean_pct": 0.4433,
+  "median_pct": 0.4654,
+  "std_pct": 1.7732,
+  "t": 1.9687,
+  "win_rate": 0.629,
+  "sum_pct": 27.4865,
+  "mean_ex_top5_pct": 0.1858,
+  "worst_pct": -4.1218,
+  "worst_entry": "2021-04-28",
+  "best_pct": 3.8179
+ }
+}
