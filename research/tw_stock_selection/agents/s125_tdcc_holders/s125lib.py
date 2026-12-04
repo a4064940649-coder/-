@@ -132,7 +132,7 @@ def load_tdcc(end, codes):
     wd = pd.DatetimeIndex(sorted(t.date.unique()))
     out = {'wdates': wd}
     for k in ('holders', 'pct_ge400', 'pct_ge1000', 'shares_total'):
-        out[k] = t.pivot(index='date', columns='code', values=k).reindex(index=wd, columns=codes).to_numpy(float)
+        out[k] = t.pivot(index='date', columns='code', values=k).reindex(index=wd, columns=codes).to_numpy(float).copy()
     out['holders'][out['holders'] <= 0] = np.nan
     return out
 
