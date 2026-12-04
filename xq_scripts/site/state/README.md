@@ -186,3 +186,27 @@
 ## 容器被重置時（2026-11-25 發生過）
 雲端環境閒置後會被回收，/home/user 以外與未進版控的東西都會消失（外部資料倉庫、暫存的日 K 倉庫、pip 套件、面板快取）。症狀：daily_step0 報 pyarrow 找不到、daily_check 報 BrokenPipe、tsd 資料夾不存在。
 處理：先跑 `bash research/tw_stock_selection/restore_env.sh`（約 5～10 分鐘），再照每日例行。重建面板後 daily_check 可能因 res_official.json 的 N（面板股票檔數，隨上游快照變）不同而標 FAIL，但四項數字與逐日淨值差為 0 才是判準；此時回報要照實寫「數字相符、N 不同」。
+
+## 產品擁有者實際帳戶流程（2026-12-04；`owner_orders.py`、`owner_fills.py`，只產生檔案、不下單）
+解決 eng_dryrun_2026-12 issues I06（零股掛價）與 I08（1 月起要用他自己的實際持股出名單）。和網站的策略模擬帳戶（`segments.csv`、`holdings_after_*.csv`）完全分開，互不影響；選股與配置沿用 `make_list.py` 的 `compute()`／`plan()`，沒有改任何既有程式。
+- **資料夾 `state/owner/`**（只記代號、股數、價格、日期、現金；不放姓名、帳號、券商）：
+  `account_init.json`（起始：空手、現金 1,000,000）、`account.json`＋`holdings.csv`（目前帳戶狀態，`owner_fills.py` 產生）、`fill_log_template.csv`（成交紀錄空白範本，複製成 `fill_log.csv` 再填）、
+  `cash_events_template.csv`（入金／出金／現金股利／股數調整，選用，複製成 `cash_events.csv`）、`orders/`（下單表）、`README.txt`（欄位怎麼填）。
+- **訊號日晚上（接在 `monthly_rebalance.py plan` 之後）產生他的下單表**：
+  `python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <暫存>/tsd --rev-cutoff 2026-12-11T14:00:00Z`（備援營收時同樣加 `--extra-repo <資料夾>`）
+  - 讀 `state/owner/account.json`、`holdings.csv`；寫 `state/owner/orders/owner_orders_2026-12.{csv,txt,json}`。給產品擁有者的是 `.txt`（或 `.csv`）＋ `eng_dryrun_2026-12/order_guide_1214.txt`。
+  - 規則：總資產＝現金＋持股 × 訊號日收盤；保留「總資產 × 3%」現金（`--buffer 0.97`），其餘照策略規則算：賣出／續抱照名單判定、續抱不調整、新買每檔＝（投入計算的總資產 − 底倉）÷ 10（新開始＝總資產 × 0.97 × 7%）、
+    空位與底倉放 0050、錢不夠先賣 0050 再少買（全部是 `make_list.plan()` 的現行邏輯）。現金比 3% 緩衝少時不會為了補緩衝去賣 0050（表上會註明）。
+  - 掛單：買＝漲停價下一檔、賣＝跌停價上一檔，限價 ROD（直接呼叫 `monthly_rebalance.limit_prices()`，個股／ETF 級距）。零股採 A：整張 08:30～08:59 送整股單、零頭 09:00 起送盤中零股單，同一個價；開盤漲停／跌停沒成交立刻刪單，買不到不追、不遞補。
+  - 會和 `lists/2026-12.json`（正式空倉版名單）核對訊號日、前 20 名、買進名單；不同就停（`--force` 才產生）。所以要用和 `plan` 相同的倉庫與 `--rev-cutoff`。
+  - 表尾有合計、預估現金剩餘、「買進平均再貴幾 % 以內現金都夠」、下單步驟。金額都是訊號日收盤估的，實際以開盤成交為準。
+- **執行日收盤後記成交、更新帳戶**：
+  1. 產品擁有者把當天每一筆委託記到 `state/owner/fill_log.csv`（一筆委託一列；整股、零股分開；沒成交也記、成交股數填 0；累積往下加）。欄位：日期、代號、買賣、整股或零股、委託價、成交股數、成交均價、手續費、交易稅、當日整股開盤價、備註。
+  2. `python3 -I -B xq_scripts/site/owner_fills.py --tsd <暫存>/tsd`（官方日 K 倉庫已更新到執行日；會補上／核對「當日整股開盤價」，填的和官方不同以官方為準）
+     - 每次都從 `account_init.json` 把全部成交紀錄與 `cash_events.csv` 重算一遍（重跑結果相同，不會重複累加），寫 `account.json`、`holdings.csv`、`fill_stats.csv`（逐筆）、`fill_report.txt`。
+     - 檢查：賣超過持有、現金變負、欄位填錯都會停下來不寫檔。底倉股數取當月下單表 json 的「換股後底倉股數」（不超過實際 0050 股數）。
+     - `fill_report.txt` 第二節＝成交價相對當日整股開盤價的「不利差 %」（買貴／賣便宜為正），**整股、零股分開**統計——S86 指出零股實際差多少是最大的未驗證成本（回測假設每邊 0.3%＋半檔）。
+  3. 期間有領現金股利、配股、分割、入金／出金：記到 `state/owner/cash_events.csv` 再重跑第 2 步（程式不會自動從除權息資料調整他的帳戶）。
+- **下個月**：同一行 `owner_orders.py`（改月份）就會用他的實際持股與現金出賣出／續抱／買進。上個月漲停沒買到的錢留在現金，這時算進總資產重新分配。
+- 單元測試：`python3 -I -B xq_scripts/site/test_owner_tools.py`（漲跌停／跳動單位對獨立算法 12,250 個價位＋16 個手算價位、記帳逐元核對）。演練：`owner_orders.py --drill-signal-date latest --state-dir <暫存> …`（輸出標「演練」，不能指到正式 `state/owner`）。
+- 已知限制與沙盒測試紀錄：`research/tw_stock_selection/agents/eng_owner_account_2026-12/CHANGES.txt`、`test_log.txt`。
