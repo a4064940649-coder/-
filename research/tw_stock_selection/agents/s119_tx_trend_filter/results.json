@@ -1,0 +1,917 @@
+{
+ "stage": "validate",
+ "frozen_grid": "G1_MA20_LF",
+ "period": [
+  "2022-01-01",
+  "2026-10-31"
+ ],
+ "data_end": "2026-10-05",
+ "code_matches_prereg": true,
+ "data_matches_prereg": true,
+ "frozen_sha256": "da53fb1bf251f07cd7c5b7833ad60339e102c2cbd07a289d80dcc3271188f8f2",
+ "bh_tx": {
+  "n_days": 1152,
+  "CAGR": 0.2534,
+  "vol": 0.2265,
+  "sharpe": 1.1112,
+  "maxDD": -0.303,
+  "maxDD_peak": "2024-07-11",
+  "maxDD_trough": "2025-04-09",
+  "worst_day": -0.1003,
+  "worst_day_date": "2025-04-07",
+  "yearly": {
+   "2022": -0.1747,
+   "2023": 0.2894,
+   "2024": 0.2784,
+   "2025": 0.2822,
+   "2026": 0.6582
+  },
+  "corr_surge": 0.8037
+ },
+ "frozen_result": {
+  "close": {
+   "n_days": 1152,
+   "CAGR": 0.188,
+   "vol": 0.1473,
+   "sharpe": 1.2436,
+   "maxDD": -0.1577,
+   "maxDD_peak": "2024-07-11",
+   "maxDD_trough": "2025-03-03",
+   "worst_day": -0.0569,
+   "worst_day_date": "2026-03-09",
+   "yearly": {
+    "2022": 0.0141,
+    "2023": 0.1062,
+    "2024": 0.1421,
+    "2025": 0.2502,
+    "2026": 0.4035
+   },
+   "in_market_day": 0.6319,
+   "long_share": 0.6319,
+   "short_share": 0.0,
+   "sides_per_year": 37.4306,
+   "cost_pp_per_year": 0.4811,
+   "gross_CAGR": 0.1938,
+   "vs_bh": {
+    "beta": 0.422,
+    "alpha_ann": 0.077,
+    "alpha_t": 1.4887,
+    "corr": 0.6488
+   },
+   "lev_k": 1.5,
+   "levered": {
+    "CAGR": 0.2844,
+    "vol": 0.221,
+    "sharpe": 1.2436,
+    "maxDD": -0.2308,
+    "worst_day": -0.0854,
+    "worst_day_date": "2026-03-09",
+    "yearly": {
+     "2022": 0.0169,
+     "2023": 0.1593,
+     "2024": 0.2121,
+     "2025": 0.3882,
+     "2026": 0.6354
+    }
+   },
+   "gates": {
+    "J1_sharpe_ge_bh": true,
+    "J2_mdd_shallower_5pp": true,
+    "J3_levered_cagr_ge_bh": true
+   },
+   "gates_all": true,
+   "corr_surge": {
+    "all_days": 0.5122,
+    "in_market_days_only": 0.7477,
+    "n": 1152
+   },
+   "legs": {
+    "n": 58,
+    "win_rate": 0.3793,
+    "mean_pct": 1.5532,
+    "median_pct": -0.7001,
+    "best_pct": 20.4946,
+    "worst_pct": -6.2448,
+    "avg_days": 12.5517,
+    "median_days": 7.5,
+    "share_of_legs_le_3d": 0.3621,
+    "sum_log_top5_share": 0.8638
+   },
+   "expost_k": 1.5,
+   "expost_k_levered_CAGR": 0.2844,
+   "boot_sharpe_diff_vs_bh": {
+    "p2.5": -0.6043,
+    "median": 0.0912,
+    "p97.5": 0.8281,
+    "prob_diff_gt_0": 0.604,
+    "block": 20,
+    "n": 2000
+   },
+   "margin_risk": {
+    "assumption": "原始保證金＝名目 15%、維持保證金＝原始 × 0.75（假設；本機無期交所保證金表）。逆向幅度以名目為分母。",
+    "worst_close_to_close_1x": -0.0569,
+    "worst_close_to_close_date": "2026-03-09",
+    "worst_overnight_gap_1x": -0.0634,
+    "worst_overnight_gap_date": "2026-06-08",
+    "worst_adverse_excursion_1x": -0.0765,
+    "worst_adverse_excursion_date": "2026-03-09",
+    "days_excursion_gt_3.75pct(只放 1 倍原始保證金就會低於維持)": 6,
+    "days_excursion_gt_11.25pct(放 1.5 倍原始保證金仍低於維持)": 0,
+    "lev_k": 1.5,
+    "worst_day_equity_loss_at_k": -0.0854,
+    "worst_excursion_equity_loss_at_k": -0.1148,
+    "fully_funded_note": "若整個帳戶淨值都放在期貨戶（名目＝淨值 × 1.50），所需原始保證金只占淨值 22.5%；要跌破維持保證金，需單日逆向超過 55%，樣本內不會發生。追繳風險只出現在「期貨戶只放保證金、其餘資金放別處」的做法。"
+   },
+   "sensitivity": {
+    "slip1": {
+     "CAGR": 0.1902,
+     "sharpe": 1.2558,
+     "maxDD": -0.1566,
+     "levered_CAGR": 0.2879,
+     "bh_CAGR": 0.2549,
+     "bh_sharpe": 1.1166,
+     "bh_maxDD": -0.3024,
+     "gates": {
+      "J1_sharpe_ge_bh": true,
+      "J2_mdd_shallower_5pp": true,
+      "J3_levered_cagr_ge_bh": true
+     }
+    },
+    "slip3": {
+     "CAGR": 0.1859,
+     "sharpe": 1.2314,
+     "maxDD": -0.1589,
+     "levered_CAGR": 0.2809,
+     "bh_CAGR": 0.2519,
+     "bh_sharpe": 1.1059,
+     "bh_maxDD": -0.3036,
+     "gates": {
+      "J1_sharpe_ge_bh": true,
+      "J2_mdd_shallower_5pp": true,
+      "J3_levered_cagr_ge_bh": true
+     }
+    },
+    "slip5": {
+     "CAGR": 0.1816,
+     "sharpe": 1.207,
+     "maxDD": -0.1611,
+     "levered_CAGR": 0.274,
+     "bh_CAGR": 0.2489,
+     "bh_sharpe": 1.0953,
+     "bh_maxDD": -0.3047,
+     "gates": {
+      "J1_sharpe_ge_bh": true,
+      "J2_mdd_shallower_5pp": true,
+      "J3_levered_cagr_ge_bh": true
+     }
+    },
+    "all_cost_x2": {
+     "CAGR": 0.1823,
+     "sharpe": 1.2111,
+     "maxDD": -0.1608,
+     "levered_CAGR": 0.2752,
+     "bh_CAGR": 0.2494,
+     "bh_sharpe": 1.0971,
+     "bh_maxDD": -0.3045,
+     "gates": {
+      "J1_sharpe_ge_bh": true,
+      "J2_mdd_shallower_5pp": true,
+      "J3_levered_cagr_ge_bh": true
+     }
+    }
+   }
+  },
+  "open": {
+   "n_days": 1152,
+   "CAGR": 0.1575,
+   "vol": 0.1469,
+   "sharpe": 1.0692,
+   "maxDD": -0.2012,
+   "maxDD_peak": "2024-07-11",
+   "maxDD_trough": "2025-04-28",
+   "worst_day": -0.0569,
+   "worst_day_date": "2026-03-09",
+   "yearly": {
+    "2022": 0.0112,
+    "2023": 0.0585,
+    "2024": 0.1387,
+    "2025": 0.2103,
+    "2026": 0.3483
+   },
+   "in_market_day": 0.6319,
+   "long_share": 0.6319,
+   "short_share": 0.0,
+   "sides_per_year": 39.1319,
+   "cost_pp_per_year": 0.5011,
+   "gross_CAGR": 0.1633,
+   "vs_bh": {
+    "beta": 0.414,
+    "alpha_ann": 0.0529,
+    "alpha_t": 1.0133,
+    "corr": 0.6384
+   },
+   "lev_k": 1.5,
+   "levered": {
+    "CAGR": 0.2352,
+    "vol": 0.2203,
+    "sharpe": 1.0692,
+    "maxDD": -0.2899,
+    "worst_day": -0.0854,
+    "worst_day_date": "2026-03-09",
+    "yearly": {
+     "2022": 0.0126,
+     "2023": 0.0851,
+     "2024": 0.2065,
+     "2025": 0.3217,
+     "2026": 0.5406
+    }
+   },
+   "gates": {
+    "J1_sharpe_ge_bh": false,
+    "J2_mdd_shallower_5pp": true,
+    "J3_levered_cagr_ge_bh": false
+   },
+   "gates_all": false,
+   "corr_surge": {
+    "all_days": 0.5066,
+    "in_market_days_only": 0.718,
+    "n": 1152
+   },
+   "legs": {
+    "n": 58,
+    "win_rate": 0.3448,
+    "mean_pct": 1.0583,
+    "median_pct": -0.678,
+    "best_pct": 15.3058,
+    "worst_pct": -6.3829,
+    "avg_days": 12.5517,
+    "median_days": 7.5,
+    "share_of_legs_le_3d": 0.3621,
+    "sum_log_top5_share": 1.1407
+   },
+   "expost_k": 1.5,
+   "expost_k_levered_CAGR": 0.2352,
+   "boot_sharpe_diff_vs_bh": {
+    "p2.5": -0.7432,
+    "median": -0.0741,
+    "p97.5": 0.6694,
+    "prob_diff_gt_0": 0.4195,
+    "block": 20,
+    "n": 2000
+   },
+   "margin_risk": {
+    "assumption": "原始保證金＝名目 15%、維持保證金＝原始 × 0.75（假設；本機無期交所保證金表）。逆向幅度以名目為分母。",
+    "worst_close_to_close_1x": -0.0569,
+    "worst_close_to_close_date": "2026-03-09",
+    "worst_overnight_gap_1x": -0.0634,
+    "worst_overnight_gap_date": "2026-06-08",
+    "worst_adverse_excursion_1x": -0.0765,
+    "worst_adverse_excursion_date": "2026-03-09",
+    "days_excursion_gt_3.75pct(只放 1 倍原始保證金就會低於維持)": 6,
+    "days_excursion_gt_11.25pct(放 1.5 倍原始保證金仍低於維持)": 0,
+    "lev_k": 1.5,
+    "worst_day_equity_loss_at_k": -0.0854,
+    "worst_excursion_equity_loss_at_k": -0.1148,
+    "fully_funded_note": "若整個帳戶淨值都放在期貨戶（名目＝淨值 × 1.50），所需原始保證金只占淨值 22.5%；要跌破維持保證金，需單日逆向超過 55%，樣本內不會發生。追繳風險只出現在「期貨戶只放保證金、其餘資金放別處」的做法。"
+   },
+   "sensitivity": {
+    "slip1": {
+     "CAGR": 0.1596,
+     "sharpe": 1.082,
+     "maxDD": -0.2001,
+     "levered_CAGR": 0.2386,
+     "bh_CAGR": 0.2549,
+     "bh_sharpe": 1.1166,
+     "bh_maxDD": -0.3024,
+     "gates": {
+      "J1_sharpe_ge_bh": false,
+      "J2_mdd_shallower_5pp": true,
+      "J3_levered_cagr_ge_bh": false
+     }
+    },
+    "slip3": {
+     "CAGR": 0.1553,
+     "sharpe": 1.0564,
+     "maxDD": -0.2023,
+     "levered_CAGR": 0.2317,
+     "bh_CAGR": 0.2519,
+     "bh_sharpe": 1.1059,
+     "bh_maxDD": -0.3036,
+     "gates": {
+      "J1_sharpe_ge_bh": false,
+      "J2_mdd_shallower_5pp": true,
+      "J3_levered_cagr_ge_bh": false
+     }
+    },
+    "slip5": {
+     "CAGR": 0.151,
+     "sharpe": 1.0309,
+     "maxDD": -0.2045,
+     "levered_CAGR": 0.2248,
+     "bh_CAGR": 0.2489,
+     "bh_sharpe": 1.0953,
+     "bh_maxDD": -0.3047,
+     "gates": {
+      "J1_sharpe_ge_bh": false,
+      "J2_mdd_shallower_5pp": true,
+      "J3_levered_cagr_ge_bh": false
+     }
+    },
+    "all_cost_x2": {
+     "CAGR": 0.1517,
+     "sharpe": 1.0351,
+     "maxDD": -0.2042,
+     "levered_CAGR": 0.2259,
+     "bh_CAGR": 0.2494,
+     "bh_sharpe": 1.0971,
+     "bh_maxDD": -0.3045,
+     "gates": {
+      "J1_sharpe_ge_bh": false,
+      "J2_mdd_shallower_5pp": true,
+      "J3_levered_cagr_ge_bh": false
+     }
+    }
+   }
+  }
+ },
+ "criteria": {
+  "close": {
+   "values": {
+    "sharpe": 1.2436,
+    "bh_sharpe": 1.1112,
+    "maxDD": -0.1577,
+    "bh_maxDD": -0.303,
+    "mdd_gap_pp": 14.5275,
+    "lev_k_frozen": 1.5,
+    "levered_CAGR": 0.2844,
+    "bh_CAGR": 0.2534
+   },
+   "gates": {
+    "J1_sharpe_ge_bh": true,
+    "J2_mdd_shallower_5pp": true,
+    "J3_levered_cagr_ge_bh": true,
+    "J4_cost_x2_same_verdict": true
+   },
+   "cost_x2_gates": {
+    "J1_sharpe_ge_bh": true,
+    "J2_mdd_shallower_5pp": true,
+    "J3_levered_cagr_ge_bh": true
+   },
+   "cost_x2_values": {
+    "sharpe": 1.2111,
+    "bh_sharpe": 1.0971,
+    "maxDD": -0.1608,
+    "bh_maxDD": -0.3045,
+    "levered_CAGR": 0.2752,
+    "bh_CAGR": 0.2494
+   },
+   "pass": true
+  },
+  "open": {
+   "values": {
+    "sharpe": 1.0692,
+    "bh_sharpe": 1.1112,
+    "maxDD": -0.2012,
+    "bh_maxDD": -0.303,
+    "mdd_gap_pp": 10.1822,
+    "lev_k_frozen": 1.5,
+    "levered_CAGR": 0.2352,
+    "bh_CAGR": 0.2534
+   },
+   "gates": {
+    "J1_sharpe_ge_bh": false,
+    "J2_mdd_shallower_5pp": true,
+    "J3_levered_cagr_ge_bh": false,
+    "J4_cost_x2_same_verdict": true
+   },
+   "cost_x2_gates": {
+    "J1_sharpe_ge_bh": false,
+    "J2_mdd_shallower_5pp": true,
+    "J3_levered_cagr_ge_bh": false
+   },
+   "cost_x2_values": {
+    "sharpe": 1.0351,
+    "bh_sharpe": 1.0971,
+    "maxDD": -0.2042,
+    "bh_maxDD": -0.3045,
+    "levered_CAGR": 0.2259,
+    "bh_CAGR": 0.2494
+   },
+   "pass": false
+  }
+ },
+ "PASS": false,
+ "surge_bear_windows": {
+  "2022_full_year": {
+   "SURGE": {
+    "return": -0.1745,
+    "maxDD_in_window": -0.2756
+   },
+   "TX_BH": {
+    "return": -0.1747,
+    "maxDD_in_window": -0.2759
+   },
+   "strategy_close": {
+    "return": 0.0141,
+    "maxDD_in_window": -0.0855
+   },
+   "strategy_open": {
+    "return": 0.0112,
+    "maxDD_in_window": -0.0987
+   },
+   "strategy_close_levered_k": {
+    "return": 0.0169,
+    "maxDD_in_window": -0.1266
+   }
+  },
+  "2024-07_to_2025-04": {
+   "SURGE": {
+    "return": -0.0331,
+    "maxDD_in_window": -0.3161
+   },
+   "TX_BH": {
+    "return": -0.1339,
+    "maxDD_in_window": -0.303
+   },
+   "strategy_close": {
+    "return": -0.0947,
+    "maxDD_in_window": -0.1577
+   },
+   "strategy_open": {
+    "return": -0.1453,
+    "maxDD_in_window": -0.2012
+   },
+   "strategy_close_levered_k": {
+    "return": -0.1432,
+    "maxDD_in_window": -0.2308
+   }
+  },
+  "SURGE_maxDD_window_2024-07-17_2025-04-09": {
+   "SURGE": {
+    "return": -0.3161,
+    "maxDD_in_window": -0.3046
+   },
+   "TX_BH": {
+    "return": -0.2854,
+    "maxDD_in_window": -0.2839
+   },
+   "strategy_close": {
+    "return": -0.1365,
+    "maxDD_in_window": -0.1246
+   },
+   "strategy_open": {
+    "return": -0.181,
+    "maxDD_in_window": -0.1673
+   },
+   "strategy_close_levered_k": {
+    "return": -0.2013,
+    "maxDD_in_window": -0.1847
+   }
+  },
+  "SURGE_2022_peak_trough_2022-03-29_2022-10-25": {
+   "SURGE": {
+    "return": -0.2756,
+    "maxDD_in_window": -0.2669
+   },
+   "TX_BH": {
+    "return": -0.2405,
+    "maxDD_in_window": -0.2489
+   },
+   "strategy_close": {
+    "return": -0.0215,
+    "maxDD_in_window": -0.0461
+   },
+   "strategy_open": {
+    "return": -0.0479,
+    "maxDD_in_window": -0.0642
+   },
+   "strategy_close_levered_k": {
+    "return": -0.0339,
+    "maxDD_in_window": -0.0687
+   }
+  }
+ },
+ "surge_combo_valid": {
+  "SURGE_alone": {
+   "n_days": 1152,
+   "CAGR": 0.4917,
+   "vol": 0.2734,
+   "sharpe": 1.6006,
+   "maxDD": -0.3161,
+   "maxDD_peak": "2024-07-17",
+   "maxDD_trough": "2025-04-09",
+   "worst_day": -0.0999,
+   "worst_day_date": "2025-04-07",
+   "yearly": {
+    "2022": -0.1745,
+    "2023": 0.5772,
+    "2024": 0.6463,
+    "2025": 0.5674,
+    "2026": 0.9513
+   }
+  },
+  "SURGE50_strategy_close50": {
+   "n_days": 1152,
+   "CAGR": 0.3405,
+   "vol": 0.1856,
+   "sharpe": 1.6729,
+   "maxDD": -0.2296,
+   "maxDD_peak": "2024-07-16",
+   "maxDD_trough": "2025-04-09",
+   "worst_day": -0.0566,
+   "worst_day_date": "2026-03-09",
+   "yearly": {
+    "2022": -0.0794,
+    "2023": 0.3248,
+    "2024": 0.3787,
+    "2025": 0.4105,
+    "2026": 0.6724
+   }
+  },
+  "SURGE50_strategy_open50": {
+   "n_days": 1152,
+   "CAGR": 0.3232,
+   "vol": 0.1851,
+   "sharpe": 1.6065,
+   "maxDD": -0.2497,
+   "maxDD_peak": "2024-07-16",
+   "maxDD_trough": "2025-04-09",
+   "worst_day": -0.0566,
+   "worst_day_date": "2026-03-09",
+   "yearly": {
+    "2022": -0.0806,
+    "2023": 0.2959,
+    "2024": 0.3766,
+    "2025": 0.3877,
+    "2026": 0.6396
+   }
+  },
+  "SURGE50_strategy_close_levered50": {
+   "n_days": 1152,
+   "CAGR": 0.3949,
+   "vol": 0.2153,
+   "sharpe": 1.6543,
+   "maxDD": -0.261,
+   "maxDD_peak": "2024-07-11",
+   "maxDD_trough": "2025-04-09",
+   "worst_day": -0.0708,
+   "worst_day_date": "2026-03-09",
+   "yearly": {
+    "2022": -0.0778,
+    "2023": 0.3566,
+    "2024": 0.4217,
+    "2025": 0.4874,
+    "2026": 0.8076
+   }
+  },
+  "SURGE50_TXBH50(對照)": {
+   "n_days": 1152,
+   "CAGR": 0.3719,
+   "vol": 0.2375,
+   "sharpe": 1.4513,
+   "maxDD": -0.302,
+   "maxDD_peak": "2024-07-16",
+   "maxDD_trough": "2025-04-09",
+   "worst_day": -0.1001,
+   "worst_day_date": "2025-04-07",
+   "yearly": {
+    "2022": -0.1733,
+    "2023": 0.4288,
+    "2024": 0.456,
+    "2025": 0.4213,
+    "2026": 0.8095
+   }
+  },
+  "strategy_close_alone": {
+   "n_days": 1152,
+   "CAGR": 0.188,
+   "vol": 0.1473,
+   "sharpe": 1.2436,
+   "maxDD": -0.1577,
+   "maxDD_peak": "2024-07-11",
+   "maxDD_trough": "2025-03-03",
+   "worst_day": -0.0569,
+   "worst_day_date": "2026-03-09",
+   "yearly": {
+    "2022": 0.0141,
+    "2023": 0.1062,
+    "2024": 0.1421,
+    "2025": 0.2502,
+    "2026": 0.4035
+   }
+  },
+  "TX_BH_alone": {
+   "n_days": 1152,
+   "CAGR": 0.2534,
+   "vol": 0.2265,
+   "sharpe": 1.1112,
+   "maxDD": -0.303,
+   "maxDD_peak": "2024-07-11",
+   "maxDD_trough": "2025-04-09",
+   "worst_day": -0.1003,
+   "worst_day_date": "2025-04-07",
+   "yearly": {
+    "2022": -0.1747,
+    "2023": 0.2894,
+    "2024": 0.2784,
+    "2025": 0.2822,
+    "2026": 0.6582
+   }
+  },
+  "note": "每日再平衡近似、不計再平衡成本；共同交易日。只描述、不參與判定。"
+ },
+ "corr_matrix_valid": {
+  "SURGE": {
+   "SURGE": 1.0,
+   "TX_BH": 0.8037,
+   "strategy_close": 0.5122,
+   "strategy_open": 0.5066,
+   "strategy_close_levered_k": 0.5122
+  },
+  "TX_BH": {
+   "SURGE": 0.8037,
+   "TX_BH": 1.0,
+   "strategy_close": 0.6488,
+   "strategy_open": 0.6384,
+   "strategy_close_levered_k": 0.6488
+  },
+  "strategy_close": {
+   "SURGE": 0.5122,
+   "TX_BH": 0.6488,
+   "strategy_close": 1.0,
+   "strategy_open": 0.9323,
+   "strategy_close_levered_k": 1.0
+  },
+  "strategy_open": {
+   "SURGE": 0.5066,
+   "TX_BH": 0.6384,
+   "strategy_close": 0.9323,
+   "strategy_open": 1.0,
+   "strategy_close_levered_k": 0.9323
+  },
+  "strategy_close_levered_k": {
+   "SURGE": 0.5122,
+   "TX_BH": 0.6488,
+   "strategy_close": 1.0,
+   "strategy_open": 0.9323,
+   "strategy_close_levered_k": 1.0
+  }
+ },
+ "mini_micro": {
+  "TX": {
+   "mult_per_pt": 200,
+   "one_lot_notional_2026_10_05": 9989800.0,
+   "one_lot_notional_2022_01_03": 3654600.0,
+   "margin_assumed_15pct_2026_10": 1498470.0,
+   "side_cost_pts_at_2026_10": 3.249,
+   "side_cost_bps_at_2026_10": 0.6505,
+   "close_CAGR": 0.188,
+   "close_sharpe": 1.2436,
+   "close_maxDD": -0.1577,
+   "close_cost_pp_per_year": 0.4811,
+   "open_CAGR": 0.1575,
+   "open_sharpe": 1.0692,
+   "open_maxDD": -0.2012,
+   "open_cost_pp_per_year": 0.5011,
+   "bh_CAGR": 0.2534,
+   "bh_sharpe": 1.1112
+  },
+  "MTX": {
+   "mult_per_pt": 50,
+   "one_lot_notional_2026_10_05": 2497450.0,
+   "one_lot_notional_2022_01_03": 913650.0,
+   "margin_assumed_15pct_2026_10": 374617.5,
+   "side_cost_pts_at_2026_10": 3.999,
+   "side_cost_bps_at_2026_10": 0.8006,
+   "close_CAGR": 0.1864,
+   "close_sharpe": 1.2345,
+   "close_maxDD": -0.1586,
+   "close_cost_pp_per_year": 0.6166,
+   "open_CAGR": 0.1558,
+   "open_sharpe": 1.0596,
+   "open_maxDD": -0.202,
+   "open_cost_pp_per_year": 0.642,
+   "bh_CAGR": 0.2523,
+   "bh_sharpe": 1.1073
+  },
+  "TMF": {
+   "mult_per_pt": 10,
+   "one_lot_notional_2026_10_05": 499490.0,
+   "one_lot_notional_2022_01_03": 182730.0,
+   "margin_assumed_15pct_2026_10": 74923.5,
+   "side_cost_pts_at_2026_10": 7.999,
+   "side_cost_bps_at_2026_10": 1.6014,
+   "close_CAGR": 0.1779,
+   "close_sharpe": 1.1856,
+   "close_maxDD": -0.1631,
+   "close_cost_pp_per_year": 1.3389,
+   "open_CAGR": 0.1472,
+   "open_sharpe": 1.0084,
+   "open_maxDD": -0.2065,
+   "open_cost_pp_per_year": 1.3934,
+   "bh_CAGR": 0.2463,
+   "bh_sharpe": 1.086
+  },
+  "note": "MTX、TMF 價格用 TX 近似（本機無其行情）；TMF 2024-07 才上市，之前為假想；保證金 15% 為假設。名目＝淨值 × 1 時，1 口名目＝最低資金。"
+ },
+ "other_grids_reference_only": {
+  "G2_MA50_LF": {
+   "close": {
+    "CAGR": 0.1717,
+    "vol": 0.162,
+    "sharpe": 1.0599,
+    "maxDD": -0.2608,
+    "in_market_day": 0.6736,
+    "expost_k": 1.3985,
+    "expost_levered_CAGR": 0.2389,
+    "gates_expost_k": {
+     "J1_sharpe_ge_bh": false,
+     "J2_mdd_shallower_5pp": false,
+     "J3_levered_cagr_ge_bh": false
+    },
+    "yearly": {
+     "2022": -0.0943,
+     "2023": 0.255,
+     "2024": 0.0365,
+     "2025": 0.2296,
+     "2026": 0.4542
+    }
+   },
+   "open": {
+    "CAGR": 0.1672,
+    "vol": 0.1594,
+    "sharpe": 1.0498,
+    "maxDD": -0.2687,
+    "in_market_day": 0.6736,
+    "expost_k": 1.4207,
+    "expost_levered_CAGR": 0.2361,
+    "gates_expost_k": {
+     "J1_sharpe_ge_bh": false,
+     "J2_mdd_shallower_5pp": false,
+     "J3_levered_cagr_ge_bh": false
+    },
+    "yearly": {
+     "2022": -0.059,
+     "2023": 0.2234,
+     "2024": 0.0892,
+     "2025": 0.1815,
+     "2026": 0.3964
+    }
+   }
+  },
+  "G3_MA100_LF": {
+   "close": {
+    "CAGR": 0.1828,
+    "vol": 0.1797,
+    "sharpe": 1.025,
+    "maxDD": -0.2865,
+    "in_market_day": 0.73,
+    "expost_k": 1.2606,
+    "expost_levered_CAGR": 0.229,
+    "gates_expost_k": {
+     "J1_sharpe_ge_bh": false,
+     "J2_mdd_shallower_5pp": false,
+     "J3_levered_cagr_ge_bh": false
+    },
+    "yearly": {
+     "2022": -0.1034,
+     "2023": 0.1924,
+     "2024": 0.0274,
+     "2025": 0.3075,
+     "2026": 0.5332
+    }
+   },
+   "open": {
+    "CAGR": 0.1921,
+    "vol": 0.1821,
+    "sharpe": 1.0569,
+    "maxDD": -0.2544,
+    "in_market_day": 0.73,
+    "expost_k": 1.2438,
+    "expost_levered_CAGR": 0.238,
+    "gates_expost_k": {
+     "J1_sharpe_ge_bh": false,
+     "J2_mdd_shallower_5pp": false,
+     "J3_levered_cagr_ge_bh": false
+    },
+    "yearly": {
+     "2022": -0.1134,
+     "2023": 0.2203,
+     "2024": 0.0631,
+     "2025": 0.2935,
+     "2026": 0.5359
+    }
+   }
+  },
+  "G4_MA20_LS": {
+   "close": {
+    "CAGR": 0.0902,
+    "vol": 0.227,
+    "sharpe": 0.494,
+    "maxDD": -0.3587,
+    "in_market_day": 1.0,
+    "expost_k": 0.998,
+    "expost_levered_CAGR": 0.0901,
+    "gates_expost_k": {
+     "J1_sharpe_ge_bh": false,
+     "J2_mdd_shallower_5pp": false,
+     "J3_levered_cagr_ge_bh": false
+    },
+    "yearly": {
+     "2022": 0.2036,
+     "2023": -0.0588,
+     "2024": -0.0126,
+     "2025": 0.1662,
+     "2026": 0.1508
+    }
+   },
+   "open": {
+    "CAGR": 0.037,
+    "vol": 0.23,
+    "sharpe": 0.2727,
+    "maxDD": -0.4041,
+    "in_market_day": 1.0,
+    "expost_k": 0.9849,
+    "expost_levered_CAGR": 0.0369,
+    "gates_expost_k": {
+     "J1_sharpe_ge_bh": false,
+     "J2_mdd_shallower_5pp": false,
+     "J3_levered_cagr_ge_bh": false
+    },
+    "yearly": {
+     "2022": 0.1982,
+     "2023": -0.1384,
+     "2024": -0.0125,
+     "2025": 0.0956,
+     "2026": 0.0622
+    }
+   }
+  },
+  "G5_MA100_LS": {
+   "close": {
+    "CAGR": 0.0927,
+    "vol": 0.227,
+    "sharpe": 0.505,
+    "maxDD": -0.4563,
+    "in_market_day": 1.0,
+    "expost_k": 0.998,
+    "expost_levered_CAGR": 0.0926,
+    "gates_expost_k": {
+     "J1_sharpe_ge_bh": false,
+     "J2_mdd_shallower_5pp": false,
+     "J3_levered_cagr_ge_bh": false
+    },
+    "yearly": {
+     "2022": -0.0629,
+     "2023": 0.0984,
+     "2024": -0.1823,
+     "2025": 0.2809,
+     "2026": 0.4075
+    }
+   },
+   "open": {
+    "CAGR": 0.1121,
+    "vol": 0.2275,
+    "sharpe": 0.5813,
+    "maxDD": -0.4041,
+    "in_market_day": 1.0,
+    "expost_k": 0.9959,
+    "expost_levered_CAGR": 0.1117,
+    "gates_expost_k": {
+     "J1_sharpe_ge_bh": false,
+     "J2_mdd_shallower_5pp": false,
+     "J3_levered_cagr_ge_bh": false
+    },
+    "yearly": {
+     "2022": -0.0818,
+     "2023": 0.1499,
+     "2024": -0.1219,
+     "2025": 0.2541,
+     "2026": 0.4172
+    }
+   }
+  }
+ },
+ "full_period_descriptive": {
+  "bh": {
+   "CAGR": 0.2236,
+   "vol": 0.1948,
+   "sharpe": 1.1338,
+   "maxDD": -0.303
+  },
+  "close": {
+   "CAGR": 0.16,
+   "vol": 0.1264,
+   "sharpe": 1.2376,
+   "maxDD": -0.1577,
+   "in_market_day": 0.6504
+  },
+  "open": {
+   "CAGR": 0.1409,
+   "vol": 0.1272,
+   "sharpe": 1.1002,
+   "maxDD": -0.2012,
+   "in_market_day": 0.6504
+  }
+ }
+}

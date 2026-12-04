@@ -27,6 +27,8 @@ FILL_COLS = ["日期", "代號", "買賣", "整股或零股", "委託價", "成�
 EVENT_COLS = ["日期", "類別", "代號", "金額", "股數變動", "備註"]
 E50 = "0050"
 SLIP_ASSUMED = 0.3            # 回測每邊滑價假設（%；另加半個跳動點）
+RAW_DEFAULT = os.path.join(HERE, "..", "..", "research", "tw_stock_selection", "raw", "jb7k6295r7-bot_tw-stock-data")   # 研究中心的官方日 K 封存（較舊的日子在這裡）
+MAX_DIFF = 10.5               # 成交價和開盤價差超過這個 %（超過漲跌幅）＝一定有欄位填錯，不列入統計
 
 
 def fnum(s, what, row, allow_blank=False):
@@ -88,17 +90,21 @@ def read_events(path):
     return out
 
 
-def official_opens(tsd, day):
-    """官方日 K 那一天的整股開盤價 {代號: 開盤}；讀不到回傳 None（不連網、不猜）。"""
+def official_opens(repos, day):
+    """官方日 K 那一天的整股開盤價 {代號: 開盤}；依序試各倉庫，都讀不到回傳 None（不連網、不猜）。"""
     env = dict(os.environ, GIT_NO_LAZY_FETCH="1")
-    r = subprocess.run(["git", "-C", tsd, "show", f"HEAD:data/universe/daily/{day}.csv"], capture_output=True, env=env)
-    if r.returncode != 0: return None
-    out = {}
-    for row in csv.DictReader(io.StringIO(r.stdout.decode("utf-8-sig"))):
-        try: o = float(row.get("open") or "")
-        except ValueError: continue
-        if o > 0: out[str(row.get("stock_id")).strip()] = o
-    return out
+    for rp in repos:
+        if not rp or not os.path.isdir(rp): continue
+        r = subprocess.run(["git", "-C", rp, "show", f"HEAD:data/universe/daily/{day}.csv"], capture_output=True, env=env)
+        if r.returncode != 0: continue
+        out = {}
+        for row in csv.DictReader(io.StringIO(r.stdout.decode("utf-8-sig"))):
+            if (row.get("market") or "") not in ("twse", "tpex"): continue
+            try: o = float(row.get("open") or "")
+            except ValueError: continue
+            if o > 0: out[str(row.get("stock_id")).strip()] = o
+        return out
+    return None
 
 
 def replay(init_cash, fills, events):
@@ -166,6 +172,7 @@ def main(argv=None):
     ap.add_argument("--plans-dir", help="owner_orders.py 輸出資料夾，用來取底倉股數（預設 <state-dir>/orders）")
     ap.add_argument("--out-dir", help="輸出資料夾（預設 <state-dir>）")
     ap.add_argument("--tsd", help="官方日 K 倉庫：補上／核對「當日整股開盤價」（選用；只讀本機、不連網）")
+    ap.add_argument("--raw", default=RAW_DEFAULT, help="研究中心的官方日 K 封存倉庫（--tsd 本機沒有那一天時改讀這裡）")
     ap.add_argument("--base-shares", type=float, help="直接指定底倉股數（一般不用）")
     ap.add_argument("--dry-run", action="store_true", help="只印結果，不寫檔")
     a = ap.parse_args(argv)
@@ -182,10 +189,12 @@ def main(argv=None):
         cache = {}
         for f in fills:
             d = f["日期"]
-            if d not in cache: cache[d] = official_opens(a.tsd, d)
+            if d not in cache: cache[d] = official_opens([a.tsd, a.raw], d)
             if cache[d] is None: continue
             o = cache[d].get(f["代號"])
-            if o is None: continue
+            if o is None:
+                if f["成交股數"]: f["警告"].append("官方日 K 那天沒有這檔的開盤價（代號打錯、或當天沒有開盤成交？），開盤價沒有核對")
+                continue
             if f["開盤"] is None: f["開盤"] = o; f["開盤來源"] = "官方日K"
             elif abs(f["開盤"] - o) > 1e-6: f["警告"].append(f"填的開盤價 {f['開盤']:g} 和官方日 K {o:g} 不同，改用官方日 K"); f["開盤"] = o; f["開盤來源"] = "官方日K"
         miss = sorted(d for d, v in cache.items() if v is None)
@@ -194,7 +203,9 @@ def main(argv=None):
         f.setdefault("開盤來源", "手填" if f["開盤"] is not None else "")
         f["差%"] = f["不利差%"] = None
         if f["成交股數"] and f["開盤"]:
-            f["差%"] = (f["成交均價"] / f["開盤"] - 1) * 100; f["不利差%"] = f["差%"] if f["買賣"] == "買" else -f["差%"]
+            f["差%"] = (f["成交均價"] / f["開盤"] - 1) * 100
+            if abs(f["差%"]) > MAX_DIFF: f["警告"].append(f"成交均價和開盤價差 {f['差%']:+.1f}%，超過漲跌幅，一定有欄位填錯；這一筆不列入統計（記帳照成交均價）")
+            else: f["不利差%"] = f["差%"] if f["買賣"] == "買" else -f["差%"]
         elif f["成交股數"]: f["警告"].append("沒有當日整股開盤價，這一筆不列入統計")
     cash, pos, realized, low, _ = replay(init_cash, fills, events)
     last_day = max([f["日期"] for f in fills if f["成交股數"]] + [e["日期"] for e in events], default=None)

@@ -142,12 +142,14 @@ def num(x, money=False):
     return f"{x:,.0f}" if money else (f"{x:,}" if isinstance(x, int) else f"{x:g}")
 
 
-def summary(pl, basis, rows):
+def summary(ml, pl, basis, rows):
     buy = [r for r in rows if r["動作"] == "買進"]; sell = [r for r in rows if r["動作"] == "賣出"]
     bv = sum(r["約金額"] or 0 for r in buy); sv = sum(r["約金額"] or 0 for r in sell)
     bw = sum(r["掛單價金額"] or 0 for r in buy)
     cash_end = pl["cash_left"] + basis["保留現金"]
-    return dict(賣出約金額=sv, 買進約金額=bv, 買進掛單價金額_最壞=bw, 估計賣出實得=sum(st.get("est_proceeds", 0.0) for st in pl["sells"]),
+    e = pl["e50"]; d50 = e["shares_before"] - e["shares_after"]; p50 = e["price"]
+    net50 = d50 * p50 * (1 - 0.5 * ml.etf_tick(p50) / p50) * (1 - ml.FEE - ml.TAX_ETF) if d50 > 0 else 0.0      # 和 make_list.plan() 賣 0050 的估法相同
+    return dict(賣出約金額=sv, 買進約金額=bv, 買進掛單價金額_最壞=bw, 估計賣出實得=sum(st.get("est_proceeds", 0.0) for st in pl["sells"]) + net50,
                 預估現金剩餘=cash_end, 其中保留緩衝=basis["保留現金"], 其中規則內零頭=pl["cash_left"],
                 可承受買進平均多貴_pct=(cash_end / bv * 100) if bv else None,
                 每檔目標金額=pl["unit"], 換股後0050股數=pl["e50"]["shares_after"], 換股後底倉股數=pl["band"]["base_shares_new"])
@@ -180,7 +182,7 @@ def render_txt(a, res, pl, basis, rows, S, notes, drill, check):
           f"  賣出約 {S['賣出約金額']:,.0f} 元（扣滑價、手續費、交易稅後估計實得 {S['估計賣出實得']:,.0f} 元）",
           f"  買進約 {S['買進約金額']:,.0f} 元（以訊號日收盤估）；若全部以掛單價成交（最壞情況）是 {S['買進掛單價金額_最壞']:,.0f} 元——這只是委託金額上限，開盤是單一價格成交，不會因為掛高而買貴。",
           f"  預估現金剩餘 {S['預估現金剩餘']:,.0f} 元＝保留緩衝 {S['其中保留緩衝']:,.0f}＋規則內零頭 {S['其中規則內零頭']:,.0f}（已照研究中心嚴成本估：每邊半檔＋0.3% 滑價、手續費、交易稅）。"
-          + (f"\n  換句話說：買進的股票開盤平均比訊號日收盤再貴約 {S['可承受買進平均多貴_pct']:.1f}% 以內，現金都夠；超過就會不夠，要在交割日（成交後第 2 個營業日）前補錢。" if S["可承受買進平均多貴_pct"] is not None else ""),
+          + (f"\n  換句話說：買進的股票開盤平均比訊號日收盤再貴約 {S['可承受買進平均多貴_pct']:.1f}% 以內，現金都夠；超過就會不夠，要在交割日（成交後第 2 個營業日）前補錢。" + ("（有賣出時，賣出價若比訊號日收盤低，餘裕會更少。）" if S["賣出約金額"] else "") if S["可承受買進平均多貴_pct"] is not None else ""),
           f"  換股後 0050 共 {S['換股後0050股數']:,.0f} 股，其中底倉 {S['換股後底倉股數']:,.0f} 股。0050：{pl['e50']['action']}。底倉／衛星：{pl['band']['action']}。",
           f"  名單上沒買的：{'、'.join(b['code'] + ' ' + b['name'] + '（' + b['action'] + '）' for b in skip) or '無'}"]
     L += [f"  注意：{n}" for n in notes] + [""]
@@ -253,7 +255,7 @@ def main(argv=None):
     if pl["cash_left"] < -1: notes.append(f"照估計現金會不足 {-pl['cash_left']:,.0f} 元（0050 也不夠賣），請人工檢查。")
     if pl["e50"]["shares_after"] < -1e-9: notes.append("要賣的 0050 超過持有股數，請人工檢查。")
     rows = build_rows(res, pl, acct)
-    S = summary(pl, basis, rows)
+    S = summary(ml, pl, basis, rows)
     os.makedirs(a.out_dir, exist_ok=True)
     pre = os.path.join(a.out_dir, f"owner_orders_{a.month}" + ("_drill" if drill else ""))
     with open(pre + ".csv", "w", encoding="utf-8-sig", newline="") as fh:
