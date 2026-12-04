@@ -1,0 +1,14 @@
+完整性檢查通過： {'exright': 1806, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2905 天
+日K raw {'files': 2904, 'unreadable': 0, 'rows_0050': 2899, 'close_diff_vs_raw': 0}
+日K tsd {'files': 2905, 'unreadable': 2887, 'rows_0050': 18, 'close_diff_vs_raw': 0}
+0050 {'heads': {'tsd': '2ac1c432c16412c32fd7da9727d7dfcacfb520a1', 'raw': '3223a615bf5856b66ba644fc6707369cd642e836'}, 'daily': {'raw': {'files': 2904, 'unreadable': 0, 'rows_0050': 2899, 'close_diff_vs_raw': 0}, 'tsd': {'files': 2905, 'unreadable': 2887, 'rows_0050': 18, 'close_diff_vs_raw': 0}}, 'first': '2015-01-05', 'last': '2026-12-04', 'n_days': 2900, 'n_events': 23, 'n_dividend': 22, 'n_split': 1, 'twt49u_rows_0050': 22, 'tsd_exright_rows_0050': 22, 'event_files_unreadable': {}, 'tail_only_dropped': [], 'no_trade_days_between': [], 'cum_factor_end': 5.701203531399615, 'program': 'research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py'}
+減資 {'heads': {'tsd': '2ac1c432c16412c32fd7da9727d7dfcacfb520a1', 'raw': '3223a615bf5856b66ba644fc6707369cd642e836'}, 'tail_only_dropped': [['2015-01-23', '3040', '31.90', '41.28', '退還股款'], ['2015-03-20', '3536', '6.58', '13.33', '彌補虧損'], ['2015-04-10', '9929', '8.55', '13.31', '彌補虧損'], ['2015-04-16', '2434', '7.03', '9.37', '彌補虧損']], 'source': {'reduce': {'files': 221, 'unreadable': [], 'rows': 318}, 'parvalue': {'files': 10, 'unreadable': [], 'rows': 10}}, 'n_rows_raw': 328, 'n_rows': 321, 'n_dropped_duplicates': 3, 'first': '2015-08-24', 'last': '2026-11-23', 'by_reason': {'彌補虧損': 132, '退還股款': 179, '面額變更': 10}, 'program': 'research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py'}
+比對 減資封存：正式 320 → 新 321；尾端新增 1、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 含息序列：正式 2890 → 新 2900；尾端新增 10、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對 0050 事件：正式 23 → 新 23；尾端新增 0、少了 0、歷史列改變 0、插在歷史中間 0 → 通過
+比對通過；新封存在 /home/user/-/research/tw_stock_selection/agents/eng_rehearsal_2026-12-05/sandbox/tmp/raw_new（差異見 compare_vs_official.json）。正式封存未改動；要覆蓋請加 --install 再跑一次。
+
+real	0m3.655s
+user	0m2.961s
+sys	0m0.789s
+exit=0
