@@ -152,7 +152,8 @@ def contract_expiries(allc):
 def est_div_points(divp, cal, t, contract, exp_c, index_t):
     """訊號日 t 對契約 contract（預定結算日 exp_c，交易所行事曆事前公開）的預估除息點數——純歷史估法：
       去年同月份契約的結算日 E'（第三個週三規則＋去年實際交易日曆），取去年 (E' − n 日曆天, E'] 內實際除息的殖利率合計，n＝exp_c − t 的日曆天數；
-      預估點數＝訊號日加權收盤 × 去年該窗口的殖利率合計（＝假設今年同一段的現金殖利率與去年相同）。
+      主估法（判定用）＝去年該窗口實際除息點數合計，原樣不縮放（假設今年同一段蒸發的點數與去年相同）；
+      另回傳敏感度估法＝訊號日加權收盤 × 去年該窗口的殖利率合計（假設現金殖利率與去年相同），只報告、不判定。
     只用 t 之前已實現的資料（去年窗口終點 E' < t 恆成立）。"""
     y, m = int(contract[2:6]) - 1, int(contract[6:8])
     e_prev = third_wed_expiry(y, m, cal)
@@ -160,7 +161,7 @@ def est_div_points(divp, cal, t, contract, exp_c, index_t):
     lo = e_prev - pd.Timedelta(days=n)
     assert e_prev < t
     w = divp[(divp.index > lo) & (divp.index <= e_prev)]
-    return float(index_t * w['yld'].sum()), e_prev, lo
+    return float(w['pts'].sum()), float(index_t * w['yld'].sum()), e_prev, lo
 
 
 def planned_expiry(contract, cal_all):
@@ -169,7 +170,7 @@ def planned_expiry(contract, cal_all):
 
 
 # ---------------------------------------------------------------- 決策週期
-def cycles(allc, tw, divp, cal_all):
+def cycles(allc, tw, divp, cal_all, est_mode='points'):
     """每個月一個決策週期。回傳 list of dict：S（結算日）、sig（S−2）、exe（S−1）、near／next 契約與其訊號日收盤、預估點數、超額貼水。"""
     cal = pd.DatetimeIndex(sorted(allc['date'].unique()))
     exp = contract_expiries(allc)
@@ -190,10 +191,13 @@ def cycles(allc, tw, divp, cal_all):
                 continue
             e_k = planned_expiry(k, cal_all)
             f = float(px[(k, sig)])
-            est, e_prev, lo = est_div_points(divp, cal_all, sig, k, e_k, row['index_sig'])
+            est, est_y, e_prev, lo = est_div_points(divp, cal_all, sig, k, e_k, row['index_sig'])
+            if est_mode == 'yield':
+                est = est_y
             basis = row['index_sig'] - f
+            real = divp[(divp.index > sig) & (divp.index <= e_k)]['pts'].sum() if e_k <= divp.index.max() else None   # 事後實際（只做檢查，不進訊號）
             row[name] = {'contract': k, 'expiry': e_k, 'fut_sig': f, 'basis': basis, 'est_div': est, 'excess': basis - est,
-                         'excess_pct': (basis - est) / row['index_sig'], 'ly_window': (lo, e_prev)}
+                         'excess_pct': (basis - est) / row['index_sig'], 'ly_window': (lo, e_prev), 'realized_div_expost': real}
         out.append(row)
     return out
 
@@ -216,9 +220,10 @@ def simulate(allc, e50, cyc, grid, lo, hi, slip=PRIMARY_SLIP, cost_mult=1.0, mul
     rb = (e50 / e50.shift(1) - 1).reindex(cal)
     dec = {}
     for c in cyc:
-        if c[which] is None or not (cal[0] <= c['sig'] and c['exe'] <= cal[-1]):
+        if not (cal[0] <= c['sig'] and c['exe'] <= cal[-1]):
             continue
-        dec[c['exe']] = c
+        j = cal.searchsorted(c['exe'])      # 執行日 0050 沒交易（2025-06 分割停牌）就順延到 0050 下一個交易日
+        dec[cal[j]] = c
     held = None       # 目前持有的契約
     rows, trades, cur = [], [], None
     for i, d in enumerate(cal):
@@ -234,7 +239,7 @@ def simulate(allc, e50, cyc, grid, lo, hi, slip=PRIMARY_SLIP, cost_mult=1.0, mul
         if d in dec or (last and held is not None):
             c = dec.get(d)
             want = None
-            if c is not None and not last and c[which]['excess_pct'] > thr:
+            if c is not None and not last and c[which] is not None and c[which]['excess_pct'] > thr:   # 該月份契約未掛牌＝無訊號＝持有 0050
                 want = c[which]['contract']
             if held is None and want is not None:           # 0050 → TX
                 cost += E50_SELL * ecm + side_pts(px[(want, d)], slip, mult) * cost_mult / px[(want, d)]

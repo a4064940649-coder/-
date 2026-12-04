@@ -1,0 +1,79 @@
+{
+ "frozen_grid": "N40",
+ "definition": {
+  "contract": "near",
+  "threshold": 0.004
+ },
+ "train_gate_passed": false,
+ "train_main": {
+  "ann_excess": 0.01788,
+  "sw_t": 1.34529,
+  "sw_mean_daily_ex_bp": 3.08919,
+  "n_switch_in": 9,
+  "tx_days": 248,
+  "years_positive": 3,
+  "n_years": 6
+ },
+ "eligible": [
+  "N00",
+  "N20",
+  "N40",
+  "X00",
+  "X20",
+  "X40"
+ ],
+ "train_table": {
+  "N00": {
+   "ann_excess": 0.00221,
+   "sw_t": 0.09407,
+   "n_switch_in": 9,
+   "tx_days": 1011
+  },
+  "N20": {
+   "ann_excess": 0.0148,
+   "sw_t": 0.81708,
+   "n_switch_in": 13,
+   "tx_days": 566
+  },
+  "N40": {
+   "ann_excess": 0.01788,
+   "sw_t": 1.34529,
+   "n_switch_in": 9,
+   "tx_days": 248
+  },
+  "X00": {
+   "ann_excess": -0.00731,
+   "sw_t": -0.31248,
+   "n_switch_in": 10,
+   "tx_days": 782
+  },
+  "X20": {
+   "ann_excess": 0.00225,
+   "sw_t": 0.11471,
+   "n_switch_in": 9,
+   "tx_days": 655
+  },
+  "X40": {
+   "ann_excess": 0.00304,
+   "sw_t": 0.19569,
+   "n_switch_in": 12,
+   "tx_days": 491
+  }
+ },
+ "prereg_sha256": "ace19f3d9f1703d7742581e6f2f71a1f698b36f4bf04ae99026437c1552dbe9b",
+ "frozen_at": "2026-12-04 23:02:29",
+ "shas": {
+  "code": {
+   "s124lib.py": "6674fccfa3540ec7d0c895a2aeb78b5ce8a6f1848beb062390c80750ba58497a",
+   "run_s124.py": "5d03369bebaed1cb6822f0e40163d1a9f49c5eb971254b67fc76eec4874bcbe9"
+  },
+  "data": {
+   "all_contracts.csv": "0227209ace6f044e143e0d7dd369f9927d801d5fc0125e30b6b3a3640a361d43",
+   "taiex_twii.csv": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+   "etf_0050_tr.csv": "cf4175dac641dd157f6b37191700b07980a6a0897df71584a906333f379a5694",
+   "div_points.csv": "900589043928715138ab06f59fff6e1d2d573288fbaeeae2225d8c4fd71928a6",
+   "twt49u_SHA256SUMS": "1dee9d498da05d09a870b45459ca4e158a04bb5412534e25b182428bac6e33bb"
+  }
+ },
+ "note": "若 train_gate_passed 為 False：仍依事前規則跑一次驗證，但最終不得判通過。"
+}

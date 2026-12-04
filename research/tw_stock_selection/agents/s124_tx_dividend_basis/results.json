@@ -1,0 +1,1754 @@
+{
+ "period": [
+  "2022-01-01",
+  "2026-10-31"
+ ],
+ "last_data_day": "2026-10-05",
+ "frozen_grid": "N40",
+ "verdict": "不通過",
+ "judgement": {
+  "C1_ann_excess_gt0_and_t_ge2": false,
+  "C2_cost_x2_still_positive": false,
+  "C3_years_positive_ge4of5": false,
+  "train_gate_passed": false
+ },
+ "main": {
+  "strat": {
+   "n_days": 1147,
+   "CAGR": 0.31774,
+   "total": 2.63917,
+   "vol": 0.2343,
+   "sharpe": 1.29525,
+   "maxDD": -0.3427,
+   "maxDD_peak": "2022-01-17",
+   "maxDD_trough": "2022-10-25"
+  },
+  "bench_0050": {
+   "n_days": 1147,
+   "CAGR": 0.31901,
+   "total": 2.65557,
+   "vol": 0.23536,
+   "sharpe": 1.29457,
+   "maxDD": -0.33957,
+   "maxDD_peak": "2022-01-17",
+   "maxDD_trough": "2022-10-25"
+  },
+  "ann_excess": -0.00127,
+  "n_switch_in": 3,
+  "n_rolls": 1,
+  "tx_days": 94,
+  "tx_day_share": 0.08195,
+  "sw_days": 97,
+  "sw_mean_daily_ex_bp": -0.58188,
+  "sw_t": -0.15793,
+  "sw_sum_ex": -0.00564,
+  "total_cost": 0.01271,
+  "yearly": {
+   "2022": {
+    "strat": -0.21197,
+    "bench": -0.21858,
+    "excess": 0.00661,
+    "tx_days": 50
+   },
+   "2023": {
+    "strat": 0.27515,
+    "bench": 0.27515,
+    "excess": 0.0,
+    "tx_days": 0
+   },
+   "2024": {
+    "strat": 0.48644,
+    "bench": 0.48644,
+    "excess": 0.0,
+    "tx_days": 0
+   },
+   "2025": {
+    "strat": 0.35102,
+    "bench": 0.36859,
+    "excess": -0.01757,
+    "tx_days": 44
+   },
+   "2026": {
+    "strat": 0.80339,
+    "bench": 0.80339,
+    "excess": 0.0,
+    "tx_days": 0
+   }
+  },
+  "years_positive": 1,
+  "n_years": 5
+ },
+ "cost_x2": {
+  "ann_excess": -0.00485,
+  "sw_t": -0.50077,
+  "sw_mean_daily_ex_bp": -1.90309,
+  "total_cost": 0.02543,
+  "years_positive": 1,
+  "CAGR": 0.31416,
+  "maxDD": -0.34546
+ },
+ "sensitivity": {
+  "cost_x2": {
+   "ann_excess": -0.00485,
+   "sw_t": -0.50077,
+   "sw_mean_daily_ex_bp": -1.90309,
+   "total_cost": 0.02543,
+   "years_positive": 1,
+   "CAGR": 0.31416,
+   "maxDD": -0.34546
+  },
+  "slip_1": {
+   "ann_excess": -0.00114,
+   "sw_t": -0.14545,
+   "sw_mean_daily_ex_bp": -0.53555,
+   "total_cost": 0.01227,
+   "years_positive": 1,
+   "CAGR": 0.31787,
+   "maxDD": -0.34261
+  },
+  "slip_3": {
+   "ann_excess": -0.00139,
+   "sw_t": -0.17038,
+   "sw_mean_daily_ex_bp": -0.6282,
+   "total_cost": 0.01316,
+   "years_positive": 1,
+   "CAGR": 0.31762,
+   "maxDD": -0.34279
+  },
+  "slip_5": {
+   "ann_excess": -0.00164,
+   "sw_t": -0.19522,
+   "sw_mean_daily_ex_bp": -0.72086,
+   "total_cost": 0.01405,
+   "years_positive": 1,
+   "CAGR": 0.31736,
+   "maxDD": -0.34296
+  },
+  "rf_1.5pct": {
+   "ann_excess": 3e-05,
+   "sw_t": -0.02886,
+   "sw_mean_daily_ex_bp": -0.10654,
+   "total_cost": 0.01271,
+   "years_positive": 1,
+   "CAGR": 0.31904,
+   "maxDD": -0.34189
+  },
+  "no_cost": {
+   "ann_excess": 0.00232,
+   "sw_t": 0.20289,
+   "sw_mean_daily_ex_bp": 0.76294,
+   "total_cost": 0.0,
+   "years_positive": 1,
+   "CAGR": 0.32133,
+   "maxDD": -0.33994
+  },
+  "MTX_mult50_fee50": {
+   "ann_excess": -0.00136,
+   "sw_t": -0.16727,
+   "sw_mean_daily_ex_bp": -0.61662,
+   "total_cost": 0.01305,
+   "years_positive": 1,
+   "CAGR": 0.31765,
+   "maxDD": -0.34276
+  },
+  "TMF_mult10_fee50": {
+   "ann_excess": -0.00186,
+   "sw_t": -0.21689,
+   "sw_mean_daily_ex_bp": -0.80193,
+   "total_cost": 0.01483,
+   "years_positive": 1,
+   "CAGR": 0.31714,
+   "maxDD": -0.34311
+  }
+ },
+ "margin_risk": {
+  "fund_1.0x": {
+   "fund_mult": 1.0,
+   "n_calls": 2,
+   "call_dates": [
+    "2022-06-22",
+    "2022-07-01"
+   ],
+   "worst_tx_day": -0.03057,
+   "worst_cum_loss_same_contract": 0.05576
+  },
+  "fund_1.5x": {
+   "fund_mult": 1.5,
+   "n_calls": 0,
+   "call_dates": [],
+   "worst_tx_day": -0.03057,
+   "worst_cum_loss_same_contract": 0.11095
+  },
+  "fund_2.0x": {
+   "fund_mult": 2.0,
+   "n_calls": 0,
+   "call_dates": [],
+   "worst_tx_day": -0.03057,
+   "worst_cum_loss_same_contract": 0.11095
+  }
+ },
+ "decomp_tx_days": {
+  "n": 94,
+  "sum_tx_gross": 0.03355,
+  "sum_taiex_tr": 0.02608,
+  "sum_0050": 0.02638,
+  "sum_tx_minus_taiex_tr": 0.00747,
+  "sum_taiex_tr_minus_0050": -0.0003,
+  "t_tx_minus_taiex_tr": 0.22849,
+  "sum_cost_all": 0.01271
+ },
+ "trades": [
+  {
+   "entry": "2022-06-14",
+   "exit": "2022-07-19",
+   "contracts": [
+    "TX202207"
+   ],
+   "rolls": 0,
+   "sig_excess_pct": 0.02144,
+   "strat": -0.06316,
+   "bench": -0.0587,
+   "excess": -0.00446
+  },
+  {
+   "entry": "2022-11-15",
+   "exit": "2022-12-20",
+   "contracts": [
+    "TX202212"
+   ],
+   "rolls": 0,
+   "sig_excess_pct": 0.00672,
+   "strat": -0.02561,
+   "bench": -0.03836,
+   "excess": 0.01275
+  },
+  {
+   "entry": "2025-06-18",
+   "exit": "2025-08-19",
+   "contracts": [
+    "TX202507",
+    "TX202508"
+   ],
+   "rolls": 1,
+   "sig_excess_pct": 0.00553,
+   "strat": 0.11177,
+   "bench": 0.12623,
+   "excess": -0.01446
+  }
+ ],
+ "est_yield_scaled_sensitivity(不判定)": {
+  "ann_excess": -0.00127,
+  "sw_t": -0.15793,
+  "n_switch_in": 3,
+  "tx_days": 94,
+  "years_positive": 1
+ },
+ "base30_account_ann_pp": -0.038,
+ "min_capital(以 2026-10-05 近月收盤 49949 計)": {
+  "TX": {
+   "notional_per_lot": 9989800.0,
+   "margin_15pct": 1498470.0,
+   "min_account_if_30pct_base_1lot": 33299333.33333,
+   "min_account_if_30pct_base_5lots(取整誤差≤10%)": 166496666.66667
+  },
+  "MTX": {
+   "notional_per_lot": 2497450.0,
+   "margin_15pct": 374617.5,
+   "min_account_if_30pct_base_1lot": 8324833.33333,
+   "min_account_if_30pct_base_5lots(取整誤差≤10%)": 41624166.66667
+  },
+  "TMF": {
+   "notional_per_lot": 499490.0,
+   "margin_15pct": 74923.5,
+   "min_account_if_30pct_base_1lot": 1664966.66667,
+   "min_account_if_30pct_base_5lots(取整誤差≤10%)": 8324833.33333
+  }
+ },
+ "cycles_valid": [
+  {
+   "expiring": "TX202201",
+   "sig": "2022-01-17",
+   "exe": "2022-01-18",
+   "index_sig": 18525.44,
+   "near": {
+    "contract": "TX202202",
+    "expiry": "2022-02-16",
+    "fut_sig": 18470.0,
+    "basis": 55.44,
+    "est_div": 0.0,
+    "excess": 55.44,
+    "excess_pct": 0.00299,
+    "realized_div_expost": 0.0
+   },
+   "next": {
+    "contract": "TX202203",
+    "expiry": "2022-03-16",
+    "fut_sig": 18412.0,
+    "basis": 113.44,
+    "est_div": 21.48475,
+    "excess": 91.95525,
+    "excess_pct": 0.00496,
+    "realized_div_expost": 26.66963
+   }
+  },
+  {
+   "expiring": "TX202202",
+   "sig": "2022-02-14",
+   "exe": "2022-02-15",
+   "index_sig": 17997.67,
+   "near": {
+    "contract": "TX202203",
+    "expiry": "2022-03-16",
+    "fut_sig": 17930.0,
+    "basis": 67.67,
+    "est_div": 21.48475,
+    "excess": 46.18525,
+    "excess_pct": 0.00257,
+    "realized_div_expost": 26.66963
+   },
+   "next": {
+    "contract": "TX202204",
+    "expiry": "2022-04-20",
+    "fut_sig": 17900.0,
+    "basis": 97.67,
+    "est_div": 27.70246,
+    "excess": 69.96754,
+    "excess_pct": 0.00389,
+    "realized_div_expost": 39.90324
+   }
+  },
+  {
+   "expiring": "TX202203",
+   "sig": "2022-03-14",
+   "exe": "2022-03-15",
+   "index_sig": 17263.04,
+   "near": {
+    "contract": "TX202204",
+    "expiry": "2022-04-20",
+    "fut_sig": 17208.0,
+    "basis": 55.04,
+    "est_div": 27.56444,
+    "excess": 27.47556,
+    "excess_pct": 0.00159,
+    "realized_div_expost": 38.46945
+   },
+   "next": {
+    "contract": "TX202205",
+    "expiry": "2022-05-18",
+    "fut_sig": 17166.0,
+    "basis": 97.04,
+    "est_div": 31.68174,
+    "excess": 65.35826,
+    "excess_pct": 0.00379,
+    "realized_div_expost": 43.06067
+   }
+  },
+  {
+   "expiring": "TX202204",
+   "sig": "2022-04-18",
+   "exe": "2022-04-19",
+   "index_sig": 16898.87,
+   "near": {
+    "contract": "TX202205",
+    "expiry": "2022-05-18",
+    "fut_sig": 16845.0,
+    "basis": 53.87,
+    "est_div": 4.1173,
+    "excess": 49.7527,
+    "excess_pct": 0.00294,
+    "realized_div_expost": 4.59122
+   },
+   "next": {
+    "contract": "TX202206",
+    "expiry": "2022-06-15",
+    "fut_sig": 16811.0,
+    "basis": 87.87,
+    "est_div": 12.50219,
+    "excess": 75.36781,
+    "excess_pct": 0.00446,
+    "realized_div_expost": 16.89875
+   }
+  },
+  {
+   "expiring": "TX202205",
+   "sig": "2022-05-16",
+   "exe": "2022-05-17",
+   "index_sig": 15901.04,
+   "near": {
+    "contract": "TX202206",
+    "expiry": "2022-06-15",
+    "fut_sig": 15885.0,
+    "basis": 16.04,
+    "est_div": 8.40357,
+    "excess": 7.63643,
+    "excess_pct": 0.00048,
+    "realized_div_expost": 12.32312
+   },
+   "next": {
+    "contract": "TX202207",
+    "expiry": "2022-07-20",
+    "fut_sig": 15565.0,
+    "basis": 336.04,
+    "est_div": 102.23208,
+    "excess": 233.80792,
+    "excess_pct": 0.0147,
+    "realized_div_expost": 442.22454
+   }
+  },
+  {
+   "expiring": "TX202206",
+   "sig": "2022-06-13",
+   "exe": "2022-06-14",
+   "index_sig": 16070.98,
+   "near": {
+    "contract": "TX202207",
+    "expiry": "2022-07-20",
+    "fut_sig": 15632.0,
+    "basis": 438.98,
+    "est_div": 94.44909,
+    "excess": 344.53091,
+    "excess_pct": 0.02144,
+    "realized_div_expost": 432.15897
+   },
+   "next": {
+    "contract": "TX202208",
+    "expiry": "2022-08-17",
+    "fut_sig": 15486.0,
+    "basis": 584.98,
+    "est_div": 291.20489,
+    "excess": 293.77511,
+    "excess_pct": 0.01828,
+    "realized_div_expost": 582.07323
+   }
+  },
+  {
+   "expiring": "TX202207",
+   "sig": "2022-07-18",
+   "exe": "2022-07-19",
+   "index_sig": 14719.64,
+   "near": {
+    "contract": "TX202208",
+    "expiry": "2022-08-17",
+    "fut_sig": 14501.0,
+    "basis": 218.64,
+    "est_div": 206.0927,
+    "excess": 12.5473,
+    "excess_pct": 0.00085,
+    "realized_div_expost": 168.5594
+   },
+   "next": {
+    "contract": "TX202209",
+    "expiry": "2022-09-21",
+    "fut_sig": 14426.0,
+    "basis": 293.64,
+    "est_div": 307.55891,
+    "excess": -13.91891,
+    "excess_pct": -0.00095,
+    "realized_div_expost": 226.55841
+   }
+  },
+  {
+   "expiring": "TX202208",
+   "sig": "2022-08-15",
+   "exe": "2022-08-16",
+   "index_sig": 15417.35,
+   "near": {
+    "contract": "TX202209",
+    "expiry": "2022-09-21",
+    "fut_sig": 15330.0,
+    "basis": 87.35,
+    "est_div": 150.38018,
+    "excess": -63.03018,
+    "excess_pct": -0.00409,
+    "realized_div_expost": 62.4461
+   },
+   "next": {
+    "contract": "TX202210",
+    "expiry": "2022-10-19",
+    "fut_sig": 15307.0,
+    "basis": 110.35,
+    "est_div": 134.1913,
+    "excess": -23.8413,
+    "excess_pct": -0.00155,
+    "realized_div_expost": 66.34633
+   }
+  },
+  {
+   "expiring": "TX202209",
+   "sig": "2022-09-19",
+   "exe": "2022-09-20",
+   "index_sig": 14425.68,
+   "near": {
+    "contract": "TX202210",
+    "expiry": "2022-10-19",
+    "fut_sig": 14400.0,
+    "basis": 25.68,
+    "est_div": 4.66706,
+    "excess": 21.01294,
+    "excess_pct": 0.00146,
+    "realized_div_expost": 4.34238
+   },
+   "next": {
+    "contract": "TX202211",
+    "expiry": "2022-11-16",
+    "fut_sig": 14390.0,
+    "basis": 35.68,
+    "est_div": 5.29804,
+    "excess": 30.38196,
+    "excess_pct": 0.00211,
+    "realized_div_expost": 4.53058
+   }
+  },
+  {
+   "expiring": "TX202210",
+   "sig": "2022-10-17",
+   "exe": "2022-10-18",
+   "index_sig": 12966.05,
+   "near": {
+    "contract": "TX202211",
+    "expiry": "2022-11-16",
+    "fut_sig": 12954.0,
+    "basis": 12.05,
+    "est_div": 0.8464,
+    "excess": 11.2036,
+    "excess_pct": 0.00086,
+    "realized_div_expost": 0.69134
+   },
+   "next": {
+    "contract": "TX202212",
+    "expiry": "2022-12-21",
+    "fut_sig": 12933.0,
+    "basis": 33.05,
+    "est_div": 1.89972,
+    "excess": 31.15028,
+    "excess_pct": 0.0024,
+    "realized_div_expost": 24.39247
+   }
+  },
+  {
+   "expiring": "TX202211",
+   "sig": "2022-11-14",
+   "exe": "2022-11-15",
+   "index_sig": 14174.9,
+   "near": {
+    "contract": "TX202212",
+    "expiry": "2022-12-21",
+    "fut_sig": 14079.0,
+    "basis": 95.9,
+    "est_div": 0.61866,
+    "excess": 95.28134,
+    "excess_pct": 0.00672,
+    "realized_div_expost": 23.73846
+   },
+   "next": {
+    "contract": "TX202301",
+    "expiry": "2023-01-30",
+    "fut_sig": 14052.0,
+    "basis": 122.9,
+    "est_div": 25.20676,
+    "excess": 97.69324,
+    "excess_pct": 0.00689,
+    "realized_div_expost": 24.1236
+   }
+  },
+  {
+   "expiring": "TX202212",
+   "sig": "2022-12-19",
+   "exe": "2022-12-20",
+   "index_sig": 14433.32,
+   "near": {
+    "contract": "TX202301",
+    "expiry": "2023-01-30",
+    "fut_sig": 14364.0,
+    "basis": 69.32,
+    "est_div": 24.69945,
+    "excess": 44.62055,
+    "excess_pct": 0.00309,
+    "realized_div_expost": 0.38514
+   },
+   "next": {
+    "contract": "TX202302",
+    "expiry": "2023-02-15",
+    "fut_sig": 14330.0,
+    "basis": 103.32,
+    "est_div": 1.35609,
+    "excess": 101.96391,
+    "excess_pct": 0.00706,
+    "realized_div_expost": 0.43522
+   }
+  },
+  {
+   "expiring": "TX202301",
+   "sig": "2023-01-16",
+   "exe": "2023-01-17",
+   "index_sig": 14927.01,
+   "near": {
+    "contract": "TX202302",
+    "expiry": "2023-02-15",
+    "fut_sig": 14910.0,
+    "basis": 17.01,
+    "est_div": 0.0,
+    "excess": 17.01,
+    "excess_pct": 0.00114,
+    "realized_div_expost": 0.05008
+   },
+   "next": {
+    "contract": "TX202303",
+    "expiry": "2023-03-15",
+    "fut_sig": 14873.0,
+    "basis": 54.01,
+    "est_div": 26.66963,
+    "excess": 27.34037,
+    "excess_pct": 0.00183,
+    "realized_div_expost": 0.57037
+   }
+  },
+  {
+   "expiring": "TX202302",
+   "sig": "2023-02-13",
+   "exe": "2023-02-14",
+   "index_sig": 15544.28,
+   "near": {
+    "contract": "TX202303",
+    "expiry": "2023-03-15",
+    "fut_sig": 15525.0,
+    "basis": 19.28,
+    "est_div": 26.66963,
+    "excess": -7.38963,
+    "excess_pct": -0.00048,
+    "realized_div_expost": 0.52029
+   },
+   "next": {
+    "contract": "TX202304",
+    "expiry": "2023-04-19",
+    "fut_sig": 15486.0,
+    "basis": 58.28,
+    "est_div": 39.90324,
+    "excess": 18.37676,
+    "excess_pct": 0.00118,
+    "realized_div_expost": 46.85811
+   }
+  },
+  {
+   "expiring": "TX202303",
+   "sig": "2023-03-13",
+   "exe": "2023-03-14",
+   "index_sig": 15560.49,
+   "near": {
+    "contract": "TX202304",
+    "expiry": "2023-04-19",
+    "fut_sig": 15472.0,
+    "basis": 88.49,
+    "est_div": 38.46945,
+    "excess": 50.02055,
+    "excess_pct": 0.00321,
+    "realized_div_expost": 46.42861
+   },
+   "next": {
+    "contract": "TX202305",
+    "expiry": "2023-05-17",
+    "fut_sig": 15454.0,
+    "basis": 106.49,
+    "est_div": 43.06067,
+    "excess": 63.42933,
+    "excess_pct": 0.00408,
+    "realized_div_expost": 48.94573
+   }
+  },
+  {
+   "expiring": "TX202304",
+   "sig": "2023-04-17",
+   "exe": "2023-04-18",
+   "index_sig": 15963.55,
+   "near": {
+    "contract": "TX202305",
+    "expiry": "2023-05-17",
+    "fut_sig": 15949.0,
+    "basis": 14.55,
+    "est_div": 4.59122,
+    "excess": 9.95878,
+    "excess_pct": 0.00062,
+    "realized_div_expost": 2.51712
+   },
+   "next": {
+    "contract": "TX202306",
+    "expiry": "2023-06-21",
+    "fut_sig": 15882.0,
+    "basis": 81.55,
+    "est_div": 18.47466,
+    "excess": 63.07534,
+    "excess_pct": 0.00395,
+    "realized_div_expost": 107.16387
+   }
+  },
+  {
+   "expiring": "TX202305",
+   "sig": "2023-05-15",
+   "exe": "2023-05-16",
+   "index_sig": 15475.05,
+   "near": {
+    "contract": "TX202306",
+    "expiry": "2023-06-21",
+    "fut_sig": 15441.0,
+    "basis": 34.05,
+    "est_div": 12.32312,
+    "excess": 21.72688,
+    "excess_pct": 0.0014,
+    "realized_div_expost": 104.64675
+   },
+   "next": {
+    "contract": "TX202307",
+    "expiry": "2023-07-19",
+    "fut_sig": 15173.0,
+    "basis": 302.05,
+    "est_div": 442.22454,
+    "excess": -140.17454,
+    "excess_pct": -0.00906,
+    "realized_div_expost": 385.52103
+   }
+  },
+  {
+   "expiring": "TX202306",
+   "sig": "2023-06-19",
+   "exe": "2023-06-20",
+   "index_sig": 17274.56,
+   "near": {
+    "contract": "TX202307",
+    "expiry": "2023-07-19",
+    "fut_sig": 17060.0,
+    "basis": 214.56,
+    "est_div": 393.7054,
+    "excess": -179.1454,
+    "excess_pct": -0.01037,
+    "realized_div_expost": 327.17361
+   },
+   "next": {
+    "contract": "TX202308",
+    "expiry": "2023-08-16",
+    "fut_sig": 16997.0,
+    "basis": 277.56,
+    "est_div": 543.61967,
+    "excess": -266.05967,
+    "excess_pct": -0.0154,
+    "realized_div_expost": 411.808
+   }
+  },
+  {
+   "expiring": "TX202307",
+   "sig": "2023-07-17",
+   "exe": "2023-07-18",
+   "index_sig": 17334.29,
+   "near": {
+    "contract": "TX202308",
+    "expiry": "2023-08-16",
+    "fut_sig": 17234.0,
+    "basis": 100.29,
+    "est_div": 168.5594,
+    "excess": -68.2694,
+    "excess_pct": -0.00394,
+    "realized_div_expost": 93.29491
+   },
+   "next": {
+    "contract": "TX202309",
+    "expiry": "2023-09-20",
+    "fut_sig": 17205.0,
+    "basis": 129.29,
+    "est_div": 226.55841,
+    "excess": -97.26841,
+    "excess_pct": -0.00561,
+    "realized_div_expost": 148.82802
+   }
+  },
+  {
+   "expiring": "TX202308",
+   "sig": "2023-08-14",
+   "exe": "2023-08-15",
+   "index_sig": 16393.66,
+   "near": {
+    "contract": "TX202309",
+    "expiry": "2023-09-20",
+    "fut_sig": 16355.0,
+    "basis": 38.66,
+    "est_div": 62.4461,
+    "excess": -23.7861,
+    "excess_pct": -0.00145,
+    "realized_div_expost": 57.79563
+   },
+   "next": {
+    "contract": "TX202310",
+    "expiry": "2023-10-18",
+    "fut_sig": 16355.0,
+    "basis": 38.66,
+    "est_div": 66.34633,
+    "excess": -27.68633,
+    "excess_pct": -0.00169,
+    "realized_div_expost": 60.35416
+   }
+  },
+  {
+   "expiring": "TX202309",
+   "sig": "2023-09-18",
+   "exe": "2023-09-19",
+   "index_sig": 16698.24,
+   "near": {
+    "contract": "TX202310",
+    "expiry": "2023-10-18",
+    "fut_sig": 16721.0,
+    "basis": -22.76,
+    "est_div": 4.34238,
+    "excess": -27.10238,
+    "excess_pct": -0.00162,
+    "realized_div_expost": 3.97644
+   },
+   "next": {
+    "contract": "TX202311",
+    "expiry": "2023-11-15",
+    "fut_sig": 16731.0,
+    "basis": -32.76,
+    "est_div": 4.53058,
+    "excess": -37.29058,
+    "excess_pct": -0.00223,
+    "realized_div_expost": 4.46352
+   }
+  },
+  {
+   "expiring": "TX202310",
+   "sig": "2023-10-16",
+   "exe": "2023-10-17",
+   "index_sig": 16652.24,
+   "near": {
+    "contract": "TX202311",
+    "expiry": "2023-11-15",
+    "fut_sig": 16661.0,
+    "basis": -8.76,
+    "est_div": 0.69134,
+    "excess": -9.45134,
+    "excess_pct": -0.00057,
+    "realized_div_expost": 0.52842
+   },
+   "next": {
+    "contract": "TX202312",
+    "expiry": "2023-12-20",
+    "fut_sig": 16670.0,
+    "basis": -17.76,
+    "est_div": 24.39247,
+    "excess": -42.15247,
+    "excess_pct": -0.00253,
+    "realized_div_expost": 26.782
+   }
+  },
+  {
+   "expiring": "TX202311",
+   "sig": "2023-11-13",
+   "exe": "2023-11-14",
+   "index_sig": 16839.29,
+   "near": {
+    "contract": "TX202312",
+    "expiry": "2023-12-20",
+    "fut_sig": 16887.0,
+    "basis": -47.71,
+    "est_div": 23.73846,
+    "excess": -71.44846,
+    "excess_pct": -0.00424,
+    "realized_div_expost": 26.25358
+   },
+   "next": {
+    "contract": "TX202401",
+    "expiry": "2024-01-17",
+    "fut_sig": 16881.0,
+    "basis": -41.71,
+    "est_div": 23.87401,
+    "excess": -65.58401,
+    "excess_pct": -0.00389,
+    "realized_div_expost": 38.93649
+   }
+  },
+  {
+   "expiring": "TX202312",
+   "sig": "2023-12-18",
+   "exe": "2023-12-19",
+   "index_sig": 17652.03,
+   "near": {
+    "contract": "TX202401",
+    "expiry": "2024-01-17",
+    "fut_sig": 17645.0,
+    "basis": 7.03,
+    "est_div": 0.23812,
+    "excess": 6.79188,
+    "excess_pct": 0.00038,
+    "realized_div_expost": 12.68291
+   },
+   "next": {
+    "contract": "TX202402",
+    "expiry": "2024-02-21",
+    "fut_sig": 17648.0,
+    "basis": 4.03,
+    "est_div": 23.72802,
+    "excess": -19.69802,
+    "excess_pct": -0.00112,
+    "realized_div_expost": 12.68291
+   }
+  },
+  {
+   "expiring": "TX202401",
+   "sig": "2024-01-15",
+   "exe": "2024-01-16",
+   "index_sig": 17546.82,
+   "near": {
+    "contract": "TX202402",
+    "expiry": "2024-02-21",
+    "fut_sig": 17557.0,
+    "basis": -10.18,
+    "est_div": 0.05008,
+    "excess": -10.23008,
+    "excess_pct": -0.00058,
+    "realized_div_expost": 0.0
+   },
+   "next": {
+    "contract": "TX202403",
+    "expiry": "2024-03-20",
+    "fut_sig": 17536.0,
+    "basis": 10.82,
+    "est_div": 0.57037,
+    "excess": 10.24963,
+    "excess_pct": 0.00058,
+    "realized_div_expost": 29.3099
+   }
+  },
+  {
+   "expiring": "TX202402",
+   "sig": "2024-02-19",
+   "exe": "2024-02-20",
+   "index_sig": 18635.8,
+   "near": {
+    "contract": "TX202403",
+    "expiry": "2024-03-20",
+    "fut_sig": 18673.0,
+    "basis": -37.2,
+    "est_div": 0.52029,
+    "excess": -37.72029,
+    "excess_pct": -0.00202,
+    "realized_div_expost": 29.3099
+   },
+   "next": {
+    "contract": "TX202404",
+    "expiry": "2024-04-17",
+    "fut_sig": 18657.0,
+    "basis": -21.2,
+    "est_div": 46.85811,
+    "excess": -68.05811,
+    "excess_pct": -0.00365,
+    "realized_div_expost": 55.5476
+   }
+  },
+  {
+   "expiring": "TX202403",
+   "sig": "2024-03-18",
+   "exe": "2024-03-19",
+   "index_sig": 19879.85,
+   "near": {
+    "contract": "TX202404",
+    "expiry": "2024-04-17",
+    "fut_sig": 19933.0,
+    "basis": -53.15,
+    "est_div": 18.43466,
+    "excess": -71.58466,
+    "excess_pct": -0.0036,
+    "realized_div_expost": 26.39469
+   },
+   "next": {
+    "contract": "TX202405",
+    "expiry": "2024-05-15",
+    "fut_sig": 19935.0,
+    "basis": -55.15,
+    "est_div": 20.95178,
+    "excess": -76.10178,
+    "excess_pct": -0.00383,
+    "realized_div_expost": 27.86787
+   }
+  },
+  {
+   "expiring": "TX202404",
+   "sig": "2024-04-15",
+   "exe": "2024-04-16",
+   "index_sig": 20449.77,
+   "near": {
+    "contract": "TX202405",
+    "expiry": "2024-05-15",
+    "fut_sig": 20544.0,
+    "basis": -94.23,
+    "est_div": 2.51712,
+    "excess": -96.74712,
+    "excess_pct": -0.00473,
+    "realized_div_expost": 1.47318
+   },
+   "next": {
+    "contract": "TX202406",
+    "expiry": "2024-06-19",
+    "fut_sig": 20569.0,
+    "basis": -119.23,
+    "est_div": 107.16387,
+    "excess": -226.39387,
+    "excess_pct": -0.01107,
+    "realized_div_expost": 56.38905
+   }
+  },
+  {
+   "expiring": "TX202405",
+   "sig": "2024-05-13",
+   "exe": "2024-05-14",
+   "index_sig": 20857.71,
+   "near": {
+    "contract": "TX202406",
+    "expiry": "2024-06-19",
+    "fut_sig": 20883.0,
+    "basis": -25.29,
+    "est_div": 104.64675,
+    "excess": -129.93675,
+    "excess_pct": -0.00623,
+    "realized_div_expost": 54.91586
+   },
+   "next": {
+    "contract": "TX202407",
+    "expiry": "2024-07-17",
+    "fut_sig": 20735.0,
+    "basis": 122.71,
+    "est_div": 385.52103,
+    "excess": -262.81103,
+    "excess_pct": -0.0126,
+    "realized_div_expost": 285.25723
+   }
+  },
+  {
+   "expiring": "TX202406",
+   "sig": "2024-06-17",
+   "exe": "2024-06-18",
+   "index_sig": 22496.53,
+   "near": {
+    "contract": "TX202407",
+    "expiry": "2024-07-17",
+    "fut_sig": 22347.0,
+    "basis": 149.53,
+    "est_div": 327.17361,
+    "excess": -177.64361,
+    "excess_pct": -0.0079,
+    "realized_div_expost": 241.9579
+   },
+   "next": {
+    "contract": "TX202408",
+    "expiry": "2024-08-21",
+    "fut_sig": 22282.0,
+    "basis": 214.53,
+    "est_div": 454.96453,
+    "excess": -240.43453,
+    "excess_pct": -0.01069,
+    "realized_div_expost": 347.2894
+   }
+  },
+  {
+   "expiring": "TX202407",
+   "sig": "2024-07-15",
+   "exe": "2024-07-16",
+   "index_sig": 23879.36,
+   "near": {
+    "contract": "TX202408",
+    "expiry": "2024-08-21",
+    "fut_sig": 23853.0,
+    "basis": 26.36,
+    "est_div": 136.43128,
+    "excess": -110.07128,
+    "excess_pct": -0.00461,
+    "realized_div_expost": 122.80046
+   },
+   "next": {
+    "contract": "TX202409",
+    "expiry": "2024-09-18",
+    "fut_sig": 23869.0,
+    "basis": 10.36,
+    "est_div": 148.82802,
+    "excess": -138.46802,
+    "excess_pct": -0.0058,
+    "realized_div_expost": 181.78897
+   }
+  },
+  {
+   "expiring": "TX202408",
+   "sig": "2024-08-19",
+   "exe": "2024-08-20",
+   "index_sig": 22409.63,
+   "near": {
+    "contract": "TX202409",
+    "expiry": "2024-09-18",
+    "fut_sig": 22320.0,
+    "basis": 89.63,
+    "est_div": 49.67932,
+    "excess": 39.95068,
+    "excess_pct": 0.00178,
+    "realized_div_expost": 59.72484
+   },
+   "next": {
+    "contract": "TX202410",
+    "expiry": "2024-10-16",
+    "fut_sig": 22298.0,
+    "basis": 111.63,
+    "est_div": 52.23785,
+    "excess": 59.39215,
+    "excess_pct": 0.00265,
+    "realized_div_expost": 65.08434
+   }
+  },
+  {
+   "expiring": "TX202409",
+   "sig": "2024-09-13",
+   "exe": "2024-09-16",
+   "index_sig": 21759.65,
+   "near": {
+    "contract": "TX202410",
+    "expiry": "2024-10-16",
+    "fut_sig": 21829.0,
+    "basis": -69.35,
+    "est_div": 3.97644,
+    "excess": -73.32644,
+    "excess_pct": -0.00337,
+    "realized_div_expost": 5.38814
+   },
+   "next": {
+    "contract": "TX202411",
+    "expiry": "2024-11-20",
+    "fut_sig": 21801.0,
+    "basis": -41.35,
+    "est_div": 35.23708,
+    "excess": -76.58708,
+    "excess_pct": -0.00352,
+    "realized_div_expost": 5.74071
+   }
+  },
+  {
+   "expiring": "TX202410",
+   "sig": "2024-10-14",
+   "exe": "2024-10-15",
+   "index_sig": 22975.29,
+   "near": {
+    "contract": "TX202411",
+    "expiry": "2024-11-20",
+    "fut_sig": 23073.0,
+    "basis": -97.71,
+    "est_div": 0.55114,
+    "excess": -98.26114,
+    "excess_pct": -0.00428,
+    "realized_div_expost": 0.35257
+   },
+   "next": {
+    "contract": "TX202412",
+    "expiry": "2024-12-18",
+    "fut_sig": 23071.0,
+    "basis": -95.71,
+    "est_div": 26.782,
+    "excess": -122.492,
+    "excess_pct": -0.00533,
+    "realized_div_expost": 35.55601
+   }
+  },
+  {
+   "expiring": "TX202411",
+   "sig": "2024-11-18",
+   "exe": "2024-11-19",
+   "index_sig": 22546.54,
+   "near": {
+    "contract": "TX202412",
+    "expiry": "2024-12-18",
+    "fut_sig": 22611.0,
+    "basis": -64.46,
+    "est_div": 26.21484,
+    "excess": -90.67484,
+    "excess_pct": -0.00402,
+    "realized_div_expost": 35.20344
+   },
+   "next": {
+    "contract": "TX202501",
+    "expiry": "2025-01-15",
+    "fut_sig": 22657.0,
+    "basis": -110.46,
+    "est_div": 38.89776,
+    "excess": -149.35776,
+    "excess_pct": -0.00662,
+    "realized_div_expost": 49.98824
+   }
+  },
+  {
+   "expiring": "TX202412",
+   "sig": "2024-12-16",
+   "exe": "2024-12-17",
+   "index_sig": 23039.9,
+   "near": {
+    "contract": "TX202501",
+    "expiry": "2025-01-15",
+    "fut_sig": 23007.0,
+    "basis": 32.9,
+    "est_div": 12.68291,
+    "excess": 20.21709,
+    "excess_pct": 0.00088,
+    "realized_div_expost": 15.48496
+   },
+   "next": {
+    "contract": "TX202502",
+    "expiry": "2025-02-19",
+    "fut_sig": 23110.0,
+    "basis": -70.1,
+    "est_div": 12.68291,
+    "excess": -82.78291,
+    "excess_pct": -0.00359,
+    "realized_div_expost": 15.60989
+   }
+  },
+  {
+   "expiring": "TX202501",
+   "sig": "2025-01-13",
+   "exe": "2025-01-14",
+   "index_sig": 22488.33,
+   "near": {
+    "contract": "TX202502",
+    "expiry": "2025-02-19",
+    "fut_sig": 22619.0,
+    "basis": -130.67,
+    "est_div": 0.0,
+    "excess": -130.67,
+    "excess_pct": -0.00581,
+    "realized_div_expost": 0.12493
+   },
+   "next": {
+    "contract": "TX202503",
+    "expiry": "2025-03-19",
+    "fut_sig": 22686.0,
+    "basis": -197.67,
+    "est_div": 29.3099,
+    "excess": -226.9799,
+    "excess_pct": -0.01009,
+    "realized_div_expost": 37.44923
+   }
+  },
+  {
+   "expiring": "TX202502",
+   "sig": "2025-02-17",
+   "exe": "2025-02-18",
+   "index_sig": 23505.33,
+   "near": {
+    "contract": "TX202503",
+    "expiry": "2025-03-19",
+    "fut_sig": 23521.0,
+    "basis": -15.67,
+    "est_div": 29.3099,
+    "excess": -44.9799,
+    "excess_pct": -0.00191,
+    "realized_div_expost": 37.32429
+   },
+   "next": {
+    "contract": "TX202504",
+    "expiry": "2025-04-16",
+    "fut_sig": 23506.0,
+    "basis": -0.67,
+    "est_div": 55.5476,
+    "excess": -56.2176,
+    "excess_pct": -0.00239,
+    "realized_div_expost": 52.84917
+   }
+  },
+  {
+   "expiring": "TX202503",
+   "sig": "2025-03-17",
+   "exe": "2025-03-18",
+   "index_sig": 22118.63,
+   "near": {
+    "contract": "TX202504",
+    "expiry": "2025-04-16",
+    "fut_sig": 22156.0,
+    "basis": -37.37,
+    "est_div": 26.39469,
+    "excess": -63.76469,
+    "excess_pct": -0.00288,
+    "realized_div_expost": 52.18288
+   },
+   "next": {
+    "contract": "TX202505",
+    "expiry": "2025-05-21",
+    "fut_sig": 22168.0,
+    "basis": -49.37,
+    "est_div": 57.02079,
+    "excess": -106.39079,
+    "excess_pct": -0.00481,
+    "realized_div_expost": 54.82147
+   }
+  },
+  {
+   "expiring": "TX202504",
+   "sig": "2025-04-14",
+   "exe": "2025-04-15",
+   "index_sig": 19513.09,
+   "near": {
+    "contract": "TX202505",
+    "expiry": "2025-05-21",
+    "fut_sig": 19471.0,
+    "basis": 42.09,
+    "est_div": 15.05652,
+    "excess": 27.03348,
+    "excess_pct": 0.00139,
+    "realized_div_expost": 2.6386
+   },
+   "next": {
+    "contract": "TX202506",
+    "expiry": "2025-06-18",
+    "fut_sig": 19400.0,
+    "basis": 113.09,
+    "est_div": 56.38905,
+    "excess": 56.70095,
+    "excess_pct": 0.00291,
+    "realized_div_expost": 85.31584
+   }
+  },
+  {
+   "expiring": "TX202505",
+   "sig": "2025-05-19",
+   "exe": "2025-05-20",
+   "index_sig": 21523.83,
+   "near": {
+    "contract": "TX202506",
+    "expiry": "2025-06-18",
+    "fut_sig": 21441.0,
+    "basis": 82.83,
+    "est_div": 54.86883,
+    "excess": 27.96117,
+    "excess_pct": 0.0013,
+    "realized_div_expost": 82.67724
+   },
+   "next": {
+    "contract": "TX202507",
+    "expiry": "2025-07-16",
+    "fut_sig": 21152.0,
+    "basis": 371.83,
+    "est_div": 285.2102,
+    "excess": 86.6198,
+    "excess_pct": 0.00402,
+    "realized_div_expost": 387.63641
+   }
+  },
+  {
+   "expiring": "TX202506",
+   "sig": "2025-06-16",
+   "exe": "2025-06-17",
+   "index_sig": 22049.9,
+   "near": {
+    "contract": "TX202507",
+    "expiry": "2025-07-16",
+    "fut_sig": 21686.0,
+    "basis": 363.9,
+    "est_div": 241.9579,
+    "excess": 121.9421,
+    "excess_pct": 0.00553,
+    "realized_div_expost": 321.27064
+   },
+   "next": {
+    "contract": "TX202508",
+    "expiry": "2025-08-20",
+    "fut_sig": 21513.0,
+    "basis": 536.9,
+    "est_div": 347.2894,
+    "excess": 189.6106,
+    "excess_pct": 0.0086,
+    "realized_div_expost": 437.22717
+   }
+  },
+  {
+   "expiring": "TX202507",
+   "sig": "2025-07-14",
+   "exe": "2025-07-15",
+   "index_sig": 22614.97,
+   "near": {
+    "contract": "TX202508",
+    "expiry": "2025-08-20",
+    "fut_sig": 22396.0,
+    "basis": 218.97,
+    "est_div": 122.80046,
+    "excess": 96.16954,
+    "excess_pct": 0.00425,
+    "realized_div_expost": 127.94783
+   },
+   "next": {
+    "contract": "TX202509",
+    "expiry": "2025-09-17",
+    "fut_sig": 22270.0,
+    "basis": 344.97,
+    "est_div": 181.78897,
+    "excess": 163.18103,
+    "excess_pct": 0.00722,
+    "realized_div_expost": 199.24202
+   }
+  },
+  {
+   "expiring": "TX202508",
+   "sig": "2025-08-18",
+   "exe": "2025-08-19",
+   "index_sig": 24482.52,
+   "near": {
+    "contract": "TX202509",
+    "expiry": "2025-09-17",
+    "fut_sig": 24399.0,
+    "basis": 83.52,
+    "est_div": 59.72484,
+    "excess": 23.79516,
+    "excess_pct": 0.00097,
+    "realized_div_expost": 74.36683
+   },
+   "next": {
+    "contract": "TX202510",
+    "expiry": "2025-10-15",
+    "fut_sig": 24383.0,
+    "basis": 99.52,
+    "est_div": 65.08434,
+    "excess": 34.43566,
+    "excess_pct": 0.00141,
+    "realized_div_expost": 80.43794
+   }
+  },
+  {
+   "expiring": "TX202509",
+   "sig": "2025-09-15",
+   "exe": "2025-09-16",
+   "index_sig": 25357.16,
+   "near": {
+    "contract": "TX202510",
+    "expiry": "2025-10-15",
+    "fut_sig": 25361.0,
+    "basis": -3.84,
+    "est_div": 5.3595,
+    "excess": -9.1995,
+    "excess_pct": -0.00036,
+    "realized_div_expost": 46.68365
+   },
+   "next": {
+    "contract": "TX202511",
+    "expiry": "2025-11-19",
+    "fut_sig": 25365.0,
+    "basis": -7.84,
+    "est_div": 5.71207,
+    "excess": -13.55207,
+    "excess_pct": -0.00053,
+    "realized_div_expost": 47.20426
+   }
+  },
+  {
+   "expiring": "TX202510",
+   "sig": "2025-10-13",
+   "exe": "2025-10-14",
+   "index_sig": 26923.42,
+   "near": {
+    "contract": "TX202511",
+    "expiry": "2025-11-19",
+    "fut_sig": 26958.0,
+    "basis": -34.58,
+    "est_div": 0.35257,
+    "excess": -34.93257,
+    "excess_pct": -0.0013,
+    "realized_div_expost": 0.52062
+   },
+   "next": {
+    "contract": "TX202512",
+    "expiry": "2025-12-17",
+    "fut_sig": 26998.0,
+    "basis": -74.58,
+    "est_div": 35.55601,
+    "excess": -110.13601,
+    "excess_pct": -0.00409,
+    "realized_div_expost": 40.87309
+   }
+  },
+  {
+   "expiring": "TX202511",
+   "sig": "2025-11-17",
+   "exe": "2025-11-18",
+   "index_sig": 27447.31,
+   "near": {
+    "contract": "TX202512",
+    "expiry": "2025-12-17",
+    "fut_sig": 27441.0,
+    "basis": 6.31,
+    "est_div": 35.20344,
+    "excess": -28.89344,
+    "excess_pct": -0.00105,
+    "realized_div_expost": 40.35248
+   },
+   "next": {
+    "contract": "TX202601",
+    "expiry": "2026-01-21",
+    "fut_sig": 27439.0,
+    "basis": 8.31,
+    "est_div": 49.98824,
+    "excess": -41.67824,
+    "excess_pct": -0.00152,
+    "realized_div_expost": 55.85936
+   }
+  },
+  {
+   "expiring": "TX202512",
+   "sig": "2025-12-15",
+   "exe": "2025-12-16",
+   "index_sig": 27866.94,
+   "near": {
+    "contract": "TX202601",
+    "expiry": "2026-01-21",
+    "fut_sig": 28004.0,
+    "basis": -137.06,
+    "est_div": 49.56297,
+    "excess": -186.62297,
+    "excess_pct": -0.0067,
+    "realized_div_expost": 15.50689
+   },
+   "next": {
+    "contract": "TX202602",
+    "expiry": "2026-02-23",
+    "fut_sig": 28071.0,
+    "basis": -204.06,
+    "est_div": 48.02865,
+    "excess": -252.08865,
+    "excess_pct": -0.00905,
+    "realized_div_expost": 15.53715
+   }
+  },
+  {
+   "expiring": "TX202601",
+   "sig": "2026-01-19",
+   "exe": "2026-01-20",
+   "index_sig": 31639.29,
+   "near": {
+    "contract": "TX202602",
+    "expiry": "2026-02-23",
+    "fut_sig": 31786.0,
+    "basis": -146.71,
+    "est_div": 0.12493,
+    "excess": -146.83493,
+    "excess_pct": -0.00464,
+    "realized_div_expost": 0.03026
+   },
+   "next": {
+    "contract": "TX202603",
+    "expiry": "2026-03-18",
+    "fut_sig": 31814.0,
+    "basis": -174.71,
+    "est_div": 37.44923,
+    "excess": -212.15923,
+    "excess_pct": -0.00671,
+    "realized_div_expost": 48.65518
+   }
+  },
+  {
+   "expiring": "TX202602",
+   "sig": "2026-02-10",
+   "exe": "2026-02-11",
+   "index_sig": 33072.97,
+   "near": {
+    "contract": "TX202603",
+    "expiry": "2026-03-18",
+    "fut_sig": 33444.0,
+    "basis": -371.03,
+    "est_div": 37.32429,
+    "excess": -408.35429,
+    "excess_pct": -0.01235,
+    "realized_div_expost": 48.62491
+   },
+   "next": {
+    "contract": "TX202604",
+    "expiry": "2026-04-15",
+    "fut_sig": 33480.0,
+    "basis": -407.03,
+    "est_div": 52.84917,
+    "excess": -459.87917,
+    "excess_pct": -0.0139,
+    "realized_div_expost": 67.46565
+   }
+  },
+  {
+   "expiring": "TX202603",
+   "sig": "2026-03-16",
+   "exe": "2026-03-17",
+   "index_sig": 33342.51,
+   "near": {
+    "contract": "TX202604",
+    "expiry": "2026-04-15",
+    "fut_sig": 33373.0,
+    "basis": -30.49,
+    "est_div": 52.18288,
+    "excess": -82.67288,
+    "excess_pct": -0.00248,
+    "realized_div_expost": 67.05552
+   },
+   "next": {
+    "contract": "TX202605",
+    "expiry": "2026-05-20",
+    "fut_sig": 33428.0,
+    "basis": -85.49,
+    "est_div": 54.82147,
+    "excess": -140.31147,
+    "excess_pct": -0.00421,
+    "realized_div_expost": 69.54819
+   }
+  },
+  {
+   "expiring": "TX202604",
+   "sig": "2026-04-13",
+   "exe": "2026-04-14",
+   "index_sig": 35457.29,
+   "near": {
+    "contract": "TX202605",
+    "expiry": "2026-05-20",
+    "fut_sig": 35652.0,
+    "basis": -194.71,
+    "est_div": 2.6386,
+    "excess": -197.3486,
+    "excess_pct": -0.00557,
+    "realized_div_expost": 2.52312
+   },
+   "next": {
+    "contract": "TX202606",
+    "expiry": "2026-06-17",
+    "fut_sig": 35681.0,
+    "basis": -223.71,
+    "est_div": 85.31584,
+    "excess": -309.02584,
+    "excess_pct": -0.00872,
+    "realized_div_expost": 118.82949
+   }
+  },
+  {
+   "expiring": "TX202605",
+   "sig": "2026-05-18",
+   "exe": "2026-05-19",
+   "index_sig": 40891.82,
+   "near": {
+    "contract": "TX202606",
+    "expiry": "2026-06-17",
+    "fut_sig": 40965.0,
+    "basis": -73.18,
+    "est_div": 82.67724,
+    "excess": -155.85724,
+    "excess_pct": -0.00381,
+    "realized_div_expost": 116.30637
+   },
+   "next": {
+    "contract": "TX202607",
+    "expiry": "2026-07-15",
+    "fut_sig": 40953.0,
+    "basis": -61.18,
+    "est_div": 387.63641,
+    "excess": -448.81641,
+    "excess_pct": -0.01098,
+    "realized_div_expost": 359.21061
+   }
+  },
+  {
+   "expiring": "TX202606",
+   "sig": "2026-06-15",
+   "exe": "2026-06-16",
+   "index_sig": 45396.99,
+   "near": {
+    "contract": "TX202607",
+    "expiry": "2026-07-15",
+    "fut_sig": 45817.0,
+    "basis": -420.01,
+    "est_div": 321.27064,
+    "excess": -741.28064,
+    "excess_pct": -0.01633,
+    "realized_div_expost": 277.79735
+   },
+   "next": {
+    "contract": "TX202608",
+    "expiry": "2026-08-19",
+    "fut_sig": 45968.0,
+    "basis": -571.01,
+    "est_div": 437.22717,
+    "excess": -1008.23717,
+    "excess_pct": -0.02221,
+    "realized_div_expost": 429.61124
+   }
+  },
+  {
+   "expiring": "TX202607",
+   "sig": "2026-07-13",
+   "exe": "2026-07-14",
+   "index_sig": 45380.52,
+   "near": {
+    "contract": "TX202608",
+    "expiry": "2026-08-19",
+    "fut_sig": 45980.0,
+    "basis": -599.48,
+    "est_div": 127.94783,
+    "excess": -727.42783,
+    "excess_pct": -0.01603,
+    "realized_div_expost": 166.69599
+   },
+   "next": {
+    "contract": "TX202609",
+    "expiry": "2026-09-16",
+    "fut_sig": 46131.0,
+    "basis": -750.48,
+    "est_div": 199.24202,
+    "excess": -949.72202,
+    "excess_pct": -0.02093,
+    "realized_div_expost": 253.8319
+   }
+  },
+  {
+   "expiring": "TX202608",
+   "sig": "2026-08-17",
+   "exe": "2026-08-18",
+   "index_sig": 45857.27,
+   "near": {
+    "contract": "TX202609",
+    "expiry": "2026-09-16",
+    "fut_sig": 46033.0,
+    "basis": -175.73,
+    "est_div": 74.36683,
+    "excess": -250.09683,
+    "excess_pct": -0.00545,
+    "realized_div_expost": 92.15698
+   },
+   "next": {
+    "contract": "TX202610",
+    "expiry": "2026-10-21",
+    "fut_sig": 46201.0,
+    "basis": -343.73,
+    "est_div": 103.68614,
+    "excess": -447.41614,
+    "excess_pct": -0.00976,
+    "realized_div_expost": null
+   }
+  },
+  {
+   "expiring": "TX202609",
+   "sig": "2026-09-14",
+   "exe": "2026-09-15",
+   "index_sig": 45862.52,
+   "near": {
+    "contract": "TX202610",
+    "expiry": "2026-10-21",
+    "fut_sig": 45902.0,
+    "basis": -39.48,
+    "est_div": 51.32487,
+    "excess": -90.80487,
+    "excess_pct": -0.00198,
+    "realized_div_expost": null
+   },
+   "next": {
+    "contract": "TX202611",
+    "expiry": "2026-11-18",
+    "fut_sig": 46032.0,
+    "basis": -169.48,
+    "est_div": 47.20426,
+    "excess": -216.68426,
+    "excess_pct": -0.00472,
+    "realized_div_expost": null
+   }
+  }
+ ],
+ "code_matches_frozen": true,
+ "data_matches_frozen": true,
+ "ran_at": "2026-12-04 23:02:32"
+}
