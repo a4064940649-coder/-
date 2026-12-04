@@ -1,0 +1,98 @@
+{
+ "stage": "check",
+ "created": "2026-12-04T12:18:58",
+ "timing_rule": "三大法人期貨部位當天 15:00 後才公布。交易日 d 的部位只用「嚴格早於 d」的最後一個法人資料日訊號（merge_asof allow_exact_matches=False），在 d 日盤開盤成交（TX 08:45、0050 09:00）。不用當天收盤成交，也不用夜盤。",
+ "timing_check": {
+  "signal_date_strictly_before_trade_date": true,
+  "tx_lag_trading_days_counts": {
+   "1": 1970
+  },
+  "e50_lag_counts_vs_tx_calendar": {
+   "1": 1964,
+   "-99": 1
+  },
+  "note": "lag=1 表示用前一交易日盤後資料；>1 表示前一交易日沒有法人資料而沿用更早一天。0050 的 -99 只有樣本第一天（使用的訊號日 2018-08-28 在 TX 樣本起點之前，不在切片內），實際也是前一交易日。"
+ },
+ "institutional": {
+  "file": "/home/user/chijiun/tx-flow-trend-backtest/input/institutional.csv",
+  "sha256": "78103b34af65c670971c7bea924d05276a798d420cc9bb4bdf3f3860594020f1",
+  "product": "臺股期貨（只含大台 TX，不含小台）",
+  "identity": "外資及陸資",
+  "first": "2018-06-05",
+  "last": "2026-10-05",
+  "n_days": 2030,
+  "duplicated_dates": 0,
+  "missing_values": 0,
+  "tx_days_without_inst_after_first": [],
+  "inst_days_not_tx_days": [],
+  "oi_identity_check": "多空未平倉口數淨額＝多方未平倉−空方未平倉：全部相符（最大差 0）",
+  "first_all_signals_valid": "2018-08-28",
+  "deviation_from_brief": "任務寫訓練期自 2016-10 起，但本機法人資料只從 2018-06-05 開始（README 亦載明 2016-10～2018-06 缺 408 個交易日法人資料），L60 需 60 日暖機，所以訓練期實際從 2018-08-29 開始（約 3.3 年）。本機找不到更早的期交所法人期貨部位資料，依規範不上網補抓。",
+  "revisions": "README 記載與替代來源比對 6,090 筆有 2 筆不同（2026-07-06）；歷史初次發布與後續修訂無法驗證，非嚴格 point-in-time。"
+ },
+ "tx": {
+  "file": "/home/user/chijiun/tx-flow-trend-backtest/input/all_contracts.csv",
+  "sha256": "0227209ace6f044e143e0d7dd369f9927d801d5fc0125e30b6b3a3640a361d43",
+  "inventory_sha256": "0bfa058145f98d4387a18072af1e03a61944eec4fb3490691698902f17224c00",
+  "first": "2016-10-05",
+  "last": "2026-10-05",
+  "roll_rule": "持有「到期日晚於今天」的最近月契約 → 在到期日（最後交易日）前一交易日收盤換月；損益一律同一契約計算（換月價差不算損益），換月兩腿各收一邊成本（以前一日兩契約收盤計）。",
+  "n_rolls_in_sample": 97,
+  "held_differs_from_prices_csv_near_days": 120,
+  "held_differs_note": "prices.csv 的近月在到期日當天仍是舊契約；本研究到期日當天已換到新月，所以差異日數應約等於換月次數。",
+  "nan_open": 0,
+  "nan_close": 0,
+  "nan_prev_close": 0
+ },
+ "e50": {
+  "file": "/home/user/-/research/tw_stock_selection/agents/s112_foreign_oi_swing/e50_ohlc.csv",
+  "sha256": "7ee8028f30a9bf10b7699e94dcbfb20a68c5b2aea139774ffa89b1b7b6bc2901",
+  "build": {
+   "rows": 2890,
+   "rows_raw_0050": 2899,
+   "unreadable_blobs": 0,
+   "first": "2015-01-05",
+   "last": "2026-11-20",
+   "only_in_raw": 9,
+   "only_in_tr": 0,
+   "raw_head": "3223a615bf5856b66ba644fc6707369cd642e836",
+   "e50_tr_sha256": "cf4175dac641dd157f6b37191700b07980a6a0897df71584a906333f379a5694",
+   "out_sha256": "7ee8028f30a9bf10b7699e94dcbfb20a68c5b2aea139774ffa89b1b7b6bc2901"
+  },
+  "method": "官方日 K 原始開收盤 × 正式含息序列（raw/e50_tr_official）的還原倍數（adj/close）；除息日開盤用當日倍數，等於股利再投入。",
+  "days_in_sample": 1965,
+  "days_e50_not_tx": [],
+  "days_tx_not_e50": [
+   "2025-06-11",
+   "2025-06-12",
+   "2025-06-13",
+   "2025-06-16",
+   "2025-06-17"
+  ],
+  "split_halt": "2025-06-11～17 一拆四換發停牌，0050 無成交；期間訊號延到 2025-06-18 開盤執行。",
+  "only_in_raw_note": "官方日 K 有 9 天不在正式含息序列：2025-06-11～17 停牌 5 天（正式序列不列，本研究同樣視為無成交）與 2026-11-23 之後 4 天（超出樣本），不影響。"
+ },
+ "surge": {
+  "file": "/home/user/-/xq_scripts/site/navs_official.csv.gz",
+  "sha256": "b17733f90dd324706b49050b1f327d8113d8454402ca3d5ecf499fc19aaa580c",
+  "column": "E0|W10_70",
+  "first": "2015-07-02",
+  "last": "2026-10-22",
+  "note": "現行正式策略（SURGE 排名主策略 E0|W10_70，100 萬標準路徑）日淨值；只用於相關與組合描述，不參與判定。"
+ },
+ "sample": {
+  "start": "2018-08-29",
+  "train_end": "2021-12-31",
+  "val_start": "2022-01-01",
+  "val_end": "2026-10-05",
+  "tx_days": 1970,
+  "tx_train_days": 818,
+  "tx_val_days": 1152
+ },
+ "signal_on_share_all_days": {
+  "D1": 0.491,
+  "D5": 0.464,
+  "F20": 0.452,
+  "L60": 0.43
+ }
+}

@@ -1,0 +1,841 @@
+{
+ "stage": "validate",
+ "window": [
+  "2022-01-01",
+  "2026-10-05"
+ ],
+ "prereg_sha256": "41152a2fb1765c553b3c461cfd24e512592f836b483760ed0ef136be89aa3075",
+ "frozen_sha256": "4190d6ce381fe77ea6ba6ae13ec5565e021793b1fb0461396743ad75255cda8e",
+ "code_matches_prereg": {
+  "s112lib.py": true,
+  "run_s112.py": true,
+  "build_e50.py": true
+ },
+ "verdict": {
+  "A": {
+   "cell": "A_F20",
+   "signal": "外資 20 日淨流量 > 0（多空交易口數淨額 20 日加總）",
+   "train_pass": true,
+   "val": {
+    "CAGR": 0.0831,
+    "vol": 0.1397,
+    "sharpe": 0.641,
+    "MDD": -0.2706,
+    "in_market": 0.393,
+    "n_entries": 78,
+    "cost_pp_per_year": 0.39,
+    "cost_share_of_gross": 0.041,
+    "corr_vs_BH": 0.624,
+    "corr_vs_SURGE": 0.519
+   },
+   "BH": {
+    "CAGR": 0.2631,
+    "vol": 0.2297,
+    "sharpe": 1.132,
+    "MDD": -0.3024
+   },
+   "judge": {
+    "sharpe_diff": -0.491,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.316,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "B": {
+   "cell": "B_L60",
+   "signal": "外資淨未平倉水準 > 60 日平均（含當日的 60 日簡單平均）",
+   "train_pass": false,
+   "val": {
+    "CAGR": 0.1298,
+    "vol": 0.1473,
+    "sharpe": 0.902,
+    "MDD": -0.2372,
+    "in_market": 0.447,
+    "n_entries": 64,
+    "cost_pp_per_year": 5.29,
+    "cost_share_of_gross": 0.285,
+    "corr_vs_BH": 0.623,
+    "corr_vs_SURGE": 0.497
+   },
+   "BH": {
+    "CAGR": 0.3313,
+    "vol": 0.2387,
+    "sharpe": 1.319,
+    "MDD": -0.3396
+   },
+   "judge": {
+    "sharpe_diff": -0.417,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.392,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  }
+ },
+ "cells_val": {
+  "A_D1": {
+   "CAGR": 0.1273,
+   "vol": 0.146,
+   "sharpe": 0.893,
+   "MDD": -0.1861,
+   "n_days": 1152,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "in_market": 0.491,
+   "n_entries": 304,
+   "n_exits": 304,
+   "cost_pp_per_year": 1.18,
+   "cost_share_of_gross": 0.083,
+   "corr_vs_BH": 0.655,
+   "corr_vs_SURGE": 0.517,
+   "corr_vs_other_BH": 0.628,
+   "yearly": {
+    "2022": -0.1435,
+    "2023": 0.1367,
+    "2024": 0.2894,
+    "2025": 0.1166,
+    "2026": 0.2337
+   },
+   "judge_vs_BH": {
+    "sharpe_diff": -0.239,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.484,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "B_D1": {
+   "CAGR": -0.0783,
+   "vol": 0.1511,
+   "sharpe": -0.464,
+   "MDD": -0.4559,
+   "n_days": 1147,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "in_market": 0.491,
+   "n_entries": 302,
+   "n_exits": 302,
+   "cost_pp_per_year": 25.21,
+   "cost_share_of_gross": 1.385,
+   "corr_vs_BH": 0.654,
+   "corr_vs_SURGE": 0.508,
+   "corr_vs_other_BH": 0.629,
+   "yearly": {
+    "2022": -0.3134,
+    "2023": -0.1133,
+    "2024": 0.0925,
+    "2025": -0.1059,
+    "2026": 0.1601
+   },
+   "judge_vs_BH": {
+    "sharpe_diff": -1.783,
+    "sharpe_ok": false,
+    "mdd_ok": false,
+    "cagr_ratio": -0.236,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "A_D5": {
+   "CAGR": 0.1099,
+   "vol": 0.1567,
+   "sharpe": 0.744,
+   "MDD": -0.2609,
+   "n_days": 1152,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "in_market": 0.457,
+   "n_entries": 132,
+   "n_exits": 132,
+   "cost_pp_per_year": 0.57,
+   "cost_share_of_gross": 0.046,
+   "corr_vs_BH": 0.685,
+   "corr_vs_SURGE": 0.559,
+   "corr_vs_other_BH": 0.66,
+   "yearly": {
+    "2022": -0.1113,
+    "2023": 0.0173,
+    "2024": 0.3541,
+    "2025": 0.0529,
+    "2026": 0.2495
+   },
+   "judge_vs_BH": {
+    "sharpe_diff": -0.388,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.418,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "B_D5": {
+   "CAGR": 0.042,
+   "vol": 0.1626,
+   "sharpe": 0.334,
+   "MDD": -0.3029,
+   "n_days": 1147,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "in_market": 0.458,
+   "n_entries": 132,
+   "n_exits": 132,
+   "cost_pp_per_year": 11.07,
+   "cost_share_of_gross": 0.671,
+   "corr_vs_BH": 0.683,
+   "corr_vs_SURGE": 0.551,
+   "corr_vs_other_BH": 0.666,
+   "yearly": {
+    "2022": -0.1859,
+    "2023": -0.0945,
+    "2024": 0.2725,
+    "2025": 0.0492,
+    "2026": 0.2251
+   },
+   "judge_vs_BH": {
+    "sharpe_diff": -0.985,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.127,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "A_F20": {
+   "CAGR": 0.0831,
+   "vol": 0.1397,
+   "sharpe": 0.641,
+   "MDD": -0.2706,
+   "n_days": 1152,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "in_market": 0.393,
+   "n_entries": 78,
+   "n_exits": 77,
+   "cost_pp_per_year": 0.39,
+   "cost_share_of_gross": 0.041,
+   "corr_vs_BH": 0.624,
+   "corr_vs_SURGE": 0.519,
+   "corr_vs_other_BH": 0.602,
+   "yearly": {
+    "2022": -0.2048,
+    "2023": 0.2509,
+    "2024": 0.1462,
+    "2025": 0.0447,
+    "2026": 0.2092
+   },
+   "judge_vs_BH": {
+    "sharpe_diff": -0.491,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.316,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "B_F20": {
+   "CAGR": 0.0251,
+   "vol": 0.1436,
+   "sharpe": 0.244,
+   "MDD": -0.345,
+   "n_days": 1147,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "in_market": 0.391,
+   "n_entries": 77,
+   "n_exits": 76,
+   "cost_pp_per_year": 6.37,
+   "cost_share_of_gross": 0.645,
+   "corr_vs_BH": 0.619,
+   "corr_vs_SURGE": 0.513,
+   "corr_vs_other_BH": 0.606,
+   "yearly": {
+    "2022": -0.2797,
+    "2023": 0.1473,
+    "2024": 0.1323,
+    "2025": 0.0138,
+    "2026": 0.18
+   },
+   "judge_vs_BH": {
+    "sharpe_diff": -1.075,
+    "sharpe_ok": false,
+    "mdd_ok": false,
+    "cagr_ratio": 0.076,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "A_L60": {
+   "CAGR": 0.1521,
+   "vol": 0.1417,
+   "sharpe": 1.07,
+   "MDD": -0.2395,
+   "n_days": 1152,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "in_market": 0.445,
+   "n_entries": 64,
+   "n_exits": 63,
+   "cost_pp_per_year": 0.33,
+   "cost_share_of_gross": 0.021,
+   "corr_vs_BH": 0.619,
+   "corr_vs_SURGE": 0.51,
+   "corr_vs_other_BH": 0.601,
+   "yearly": {
+    "2022": -0.0862,
+    "2023": 0.2284,
+    "2024": 0.2064,
+    "2025": 0.2023,
+    "2026": 0.1734
+   },
+   "judge_vs_BH": {
+    "sharpe_diff": -0.062,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.578,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "B_L60": {
+   "CAGR": 0.1298,
+   "vol": 0.1473,
+   "sharpe": 0.902,
+   "MDD": -0.2372,
+   "n_days": 1147,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "in_market": 0.447,
+   "n_entries": 64,
+   "n_exits": 63,
+   "cost_pp_per_year": 5.29,
+   "cost_share_of_gross": 0.285,
+   "corr_vs_BH": 0.623,
+   "corr_vs_SURGE": 0.497,
+   "corr_vs_other_BH": 0.602,
+   "yearly": {
+    "2022": -0.1626,
+    "2023": 0.1474,
+    "2024": 0.2205,
+    "2025": 0.2222,
+    "2026": 0.2161
+   },
+   "judge_vs_BH": {
+    "sharpe_diff": -0.417,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.392,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "A_BH": {
+   "CAGR": 0.2631,
+   "vol": 0.2297,
+   "sharpe": 1.132,
+   "MDD": -0.3024,
+   "n_days": 1152,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "cost_pp_per_year": 0.2,
+   "cost_share_of_gross": 0.008,
+   "corr_vs_BH": 1.0,
+   "corr_vs_SURGE": 0.804,
+   "corr_vs_other_BH": 0.965,
+   "yearly": {
+    "2022": -0.1734,
+    "2023": 0.2913,
+    "2024": 0.2799,
+    "2025": 0.2835,
+    "2026": 0.659
+   }
+  },
+  "B_BH": {
+   "CAGR": 0.3313,
+   "vol": 0.2387,
+   "sharpe": 1.319,
+   "MDD": -0.3396,
+   "n_days": 1147,
+   "start": "2022-01-03",
+   "end": "2026-10-05",
+   "cost_pp_per_year": 0.0,
+   "cost_share_of_gross": 0.0,
+   "corr_vs_BH": 1.0,
+   "corr_vs_SURGE": 0.782,
+   "corr_vs_other_BH": 0.965,
+   "yearly": {
+    "2022": -0.2137,
+    "2023": 0.2752,
+    "2024": 0.4864,
+    "2025": 0.3686,
+    "2026": 0.8034
+   }
+  }
+ },
+ "full_period": {
+  "A_D1": {
+   "CAGR": 0.1215,
+   "vol": 0.1436,
+   "sharpe": 0.871,
+   "MDD": -0.2571,
+   "n_days": 1970,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "in_market": 0.491,
+   "n_entries": 528,
+   "n_exits": 528,
+   "cost_pp_per_year": 1.46,
+   "cost_share_of_gross": 0.105,
+   "corr_vs_BH": 0.689,
+   "corr_vs_SURGE": 0.547,
+   "corr_vs_other_BH": 0.652,
+   "yearly": {
+    "2018": -0.065,
+    "2019": 0.0941,
+    "2020": 0.2599,
+    "2021": 0.0999,
+    "2022": -0.1435,
+    "2023": 0.1367,
+    "2024": 0.2894,
+    "2025": 0.1166,
+    "2026": 0.2337
+   }
+  },
+  "B_D1": {
+   "CAGR": -0.0834,
+   "vol": 0.145,
+   "sharpe": -0.528,
+   "MDD": -0.6046,
+   "n_days": 1965,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "in_market": 0.491,
+   "n_entries": 526,
+   "n_exits": 526,
+   "cost_pp_per_year": 25.63,
+   "cost_share_of_gross": 1.426,
+   "corr_vs_BH": 0.683,
+   "corr_vs_SURGE": 0.53,
+   "corr_vs_other_BH": 0.664,
+   "yearly": {
+    "2018": -0.1629,
+    "2019": -0.1163,
+    "2020": 0.1166,
+    "2021": -0.1102,
+    "2022": -0.3134,
+    "2023": -0.1133,
+    "2024": 0.0925,
+    "2025": -0.1059,
+    "2026": 0.1601
+   }
+  },
+  "A_D5": {
+   "CAGR": 0.1509,
+   "vol": 0.1482,
+   "sharpe": 1.023,
+   "MDD": -0.2609,
+   "n_days": 1970,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "in_market": 0.461,
+   "n_entries": 234,
+   "n_exits": 234,
+   "cost_pp_per_year": 0.72,
+   "cost_share_of_gross": 0.045,
+   "corr_vs_BH": 0.684,
+   "corr_vs_SURGE": 0.556,
+   "corr_vs_other_BH": 0.656,
+   "yearly": {
+    "2018": -0.0317,
+    "2019": 0.151,
+    "2020": 0.3256,
+    "2021": 0.2613,
+    "2022": -0.1113,
+    "2023": 0.0173,
+    "2024": 0.3541,
+    "2025": 0.0529,
+    "2026": 0.2495
+   }
+  },
+  "B_D5": {
+   "CAGR": 0.0458,
+   "vol": 0.1516,
+   "sharpe": 0.371,
+   "MDD": -0.3034,
+   "n_days": 1965,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "in_market": 0.461,
+   "n_entries": 234,
+   "n_exits": 234,
+   "cost_pp_per_year": 11.4,
+   "cost_share_of_gross": 0.67,
+   "corr_vs_BH": 0.68,
+   "corr_vs_SURGE": 0.54,
+   "corr_vs_other_BH": 0.661,
+   "yearly": {
+    "2018": -0.1051,
+    "2019": 0.0321,
+    "2020": 0.1339,
+    "2021": 0.1227,
+    "2022": -0.1859,
+    "2023": -0.0945,
+    "2024": 0.2725,
+    "2025": 0.0492,
+    "2026": 0.2251
+   }
+  },
+  "A_F20": {
+   "CAGR": 0.1383,
+   "vol": 0.1362,
+   "sharpe": 1.02,
+   "MDD": -0.2911,
+   "n_days": 1970,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "in_market": 0.449,
+   "n_entries": 149,
+   "n_exits": 148,
+   "cost_pp_per_year": 0.53,
+   "cost_share_of_gross": 0.037,
+   "corr_vs_BH": 0.65,
+   "corr_vs_SURGE": 0.536,
+   "corr_vs_other_BH": 0.622,
+   "yearly": {
+    "2018": 0.0038,
+    "2019": 0.2195,
+    "2020": 0.4179,
+    "2021": 0.1013,
+    "2022": -0.2048,
+    "2023": 0.2509,
+    "2024": 0.1462,
+    "2025": 0.0447,
+    "2026": 0.2092
+   }
+  },
+  "B_F20": {
+   "CAGR": 0.0534,
+   "vol": 0.1384,
+   "sharpe": 0.445,
+   "MDD": -0.3784,
+   "n_days": 1965,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "in_market": 0.448,
+   "n_entries": 148,
+   "n_exits": 147,
+   "cost_pp_per_year": 7.18,
+   "cost_share_of_gross": 0.538,
+   "corr_vs_BH": 0.642,
+   "corr_vs_SURGE": 0.522,
+   "corr_vs_other_BH": 0.629,
+   "yearly": {
+    "2018": -0.1058,
+    "2019": 0.1768,
+    "2020": 0.2524,
+    "2021": 0.0171,
+    "2022": -0.2797,
+    "2023": 0.1473,
+    "2024": 0.1323,
+    "2025": 0.0138,
+    "2026": 0.18
+   }
+  },
+  "A_L60": {
+   "CAGR": 0.1674,
+   "vol": 0.1346,
+   "sharpe": 1.217,
+   "MDD": -0.2395,
+   "n_days": 1970,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "in_market": 0.429,
+   "n_entries": 108,
+   "n_exits": 107,
+   "cost_pp_per_year": 0.39,
+   "cost_share_of_gross": 0.023,
+   "corr_vs_BH": 0.632,
+   "corr_vs_SURGE": 0.512,
+   "corr_vs_other_BH": 0.608,
+   "yearly": {
+    "2018": 0.0067,
+    "2019": 0.1967,
+    "2020": 0.2615,
+    "2021": 0.1554,
+    "2022": -0.0862,
+    "2023": 0.2284,
+    "2024": 0.2064,
+    "2025": 0.2023,
+    "2026": 0.1734
+   }
+  },
+  "B_L60": {
+   "CAGR": 0.1244,
+   "vol": 0.1371,
+   "sharpe": 0.924,
+   "MDD": -0.2387,
+   "n_days": 1965,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "in_market": 0.431,
+   "n_entries": 108,
+   "n_exits": 107,
+   "cost_pp_per_year": 5.23,
+   "cost_share_of_gross": 0.292,
+   "corr_vs_BH": 0.63,
+   "corr_vs_SURGE": 0.498,
+   "corr_vs_other_BH": 0.613,
+   "yearly": {
+    "2018": -0.0224,
+    "2019": 0.2102,
+    "2020": 0.1183,
+    "2021": 0.0821,
+    "2022": -0.1626,
+    "2023": 0.1474,
+    "2024": 0.2205,
+    "2025": 0.2222,
+    "2026": 0.2161
+   }
+  },
+  "A_BH": {
+   "CAGR": 0.2534,
+   "vol": 0.2125,
+   "sharpe": 1.17,
+   "MDD": -0.3024,
+   "n_days": 1970,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "cost_pp_per_year": 0.25,
+   "cost_share_of_gross": 0.01,
+   "corr_vs_BH": 1.0,
+   "corr_vs_SURGE": 0.803,
+   "corr_vs_other_BH": 0.962,
+   "yearly": {
+    "2018": -0.1119,
+    "2019": 0.2932,
+    "2020": 0.3363,
+    "2021": 0.3095,
+    "2022": -0.1734,
+    "2023": 0.2913,
+    "2024": 0.2799,
+    "2025": 0.2835,
+    "2026": 0.659
+   }
+  },
+  "B_BH": {
+   "CAGR": 0.2798,
+   "vol": 0.2183,
+   "sharpe": 1.24,
+   "MDD": -0.3396,
+   "n_days": 1965,
+   "start": "2018-08-29",
+   "end": "2026-10-05",
+   "cost_pp_per_year": 0.02,
+   "cost_share_of_gross": 0.001,
+   "corr_vs_BH": 1.0,
+   "corr_vs_SURGE": 0.774,
+   "corr_vs_other_BH": 0.962,
+   "yearly": {
+    "2018": -0.1279,
+    "2019": 0.3352,
+    "2020": 0.3114,
+    "2021": 0.2192,
+    "2022": -0.2137,
+    "2023": 0.2752,
+    "2024": 0.4864,
+    "2025": 0.3686,
+    "2026": 0.8034
+   }
+  }
+ },
+ "cost_sensitivity": {
+  "A_fee_x2": {
+   "cell": "A_F20",
+   "val": {
+    "CAGR": 0.0824,
+    "sharpe": 0.637,
+    "MDD": -0.2712,
+    "cost_pp_per_year": 0.45
+   },
+   "BH": {
+    "CAGR": 0.2627,
+    "sharpe": 1.131,
+    "MDD": -0.3026
+   },
+   "judge": {
+    "sharpe_diff": -0.494,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.314,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "A_slip3": {
+   "cell": "A_F20",
+   "val": {
+    "CAGR": 0.0779,
+    "sharpe": 0.607,
+    "MDD": -0.2749,
+    "cost_pp_per_year": 0.86
+   },
+   "BH": {
+    "CAGR": 0.26,
+    "sharpe": 1.122,
+    "MDD": -0.3036
+   },
+   "judge": {
+    "sharpe_diff": -0.515,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.3,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "A_fee_x2_slip3": {
+   "cell": "A_F20",
+   "val": {
+    "CAGR": 0.0773,
+    "sharpe": 0.603,
+    "MDD": -0.2754,
+    "cost_pp_per_year": 0.92
+   },
+   "BH": {
+    "CAGR": 0.2596,
+    "sharpe": 1.12,
+    "MDD": -0.3037
+   },
+   "judge": {
+    "sharpe_diff": -0.517,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.298,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  },
+  "B_slip2": {
+   "cell": "B_L60",
+   "val": {
+    "CAGR": 0.0987,
+    "sharpe": 0.711,
+    "MDD": -0.2478,
+    "cost_pp_per_year": 8.08
+   },
+   "BH": {
+    "CAGR": 0.3313,
+    "sharpe": 1.319,
+    "MDD": -0.3396
+   },
+   "judge": {
+    "sharpe_diff": -0.608,
+    "sharpe_ok": false,
+    "mdd_ok": true,
+    "cagr_ratio": 0.298,
+    "cagr_ok": false,
+    "pass_all": false
+   }
+  }
+ },
+ "bootstrap_sharpe_diff_vs_BH": {
+  "A_F20": {
+   "p2_5": -1.187,
+   "p50": -0.48,
+   "p97_5": 0.207,
+   "share_gt0": 0.084,
+   "reps": 2000,
+   "block": 20
+  },
+  "B_L60": {
+   "p2_5": -1.175,
+   "p50": -0.414,
+   "p97_5": 0.312,
+   "share_gt0": 0.134,
+   "reps": 2000,
+   "block": 20
+  }
+ },
+ "combo_with_SURGE_descriptive": {
+  "note": "每日再平衡 50/50 近似，不計再平衡成本與保證金占用；不參與判定。",
+  "A": {
+   "SURGE_only": {
+    "CAGR": 0.5088,
+    "vol": 0.2773,
+    "sharpe": 1.623,
+    "MDD": -0.3161,
+    "n_days": 1152,
+    "start": "2022-01-03",
+    "end": "2026-10-05"
+   },
+   "SURGE50+A_F2050": {
+    "CAGR": 0.2874,
+    "vol": 0.1848,
+    "sharpe": 1.46,
+    "MDD": -0.2678,
+    "n_days": 1152,
+    "start": "2022-01-03",
+    "end": "2026-10-05"
+   },
+   "SURGE50+A_BH50": {
+    "CAGR": 0.3852,
+    "vol": 0.2409,
+    "sharpe": 1.474,
+    "MDD": -0.3018,
+    "n_days": 1152,
+    "start": "2022-01-03",
+    "end": "2026-10-05"
+   },
+   "A_F20_only": {
+    "CAGR": 0.0831,
+    "vol": 0.1397,
+    "sharpe": 0.641,
+    "MDD": -0.2706,
+    "n_days": 1152,
+    "start": "2022-01-03",
+    "end": "2026-10-05"
+   }
+  },
+  "B": {
+   "SURGE_only": {
+    "CAGR": 0.5088,
+    "vol": 0.2773,
+    "sharpe": 1.623,
+    "MDD": -0.3161,
+    "n_days": 1152,
+    "start": "2022-01-03",
+    "end": "2026-10-05"
+   },
+   "SURGE50+B_L6050": {
+    "CAGR": 0.3165,
+    "vol": 0.1868,
+    "sharpe": 1.566,
+    "MDD": -0.2615,
+    "n_days": 1147,
+    "start": "2022-01-03",
+    "end": "2026-10-05"
+   },
+   "SURGE50+B_BH50": {
+    "CAGR": 0.4241,
+    "vol": 0.2439,
+    "sharpe": 1.573,
+    "MDD": -0.2988,
+    "n_days": 1147,
+    "start": "2022-01-03",
+    "end": "2026-10-05"
+   },
+   "B_L60_only": {
+    "CAGR": 0.1298,
+    "vol": 0.1473,
+    "sharpe": 0.902,
+    "MDD": -0.2372,
+    "n_days": 1147,
+    "start": "2022-01-03",
+    "end": "2026-10-05"
+   }
+  }
+ }
+}
