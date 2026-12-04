@@ -1,0 +1,63 @@
+{
+ "id": "IDEA-01",
+ "written_at": "2026-12-04",
+ "note": "只看目錄、manifest 與 README，未執行外部倉庫程式。",
+ "research_center_raw": {
+  "raw/tsd_extra（官方日 K 倉庫快照，manifest.json）": {
+   "daily": "2015-01-05～2026-12-03，上市＋上櫃＋興櫃，未還原 OHLC、成交量值、發行股數、漲跌停註記（含 ETF 代號）",
+   "inst_twse / inst_tpex": "三大法人逐股買賣超 2015-01～2026-12（上市另有 inst_twse_early 2012-05～2014）",
+   "instamt_*_market": "法人全市場買賣金額：上市 2004-04 起、上櫃 2017 起",
+   "margin_twse / margin_tpex": "融資融券逐股 2015～2026（上櫃 early 2007-07 起）；note 欄 X＝暫停融券（4 日連續區段＝股東會／除權息停券，可推最後回補日）、O＝暫停融資",
+   "marginmkt_twse_market": "上市融資融券全市場 2004～2026",
+   "marginratio_notices_twse": "調整融資比率／融券保證金成數公告 2015～2026",
+   "sbl_twse / sbl_tpex": "借券賣出餘額逐股 2015～2026",
+   "tdcc / tdcc_summary": "集保股權分散（週）2017-07～2026-11",
+   "per_twse / per_tpex": "本益比、殖利率、股價淨值比 2015～2026（early 2012～2014）",
+   "fs_xbrl / bs_hist / rd_hist": "財報細項、資產負債表、研發費用 2013（bs 2015）～2026Q3",
+   "filing_dates": "財報上傳時戳（PIT 可用日）2013～2026",
+   "revenue_raw": "月營收原檔首見版／修訂版快照",
+   "breadth_twse": "上市漲跌家數 2015～2026",
+   "fulldelivery_twse / chtm_tpex": "全額交割、變更交易、分盤、管理股票每日名單 2015～2026",
+   "otc_exright / otc_reduce / otc_parvalue": "上櫃除權息 2008～2026、減資 2013～2026、面額變更 2019～2026",
+   "tib_twse": "創新板名單 2022-09 起",
+   "stophalt": "停止買賣名單（只有 2026-09 起）"
+  },
+  "raw/twt49u": "上市除權息計算結果表 2014-01～2026-11（含 ETF）",
+  "raw/twse_reduce": "上市減資／面額變更恢復買賣參考價",
+  "raw/e50_tr_official": "0050 含息還原序列 2015-01～2026-11（正式）",
+  "raw/pre2015": "asoul 上市日資料 2007～2015H1（只有上市）",
+  "raw/jb7k6295r7-bot_tw-stock-data": "公開日 K 封存（blobless git，主面板來源；2008 起連續帳戶使用）",
+  "raw/rev_deadline_exceptions": "營收公告期限例外名單",
+  "agents 內既有名單": "處置官方名單 2003～2026（o_disposal_list_pit_audit_pkl18）、ETF 成分調整事件（etf_rebalance/events.csv）、注意股／處置 5 年（j1998719 來源）"
+ },
+ "futures_and_index": {
+  "/home/user/chijiun/tx-flow-trend-backtest/input": "TX 全部合約日 K all_contracts.csv 2016-10-05～2026-10-05（14,202 列）、近月 prices.csv、期交所法人 institutional.csv 2018-06～2026-10、TAIEX 2018-08 起",
+  "/home/user/jonatw/finlab-txd/data/raw": "TAIEX OHLC 1999-01～2026-10、0050／0056／00631L 還原價（0056 2007 起）、台指選擇權 PCR 2010～、美國 MOVE 指數 2002～",
+  "/home/user/-/research/tw_rule_edges/output": "TAIEX 隔夜／日內、月份、月初、星期效應；TX 隔夜；外資未平倉訊號（已算好的統計）",
+  "/home/user/leochen0727/tdcc-weekly-report/output": "期貨選擇權指標、台灣 VIX、權證資料（只有 2026 年近幾個月，歷史不足）"
+ },
+ "other_public_repos": {
+  "/home/user/voidful/tw_stocker/data": "1,214 檔（含大量 ETF：006208、00631L、00632R…）5 分鐘 K，約 2024 起；可做盤中，歷史短",
+  "/home/user/trend-radar/trade-force-radar": "TAIEX 歷史 seed、產業分類",
+  "/home/user/a607ernie、kuo23、soniccol、jameschen108": "PTT 股板文章（forum_gurus 已測）",
+  "/home/user/cognitrek0901、kuhper、wirelessr、bamboo-trade-bot、leochen0727、vicleetw、lisa4930007": "集保股權分散相關（本機 tdcc 已覆蓋）",
+  "/home/user/voidful/tw-institutional-stocker": "法人持股比重追蹤",
+  "/home/user/sinotrade/shioaji-data": "公司業務簡介、客戶供應商（非時序）",
+  "/home/user/j1998719/twse-research": "注意／處置股（已用）",
+  "/home/user/flagtech/stock-db、k66inthesky/tw-stock、mickyang12/mops、wenchiehlee/python-actions.finmind": "上市日 K／財報／營收的其他鏡像（備援）",
+  "/home/user/niklavsd/bottleneck-signals、jiawei0601、ryvn-dev/gooaye-notes": "主題／podcast 提及，非系統資料"
+ },
+ "not_available_locally": [
+  "ETF 每日淨值（NAV）與折溢價：本機沒有 → ETF 折溢價題做不了",
+  "可轉債價格、轉換價、CB 發行日完整名單：沒有（o_cb_board_runup 已因樣本不足關閘）",
+  "美股（S&P 500、費半、TSM ADR）日資料：沒有（只有 MOVE）→ 美股對台股開盤題要外部資料，且與 S114 重疊",
+  "股東會日期、董監改選年、股利董事會決議日（MOPS 重大訊息）：沒有完整 PIT 歷史；股東會停券可由 margin note X 間接推得",
+  "個股期貨、選擇權個別序列、權證歷史：沒有",
+  "上櫃 2015 年以前日 K：本機只有上市 asoul 2007～2015H1；上櫃 early 只有融資融券與本益比",
+  "盤中 5 分 K 長歷史：只有 2024 起"
+ ],
+ "key_limits": [
+  "tsd_extra 價格只從 2015-01 起，初篩期 2016～2021 只能用它；2008～2014 要靠 pre2015／jb7k 封存（只有上市）",
+  "TX 期貨只有 2016-10 起"
+ ]
+}
