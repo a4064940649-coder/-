@@ -1,0 +1,130 @@
+/home/user/-/research/tw_stock_selection/agents/s120_cross_asset_etf/run_s120.py:99: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  j = pd.concat([r, sg, b], axis=1, keys=['s120', 'surge', 'e50']).dropna()
+/home/user/-/research/tw_stock_selection/agents/s120_cross_asset_etf/run_s120.py:110: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  'all_grids_corr_with_surge_daily_monthly': {k: [round(float(pd.concat([v, sg], axis=1).dropna().corr().iloc[0, 1]), 3),
+/home/user/-/research/tw_stock_selection/agents/s120_cross_asset_etf/run_s120.py:110: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  'all_grids_corr_with_surge_daily_monthly': {k: [round(float(pd.concat([v, sg], axis=1).dropna().corr().iloc[0, 1]), 3),
+/home/user/-/research/tw_stock_selection/agents/s120_cross_asset_etf/run_s120.py:110: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  'all_grids_corr_with_surge_daily_monthly': {k: [round(float(pd.concat([v, sg], axis=1).dropna().corr().iloc[0, 1]), 3),
+/home/user/-/research/tw_stock_selection/agents/s120_cross_asset_etf/run_s120.py:110: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  'all_grids_corr_with_surge_daily_monthly': {k: [round(float(pd.concat([v, sg], axis=1).dropna().corr().iloc[0, 1]), 3),
+/home/user/-/research/tw_stock_selection/agents/s120_cross_asset_etf/run_s120.py:110: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  'all_grids_corr_with_surge_daily_monthly': {k: [round(float(pd.concat([v, sg], axis=1).dropna().corr().iloc[0, 1]), 3),
+/home/user/-/research/tw_stock_selection/agents/s120_cross_asset_etf/run_s120.py:110: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  'all_grids_corr_with_surge_daily_monthly': {k: [round(float(pd.concat([v, sg], axis=1).dropna().corr().iloc[0, 1]), 3),
+不通過 {'close': {'sharpe_ge_0050': False, 'mdd_shallower_8pp': True, 'cagr_ge_60pct_of_0050': False}, 'open': {'sharpe_ge_0050': False, 'mdd_shallower_8pp': True, 'cagr_ge_60pct_of_0050': False}, 'close_cost_x2': {'sharpe_ge_0050': False, 'mdd_shallower_8pp': True, 'cagr_ge_60pct_of_0050': False}}
+B_fixed_40_30_20_10_quarterly {'n_days': 1168, 'cagr_pct': np.float64(16.96), 'vol_pct': np.float64(14.21), 'sharpe': 1.174, 'mdd_pct': -21.84, 'total_pct': np.float64(106.71), 'yearly_pct': {'2022': np.float64(-16.14), '2023': np.float64(19.65), '2024': np.float64(29.83), '2025': np.float64(23.59), '2026': np.float64(28.39)}}
+0050 {'n_days': 1168, 'cagr_pct': np.float64(29.61), 'vol_pct': np.float64(23.81), 'sharpe': 1.209, 'mdd_pct': -33.93, 'total_pct': np.float64(232.67), 'yearly_pct': {'2022': np.float64(-21.34), '2023': np.float64(27.4), '2024': np.float64(48.67), '2025': np.float64(36.85), '2026': np.float64(63.16)}}
+{
+ "overlap": [
+  "2022-01-03",
+  "2026-10-22"
+ ],
+ "daily_corr": 0.734,
+ "monthly_corr": 0.8,
+ "daily_corr_0050_vs_surge": 0.783,
+ "monthly_corr_0050_vs_surge": 0.808,
+ "daily_corr_s120_vs_0050": 0.916,
+ "stats_same_window": {
+  "s120": {
+   "n_days": 1164,
+   "cagr_pct": 17.2,
+   "vol_pct": 14.22,
+   "sharpe": 1.188,
+   "mdd_pct": -21.84,
+   "total_pct": 108.16
+  },
+  "surge": {
+   "n_days": 1164,
+   "cagr_pct": 46.71,
+   "vol_pct": 27.76,
+   "sharpe": 1.521,
+   "mdd_pct": -31.61,
+   "total_pct": 487.34
+  },
+  "0050": {
+   "n_days": 1164,
+   "cagr_pct": 30.24,
+   "vol_pct": 23.8,
+   "sharpe": 1.229,
+   "mdd_pct": -33.93,
+   "total_pct": 238.85
+  },
+  "half_half_daily_rebal": {
+   "n_days": 1164,
+   "cagr_pct": 31.78,
+   "vol_pct": 19.7,
+   "sharpe": 1.5,
+   "mdd_pct": -24.09,
+   "total_pct": 257.75
+  },
+  "half_surge_half_0050": {
+   "n_days": 1164,
+   "cagr_pct": 38.75,
+   "vol_pct": 24.35,
+   "sharpe": 1.468,
+   "mdd_pct": -29.87,
+   "total_pct": 353.96
+  }
+ },
+ "surge_bear_2022": {
+  "s120": {
+   "total_pct": -16.14,
+   "mdd_pct": -21.84
+  },
+  "surge": {
+   "total_pct": -17.45,
+   "mdd_pct": -27.56
+  },
+  "e50": {
+   "total_pct": -21.34,
+   "mdd_pct": -33.93
+  }
+ },
+ "surge_bear_2024-07_2025-04": {
+  "s120": {
+   "total_pct": -0.25,
+   "mdd_pct": -16.65
+  },
+  "surge": {
+   "total_pct": -3.31,
+   "mdd_pct": -31.61
+  },
+  "e50": {
+   "total_pct": -7.86,
+   "mdd_pct": -27.49
+  }
+ },
+ "all_grids_corr_with_surge_daily_monthly": {
+  "A1_dual_12m_top1": [
+   0.549,
+   0.668
+  ],
+  "A2_dual_6m_top1": [
+   0.562,
+   0.608
+  ],
+  "A3_dual_12m_top2": [
+   0.63,
+   0.66
+  ],
+  "A4_dual_6m_top2": [
+   0.613,
+   0.664
+  ],
+  "B_fixed_40_30_20_10_quarterly": [
+   0.734,
+   0.8
+  ],
+  "C_riskparity_60d": [
+   0.567,
+   0.674
+  ]
+ }
+}
+A1_dual_12m_top1 {'cagr_pct': np.float64(16.86), 'sharpe': 0.782, 'mdd_pct': -33.74} {'2022': np.float64(-27.91), '2023': np.float64(23.41), '2024': np.float64(34.11), '2025': np.float64(8.06), '2026': np.float64(59.66)}
+A2_dual_6m_top1 {'cagr_pct': np.float64(26.16), 'sharpe': 1.173, 'mdd_pct': -33.66} {'2022': np.float64(-29.69), '2023': np.float64(19.99), '2024': np.float64(45.39), '2025': np.float64(45.46), '2026': np.float64(64.54)}
+A3_dual_12m_top2 {'cagr_pct': np.float64(21.77), 'sharpe': 1.186, 'mdd_pct': -21.51} {'2022': np.float64(-18.22), '2023': np.float64(20.42), '2024': np.float64(33.29), '2025': np.float64(40.04), '2026': np.float64(35.53)}
+A4_dual_6m_top2 {'cagr_pct': np.float64(17.97), 'sharpe': 1.042, 'mdd_pct': -21.13} {'2022': np.float64(-19.69), '2023': np.float64(16.56), '2024': np.float64(37.23), '2025': np.float64(29.85), '2026': np.float64(28.97)}
+B_fixed_40_30_20_10_quarterly {'cagr_pct': np.float64(16.96), 'sharpe': 1.174, 'mdd_pct': -21.84} {'2022': np.float64(-16.14), '2023': np.float64(19.65), '2024': np.float64(29.83), '2025': np.float64(23.59), '2026': np.float64(28.39)}
+C_riskparity_60d {'cagr_pct': np.float64(11.42), 'sharpe': 1.075, 'mdd_pct': -19.68} {'2022': np.float64(-13.59), '2023': np.float64(15.43), '2024': np.float64(21.05), '2025': np.float64(21.04), '2026': np.float64(12.96)}
