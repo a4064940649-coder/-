@@ -1,0 +1,20 @@
+EXEC-1205 預演前後 sha256 比對（2026-12-04 22:57Z 預演前、23:05Z 沙盒刪除後）
+================================================================================
+一、正式 xq_scripts/site/state（含 owner/）與 research/tw_stock_selection/agents/s18_live_list/lists
+    清單：sha256_before.txt、sha256_after.txt（各 25 個檔）
+    diff 結果：完全相同（0 個檔不同、0 個新增、0 個消失）
+    state/ 底下沒有多出 orders/、fill_log.csv、fill_report.txt 等檔（ls 確認：只有 README.md、cash_after_2026-11.txt、fill_log_template.csv、
+    holdings_after_2026-11.csv、owner/、screener_spot_check.csv、segments.csv；owner/ 只有原本 6 個檔）。
+
+二、加做（工作單沒要求）：其他不准動的東西也比了一次
+    清單：sha256_extra_before.txt、sha256_extra_after.txt（各 234 個檔）＝xq_scripts/site 其餘檔（程式、data/、profit.json、navs）、
+    raw/twse_reduce、raw/e50_tr_official、raw/official_snapshots、raw/twt49u、s18_live_list/live_surge（make_list.py）、
+    eng_owner_account_2026-12、eng_dryrun_2026-12、audit_daily/log.csv、audit_daily/source_check_log.csv
+    diff 結果：完全相同
+    研究中心日 K 封存 raw/jb7k6295r7-bot_tw-stock-data HEAD 前後都是 3223a615bf58；tsd HEAD 前後都是 2ac1c432c164（事件檔 blob 預抓時本機已齊，沒有新增物件）。
+    沒有碰 o_g8p2a_protocol_addendum/、live_tracking/main_forward、o_forward_infra_live。
+
+三、清理
+    只刪了自己建的 research/tw_stock_selection/agents/eng_rehearsal_2026-12-05/sandbox/（一行 rm -rf 寫完整路徑、沒有萬用字元；
+    裡面指到正式 raw/ 的 7 個符號連結只刪連結本身）。單元測試的暫存資料夾用 TMPDIR 指到沙盒內，一併刪除。共用 scratchpad 沒有寫入、沒有刪除任何東西。
+    本席位沒有 git commit／push（期間其他席位的快照 commit 把本資料夾部分檔案帶進版控，不是本席位做的）。

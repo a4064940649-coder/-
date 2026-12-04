@@ -1,0 +1,251 @@
+EXEC-1205　12/11 換股當晚流程完整沙盒預演（2026-12-04 22:57～23:06 UTC＝台北 12/05 06:57～07:06）
+================================================================================
+【這是預演，不是 12 月正式名單】假設「2026-12-04 就是訊號日」，營收用 2026-10（--month 2026-11），因為 2026-11 營收還沒到齊
+（今天倉庫只有 127 家、涵蓋率 4.6%）。所有名單、下單表、成交都是預演或假資料，不能照著下單。12 月正式名單要等 12/11 收盤後。
+
+結論（先講）
+  - 六個步驟全部跑得完，逐檔獨立重算 11 檔全部相同，假成交後現金 30,678 元、不為負。
+  - 程式執行時間合計不到 1 分鐘；12/11 當晚 22:00 之後從出名單到下單表交出去，估 15～20 分鐘（含人工看檢查點）；整晚動手時間約 40～50 分鐘。
+  - 發現 1 個要在 12/11 前決定的高嚴重度問題（營收「首見紀錄」檔名是台北時間、程式當成 UTC，--rev-cutoff 實際截在台北 14:00 而不是 22:00），
+    3 個中度、其餘是文件與顯示。全部列在 problems.json，本席位只建議、沒有修任何正式檔。
+  - 正式 state、lists 與其他不准動的檔，前後 sha256 完全相同（sha256_compare.txt）。
+
+環境
+  工作目錄 /home/user/-；官方日 K 倉庫 <tsd>＝/tmp/claude-0/-home-user--/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/tsd
+    （HEAD 2ac1c432c164，commit 2026-12-04T21:34:30Z，日 K 到 2026-12-04；只讀）
+  研究中心日 K 封存 raw/jb7k6295r7-bot_tw-stock-data HEAD 3223a615bf58（到 2026-12-03）；pandas 3.0.5；月營收主檔 tw_revenue.csv 到 2026-09。
+  沙盒 <S>＝research/tw_stock_selection/agents/eng_rehearsal_2026-12-05/sandbox/（預演後已刪）。
+  沒有連官方網站（總檢查一律 --no-fetch）；沒有下單；沒有 commit／push；沒有寫 .md。
+
+沙盒怎麼搭（0.03 秒）
+  <S>/xq_scripts/site/                       ← cp -a 整個 xq_scripts/site（含 state、state/owner、data）
+  <S>/research/tw_stock_selection/agents/s18_live_list/lists/        ← cp -a 正式 lists
+  <S>/research/tw_stock_selection/agents/s18_live_list/live_surge/make_list.py   ← 正式檔的副本＋3 處只在沙盒的改動（logs/sandbox_make_list_changes.diff.txt）：
+        (1) 檔尾前加 hook：環境變數 DRY_SIG=2026-12-04 時訊號日＝那一天（ENG-DRY12 同一招；沒設時行為不變）
+        (2)(3) TWT49U_DEFAULT、REDUCE_DEFAULT 指到沙盒裡「補過的封存」（等於正式流程 S3-2 複製月檔、S3-3 --install 之後的狀態）
+  <S>/research/tw_stock_selection/raw/*      ← 指到正式 raw 各子資料夾的符號連結（只讀）
+  <S>/xq_scripts/site/state/segments.csv     ← 月份欄 2026-11 改標 2026-10（plan 只取「月份 < --month」的段落；生效日仍是 11/12）
+  這樣搭的好處：目錄層級和正式一樣，程式的相對預設路徑都落在沙盒裡，指令可以和 checklist 一字不差（只差 cd 到 <S>、月份與日期）。
+  下面「cd <S>」的指令＝在沙盒副本執行；其餘是在 /home/user/- 執行正式程式（只讀，輸出一律給沙盒路徑）。
+
+================================================================================
+步驟 0　前後 sha256、事件檔 blob 預抓（checklist S3-1／restore_env.sh 第 4 步）
+--------------------------------------------------------------------------------
+指令：find xq_scripts/site/state research/…/s18_live_list/lists -type f | sort | xargs sha256sum > sha256_before.txt（25 個檔）
+      for sub in exright reduce etfsplit parvalue otcexright otcreduce otcparvalue; do git -C <tsd> ls-tree HEAD "data/universe/$sub/" | awk '{print $3}'; done \
+        | git -C <tsd> -c fetch.negotiationAlgorithm=noop fetch origin --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin
+耗時：0.07 秒（本機已經齊了，git 沒有真的連線）。
+結果：預抓前先點過：exright 1,807、reduce 222、etfsplit 12、parvalue 11、otcexright 2,426、otcreduce 238、otcparvalue 13 個檔，本機缺 0。
+      另外 revenue_hist 427 檔本機缺 420（只有近幾個月有內容，名單只用最近兩個月，不影響）；revenue_seen/2026-10、2026-11 缺 0。
+問題：想確認「本機缺幾個」時，git cat-file --batch-check 在 GIT_NO_LAZY_FETCH 下遇到第一個缺的物件就直接結束、不會逐個印 missing，
+      第一次因此算成「缺 0」。改用「本機全部物件清單」做差集才對（P12）。12/11 若第一次抓新檔，耗時會是幾秒到幾十秒，這次量不到。
+
+步驟 1　月營收到齊檢查（checklist S1-3）　→ 順
+--------------------------------------------------------------------------------
+指令：python3 -I -B research/tw_stock_selection/agents/eng_audit_fixes_2026-11/check_revenue_ready.py --month 2026-10 --tsd <tsd> \
+        --cutoff 2026-12-04T14:00:00Z --holdings <S>/xq_scripts/site/state/holdings_after_2026-11.csv --json <S>/tmp/rev_ready_2026-10.json
+耗時：0.4 秒。結束碼 0。
+結果：【可以出名單】。2026-10 上市四碼 1,090 家、涵蓋率 A 99.90%（門檻 95%）、截止前已看到 1,090 家、持股 3311／4938／2480／1802 都有營收。
+      （預演用 2026-10 營收；12/11 當晚要換成 --month 2026-11。）
+對照：同一指令改 --month 2026-11（今天的真實狀況）→【還不能出名單】127 家、涵蓋率 4.6%、結束碼 1，訊息正確。這就是預演不能用 11 月營收的原因。
+問題：★ 這一步印出「首見紀錄最後一份 2026-12-05 00:04:59 UTC」，比當時的系統時間（12/04 22:58 UTC）還晚 → 追下去發現
+      revenue_seen 的檔名時間不是 UTC（見步驟 7 的 P01，高）。
+
+步驟 2　build_raw_archives.py 安全版（checklist S3-3 a；不加 --install）　→ 順
+--------------------------------------------------------------------------------
+指令：python3 -I -B research/tw_stock_selection/agents/eng_v2_candidate_and_site/build_raw_archives.py --out-dir <S>/tmp/raw_new --tsd <tsd> --tail-only
+耗時：3.7 秒。結束碼 0。
+結果：和 checklist 的預期輸出逐項相符——
+      「完整性檢查通過：{'exright': 1806, 'etfsplit': 11, 'reduce': 221, 'parvalue': 10} 日K 2905 天」
+      「比對 減資封存：正式 320 → 新 321；尾端新增 1、少了 0、歷史列改變 0、插在歷史中間 0 → 通過」（新增＝2026-11-23 1808）
+      「比對 0050 含息序列：正式 2890 → 新 2900；尾端新增 10 … → 通過」「0050 事件 23 → 23 → 通過」「比對通過；…正式封存未改動」
+      build_info.json 的 tail_only_dropped 正好是 2015-01-23／03-20／04-10／04-16 四列。
+問題：無。提醒：正式減資封存還停在 2026-11-16、0050 含息基準停在 2026-11-20（還沒人跑過 --install），12/11 當晚 S3-3 b 一定要做（P04）。
+
+步驟 2b（加做）　TWT49U 封存補到訊號日（checklist S3-2；只產生到沙盒，沒有 cp 進正式封存）　→ 順
+--------------------------------------------------------------------------------
+指令：python3 -I -B research/…/eng_audit_fixes_2026-11/convert_exright.py verify <tsd> research/tw_stock_selection/raw/twt49u/twse-exright <S>/tmp/twt49u_verify.json
+      python3 -I -B research/…/eng_audit_fixes_2026-11/convert_exright.py build <tsd> <S>/tmp/twt49u_new 2026-11-01
+耗時：0.2 秒＋0.1 秒。結束碼都是 0。
+結果：verify rows_different 0、repo_unreadable_days []（重疊 1,801 天 11,934 列全同）。build 產生 2026-11、2026-12 兩個月檔（12 月 11 列，其中四碼 4 檔）。
+      正式 TWT49U 封存只到 2026-11-27，缺 11/30～12/04 共 12 筆——包含 2026-12-04 3701 除息，而 3701 正好在預演的買進名單裡（見步驟 4 的 P02）。
+
+步驟 3　rebalance_readiness.py 總檢查（checklist S1-4／S3-4）　→ 能跑；預演只能用不連網模式
+--------------------------------------------------------------------------------
+先讀程式確認會寫什麼：它不改正式名單／state；但會寫官方快照資料夾（連網時存快照與請求紀錄 _requests.csv）、--json、--work。
+所以預演一律加 --no-fetch（不連網），而且把快照資料夾複製一份到沙盒（--snap-root）、--work／--json 都給沙盒，正式 raw/official_snapshots 完全沒碰。
+(a) 指令：python3 -I -B research/…/eng_official_second_source/rebalance_readiness.py --signal-date 2026-12-04 --tsd <tsd> \
+          --holdings <S>/…/holdings_after_2026-11.csv --rev-cutoff 2026-12-04T14:00:00Z --no-fetch --snap-root <S>/tmp/official_snapshots_copy \
+          --work <S>/tmp/readiness_work_a --json <S>/tmp/readiness_sig1204.json
+    耗時 0.6 秒，結束碼 1。【還不能出名單】缺 3 項：
+      (b) 2026-11 營收兩來源都還不能用（真的還沒到齊，預期中）
+      (c) 除權息封存比 GitHub 倉庫少 12 筆（11/30～12/04）→ 要先重產 TWT49U 月檔
+      (d) 減資封存少 2026-11-23 1808 → 要先重產
+    (a) 日 K OK、(e) 每日回測檢查 2026-12-05 PASS（I03 已解決：log 備註「只有 N 不同，產品擁有者 2026-12-01 決定視為通過」）。
+(b) 把步驟 2、2b 在沙盒補好的封存餵給它（多加 --twt49u-dir <S>/tmp/twt49u_merged/twse-exright --reduce-csv <S>/tmp/raw_new/twse_reduce/twse_reduce_events.csv）：
+    耗時 0.6 秒，(c) 72 對 72、(d) 15 對 15 都過，只剩 (b) 營收一項。→ 證實 S3-2、S3-3 做完之後 (c)(d) 會過。
+(c) 為了把 (b)(f) 也走一遍，另跑 --signal-date 2026-11-11（真正的 11 月訊號日、10 月營收、同樣不連網）：
+    耗時 11.9 秒，結束碼 0，【可以出名單】；兩來源前 20 名、F1 相同；提醒 3593、6472 兩來源營收數字不同（已知 I12）、金融股 10 檔未公布（正常）。
+問題：
+  - 總檢查的營收月份由 --signal-date 推算，沒辦法「拿 12/04 當訊號日＋10 月營收」演，所以預演只能分成上面兩種跑法（P10，低）。
+  - (c)(d) 的「官方」那一半這次都是「無快照」：快照紀錄最後幾天 TWT49U 被 307 擋（I10 已知）；12/11 連網時多半只會是提醒，不影響放行。
+  - 連網時的耗時這次量不到：程式規則是每次請求至少隔 3 秒、證交所主站同站隔 20 秒，估每次總檢查多 30～60 秒。
+
+步驟 4　monthly_rebalance.py plan（checklist S4；沙盒 state、lists）　→ 順
+--------------------------------------------------------------------------------
+指令：cd <S> && DRY_SIG=2026-12-04 python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-11 --tsd <tsd> --rev-cutoff 2026-12-04T14:00:00Z
+耗時：11.3 秒（跑兩次：封存沒補 11.3 秒、封存補好 11.1 秒）。結束碼 0。
+產出（都在沙盒）：lists/2026-11.{csv,json,md}、2026-11_strategy.{csv,json,md}、state/orders/holdings_before_2026-11.csv、orders_2026-11_strategy.csv、
+      orders_2026-11_new1m.csv、orders_2026-11.md —— 檔名與 README／checklist 寫的一致。樣本：samples/預演_非正式名單_monthly_rebalance_plan_預計下單清單.txt
+檢查點（照 checklist S4 逐項看沙盒的 2026-11.json）：
+  status 有訊號；sig_date 2026-12-04；rev_month 2026-10；exec_date null（當晚正常）；n_univ 646、站上季線 69
+  meta.rev.supplement['2026-10']：coverage 0.999、cutoff 2026-12-04 14:00:00+00:00、來源 tsd@2ac1c432c164、n_used 1,090
+  meta.exright.days_after_twt49u_in_window＝[]、unverified＝[]（封存補好之後）；meta.reduce.reduce_last 2026-11-23；
+  cells_in_top20_f1_holdings 有 1 列（2025-10-07 2607，去年的事件，資訊）；deadline：2026-10 不在例外表
+結果（預演，不是正式名單）：
+  前 20 名 2453 3209 2480 3715 3701 1802 6108 9933 5203 2464 3617 3029 8213 4916 6526 2355 2636 6416 2607 6271；買進名單＝前 10 檔
+  策略帳戶版：賣 3311 1,445 股、4938 820 股、0050 4,121 股；續抱 2480、1802；買 2453、3209、3715、3701、6108、9933、5203、2464；剩現金 46 元
+  空倉 100 萬版：買 10 檔＋0050 3,112 股（約 30 萬，占 30%）；剩 164 元
+問題：
+  ★ P02（中）第一次跑（正式 TWT49U 封存還停在 11/27）時，名單照樣產生、結束碼 0，只在 json 的 meta 裡記
+    days_after_twt49u_in_window＝[11/30…12/04]、unverified＝[3701 2026-12-04「封存還沒涵蓋這天，未修正」]。
+    3701 當天除息（前收 66.8、參考價 66.6、收盤 61），沒修正時它的前 20 日漲幅算成 40.3%，補好封存後是 28.5%、距季線 24.4% → 14.2%。
+    這次兩種跑法的前 20 名、買進名單、下單股數都相同，但門檻（漲幅 > 10%、季線上）附近的股票會因此進出名單。plan 不會擋、螢幕上也不印。
+  - P09（低）monthly_rebalance.py 沒有演練參數：要演 plan 必須另外做一份帶 hook 的 make_list 副本，還要改段落表的月份標籤；owner_orders.py 則有
+    --drill-signal-date。兩支程式演練方式不一樣，容易在演練時指錯路徑。
+  - 空倉版的 orders_*.csv「掛單說明」對零股列仍寫「整股 ROD…開盤集合競價」（I06 在 monthly_rebalance 這邊沒改）；現在交付改用 owner_orders 的表，
+    只有走 checklist S6「退路」時才會碰到（P11，低）。
+
+步驟 4b（加做）　build_site_data.py（checklist S5；輸出到沙盒的 site/data）　→ 第一次失敗，查明後通過
+--------------------------------------------------------------------------------
+指令：cd <S> && DRY_SIG=2026-12-04 python3 -I -B xq_scripts/site/build_site_data.py <L>/2026-11.csv <L>/2026-11_strategy.csv <L>/2026-11_strategy.json \
+        xq_scripts/site/profit.json 2026-12-04 2027-01-12 2027-01-13 xq_scripts/site/data <tsd> xq_scripts/site/state/segments.csv -
+耗時：6.5 秒（失敗那次）、6.9 秒（成功）。
+第一次：結束碼 1「季線口徑檢查失敗：訊號日重算的距季線和名單最大差 0.1026」。
+  原因：build_site_data 重算訊號日時呼叫 make_list.compute() 沒有把 TWT49U 資料夾傳進去（第 13 個參數只給含息帳戶那一段用），
+        compute 用的是 make_list.py 寫死的正式封存（到 11/27）；而名單是用補到 12/04 的封存產生的 → 3701 的距季線差 0.1026 → 擋下來。
+  → P03（中）：只要「產生名單當時的 TWT49U 封存」和「之後跑網站資料時的封存」在視窗內有差（例如 12/11 沒補封存就出名單、隔天才補），
+    之後每天的 build_site_data 都會停在這個錯誤、網站資料出不來。正式流程兩邊讀同一個正式資料夾，所以只要 S3-2 在 S4 之前做完就不會發生。
+第二次（沙盒 make_list 副本的 TWT49U_DEFAULT 也指到補好的封存）：印「ok xq_scripts/site/data 2026-12-04」、結束碼 0；
+  status.json：名單狀態＝預計、名單說明「2026-12-04 收盤後的名單還沒執行（預計 2026-12-07，預估日期 開盤換股）；持股表是換股前的持股」。和 checklist 預期一致。
+
+步驟 5　owner_orders.py：產品擁有者 100 萬空手版下單表（checklist S5b）＋獨立重算　→ 順，11 檔逐檔相同
+--------------------------------------------------------------------------------
+(a) 正式路徑（會和名單核對）：
+    cd <S> && DRY_SIG=2026-12-04 python3 -I -B xq_scripts/site/owner_orders.py --month 2026-11 --tsd <tsd> --rev-cutoff 2026-12-04T14:00:00Z
+    耗時 5.4 秒，結束碼 0。寫 <S>/xq_scripts/site/state/owner/orders/owner_orders_2026-11.csv／.txt／.json。
+(b) 演練模式（輸出自帶「演練，不是正式名單」字樣；交付樣本用這一份）：
+    cd <S> && python3 -I -B xq_scripts/site/owner_orders.py --month 2026-11 --tsd <tsd> --rev-cutoff 2026-12-04T14:00:00Z --drill-signal-date 2026-12-04 --state-dir tmp/owner_drill
+    耗時 5.1 秒，結束碼 0。下單表與合計和 (a) 逐列相同。另試在正式路徑加 --drill-signal-date：程式拒絕（「不能讀寫正式的 state/owner」），保護有效。
+checklist S5b 檢查點逐項：
+  名單核對「和正式名單 2026-11.json（訊號日 2026-12-04）的前 20 名與買進名單相同」✓；總資產 1,000,000、保留現金 30,000、用 970,000 計算、每檔目標 67,900 ✓；
+  只有買進、沒有賣出／續抱 ✓；每檔 整張 × 1000＋零股＝股數 ✓；預估現金剩餘 30,208 元（＝緩衝 30,000＋零頭 208）✓ 不是負的；
+  買進約 966,669 元、全部以掛單價成交的最壞情況 1,061,347 元；「開盤平均再貴 3.1% 以內現金都夠」。
+(c) 獨立重算（本席位另寫的 verify_orders.py，留在本資料夾）：
+    python3 -I -B research/…/eng_rehearsal_2026-12-05/verify_orders.py <S>/…/owner_orders_2026-11.json <tsd> 2026-12-04
+    做法：不 import 任何既有程式；收盤價自己從 <tsd> 的 data/universe/daily/2026-12-04.csv 讀；全部用分數精確運算；
+          規則照文件重寫（投入＝本金 × 0.97；每檔目標＝投入 × 70% ÷ 10；估計買價＝收盤 ×1.003＋半檔；手續費 0.1425% × 0.28、最低 20 元；
+          剩餘 ≥ 2 萬買 0050、只加半檔；漲停＝收盤 ×1.1 往下取跳動單位、跌停＝×0.9 往上取；買進掛單價＝漲停價下一檔；個股與 ETF 各自的級距）。
+    耗時 0.06 秒。結果【逐檔核對通過】：11 檔 × 9 個欄位（股數、整張數、零股數、參考價、漲停價、跌停價、掛單價、約金額、掛單價金額）全部相同，
+    合計 6 項（每檔目標、買進約金額、預估現金剩餘、保留緩衝、0050 股數、最壞委託金額）也相同。完整輸出在 logs/step5c_independent_verify.log。
+
+    代號  名稱       股數   整張＋零股     參考價   漲停    掛單價   我算的＝下單表
+    2453  凌群      1,032   1 張  32 股    65.5     72      71.9     相同
+    3209  全科      1,478   1 張 478 股    45.75    50.3    50.2     相同
+    2480  敦陽科      326   0 張 326 股   207      227.5   227       相同
+    3715  定穎投控    422   0 張 422 股   160      176     175.5     相同
+    3701  大眾控    1,108   1 張 108 股    61       67.1    67       相同
+    1802  台玻      1,021   1 張  21 股    66.2     72.8    72.7     相同
+    6108  競國      1,803   1 張 803 股    37.5     41.25   41.2     相同
+    9933  中鼎      1,099   1 張  99 股    61.5     67.6    67.5     相同
+    5203  訊連      1,126   1 張 126 股    60       66      65.9     相同
+    2464  盟立        377   0 張 377 股   179      196.5   196       相同
+    0050  元大台灣50 3,019  3 張  19 股    96.4    106     105.95    相同
+(d) 另外：csv 與 json 的下單表逐欄相同；單元測試 python3 -I -B xq_scripts/site/test_owner_tools.py（暫存指到沙盒）0.9 秒「全部通過」。
+問題：
+  - P05（中，文件）checklist S6 要一起交給產品擁有者的 order_guide_1214.txt 還是舊版：第一節叫他用「空倉 100 萬版」、第二節叫他自己乘比例、
+    第四節說記到 state/fill_log_template.csv、零股與 1 月做法寫「待你決定」。照它第二節的算法（100 萬版 × 0.97 無條件捨去）這次會得到
+    2480 325 股、3715 421 股、3701 1,107 股、0050 3,018 股，和專屬下單表各差 1 股。兩份一起給會互相打架。
+  - P07（低）零頭很小的零股單：2453 的 32 股（約 2,100 元）、1802 的 21 股（約 1,390 元）、0050 的 19 股（約 1,830 元），券商最低手續費 20 元
+    就等於 1%～1.4%（CHANGES 已知限制 6，這次有實際數字）。
+  - P08（低）下單表 json 的「換股後底倉股數」是 3018.6722（不是整數），owner_fills 原樣寫進 account.json；畫面顯示 3,019。
+
+步驟 6　假成交 → owner_fills.py、owner_events.py（checklist E3-4）　→ 順，報告看得懂，現金不為負
+--------------------------------------------------------------------------------
+【假資料】成交日填 2026-12-07，開盤價用 2026-12-04 收盤代替（官方日 K 還沒有 12/07）；整股照假開盤價成交、零股假設比開盤貴 0.3%；
+         手續費 0.1425%（每筆最低 20 元）。用既有的沙盒工具 eng_owner_account_2026-12/make_fake_fills.py 產生，每列備註都標「假成交（演練）」。
+指令：cd <S> && cp xq_scripts/site/state/owner/fill_log_template.csv xq_scripts/site/state/owner/fill_log.csv
+      python3 -I -B research/…/eng_owner_account_2026-12/make_fake_fills.py <S>/…/owner_orders_2026-11.json 2026-12-07 <S>/…/state/owner/fill_log.csv      （0.04 秒，19 列）
+      cd <S> && python3 -I -B xq_scripts/site/owner_fills.py --tsd <tsd>      （0.5 秒，結束碼 0）
+      cd <S> && python3 -I -B xq_scripts/site/owner_events.py --tsd <tsd>     （0.5 秒，結束碼 0）
+結果：
+  帳戶：現金 30,678 元（期間最低也是 30,678 元，沒有變負）；持股 11 檔、成本合計 969,322 元；底倉 3,019 股（取自下單表）。
+        本席位用 awk 從假成交表獨立加總：成交金額 967,859.35＋手續費 1,463 → 現金 30,677.65，和 account.json 相同。
+  第二節（不利差）：整股 8 筆 0.000%、零股 11 筆金額加權 0.425%（多付 1,189 元）——整股、零股分開，讀得懂。
+  第五節（沒成交提醒）：該賣沒賣到 0 檔、該買沒買到 0 檔。第六節（除權息提醒）：0 筆，並寫明各資料來源涵蓋到哪一天。
+  注意欄：「官方日 K 倉庫讀不到 2026-12-07 的日 K（還沒更新？），那幾天的開盤價沒有核對」——假日期造成的，訊息正確。
+  重跑一次 owner_fills：account.json 逐位元相同（可以放心重跑）。
+加做兩個情境（各自的暫存帳戶，確認提醒看得懂）：
+  - 把假成交日改成 2026-12-03、基準日 12/04：第六節正確抓到「3701 2026-12-04 現金股利 每股 0.199892 元 × 1,108 股 ≈ 221 元，還沒記」並教怎麼記；
+    同時「填的開盤價和官方日 K 不同，改用官方日 K」逐列列出（19 列）。樣本：samples/預演_情境_除息提醒_3701.txt
+  - 假設 2464 開盤漲停沒買到（--miss 2464）：第四節列出沒成交的委託；第五節乙「2464 盟立：應買 377 股、已買 0 股…約 67,483 元留在現金」；現金 98,635 元。
+問題：
+  - P13（低）fill_report.txt 沒有沒成交委託時，章節編號從「三」直接跳到「五」（第四節是有才印），看起來像漏了一節。
+  - P14（低）除權息提醒的「基準日」預設用系統日期；這台機器是 UTC，台北 00:00～08:00 之間跑會是前一天（這次台北 12/05 早上跑，基準日顯示 12/04）。
+    12/14 收盤後傍晚跑不受影響。
+
+步驟 7　計時總表與「卡住／文件與實際不符」清單
+--------------------------------------------------------------------------------
+  步驟                                        耗時      結束碼   備註
+  0  sha256 清單＋事件檔 blob 預抓            < 1 秒    0        本機已齊
+  1  check_revenue_ready（10 月營收）         0.4 秒    0        可以出名單
+  2  build_raw_archives 安全版                3.7 秒    0        比對通過
+  2b TWT49U verify＋build                     0.3 秒    0／0
+  3  rebalance_readiness（不連網）            0.6 秒    1        缺 11 月營收（預期）；補好封存後 (c)(d) 過
+     同上，11/11 訊號日全流程                 11.9 秒   0        可以出名單
+  4  monthly_rebalance plan                   11.3 秒   0
+  4b build_site_data                          6.9 秒    0        第一次 1（P03）
+  5  owner_orders                             5.4 秒    0        ＋演練模式 5.1 秒
+     獨立重算 verify_orders.py                0.06 秒   0        11 檔全同
+     test_owner_tools.py                      0.9 秒    0
+  6  假成交＋owner_fills＋owner_events        約 1 秒   0
+  程式執行時間合計約 50 秒。整個預演（含讀程式、查兩個問題、寫比對）牆上時間約 9 分鐘（不含寫報告）。
+
+  卡住或要查的地方（詳見 problems.json）：
+  ★ P01（高，12/11 前要決定）revenue_seen 檔名時間是台北時間，程式當 UTC：
+      證據 1：tsd 本機留著的 6 個 HEAD commit 裡，有 4 個 commit 內「最新的首見紀錄檔名」若當 UTC 會比 commit 本身晚 2.5～7.6 小時（不可能）；
+              當成台北時間則全部早於 commit（0.4～5.5 小時前）。例：commit 2026-12-01T10:41:13Z 裡已經有 2026-12-01T181036.csv。
+      證據 2：預演當下系統時間 12/04 22:58 UTC，倉庫裡已經有檔名 2026-12-05T000459 的檔。（logs/finding_revenue_seen_timezone.log）
+      影響：--rev-cutoff 2026-12-11T14:00:00Z 原意是台北 22:00，實際只收「檔名 ≤ 12/11 14:00」＝台北 14:00 以前看到的公司；
+            12/11 台北 14:00～22:00 才被抓到的公司會被當成「截止後」排除（沒有分數：不會被買；若是持股會被判賣出），涵蓋率也會少算。
+            以今天為例：檔名 2026-12-04T183732 那一份（上市＋上櫃新增 121 家；台北 18:37，在 22:00 前）用 2026-12-04T14:00:00Z 截止時整份被排除：
+            上市彙總表 127 家只算到 51 家，另外 76 家被列為「截止後才出現」。
+            12 月這 10 份首見紀錄的檔名時間都落在 14:18～00:04，所以 12/11 傍晚那一兩批很可能正好被排除。
+            11 月正式名單不受影響（檔名在 11/11 14:00 之後的第一份是 11/12 10:25，兩種讀法結果一樣）。
+            限制：只能證明 12 月這幾份；10 月營收那 15 份（檔名多在 02 點前後）本機沒有對應的舊 commit 可以對，不知道上游是一直用台北時間還是中途改過。
+            I05 的時間推估（「11/11 10:05 台北多 412 家」）是照 UTC 讀檔名算的，也需要重新確認。
+      本席位沒有改任何程式；建議見 problems.json。
+  - P02（中）TWT49U 封存沒補就出名單，plan 不擋不印（步驟 4）。
+  - P03（中）build_site_data 的訊號日重算不吃第 13 個參數；封存前後不一致時之後每天都會失敗（步驟 4b）。
+  - P04（中）正式減資封存、0050 含息基準、TWT49U 封存目前都是舊的，12/11 當晚 S3-2、S3-3 b 必須在 S4 之前做完（步驟 2、2b、3）。
+  - P05（中，文件）order_guide_1214.txt 和專屬下單表互相矛盾（步驟 5）。
+  - P06（低，文件）state/README.md「每月換股流程」第 0 步的 rebalance_readiness 指令沒有 --rev-cutoff（checklist 有；預設值相同，結果一樣），
+      而且沒寫 owner_orders 之前要先跑 S3-2／S3-3；以 checklist 為準即可。
+  - P07～P14（低）見上面各步驟與 problems.json。
+  文件與實際指令相符的部分：checklist 的 S1-3、S3-2、S3-3 a、S4、S5、S5b、E3-4 指令照抄都能跑，預期輸出的文字也對得上。
+
+================================================================================
+12/11 當晚預估耗時（假設沒有走營收備援）
+  18:30 S1（更新 tsd、update_daily、到齊檢查、總檢查第一次）       動手約 5～10 分鐘（update_daily.py 與連網這次沒量，各估 1～3 分鐘）
+  20:55 前 S2（抓官方營收備援快照）                                   約 2 分鐘
+  21:30 S3（再更新、blob 預抓、TWT49U 補月檔＋複製＋SHA256SUMS、減資與 0050 封存安全版＋--install、總檢查第二次、到齊檢查）   約 15 分鐘
+  22:00 後 S4 出名單（11 秒）＋看 json 檢查點                          約 5 分鐘
+        S5 網站資料（7 秒）、S5b 專屬下單表（5 秒）＋獨立重算（< 1 秒）＋人工看一遍   約 10 分鐘
+        S6 交付                                                       約 2 分鐘
+  → 22:00 之後到下單表交出去：順利時 15～20 分鐘（最快約 22:20）。整晚動手時間合計約 40～50 分鐘，其餘是等資料。
+  → 若 GitHub 營收不到 95% 要走官方備援（official_to_repo ＋ --extra-repo），多 20～30 分鐘；若碰到 P01 要臨時決定截止時點，時間不可估，所以要事前定。
+
+交付檔案（都在 research/tw_stock_selection/agents/eng_rehearsal_2026-12-05/）
+  REHEARSAL.txt（本檔）、problems.json、sha256_before.txt／sha256_after.txt／sha256_compare.txt（另有 sha256_extra_*）、verify_orders.py（獨立重算程式）
+  samples/預演_非正式名單_owner_orders_訊號日2026-12-04_用2026-10營收.txt／.csv／.json（下單表樣本）及其他預演樣本（檔名都標「預演」）
+  logs/（每一步的原始輸出與計時）

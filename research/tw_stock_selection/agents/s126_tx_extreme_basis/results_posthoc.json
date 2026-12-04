@@ -1,0 +1,46 @@
+{
+ "id": "S126",
+ "label": "事後分析，驗證之後才做，不改判定（判定仍是不通過）",
+ "source": "results.json 的 frozen.trades（G1，驗證期 64 筆）",
+ "all": {
+  "n": 64,
+  "net_mean_pct": -0.106,
+  "t_plain": -0.29,
+  "win_rate": 0.469
+ },
+ "worst_trade": {
+  "sig": "2025-04-01",
+  "entry": "2025-04-02",
+  "exit": "2025-04-09",
+  "contract": "TX202504",
+  "next_month": false,
+  "p_entry": 21273.0,
+  "p_exit": 17846.0,
+  "net_pct": -16.134
+ },
+ "excluding_worst_trade(2025-04 關稅崩跌)": {
+  "n": 63,
+  "net_mean_pct": 0.148,
+  "t_plain": 0.53,
+  "win_rate": 0.476
+ },
+ "excluding_2022": {
+  "n": 45,
+  "net_mean_pct": 0.237,
+  "t_plain": 0.47,
+  "win_rate": 0.556
+ },
+ "only_2022": {
+  "n": 19,
+  "net_mean_pct": -0.919,
+  "t_plain": -2.36,
+  "win_rate": 0.263
+ },
+ "excluding_2022_and_worst": {
+  "n": 44,
+  "net_mean_pct": 0.609,
+  "t_plain": 1.79,
+  "win_rate": 0.568
+ },
+ "reading": "拿掉最差一筆後平均 +0.15%、拿掉 2022 年後 +0.24%，都仍低於同期任意日抱 3 日的 +0.28%。各自拿掉一項，訊號都沒有比隨便買好。兩項同時拿掉才變成 +0.61%（t 1.79），但那是事後挑掉 20 筆最差的時段，不能當證據；而且這個策略的賣點本來就是「恐慌時買」，最該賺的 2022 年與 2025-04 反而是它賠最多的地方。"
+}

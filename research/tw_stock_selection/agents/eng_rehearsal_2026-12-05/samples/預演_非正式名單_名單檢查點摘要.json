@@ -1,0 +1,168 @@
+{
+ "預演說明": "【EXEC-1205 預演、非正式名單；不要照這張下單】把 2026-12-04 當成訊號日、用 2026-10 營收（--month 2026-11）在沙盒產生；12 月正式名單要等 2026-12-11 收盤後。",
+ "status": "有訊號",
+ "sig_date": "2026-12-04",
+ "rev_month": "2026-10",
+ "exec_date": null,
+ "n_univ": 646,
+ "n_ma": 69,
+ "top20": [
+  [
+   1,
+   "2453",
+   "凌群"
+  ],
+  [
+   2,
+   "3209",
+   "全科"
+  ],
+  [
+   3,
+   "2480",
+   "敦陽科"
+  ],
+  [
+   4,
+   "3715",
+   "定穎投控"
+  ],
+  [
+   5,
+   "3701",
+   "大眾控"
+  ],
+  [
+   6,
+   "1802",
+   "台玻"
+  ],
+  [
+   7,
+   "6108",
+   "競國"
+  ],
+  [
+   8,
+   "9933",
+   "中鼎"
+  ],
+  [
+   9,
+   "5203",
+   "訊連"
+  ],
+  [
+   10,
+   "2464",
+   "盟立"
+  ],
+  [
+   11,
+   "3617",
+   "碩天"
+  ],
+  [
+   12,
+   "3029",
+   "零壹"
+  ],
+  [
+   13,
+   "8213",
+   "志超"
+  ],
+  [
+   14,
+   "4916",
+   "事欣科"
+  ],
+  [
+   15,
+   "6526",
+   "達發"
+  ],
+  [
+   16,
+   "2355",
+   "敬鵬"
+  ],
+  [
+   17,
+   "2636",
+   "台驊控股"
+  ],
+  [
+   18,
+   "6416",
+   "瑞祺電通"
+  ],
+  [
+   19,
+   "2607",
+   "榮運"
+  ],
+  [
+   20,
+   "6271",
+   "同欣電"
+  ]
+ ],
+ "f1": [
+  "2453",
+  "3209",
+  "2480",
+  "3715",
+  "3701",
+  "1802",
+  "6108",
+  "9933",
+  "5203",
+  "2464"
+ ],
+ "meta_rev_supplement_2026-10": {
+  "source": "/tmp/claude-0/-home-user--/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/tsd@2ac1c432c164:data/mops/revenue_hist/2026-10_twse.csv",
+  "blob": "e4beb9698d60a6b7f0fcbb502db6654162920598",
+  "n_rows": 1090,
+  "n_prev_month_sii": 995,
+  "cutoff": "2026-12-04 14:00:00+00:00",
+  "excluded_after_cutoff": [],
+  "excluded_never_seen": [],
+  "n_used": 1090,
+  "coverage": 0.999
+ },
+ "meta_exright": {
+  "on": true,
+  "rule": "cslib.exright_fix_chg（＝data_exright_fix/exr_common.corrected_chg(mode='main')）",
+  "twt49u_dir": "/home/user/-/research/tw_stock_selection/agents/eng_rehearsal_2026-12-05/sandbox/research/tw_stock_selection/raw/twt49u/twse-exright",
+  "twt49u_last": "2026-12-04",
+  "window": "2025-08-12～2026-12-04",
+  "n_twt49u": 1144,
+  "n_rights_issue_fallback": 4,
+  "n_prev_untraded": 506,
+  "days_after_twt49u_in_window": [],
+  "unverified": []
+ },
+ "meta_reduce": {
+  "on": true,
+  "rule": "cslib.reduce_fix_chg（上市、當天有成交、在事件表 → 漲跌價差＝收盤 − 事件參考價）",
+  "reduce_csv": "/home/user/-/research/tw_stock_selection/agents/eng_rehearsal_2026-12-05/sandbox/tmp/raw_new/twse_reduce/twse_reduce_events.csv",
+  "window": "2025-08-12～2026-12-04",
+  "n_reduce_parvalue": 35,
+  "reduce_last": "2026-11-23",
+  "cells_in_top20_f1_holdings": [
+   {
+    "date": "2025-10-07",
+    "code": "2607",
+    "close": 59.0,
+    "ref_price": 60.0
+   }
+  ]
+ },
+ "meta_deadline": {
+  "on": true,
+  "rule": "cslib.deadline_exceptions()（raw/rev_deadline_exceptions/deadline_exceptions.csv，apply＝1）",
+  "exception": null,
+  "note": "2026-10 不在例外表，換股日照一般規則"
+ }
+}

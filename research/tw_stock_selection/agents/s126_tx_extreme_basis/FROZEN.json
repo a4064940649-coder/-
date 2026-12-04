@@ -1,0 +1,50 @@
+{
+ "id": "S126",
+ "frozen_at": "2026-12-04",
+ "frozen_cell": "G1",
+ "params": {
+  "basis": "adj",
+  "window_N": 120,
+  "quantile_q": 0.1,
+  "hold_H_days": 3,
+  "entry": "t+1 開盤",
+  "slip_pts_each_side": 2.0
+ },
+ "train_gate_passed": false,
+ "train_summary": {
+  "t_by_cell": {
+   "G1": 1.82659,
+   "G2": 1.44054,
+   "G3": 0.89458,
+   "G4": 1.92559,
+   "G5": 1.32435
+  },
+  "frozen": "G1",
+  "train_gate_passed": false,
+  "train_gate_detail": {
+   "net_mean_pct": 0.33232,
+   "t_month_cluster": 1.82659,
+   "diff_vs_uncond_pct": 0.12106
+  }
+ },
+ "note": "訓練門檻沒過時：仍跑一次驗證，但不論驗證結果一律判不通過。",
+ "validation": {
+  "period": [
+   "2022-01-01",
+   "2026-10-31"
+  ],
+  "runs_allowed": 1
+ },
+ "prereg_sha256": "99eec63fc519ac8ec40bd2fc02e8b75a9b3061fa12323ba15eb8ec2a85019f54",
+ "results_train_sha256": "ae128b9ea971d85bc8cdb2933d30a0e4cbe15d4291db1af78ad27b432290853e",
+ "code_sha256": {
+  "s126lib.py": "c3bb56b299b85e251cc84ebb146e39c8a89dbb84c03bf0eace9391e471093ec8",
+  "run_s126.py": "1ddee841c4f56e4975a17a86c0cee2da984a41ca976ddf0427bcce7c218799fd"
+ },
+ "data_sha256": {
+  "tx_official_rows": "39579c0a4c2b135255213611b463cb31e9ee4d11b5a440de5bacfa4418fffc60",
+  "taiex": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "twt49u_all_files_combined": "a6a2c8f7b45f8f5ee66b0c77ae0096b5ef9135ac43ee5045bfba7b1a86233ddd",
+  "twt49u_n_files": 155
+ }
+}

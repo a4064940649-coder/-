@@ -1,0 +1,110 @@
+{
+ "id": "S126",
+ "title": "台指期逆價差極端後做多（TX，短抱 2～5 日）",
+ "written_at": "2026-12-04",
+ "written_before": "任何 S126 的訓練或驗證計算（data_check 只看資料結構、時點與訓練期的價差水準，沒有算任何交易報酬）",
+ "hypothesis": "近月 TX 對加權指數的價差（扣掉預估股利點後）落到過去 N 日的最低一成／兩成，代表避險或恐慌賣壓造成的暫時貼水；之後 2～5 個交易日做多 TX 的報酬高於任意日同樣抱法。",
+ "prior_exposure(誠實揭露)": "IDEA-02 初篩（prescreen.py 的 c_tx_basis）已在 2016-10～2021-12 看過「原始價差、120 日、P10／P20／P90 × 抱 1／3／5 日」9 格，其中 P10×抱 3 日最好（52 筆、+0.61%、t 3.97）。所以訓練期不是新資料，G6 就是那一格；真正的檢驗只有驗證期。本題沒有人看過的部分：扣股利點版、250 日窗、抱 2 日、2016-01～2016-09 的資料、2022 以後全部。",
+ "data": {
+  "tx": "/home/user/chijiun/tx-flow-trend-backtest/source_audits/official_TX_day_original_rows.csv",
+  "spot": "/home/user/-/research/tw_stock_selection/agents/integrate_o6/data/taiex_twii.csv",
+  "dividends": "/home/user/-/research/tw_stock_selection/raw/twt49u/twse-exright",
+  "shares_and_close": "/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily",
+  "surge": "/home/user/-/xq_scripts/site/navs_official.csv.gz [E0|W10_70]",
+  "sha256": {
+   "tx_official_rows": "39579c0a4c2b135255213611b463cb31e9ee4d11b5a440de5bacfa4418fffc60",
+   "taiex": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+   "twt49u_all_files_combined": "a6a2c8f7b45f8f5ee66b0c77ae0096b5ef9135ac43ee5045bfba7b1a86233ddd",
+   "twt49u_n_files": 155
+  }
+ },
+ "definitions": {
+  "front_contract": "結算日嚴格晚於 t 的最近月份 TX 契約（結算日當天改看次月）",
+  "raw_basis": "F_t（13:45 日盤收盤）÷ S_t（13:30 加權收盤）− 1",
+  "adj_basis": "raw ＋ est；est＝去年同期指數除息殖利率合計＝Σ y_d，d∈(t−364 日, 結算日−364 日]；y_d 由 TWT49U（種類＝息）×前一日發行股數÷前一日上市四碼普通股總市值",
+  "threshold": "x_t 在過去 N 日（t−N…t−1）裡嚴格小於 x_t 的比例 ≤ q；N 天都要有值；不得用全樣本",
+  "entry_exit_primary": "t 日收盤後定訊號 → t+1 日 08:45 開盤買進 → t+1+H 日 08:45 開盤賣出",
+  "entry_exit_alt(另報，不入判定)": "t+1 日 13:45 收盤買進 → t+1+H 日 13:45 收盤賣出",
+  "contract_traded": "進場日有成交、結算日嚴格晚於出場日的最近月份契約；整筆同一契約，不換月、不碰結算日當天的到期契約",
+  "non_overlap": "前一筆出場日之前（不含出場日當天）的訊號略過",
+  "cost": "期交稅 0.002%／邊＋手續費 50 元／口／邊（TX＝0.25 點）＋滑價每邊 2 點（主）；另報 1／3／5 點",
+  "close_time_gap": "13:45 與 13:30 的時間差不造成偷看（進場在隔日）；影響見 data_check.json 的 close_time_gap"
+ },
+ "grid(最多 6 格)": {
+  "G1": {
+   "basis": "adj",
+   "window_N": 120,
+   "quantile_q": 0.1,
+   "hold_H_days": 3
+  },
+  "G2": {
+   "basis": "adj",
+   "window_N": 120,
+   "quantile_q": 0.1,
+   "hold_H_days": 2
+  },
+  "G3": {
+   "basis": "adj",
+   "window_N": 120,
+   "quantile_q": 0.1,
+   "hold_H_days": 5
+  },
+  "G4": {
+   "basis": "adj",
+   "window_N": 250,
+   "quantile_q": 0.1,
+   "hold_H_days": 3
+  },
+  "G5": {
+   "basis": "adj",
+   "window_N": 120,
+   "quantile_q": 0.2,
+   "hold_H_days": 3
+  },
+  "G6": {
+   "basis": "raw",
+   "window_N": 120,
+   "quantile_q": 0.1,
+   "hold_H_days": 3
+  }
+ },
+ "grid_notes": "G1～G5 是扣股利點版（可被凍結）；G6 是初篩看過的原始價差那一格，只當對照，不可被凍結。",
+ "split": {
+  "train": "進場日 ≥ 資料起日＋暖身、出場日 ≤ 2021-12-31（已被初篩看過）",
+  "valid": "進場日 ≥ 2022-01-01、出場日 ≤ 資料尾（2026-10-05）；只跑一次",
+  "train_reads_only": "訓練階段所有檔案讀入時就丟掉 2021-12-31 以後的列（日 K 與 TWT49U 連 2022 以後的檔都不開）"
+ },
+ "selection_rule": "訓練期在 G1～G5 中取「主版本（隔日開盤、2 點）每筆淨報酬的月叢集 t」最高者凍結；t 差距 < 0.10 視為同分，同分取編號小者。訓練門檻：凍結格訓練期每筆淨 > 0 且月叢集 t ≥ 2，且比任意日同抱法多（差 > 0）。門檻不過仍凍結並跑一次驗證，但標記「訓練未過」，即使驗證全過也不判通過。",
+ "verdict_rule(驗證期，凍結格，主版本，全部要過)": {
+  "C1": "每筆淨報酬平均 > 0 且月叢集 t ≥ 2",
+  "C2": "每筆淨平均 > 同期「任意日同樣抱法」（所有有分位值的日子、隔日開盤進、同 H、同成本、可重疊）的平均，且「實際成交的訊號日 vs 其他日」差異的月叢集 t ≥ 2（迴歸 r = a + b·D，叢集＝進場月）",
+  "C3": "只看非除息季（進場月 10 月～5 月）的交易，每筆淨平均 > 0",
+  "C4": "拿掉最賺 5 筆後每筆淨平均 > 0",
+  "C5": "滑價每邊 3 點時每筆淨平均 > 0",
+  "pass": "C1～C5 全過且訓練門檻有過 → 通過；否則不通過。驗證後不得換格、不得改定義。"
+ },
+ "controls(驗證時一併跑、只報告、不入判定、不可替換凍結格)": [
+  "CTRL_raw：凍結格同參數但用原始價差",
+  "CTRL_actualdiv：凍結格同參數但用事後實際股利點（非 PIT，不可交易；只看預估誤差影響多大）",
+  "CTRL_high：凍結格同參數但取最高一端（分位 ≥ 1−q），看是否只是「任何極端都漲」",
+  "ALT_close：凍結格的隔日收盤進出版",
+  "其餘 5 格的驗證期數字（描述，註明多重檢定）"
+ ],
+ "must_report": [
+  "每年筆數",
+  "在場比例",
+  "年化貢獻（1 倍名目下每年淨報酬合計）",
+  "保證金（假設原始保證金＝名目 15%）與 TX／小台／微台 1 口最低資金",
+  "與 SURGE（E0|W10_70）日報酬相關（全部日、在場日）",
+  "SURGE 兩段空頭（2022 全年；2024-07-01～2025-04-30）期間本策略、買進持有 TX、SURGE 的表現",
+  "除息季（6～9 月）與非除息季分開",
+  "使用次月契約的筆數與進場日最小成交量",
+  "成本 1／2／3／5 點"
+ ],
+ "multiplicity": "6 格（其中 5 格可選）＋初篩 9 格。訓練期的 t 不做為證據；驗證期只對 1 個凍結格判定，所以驗證期不需再校正。",
+ "posthoc_rule": "驗證後的任何追加分析另存 results_posthoc.json，標明不改判定。",
+ "code_sha256": {
+  "s126lib.py": "c3bb56b299b85e251cc84ebb146e39c8a89dbb84c03bf0eace9391e471093ec8",
+  "run_s126.py": "1ddee841c4f56e4975a17a86c0cee2da984a41ca976ddf0427bcce7c218799fd"
+ }
+}

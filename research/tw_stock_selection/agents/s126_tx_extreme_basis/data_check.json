@@ -1,0 +1,300 @@
+{
+ "id": "S126",
+ "written_at": "2026-12-04",
+ "rule": "本檔只做資料結構與時點檢查。凡用到價差數值或報酬的統計，一律只用 2021-12-31 以前（訓練期）。",
+ "tx": {
+  "file": "/home/user/chijiun/tx-flow-trend-backtest/source_audits/official_TX_day_original_rows.csv",
+  "what": "期交所 TX 日盤（一般交易時段）逐契約原始列；本機既有（tx-flow-trend-backtest/source_audits）",
+  "first": "2016-01-04",
+  "last": "2026-10-05",
+  "n_days": 2620,
+  "n_rows": 15112,
+  "n_contracts": 135,
+  "rows_open_or_close_missing": 145,
+  "crosscheck_vs_input_all_contracts": {
+   "rows_all_contracts": 14202,
+   "rows_matched": 14202,
+   "close_diff_rows(兩邊都有價)": 0,
+   "open_diff_rows(兩邊都有價)": 0,
+   "note": "all_contracts.csv 自 2016-10-05 起；本題改用原始列是為了多 2016-01-04～2016-10-04 這 182 個交易日當暖身與訓練。"
+  },
+  "front_contract_days": 2620,
+  "front_close_missing_days": 0,
+  "front_volume_min": 2382.0,
+  "front_volume_median": 99197.5
+ },
+ "expiry": {
+  "n_expired_contracts": 129,
+  "last_trade_eq_third_wed": 127,
+  "shifted": {
+   "TX202301": [
+    "2023-01-18",
+    "2023-01-30"
+   ],
+   "TX202602": [
+    "2026-02-18",
+    "2026-02-23"
+   ]
+  },
+  "pit": "結算日＝第三個週三（遇假日順延），是事前公開的日曆；程式用資料內最後交易日，僅在順延月份與規則日不同，順延也是事前公告。"
+ },
+ "spot": {
+  "file": "/home/user/-/research/tw_stock_selection/agents/integrate_o6/data/taiex_twii.csv",
+  "what": "加權股價指數（價格指數，不含息），日收盤＝13:30",
+  "first": "1999-01-05",
+  "last": "2026-10-22",
+  "tx_days_without_spot": [],
+  "spot_days_without_tx_in_range": [
+   "2026-09-20"
+  ],
+  "crosscheck_vs_tx_repo_taiex": {
+   "n_days": 1969,
+   "max_abs_diff_pts": 0.0,
+   "days_diff_gt_0.5pt": 0
+  }
+ },
+ "dividend_points": {
+  "method": "y_d＝d 日除息（TWT49U 種類＝息）的上市四碼普通股 Σ(每股現金股利×前一交易日發行股數) ÷ 前一交易日上市四碼普通股總市值（收盤×發行股數；無成交用 last_price）。預估：est_t＝Σ y_d，d∈(t−364日, 結算日−364日]。adj_t＝F_t/S_t−1＋est_t。",
+  "yearly_index_cash_yield(息)": {
+   "2015": {
+    "yield_pct": 3.14,
+    "events": 547,
+    "ex_days": 109,
+    "權息_events(未計入)": 120,
+    "權息_value全當現金的上界增量_pct": 1.783,
+    "events_without_shares": 0
+   },
+   "2016": {
+    "yield_pct": 3.487,
+    "events": 562,
+    "ex_days": 105,
+    "權息_events(未計入)": 101,
+    "權息_value全當現金的上界增量_pct": 1.534,
+    "events_without_shares": 0
+   },
+   "2017": {
+    "yield_pct": 3.547,
+    "events": 614,
+    "ex_days": 111,
+    "權息_events(未計入)": 83,
+    "權息_value全當現金的上界增量_pct": 0.713,
+    "events_without_shares": 0
+   },
+   "2018": {
+    "yield_pct": 3.703,
+    "events": 634,
+    "ex_days": 105,
+    "權息_events(未計入)": 87,
+    "權息_value全當現金的上界增量_pct": 1.021,
+    "events_without_shares": 0
+   },
+   "2019": {
+    "yield_pct": 3.997,
+    "events": 667,
+    "ex_days": 107,
+    "權息_events(未計入)": 78,
+    "權息_value全當現金的上界增量_pct": 0.726,
+    "events_without_shares": 0
+   },
+   "2020": {
+    "yield_pct": 3.178,
+    "events": 679,
+    "ex_days": 129,
+    "權息_events(未計入)": 65,
+    "權息_value全當現金的上界增量_pct": 0.766,
+    "events_without_shares": 0
+   },
+   "2021": {
+    "yield_pct": 2.569,
+    "events": 733,
+    "ex_days": 146,
+    "權息_events(未計入)": 61,
+    "權息_value全當現金的上界增量_pct": 0.544,
+    "events_without_shares": 0
+   },
+   "2022": {
+    "yield_pct": 4.324,
+    "events": 776,
+    "ex_days": 148,
+    "權息_events(未計入)": 56,
+    "權息_value全當現金的上界增量_pct": 0.889,
+    "events_without_shares": 0
+   },
+   "2023": {
+    "yield_pct": 3.301,
+    "events": 743,
+    "ex_days": 146,
+    "權息_events(未計入)": 71,
+    "權息_value全當現金的上界增量_pct": 0.608,
+    "events_without_shares": 0
+   },
+   "2024": {
+    "yield_pct": 2.251,
+    "events": 727,
+    "ex_days": 138,
+    "權息_events(未計入)": 57,
+    "權息_value全當現金的上界增量_pct": 0.532,
+    "events_without_shares": 0
+   },
+   "2025": {
+    "yield_pct": 2.745,
+    "events": 812,
+    "ex_days": 159,
+    "權息_events(未計入)": 65,
+    "權息_value全當現金的上界增量_pct": 0.451,
+    "events_without_shares": 0
+   },
+   "2026": {
+    "yield_pct": 1.471,
+    "events": 805,
+    "ex_days": 133,
+    "權息_events(未計入)": 58,
+    "權息_value全當現金的上界增量_pct": 0.286,
+    "events_without_shares": 0
+   }
+  },
+  "known_gaps": [
+   "種類＝權息 的列，TWT49U 的 value＝權值＋息值，拆不出現金，未計入（上界欄把 value 全當現金，嚴重高估，僅供知道家數）。",
+   "總市值用上市四碼普通股近似加權指數的成分（加權指數不含全額交割股、含部分非四碼證券），誤差小於 1%。",
+   "沒有計入利率持有成本（一個月約 0.1% 以內，方向固定，滾動分位數會吸收水準）。",
+   "去年同期法會錯過除息日跨結算日移動的情況（例如台積電季配息日與結算日都在月中）；誤差大小見 est_vs_actual。"
+  ],
+  "data_first_exdate": "2015-01-08",
+  "data_last_exdate": "2026-11-27",
+  "est_vs_actual_train(pct of index)": {
+   "n_days": 1468,
+   "mean_err": 0.00345,
+   "std_err": 0.11785,
+   "p05": -0.12855,
+   "p95": 0.11931,
+   "max_abs": 1.04979,
+   "corr_est_act": 0.94614,
+   "std_raw_basis": 0.41904,
+   "std_adj_basis": 0.3079,
+   "std_adj_basis_using_actual(nonPIT)": 0.28356,
+   "monthly_mean_raw_pct": {
+    "1": -0.2,
+    "2": -0.15,
+    "3": -0.324,
+    "4": -0.206,
+    "5": -0.171,
+    "6": -0.712,
+    "7": -0.731,
+    "8": -0.389,
+    "9": -0.2,
+    "10": -0.222,
+    "11": -0.07,
+    "12": -0.083
+   },
+   "monthly_mean_est_pct": {
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.004,
+    "4": 0.002,
+    "5": 0.031,
+    "6": 0.752,
+    "7": 0.583,
+    "8": 0.142,
+    "9": 0.019,
+    "10": 0.002,
+    "11": 0.001,
+    "12": 0.003
+   },
+   "monthly_mean_adj_pct": {
+    "1": -0.2,
+    "2": -0.15,
+    "3": -0.319,
+    "4": -0.204,
+    "5": -0.14,
+    "6": 0.04,
+    "7": -0.148,
+    "8": -0.247,
+    "9": -0.181,
+    "10": -0.22,
+    "11": -0.069,
+    "12": -0.081
+   }
+  }
+ },
+ "timing_checks": [
+  {
+   "item": "期貨收盤",
+   "check": "t 日 13:45 日盤收盤價，t 日收盤後已知；成交在 t+1 日 08:45 開盤（主）或 t+1 日 13:45 收盤（另報）。",
+   "ok": true
+  },
+  {
+   "item": "現貨收盤",
+   "check": "t 日 13:30 加權收盤，比期貨早 15 分鐘，t 日收盤後已知。",
+   "ok": true
+  },
+  {
+   "item": "預估股利點 est_t 的來源事件",
+   "check": "來源除息日 ≤ 結算日−364 日。全樣本逐日檢查：來源最晚日期 ≥ 訊號日的天數必須為 0。",
+   "violations_train": 0,
+   "violations_full": 0,
+   "min_days_between_latest_source_event_and_signal_day": 324,
+   "ok": true
+  },
+  {
+   "item": "預估股利點用到的發行股數與市值",
+   "check": "用除息日前一交易日的發行股數與收盤市值；除息日本身已在訊號日一年前，故都是已知資料。日 K 的 shares 欄是否為當日歷史值未逐筆核對（若為回填值，只影響權重的小數位）。",
+   "ok": true
+  },
+  {
+   "item": "TWT49U 公告時點",
+   "check": "沒有使用「今年已公告但尚未除息」的資料：TWT49U 是除息當天的計算結果表，本機沒有公告日，無法確定哪些事件在訊號日已公告，所以只用去年同期。",
+   "ok": true
+  },
+  {
+   "item": "滾動分位數",
+   "check": "x_t 只和 t−N…t−1 比（不含當日以後）；N＝120 或 250，N 天都有值才出訊號。截斷測試見 truncation_test。",
+   "ok": true
+  },
+  {
+   "item": "結算日",
+   "check": "近月＝結算日嚴格晚於 t 的最近月份；成交契約＝結算日嚴格晚於出場日的最近月份。結算日是事前日曆。",
+   "ok": true
+  },
+  {
+   "item": "事後實際股利點 act_t",
+   "check": "用到 t 之後的除息事件，非 PIT；只當診斷對照（不可交易、不入判定）。",
+   "ok": true
+  }
+ ],
+ "truncation_test": {
+  "what": "資料截到 2021-12-31 重算 vs 全資料：2021-12-31 以前逐日相同＝沒有用到未來。",
+  "identical": {
+   "raw": true,
+   "est": true,
+   "adj": true,
+   "pct120_adj": true
+  }
+ },
+ "close_time_gap": {
+  "fact": "期貨日盤 13:45 收、現貨 13:30 收。價差＝13:45 期貨 ÷ 13:30 現貨 − 1，裡面混有「13:30～13:45 這 15 分鐘期貨自己的漲跌」。本機沒有 2024 年以前的期貨或指數分鐘資料，無法直接切出 13:30 的期貨價。",
+  "no_lookahead": "兩個價格在 t 日 13:45 都已知，進場在 t+1 日，所以時間差不造成偷看；只影響「訊號的意義」。",
+  "train_only_stats": {
+   "std_daily_change_adj_basis_pct": 0.22835,
+   "autocorr_lag1_of_daily_change": -0.35668,
+   "corr(change_in_basis_t, futures_return_t)": 0.43679,
+   "corr(change_in_basis_t, spot_return_t+1)": 0.03866,
+   "rough_15min_futures_move_pct(日報酬標準差×sqrt(15/300))": 0.22887,
+   "n": 1394
+  },
+  "reading": "價差日變動的一階自相關若接近 −0.5，代表價差變動大多是隔日就消失的雜訊（時間差＋報價跳動）；接近 0 代表是持續的水準變化。「價差變動 vs 隔日現貨報酬」的相關若為正，表示價差裡有一部分只是期貨先反映了 13:30 之後的消息、隔天現貨補上——這對做多期貨沒有用（期貨已經反映）。"
+ },
+ "surge": {
+  "file": "/home/user/-/xq_scripts/site/navs_official.csv.gz",
+  "col": "E0|W10_70",
+  "first": "2015-07-02",
+  "last": "2026-10-22",
+  "tx_days_missing_in_surge": 0
+ },
+ "data_sha256": {
+  "tx_official_rows": "39579c0a4c2b135255213611b463cb31e9ee4d11b5a440de5bacfa4418fffc60",
+  "taiex": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "twt49u_all_files_combined": "a6a2c8f7b45f8f5ee66b0c77ae0096b5ef9135ac43ee5045bfba7b1a86233ddd",
+  "twt49u_n_files": 155
+ },
+ "peak_memory_mb": 365.4
+}

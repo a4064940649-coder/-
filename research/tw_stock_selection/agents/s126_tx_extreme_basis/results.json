@@ -1,0 +1,1827 @@
+{
+ "id": "S126",
+ "stage": "validate",
+ "period": [
+  "2022-01-01",
+  "2026-10-31"
+ ],
+ "data_last_day": "2026-10-05",
+ "frozen_cell": "G1",
+ "frozen_params": {
+  "basis": "adj",
+  "window_N": 120,
+  "quantile_q": 0.1,
+  "hold_H_days": 3,
+  "entry": "t+1 開盤",
+  "slip_pts_each_side": 2.0
+ },
+ "train_gate_passed": false,
+ "frozen": {
+  "n": 64,
+  "months": 33,
+  "net_mean_pct": -0.10648,
+  "net_median_pct": -0.19708,
+  "gross_mean_pct": -0.08043,
+  "win_rate": 0.46875,
+  "t_month_cluster": -0.30841,
+  "t_plain": -0.28516,
+  "net_sum_pct": -6.81461,
+  "net_ex_top5_mean_pct": -0.44101,
+  "worst_pct": -16.13445,
+  "worst_entry": "2025-04-02",
+  "best_pct": 4.2848,
+  "n_next_month_contract": 15,
+  "min_entry_volume": 2382.0,
+  "net_mean_pct_slip1": -0.09668,
+  "net_mean_pct_slip2": -0.10648,
+  "net_mean_pct_slip3": -0.11628,
+  "net_mean_pct_slip5": -0.13588,
+  "non_div_season_OctMay": {
+   "n": 40,
+   "net_mean_pct": -0.19034,
+   "t_month_cluster": -0.53796
+  },
+  "div_season_JunSep": {
+   "n": 24,
+   "net_mean_pct": 0.03329,
+   "t_month_cluster": 0.04594
+  },
+  "by_year": {
+   "2022": {
+    "n": 19,
+    "net_mean_pct": -0.919,
+    "net_sum_pct": -17.46,
+    "win": 0.26
+   },
+   "2023": {
+    "n": 8,
+    "net_mean_pct": 0.066,
+    "net_sum_pct": 0.53,
+    "win": 0.5
+   },
+   "2024": {
+    "n": 10,
+    "net_mean_pct": 0.298,
+    "net_sum_pct": 2.98,
+    "win": 0.3
+   },
+   "2025": {
+    "n": 14,
+    "net_mean_pct": -0.121,
+    "net_sum_pct": -1.7,
+    "win": 0.71
+   },
+   "2026": {
+    "n": 13,
+    "net_mean_pct": 0.679,
+    "net_sum_pct": 8.83,
+    "win": 0.62
+   }
+  },
+  "by_entry_month_n": {
+   "1": 3,
+   "2": 3,
+   "3": 8,
+   "4": 10,
+   "5": 6,
+   "6": 9,
+   "7": 7,
+   "8": 6,
+   "9": 2,
+   "10": 3,
+   "11": 1,
+   "12": 6
+  },
+  "uncond_n": 1149,
+  "uncond_net_mean_pct": 0.27815,
+  "diff_vs_uncond_pct": -0.38463,
+  "diff_taken_vs_other_days_pct": -0.40732,
+  "diff_t_month_cluster": -1.17835,
+  "params": {
+   "basis": "adj",
+   "N": 120,
+   "q": 0.1,
+   "H": 3,
+   "entry": "open",
+   "side": "low"
+  },
+  "period_days": 1152,
+  "first_signal_possible": "2016-07-05",
+  "in_market_ratio": 0.16667,
+  "trades_per_year": 13.61111,
+  "annual_contribution_pct_at_1x_notional": -1.44929,
+  "annual_return_on_margin_pct(假設保證金15%)": -9.66192,
+  "worst_trade_as_frac_of_margin": -1.07563,
+  "raw_signal_days": 121,
+  "signal_day_share": 0.10531,
+  "daily_series": {
+   "n_days": 1152,
+   "total_return": -0.09322,
+   "CAGR": -0.0206,
+   "vol": 0.11426,
+   "sharpe": -0.12427,
+   "maxDD": -0.26829
+  },
+  "yearly_return_pct": {
+   "2022": -16.71,
+   "2023": 2.84,
+   "2024": 0.81,
+   "2025": -3.33,
+   "2026": 8.63
+  },
+  "corr_surge": {
+   "all_days": 0.41376,
+   "in_market_days_only": 0.69508,
+   "n_days": 1152,
+   "n_in_market_days": 256,
+   "bh_tx_vs_surge_all_days(對照)": 0.80444,
+   "surge_mean_daily_pct_on_in_market_days": -0.02652,
+   "surge_mean_daily_pct_all_days": 0.17863
+  },
+  "surge_bear_windows": {
+   "2022_full_year": {
+    "n_trades": 19,
+    "net_mean_pct": -0.91894,
+    "net_sum_pct": -17.4598,
+    "win_rate": 0.26316,
+    "worst_pct": -4.23622,
+    "strategy_return": -0.1671,
+    "strategy_maxDD": -0.19479,
+    "tx_buy_hold_return(不扣換月成本)": -0.17291,
+    "surge_return": -0.17454,
+    "n_days": 246
+   },
+   "2024-07_to_2025-04": {
+    "n_trades": 16,
+    "net_mean_pct": -0.21574,
+    "net_sum_pct": -3.45183,
+    "win_rate": 0.5,
+    "worst_pct": -16.13445,
+    "strategy_return": -0.05055,
+    "strategy_maxDD": -0.17158,
+    "tx_buy_hold_return(不扣換月成本)": -0.13277,
+    "surge_return": -0.03313,
+    "n_days": 200
+   }
+  },
+  "trades": [
+   {
+    "sig": "2022-01-19",
+    "entry": "2022-01-20",
+    "exit": "2022-01-25",
+    "contract": "TX202202",
+    "next_month": false,
+    "p_entry": 18203.0,
+    "p_exit": 17790.0,
+    "net_pct": -2.298
+   },
+   {
+    "sig": "2022-02-22",
+    "entry": "2022-02-23",
+    "exit": "2022-03-01",
+    "contract": "TX202203",
+    "next_month": false,
+    "p_entry": 17954.0,
+    "p_exit": 17756.0,
+    "net_pct": -1.132
+   },
+   {
+    "sig": "2022-03-04",
+    "entry": "2022-03-07",
+    "exit": "2022-03-10",
+    "contract": "TX202203",
+    "next_month": false,
+    "p_entry": 17362.0,
+    "p_exit": 17301.0,
+    "net_pct": -0.381
+   },
+   {
+    "sig": "2022-03-18",
+    "entry": "2022-03-21",
+    "exit": "2022-03-24",
+    "contract": "TX202204",
+    "next_month": false,
+    "p_entry": 17442.0,
+    "p_exit": 17570.0,
+    "net_pct": 0.704
+   },
+   {
+    "sig": "2022-03-28",
+    "entry": "2022-03-29",
+    "exit": "2022-04-01",
+    "contract": "TX202204",
+    "next_month": false,
+    "p_entry": 17560.0,
+    "p_exit": 17466.0,
+    "net_pct": -0.565
+   },
+   {
+    "sig": "2022-04-01",
+    "entry": "2022-04-06",
+    "exit": "2022-04-11",
+    "contract": "TX202204",
+    "next_month": false,
+    "p_entry": 17439.0,
+    "p_exit": 17222.0,
+    "net_pct": -1.274
+   },
+   {
+    "sig": "2022-04-20",
+    "entry": "2022-04-21",
+    "exit": "2022-04-26",
+    "contract": "TX202205",
+    "next_month": false,
+    "p_entry": 17180.0,
+    "p_exit": 16648.0,
+    "net_pct": -3.127
+   },
+   {
+    "sig": "2022-04-26",
+    "entry": "2022-04-27",
+    "exit": "2022-05-03",
+    "contract": "TX202205",
+    "next_month": false,
+    "p_entry": 16221.0,
+    "p_exit": 16487.0,
+    "net_pct": 1.608
+   },
+   {
+    "sig": "2022-05-06",
+    "entry": "2022-05-09",
+    "exit": "2022-05-12",
+    "contract": "TX202205",
+    "next_month": false,
+    "p_entry": 16156.0,
+    "p_exit": 15801.0,
+    "net_pct": -2.229
+   },
+   {
+    "sig": "2022-05-18",
+    "entry": "2022-05-19",
+    "exit": "2022-05-24",
+    "contract": "TX202206",
+    "next_month": false,
+    "p_entry": 15871.0,
+    "p_exit": 16131.0,
+    "net_pct": 1.606
+   },
+   {
+    "sig": "2022-05-31",
+    "entry": "2022-06-01",
+    "exit": "2022-06-07",
+    "contract": "TX202206",
+    "next_month": false,
+    "p_entry": 16647.0,
+    "p_exit": 16520.0,
+    "net_pct": -0.794
+   },
+   {
+    "sig": "2022-06-15",
+    "entry": "2022-06-16",
+    "exit": "2022-06-21",
+    "contract": "TX202207",
+    "next_month": false,
+    "p_entry": 15751.0,
+    "p_exit": 15164.0,
+    "net_pct": -3.759
+   },
+   {
+    "sig": "2022-06-21",
+    "entry": "2022-06-22",
+    "exit": "2022-06-27",
+    "contract": "TX202207",
+    "next_month": false,
+    "p_entry": 15316.0,
+    "p_exit": 15205.0,
+    "net_pct": -0.758
+   },
+   {
+    "sig": "2022-06-27",
+    "entry": "2022-06-28",
+    "exit": "2022-07-01",
+    "contract": "TX202207",
+    "next_month": false,
+    "p_entry": 15299.0,
+    "p_exit": 14656.0,
+    "net_pct": -4.236
+   },
+   {
+    "sig": "2022-07-01",
+    "entry": "2022-07-04",
+    "exit": "2022-07-07",
+    "contract": "TX202207",
+    "next_month": false,
+    "p_entry": 14236.0,
+    "p_exit": 14068.0,
+    "net_pct": -1.216
+   },
+   {
+    "sig": "2022-07-07",
+    "entry": "2022-07-08",
+    "exit": "2022-07-13",
+    "contract": "TX202207",
+    "next_month": false,
+    "p_entry": 14390.0,
+    "p_exit": 14240.0,
+    "net_pct": -1.078
+   },
+   {
+    "sig": "2022-12-16",
+    "entry": "2022-12-19",
+    "exit": "2022-12-22",
+    "contract": "TX202301",
+    "next_month": true,
+    "p_entry": 14359.0,
+    "p_exit": 14311.0,
+    "net_pct": -0.37
+   },
+   {
+    "sig": "2022-12-22",
+    "entry": "2022-12-23",
+    "exit": "2022-12-28",
+    "contract": "TX202301",
+    "next_month": false,
+    "p_entry": 14168.0,
+    "p_exit": 14190.0,
+    "net_pct": 0.12
+   },
+   {
+    "sig": "2022-12-28",
+    "entry": "2022-12-29",
+    "exit": "2023-01-04",
+    "contract": "TX202301",
+    "next_month": false,
+    "p_entry": 13960.0,
+    "p_exit": 14205.0,
+    "net_pct": 1.719
+   },
+   {
+    "sig": "2023-07-10",
+    "entry": "2023-07-11",
+    "exit": "2023-07-14",
+    "contract": "TX202307",
+    "next_month": false,
+    "p_entry": 16750.0,
+    "p_exit": 17219.0,
+    "net_pct": 2.769
+   },
+   {
+    "sig": "2023-07-17",
+    "entry": "2023-07-18",
+    "exit": "2023-07-21",
+    "contract": "TX202308",
+    "next_month": true,
+    "p_entry": 17273.0,
+    "p_exit": 16860.0,
+    "net_pct": -2.421
+   },
+   {
+    "sig": "2023-08-02",
+    "entry": "2023-08-04",
+    "exit": "2023-08-09",
+    "contract": "TX202308",
+    "next_month": false,
+    "p_entry": 16720.0,
+    "p_exit": 16815.0,
+    "net_pct": 0.537
+   },
+   {
+    "sig": "2023-09-19",
+    "entry": "2023-09-20",
+    "exit": "2023-09-25",
+    "contract": "TX202310",
+    "next_month": true,
+    "p_entry": 16620.0,
+    "p_exit": 16352.0,
+    "net_pct": -1.644
+   },
+   {
+    "sig": "2023-10-03",
+    "entry": "2023-10-04",
+    "exit": "2023-10-11",
+    "contract": "TX202310",
+    "next_month": false,
+    "p_entry": 16285.0,
+    "p_exit": 16829.0,
+    "net_pct": 3.309
+   },
+   {
+    "sig": "2023-10-20",
+    "entry": "2023-10-23",
+    "exit": "2023-10-26",
+    "contract": "TX202311",
+    "next_month": false,
+    "p_entry": 16350.0,
+    "p_exit": 16144.0,
+    "net_pct": -1.291
+   },
+   {
+    "sig": "2023-12-22",
+    "entry": "2023-12-25",
+    "exit": "2023-12-28",
+    "contract": "TX202401",
+    "next_month": false,
+    "p_entry": 17644.0,
+    "p_exit": 17850.0,
+    "net_pct": 1.138
+   },
+   {
+    "sig": "2023-12-28",
+    "entry": "2023-12-29",
+    "exit": "2024-01-04",
+    "contract": "TX202401",
+    "next_month": false,
+    "p_entry": 17853.0,
+    "p_exit": 17525.0,
+    "net_pct": -1.866
+   },
+   {
+    "sig": "2024-01-12",
+    "entry": "2024-01-15",
+    "exit": "2024-01-18",
+    "contract": "TX202402",
+    "next_month": true,
+    "p_entry": 17558.0,
+    "p_exit": 17240.0,
+    "net_pct": -1.841
+   },
+   {
+    "sig": "2024-04-17",
+    "entry": "2024-04-18",
+    "exit": "2024-04-23",
+    "contract": "TX202405",
+    "next_month": false,
+    "p_entry": 20070.0,
+    "p_exit": 19651.0,
+    "net_pct": -2.114
+   },
+   {
+    "sig": "2024-07-11",
+    "entry": "2024-07-12",
+    "exit": "2024-07-17",
+    "contract": "TX202408",
+    "next_month": true,
+    "p_entry": 24055.0,
+    "p_exit": 24009.0,
+    "net_pct": -0.214
+   },
+   {
+    "sig": "2024-08-02",
+    "entry": "2024-08-05",
+    "exit": "2024-08-08",
+    "contract": "TX202408",
+    "next_month": false,
+    "p_entry": 20712.0,
+    "p_exit": 20680.0,
+    "net_pct": -0.18
+   },
+   {
+    "sig": "2024-08-08",
+    "entry": "2024-08-09",
+    "exit": "2024-08-14",
+    "contract": "TX202408",
+    "next_month": false,
+    "p_entry": 21305.0,
+    "p_exit": 22104.0,
+    "net_pct": 3.725
+   },
+   {
+    "sig": "2024-08-14",
+    "entry": "2024-08-15",
+    "exit": "2024-08-20",
+    "contract": "TX202408",
+    "next_month": false,
+    "p_entry": 21993.0,
+    "p_exit": 22555.0,
+    "net_pct": 2.531
+   },
+   {
+    "sig": "2024-09-04",
+    "entry": "2024-09-05",
+    "exit": "2024-09-10",
+    "contract": "TX202409",
+    "next_month": false,
+    "p_entry": 21310.0,
+    "p_exit": 21233.0,
+    "net_pct": -0.386
+   },
+   {
+    "sig": "2024-10-15",
+    "entry": "2024-10-16",
+    "exit": "2024-10-21",
+    "contract": "TX202411",
+    "next_month": true,
+    "p_entry": 22952.0,
+    "p_exit": 23810.0,
+    "net_pct": 3.715
+   },
+   {
+    "sig": "2024-11-12",
+    "entry": "2024-11-13",
+    "exit": "2024-11-18",
+    "contract": "TX202411",
+    "next_month": false,
+    "p_entry": 22755.0,
+    "p_exit": 22654.0,
+    "net_pct": -0.468
+   },
+   {
+    "sig": "2024-12-16",
+    "entry": "2024-12-17",
+    "exit": "2024-12-20",
+    "contract": "TX202501",
+    "next_month": true,
+    "p_entry": 23175.0,
+    "p_exit": 22767.0,
+    "net_pct": -1.784
+   },
+   {
+    "sig": "2025-02-03",
+    "entry": "2025-02-04",
+    "exit": "2025-02-07",
+    "contract": "TX202502",
+    "next_month": false,
+    "p_entry": 22919.0,
+    "p_exit": 23285.0,
+    "net_pct": 1.573
+   },
+   {
+    "sig": "2025-02-11",
+    "entry": "2025-02-12",
+    "exit": "2025-02-17",
+    "contract": "TX202502",
+    "next_month": false,
+    "p_entry": 23429.0,
+    "p_exit": 23286.0,
+    "net_pct": -0.634
+   },
+   {
+    "sig": "2025-03-18",
+    "entry": "2025-03-19",
+    "exit": "2025-03-24",
+    "contract": "TX202504",
+    "next_month": true,
+    "p_entry": 22244.0,
+    "p_exit": 22302.0,
+    "net_pct": 0.237
+   },
+   {
+    "sig": "2025-04-01",
+    "entry": "2025-04-02",
+    "exit": "2025-04-09",
+    "contract": "TX202504",
+    "next_month": false,
+    "p_entry": 21273.0,
+    "p_exit": 17846.0,
+    "net_pct": -16.134
+   },
+   {
+    "sig": "2025-04-09",
+    "entry": "2025-04-10",
+    "exit": "2025-04-15",
+    "contract": "TX202504",
+    "next_month": false,
+    "p_entry": 18902.0,
+    "p_exit": 19585.0,
+    "net_pct": 3.585
+   },
+   {
+    "sig": "2025-04-15",
+    "entry": "2025-04-16",
+    "exit": "2025-04-21",
+    "contract": "TX202505",
+    "next_month": true,
+    "p_entry": 19539.0,
+    "p_exit": 19347.0,
+    "net_pct": -1.01
+   },
+   {
+    "sig": "2025-04-23",
+    "entry": "2025-04-24",
+    "exit": "2025-04-29",
+    "contract": "TX202505",
+    "next_month": false,
+    "p_entry": 19636.0,
+    "p_exit": 19980.0,
+    "net_pct": 1.725
+   },
+   {
+    "sig": "2025-04-29",
+    "entry": "2025-04-30",
+    "exit": "2025-05-06",
+    "contract": "TX202505",
+    "next_month": false,
+    "p_entry": 20091.0,
+    "p_exit": 20150.0,
+    "net_pct": 0.267
+   },
+   {
+    "sig": "2025-05-06",
+    "entry": "2025-05-07",
+    "exit": "2025-05-12",
+    "contract": "TX202505",
+    "next_month": false,
+    "p_entry": 20440.0,
+    "p_exit": 21015.0,
+    "net_pct": 2.787
+   },
+   {
+    "sig": "2025-05-22",
+    "entry": "2025-05-23",
+    "exit": "2025-05-28",
+    "contract": "TX202506",
+    "next_month": false,
+    "p_entry": 21558.0,
+    "p_exit": 21420.0,
+    "net_pct": -0.665
+   },
+   {
+    "sig": "2025-06-03",
+    "entry": "2025-06-04",
+    "exit": "2025-06-09",
+    "contract": "TX202506",
+    "next_month": false,
+    "p_entry": 21280.0,
+    "p_exit": 21663.0,
+    "net_pct": 1.775
+   },
+   {
+    "sig": "2025-06-13",
+    "entry": "2025-06-16",
+    "exit": "2025-06-19",
+    "contract": "TX202507",
+    "next_month": true,
+    "p_entry": 21686.0,
+    "p_exit": 21820.0,
+    "net_pct": 0.593
+   },
+   {
+    "sig": "2025-06-20",
+    "entry": "2025-06-23",
+    "exit": "2025-06-26",
+    "contract": "TX202507",
+    "next_month": false,
+    "p_entry": 21350.0,
+    "p_exit": 22161.0,
+    "net_pct": 3.773
+   },
+   {
+    "sig": "2025-06-26",
+    "entry": "2025-06-27",
+    "exit": "2025-07-02",
+    "contract": "TX202507",
+    "next_month": false,
+    "p_entry": 22197.0,
+    "p_exit": 22298.0,
+    "net_pct": 0.431
+   },
+   {
+    "sig": "2026-01-20",
+    "entry": "2026-01-21",
+    "exit": "2026-01-26",
+    "contract": "TX202602",
+    "next_month": true,
+    "p_entry": 31437.0,
+    "p_exit": 32128.0,
+    "net_pct": 2.18
+   },
+   {
+    "sig": "2026-03-09",
+    "entry": "2026-03-10",
+    "exit": "2026-03-13",
+    "contract": "TX202603",
+    "next_month": false,
+    "p_entry": 33242.0,
+    "p_exit": 32664.0,
+    "net_pct": -1.756
+   },
+   {
+    "sig": "2026-03-13",
+    "entry": "2026-03-16",
+    "exit": "2026-03-19",
+    "contract": "TX202604",
+    "next_month": true,
+    "p_entry": 33476.0,
+    "p_exit": 33898.0,
+    "net_pct": 1.243
+   },
+   {
+    "sig": "2026-03-19",
+    "entry": "2026-03-20",
+    "exit": "2026-03-25",
+    "contract": "TX202604",
+    "next_month": false,
+    "p_entry": 33809.0,
+    "p_exit": 33786.0,
+    "net_pct": -0.085
+   },
+   {
+    "sig": "2026-03-30",
+    "entry": "2026-03-31",
+    "exit": "2026-04-07",
+    "contract": "TX202604",
+    "next_month": false,
+    "p_entry": 32000.0,
+    "p_exit": 33192.0,
+    "net_pct": 3.707
+   },
+   {
+    "sig": "2026-04-07",
+    "entry": "2026-04-08",
+    "exit": "2026-04-13",
+    "contract": "TX202604",
+    "next_month": false,
+    "p_entry": 34651.0,
+    "p_exit": 35280.0,
+    "net_pct": 1.798
+   },
+   {
+    "sig": "2026-05-12",
+    "entry": "2026-05-13",
+    "exit": "2026-05-18",
+    "contract": "TX202605",
+    "next_month": false,
+    "p_entry": 41238.0,
+    "p_exit": 40200.0,
+    "net_pct": -2.532
+   },
+   {
+    "sig": "2026-05-18",
+    "entry": "2026-05-19",
+    "exit": "2026-05-22",
+    "contract": "TX202606",
+    "next_month": true,
+    "p_entry": 40992.0,
+    "p_exit": 42196.0,
+    "net_pct": 2.922
+   },
+   {
+    "sig": "2026-06-08",
+    "entry": "2026-06-09",
+    "exit": "2026-06-12",
+    "contract": "TX202606",
+    "next_month": false,
+    "p_entry": 43661.0,
+    "p_exit": 44929.0,
+    "net_pct": 2.89
+   },
+   {
+    "sig": "2026-07-08",
+    "entry": "2026-07-09",
+    "exit": "2026-07-15",
+    "contract": "TX202608",
+    "next_month": true,
+    "p_entry": 46261.0,
+    "p_exit": 45652.0,
+    "net_pct": -1.33
+   },
+   {
+    "sig": "2026-07-22",
+    "entry": "2026-07-23",
+    "exit": "2026-07-28",
+    "contract": "TX202608",
+    "next_month": false,
+    "p_entry": 45310.0,
+    "p_exit": 42569.0,
+    "net_pct": -6.063
+   },
+   {
+    "sig": "2026-08-03",
+    "entry": "2026-08-04",
+    "exit": "2026-08-07",
+    "contract": "TX202608",
+    "next_month": false,
+    "p_entry": 42750.0,
+    "p_exit": 44588.0,
+    "net_pct": 4.285
+   },
+   {
+    "sig": "2026-08-18",
+    "entry": "2026-08-19",
+    "exit": "2026-08-24",
+    "contract": "TX202609",
+    "next_month": true,
+    "p_entry": 44330.0,
+    "p_exit": 45032.0,
+    "net_pct": 1.569
+   }
+  ]
+ },
+ "verdict": {
+  "criteria": {
+   "C1_net>0_and_t>=2": false,
+   "C2_beats_any_day_and_diff_t>=2": false,
+   "C3_non_div_season_positive": false,
+   "C4_ex_top5_positive": false,
+   "C5_slip3_positive": false
+  },
+  "values": {
+   "net_mean_pct": -0.10648,
+   "t_month_cluster": -0.30841,
+   "uncond_net_mean_pct": 0.27815,
+   "diff_vs_uncond_pct": -0.38463,
+   "diff_t_month_cluster": -1.17835,
+   "non_div_season_net_mean_pct": -0.19034,
+   "net_ex_top5_mean_pct": -0.44101,
+   "net_mean_pct_slip3": -0.11628
+  },
+  "all_validation_criteria_met": false,
+  "train_gate_passed": false,
+  "PASS": false
+ },
+ "controls(不入判定)": {
+  "ALT_close": {
+   "n": 64,
+   "months": 33,
+   "net_mean_pct": 0.01061,
+   "net_median_pct": 0.13473,
+   "gross_mean_pct": 0.03673,
+   "win_rate": 0.59375,
+   "t_month_cluster": 0.02835,
+   "t_plain": 0.02458,
+   "net_sum_pct": 0.67924,
+   "net_ex_top5_mean_pct": -0.39138,
+   "worst_pct": -19.26995,
+   "worst_entry": "2025-04-02",
+   "best_pct": 6.79621,
+   "n_next_month_contract": 15,
+   "min_entry_volume": 2382.0,
+   "net_mean_pct_slip1": 0.02044,
+   "net_mean_pct_slip2": 0.01061,
+   "net_mean_pct_slip3": 0.00079,
+   "net_mean_pct_slip5": -0.01887,
+   "non_div_season_OctMay": {
+    "n": 40,
+    "net_mean_pct": -0.09315,
+    "t_month_cluster": -0.21763
+   },
+   "div_season_JunSep": {
+    "n": 24,
+    "net_mean_pct": 0.18356,
+    "t_month_cluster": 0.25762
+   },
+   "by_year": {
+    "2022": {
+     "n": 19,
+     "net_mean_pct": -0.727,
+     "net_sum_pct": -13.81,
+     "win": 0.47
+    },
+    "2023": {
+     "n": 8,
+     "net_mean_pct": 0.229,
+     "net_sum_pct": 1.84,
+     "win": 0.5
+    },
+    "2024": {
+     "n": 10,
+     "net_mean_pct": 0.493,
+     "net_sum_pct": 4.93,
+     "win": 0.4
+    },
+    "2025": {
+     "n": 14,
+     "net_mean_pct": 0.011,
+     "net_sum_pct": 0.16,
+     "win": 0.79
+    },
+    "2026": {
+     "n": 13,
+     "net_mean_pct": 0.582,
+     "net_sum_pct": 7.57,
+     "win": 0.77
+    }
+   },
+   "by_entry_month_n": {
+    "1": 3,
+    "2": 3,
+    "3": 8,
+    "4": 10,
+    "5": 6,
+    "6": 9,
+    "7": 7,
+    "8": 6,
+    "9": 2,
+    "10": 3,
+    "11": 1,
+    "12": 6
+   },
+   "uncond_n": 1149,
+   "uncond_net_mean_pct": 0.27857,
+   "diff_vs_uncond_pct": -0.26796,
+   "diff_taken_vs_other_days_pct": -0.28377,
+   "diff_t_month_cluster": -0.74783,
+   "params": {
+    "basis": "adj",
+    "N": 120,
+    "q": 0.1,
+    "H": 3,
+    "entry": "close",
+    "side": "low"
+   },
+   "period_days": 1152,
+   "first_signal_possible": "2016-07-05",
+   "in_market_ratio": 0.16667,
+   "trades_per_year": 13.61111,
+   "annual_contribution_pct_at_1x_notional": 0.14446,
+   "annual_return_on_margin_pct(假設保證金15%)": 0.96304,
+   "worst_trade_as_frac_of_margin": -1.28466,
+   "raw_signal_days": 121,
+   "signal_day_share": 0.10531,
+   "daily_series": {
+    "n_days": 1152,
+    "total_return": -0.03302,
+    "CAGR": -0.00712,
+    "vol": 0.11297,
+    "sharpe": -0.00597,
+    "maxDD": -0.2284
+   },
+   "yearly_return_pct": {
+    "2022": -13.75,
+    "2023": 4.16,
+    "2024": 2.71,
+    "2025": -2.29,
+    "2026": 7.24
+   },
+   "corr_surge": {
+    "all_days": 0.4113,
+    "in_market_days_only": 0.69235,
+    "n_days": 1152,
+    "n_in_market_days": 256,
+    "bh_tx_vs_surge_all_days(對照)": 0.80444,
+    "surge_mean_daily_pct_on_in_market_days": -0.02652,
+    "surge_mean_daily_pct_all_days": 0.17863
+   },
+   "surge_bear_windows": {
+    "2022_full_year": {
+     "n_trades": 19,
+     "net_mean_pct": -0.727,
+     "net_sum_pct": -13.81294,
+     "win_rate": 0.47368,
+     "worst_pct": -6.7278,
+     "strategy_return": -0.13746,
+     "strategy_maxDD": -0.16418,
+     "tx_buy_hold_return(不扣換月成本)": -0.17291,
+     "surge_return": -0.17454,
+     "n_days": 246
+    },
+    "2024-07_to_2025-04": {
+     "n_trades": 16,
+     "net_mean_pct": 0.1504,
+     "net_sum_pct": 2.40645,
+     "win_rate": 0.625,
+     "worst_pct": -19.26995,
+     "strategy_return": -0.01179,
+     "strategy_maxDD": -0.20017,
+     "tx_buy_hold_return(不扣換月成本)": -0.13277,
+     "surge_return": -0.03313,
+     "n_days": 200
+    }
+   }
+  },
+  "CTRL_raw": {
+   "n": 65,
+   "months": 32,
+   "net_mean_pct": -0.21109,
+   "net_median_pct": -0.07302,
+   "gross_mean_pct": -0.18591,
+   "win_rate": 0.47692,
+   "t_month_cluster": -0.62,
+   "t_plain": -0.57848,
+   "net_sum_pct": -13.72078,
+   "net_ex_top5_mean_pct": -0.5356,
+   "worst_pct": -16.13445,
+   "worst_entry": "2025-04-02",
+   "best_pct": 4.2848,
+   "n_next_month_contract": 8,
+   "min_entry_volume": 2382.0,
+   "net_mean_pct_slip1": -0.20167,
+   "net_mean_pct_slip2": -0.21109,
+   "net_mean_pct_slip3": -0.2205,
+   "net_mean_pct_slip5": -0.23933,
+   "non_div_season_OctMay": {
+    "n": 32,
+    "net_mean_pct": -0.68571,
+    "t_month_cluster": -1.91401
+   },
+   "div_season_JunSep": {
+    "n": 33,
+    "net_mean_pct": 0.24915,
+    "t_month_cluster": 0.45547
+   },
+   "by_year": {
+    "2022": {
+     "n": 14,
+     "net_mean_pct": -1.294,
+     "net_sum_pct": -18.12,
+     "win": 0.14
+    },
+    "2023": {
+     "n": 10,
+     "net_mean_pct": 0.584,
+     "net_sum_pct": 5.84,
+     "win": 0.7
+    },
+    "2024": {
+     "n": 11,
+     "net_mean_pct": 0.066,
+     "net_sum_pct": 0.72,
+     "win": 0.45
+    },
+    "2025": {
+     "n": 15,
+     "net_mean_pct": -0.294,
+     "net_sum_pct": -4.41,
+     "win": 0.67
+    },
+    "2026": {
+     "n": 15,
+     "net_mean_pct": 0.149,
+     "net_sum_pct": 2.24,
+     "win": 0.47
+    }
+   },
+   "by_entry_month_n": {
+    "1": 2,
+    "2": 3,
+    "3": 9,
+    "4": 9,
+    "5": 7,
+    "6": 16,
+    "7": 10,
+    "8": 6,
+    "9": 1,
+    "11": 1,
+    "12": 1
+   },
+   "uncond_n": 1149,
+   "uncond_net_mean_pct": 0.27815,
+   "diff_vs_uncond_pct": -0.48924,
+   "diff_taken_vs_other_days_pct": -0.51858,
+   "diff_t_month_cluster": -1.54449,
+   "params": {
+    "basis": "raw",
+    "N": 120,
+    "q": 0.1,
+    "H": 3,
+    "entry": "open",
+    "side": "low"
+   },
+   "period_days": 1152,
+   "first_signal_possible": "2016-07-05",
+   "in_market_ratio": 0.16927,
+   "trades_per_year": 13.82378,
+   "annual_contribution_pct_at_1x_notional": -2.91805,
+   "annual_return_on_margin_pct(假設保證金15%)": -19.45365,
+   "worst_trade_as_frac_of_margin": -1.07563,
+   "raw_signal_days": 138,
+   "signal_day_share": 0.1201
+  },
+  "CTRL_actualdiv(非PIT)": {
+   "n": 69,
+   "months": 37,
+   "net_mean_pct": 0.14723,
+   "net_median_pct": 0.14802,
+   "gross_mean_pct": 0.17378,
+   "win_rate": 0.55072,
+   "t_month_cluster": 0.48969,
+   "t_plain": 0.42399,
+   "net_sum_pct": 10.15872,
+   "net_ex_top5_mean_pct": -0.14134,
+   "worst_pct": -16.13445,
+   "worst_entry": "2025-04-02",
+   "best_pct": 4.2848,
+   "n_next_month_contract": 16,
+   "min_entry_volume": 2382.0,
+   "net_mean_pct_slip1": 0.15725,
+   "net_mean_pct_slip2": 0.14723,
+   "net_mean_pct_slip3": 0.1372,
+   "net_mean_pct_slip5": 0.11716,
+   "non_div_season_OctMay": {
+    "n": 43,
+    "net_mean_pct": 0.01611,
+    "t_month_cluster": 0.04585
+   },
+   "div_season_JunSep": {
+    "n": 26,
+    "net_mean_pct": 0.36408,
+    "t_month_cluster": 0.67493
+   },
+   "by_year": {
+    "2022": {
+     "n": 23,
+     "net_mean_pct": -0.149,
+     "net_sum_pct": -3.42,
+     "win": 0.43
+    },
+    "2023": {
+     "n": 9,
+     "net_mean_pct": 0.496,
+     "net_sum_pct": 4.46,
+     "win": 0.67
+    },
+    "2024": {
+     "n": 11,
+     "net_mean_pct": 0.342,
+     "net_sum_pct": 3.76,
+     "win": 0.45
+    },
+    "2025": {
+     "n": 13,
+     "net_mean_pct": -0.267,
+     "net_sum_pct": -3.47,
+     "win": 0.69
+    },
+    "2026": {
+     "n": 13,
+     "net_mean_pct": 0.679,
+     "net_sum_pct": 8.83,
+     "win": 0.62
+    }
+   },
+   "by_entry_month_n": {
+    "1": 2,
+    "2": 5,
+    "3": 8,
+    "4": 10,
+    "5": 6,
+    "6": 6,
+    "7": 9,
+    "8": 8,
+    "9": 3,
+    "10": 3,
+    "11": 2,
+    "12": 7
+   },
+   "uncond_n": 1149,
+   "uncond_net_mean_pct": 0.27815,
+   "diff_vs_uncond_pct": -0.13092,
+   "diff_taken_vs_other_days_pct": -0.13929,
+   "diff_t_month_cluster": -0.45874,
+   "params": {
+    "basis": "adjact",
+    "N": 120,
+    "q": 0.1,
+    "H": 3,
+    "entry": "open",
+    "side": "low"
+   },
+   "period_days": 1152,
+   "first_signal_possible": "2016-07-05",
+   "in_market_ratio": 0.17969,
+   "trades_per_year": 14.67448,
+   "annual_contribution_pct_at_1x_notional": 2.16049,
+   "annual_return_on_margin_pct(假設保證金15%)": 14.40328,
+   "worst_trade_as_frac_of_margin": -1.07563,
+   "raw_signal_days": 118,
+   "signal_day_share": 0.1027
+  },
+  "CTRL_high": {
+   "n": 88,
+   "months": 38,
+   "net_mean_pct": 0.53538,
+   "net_median_pct": 0.66433,
+   "gross_mean_pct": 0.56056,
+   "win_rate": 0.61364,
+   "t_month_cluster": 2.01077,
+   "t_plain": 2.31405,
+   "net_sum_pct": 47.1132,
+   "net_ex_top5_mean_pct": 0.2802,
+   "worst_pct": -6.12903,
+   "worst_entry": "2026-06-04",
+   "best_pct": 4.93488,
+   "n_next_month_contract": 10,
+   "min_entry_volume": 4280.0,
+   "net_mean_pct_slip1": 0.54478,
+   "net_mean_pct_slip2": 0.53538,
+   "net_mean_pct_slip3": 0.52597,
+   "net_mean_pct_slip5": 0.50716,
+   "non_div_season_OctMay": {
+    "n": 61,
+    "net_mean_pct": 0.74819,
+    "t_month_cluster": 2.27401
+   },
+   "div_season_JunSep": {
+    "n": 27,
+    "net_mean_pct": 0.05458,
+    "t_month_cluster": 0.12676
+   },
+   "by_year": {
+    "2022": {
+     "n": 15,
+     "net_mean_pct": -0.665,
+     "net_sum_pct": -9.98,
+     "win": 0.33
+    },
+    "2023": {
+     "n": 14,
+     "net_mean_pct": 0.468,
+     "net_sum_pct": 6.55,
+     "win": 0.57
+    },
+    "2024": {
+     "n": 22,
+     "net_mean_pct": 0.434,
+     "net_sum_pct": 9.55,
+     "win": 0.64
+    },
+    "2025": {
+     "n": 20,
+     "net_mean_pct": 1.314,
+     "net_sum_pct": 26.29,
+     "win": 0.85
+    },
+    "2026": {
+     "n": 17,
+     "net_mean_pct": 0.865,
+     "net_sum_pct": 14.71,
+     "win": 0.59
+    }
+   },
+   "by_entry_month_n": {
+    "1": 7,
+    "2": 3,
+    "3": 10,
+    "4": 9,
+    "5": 14,
+    "6": 10,
+    "7": 7,
+    "8": 5,
+    "9": 5,
+    "10": 7,
+    "11": 6,
+    "12": 5
+   },
+   "uncond_n": 1149,
+   "uncond_net_mean_pct": 0.27815,
+   "diff_vs_uncond_pct": 0.25723,
+   "diff_taken_vs_other_days_pct": 0.27856,
+   "diff_t_month_cluster": 1.11876,
+   "params": {
+    "basis": "adj",
+    "N": 120,
+    "q": 0.1,
+    "H": 3,
+    "entry": "open",
+    "side": "high"
+   },
+   "period_days": 1152,
+   "first_signal_possible": "2016-07-05",
+   "in_market_ratio": 0.22917,
+   "trades_per_year": 18.71528,
+   "annual_contribution_pct_at_1x_notional": 10.01973,
+   "annual_return_on_margin_pct(假設保證金15%)": 66.79823,
+   "worst_trade_as_frac_of_margin": -0.4086,
+   "raw_signal_days": 183,
+   "signal_day_share": 0.15927
+  }
+ },
+ "other_cells(描述，不入判定，6 格多重檢定)": {
+  "G2": {
+   "n": 71,
+   "months": 33,
+   "net_mean_pct": -0.05139,
+   "net_median_pct": -0.22153,
+   "gross_mean_pct": -0.02521,
+   "win_rate": 0.4507,
+   "t_month_cluster": -0.19678,
+   "t_plain": -0.16674,
+   "net_sum_pct": -3.64892,
+   "net_ex_top5_mean_pct": -0.40589,
+   "worst_pct": -12.60893,
+   "worst_entry": "2025-04-02",
+   "best_pct": 5.52584,
+   "n_next_month_contract": 13,
+   "min_entry_volume": 33806.0,
+   "net_mean_pct_slip1": -0.04153,
+   "net_mean_pct_slip2": -0.05139,
+   "net_mean_pct_slip3": -0.06125,
+   "net_mean_pct_slip5": -0.08097,
+   "non_div_season_OctMay": {
+    "n": 44,
+    "net_mean_pct": 0.08681,
+    "t_month_cluster": 0.25494
+   },
+   "div_season_JunSep": {
+    "n": 27,
+    "net_mean_pct": -0.27661,
+    "t_month_cluster": -0.6471
+   },
+   "by_year": {
+    "2022": {
+     "n": 20,
+     "net_mean_pct": -0.939,
+     "net_sum_pct": -18.77,
+     "win": 0.25
+    },
+    "2023": {
+     "n": 8,
+     "net_mean_pct": 0.216,
+     "net_sum_pct": 1.73,
+     "win": 0.62
+    },
+    "2024": {
+     "n": 14,
+     "net_mean_pct": 0.272,
+     "net_sum_pct": 3.8,
+     "win": 0.43
+    },
+    "2025": {
+     "n": 16,
+     "net_mean_pct": -0.272,
+     "net_sum_pct": -4.35,
+     "win": 0.5
+    },
+    "2026": {
+     "n": 13,
+     "net_mean_pct": 1.073,
+     "net_sum_pct": 13.95,
+     "win": 0.62
+    }
+   },
+   "by_entry_month_n": {
+    "1": 4,
+    "2": 3,
+    "3": 8,
+    "4": 11,
+    "5": 7,
+    "6": 10,
+    "7": 7,
+    "8": 7,
+    "9": 3,
+    "10": 3,
+    "11": 1,
+    "12": 7
+   },
+   "uncond_n": 1150,
+   "uncond_net_mean_pct": 0.17681,
+   "diff_vs_uncond_pct": -0.2282,
+   "diff_taken_vs_other_days_pct": -0.24322,
+   "diff_t_month_cluster": -0.94335,
+   "params": {
+    "basis": "adj",
+    "N": 120,
+    "q": 0.1,
+    "H": 2,
+    "entry": "open",
+    "side": "low"
+   },
+   "period_days": 1152,
+   "first_signal_possible": "2016-07-05",
+   "in_market_ratio": 0.12326,
+   "trades_per_year": 15.09983,
+   "annual_contribution_pct_at_1x_notional": -0.77603,
+   "annual_return_on_margin_pct(假設保證金15%)": -5.17352,
+   "worst_trade_as_frac_of_margin": -0.8406,
+   "raw_signal_days": 121,
+   "signal_day_share": 0.10522
+  },
+  "G3": {
+   "n": 51,
+   "months": 32,
+   "net_mean_pct": 0.08786,
+   "net_median_pct": 0.55256,
+   "gross_mean_pct": 0.1137,
+   "win_rate": 0.52941,
+   "t_month_cluster": 0.15842,
+   "t_plain": 0.16561,
+   "net_sum_pct": 4.48106,
+   "net_ex_top5_mean_pct": -0.53357,
+   "worst_pct": -12.77815,
+   "worst_entry": "2025-04-02",
+   "best_pct": 9.45675,
+   "n_next_month_contract": 16,
+   "min_entry_volume": 1381.0,
+   "net_mean_pct_slip1": 0.09757,
+   "net_mean_pct_slip2": 0.08786,
+   "net_mean_pct_slip3": 0.07816,
+   "net_mean_pct_slip5": 0.05875,
+   "non_div_season_OctMay": {
+    "n": 32,
+    "net_mean_pct": 0.05734,
+    "t_month_cluster": 0.11137
+   },
+   "div_season_JunSep": {
+    "n": 19,
+    "net_mean_pct": 0.13927,
+    "t_month_cluster": 0.11134
+   },
+   "by_year": {
+    "2022": {
+     "n": 14,
+     "net_mean_pct": -0.907,
+     "net_sum_pct": -12.7,
+     "win": 0.29
+    },
+    "2023": {
+     "n": 6,
+     "net_mean_pct": 0.593,
+     "net_sum_pct": 3.56,
+     "win": 0.5
+    },
+    "2024": {
+     "n": 10,
+     "net_mean_pct": 0.934,
+     "net_sum_pct": 9.34,
+     "win": 0.7
+    },
+    "2025": {
+     "n": 11,
+     "net_mean_pct": -0.235,
+     "net_sum_pct": -2.58,
+     "win": 0.64
+    },
+    "2026": {
+     "n": 10,
+     "net_mean_pct": 0.686,
+     "net_sum_pct": 6.86,
+     "win": 0.6
+    }
+   },
+   "by_entry_month_n": {
+    "1": 4,
+    "2": 3,
+    "3": 7,
+    "4": 5,
+    "5": 5,
+    "6": 7,
+    "7": 5,
+    "8": 5,
+    "9": 2,
+    "10": 3,
+    "11": 1,
+    "12": 4
+   },
+   "uncond_n": 1147,
+   "uncond_net_mean_pct": 0.48157,
+   "diff_vs_uncond_pct": -0.39371,
+   "diff_taken_vs_other_days_pct": -0.41203,
+   "diff_t_month_cluster": -0.73298,
+   "params": {
+    "basis": "adj",
+    "N": 120,
+    "q": 0.1,
+    "H": 5,
+    "entry": "open",
+    "side": "low"
+   },
+   "period_days": 1152,
+   "first_signal_possible": "2016-07-05",
+   "in_market_ratio": 0.22135,
+   "trades_per_year": 10.84635,
+   "annual_contribution_pct_at_1x_notional": 0.953,
+   "annual_return_on_margin_pct(假設保證金15%)": 6.35336,
+   "worst_trade_as_frac_of_margin": -0.85188,
+   "raw_signal_days": 121,
+   "signal_day_share": 0.10549
+  },
+  "G4": {
+   "n": 57,
+   "months": 30,
+   "net_mean_pct": 0.07481,
+   "net_median_pct": 0.26726,
+   "gross_mean_pct": 0.10121,
+   "win_rate": 0.52632,
+   "t_month_cluster": 0.18311,
+   "t_plain": 0.18405,
+   "net_sum_pct": 4.26425,
+   "net_ex_top5_mean_pct": -0.27637,
+   "worst_pct": -16.13445,
+   "worst_entry": "2025-04-02",
+   "best_pct": 4.2848,
+   "n_next_month_contract": 11,
+   "min_entry_volume": 2382.0,
+   "net_mean_pct_slip1": 0.08477,
+   "net_mean_pct_slip2": 0.07481,
+   "net_mean_pct_slip3": 0.06486,
+   "net_mean_pct_slip5": 0.04494,
+   "non_div_season_OctMay": {
+    "n": 34,
+    "net_mean_pct": -0.23334,
+    "t_month_cluster": -0.49815
+   },
+   "div_season_JunSep": {
+    "n": 23,
+    "net_mean_pct": 0.53035,
+    "t_month_cluster": 0.73351
+   },
+   "by_year": {
+    "2022": {
+     "n": 17,
+     "net_mean_pct": -1.097,
+     "net_sum_pct": -18.64,
+     "win": 0.18
+    },
+    "2023": {
+     "n": 4,
+     "net_mean_pct": 0.779,
+     "net_sum_pct": 3.12,
+     "win": 0.75
+    },
+    "2024": {
+     "n": 14,
+     "net_mean_pct": 0.932,
+     "net_sum_pct": 13.05,
+     "win": 0.57
+    },
+    "2025": {
+     "n": 16,
+     "net_mean_pct": 0.235,
+     "net_sum_pct": 3.76,
+     "win": 0.81
+    },
+    "2026": {
+     "n": 6,
+     "net_mean_pct": 0.496,
+     "net_sum_pct": 2.97,
+     "win": 0.5
+    }
+   },
+   "by_entry_month_n": {
+    "1": 2,
+    "2": 3,
+    "3": 6,
+    "4": 8,
+    "5": 4,
+    "6": 9,
+    "7": 3,
+    "8": 7,
+    "9": 4,
+    "10": 3,
+    "11": 2,
+    "12": 6
+   },
+   "uncond_n": 1149,
+   "uncond_net_mean_pct": 0.27815,
+   "diff_vs_uncond_pct": -0.20334,
+   "diff_taken_vs_other_days_pct": -0.21395,
+   "diff_t_month_cluster": -0.51742,
+   "params": {
+    "basis": "adj",
+    "N": 250,
+    "q": 0.1,
+    "H": 3,
+    "entry": "open",
+    "side": "low"
+   },
+   "period_days": 1152,
+   "first_signal_possible": "2017-01-11",
+   "in_market_ratio": 0.14844,
+   "trades_per_year": 12.1224,
+   "annual_contribution_pct_at_1x_notional": 0.90689,
+   "annual_return_on_margin_pct(假設保證金15%)": 6.04596,
+   "worst_trade_as_frac_of_margin": -1.07563,
+   "raw_signal_days": 109,
+   "signal_day_share": 0.09487
+  },
+  "G5": {
+   "n": 115,
+   "months": 47,
+   "net_mean_pct": 0.24691,
+   "net_median_pct": 0.43073,
+   "gross_mean_pct": 0.27289,
+   "win_rate": 0.56522,
+   "t_month_cluster": 0.97533,
+   "t_plain": 0.97401,
+   "net_sum_pct": 28.39465,
+   "net_ex_top5_mean_pct": 0.01839,
+   "worst_pct": -16.13445,
+   "worst_entry": "2025-04-02",
+   "best_pct": 7.12094,
+   "n_next_month_contract": 25,
+   "min_entry_volume": 2382.0,
+   "net_mean_pct_slip1": 0.25668,
+   "net_mean_pct_slip2": 0.24691,
+   "net_mean_pct_slip3": 0.23714,
+   "net_mean_pct_slip5": 0.21761,
+   "non_div_season_OctMay": {
+    "n": 68,
+    "net_mean_pct": 0.22638,
+    "t_month_cluster": 0.80104
+   },
+   "div_season_JunSep": {
+    "n": 47,
+    "net_mean_pct": 0.27662,
+    "t_month_cluster": 0.58025
+   },
+   "by_year": {
+    "2022": {
+     "n": 27,
+     "net_mean_pct": -0.555,
+     "net_sum_pct": -14.99,
+     "win": 0.41
+    },
+    "2023": {
+     "n": 21,
+     "net_mean_pct": 0.359,
+     "net_sum_pct": 7.55,
+     "win": 0.67
+    },
+    "2024": {
+     "n": 23,
+     "net_mean_pct": 0.841,
+     "net_sum_pct": 19.33,
+     "win": 0.65
+    },
+    "2025": {
+     "n": 21,
+     "net_mean_pct": -0.019,
+     "net_sum_pct": -0.4,
+     "win": 0.57
+    },
+    "2026": {
+     "n": 23,
+     "net_mean_pct": 0.735,
+     "net_sum_pct": 16.9,
+     "win": 0.57
+    }
+   },
+   "by_entry_month_n": {
+    "1": 6,
+    "2": 8,
+    "3": 13,
+    "4": 12,
+    "5": 9,
+    "6": 11,
+    "7": 13,
+    "8": 13,
+    "9": 10,
+    "10": 6,
+    "11": 6,
+    "12": 8
+   },
+   "uncond_n": 1149,
+   "uncond_net_mean_pct": 0.27815,
+   "diff_vs_uncond_pct": -0.03124,
+   "diff_taken_vs_other_days_pct": -0.03472,
+   "diff_t_month_cluster": -0.13997,
+   "params": {
+    "basis": "adj",
+    "N": 120,
+    "q": 0.2,
+    "H": 3,
+    "entry": "open",
+    "side": "low"
+   },
+   "period_days": 1152,
+   "first_signal_possible": "2016-07-05",
+   "in_market_ratio": 0.29948,
+   "trades_per_year": 24.45747,
+   "annual_contribution_pct_at_1x_notional": 6.03879,
+   "annual_return_on_margin_pct(假設保證金15%)": 40.25862,
+   "worst_trade_as_frac_of_margin": -1.07563,
+   "raw_signal_days": 231,
+   "signal_day_share": 0.20104
+  },
+  "G6": {
+   "n": 65,
+   "months": 32,
+   "net_mean_pct": -0.21109,
+   "net_median_pct": -0.07302,
+   "gross_mean_pct": -0.18591,
+   "win_rate": 0.47692,
+   "t_month_cluster": -0.62,
+   "t_plain": -0.57848,
+   "net_sum_pct": -13.72078,
+   "net_ex_top5_mean_pct": -0.5356,
+   "worst_pct": -16.13445,
+   "worst_entry": "2025-04-02",
+   "best_pct": 4.2848,
+   "n_next_month_contract": 8,
+   "min_entry_volume": 2382.0,
+   "net_mean_pct_slip1": -0.20167,
+   "net_mean_pct_slip2": -0.21109,
+   "net_mean_pct_slip3": -0.2205,
+   "net_mean_pct_slip5": -0.23933,
+   "non_div_season_OctMay": {
+    "n": 32,
+    "net_mean_pct": -0.68571,
+    "t_month_cluster": -1.91401
+   },
+   "div_season_JunSep": {
+    "n": 33,
+    "net_mean_pct": 0.24915,
+    "t_month_cluster": 0.45547
+   },
+   "by_year": {
+    "2022": {
+     "n": 14,
+     "net_mean_pct": -1.294,
+     "net_sum_pct": -18.12,
+     "win": 0.14
+    },
+    "2023": {
+     "n": 10,
+     "net_mean_pct": 0.584,
+     "net_sum_pct": 5.84,
+     "win": 0.7
+    },
+    "2024": {
+     "n": 11,
+     "net_mean_pct": 0.066,
+     "net_sum_pct": 0.72,
+     "win": 0.45
+    },
+    "2025": {
+     "n": 15,
+     "net_mean_pct": -0.294,
+     "net_sum_pct": -4.41,
+     "win": 0.67
+    },
+    "2026": {
+     "n": 15,
+     "net_mean_pct": 0.149,
+     "net_sum_pct": 2.24,
+     "win": 0.47
+    }
+   },
+   "by_entry_month_n": {
+    "1": 2,
+    "2": 3,
+    "3": 9,
+    "4": 9,
+    "5": 7,
+    "6": 16,
+    "7": 10,
+    "8": 6,
+    "9": 1,
+    "11": 1,
+    "12": 1
+   },
+   "uncond_n": 1149,
+   "uncond_net_mean_pct": 0.27815,
+   "diff_vs_uncond_pct": -0.48924,
+   "diff_taken_vs_other_days_pct": -0.51858,
+   "diff_t_month_cluster": -1.54449,
+   "params": {
+    "basis": "raw",
+    "N": 120,
+    "q": 0.1,
+    "H": 3,
+    "entry": "open",
+    "side": "low"
+   },
+   "period_days": 1152,
+   "first_signal_possible": "2016-07-05",
+   "in_market_ratio": 0.16927,
+   "trades_per_year": 13.82378,
+   "annual_contribution_pct_at_1x_notional": -2.91805,
+   "annual_return_on_margin_pct(假設保證金15%)": -19.45365,
+   "worst_trade_as_frac_of_margin": -1.07563,
+   "raw_signal_days": 138,
+   "signal_day_share": 0.1201
+  }
+ },
+ "tx_buy_hold_period(不扣換月成本)": {
+  "n_days": 1152,
+  "total_return": 1.83,
+  "CAGR": 0.24762,
+  "vol": 0.22648,
+  "sharpe": 1.09092,
+  "maxDD": -0.30855
+ },
+ "capital": {
+  "as_of": "2026-10-05",
+  "tx_price": 49949.0,
+  "margin_assumption": "原始保證金＝名目 15%（假設；本機無期交所保證金表，實際金額以期交所公告為準）",
+  "TX": {
+   "ntd_per_point": 200,
+   "notional_1lot_ntd": 9989800.0,
+   "margin_1lot_ntd(假設15%)": 1498470.0,
+   "min_capital_if_1x_notional_ntd": 9989800.0,
+   "roundtrip_cost_ntd_at_2pt": 1299.592,
+   "roundtrip_cost_pct_at_2pt": 0.01301
+  },
+  "MTX": {
+   "ntd_per_point": 50,
+   "notional_1lot_ntd": 2497450.0,
+   "margin_1lot_ntd(假設15%)": 374617.5,
+   "min_capital_if_1x_notional_ntd": 2497450.0,
+   "roundtrip_cost_ntd_at_2pt": 399.898,
+   "roundtrip_cost_pct_at_2pt": 0.01601
+  },
+  "TMF": {
+   "ntd_per_point": 10,
+   "notional_1lot_ntd": 499490.0,
+   "margin_1lot_ntd(假設15%)": 74923.5,
+   "min_capital_if_1x_notional_ntd": 499490.0,
+   "roundtrip_cost_ntd_at_2pt": 159.9796,
+   "roundtrip_cost_pct_at_2pt": 0.03203
+  },
+  "note": "小台（MTX）、微台（TMF）價格用 TX 近似（本機無其行情）；微台 2024-07 才上市。手續費假設每口 50 元（小台、微台實際較低），所以小台／微台的成本百分比偏高估。"
+ },
+ "frozen_sha256": "da46a710d4c9b548e98545cae6ed5a9b53740c8c21ff21b773a794bfa5ba7a04",
+ "code_sha256": {
+  "s126lib.py": "c3bb56b299b85e251cc84ebb146e39c8a89dbb84c03bf0eace9391e471093ec8",
+  "run_s126.py": "1ddee841c4f56e4975a17a86c0cee2da984a41ca976ddf0427bcce7c218799fd"
+ },
+ "code_matches_frozen": true,
+ "data_sha256": {
+  "tx_official_rows": "39579c0a4c2b135255213611b463cb31e9ee4d11b5a440de5bacfa4418fffc60",
+  "taiex": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "twt49u_all_files_combined": "a6a2c8f7b45f8f5ee66b0c77ae0096b5ef9135ac43ee5045bfba7b1a86233ddd",
+  "twt49u_n_files": 155
+ },
+ "data_matches_frozen": true,
+ "peak_memory_mb": 350.8
+}

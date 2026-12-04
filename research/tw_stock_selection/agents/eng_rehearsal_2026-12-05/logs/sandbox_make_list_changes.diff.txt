@@ -1,0 +1,20 @@
+67c67
+< TWT49U_DEFAULT = '/home/user/-/research/tw_stock_selection/raw/twt49u/twse-exright'
+---
+> TWT49U_DEFAULT = '/home/user/-/research/tw_stock_selection/agents/eng_rehearsal_2026-12-05/sandbox/tmp/twt49u_merged/twse-exright'
+69c69
+< REDUCE_DEFAULT = '/home/user/-/research/tw_stock_selection/raw/twse_reduce/twse_reduce_events.csv'   # 減資／面額變更事件封存（2026-11-21 起正式）
+---
+> REDUCE_DEFAULT = '/home/user/-/research/tw_stock_selection/agents/eng_rehearsal_2026-12-05/sandbox/tmp/raw_new/twse_reduce/twse_reduce_events.csv'   # 減資／面額變更事件封存（2026-11-21 起正式）
+945a946,956
+> 
+> 
+> # ==== 以下 hook 只存在於 EXEC-1205 沙盒副本（預演用；正式 make_list.py 沒有這一段）====
+> # 環境變數 DRY_SIG=YYYY-MM-DD 有值時：訊號日＝那一天、執行日＝下一個交易日（資料沒有就 None）。沒設時行為和正式檔相同。
+> _DRY_SIG = os.environ.get('DRY_SIG')
+> if _DRY_SIG:
+>     def signal_day(D, month, deadline=False):   # noqa: F811
+>         if _DRY_SIG not in D.dates:
+>             return None, None, f'日 K 沒有 {_DRY_SIG}'
+>         k = D.dates.index(_DRY_SIG)
+>         return k, (k + 1 if k + 1 < len(D.dates) else None), ''
