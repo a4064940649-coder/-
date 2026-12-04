@@ -1,0 +1,127 @@
+<title>SURGE 公式說明</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work
+   IDEA an engineering datasheet for one indicator
+   PICTURE a 25-bar chart of monthly YoY amount D: 24 grey history bars, mean line, ±1σ band, this month in cobalt with the SURGE distance marked
+   COLOUR white ground, ink, cobalt #1240e0 title strip and accent, pale #eef2ff zones
+   TYPE Space Grotesk + Noto Sans TC
+   LAYOUT laptop: strip title; formula left, chart right; then steps row and rules; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#11131a,#e8ebf5);--mute:light-dark(#5a6070,#9aa2b8);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d8ddeb,#262d45);--acc:light-dark(#1240e0,#6f8cff);--bar:light-dark(#b9c0d0,#3a4260);--strip:#1240e0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 32px)}
+h1{font:700 clamp(32px,5vw,48px)/1.08 "Space Grotesk","Noto Sans TC",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.strip p{margin:0;max-width:62ch;color:#dfe6ff}
+h2{font:600 22px/1.3 "Space Grotesk","Noto Sans TC",sans-serif;margin:0 0 12px}
+.top{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.formula{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:20px}
+.eq{font:600 clamp(20px,2.6vw,26px)/1.5 "Space Grotesk","Noto Sans TC",sans-serif;margin:6px 0 14px;overflow-wrap:anywhere}
+.eq .v{color:var(--acc)}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:0;font-size:15px}
+dt{font-weight:700;font-family:"Space Grotesk",sans-serif}
+dd{margin:0;color:var(--mute)}
+.fig{position:relative;min-height:340px;border:1px solid var(--line);border-radius:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font:13px "Noto Sans TC",sans-serif;fill:var(--mute)}
+.cap{font-size:14px;color:var(--mute);margin:8px 0 0}
+.ex{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));margin:0}
+.ex div{border-top:2px solid var(--line);padding-top:8px}
+.ex b{display:block;font:600 clamp(22px,3vw,30px)/1.2 "Space Grotesk",sans-serif;white-space:nowrap}
+.ex .hit{border-top-color:var(--acc)}.ex .hit b{color:var(--acc)}
+.ex span{font-size:14px;color:var(--mute)}
+.steps{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));counter-reset:s;padding:0;margin:0;list-style:none}
+.steps li{background:var(--zone);border-radius:10px;padding:16px 16px 16px 52px;position:relative}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:16px;top:16px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;font:600 14px/26px "Space Grotesk",sans-serif;text-align:center}
+.steps b{display:block}
+.rules{display:grid;gap:8px 28px;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));padding-left:1.1em;margin:0}
+.note{font-size:14px;color:var(--mute);margin-top:18px}
+</style>
+
+<header class="band strip"><div class="wrap">
+<h1>SURGE：營收和自己比，爆發了幾個標準差</h1>
+<p>月營收驚奇分數。拿這個月的「營收年增金額」，和這家公司自己過去 24 個月的年增金額比，看高出平常幾個標準差。</p>
+</div></header>
+
+<section class="band"><div class="wrap top">
+<div>
+<div class="formula">
+<h2>公式</h2>
+<div class="eq">D(t) = 第 t 月營收 − 去年同月營收</div>
+<div class="eq"><span class="v">SURGE</span> = ( D(本月) − μ<sub>24</sub> ) ÷ σ<sub>24</sub></div>
+<dl>
+<dt>D</dt><dd>營收年增金額（用金額相減，不是年增率 %）</dd>
+<dt>μ<sub>24</sub></dt><dd>本月之前 24 個月 D 的平均（不含本月）</dd>
+<dt>σ<sub>24</sub></dt><dd>同那 24 個月 D 的樣本標準差（除以 n−1）</dd>
+</dl>
+</div>
+<h2 style="margin-top:24px">例子（假設數字，單位億元）</h2>
+<div class="ex">
+<div><b>15 − 10 = 5</b><span>本月 D：11 月營收 15，去年 11 月 10</span></div>
+<div><b>μ = 1</b><span>過去 24 個月 D 平均</span></div>
+<div><b>σ = 1.5</b><span>過去 24 個月 D 標準差</span></div>
+<div class="hit"><b>(5−1)÷1.5 = 2.67</b><span>SURGE，比平常高 2.67 個標準差</span></div>
+</div>
+</div>
+<div>
+<div class="fig" id="fig"><svg id="sv" role="img" aria-label="過去 24 個月 D 與本月 D 的長條圖"></svg></div>
+<p class="cap">灰柱＝過去 24 個月的 D；淡色帶＝平均 ±1 個標準差；藍柱＝本月。藍柱高出平均線幾個標準差，就是 SURGE。</p>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>SURGE 算出來之後怎麼用</h2>
+<ol class="steps">
+<li><b>只看站上季線的股票</b>上市普通股、還原收盤價高於 60 日均線，依 SURGE 由大到小排名。</li>
+<li><b>前 10 名且動能夠才買</b>排名前 10，且前 20 個交易日漲幅超過 10%。</li>
+<li><b>訊號日才檢查賣出</b>掉出前 20 名，或收盤跌破 60 日均線就賣；平常不賣。</li>
+<li><b>資金</b>0050 底倉 30%，選股 70% 分 10 份；沒用到的份數也放 0050。</li>
+</ol>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>細節規則</h2>
+<ul class="rules">
+<li>營收月份＝訊號月份的上一個月（12 月換股用 11 月營收）。</li>
+<li>過去 24 個月任一個月缺值，或標準差 ≤ 0，算不出 SURGE，不列入排名。</li>
+<li>和公司自己的歷史比，所以大公司、小公司可以公平排名。</li>
+<li>訊號日＝每月 10 日（含）後第一個交易日的下一個交易日；隔天開盤執行。</li>
+</ul>
+<p class="note">程式出處：research/tw_stock_selection/agents/s18_live_list/live_surge/make_list.py（D = Rv − Rv.shift(12)；μ、σ 用 D.shift(1).rolling(24)）。</p>
+</div></section>
+
+<script>
+{
+const raw=[0.6,1.8,-0.4,1.2,2.9,0.3,1.5,-1.1,0.9,2.2,1.0,-0.2,3.1,1.4,0.1,2.0,-0.8,1.7,0.5,2.6,0.8,1.1,-0.3,0.9];
+const rm=raw.reduce((a,b)=>a+b,0)/raw.length,rs=Math.sqrt(raw.reduce((a,b)=>a+(b-rm)**2,0)/(raw.length-1));
+const hist=raw.map(v=>1+(v-rm)/rs*1.5);
+const cur=5;
+const n=hist.length,mu=hist.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(hist.reduce((a,b)=>a+(b-mu)**2,0)/(n-1));
+const z=(cur-mu)/sd;
+const s=document.getElementById('sv'),host=document.getElementById('fig');
+const draw=()=>{
+const W=host.clientWidth,H=host.clientHeight,ml=40,mr=W<520?16:90,mt=36,mb=34;
+const lo=-2,hi=6,y=v=>mt+(hi-v)/(hi-lo)*(H-mt-mb);
+const cols=n+1,gw=(W-ml-mr)/cols,bw=Math.max(3,gw*0.68),x=i=>ml+i*gw+(gw-bw)/2;
+let o='';
+o+=`<rect x="${ml}" y="${y(mu+sd)}" width="${W-ml-mr}" height="${y(mu-sd)-y(mu+sd)}" fill="var(--zone)"/>`;
+[-2,0,2,4,6].forEach(t=>{o+=`<line x1="${ml}" x2="${W-mr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${ml-8}" y="${y(t)+4}" text-anchor="end">${t}</text>`});
+hist.forEach((v,i)=>{const t=Math.min(y(v),y(0)),h=Math.abs(y(v)-y(0));o+=`<rect x="${x(i)}" y="${t}" width="${bw}" height="${Math.max(h,1)}" fill="var(--bar)"/>`});
+o+=`<rect x="${x(n)}" y="${y(cur)}" width="${bw}" height="${y(0)-y(cur)}" fill="var(--acc)"/>`;
+o+=`<line x1="${ml}" x2="${W-mr}" y1="${y(mu)}" y2="${y(mu)}" stroke="var(--ink)" stroke-dasharray="4 4"/>`;
+o+=`<text x="${ml+4}" y="${y(mu)-6}">平均 μ = ${mu.toFixed(2)}</text>`;
+const bx=x(n)+bw/2;
+o+=`<text x="${bx}" y="${y(cur)-10}" text-anchor="${W<520?'end':'middle'}" style="fill:var(--acc);font-weight:700">本月 D = ${cur}</text>`;
+if(W>=520){o+=`<line x1="${x(n)+bw+10}" x2="${x(n)+bw+10}" y1="${y(cur)}" y2="${y(mu)}" stroke="var(--acc)" stroke-width="2"/><text x="${x(n)+bw+16}" y="${(y(cur)+y(mu))/2}" style="fill:var(--acc);font-weight:700">SURGE</text><text x="${x(n)+bw+16}" y="${(y(cur)+y(mu))/2+18}" style="fill:var(--acc);font-weight:700">= ${z.toFixed(2)}</text>`}
+o+=`<text x="${ml}" y="${H-10}">過去 24 個月</text><text x="${bx}" y="${H-10}" text-anchor="middle" style="fill:var(--acc)">本月</text>`;
+o+=`<text x="${ml}" y="18" style="fill:var(--ink);font-weight:600">D（營收年增金額，億元，示意）</text>`;
+s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.innerHTML=o;};
+const ro=new ResizeObserver(draw);ro.observe(host);
+}
+</script>
