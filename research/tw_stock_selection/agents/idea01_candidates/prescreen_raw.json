@@ -216,6 +216,76 @@
      16
     ]
    }
+  },
+  "hi_entry_D-5_exit_D0": {
+   "n": 321,
+   "months": 53,
+   "gross_mean_pct": 0.989,
+   "net_mean_pct": 0.204,
+   "net_median_pct": -0.724,
+   "win_pct": 45.2,
+   "t_month_cluster": 0.1,
+   "by_year_net_mean_pct": {
+    "2016": [
+     0.09,
+     48
+    ],
+    "2017": [
+     0.3,
+     45
+    ],
+    "2018": [
+     1.74,
+     40
+    ],
+    "2019": [
+     -0.19,
+     77
+    ],
+    "2020": [
+     0.64,
+     73
+    ],
+    "2021": [
+     -1.43,
+     38
+    ]
+   }
+  },
+  "hi_entry_D-15_exit_D0": {
+   "n": 521,
+   "months": 58,
+   "gross_mean_pct": 2.176,
+   "net_mean_pct": 1.391,
+   "net_median_pct": -0.003,
+   "win_pct": 49.9,
+   "t_month_cluster": 1.7,
+   "by_year_net_mean_pct": {
+    "2016": [
+     0.79,
+     87
+    ],
+    "2017": [
+     1.03,
+     93
+    ],
+    "2018": [
+     3.89,
+     73
+    ],
+    "2019": [
+     1.44,
+     110
+    ],
+    "2020": [
+     2.83,
+     91
+    ],
+    "2021": [
+     -2.08,
+     67
+    ]
+   }
   }
  },
  "B_trust_quarter_end_window_dressing": {
@@ -423,7 +493,27 @@
    "t_trade": 2.29,
    "net_annual_sum_pct": 5.58
   },
-  "note": "日報酬＝同一近月合約昨收→今收；換月日用新合約昨收。成本每筆來回 0.04%。"
+  "note": "日報酬＝同一近月合約昨收→今收；換月日用新合約昨收。成本每筆來回 0.04%。",
+  "settlement_week_[-4,0]": {
+   "label": "settle-week",
+   "days": 316,
+   "trades": 64,
+   "daily_mean_bps_gross": 8.85,
+   "other_days_mean_bps": 7.8,
+   "per_trade_net_pct": 0.397,
+   "t_trade": 1.16,
+   "net_annual_sum_pct": 4.24
+  },
+  "settlement_day": {
+   "label": "settle-day",
+   "days": 64,
+   "trades": 64,
+   "daily_mean_bps_gross": 25.46,
+   "other_days_mean_bps": 7.14,
+   "per_trade_net_pct": 0.215,
+   "t_trade": 2.09,
+   "net_annual_sum_pct": 2.29
+  }
  },
  "E_margin_liquidation_rebound": {
   "signal": "5 日融資餘額 ≤ −15% 且 5 日報酬 ≤ −15%、5 日前融資餘額/發行張數 ≥ 5%、融資 ≥ 1,000 張、20 日均成交值 ≥ 1,000 萬；同檔 20 日內只取第一次；訊號日收盤進",
@@ -529,6 +619,79 @@
     "2021": [
      1.69,
      261
+    ]
+   }
+  }
+ },
+ "F_sbl_cover_long": {
+  "signal": "10 日前借券賣出餘額 ≥ 發行股數 2%，10 日內減少 ≥ 50%，20 日均成交值 ≥ 3,000 萬；訊號日收盤進",
+  "hold10": {
+   "n": 240,
+   "months": 63,
+   "gross_mean_pct": -1.04,
+   "net_mean_pct": -1.825,
+   "net_median_pct": -2.135,
+   "win_pct": 33.3,
+   "t_month_cluster": -3.78,
+   "by_year_net_mean_pct": {
+    "2016": [
+     -4.78,
+     23
+    ],
+    "2017": [
+     -3.07,
+     38
+    ],
+    "2018": [
+     -3.51,
+     31
+    ],
+    "2019": [
+     1.0,
+     33
+    ],
+    "2020": [
+     -1.73,
+     69
+    ],
+    "2021": [
+     -0.35,
+     46
+    ]
+   }
+  },
+  "hold20": {
+   "n": 235,
+   "months": 63,
+   "gross_mean_pct": -2.544,
+   "net_mean_pct": -3.329,
+   "net_median_pct": -3.877,
+   "win_pct": 35.3,
+   "t_month_cluster": -4.09,
+   "by_year_net_mean_pct": {
+    "2016": [
+     -9.22,
+     22
+    ],
+    "2017": [
+     -4.8,
+     38
+    ],
+    "2018": [
+     -5.83,
+     31
+    ],
+    "2019": [
+     0.35,
+     32
+    ],
+    "2020": [
+     -2.7,
+     67
+    ],
+    "2021": [
+     -1.03,
+     45
     ]
    }
   }
