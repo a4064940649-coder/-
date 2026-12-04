@@ -1,0 +1,143 @@
+{
+ "files": {
+  "/home/user/chijiun/tx-flow-trend-backtest/input/prices.csv": "76ad5d25ae640156048c1fb71ec78b6f5d614e744d0d68f9d62112aab6e74eeb",
+  "/home/user/chijiun/tx-flow-trend-backtest/input/all_contracts.csv": "0227209ace6f044e143e0d7dd369f9927d801d5fc0125e30b6b3a3640a361d43",
+  "/home/user/-/research/tw_stock_selection/agents/integrate_o6/data/taiex_twii.csv": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "/home/user/-/research/tw_stock_selection/agents/s102_u1_u2/nav_2008_frozen_vs_current.csv.gz": "8c02f368d54bf4ba9bd80cafa413ae68e3816f5d04e11de536b50c68f4df31f7"
+ },
+ "session_note": "期貨資料取自期交所每日行情「交易時段＝一般」（日盤 08:45–13:45）；2016 年原始檔沒有交易時段欄（當年尚無夜盤）。",
+ "official_session_values": {
+  "一般": 13892,
+  "NA": 1220
+ },
+ "rows": 2437,
+ "start": "2016-10-06",
+ "end": "2026-10-05",
+ "nights_ok": 2437,
+ "nights_bad": [],
+ "rolls": 120,
+ "train_nights": 1285,
+ "valid_nights": 1152,
+ "gap_calendar_days": {
+  "1": 1903,
+  "2": 21,
+  "3": 441,
+  "4": 39,
+  "5": 21,
+  "6": 2,
+  "9": 2,
+  "10": 2,
+  "12": 5,
+  "13": 1
+ },
+ "overnight_extremes": {
+  "2025-04-07": -0.1003,
+  "2026-06-08": -0.0634,
+  "2020-03-13": -0.0596,
+  "2026-03-09": -0.0586,
+  "2020-03-23": -0.0448,
+  "2025-04-10": 0.0987,
+  "2024-08-06": 0.0527,
+  "2026-07-31": 0.0512,
+  "2026-03-10": 0.0458,
+  "2026-04-08": 0.045
+ },
+ "taiex_above20_missing": 0,
+ "taiex_crosscheck": {
+  "overlap_days": 1969,
+  "max_abs_rel_diff": 0.0,
+  "days_diff_gt_1e-4": 0
+ },
+ "close_execution": {
+  "matched_entry_rows": 2437,
+  "last_best_spread_pts": {
+   "count": 2434.0,
+   "mean": 2.64,
+   "std": 2.8,
+   "min": 1.0,
+   "50%": 2.0,
+   "90%": 5.0,
+   "99%": 16.0,
+   "max": 32.0
+  },
+  "ask_minus_close_pts(買在收盤時最後最佳賣價比收盤價貴多少)": {
+   "count": 2436.0,
+   "mean": 1.35,
+   "std": 2.31,
+   "min": -7.0,
+   "50%": 1.0,
+   "90%": 3.0,
+   "99%": 10.0,
+   "max": 28.0
+  },
+  "abs_close_minus_settle_pts(收盤價與收盤前一分鐘均價差)": {
+   "count": 2437.0,
+   "mean": 3.15,
+   "std": 6.65,
+   "min": 0.0,
+   "50%": 2.0,
+   "90%": 6.0,
+   "99%": 28.64,
+   "max": 121.0
+  },
+  "entry_volume": {
+   "count": 2437.0,
+   "mean": 102574.86,
+   "std": 39597.28,
+   "min": 2382.0,
+   "50%": 96841.0,
+   "90%": 149796.8,
+   "99%": 232977.64,
+   "max": 409245.0
+  },
+  "by_period_median_abs_close_minus_settle": {
+   "2016": 1.0,
+   "2017": 1.0,
+   "2018": 1.0,
+   "2019": 1.0,
+   "2020": 1.0,
+   "2021": 2.0,
+   "2022": 2.0,
+   "2023": 1.0,
+   "2024": 3.0,
+   "2025": 3.0,
+   "2026": 11.0
+  },
+  "by_period_mean_spread": {
+   "2016": 1.53,
+   "2017": 1.44,
+   "2018": 1.41,
+   "2019": 1.5,
+   "2020": 2.07,
+   "2021": 2.33,
+   "2022": 2.09,
+   "2023": 2.31,
+   "2024": 2.99,
+   "2025": 3.68,
+   "2026": 8.39
+  }
+ },
+ "O4_signal_flip_close_vs_settle": {
+  "n": 2437,
+  "flips": 22
+ },
+ "overnight_pre_post_night_session": {
+  "pre_n": 145,
+  "pre_mean_bps": 7.67,
+  "pre_t": 2.47,
+  "post_n": 2292,
+  "post_mean_bps": 8.38,
+  "post_t": 4.19,
+  "note": "夜盤開辦日 2017-05-15 是外部常識，非本機資料；前段樣本只有約 7 個月"
+ },
+ "surge_nav": {
+  "col": "V_BRIDGE|現行",
+  "start": "2008-01-03",
+  "end": "2026-10-22",
+  "n": 4617
+ },
+ "index_level": {
+  "first_close": 9240.0,
+  "last_close": 49949.0
+ }
+}

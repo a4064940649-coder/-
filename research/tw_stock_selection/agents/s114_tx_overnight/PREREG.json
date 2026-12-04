@@ -1,0 +1,56 @@
+{
+ "id": "S114 台指期隔夜效應",
+ "written": "2026-12-04",
+ "prior_knowledge": "tw_rule_edges/tx_futures_tests.json 已看過全期 O1 隔夜（+8.34bps、t 4.41）與三段分期結果，屬探索；O2–O4 在全期與驗證期的數字事前未看。",
+ "data": {
+  "/home/user/chijiun/tx-flow-trend-backtest/input/prices.csv": "76ad5d25ae640156048c1fb71ec78b6f5d614e744d0d68f9d62112aab6e74eeb",
+  "/home/user/chijiun/tx-flow-trend-backtest/input/all_contracts.csv": "0227209ace6f044e143e0d7dd369f9927d801d5fc0125e30b6b3a3640a361d43",
+  "/home/user/-/research/tw_stock_selection/agents/integrate_o6/data/taiex_twii.csv": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "/home/user/-/research/tw_stock_selection/agents/s102_u1_u2/nav_2008_frozen_vs_current.csv.gz": "8c02f368d54bf4ba9bd80cafa413ae68e3816f5d04e11de536b50c68f4df31f7"
+ },
+ "code_sha256": {
+  "s114lib.py": "0c69b96683e687e215800a63876329d36f5582cde3fd6042e43df51a8a323682",
+  "run_s114.py": "72c6723148b860a7db3e6a310172aaf3a4c370c1e1d67b947ce294c62bc6578c",
+  "data_check.py": "3bca5e1720167eb43b87985b0a4831e3033c834d5f37bd676fa8712a845dae6c"
+ },
+ "periods": {
+  "train": [
+   "2016-10-01",
+   "2021-12-31"
+  ],
+  "valid": [
+   "2022-01-01",
+   "2026-10-31"
+  ],
+  "note": "資料實際到 2026-10-05"
+ },
+ "return_definition": "第 t 天報酬＝t 日日盤開盤 ÷ t−1 日日盤收盤 − 1，同一契約（prices.csv 在 t 日的近月；結算日收盤即改買次月）。名目曝險＝淨值×1，每晚重設（不做口數取整）。白天空手。",
+ "grids": {
+  "O1": "每天隔夜",
+  "O2": "只在進場日為週一到週四時隔夜",
+  "O3": "進場日加權指數收盤 > 自身 20 日均線時隔夜（加權 13:30 收盤，早於期貨 13:45）",
+  "O4": "進場日 TX 日盤下跌（同契約收盤 < 開盤）時隔夜"
+ },
+ "costs": {
+  "tax": "0.002% 每邊",
+  "fee": "每口每邊 50 元（TX＝0.25 點）",
+  "slippage_primary": "每邊 2 點",
+  "sensitivity": [
+   "每邊 1、3 點",
+   "手續費×2",
+   "全部成本×2",
+   "進場用實測收盤最後最佳賣價−收盤價、出場 1 點"
+  ],
+  "round_trip": "每個在場夜晚一趟來回（收盤買、開盤賣）"
+ },
+ "benchmark": "買進持有 TX 近月（同契約收盤到收盤，結算日收盤換月扣兩邊成本、2 點滑價），名目＝淨值×1",
+ "metrics": "年化（CAGR，245 日）、波動、Sharpe（rf=0，×√245，含空手日 0 報酬）、MDD、在場比例、成本占毛報酬比、最差單日、逐年、與 SURGE（s102 V_BRIDGE|現行）日報酬相關",
+ "selection_rule": "訓練期（2016-10～2021-12）以主成本（2 點滑價）淨 Sharpe 最高者凍結；同時記錄該格訓練期是否滿足「在場夜平均淨報酬 > 0 且 t ≥ 2」。只凍結一格。",
+ "validation_criteria(全部成立才算通過)": {
+  "C1": "驗證期主成本下在場夜平均淨報酬 > 0 且 t ≥ 2",
+  "C2": "驗證期年化 Sharpe > 買進持有 Sharpe",
+  "C3": "驗證期 MDD 不深於買進持有 MDD",
+  "C4": "驗證期全部成本×2（2 點滑價基礎上稅、費、滑價皆加倍）後在場夜平均淨報酬仍 > 0"
+ },
+ "validation_runs": "只跑一次；results.json 存在即拒跑。未凍結格的驗證數字只列參考，不算數。"
+}
