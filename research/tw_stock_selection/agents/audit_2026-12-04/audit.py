@@ -33,15 +33,22 @@ def ls(sub):
 
 
 def blobs(shas):
-    p = subprocess.Popen(['git', '-C', TSD, 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=ENV)
-    inp = ('\n'.join(shas) + '\n').encode()
-    out, _ = p.communicate(inp)
-    res = {}; pos = 0
-    for s in shas:
+    """sha → bytes；本機兩份倉庫都沒有的 blob 回 None（不向遠端補抓）。"""
+    res = {}
+    if not shas:
+        return res
+    chk = subprocess.run(['git', '-C', TSD, 'cat-file', '--batch-check'], input=('\n'.join(shas) + '\n').encode(), capture_output=True, env=ENV).stdout.decode().splitlines()
+    okset = {l.split()[0] for l in chk if len(l.split()) >= 3 and l.split()[1] == 'blob'}
+    if len(chk) < len(shas):                      # 遇到缺的 blob 時 git 會中途停掉：改成逐個確認
+        okset = {s for s in shas if subprocess.run(['git', '-C', TSD, 'cat-file', '-e', s], capture_output=True, env=ENV).returncode == 0}
+    have = [s for s in shas if s in okset]
+    out = subprocess.run(['git', '-C', TSD, 'cat-file', '--batch'], input=('\n'.join(have) + '\n').encode(), capture_output=True, env=ENV).stdout if have else b''
+    pos = 0
+    for s in have:
         nl = out.index(b'\n', pos); hdr = out[pos:nl].decode().split(); pos = nl + 1
-        if len(hdr) < 3 or hdr[1] != 'blob':
-            res[s] = None; continue
         n = int(hdr[2]); res[s] = out[pos:pos + n]; pos += n + 1
+    for s in shas:
+        res.setdefault(s, None)
     return res
 
 
@@ -87,8 +94,8 @@ def exright_events(dates):
     return ev, unread, sorted(k[:10] for k in files if k.endswith('.csv'))[-1]
 
 
-def other_events(sub):
-    files = {k: v for k, v in ls('data/universe/' + sub).items() if k.endswith('.csv')}
+def other_events(sub, after=''):
+    files = {k: v for k, v in ls('data/universe/' + sub).items() if k.endswith('.csv') and k[:10] > after}
     got = blobs(list(files.values()))
     fr = [pd.read_csv(io.BytesIO(got[s]), dtype={'stock_id': str}) for s in files.values() if got[s] is not None]
     return (pd.concat(fr, ignore_index=True) if fr else pd.DataFrame(columns=['date', 'stock_id'])), [k for k, s in files.items() if got[s] is None]
@@ -238,7 +245,7 @@ def main():
     evs = []
     held = set(hold)
     for sub in ('exright', 'etfsplit', 'reduce', 'parvalue', 'otcexright', 'otcreduce', 'otcparvalue'):
-        e, unread = other_events(sub) if sub != 'exright' else (ev_ex, unread_ex)
+        e, unread = other_events(sub, start) if sub != 'exright' else (ev_ex, unread_ex)
         if len(e):
             e = e[(e['date'] > start) & (e['date'] <= last) & e['stock_id'].isin(held)]
             for _, r in e.iterrows():

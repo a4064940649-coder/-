@@ -1,0 +1,112 @@
+{
+ "data_sha256": {
+  "/home/user/chijiun/tx-flow-trend-backtest/input/prices.csv": "76ad5d25ae640156048c1fb71ec78b6f5d614e744d0d68f9d62112aab6e74eeb",
+  "/home/user/chijiun/tx-flow-trend-backtest/input/all_contracts.csv": "0227209ace6f044e143e0d7dd369f9927d801d5fc0125e30b6b3a3640a361d43",
+  "/home/user/-/research/tw_stock_selection/agents/integrate_o6/data/taiex_twii.csv": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "/home/user/-/xq_scripts/site/navs_official.csv.gz": "b17733f90dd324706b49050b1f327d8113d8454402ca3d5ecf499fc19aaa580c"
+ },
+ "tx": {
+  "rows": 2438,
+  "start": "2016-10-05",
+  "end": "2026-10-05"
+ },
+ "settlement": {
+  "expired_contracts": 120,
+  "weekday_counts(2=週三)": {
+   "2": 118,
+   "0": 2
+  },
+  "not_wednesday": {
+   "TX202301": "2023-01-30",
+   "TX202602": "2026-02-23"
+  },
+  "note": "契約最後一筆資料日＝最後交易日（結算日）。非週三者為假日順延。"
+ },
+ "held_contract": {
+  "rule": "H(d)＝最後交易日嚴格晚於 d 的最近月份契約；在結算日的前一交易日收盤換月。",
+  "rolls": 120,
+  "missing_prev_close": 0,
+  "missing_open": 0,
+  "missing_close": 0,
+  "missing_high_low": 0,
+  "held_differs_from_prices_csv_near_days": 120,
+  "held_differs_note": "差異日應只有結算日當天（prices.csv 的近月在結算日仍是到期契約，本研究已換到次月）。",
+  "held_differs_all_on_settlement_day": true,
+  "first_rolls": [
+   "2016-10-18 收盤：TX201610→TX201611",
+   "2016-11-15 收盤：TX201611→TX201612",
+   "2016-12-20 收盤：TX201612→TX201701"
+  ]
+ },
+ "calendar_tx_vs_taiex": {
+  "tx_not_in_taiex": [],
+  "taiex_not_in_tx(已剔除)": [
+   "2026-09-20"
+  ]
+ },
+ "taiex_cross_check_vs_chijiun": {
+  "overlap_days": 1969,
+  "max_abs_diff": 0.0
+ },
+ "taiex_long": {
+  "start": "1999-01-05",
+  "end": "2026-10-22",
+  "rows": 6866,
+  "gaps_gt_10d": [
+   "2000-08-01(前一日 2000-06-30)",
+   "2001-01-29(前一日 2001-01-18)",
+   "2002-02-18(前一日 2002-02-06)",
+   "2004-01-27(前一日 2004-01-16)",
+   "2005-02-14(前一日 2005-02-03)",
+   "2007-02-26(前一日 2007-02-14)",
+   "2008-02-12(前一日 2008-02-01)",
+   "2009-02-02(前一日 2009-01-21)",
+   "2010-02-22(前一日 2010-02-10)",
+   "2011-02-08(前一日 2011-01-28)",
+   "2012-01-30(前一日 2012-01-18)",
+   "2013-02-18(前一日 2013-02-06)",
+   "2015-02-24(前一日 2015-02-13)",
+   "2016-02-15(前一日 2016-02-03)",
+   "2019-02-11(前一日 2019-01-30)",
+   "2021-02-17(前一日 2021-02-05)",
+   "2022-02-07(前一日 2022-01-26)",
+   "2023-01-30(前一日 2023-01-17)",
+   "2025-02-03(前一日 2025-01-22)",
+   "2026-02-23(前一日 2026-02-11)"
+  ],
+  "months_with_zero_rows_1999_2016": [
+   "2000-07"
+  ]
+ },
+ "signal_alignment": {
+  "G1_MA20_LF": {
+   "nan_on_tx_days": 0
+  },
+  "G2_MA50_LF": {
+   "nan_on_tx_days": 0
+  },
+  "G3_MA100_LF": {
+   "nan_on_tx_days": 0
+  },
+  "G4_MA20_LS": {
+   "nan_on_tx_days": 0
+  },
+  "G5_MA100_LS": {
+   "nan_on_tx_days": 0
+  }
+ },
+ "ma_warmup": "加權指數 1999 起，TX 首日（2016-10-05）以前已有足夠資料，MA100 不需在樣本內暖機。",
+ "surge": {
+  "file": "/home/user/-/xq_scripts/site/navs_official.csv.gz",
+  "col": "E0|W10_70",
+  "start": "2015-07-02",
+  "end": "2026-10-22",
+  "tx_days_missing_in_surge": 0
+ },
+ "price_level": {
+  "tx_first_close": 9240.0,
+  "tx_last_close": 49949.0,
+  "tx_close_2022_01_03": 18273.0
+ },
+ "timing": "訊號＝交易日 d 的加權指數收盤（13:30）對含當日的 L 日均線。close 版在同日 TX 日盤收盤（13:45）成交，晚於訊號 15 分鐘；open 版在次一交易日 TX 日盤開盤（08:45）成交。兩版都沒有用到成交時點之後的資訊。未使用夜盤。"
+}
