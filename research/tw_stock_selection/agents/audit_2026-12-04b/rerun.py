@@ -4,6 +4,7 @@
 三個版本：
   V0＝現行（不改，應重現 48.86／34.46／−31.61／381／46.42）
   V1＝單純順延：事件日不是交易日的 TWT49U 事件改掛到下一個交易日，規則 (a) 不變（只有官方漲跌價差＝0 的格子才改用參考價）
+  R2＝任務 2 用：除權息不改，營收基底檔的上市數字以倉庫最新彙總表覆蓋（24 格、13 檔），看回測數字動不動
   V2＝順延＋強制：順延後的事件一律 CHG＝收盤 − TWT49U 參考價（收盤在參考價 ±10.1% 內才套；蓋掉官方已對「開盤競價基準」算的漲跌）
 做法同 audit_daily/daily_check.py：字串替換 HERE／SITE／OUT，再插入一段 monkeypatch（只在複本裡包住 cslib.exright_fix_chg）。"""
 import sys, json, subprocess, shutil, time
@@ -38,9 +39,29 @@ def _fix(IDX, COLS, C, CHG, MK, ev):
                               chg_official=float(CHG0[t, j]), chg_used=float(out[t, j])))
     info['n_postponed'] = len(POSTPONED); info['n_postponed_changed'] = sum(1 for x in POSTPONED if abs(x['chg_official'] - x['chg_used']) > 1e-9)
     return out, info
-if _MODE != 'V0':
+if _MODE in ('V1', 'V2'):
     cslib.exright_fix_chg = _fix
+if _MODE == 'R2':                                            # 任務 2：營收基底檔的上市數字以倉庫最新彙總表覆蓋（暫存檔，只在 scratchpad）
+    stlib.REV_CSV = _REV_R2
+    for _m in (s19lib, s10lib, s9lib, s8lib, s7lib, s6lib, s5lib, s4lib, s3lib, s2lib):
+        assert not hasattr(_m, 'REV_CSV')
 '''
+RR = AG.parent / 'raw/tsd_extra/revenue_raw'
+def make_rev_r2():
+    """同 lists_check.py 的 R2：倉庫有封存的月份（到 2026-09），基底檔上市（sii）數字改用倉庫最新版彙總表。"""
+    b = pd.read_csv('/home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv', dtype={'code': str}); n = 0
+    for p in sorted((RR / 'first/mops/revenue_hist').glob('*_twse.csv.gz')):
+        mon = p.name[:7]
+        if mon > '2026-09': continue
+        cand = sorted((RR / 'rev/mops/revenue_hist').glob(f'{mon}_twse.csv.*.gz'), key=lambda q: q.stat().st_mtime)
+        d = pd.read_csv(cand[-1] if cand else p, dtype={'stock_id': str}); d = d[d['stock_id'].str.fullmatch(r'[1-9]\d{3}')].drop_duplicates('stock_id')
+        L = d.set_index('stock_id')['當月營收']
+        m = (b['month'] == mon + '-01') & (b['market'] == 'sii') & b['code'].isin(L.index)
+        new = b.loc[m, 'code'].map(L).astype(float); n += int(((new - b.loc[m, 'revenue_k_twd']).abs() > 0.5).sum())
+        b.loc[m, 'revenue_k_twd'] = new
+    TMP.mkdir(parents=True, exist_ok=True); f = TMP / 'tw_revenue_R2.csv'; b.to_csv(f, index=False); print('R2 覆蓋格數', n)
+    return str(f)
+REV_R2 = None
 def run(mode):
     d = TMP / mode; (d / 'site').mkdir(parents=True, exist_ok=True); (d / 'out').mkdir(exist_ok=True)
     src = (AG / 'official_nav' / 'run_official.py').read_text(encoding='utf-8')
@@ -48,7 +69,7 @@ def run(mode):
            ("SITE = Path('/home/user/-/xq_scripts/site')", f"SITE = Path({str(d / 'site')!r})"),
            ("OUT = HERE / 'out'; OUT.mkdir(exist_ok=True)", f"OUT = Path({str(d / 'out')!r})"),
            ("cslib.E50_SOURCE = cslib.E50_OFFICIAL_CSV                  # 2026-11-21 起：0050 官方含息序列\n",
-            "cslib.E50_SOURCE = cslib.E50_OFFICIAL_CSV\n" + PATCH % mode),
+            "cslib.E50_SOURCE = cslib.E50_OFFICIAL_CSV\n" + PATCH.replace('%r', repr(mode), 1).replace('_REV_R2', repr(REV_R2))),
            ("res['acceptance'] = acc\n", "res['acceptance'] = acc; res['postponed'] = POSTPONED\n"),
            ("assert acc['pass'], '驗收失敗'", "print('acc pass', acc['pass'])")]
     for a, b in rep:
@@ -64,8 +85,10 @@ def run(mode):
     return d
 
 def main():
+    global REV_R2
+    REV_R2 = make_rev_r2()
     out = {}
-    for mode in ('V0', 'V1', 'V2'):
+    for mode in ('V0', 'V1', 'V2', 'R2'):
         d = run(mode)
         res = json.loads((d / 'out' / 'res_official.json').read_text(encoding='utf-8'))
         e0 = res['strats']['E0|W10_70']

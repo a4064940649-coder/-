@@ -1,0 +1,3244 @@
+{
+ "id": "IDEA-02",
+ "note": "自動抽取（題目＝FINDINGS 第一行；結論＝含「結論／一句話」的那行或第一個判定句，截 260 字）；verdict_auto 是關鍵字判讀，僅供查重，精確結論以各資料夾 FINDINGS 與 BACKLOG 為準。",
+ "n_folders": 391,
+ "folders": [
+  {
+   "folder": "attention_disposal_mechanism",
+   "topic": "Only R0, the reference check of the existing disposal strategy (buy on disposal day 1, sell on its last day), shows a premium. Every pre-fixed rule (A, B1, B2, ",
+   "conclusion_one_line": "A 機制檢定（處置溢酬是否來自制度）：不成立，不可用。 用 6 日漲幅五分位 × 月份配對後，處置組與未處置組幾乎沒有差別。配對後月平均差 +2.56%，月份 cluster t 1.16；把配對格子當固定效果做迴歸，係數 +1.16%，t 0.62。驗證期是 −0.51%（t −0.23）。門檻是差 ≥ 2% 且 t ≥ 2，沒有達到。沒配對時兩組平均差 +3.4%，配對後消失，可見這個差距主要來自兩組事件發生在不同月份，不是來自處置制度。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "audit_2026-12-04",
+   "topic": "AUD-1204 稽核／複製席 FINDINGS（2026-12-04）",
+   "conclusion_one_line": "==================================================================",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "audit_2026-12-04b",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 census.json,census.py,lists_check.py,patches）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "audit_daily",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 __pycache__,daily_check.py,log.csv,source_check_log.csv）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "audit_data_2008_2026",
+   "topic": "FINDINGS：原始資料與交易逐筆稽核（數據稽核部，2026-11-20）",
+   "conclusion_one_line": "S75 連續帳戶吃進去的價格、營收和大贏家交易都對得上原始資料，沒有會改變結論的錯誤。兩個小問題：(1) 0050 基準來源（jonatw 還原價）自 2026-08-12 起多漂 0.58%；(2) 減資恢復買賣日報酬記 0，8249 一筆少算約 15 萬元（偏保守）。2008～2009 股價、2008～2013 營收、2008 年 0050 在本地只有單一來源，無法獨立驗證。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "audit_data_integrity",
+   "topic": "FINDINGS：資料完整性與資料設定清冊稽核（數據稽核部，2026-11-20）",
+   "conclusion_one_line": "2015 起正式回測用的價格、交易日曆、0050 基準都通過（官方面板不缺 2024-01-02～02-14，引擎快取與封存重建逐格相同，上游沒有改寫歷史）。下次出名單（12/11）前有兩個資料風險要處理：最新月份營收只有一個來源且放在暫存區；除權息封存停在 2026-10-29。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "audit_live_2026-11",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 AUDIT_REPORT.md,audit.json,audit_0050.json,audit_0050.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "audit_published_numbers",
+   "topic": "FINDINGS：已發布數字總對帳（數據稽核部，2026-11-20）",
+   "conclusion_one_line": "正式數字通過：正式引擎重跑與 res_official.json 0 欄位不同、與 navs_official.csv.gz 2,760 天逐日相同；另以不 import 研究引擎的獨立算法重算 60 項全部一致（2019 起 48.7562%、全期 34.3966%、2024 起 70.4561%、回撤 −32.119%（2024-07-17～2025-04-09）、381 筆、勝率 50.394%、20 條 42.010／46.402／49.288、逐年 12 個數字、XQ 版 45.088／46.357）。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "audit_v2_recalc",
+   "topic": "FINDINGS：稽核——新口徑重算風險表、S75 核對、對外檔案重產（2026-11-22 存檔）",
+   "conclusion_one_line": "風險表待重算的各列已用新口徑（五個開關全開）重算完；每支原研究程式先在舊口徑重現表上舊值，再換新口徑。S75 新口徑獨立核對一致。對外的交易紀錄與兩張利潤圖已用新口徑重產並替換。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "breadth_derisk",
+   "topic": "FINDINGS：新高家數廣度減碼（breadth_derisk）",
+   "conclusion_one_line": "holdout.py：保留期。程式會先斷言判定已經寫入才計算。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "claims_audit",
+   "topic": "FINDINGS：網路宣稱賺錢 vs 研究中心回測（claims_audit）",
+   "conclusion_one_line": "網路宣稱的數字，在教學自己的回測期間裡，用可成交口徑全部重現不了。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "combo_search",
+   "topic": "FINDINGS：多訊號交叉搜尋（combo_search，第 3 輪）",
+   "conclusion_one_line": "沒有比原主策略（C1+C2）更好的交叉組合。事前選中的 3 個都判定不可用。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "concentration_equity",
+   "topic": "FINDINGS：持股集中度與淨值曲線濾網（concentration_equity）",
+   "conclusion_one_line": "執行順序：python3 -I -B prereg.py && python3 -I -B run.py && python3 -I -B diag.py，全部約 1 分鐘。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "data_exright_fix",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 AUDIT.md,bt_variant.py,classify.json,classify.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "deadline_engine_fix",
+   "topic": "deadline_engine_fix：營收申報期限修正接進共用引擎（預設關閉）",
+   "conclusion_one_line": "容差 0.02 個百分點：全部通過，而且數字與 S40 results.json 完全相同（浮點逐位）。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "README.md"
+  },
+  {
+   "folder": "disposal_bear_longhistory",
+   "topic": "FINDINGS：處置股規則的長歷史（2005～2021）與空頭期檢驗",
+   "conclusion_one_line": "不可用（假說被否定） 2005～2021-09 是真正的樣本外。在這段期間，處置股規則扣成本 0.8% 後，平均淨異常報酬只有 +0.35%。中位數是 −1.84%，t_month 是 −0.89，剔除前 10 名後變成 −0.58%（前 10 名事件貢獻了總異常報酬的 81%）。正的平均完全靠少數右尾事件，假說要求的「不是只靠少數右尾」不成立。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "disposal_reconcile",
+   "topic": "FINDINGS：處置股事件定義對帳（disposal_reconcile，第 2 輪）",
+   "conclusion_one_line": "S7 流動性濾網：none（四組主結果都沒用）／lag（進場前一交易日 60 日均成交值 ≥ 1,000 萬且收盤 ≥ 10，BRIEF 規定）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "disposal_v2",
+   "topic": "FINDINGS：處置股策略再驗證（disposal_v2）",
+   "conclusion_one_line": "posthoc.py：看完結果後才加的檢查，寫在 POSTHOC_not_preregistered，不能當證據。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "disposal_x_main",
+   "topic": "FINDINGS：處置股 × 主策略排名（disposal_x_main）",
+   "conclusion_one_line": "依事前判定：不可用。 2006-04～2021-09 的近似處置事件中，G1（主策略前 100 名）：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "eng_arch_safe_2026-12",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 CHANGES.txt,diff.patch,run_tests.sh,test_log.txt）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "eng_audit_fixes_2026-11",
+   "topic": "FINDINGS：工程——數據總稽核待修清單（2026-11-21）",
+   "conclusion_one_line": "（工程師不能寫 .md，由總監依其最後回覆存檔；方案與驗證全文見 plan.json，文件修改見 patches.json（31 筆），對照檔在 tables/、e50/、reduce/、gaps/。）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "eng_dryrun_2026-12",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 checklist_1211_1214.txt,dryrun_log.txt,issues.json,order_guide_1214.txt）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "eng_full_report_2026-11-27",
+   "topic": "ENG-RPT 依第三方「策略完整報告框架規格書」產出完整報告（2026-11-27）",
+   "conclusion_one_line": "樣本：S75 連續帳戶 v3（V_BRIDGE）2008-01-02～2026-10-22；基準核對全過（年化 23.50%、MDD −49.91% 2008-11-20、627 筆、0050 14.54%、終值 52,939,143；逐日差 0）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "eng_official_second_source",
+   "topic": "FINDINGS：資料第二來源小組——官方公開資料第二來源與換股日保險（2026-11-21）",
+   "conclusion_one_line": "官方第二來源已接上並實測：上市月營收兩來源 1,091 家完全一致、除權息 480 筆三方逐欄相同、用官方營收演練出的 2026-11 名單與正式名單前 20 名／F1／換股計畫全同。兩個限制：證交所主站一天第 4 次請求就回 307（已照規則停手）；官方月營收在訊號日當晚是否已切到新月份還不知道，那晚官方備援不保證能用。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "eng_owner_account_2026-12",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 CHANGES.txt,make_fake_fills.py,sample_drill,test_log.txt）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "eng_switch_v2_2026-11-21",
+   "topic": "FINDINGS：工程——正式數字切換到修正版（2026-11-21）",
+   "conclusion_one_line": "套用 24 筆文件 patches；cslib.py 註解改為「已採用」；網站上傳 risk（v15）、yearly（v13）、nav（v13）（status、live、holdings、actions、top20、trades 的 rows 沒變，未重傳）；每日排程文字改新基準並加「出名單前重產三份封存」；每日回測檢查再跑 PASS。log.csv 有一列 FAIL 是切換途中的操作順序（管線已改、檢查基準尚未改），已加註。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "eng_tsd_extra_data",
+   "topic": "FINDINGS：資料工程——把官方資料倉庫補抓成自有快照並每日更新（2026-11-21）",
+   "conclusion_one_line": "日 K、月營收、資產負債表、財報細項、研發、公告日、法人、融資融券、借券、上櫃除權息都已做成自有快照存進版控（383MB，最大單檔 1.3MB，按月分檔），每日更新程式通過「截掉 2 天再補回、逐位元相同」的驗收。集保做到一半因磁碟降到 840MB 而放棄；借款科目上游沒有。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "eng_v2_candidate_and_site",
+   "topic": "FINDINGS：工程——修正版候選（A＋B）與網站兩個新區塊（2026-11-21）",
+   "conclusion_one_line": "修正版候選（未切換正式數字，等產品擁有者說「採用」）",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "eng_v3_sync_2026-11-26",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 make_chart_v3.py,make_trades_v3.py,make_trades_v3_info.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "etf_rebalance",
+   "topic": "ETF 成分股調整事件（第 2 輪新題）— FINDINGS（全文）",
+   "conclusion_one_line": "不可用： 「臺灣50 納入股，公告後隔日開盤買、生效前一日收盤賣」（R1）。表面上扣 0.5% 成本後平均 +4.4%、t（按審核期分群）1.53，但中位數只有 +1.1%。超額幾乎全部來自 2021（航運）和 2026（AI／記憶體）兩年，這兩年平均分別是 +10.6% 和 +17.1%，其餘 10 年平均約 0。扣掉 2021 與 2026 後是 −0.8%；改用動能配對的對照組後剩 +1.9%（中位數 −0.3%，t 0.97）。它比較像大型強勢股在多頭年的動能延續，不是指數效應。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "events",
+   "topic": "公司事件組 FINDINGS（研究員中途被停止；主研究員依 results.json 整理）",
+   "conclusion_one_line": "處置股（主策略）獨立重現成立。 786 筆中剔除進場日鎖漲停買不到的 65 筆，721 筆可成交事件：平均 +4.24%、扣大盤 +3.62%、中位數 +2.85%、勝率 58%，事件日 t 6.6。挑選期 2021-10～2023 扣大盤 +3.11%（t 2.79），驗證期 2024～2026 +3.76%（t 6.06）。逐年扣大盤 +2.4%～+4.6%，每年都正。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "exec_rebuild",
+   "topic": "FINDINGS：可成交設定下重建兩條策略（exec_rebuild）",
+   "conclusion_one_line": "假說第一部分（主策略）：部分成立。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "exit_rules",
+   "topic": "FINDINGS：停損、停利與移動停損（exit_rules）",
+   "conclusion_one_line": "holdout.py：判定寫完才算保留期（HOLDOUT）。程式會斷言判定已經存在。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "exright_engine_fix",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 out,run_engine.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "forum_gurus",
+   "topic": "FINDINGS：論壇大神貼文績效驗證（forum_gurus）",
+   "conclusion_one_line": "不可用。 在 PTT Stock 板 2023-01 到 2025-04 的 1,005 篇上市個股 [標的] 文裡，跟著做多文買，扣 0.5% 成本後對上市等權沒有超額報酬（20 日 +0.45%，t_month 0.30；中位數 −1.42%，命中率 42%）。推文熱度最高的文和事前挑出的「大神」也都沒有穩定優勢。「反向指標」說法兩個半期方向相反。唯一值得留意的訊號是空方文的標的之後偏弱（20 日 −2.0%，t 2.05），但樣本只有 125 篇，兩個半期各自都不顯著，列為待觀察。Mobile01、Dcard",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "idea01_candidates",
+   "topic": "IDEA-01 策略工廠：候選點子清單＋前 5 名初篩報告（2026-12-04）",
+   "conclusion_one_line": "臺灣50／高股息 ETF 成分調整（I19）：etf_rebalance、o_index_deletion_flow、o_etf_flow_predict 都已測，不可用或驗證期轉弱。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "independent_audit",
+   "topic": "FINDINGS：主策略獨立重建稽核（independent_audit）",
+   "conclusion_one_line": "引擎本身沒有錯。 我把既有程式的選股規則重寫一次產生「他們的持股」，再用我的引擎跑：",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "industry",
+   "topic": "產業分析組 FINDINGS（上市股，現股做多）",
+   "conclusion_one_line": "可用：沒有。 5 項事前固定檢定都做完，沒有任何產業規則在驗證期扣成本後穩定贏 0050 含息。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "industry_revenue_long",
+   "topic": "FINDINGS：產業營收循環長期驗證（industry_revenue_long）",
+   "conclusion_one_line": "(A) 產業輪動：不可用。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "insider_public",
+   "topic": "FINDINGS：合法公開的內部人與公司行為申報（insider_public）",
+   "conclusion_one_line": "資料夾：/home/user/-/research/tw_stock_selection/agents/insider_public/",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "institutions",
+   "topic": "台灣資本機構怎麼賺錢？散戶（只做現股）能複製哪些？",
+   "conclusion_one_line": "1. 投信靠 AUM×經理費賺錢（元大投信 2025 年淨利 41.82 億），與是否打敗大盤無關；台股大型股主動基金 5 年約 4～6 成落後基準。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o1",
+   "topic": "FINDINGS：整合測試 o1——主策略＋台積電固定權重（integrate_o1）",
+   "conclusion_one_line": "按事前規則，只用挑選期選出的整合版是 NEW，也就是主策略 70% 平分 10 檔，加台積電 2330 固定 30%。 它和主策略單獨使用並列為「可用的配置選項」。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o11",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 prereg.py,results.json,run.log,run.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "integrate_o14",
+   "topic": "FINDINGS：integrate_o14（o14 整合測試：G8 前瞻協定＋金融排除勘誤 × 主策略）",
+   "conclusion_one_line": "主策略和所有組合都不可投資，SOP 不改。 真錢照 o13 建議，維持 100% 0050，主策略繼續只做紙上前瞻追蹤。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o15",
+   "topic": "FINDINGS：integrate_o15（o15 整合測試：G8P-2 前瞻協定 v2 ＋ 營收截斷勘誤 ER2 × 主策略）",
+   "conclusion_one_line": "主策略和所有變體都不可投資，SOP 不改。 真錢維持 100% 0050，主策略繼續只做紙上前瞻追蹤。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o16",
+   "topic": "FINDINGS：integrate_o16（o16 整合測試：G8P-2a 前瞻協定補遺 ＋ FM 金融遮罩 PIT 勘誤 × 主策略）",
+   "conclusion_one_line": "主策略和所有變體都不可投資，SOP 不改。 真錢維持 100% 0050，主策略繼續只做紙上前瞻追蹤。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o17",
+   "topic": "FINDINGS：integrate_o17（o17 整合測試：營收可得時點、存活者缺口、處置 PIT 勘誤，加上下市對價引擎，套到主策略）",
+   "conclusion_one_line": "主策略和所有勘誤變體都不可投資，SOP 不改。 真錢維持 100% 0050，主策略繼續只做紙上前瞻追蹤。三個勘誤都往不利方向處理後，主策略全期對 0050 的 t 從 2.64 降到 1.44～1.50，2013～2018 的超額變成負的。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o18",
+   "topic": "研究中心附註（2026-11-09）：(1) D2「對價界限兩端 0」不接受，加註改為條件式（見 original_o18/DIRECTOR_REPORT.md 第 4、5 節）。(2) 「兩題都還沒有不同子代理的複製」已過時：兩題複製都已完成並重現；整合本身仍未複製。",
+   "conclusion_one_line": "主策略和所有整合變體都不可投資，SOP 不改。 真錢維持 100% 0050。主策略繼續只做紙上前瞻追蹤。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o19",
+   "topic": "研究中心附註（2026-11-12）：(1) 紙上表沿用 o18 管線，帶有 2021-09 後紙上處置遮罩前視漏洞（見 o_disposal_list_pit_audit_pkl18 附註 3）。(2) 「前瞻資料夾 11-12 03:34～03:36 有 70 個檔案寫入」是研究中心依使用者「繼續研究」指示手動補跑",
+   "conclusion_one_line": "整合結果就是主策略本身，正式數字一位都沒變。主策略和所有整合變體都不可投資，SOP 不改。 真錢維持 100% 0050，主策略繼續只做紙上前瞻追蹤。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o2",
+   "topic": "FINDINGS：整合測試 o2——營收存活者偏誤修補與主策略的整合（integrate_o2）",
+   "conclusion_one_line": "主策略和配置都不變。 正式數字照 o_rev_survivorship 第 (1) 級處理：數字維持，加註「已修補營收存活者偏誤」。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o20",
+   "topic": "研究中心附註（2026-11-12）：總監裁定正式數字本輪維持 M1（事前規則 D1 不取代、現行遮罩前視 0、M2 未獨立複製）；M2 並列，待下一輪不同 session 複製後改採。",
+   "conclusion_one_line": "這題沒有自己的選股訊號，能整合的只有「處置遮罩全期統一 M2」（只用官方表，公告日 ≤ d 且處置期涵蓋成交日 e）。M2 拿去當濾網，紙上與 V7X 各有幾格的變動超過 0.1pp 門檻，正式數字依事前規則不取代，M2 數字只並列，是否改採交研究中心決定。拿 M2 當第二條腿混合，和主策略的相關 ≥ 0.9995，等於自己跟自己混，不推薦任何比例。主策略 G1～G8 判定不變，仍不可投資。真錢維持 100% 0050，主策略繼續只做紙上前瞻追蹤。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o4",
+   "topic": "FINDINGS：整合測試 o4——主策略單一正式數字 V4 與既有配置選項的整合（integrate_o4）",
+   "conclusion_one_line": "主策略的選股規格不變，SOP 的正式基準改成 AB_V4。 AB_V4 是只用已公告營收、一般成本的版本。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o5",
+   "topic": "FINDINGS：整合測試 o5——J+1 固定換股日、主策略真實顯著性（SPA）與主策略的整合（integrate_o5）",
+   "conclusion_one_line": "J+1 的三種整合方式依事前規則全部「不可用」，按 SEL 規則選出的整合版仍是 AB_V4（主策略單獨）。SOP 換股日維持官方日（每月第一個日期 ≥ 11 的交易日），不改成 J+1。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o6",
+   "topic": "FINDINGS：整合測試 o6——V6 價格面板與主策略的整合（integrate_o6）",
+   "conclusion_one_line": "R_V6（主策略的資料版本從 V4 換成 V6）：照事前規則機械判定是「不取代，維持 V4」。五個條件只有第 (iv) 條沒過，差 0.0002。請總監裁定。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o7",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 data,navs.parquet,posthoc_jdecomp.py,prereg.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "integrate_o8",
+   "topic": "FINDINGS：integrate_o8（V7X 可執行引擎 × 主策略整合）",
+   "conclusion_one_line": "本輪唯一通過審查的是 V7X。它是可執行引擎，不是選股訊號，所以不能當濾網、加分項或第二條腿。能做的整合只有三件事：換掉實盤預期表、在 V7X 淨值上重做 0050 固定比例混合、做同帳戶資金配對。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "integrate_o9",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 cm_exec.py,out,prereg.py,results.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "live_tracking",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 LIVE_TEST_PLAN.md,main_forward,msci_inclusion,o7_capmatched）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "main_refine",
+   "topic": "FINDINGS：主策略細部改良（main_refine）",
+   "conclusion_one_line": "run.py：14 個版本 × 2 種成本，只算挑選期和驗證期，寫入判定，輸出 RUN 和 navs.parquet。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "main_v2",
+   "topic": "FINDINGS：主策略正式版 v2（main_v2）",
+   "conclusion_one_line": "研究中心正式數字（v2）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "manual_screen",
+   "topic": "FINDINGS：免費網站手動選股版（manual_screen）",
+   "conclusion_one_line": "最接近主策略的是 M2。 M2 的作法：先取成交值前 300 名，留下近 3 月營收年增率 ≥ 30% 的股票，再依「離一年高點多近」排序，取前 10 檔。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "ml",
+   "topic": "機器學習組 FINDINGS（研究員中途被停止；主研究員依 results_price.json 整理）",
+   "conclusion_one_line": "不可用（純價格模型）；加入基本面的模型（B 部分）未完成 17 個價格特徵、逐年外推、Ridge／LightGBM／淺層 LightGBM／合成，前 300 名流動性選 30 檔、扣 0.5% 成本。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "momentum_family",
+   "topic": "FINDINGS：價格動能家族（momentum_family，第 2 輪）",
+   "conclusion_one_line": "主策略的優勢有多少來自價格腿？大約一半來自「兩條腿的交集」，不是任何一條腿單獨的貢獻。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_0050_tilt_pit",
+   "topic": "0050 骨架選股 2.0：重建 PIT 股數後，只在 0050 成分與市值前 100 名內、分層權重中性地做 52 週×營收傾斜",
+   "conclusion_one_line": "不可用｜最終：不可用 headline",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_buyback_gate_core_rebal",
+   "topic": "FINDINGS：o_buyback_gate_core_rebal",
+   "conclusion_one_line": "庫藏股公告後漂移：閘門不過，主題關閉。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_canslim_wide_exit",
+   "topic": "FINDINGS：CAN SLIM 進場＋較寬的出場——不可用。主規格扣成本後 2019 起年化 32.17%，0050 同期 28.91%，超額 +3.26pp 但 t 只有 0.41；請維持 100% 0050，不跟單、不進前瞻追蹤",
+   "conclusion_one_line": "可投資判定：不可用。G1、G2、G3、G4 不過，G6、G8 未做，只有 G7 通過。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_capacity_tsmc_gap",
+   "topic": "FINDINGS：大型基金的容量與單一持股上限——主策略的超額是不是中型股溢酬、輸 0050 是不是台積電缺口（o_capacity_tsmc_gap）",
+   "conclusion_one_line": "容量溢酬（P1／P3）：依事前規則判「不成立」。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_capmatched_pit_close",
+   "topic": "o7「大型股選股力 t 4.02」的 PIT 重驗與結案：用 PIT 股數並納入下市股，重跑衛星替換對隨機分數",
+   "conclusion_one_line": "待觀察｜機制：部分支持 最終判定以 original_o9/DIRECTOR_REPORT.md 為準",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_capmatched_selection",
+   "topic": "市值匹配選股：以 0050 權重為骨架，只在各市值層內用「52 週高點×營收」替換成分，把主策略的選股力搬到 2019 年後權值集中的市場結構上（可攜 α）",
+   "conclusion_one_line": "不可用｜最終：不可用 一句話",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_cb_board_runup",
+   "topic": "FINDINGS：CB 發行前推升的事前可交易版本（主題，閘門關閉），以及替代題「新上市股的內部人鎖定期供給」（o_cb_board_runup）",
+   "conclusion_one_line": "主題「CB 董事會公告後推升」：關閉。 閘門 (a) 沒過。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_concentration_regime",
+   "topic": "權值集中狀態的持續性：用「0050 對中型股池」的相對強弱，在 0050 核心與主策略之間輪動（樣式動能，2019 年後結構）",
+   "conclusion_one_line": "不可用｜最終：不可用 一句話",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_cost_aware_swap_exec",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 cands_check.json,cas_lib.py,data,engine_sha.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "o_cost_model_sensitivity_recon",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 analyze.py,build_swaps.py,build_swaps_meta.json,csr_lib.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "o_delist_rev_backfill_allpit",
+   "topic": "FINDINGS：o_delist_rev_backfill_allpit（o18）",
+   "conclusion_one_line": "5. A_UB 在 J 日的定義：v2_core.deadline_case 觸發、分類月份＝Period(d)−1（另一讀法 +0.09pp，研究員讀法為不利端）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_delist_terms_dispmask_fix",
+   "topic": "FINDINGS：o_delist_terms_dispmask_fix（o18）",
+   "conclusion_one_line": "研究員",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_disposal_d0_exec_close",
+   "topic": "FINDINGS：處置腿 d0（只做上市）可執行重建與結案判定",
+   "conclusion_one_line": "不可用（依事前門檻 K1 結案）｜機制：部分支持 摘要",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_disposal_list_pit_audit_pkl18",
+   "topic": "FINDINGS：o_disposal_list_pit_audit_pkl18（o19）",
+   "conclusion_one_line": "研究員",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_disposal_official_fullhist",
+   "topic": "處置股衛星最高標準重驗：用官方名單 2003～2026 全期，含分盤撮合可成交性、容量，以及「0050 核心＋處置衛星」對 0050 的檢定",
+   "conclusion_one_line": "待觀察｜機制：部分支持 最終判定以 original_o9/DIRECTOR_REPORT.md 為準",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_disposal_rejudge",
+   "topic": "FINDINGS：主策略要不要排除處置股（o_disposal_rejudge）",
+   "conclusion_one_line": "判定：不可用。SOP 維持「刪掉換股日當天在處置期間的股票，由備取遞補」（E1）。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_engine_delist_consideration",
+   "topic": "FINDINGS：o_engine_delist_consideration（o17）",
+   "conclusion_one_line": "研究中心附註（2026-11-08，依 original_o17/DIRECTOR_REPORT.md 3.2 節）：",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_etf_flow_predict",
+   "topic": "ETF 被動資金流：用公告前公開資訊預測高股息 ETF 與臺灣50 的成分調整，依「被動需求÷成交值」劑量在事件前布局",
+   "conclusion_one_line": "不可用｜機制：無法判斷 最終判定以 original_o9/DIRECTOR_REPORT.md 為準",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_exec_capacity_tiers",
+   "topic": "FINDINGS：實盤執行規格：30 萬～1,000 萬資金級距的可執行回測（o_exec_capacity_tiers）",
+   "conclusion_one_line": "判定：待觀察（歷史回測的上限）。四個級距的判定如下：",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_exec_engine_rewrite_v7x",
+   "topic": "V7 可執行引擎獨立重寫（V7X）：依 model_spec7.json 逐條實作，修正四項偏樂觀設定，產出可執行正式表並與原表對帳",
+   "conclusion_one_line": "可用｜最終：待觀察 headline",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_ext_canslim_xs",
+   "topic": "FINDINGS：CAN SLIM 台股版（XQ／XS 腳本）不可投資——扣成本後 2019 起年化 12.33%，0050 同期 28.91%；請維持 100% 0050，不要跟單",
+   "conclusion_one_line": "不可投資的是「腳本原樣（6% 移動停損）」，不是「CAN SLIM 進場訊號沒有用」。複製員事後加跑：停損放寬到 11% 時 2019 起超額 −0.07pp，12% 時 +3.03pp（t 0.37）、15% +3.36pp、20% +4.48pp（t 0.51）；壓力成本下 12% 仍輸 0050。全部 t < 2，且是樣本內事後挑參數，過不了任何門檻；要追「同進場、寬出場」必須另開題、事前登記、計入族群 N（待使用者決定）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_ext_finlab_ai_agent_ref",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 NOTES.md）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "o_ext_vcp_xs",
+   "topic": "FINDINGS：公開貼文「VCP 突破警示」XS 腳本，忠實重做後不可投資；真錢維持 100% 0050，不要照這支警示下單",
+   "conclusion_one_line": "3. 下文「2019 起 12 個全部輸 0050」「沒有任何版本的組合打敗 0050」不成立：修正後 E5＋0050 的 2019 起 +1.89pp（t 0.42）；還原價訊號＋E5＋0050 的 2019 起 +3.16pp（t 0.55）、全期 +2.08pp（t 0.82），但最賺 5 筆占總損益 85%、最大回撤 −62%、拿掉最賺 5 筆後 2019 起 −12.46pp。所有口徑最高全期 t 1.48、2019 起最高 0.57，離門檻（3.0／2.0）很遠；現金版任何口徑都是 −5～−11pp。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_ext_zheng2_signal",
+   "topic": "FINDINGS：外部專案 zheng2-signal（00631L／0050 兩桶訊號）能否顯著打敗 0050",
+   "conclusion_one_line": "它贏 0050 約八成靠平均 1.35 倍槓桿；對同曝險固定比例只多 +0.87pp（t 0.35）；G2／G3／G4 不過，不可投資；不接受槓桿時不適用。本題尚未由不同子代理做第二次獨立複製。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_finmask_delisted_fin_erratum",
+   "topic": "FINDINGS：o_finmask_delisted_fin_erratum（o16）",
+   "conclusion_one_line": "研究中心附註：ERRATA_TEXT.json 的 E1 以 original_o16/DIRECTOR_REPORT.md 第 3.2 節文字為準：TRUNC 本身 2006～2012 為 53／810＝6.54%、2006～2013 為 53／930＝5.70%；扣 5854 後 2006～2012 為 43／810＝5.31%，依 M 0.05 規則已超過 5%；2006～2013 為 43／930＝4.62%。原文「剛好壓在門檻上」「43／43」有誤。另列 G5 已知缺陷：D=S 營收前視風險 330／93",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_forward_infra_live",
+   "topic": "前瞻追蹤基礎建設：修 make_forward.py，訊號日當晚凍結名單，成本改 V7X K5T，追蹤主策略、0050、處置衛星（2026-11-10 收盤前完成）",
+   "conclusion_one_line": "待觀察｜機制：部分支持 最終判定以 original_o9/DIRECTOR_REPORT.md 為準",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_forward_sequential_v2",
+   "topic": "可證偽的前瞻序貫規則 2.0：以真實資料 CV 選版、依校準斜率放寬先驗、檢定力事前寫死，並建好 2026-11 起的前瞻追蹤產生腳本",
+   "conclusion_one_line": "不可用｜最終：不可用 headline",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_g2_feasibility_stoprule",
+   "topic": "G2 門檻可達性與研究中心停損規則：2,334 條策略淨資訊比率分布、台灣頂尖主動基金對照、真實 IR 通過機率模擬（判定以可用／不可用表示，不適用 G1～G8）",
+   "conclusion_one_line": "可用｜機制：部分支持 最終判定以 original_o11/DIRECTOR_REPORT.md 為準",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_g6_allpit_list_trace_stage2",
+   "topic": "FINDINGS：o_g6_allpit_list_trace_stage2（o20）",
+   "conclusion_one_line": "研究員",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_g6_spec_v2",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 ACCEPTANCE.md,AMBIGUITY_LOG.md,SHA256.txt,SPEC_v2.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "o_g6_stage3",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 BLIND_DIFF.md,DIRECTOR_RULINGS.md,K_REPORT.md,SPEC_v2_blind.md）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "o_g6_v7x_cleanroom_rewrite",
+   "topic": "FINDINGS：o_g6_v7x_cleanroom_rewrite（o19）",
+   "conclusion_one_line": "研究員",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_g8_protocol_fin_erratum",
+   "topic": "FINDINGS：o_g8_protocol_fin_erratum（o14）",
+   "conclusion_one_line": "研究員",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_g8p2_protocol_refreeze",
+   "topic": "FINDINGS：o_g8p2_protocol_refreeze（o15）",
+   "conclusion_one_line": "研究員",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_g8p2a_protocol_addendum",
+   "topic": "FINDINGS：o_g8p2a_protocol_addendum（o16）",
+   "conclusion_one_line": "研究中心附註（2026-11-07T00:28Z）：凍結版已於 commit 604b7bb push（origin push 時間 2026-11-07T00:27:44Z，早於期限 2026-11-10T05:30Z），BACKLOG 錨定行在遠端可見；正式呼叫 python3 -I -B g8_evaluate_v2a.py status --official 輸出 OFFICIAL、problems 為空（status_runs/status_20261107T002817Z_OFFICIAL.json），",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_hold_buffer_fresh",
+   "topic": "FINDINGS：換股緩衝帶與延長持有：只續抱訊號仍新鮮的舊持股（o_hold_buffer_fresh）",
+   "conclusion_one_line": "判定：不可用。機制：不支持。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_index_deletion_flow",
+   "topic": "FINDINGS：被規則強迫的指數賣壓：刪除股的收盤承接，與主策略遇到納入時提前賣出（o_index_deletion_flow）",
+   "conclusion_one_line": "刪除股收盤承接：不可用。 結果觸發失敗條件 P5：高賣壓組在 2019～2026 樣本外淨報酬 ≤ 0。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_infra_v3_rebuild",
+   "topic": "FINDINGS：回測基礎設施三缺口修補與主策略正式數字 V3（o_infra_v3_rebuild）",
+   "conclusion_one_line": "V3 是第 1 級，但邊際比 v2 小。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_intraday_momentum",
+   "topic": "FINDINGS：盤中累積與開盤情緒——把 52 週高點拆成「盤中推上去」和「隔夜跳上去」，兼檢驗換股成交時點（o_intraday_momentum）",
+   "conclusion_one_line": "盤中和隔夜的拆分，對主策略沒有增量資訊。判定：不可用。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_issuance_avoid",
+   "topic": "FINDINGS：可轉債與現金增資的避開名單——主策略是不是站在「選在高點發行」的公司對面？（o_issuance_avoid）",
+   "conclusion_one_line": "不可用。主策略不加避開名單，SOP 不變。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_largecap_leg",
+   "topic": "FINDINGS：大型股池第二條腿（o_largecap_leg）",
+   "conclusion_one_line": "判定：不可用。機制：不支持。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_lc_sector_rotation_pit",
+   "topic": "FINDINGS：大型股產業輪動（PIT 市值前 100；產業營收與產業強度；有上限的產業超配與低配；台積電與金融中性）",
+   "conclusion_one_line": "最終判定：不可用。 G1～G7 沒有一條通過，G8 還沒開始。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_lc_sector_strong_stocks",
+   "topic": "FINDINGS：產業輪動＋強勢大型股（o_lc_sector_strong_stocks，題 2）",
+   "conclusion_one_line": "不可用｜機制「先產業、後龍頭」：不支持 0. 結論",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_main_spa_breaks",
+   "topic": "FINDINGS：主策略的真實顯著性與結構斷點（o_main_spa_breaks）",
+   "conclusion_one_line": "判定：待觀察",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_msci_inclusion_avoid",
+   "topic": "FINDINGS：主策略的 MSCI 新納入股避開規則（o_msci_inclusion_avoid）",
+   "conclusion_one_line": "判定：不可用。主策略不加任何 MSCI 避開規則。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_open_impact_calib",
+   "topic": "FINDINGS：開盤集合競價衝擊與盤中零股成本校準（o_open_impact_calib）",
+   "conclusion_one_line": "判定：待觀察（本題的判定上限）。機制：部分支持。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_pead_margin_surprise_low_attention",
+   "topic": "季報盈餘驚喜漂移（PEAD）在低關注小型股：只用『月營收已知之外』的利潤率驚喜，公告日 PIT、隔日開盤進場、持有期事前寫死，並檢定對主策略的增量",
+   "conclusion_one_line": "不可用｜機制：部分支持 總監審查後最終判定：不可用（見 original_o10/DIRECTOR_REPORT.md）",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_pit_margin_qfii_inventory2",
+   "topic": "FINDINGS：o_pit_margin_qfii_inventory2（o14）",
+   "conclusion_one_line": "研究員",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_pit_shares_industry_2006_2013",
+   "topic": "FINDINGS：2006～2013 PIT 股數與證交所產業別快照盤點（只做資料重建與 D1／D2 閘門檢核，不回測任何報酬）",
+   "conclusion_one_line": "最終判定：2006～2013 仍非 PIT（閘門不通過）。只存檔 raw/ 與 data/gate.json，不輸出 shares_pit_2006_2013.parquet。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_prepriced_growth",
+   "topic": "FINDINGS：搶在價格之前的成長股（o_prepriced_growth）",
+   "conclusion_one_line": "不可用（P5 失敗條件成立；驗證期、保留期依規則沒有打開） 沒過閘門。 研究計畫定的 24 個版本全部只在挑選期（2006-07～2013-12）跑過。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_rev_avail_ds_pit_count",
+   "topic": "FINDINGS：o_rev_avail_ds_pit_count（o17）",
+   "conclusion_one_line": "研究中心附註（2026-11-08，依 original_o17/DIRECTOR_REPORT.md 3.1 節）：",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_rev_event_clock_ts",
+   "topic": "營收時效可執行化：逐檔營收公告觸發換股（事件時鐘），上市前 300 股池，以上游 git commit 與 MOPS 公開封存時間戳重建 PIT，對固定官方日配對檢定（V7X K5T），覆蓋不足就只建前瞻紀錄並結案",
+   "conclusion_one_line": "無法測試｜機制：部分支持 最終判定以 original_o11/DIRECTOR_REPORT.md 為準",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_rev_event_trigger",
+   "topic": "FINDINGS：逐檔營收公告觸發換股（閘門未過）→ 後備題：J0／J+1 固定換股日正式化與前視清理",
+   "conclusion_one_line": "閘門不通過，損益兩平那一半沒有計算。改做後備題。產出的公告日表：data/ann_news.csv（9,909 個代碼×營收月）。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_rev_freshness_attention",
+   "topic": "營收訊號新鮮度：關注度 × 換股時點 j 的異質衰減，以及逐檔公告即換股的滾動版",
+   "conclusion_one_line": "不可用｜最終：不可用 headline",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_rev_gap_news_2013",
+   "topic": "FINDINGS：2013～2021 營收缺口的 PIT 新聞代理與首次公告值擴充（o_rev_gap_news_2013）",
+   "conclusion_one_line": "判定：無法測試。 第一道閘門 G1 沒過，依事前規則主題結案。SOP 的保守口徑維持 B10，沒有跑任何策略報酬。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_rev_survivorship",
+   "topic": "FINDINGS：營收面板存活者偏誤修補後重算主策略 v2（o_rev_survivorship）",
+   "conclusion_one_line": "判定：第 (1) 級。主策略正式數字維持，加註「已修補營收存活者偏誤（覆蓋率不足，附界限）」。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_rev_trunc_2009_erratum",
+   "topic": "FINDINGS：o_rev_trunc_2009_erratum（o15）",
+   "conclusion_one_line": "研究員",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_sbl_foreign_level",
+   "topic": "FINDINGS：資訊型放空與外資持股水準（o_sbl_foreign_level）",
+   "conclusion_one_line": "借券濾網 H3a：無法測試。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_shrink_core_satellite",
+   "topic": "FINDINGS：主策略優勢的經驗貝氏收縮與核心衛星比例（o_shrink_core_satellite，方法題）",
+   "conclusion_one_line": "判定：待觀察",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_stagger_tranche",
+   "topic": "FINDINGS：換股日分批錯開——時點運氣、營收新鮮度與單日開盤容量（o_stagger_tranche）",
+   "conclusion_one_line": "判定 A（必定產出）：主策略級別加註「時點敏感」。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_tier_shrink_sequential",
+   "topic": "分資金級距、GROW／FIX、群內挑選懲罰的階層收縮配置表，並把 2026-11 起前瞻盲測的序貫判定規則一併事前登記（主策略、0050 混合、2330 30%、本輪新策略）",
+   "conclusion_one_line": "待觀察｜最終：不可用 一句話",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_tpex_pool_extension",
+   "topic": "上櫃股票池延伸：主策略（52 週高×營收）與處置策略移到法人覆蓋少的上櫃股，含上市＋上櫃合併池與「0050 核心＋上櫃衛星」，以 V7X 可執行引擎、j 中位數判定",
+   "conclusion_one_line": "不可用｜機制：部分支持 總監審查後最終判定：不可用（見 original_o10/DIRECTOR_REPORT.md）",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_turnover_fixedcost_diagnosis",
+   "topic": "FINDINGS：o_turnover_fixedcost_diagnosis（o20）",
+   "conclusion_one_line": "2. 機制「每筆固定成本吃掉 edge」支持（A）：每筆平均 edge 0.36% 對平均來回成本 1.17%。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_v4_revenue_patch_official",
+   "topic": "FINDINGS：營收面板截斷修補與主策略單一正式數字 V4（o_v4_revenue_patch_official）",
+   "conclusion_one_line": "判定：待觀察。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_v5_pit_revenue",
+   "topic": "FINDINGS：營收首次公告值（point-in-time）面板與 2006～2012 缺口代理，主策略正式數字 V5（o_v5_pit_revenue）",
+   "conclusion_one_line": "判定：待觀察。 主策略的正式級別維持第 2 級。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_v6_price_panel_official",
+   "topic": "FINDINGS：V6 價格面板修補（o_v6_price_panel_official）",
+   "conclusion_one_line": "判定：資料面「可用」，策略含義「待觀察」（研究員判定上限）。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "o_v7_listing_exec_engine",
+   "topic": "V7：以全市場上市身分為母體重建股池，修補颱風除權息與 2024-01 前視，並用 V7 名單重跑可執行引擎（每個 j 實際模擬衝擊、處置期賣出、合併下市結算延遲），交出 V7 正式數字",
+   "conclusion_one_line": "可用｜最終：待觀察 一句話",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "official_nav",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 archive_2026-11-21_pre_v2,out,out_v2,resync）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o1",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,plan.json,winners.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o10",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o11",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o12",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o13",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o14",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o15",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o16",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o17",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o18",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o19",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o2",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,plan.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o20",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o3",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,plan.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o4",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,plan.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o5",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,plan.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o6",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,plan.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o7",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o8",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "original_o9",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 DIRECTOR_REPORT.md,integration.json,plan.json,results_all.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r0_cleanroom_engine",
+   "topic": "FINDINGS：R0 清潔室重寫回測引擎（數據稽核部，2026-11-20）",
+   "conclusion_one_line": "引擎獨立驗證通過 稽核員不讀、不 import 任何既有引擎，只照白話規格從原始資料重寫。事前標準：名單重疊率 ≥ 95% 且 2019 起年化差 ≤ 2 個百分點。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "r107_report_replicate",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 REPLICATION_REPORT.md,REPLICATION_REPORT.txt,compare.json,compare.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r108_replicate_u2",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 REPLICATION_REPORT.md,REPLICATION_REPORT.txt,compare.json,compare.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r109_replicate_s108",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 REPLICATION_REPORT.md,REPLICATION_REPORT.txt,compare.json,compare.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r110_replicate_s111",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 REPLICATION_REPORT.md,REPLICATION_REPORT.txt,compare.json,compare.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r46_replicate_s46",
+   "topic": "R46：獨立重現 S46「進場動能門檻家族」——重現成功",
+   "conclusion_one_line": "S46 的主判定（現行排 1/45、+6.25 個百分點 ≥ 3 → 偏樂觀；參考預期改用 900 條路徑中位數 40.42%、P10 35.94%；0 格勝過現行）獨立重現成功，沒有找到錯誤。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "r51_replicate_s51",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 compare.csv,replicate.py,results.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r52_replicate_s52",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 compare.csv,replicate.py,results.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r55_replicate_s55",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 __pycache__,build_panel_r55.py,compare.csv,make_results.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r64_replicate_retail",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 addrows.py,compare.csv,r64lib.py,results.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r65_replicate_s63_s65",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 compare.csv,r65lib.py,results.json,run.log）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r69_replicate_s69",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 compare.csv,live_tr_test.json,replicate.py,results.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r72_replicate_s72",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 compare.csv,replicate.py,results.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r75_replicate_s75",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 audit_a_0050.py,audit_bcd.py,build_panel_r75.py,compare.csv）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "r76_r84_replicate",
+   "topic": "FINDINGS：R76＋R84 獨立複製（2026-11-21）",
+   "conclusion_one_line": "兩份研究要對外的數字全部重現。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "r82_r83_replicate",
+   "topic": "FINDINGS：R82／R83 獨立複製（2026-11-21）",
+   "conclusion_one_line": "S83（環境溫度計）要對外的數字全部重現：三條月序列與原檔逐月相同（226 個月）；門檻、冷溫熱月數（25／52／53）、當月超額年化（−11.67／+2.21／+36.09）、2026-10-22 讀數（3.91%／3.15%／21.04%）都相同。更正：「熱已連續 12 個月」應為 16 個月（2025-07～2026-10）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "r86_replicate",
+   "topic": "FINDINGS：R86 獨立複製 S86「散戶稅後與實際摩擦」（2026-11-21）",
+   "conclusion_one_line": "在同樣假設下，S86 的數字大致都重現，結論方向不變（稅費兩邊被扣得差不多、領先 0050 幅度大致不變；零股價差是最大變數）。兩處口徑原報告沒寫清楚，另有數處把假設寫得像事實，對外前要補文字。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "r97_replicate_limit7",
+   "topic": "FINDINGS：R97 獨立重現「2015-06-01 前漲跌幅應為 7%」（2026-11-24，數據稽核部）",
+   "conclusion_one_line": "重現成功 S97 的數字全部獨立算出相同值（差 0）。修正幅度在 20 條路徑雜訊內，不代表原本有系統性高估，但 7% 是當時的事實，對外數字應更新。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "r98_trade_stats_replicate",
+   "topic": "FINDINGS：R98 逐筆統計與 t 值獨立重算（2026-11-26，數據稽核部）",
+   "conclusion_one_line": "總監現算的每個數字都重現（差在四捨五入內）。考慮相依與厚尾後，「贏 0050」的證據強度約 t ≈ 2.5（範圍 2.1～2.9）；「過門檻 2、沒過門檻 3」成立。相依性幾乎不扣分；真正的弱點是厚尾與集中。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "r_fix_e50_reduce",
+   "topic": "FINDINGS：稽核——獨立複製「0050 含息序列自建」（A）與「減資恢復買賣日用參考價」（B）（2026-11-21）",
+   "conclusion_one_line": "兩項修正都獨立重建並重跑，與工程試算逐日淨值差 0，判定正確，建議合成一次改版採用（尚待產品擁有者同意，未採用）。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "rebal_day_unify",
+   "topic": "換股日定義統一（2026-11-16）",
+   "conclusion_one_line": "回測用的是 A10：「訊號月份 10 日（含，遇假日順延）之後第一個交易日的下一個交易日」收盤後算名單，再下一個交易日開盤成交。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "REPORT.md"
+  },
+  {
+   "folder": "rev_announce",
+   "topic": "FINDINGS：月營收公告時點與金融股（rev_announce）",
+   "conclusion_one_line": "n30 的 A、B、AB 都算「明顯下降」；n10 只有 AB 算（2021～2026 年化少 4.7pp）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "revenue_longhistory",
+   "topic": "FINDINGS：主策略「52 週高點 × 月營收」2006～2020 長期樣本外（revenue_longhistory，第 2 輪）",
+   "conclusion_one_line": "資料：可用，但有兩個缺陷，要切段看。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s100_staged_entry",
+   "topic": "FINDINGS：S100 分批買進——撐過第二份營收才買滿（2026-11-27）",
+   "conclusion_one_line": "不通過，維持現行。8 個分批變體訓練期全部為負（−3.24～−9.35 個百分點），照登記選「不改」。凍結格（先買 1/2 份、第一次檢查通過後補到 2 份）驗證期只過 V1 與 R2，V2、V3、V4、R1 都沒過；兩個弱點指標反而變差：前 5% 交易占選股損益 69.6% → 79.6%，其餘 95% 平均超額 −0.37% → −1.59%。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s101_report_warning_diagnosis",
+   "topic": "S101 報告警訊診斷：14 項中 4 個 ⚠、3 個 △ 的原因（2026-11-27）",
+   "conclusion_one_line": "樣本：S75 連續帳戶 v3（V_BRIDGE），2008-01-02～2026-10-22，共 4,617 個交易日。PnL 採固定本金口徑：日報酬 × 100 萬。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s102_u1_u2",
+   "topic": "S102 U1「上月前 10 名沿用遞補」與 U2「破線賣出後站回再買回」（2026-11-27）",
+   "conclusion_one_line": "U1：不通過。訓練期 T0 不過（最高格 U1|MA +0.14 個百分點、≥ +0.25 的路徑 10/20），驗證期只過 V4；R2 觸發且不過。遞補股本身在驗證期平均輸 0050（每筆 −2.1%）。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s103_futures_overlay",
+   "topic": "S103 衍生性商品疊加：台指期避險與槓桿（2026-11-27）",
+   "conclusion_one_line": "四個題組的凍結格，驗證期（2022-01～2026-10）全部不及格，20 條路徑沒有一條三項全過。不建議把任何一種 TX 疊加加進正式策略。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s104_short_and_warrant",
+   "topic": "S104 空方與多空雙向（K1 營收負驚奇放空、K2 權證小哥式雙向布林、K3 合成權證槓桿）",
+   "conclusion_one_line": "三題都不可用。放空腿在台股 2016～2026 長多格局下，扣 0.3% 證交稅、借券費、滑價後全部大賠（年化約 −17%～−21%），",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s105_l2_base",
+   "topic": "S105 底倉資本效率：0050 底倉部分改用元大台灣50正2（00631L）（2026-11-27）",
+   "conclusion_one_line": "凍結格 L1_B 驗證期年化贏基準 3.8pp，但 MDD 惡化 5.8pp（超過 5pp 門檻），Sharpe 也較低（1.451 對 1.518）。三項判定沒有全過，20 條路徑 0 條全過，不建議採用。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s106_ipo_events",
+   "topic": "S106 FINDINGS：低風險額外收益——公開申購抽籤（題目 A）＋處置股事件盤點（題目 B）",
+   "conclusion_one_line": "抽籤是真的正期望值，但金額不大、分布很偏：一個身分證、照「決策價差 ≥ 5% 才申購」的規則，2020～2025 每年期望淨收益",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s107_roic_quality",
+   "topic": "FINDINGS：S107 講義單元 05 的 ROIC／研發強度品質過濾（S87 列為唯一沒測的講義做法）（2026-11-28）",
+   "conclusion_one_line": "不通過，維持現行。四格裡訓練期最好的是 Q2「ROIC < 0 不買、往下遞補」，只多 0.65 個百分點，沒到 T0 的 +1 門檻，所以選「不改」。照規定 Q2 仍凍結、跑一次驗證期：年化少 1.61 個百分點，20 條路徑 0 條為正。原因和 S29／S70／S88／S92／S96 一樣：被擋掉的是 2408（+297.5%）、3047（+131%）這種財報還在谷底、營收先翻身的大贏家。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s108_whole_lot_flex",
+   "topic": "S108 FINDINGS：只買整張、資金可彈性加碼，重新回測",
+   "conclusion_one_line": "====================================================================",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s109_signal_freshness",
+   "topic": "S109 訊號新鮮度：首次進入季線上前 10 名 vs 連續在榜（S101 U3 提案；2026-12-02）",
+   "conclusion_one_line": "不通過，不改正式策略。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s10_exit_details",
+   "topic": "研究中心註記（2026-11-15，獨立複製後）",
+   "conclusion_one_line": "複製員補充：(1) MANO 的好處不是結構性：2019～2023 0／20、2024 起 20／20（+13.06／+19.84）；「只因跌破季線被賣」的反彈 t 1.82／1.76 不顯著；2024 前續抱在季線下的部位平均是賠的；兩邊禁買 MANO 最賺 5 筆的期間後差距 ≈ 0。(2) 各段空頭逐段比：移動停損、MA20、DMA60 在 2024-07～2025-04 每條都較淺，2022 一致較深，2020-03 沒差；MANO 在 2018、2022 每條都較深。(3) 建議之後回撤判定改用「各段空頭",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s110_let_winners_run",
+   "topic": "S110 讓獲利奔跑：已大賺的部位放寬出場（4 格）—— FINDINGS",
+   "conclusion_one_line": "不通過，維持現行。凍結格 G2（浮盈 ≥ 50% 時只看季線）訓練期 +8.43 個百分點（20/20），但幾乎全部來自 2021 年航運三檔（2615、2609、2603）：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s111_preview_vs_signal",
+   "topic": "S111 月初試算名單 vs 訊號日正式名單：提前照試算買值不值得（描述性研究；不改規則、不計入試驗判定）",
+   "conclusion_one_line": "1. 月初的「若今天就是訊號日」試算，和真正訊號日的名單幾乎是兩回事：訊號日前一週試算的股票，約 8 成最後不在正式買進名單；正式名單的股票只有約 2 成被試算到。前一天試算也只有 25% 命中。12/1 試算 7 檔、12/2 變 5 檔是常態，不是例外。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s112_foreign_oi_swing",
+   "topic": "S112 外資台指期淨未平倉訊號 → 大盤波段進出（TX／0050）（2026-12-04）",
+   "conclusion_one_line": "不及格，不能用。兩個凍結格在驗證期（2022-01-03～2026-10-05）都輸給同標的的買進持有。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s113_short_term_new",
+   "topic": "S113 短線新題：投信「首次連續買超」個股，持有 5／10 個交易日（與現行 SURGE 分開；現行不改、不下單）",
+   "conclusion_one_line": "不可用。訓練期（2016～2021）扣嚴成本後每筆只有 +0.67%（t_month 0.92），組合年化 2.3% 對 0050 20.1%；",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s114_tx_overnight",
+   "topic": "S114 台指期隔夜效應（收盤買、次日開盤賣）（2026-12-04）",
+   "conclusion_one_line": "凍結格 O3（加權站上 20MA 才隔夜）驗證期不及格（C1 ✗、C2 ✗、C3 ✓、C4 ✓）。不建議當成獨立策略上線。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s115_earnings_season",
+   "topic": "S115 財報季效應：財報法定截止日後窗口的營收強勢股 —— FINDINGS（2026-12-04）",
+   "conclusion_one_line": "不通過，不能用。凍結格 G2（年增率前 1/5、截止日後持有 10 日）驗證期 23 窗：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s116_short_squeeze",
+   "topic": "S116 融券強制回補軋空（停券前做多高券資比股）— 結論：不通過，不建議上線（2026-12-04）",
+   "conclusion_one_line": "一、時點檢查（data_check.json）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s117_tx_turn_of_month",
+   "topic": "S117 台指期月底月初效應（TX 期貨版）（2026-12-04）",
+   "conclusion_one_line": "不及格，不能用。凍結格 G1（月底倒數第 2 日收盤進、次月第 3 日收盤出、不加濾網）在驗證期四項判定只過一項（C1 ✗、C2 ✗、C3 ✗、C4 ✓）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s118_rights_issue",
+   "topic": "S118 現金增資除權前買、除權前一日收盤賣 —— FINDINGS（2026-12-04）",
+   "conclusion_one_line": "不通過，不能用。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s119_tx_trend_filter",
+   "topic": "S119 台指期波段：加權指數均線趨勢濾網（TX 多／空手）（2026-12-04）",
+   "conclusion_one_line": "依事前登記的規則，不通過。凍結格 G1（加權指數收盤站上 20 日均線才持有 TX 多單，跌破空手）在驗證期：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s11_pead_second_signal",
+   "topic": "研究中心註記（2026-11-15，獨立複製後）",
+   "conclusion_one_line": "研究員用「最後一季格式」有輕微前視；改用同寫法後逐筆相同）。20 條路徑中位數很穩（23.10 對 23.12）。見 replicate/REPLICATION_REPORT.md。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s120_cross_asset_etf",
+   "topic": "S120 跨資產 ETF 月頻動能輪動／配置（台灣掛牌、台幣計價）—— FINDINGS",
+   "conclusion_one_line": "年化 17.0% < 0050 的 60%（17.8%）；只有回撤條件過（−21.8% vs −33.9%，淺 12.1 個百分點）。開盤成交、成本×2 結果相同。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s121_pcr_timing",
+   "topic": "S121 台指選擇權 Put/Call Ratio（未平倉比）擇時，TX 執行（2026-12-04）",
+   "conclusion_one_line": "不通過，不能用。 凍結格 G5（PCR 低於自己過去 250 日的 20 分位就空手，其餘時間持有 TX 多單）在驗證期 2022-01-03～2026-10-05，",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s122_dividend_surprise",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 data_check.py,s122lib.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "s123_tx_settlement",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 FROZEN.json,FROZEN.sha256,PREREG.json,PREREG.sha256）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "s12_surge_size_tiers",
+   "topic": "研究中心註記（2026-11-15，獨立複製後）",
+   "conclusion_one_line": "複製員更正：(1)「2024 起 76% 來自大型」「全期大型 64%」是金額口徑，被淨值變大放大；用報酬貢獻算，2024 起大型約 63%、全期大型只有 36.5%（小型 38.7%、中型 24.8%）。(2) β 口徑混用收盤／開盤時窗，一致口徑下 CUR 0.25，結論不變。(3) 大型層「弱」在邊界上：位移 3 或改前 5 名會翻成「存在」，但每個變體的超額都集中在 2025～2026。(4) Q55 每年再平衡仍「沒有降低依賴」。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s13_big_winner_features",
+   "topic": "研究中心註記（2026-11-16，S26 除權息修正後重驗）：判定不變（不通過）。凍結 ADVCHG ≥ 0.296 在修正後驗證期：V2 由過變不過，V1（AUC 0.5244 → 0.5125）、V3、V4 仍不過。修正後重跑訓練期會凍結 REVHI12（不是 ADVCHG）；該特徵在原事後表驗證期 AUC 0.",
+   "conclusion_one_line": "複製員更正：(1) 第 4.1 節大輸家門檻文字應為 −13.17%（不是 −21.4%），數字本身正確；(2)「RET60 前 1/5 標準差約 2 倍」只在訓練期成立，驗證期只有 1.36 倍；(3)「F1 名單內特徵分不出大贏家」只在驗證期成立；(4) 凍結規則依賴 E0 結果定義，改固定持有會凍結出 RET60 規則，但驗證期同樣不通過；(5) V3 用 Newey-West／區塊自助法重算 t 仍約 −0.95。結論不變。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s14_corporate_events",
+   "topic": "研究中心註記（2026-11-15，獨立複製後）",
+   "conclusion_one_line": "複製員補充（重要）：(1) 補充價值靠「再處置就延長」撐住：改成不延長，C − C0 只剩 11／20、+0.42 →「不確定」。(2) 2024 起沒延長的第一次處置扣成本後是負的（320 筆 −1.41%，t −2.03），近期優勢全來自 48 條延長鏈；延長鏈的超額有一大半在延長前就發生（+10.5%，進場時無法辨識），延長尾段才是 PIT 多賺的部分（毛 +5.6%）。(3) 延長 158 次全部 PIT。(4) 每筆最多 29 張（避開預收）判定不變。(5) 2019 年筆數少主要是市場冷清，換成 005",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s15_strong_pullback",
+   "topic": "研究中心註記（2026-11-15，獨立複製後）",
+   "conclusion_one_line": "複製員補充：(1) 跳空平均吃掉 0.38 個百分點，但即使用做不到的訊號日收盤進場，20 日超額也只有 +0.32%，遠低於來回成本 1.2%，訊號本身沒有優勢；(2)「買進隔天就落後」其實是進場當天把跳空吐回去；(3) RS 排序比隨機排序好約 2.6 個百分點，但都大輸 0050；(4) RS 排名池含未滿 120 日股票的影響很小，判定不變。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s16_surge_otc",
+   "topic": "研究中心註記（2026-11-15，獨立複製後）",
+   "conclusion_one_line": "研究員程式錯誤（判定不受影響）：SURGE 標準差＝0 時研究員程式（s2lib.rev_tables 下游）得到 +∞ 並排第 1（全資料唯一一格：上櫃 6492，2025-10），把 5289 擠出前 10。修正後 ALL 為 45.48%／20 條中位數 40.99%，對 CUR 仍 0／20（−3.48）。CUR（只上市）不受影響；XQ 20 號腳本已有 VarD 0 保護。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s17_surge_definition_family",
+   "topic": "研究中心註記（2026-11-16，S26 除權息修正後重驗）：S6～S25 唯一跨線的地方：WN_70 的「STD − 家族中位數」2.30 → 3.73（ 3），依事前規則改判「標準定義偏樂觀」，預期改用 140 條中位數 52.38%（差的 10% 40.51%；修正前沿用 STD 55.33%）。W10_70 ",
+   "conclusion_one_line": "複製員補充（重要）：(1) NOMU 的「穩定地比較好」靠 2026 年撐住：評估期截到 2025-12-30，W10_70 只剩 +1.84（< 2），判定會變成「只有一格較好」；(2) NOMU 的優勢完全來自加碼「持續成長」股（μ÷σ 高）：限制在同一批股票裡比，NOMU 反而較差；這和 S12「靠大型成長股」是同一個曝險，不是新的選股能力；(3) XQ 門檻 ExitSurge 2.5、MinSurge 3.2 確認，但年度漂移大（2026 年第 20 名中位數 4.35）；(4) W36 重疊率實為 76",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s18_live_list",
+   "topic": "S18：現行策略的每月名單產生器＋前瞻紙上追蹤",
+   "conclusion_one_line": "產生器 live_surge/make_list.py 和 S10 E0 回測逐檔相同：",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s19_xq_threshold",
+   "topic": "研究中心註記（2026-11-15，獨立複製後）",
+   "conclusion_one_line": "研究員的「腳本股池」多了研究版的 full60（近 60 日每天都要有資料），20 號腳本沒有；照腳本字面，XT 純衛星 39.98%／26.44%（路徑 33.2%～44.7%），W10_70 46.09%，略低於研究員。見 replicate/REPLICATION_REPORT.md。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s1_shortterm_leaderboard",
+   "topic": "FINDINGS：S1 短線個股選股規則盤點、三個候選統一引擎重跑、XS 腳本（s1_shortterm_leaderboard）",
+   "conclusion_one_line": "C1 月營收驚奇 SURGE（事件型）：值得上 XQ 測。 只上市、空位放現金，2019 年起年化 42.8%，同期 0050 28.9%（差 +13.9 個百分點）；2015-07 起 31.4% 對 21.1%；最大回撤 −47.9%（0050 −34.0%）。成本加倍、拿掉最賺 5 筆、前後兩段全部仍高於 0050，四種口徑（上市／上市＋上櫃 × 現金／0050）都是同一分類。優點：每筆期望值 +4.05%、一年約 84 筆、規則簡單。缺點：平均持有 26.3 個交易日（中位數 21），比 1～20 日略長；",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s20_persistent_growth",
+   "topic": "研究中心註記（2026-11-16，獨立複製後）",
+   "conclusion_one_line": "訓練期 7 條「持續成長」篩選全部比現行差（0／20），驗證期凍結規則也不通過（T0＋V1～V4 全沒過）。不改 20／21 號。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s21_industry_resonance",
+   "topic": "研究中心註記（2026-11-16，S26 除權息修正後重驗）：判定不變（不通過）。凍結 SWAP_P2 驗證窗配對差中位數 −5.88 → −9.02 個百分點（0／20 → 0／20）、回撤 −6.15 → −5.95；2022 段 −0.03 → −3.03。修正後重跑訓練期仍凍結 SWAP_P2，且 T0 由不",
+   "conclusion_one_line": "FINDINGS：S21 產業共振——同產業很多公司一起營收爆發時，SURGE 選股會不會更準？（s21_industry_resonance）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s22_institutional_confirm",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心從回報原文存檔。",
+   "conclusion_one_line": "資料不足（依題目規定停在資料盤點，沒寫 PREREG、沒算任何報酬） 三大法人逐股逐日買賣超最早只到 2021-10-08。訊號日前要有 20 個交易日回看，可用訊號月是 2021-11～2026-10，共 60 個月（5.0 年）；訓練、驗證各至少 3 年需要 72 個月，不夠。S20 的切分（訓練訊號日 2016-02～2021-12）中只有 2 個月有法人資料。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s23_market_regime",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（表格與數字未改）。獨立複製：成功（判定用數字逐位相同，判定同為不通過）。更正文字：「衛星平均只有約 43% 持股」應為「股票平均約占總淨值 43%（衛星部位的約 58%）」。見 replicate/REPLICATION_REPO",
+   "conclusion_one_line": "不能。 凍結規則 BRD_STOP_Q20 驗證期不通過：T0 技術性通過，V1～V4 四條全部沒過。回撤只在 10／20 條路徑變淺（中位數淺 0.47 個百分點），年化少 3.92 個百分點（0／20），2022 段反而深 1.57；表現落在「隨機挑同樣月數不新買」的範圍內。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s24_return_attribution",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整數字見 results.json）。",
+   "conclusion_one_line": "2019 起現行（W10_70）算術年化 43.80%：無風險＋大盤約 33.6 個百分點（對 0050 的 CAPM β 約 1，不是 0.23）；規則拿得到的因子淨 +2.6（小型股 −4.2、價值 −0.6、動能 +4.1、營收動能 +3.3）；剩下 α 約 +7.7（t 1.18，不顯著），去掉最賺 5 個月剩 +3.4（t 0.61）。CAPM α +16.6（t 2.63）看似顯著，但約一半是動能類已知因子。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s25_factor_momentum",
+   "topic": "研究中心註記（2026-11-16，S26 除權息修正後重驗）：整體判定不變（不通過）。凍結 RMOM_STOP 驗證：V4 由過變不過（2022 段 −1.52 → −2.56），T0、V1～V3 仍不過；驗證窗配對差中位數 −2.28 → −2.62 個百分點（0／20）、回撤 −0.38 → −0.31。修正後重",
+   "conclusion_one_line": "航運「同業自己 +12.4」是全期 16 筆平均，2020～2021 的 9 筆是 +20.6。口徑：+6.75% 是每筆持有期平均超額、未扣成本（中位數 −0.51%、勝率 48%）。見 replicate/REPLICATION_REPORT.md。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s26_exright_robustness",
+   "topic": "研究中心註記（2026-11-16）：稽核員無法寫 .md，本檔由研究中心依回報原文存檔（完整數字見 results.json、risk_update.json、out/results_full.json）。",
+   "conclusion_one_line": "S6～S25 主判定全部沒有改變；現行 W10_70 的每個判定都不受影響。 唯一跨線：S17 的 WN_70（非現行）「STD − 家族中位數」2.30 → 3.73（ 3），改判「標準定義偏樂觀」，預期 52.38%（S9 已把 WN_70 打到約 50%，數字面無影響）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "REPORT.md"
+  },
+  {
+   "folder": "s27_expectation_ranges",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json、site_table.json）。描述性研究，不增加 N。獨立複製：成功（淨值、歷史表、2026-10 現值逐位一致；模擬數字在隨機容許差內）。更正寫法：D 門檻「約 50 個月（抽樣誤",
+   "conclusion_one_line": "即使策略照過去 10 年一樣有效，「某 12 個月輸 0050」（5 年內 97%）、「連續一年以上沒追回對 0050 的相對高點」（88%）、「回撤 20～30%」都是正常現象，不能當失效證據。真正值得檢討的是滾動 3 年對 0050 年化落後超過 8 個百分點（A）或策略÷0050 從高點跌超過 24%（E）：策略有效時 5 年內各約 8～10% 誤報，α 歸零時分別 80%、86% 會觸發。2026-10 月底全部正常。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s28_margin_confirm",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。",
+   "conclusion_one_line": "不是。依事前規則判「不通過」。 凍結 BAN_GMOP（最近已公告一季：營收年增、毛利率年減 2 且營業利益率年減 2 個百分點就不買）驗證期 20 條路徑全部比現行差，配對差中位數 −7.02 個百分點，只過 V4；且比隨機剔除同檔數還差。事後描述方向相反：惡化組驗證期每筆 +14.7%（中位數 +3.2%）優於其他組 +4.5%。擋到的是循環股翻身的大贏家（2408 2025-09 +297.5%：營收先回升、毛利率仍在谷底）。季報資料齡中位數 104 天，毛利率年變化在轉折點是落後甚至反向訊號。20、21 號",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s29_course_qmv",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。",
+   "conclusion_one_line": "沒有。依事前規則判「不通過」。 訓練期最好的 FILL_QMV（F1 不足 10 檔時只用 QMV ≥ 0.5 的 L_MA 第 11～20 名遞補）+2.27 個百分點、19/20，T0 過；但驗證期 0/20、中位數 −3.90、V3 −5.06、2024-07 段深 3.50，且 20 次隨機遞補有 19 次比它好。F1 內 Q、M、V 都沒有穩定預測力（訓練與驗證方向翻轉）。M（12-1 動能）在門內方向與課程相反（IC −0.12，t −1.98）：動能是進門票，不是門內排序依據。最大贏家多是低 ROE、",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s2_surge_strict_details",
+   "topic": "FINDINGS：S2 月營收驚奇 SURGE 在較嚴成本下還剩多少，哪些細節能把它變好（s2_surge_strict_details）",
+   "conclusion_one_line": "結論",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s30_defensive_base",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。",
+   "conclusion_one_line": "不通過。 凍結 R_LOWB（上市市值前 150 名中 β 最低 30 檔等權，取代 0050 當底倉與空位）驗證期回撤淺約 4 個百分點（20/20）、2022 段淺 10.85、β 0.90 → 0.54，但年化少 5.78 個百分點（0/20），禁買最賺 5 筆後 −9.02；訓練期年化 −9.19（T0 報酬不過）。α 幾乎不變（12.0% 對 12.2%）：只是少賺大盤那段。課程的低 β 溢酬在台股 2016～2026 不存在（低 β 組合年化 11.5% 對 0050 23.9%，2024 起 10.6",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s31_industry_neutral",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。",
+   "conclusion_one_line": "不能讓策略變更好，依事前規則判「不通過」。 4 條規則訓練期都沒過 T0；凍結 DEMED（SURGE 減同業中位數）驗證期配對差中位數 −4.68 個百分點（5/20 為正），只過 V4。中性化越徹底報酬越差（IND_PCT 訓練期 −6.09）。分散度只改善 1～2 個百分點，最賺 5 筆占比反而升高 5～8 個百分點。產業維度沒有額外選股資訊（隨機產業標籤對照與真實差不多），與 S25「產業本身貢獻 −0.07%」一致。20、21 號不改。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s32_vol_weighting",
+   "topic": "FINDINGS：S32 衛星每檔金額依波動度調整（s32_vol_weighting）",
+   "conclusion_one_line": "不通過（T0 通過；V1～V4 只過 V2、V3）。凍結的反 β 權重（IB60）在驗證期回撤只淺一點、報酬持平，2022 段沒有比較淺；而且報酬反而更靠少數大贏家。三條反波動規則在訓練期就讓回撤變深、年化少約 2 個百分點。現行等額 ÷10 維持不變。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s33_52w_high",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。",
+   "conclusion_one_line": "不通過。 4 條規則訓練期全為負；凍結 RANK_PTH（SURGE 名次＋PTH 名次）驗證 V1 2/20、V2 −6.10、V3 −4.53、V4 2024-07 段 −2.67，全不過；隨機重排 PTH 20 次中只贏 2 次。F1 內方向與 George & Hwang（2004）相反：離高點最遠的 1/3 最賺（對 0050 +12.78%，t 3.29），最接近的 +4.24%。PTH 與 12-1 動能一樣是進門票（F1 內 PTH 中位數 0.97、四分之一以上等於 1），門內差異其實是「從谷底翻",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s34_lunar_new_year",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json、data_check.json）。",
+   "conclusion_one_line": "不通過，不改策略。 春節確實讓 1、2 月 SURGE 分布失真（交易日比去年多的月份全股池 SURGE ≥ 2 比例 17.4%，少的月份 4.0%；相關 +0.56），但沒有讓 SURGE 選錯股：受影響月份逐筆比較群聚 t 都在 ±1.2 內，被踢掉與換進來的股票沒差別（F1 的「前 10 名 × RET20 10%」擋掉大半假性爆發）。訓練期最好的 ADJ2（1～3 月 D 用當月與上月平均）+1.63、16/20，T0 過；驗證 0/20、中位數 −4.38、V3 −5.42 → 不通過；ADJ2 訓練成",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s35_turnaround_otc",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。",
+   "conclusion_one_line": "不通過。 上櫃 F1（672 筆）谷底翻揚組（PTH 低、μ ≤ 0、ROE 低三者至少 2 個成立）對同業超額比其他組高 +2.64 個百分點，但月份群聚 t 1.18（單尾 p 0.120），沒過事前 5%；兩段方向不同（2016～2020 +6.72、2021～2026 −0.22）。上市樣本看到的「谷底翻揚較好」（S20、S29、S33）很可能是上市樣本的巧合。不登記規則、不建議前瞻追蹤。20、21 號不改。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s36_announce_entry",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json、data_check.json）。",
+   "conclusion_one_line": "不通過，不改現行，XQ 14 號不取代 20 號。 首次可見時間（Tasi MOPS 上市營收每日快照，營收月份 2024-06～2026-09，28 個月）夠做訓練／驗證。凍結 EA_MOM θ＝2.8（＝XQ 14 號門檻）訓練 +1.68 但只有 10/20 路徑 ≥ +0.25 → T0 不過；驗證 V1～V4 雖全過（中位數 +5.47、18/20），但禁買最賺 5 筆後只剩 +0.06（10/20），好處幾乎全來自 2408 一筆（早 5 天進場）。28 個月全開連續主跑 61.83% 對 61.95%",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s37_execution",
+   "topic": "研究中心註記（2026-11-16）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。描述性研究，不改規則、不增加 N。獨立複製：成功（敏感度與容量逐位相同；買進嘗試多 2 筆為原程式漏收，剔除後逐位相同）。複製員補充：ROD 單 09:00 開盤沒成交要立刻刪單（開盤",
+   "conclusion_one_line": "買得到，而且開盤價本身就是好價格。 開盤即漲停只占買進嘗試 0.8%（標準路徑 10 年 4 次），開盤即跌停賣不掉 0.1%。改用當日均價成交年化反而少 0.4～1.3 個百分點。真正要防的是每邊多付的成本：每邊多 0.1%，年化約少 0.8～0.95 個百分點。1,000 萬以下 5% 成交值上限幾乎不綁手，3,000 萬才明顯受限。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s38_risk_menu",
+   "topic": "研究中心註記（2026-11-17）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。描述性研究，不增加 N。",
+   "conclusion_one_line": "16 格 Sharpe 都在 1.32～1.38（現行 1.36）：要回撤淺就得少賺，沒有白拿的。降回撤最便宜的方法是把底倉／空位裡的 0050 換一部分成定存（每少 1 個百分點回撤約少 0.9 個百分點年化）；同時把衛星拉到 80% 代價只剩 0.43～0.68，但更依賴選股 α 延續。降低衛星比例最貴（每 1 個百分點回撤少 1.6～1.8）。這是風險偏好選擇，不是策略改進；現行 W10_70 不改。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s39_first_print_revenue",
+   "topic": "研究中心註記（2026-11-17）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。獨立複製：成功（影響結論的數字逐位相同）。更正：3708 是連續 10 個月首次值約為目前值 5～35 倍。",
+   "conclusion_one_line": "回測有輕微高估，方向一致，量級很小。 2024-07～2026-10 用首次公布值重算：標準路徑年化 61.95% → 61.17%（−0.78 個百分點），最大回撤不變；20 條路徑差中位數 −0.93（全部偏低，最多 −5.21）。差異只來自 1～3 筆交易（主要 2025-05：2429 首次值比更正值高 76%，把 2345 擠出前 20 名、提早賣出，那筆 +45% → +15%）。28 個月 F1 買進名單完全沒變。實盤當月本來就是首次值（最接近 FPM），實盤預期約比現行回測少 1 個百分點／年（此 ",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s3_winners_momentum",
+   "topic": "」），請代存到 /home/user/-/research/tw_stock_selection/agents/s3_winners_momentum/FINDINGS.md。其餘檔案都已寫好。",
+   "conclusion_one_line": "兩個細節合起來（E3：前 20 日漲幅 10% 才買＋掉出前 20 名才賣）是唯一明顯比 D1 好的格子，2019 起年化 59.20%（D1 41.56%、同期 0050 28.91%）、全期 44.28%（D1 30.63%、0050 21.14%），八項全過，分類「值得上 XQ 測」，配對 t 2.29。但其中一筆 7610（2025-12-12 買、2026-06-12 賣，+1,291%）占已平倉損益 40.7%；整段不准買 7610（事後）仍比同樣不准買的 D1 高 9.39／8.44 個百分點，前後兩",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s40_revenue_deadline_pit",
+   "topic": "研究中心註記（2026-11-17）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。獨立複製：成功（引擎數字逐位相同）。註記：PM 用的是細分版（2025-08 Tasi 缺快照的 182 格當可見、2026-06 的 13 格 15 日期限股當看不到）；照 SPEC",
+   "conclusion_one_line": "回測有前視，但很小。 主要修正版 ALL（期限延後月份改到期限後換股＋2026 起 15 日期限的保險／金控股在訊號日看不到）標準路徑 2019 起 48.99% → 48.76%（−0.24 個百分點），最大回撤幾乎不變；20 條路徑差中位數 −0.35（−1.43～+0.64，15/20 變低）。最壞情境（加 2020-01）約 −0.8。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s41_ins15_handling",
+   "topic": "研究中心註記（2026-11-17）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。",
+   "conclusion_one_line": "維持現狀 (a)：換股日看不到當月營收＝沒有 SURGE、持有中依規則賣出。make_list.py 選股與賣出邏輯都不用改。 (b)（持有中用上月 SURGE 判斷續抱）與 (a) 幾乎沒差別（訓練 0.00、0/20）；(c)（用上月 SURGE 參與排名）較差（訓練 −0.37、17/20 較低），也離回測較遠。判定：不通過，差異在雜訊內；事前登記的「最接近回測」規則選 A（距離 A 0.19、B 0.22、C 0.93 個百分點）。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s42_realistic_expectation",
+   "topic": "研究中心註記（2026-11-17）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json）。描述性研究，不增加 N。依賴 S39、S40（獨立複製進行中）；寫進網站前需等複製確認。",
+   "conclusion_one_line": "首次公布營收、期限前視、滑價、晚下單四項疊進去後，2019 起年化從標準路徑 48.99% 降到中性約 42%；再把對 0050 的超額打一半約 36%。最大回撤約 −35%，壞的時候 −38%～−40%。0050 同期 28.91%／−33.96%：中性每年仍多約 13 個百分點，打一半約多 7，保守約多 5。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s43_announce_exit",
+   "topic": "研究中心註記（2026-11-17）：研究員無法寫 .md，本檔由研究中心依回報原文存檔（數字未改；完整見 results.json、early_exits.csv.gz）。",
+   "conclusion_one_line": "不通過，現行出場 E0 不改。 凍結 XA_THR θ＝2.0（持股新營收首次公布、首次值 SURGE < 2.0 就隔天開盤賣）訓練 T0 過（+1.41、15/20），但驗證 V1 10/20、V2 −0.25、V3 −0.76 不過（V4 −0.08 過）。差距隨延遲天數正負交替（0、2 天正，1、3 天負）＝時點運氣。θ＝2.0 是格點上端（邊界解）。資料 28 個月、驗證期只 14 筆，檢定力低。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s44_rank_plus_threshold",
+   "topic": "FINDINGS：S44 名次＋最低 SURGE 門檻（s44_rank_plus_threshold）",
+   "conclusion_one_line": "不通過，不改策略。 F1（L_MA 前 10 名且 RET20 10%）已經把弱訊號擋掉大半：F1 只有 2.7% 的 SURGE < 2、15.9% < 2.5，幾乎全部（99.2%）落在當月全股池第 95 百分位以上。訓練期最好的 ABS_2.5（F1 且 SURGE ≥ 2.5）只多 +0.38 個百分點（12/20 條 ≥ +0.25），T0 不過。驗證期 V1 6/20、V2 −0.79、V3 −0.55，只有 V4（回撤）過。被剔除的股票逐筆超額和留下的沒有差別（同月群聚 t 在 ±1 內）。驗證期的成",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s45_universe_threshold_family",
+   "topic": "FINDINGS：S45 股池門檻有沒有被挑過（成交值 × 股價門檻家族，全部列出、不挑最好）",
+   "conclusion_one_line": "依事前規則，現行股池門檻（60 日均成交值 ≥ 1,000 萬、收盤 ≥ 10 元）沒被挑過，不必因門檻打折：現行 − 家族中位數＝+1.85 個百分點（< 3）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s46_momentum_gate_family",
+   "topic": "FINDINGS：S46 進場動能門檻有沒有被挑過（RET 門檻 × 回看期 × 深度，45 格）",
+   "conclusion_one_line": "現行（門檻 10%、回看 20 日、前 10 名）在事前列出的 45 格排第 1，現行 − 家族中位數＝+6.25 個百分點（≥ 3）→ 依事前規則判偏樂觀（被挑過）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s47_allocation_family",
+   "topic": "FINDINGS：S47 資金配置 W10_70 有沒有被挑過（衛星比例 × 每檔份數 15 格＋空位處理）",
+   "conclusion_one_line": "現行 W10_70 沒被挑過，不必因配置打折：20 條中位數 46.40% 排 8/15，現行 − 家族中位數 0.00 個百分點；Calmar 1.379 排 6/15，比家族中位數高 1.5%（門檻 10%）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s48_exit_rule_family",
+   "topic": "FINDINGS：S48 出場規則 E0 的兩個數字有沒有被挑過（排名門檻 × 出場均線，24 格）",
+   "conclusion_one_line": "現行 E0（跌出 L_MA 前 20 名、或換股日收盤 ≤ 60 日均線）在 24 格排第 13，現行 − 家族中位數 −0.03 個百分點 → 沒被挑過，出場不必打折。60 日出場均線反而是 4 條均線最差的一欄（欄中位數 44.90%，其他 45.6～47.4%）。不是孤峰。不改現行預設。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s49_trend_filter_family",
+   "topic": "FINDINGS：S49 進場均線（L_MA「站上 60 日均線」）有沒有被挑過（6 格家族）",
+   "conclusion_one_line": "現行（進場均線 60 日）在事前列出的 6 格裡排第 1，但現行 − 家族中位數＝+1.80 個百分點（< 3）→ 依事前規則判沒被挑過（不必因進場均線打折）。沒有任何一格逐條勝過現行；只有 20 日均線「比現行差」，其他 4 格「差不多」。鄰居 40／120 日只低 1.87／1.73 個百分點，不是孤峰。不改現行預設。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s4_e3_purity",
+   "topic": "FINDINGS：S4 把 E3 的優勢留下、把雜訊去掉（s4_e3_purity）",
+   "conclusion_one_line": "E3'（E3＋排除創新板＋最小買進金額；嚴成本、只上市、100 萬、10 檔、空位現金）：2019 起年化 48.60%，同期 0050 28.91%；2015-07 起全期 37.53%，0050 21.14%；2024 起 48.91%，0050 54.48%（這段輸 0050）；最大回撤 −45.3%。八項檢查全部通過，分類是「值得上 XQ 測」。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s50_exit_candidate_validation",
+   "topic": "FINDINGS：S50 S48 事後的出場候選能不能取代現行 E0（訓練→凍結→驗證一次）",
+   "conclusion_one_line": "不改。 訓練期依事前規則凍結 C2（不用排名＋20 日均線），T0 通過（+6.53 個百分點），但驗證期只跑一次的結果：V1 10/20、V2 −0.10 個百分點、V3 −1.03 個百分點，三項都沒過，只有 V4（回撤）過。C2 在訓練期的優勢幾乎全部來自 2019～2021（+15.05 個百分點），2016～2018 反而 −0.69，到了驗證期就消失了。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s51_position_size_validation",
+   "topic": "FINDINGS：S51 每檔多押一點（S70_D8／S80_D10／S100_D12）訓練→凍結→驗證一次",
+   "conclusion_one_line": "照協定通過：訓練期選 C1＝S70_D8（衛星 70%、每檔＝衛星÷8，約占總資產 8.75%），T0、V1～V4 全過。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s52_snooping_adjusted_significance",
+   "topic": "FINDINGS：S52 資料窺探校正後的顯著性（現行 E0|W10_70 對 0050）",
+   "conclusion_one_line": "現行策略 2015-07～2026-10 對 0050 年化超額約 11.7 個百分點（資訊比率 0.72、單一檢定 t 2.43；年化 34.3% 對 21.1%）。以累計約 3,006 次試驗做 Deflated Sharpe、Harvey-Liu 打折、Hansen SPA 三種校正後不再顯著：DSR≈0；SPA p 0.07～0.25（依月切點）；BHY 打折後年化超額約 0.5 個百分點。對外只能寫「歷史上有正超額，但未通過資料窺探校正」。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s53_vol_managed_sizing",
+   "topic": "FINDINGS：S53 波動調整部位家族（A 個股層 1/σ60、B 組合層衛星波動目標）",
+   "conclusion_one_line": "6 格沒有一格 Calmar 比現行好（逐條 Calmar 差中位數 −0.03～−0.07）；5 格報酬少 2.1～2.9 個百分點，B120 少 1.63（差不多）；回撤最多淺 0.64。判定 (c)：波動調整在本策略沒有改善風險調整報酬，不採用，無後續候選，不改預設。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s54_market_filter_family",
+   "topic": "FINDINGS：S54 大盤濾網家族（0050 趨勢轉弱時暫停衛星新買進）",
+   "conclusion_one_line": "空位買 0050 的濾網沒用（Calmar 持平或變差，與 S23 MA_STOP 一致；2022 段反而較深）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s55_pre2015_oos",
+   "topic": "FINDINGS：S55 真正樣本外（凍結現行規則往前延伸到 2008-01～2015-06）",
+   "conclusion_one_line": "凍結現行規則在沒看過的 2008-01～2013-01 訊號期，對 0050 年化超額只有 +1.27 個百分點，Newey-West t 0.51（資訊比率 0.23）→ 依事前判定「方向一致但不顯著」，不算支持。連同 IFRS 斷點卡住期算到 2015-06 為 −1.10 個百分點。合併 2008～2026 資訊比率 0.61、NW t 2.80，但 t 幾乎全來自已知樣本內，不能當樣本外證據。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s56_industry_cap_family",
+   "topic": "FINDINGS：S56 同產業持股上限家族",
+   "conclusion_one_line": "同產業持股上限（PIT 證交所產業別，已持有計入）沒有分散掉回撤，0 格「明顯較好」，不改預設。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s57_intramonth_exit",
+   "topic": "FINDINGS：S57 月中出場檢查家族",
+   "conclusion_one_line": "月中檢查均線能讓全期最大回撤淺約 2～3 個百分點，但只在 2024-07～2025-04 那段少跌，2022 段反而更深。依事前規則只有 D_MA2（每日 × 連 2 日收盤 ≤ 60 日均線）剛好「明顯較好」（Calmar +0.108、17/20、年化 −0.35，只比門檻多 0.008）。事後看是單一事件的好處（2019～2023 年化 −1.20、只 1/20 較好；2024-06 前最大回撤深 2.14、0/20 變淺）。列為候選但不優先，不改預設。 −15% 停損不採用。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s58_lunar_new_year_revenue",
+   "topic": "FINDINGS：S58 春節讓 1、2 月營收 YoY 失真：合併計算修正（訓練→凍結→驗證一次）",
+   "conclusion_one_line": "不改 春節確實扭曲 1、2 月營收 YoY（10 個互換年方向全部一致，1、2 月截面中位數差 8～27 個百分點；非互換年 −2.3～+4.7）。但三個修正在訓練期都沒贏現行（C1 暫停 2 月換股 −0.02、C2 12 月訊號＋合併 YoY −0.21、C3 只互換年 −0.76 個百分點）→ 凍結「不改」，T0 不過。驗證期描述 C1：V1 10/20、V2 +0.13，也不過。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s59_regime_attribution",
+   "topic": "FINDINGS：S59 策略在什麼市場環境下有超額（描述性、事後歸因，不改規則）",
+   "conclusion_one_line": "7 個環境變數（大盤 12 月動能、大盤波動、小型減大型動能、成交值變化、營收成長離散度、電子權重、名單平均 SURGE）沒有一個能穩定解釋超額（Holm p 全 ≥ 0.69），多個變數樣本外與樣本內方向相反；多變數 R² 3.4%。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s5_core_satellite",
+   "topic": "FINDINGS：S5 0050 底倉＋「L_MA 前 10 名已在漲」衛星（s5_core_satellite）",
+   "conclusion_one_line": "主格（事前指定）是衛星 70%＋門檻 10%（嚴成本、只上市、排除創新板、100 萬）：",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s60_factor_attribution",
+   "topic": "FINDINGS：S60 因子曝險與 alpha 歸因（正式淨值）",
+   "conclusion_one_line": "全期（2015-07～2026-10）對 0050 算術年化超額 11.77 個百分點；CAPM α +12.2（t 2.68）。扣小型、價值、動能、營收四因子後 α +5.16（t 1.18），約 58% 可用已知因子解釋。最大正向來源是動能（+3.46），其次營收動能（+1.95）；小型股曝險反而拖累（−2.00）。FF 五因子 α +13.1（t 3.25），因策略重押低獲利高投資股而五因子不含動能。α 依規格落在 +5～+13，沒有一種規格能穩定說顯著。XQ 門檻版扣因子後 α ≈ −1.5（t −0.29",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s61_health_light",
+   "topic": "FINDINGS：S61 策略健康度燈號（事前登記的監控規則，不擇時、不改交易）",
+   "conclusion_one_line": "S59 的三項燈號（①近 12 個月已出場勝率 < 35%、②近 12 個月單位部位超額 < 0、③連 3 個名單月選出 ≤ 2 檔；2 項以上＝紅燈）已登記，但誤報很多：策略照過去 10 年一樣有效時，5 年內至少亮一次紅燈 68.5%（S27 紅燈約 7%）。在 2011～2012 型狀態（2011-09 起連紅 17 個月）與資料中斷（2013 年全紅）會亮；樣本內紅燈之後反而大賺（20 條路徑合併紅燈後 12 個月 +26.6 個百分點）。只能當「檢查資料、下修期望」提示，不能當失效訊號。2026-10、2",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s62_small_capital_retail",
+   "topic": "S62 FINDINGS：現行策略對小資金散戶（本金 5～50 萬）可不可行？",
+   "conclusion_one_line": "只要券商能買零股，本金 5 萬到 50 萬都可行，扣完散戶摩擦後 2019 起仍比 0050 每年多 14～16 個百分點（基準情境），測試範圍內找不到「不如 0050」的門檻；真正的門檻在「只買整張」：本金 5 萬等於只買 0050，50 萬以下超額被吃掉一半以上。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s63_retail_simple_alternatives",
+   "topic": "FINDINGS：S63 散戶「做法」比較（現行 vs 簡化版，同引擎同成本）",
+   "conclusion_one_line": "沒有任何簡化版同時「省一半以上工夫又保住現行的 Calmar」→ 依事前規則沒有建議選項、不改預設。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s64_retail_behavior_tax",
+   "topic": "FINDINGS：S64 散戶「做不到」的代價與稅後報酬",
+   "conclusion_one_line": "傷害最大的不是偶爾漏做，而是「名單只買一半」（2019 起年化少約 6.0 個百分點）與「帳戶回落就停手改放 0050」（少 4.2～9.5，最大回撤沒有變淺）。漏做 10%～25% 月份只少 0.7～2.1；開盤漲超過 5% 不買幾乎沒差（3% 少 1.6）。稅每年拖 0～0.9 個百分點，0050 被拖得一樣多，稅後超額不變（約 +17.5）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s65_new_starter_entry",
+   "topic": "S65 FINDINGS：現在才開始的散戶，手上一筆錢怎麼進場做現行策略（E0｜W10_70）？",
+   "conclusion_one_line": "一次到位（照現行規則）就是最好的進場方式：分 3 個月、分 6 個月、等 0050 回落 10% 依事前規則都判「較差」，先全買 0050 晚一個月才換股「沒有明顯差別」；在 2016-02～2025-10 任一個月開始，第一年最可能賺約 29%（同期 0050 約 20%）、十分之一的月份只賺 1% 以下、最差 −15%，前三年最可能年化約 36%（0050 約 15%）、最差年化約 10%，93 個起始月沒有一個三年後輸給 0050。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s66_retail_etf_comparison",
+   "topic": "FINDINGS：S66 散戶買現成台股 ETF vs 現行策略 vs 0050（描述性，不改策略）",
+   "conclusion_one_line": "本地有資料的 17 檔台股 ETF，沒有一檔在任何期間的含息年化贏過現行策略（落後 13～56 個百分點）；除 006208（等於 0050）外也沒有一檔贏過 0050。高股息類回撤淺 6～12 個百分點，但年化少 5～8 個百分點（2024 起少 25 以上）。「0050 70%＋某 ETF 30%」沒有一個組合統計上優於單買 0050。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s67_few_picks_handling",
+   "topic": "FINDINGS：S67 名單只有 1～2 檔怎麼辦（訓練→凍結→驗證一次）",
+   "conclusion_one_line": "結論：不改",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s68_otc_universe_oos",
+   "topic": "FINDINGS：S68 上櫃獨立股池樣本外（凍結現行規則套到只上櫃）",
+   "conclusion_one_line": "結論：不支持",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s69_forward_validation_plan",
+   "topic": "FINDINGS：S69 十年前瞻驗證計畫（E0|W10_70 實盤逐日淨值對 0050）",
+   "conclusion_one_line": "以樣本內追蹤誤差（16.2 個百分點）來看，10 年前瞻紀錄也很難在統計上回答「策略有沒有用」：真實年化超額 +5 時，10 年後單尾 5% 顯著的機率只有 17%（常態假設 25%）；+12 才有 84%。所以計畫除正式界線外，另登記一條「滿 5 年累積超額為負就停用」的務實線。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s6_satellite_sizing",
+   "topic": "研究中心註記（2026-11-16，S26 除權息修正後重驗）：主判定不變（8 格仍全部「值得上 XQ 測」）。效率前緣（2019 起單一路徑）由 W10_70、WN_100、RW10_70、RWN_70 變成多了 WN_70：主格 WN_70 62.24%／−39.5% → 64.10%／−37.38%，由「不在前緣",
+   "conclusion_one_line": "前緣上「押多少錢」的結論成立；名次加權列為可選、證據較弱，不當預設。 FINDINGS：S6 衛星資金利用率與名次加權——報酬和回撤的取捨曲線（s6_satellite_sizing）",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s70_profitability_confirm",
+   "topic": "FINDINGS：S70 營收驚奇名單加一道「獲利確認」（訓練→凍結→驗證一次）",
+   "conclusion_one_line": "結論：不改",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s71_ifrs_bridge_oos",
+   "topic": "FINDINGS：S71 跨 IFRS 斷點規則，樣本外延伸到 2013-02～2015-06",
+   "conclusion_one_line": "事前登記的主規則 B2（水準校正）在 2013-02～2015-06 這 29 個月，對 0050 年化超額 +3.68 個百分點、NW t 1.49（未過 1.65）→「方向一致但不顯著」。合併 2008-01～2015-06 連續 90 個月：+2.10 個百分點、資訊比率 0.39、t 1.08。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s72_surge_placebo",
+   "topic": "S72 安慰劑檢定：超額來自 SURGE 排名，還是來自「季線＋動能＋集中」這個殼？",
+   "conclusion_one_line": "SURGE 有明確貢獻。 把 SURGE 排名換成隨機排名、其餘規則完全不動，300 次沒有一次追上現行（2019 起最高 33.47%，現行 48.76%；單尾 p＝0.0033，是 300 次能給的最小值）；現行比隨機排名中位數高 21.84 個百分點（門檻 5）。殼本身（隨機排名）2019 起年化中位數 26.92%，比 0050（28.91%）還少 1.99 個百分點——殼自己不賺超額，對 0050 的 +19.85 個百分點幾乎全部來自 SURGE 排名。描述性研究，不改策略。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s73_bad_start_history",
+   "topic": "FINDINGS：S73 一開始就大跌，歷史上多常見？之後怎樣？該不該停？（描述性，不改規則）",
+   "conclusion_one_line": "6 個交易日跌 13% 的開局非常少見：117 個換股日新起跑只有 1 次更差（2020-03-12，−18.95%）；每日接手 2,754 天裡只有 8 天（約 0.3%，落在 2020-03、2021-05、2025-03、2026-03 四段）。這種開局幾乎都是大盤一起跌。歷史上開局最差的 10% 起點，之後 12 個月報酬中位數 +34%（全部起點 +31%），判「和平常差不多」；回到起始資金中位數 0.7 個月、最長約 5 個月（位移合併樣本最長約 15 個月）。第 6 日收盤改放 0050：12 個月後",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s74_below_ma_midmonth",
+   "topic": "FINDINGS：S74 月中跌破季線的持股，撐到換股日的結果（描述性，不改規則）",
+   "conclusion_one_line": "月中首次跌破季線後撐到換股日，歷史上既沒幫忙也沒幫倒忙：132 個事件對 0050 超額平均 +0.15%、中位數 −0.46%、勝率 47%（群聚 t 0.17）。「跌破越深越該先賣」資料不支持。與 S57 一致，現行「只在換股日檢查」不需改。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s75_continuous_2008_2026",
+   "topic": "FINDINGS：S75 現行策略 2008-01～2026-10 連續帳戶長期成績單",
+   "conclusion_one_line": "100 萬從 2008-01-02 連續做到 2026-10-22：V_BRIDGE（2013 年用 S71 的 B2 校正）5,308 萬（年化 23.52%）；V_MASK（完全照現行凍結規則，2013-02～2016-01 無換股）3,883 萬（年化 21.48%）；同日買 0050 含息不動 1,291 萬（年化 14.57%）。最大回撤 −49.21%（2008-05-19→2008-10-27，2009-12-09 收復；0050 −52.38%，2010-12-03 收復）。超額幾乎全部來自 201",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s76_early_vs_late_diagnosis",
+   "topic": "FINDINGS：S76 前段（2008–2015）對後段（2016–2026）診斷（2026-11-20）",
+   "conclusion_one_line": "前段弱不是 SURGE 排名失靈（等級相關前段 0.046、後段 0.049；前 50 名對 0050 超額也一樣），而是三件事疊加：①「排名最前 10 檔特別會飆」只在 2019 年後出現；②前段每月只買得到約 3 檔、帳戶只有 24% 放在選到的股票上；③100 萬帳戶在整張時代買不起高價股，每年少約 3 個百分點。真正的分界在 2019 年，不在 2016 年。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s77_rule_from_early_period",
+   "topic": "FINDINGS：S77 反方向實驗——只看 2008-01～2015-12 訂規則，凍結後到 2016-01～2026-10 驗證一次（2026-11-21 存檔）",
+   "conclusion_one_line": "只看舊資料挑出來的規則和現行幾乎是同一條（同樣的 SURGE，只把「60 日線＋近 20 日漲 10%」換成「120 日線」）。它到沒看過的後段年化 37.8%，和現行 38.9% 差不多，明顯贏 0050 的 23.5%；但它在前段自己也只贏 0050 約 4.6 個百分點、不顯著。前段弱主要是「那個年代這類訊號本來就賺得少」，不是規則沒對上。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s78_full_period_consistent_rule",
+   "topic": "FINDINGS：S78 全期一致性規則（2008–2026 四區塊交叉驗證，2026-11-20）",
+   "conclusion_one_line": "找不到「四個區塊在沒看過資料時都明顯贏 0050」的規則：區塊外四塊超額 +7.1／−0.7／+23.2／+16.8 個百分點，2013–2016 沒贏，前後段差距也沒縮小。依事前登記的判定：這類訊號在早期本來就賺得少，不必硬改，維持現行規則。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s79_revenue_plus_other_signals",
+   "topic": "FINDINGS：S79 營收訊號再加「本機可回溯到 2008 的其他資訊」（2026-11-21 存檔）",
+   "conclusion_one_line": "加上價格動能、52 週高點、低波動、成交值、股價位階、營收年增率、連續成長、產業相對後，110 個試驗在 2008–2015 沒有一個通過事前門檻，凍結的仍是現行規則。維持現行。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s7_locked_base",
+   "topic": "研究中心註記（2026-11-16，S26 除權息修正後重驗）：判定方向不變（「晚下單很貴、押越多越貴、晚下單用 W10」；9 格仍全部「值得上 XQ 測」），次要敘述改變。鎖定代價 WN_70L − WN_70：單一路徑 −2.02 → −4.92 個百分點，回撤由淺 0.16 變深 2.41；20 條配對中位數 −",
+   "conclusion_one_line": "主格（事前指定）是 WN_70L：衛星 70%、每檔＝衛星資金 ÷ max(當月名單檔數, 5)、底倉鎖定（買股只能用衛星自己的現金和 0050，底倉只在每月換股日照 ±10 個百分點的規則調整）。條件是嚴成本、只上市、排除創新板、100 萬。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s80_market_regime_layer",
+   "topic": "FINDINGS：S80 市場狀態層（選股不動，大盤不好時怎麼處理部位，2026-11-20）",
+   "conclusion_one_line": "沒有比現行好，維持現行。只用前段挑出的規則「市場寬度（上市股站上 60 日線比例）低於 40% 就全部出場抱現金」，前段最大跌幅 −50%→−24%、年化多 2.9 個百分點，但好處全來自躲開 2008 一年；到沒看過的後段每年少賺 8.6 個百分點，跌幅沒變淺，四道事前門檻全不過。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s81_breadth_fill_hold",
+   "topic": "FINDINGS：S81 名單放寬／空名額遞補／拉長持有（2026-11-21 存檔）",
+   "conclusion_one_line": "沒有找到合格的新規則，維持現行：凍結的那一格前段只多 1.0～2.2 個百分點（門檻 3），到後段少 3.3～5.5 個百分點，四項事前標準在整張版與零股版都沒過。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s82_big_winner_dependence",
+   "topic": "FINDINGS：S82「靠大贏家」到底是怎麼回事（2026-11-21 存檔）",
+   "conclusion_one_line": "策略的錢幾乎全部來自每年 2～3 筆大贏家：報酬率前 5% 的 32 筆交易貢獻約 75% 的獲利，拿掉這 32 筆全期年化從 23.5% 掉到 13.4%，輸給 0050 的 14.6%。大贏家進場當下認不出來，是「抱出來的」；2019 年後變多主要是市場上飆股變多，訊號變強的證據不足。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s83_environment_thermometer",
+   "topic": "FINDINGS：S83 環境溫度計——策略「賺得多的年代」能不能事前或同步辨認（2026-11-21 存檔）",
+   "conclusion_one_line": "找不到任何能「事前」知道策略接下來會不會大賺的環境指標（45 個領先檢定，校正後 0 個通過）。能做的只有「同步描述」：飆股密度、大漲家數比例、右尾厚度三個指標在沒看過的 2016–2026 仍跟當下超額同向且通過校正，可放進健康燈號當環境溫度計，但不能拿來擇時。",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s84_entry_after_market_crash",
+   "topic": "FINDINGS：S84 歷史上「大盤急跌後的那一次換股」長什麼樣（2026-11-21 存檔）",
+   "conclusion_one_line": "2008-02～2026-10 的 225 個訊號月裡，符合事前定義的急跌月只有 11 個、分屬 8 段。那幾個月季線上的股票只剩約一成，名單中位數 3 檔（2 個月 0 檔），帳戶約四分之三的錢在 0050。之後 12 個月以正報酬居多但範圍很寬，2008-07 與 2011-08 是「急跌後進場又繼續跌」的反例。8 段太少，不能當預測。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s85_two_strategy_blend",
+   "topic": "FINDINGS：S85 兩套策略合併／閒置資金放哪（2026-11-21）",
+   "conclusion_one_line": "維持現行。訓練段（2016-02～2021-12）28 格合併沒有任何一格達到事前標準，沒有凍結格；驗證段只當紀錄。手上所有「第二套」在市場冷的月份都跟 SURGE 一起輸 0050（冷月相關 0.58～0.70），分散不了環境風險。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s86_retail_after_tax_frictions",
+   "topic": "FINDINGS：S86 回測沒算、但散戶真的會付的錢（2026-11-21）",
+   "conclusion_one_line": "這些回測沒算的錢，合計每年吃掉策略約 0.5～1.3 個百分點，只買 0050 也被吃掉約 0.3～1.3；兩邊差不多，所以策略領先 0050 的幅度幾乎不變（三種情境變動都在 ±0.6 以內）。唯一會明顯縮小領先幅度的是零股價差：小帳戶每筆都用零股、每邊多付 0.3%，每年再少約 3 個百分點。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s87_course_notes_untested",
+   "topic": "FINDINGS：S87 課程講義裡還沒測過的做法（2026-11-21）",
+   "conclusion_one_line": "講義現有內容（單元 01～03）唯一「沒測過、本機做得到」的做法是「用風格 ETF 的順風檢查，把 0050 那部分的錢換到順風的 ETF」；照協定測完不通過：訓練段 16 格全部比現行差（0 格有任何一條路徑為正），凍結格驗證段年化少 2.40 個百分點（0/20）。維持現行。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s88_fundamental_quality_filter",
+   "topic": "FINDINGS：S88 營收暴增但「財報品質差」是不是大輸家來源？能不能用財報濾掉壞交易（2026-11-21）",
+   "conclusion_one_line": "不通過，維持現行。訓練期最好的規則「應計比率偏高或近四季營業現金流為負就不買，錢放 0050」訓練期多 3.12 個百分點、20/20 條為正；但驗證期 20 條路徑全部輸現行（−3.16），主因是擋掉 2408（+297.5%）、6213、2451 等大贏家。大輸家也不集中在財報差的股票。凍結格和「每月隨機剔除同樣檔數」沒有分別。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s89_early_weakness_exit",
+   "topic": "FINDINGS：S89「進場後很快就不對勁」的部位，提早處理有沒有用？（2026-11-21）",
+   "conclusion_one_line": "不通過，維持現行，不加提早出場。26 格在訓練期沒有任何一格比現行好；最好的 T10_10（第 10 個交易日賠 ≥10% 就賣）驗證期只多 0.49 個百分點，而且好處幾乎全靠 2026 年兩筆。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s8_drawdown_cap",
+   "topic": "研究中心註記（2026-11-16，S26 除權息修正後重驗）：判定不變（主格 WN_70L_C12 仍「不能」）。C12 單一路徑 58.13%／−40.47% → 57.11%／−38.68%（相對 WN_70L 由深 1.13 變淺 1.10 個百分點）、保住率 93.34% → 93.16%、20 條變淺 14",
+   "conclusion_one_line": "回撤反而深 1.13 個百分點。單檔上限不是有效率的壓回撤方法。 本題最重要的發現是第 5.1 節：WN 類（每檔＝衛星 ÷ 實際檔數）用 20 條路徑看，最大回撤中位數約 −42%～−44%，比 S6／S7 寫的單一路徑 −39% 深 3～7 個百分點。只有每檔約占總資產 8% 的做法（W10_70L、上限 8%）中位數在 −36% 以內。README 第 13、14 節的回撤數字需要照這個打折。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s90_institutional_flow",
+   "topic": "FINDINGS：S90 三大法人買賣超能不能幫 SURGE 分辨好壞交易（2026-11-21）",
+   "conclusion_one_line": "不通過，維持現行。30 格裡訓練期最好的是「投信近 20 日賣超就不買（不遞補）」，訓練期 +1.04 個百分點（19/20），驗證期 −5.08（0/20），還輸給「每月隨機剔除同樣檔數」20 次裡的 16 次。驗證段 10 筆大贏家被它擋掉 4 筆，10 筆大輸家一筆都沒擋到。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s91_margin_short_interest",
+   "topic": "FINDINGS：S91 融資／融券／借券能不能幫 SURGE 避開壞交易（2026-11-21）",
+   "conclusion_one_line": "不通過，維持現行。凍結格「融券餘額占股本不在股池最高三分之一就不買、往下遞補」訓練期 +1.44 個百分點（18/20），驗證期 −10.35（0/20），V1～V4 全不過，還比隨機剔除同檔數差。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s92_receivables_inventory_filing",
+   "topic": "FINDINGS：S92 應收帳款／存貨過濾，以及 S88 改用財報實際公告日重跑（2026-11-22 存檔）",
+   "conclusion_one_line": "不通過，維持現行。應收或存貨成長比營收快的股票不是大輸家來源：10 個新格訓練期最好只多約 1 個百分點，驗證期 9 格為負、1 格接近 0。S88 的規則改用實際公告日後驗證期還是輸（−5.05、0/20），時點估計不是 S88 失敗的原因。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s93_tdcc_holder_concentration",
+   "topic": "FINDINGS：S93 集保大戶／散戶持股變化能不能幫 SURGE（2026-11-22）",
+   "conclusion_one_line": "不通過，維持現行。12 格在訓練期全部比現行差；最不差的出場格（大戶連 3 週降且 4 週人數增就在訊號日賣）驗證期 20 條路徑中位數 −1.07 個百分點（5/20 為正），還把大贏家 3017 提早賣掉（+121%→+71%），救到的大輸家 0 筆，與隨機賣分不出來。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s94_revenue_coverage_ky",
+   "topic": "FINDINGS：S94 把缺的公司營收補上後，名單與回測會怎麼變（2026-11-22）",
+   "conclusion_one_line": "新到的官方月營收彙總表補得了 KY 股、補不了下市公司：2013 年起的檔案裡沒有任何後來下市的公司，所以存活者偏誤這次量不出來（版本 C 與現行逐日相同）。補進 KY 股後（版本 B）報酬差異落在 20 條路徑的雜訊內、回撤每一條都略深，好處靠單一檔（4763 材料-KY）撐著。結論：缺口不影響結論，沒有理由為了績效改股池定義。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s95_fresh_filing_oos",
+   "topic": "FINDINGS：S95「財報剛公告／季報月進場比較好」樣本外檢驗（2026-11-22）",
+   "conclusion_one_line": "樣本外不成立：2008～2015 季報月進場的交易沒有比其他月份好（平均超額差 −1.1 個百分點，p 0.65），依事前寫死的規則判「事後巧合，結案」。「公告後 ≤10 天」在 2013～2015 只有 2 筆，無法檢定。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s96_valuation",
+   "topic": "FINDINGS：S96 估值高低（官方本益比／淨值比／殖利率）和 SURGE 交易的賺賠有沒有關係（2026-11-22）",
+   "conclusion_one_line": "不通過。訓練期看起來「虧損股和低淨值比股較弱」，但凍結格在驗證期年化少 5.14 個百分點（0/20），V1～V4 全不過，擋掉 2408、3047、1524 三筆大贏家。大贏家進場時偏貴，不是便宜股。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s97_limit_lock_execution",
+   "topic": "FINDINGS：S97 開盤鎖漲停買不到／鎖跌停賣不掉，對回測的影響（2026-11-23）",
+   "conclusion_one_line": "沒有因此高估。把限制拿掉（真的假設一定成交）2019 起只多 0.76 個百分點（標準路徑）、20 條路徑中位數只多 0.08，在雜訊內，差距幾乎全來自 4961 一筆。維持現行做法（開盤鎖漲停當天放棄、09:00 沒成交就刪單）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s98_power_and_multiple_testing",
+   "topic": "FINDINGS：S98 多重檢定校正更新＋十年實盤驗證檢定力（2026-11-26）",
+   "conclusion_one_line": "用最新數字與 4,026 次試驗重算，歷史證據校正後仍不顯著（與 3,006 次時判定相同）。十年實盤計畫只在真實強度接近回測（資訊比率約 0.75 以上）時才看得出來；若真實強度像 2008～2015（約 0.3），十年後確認有效的機率只有 12%～23%。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s99_weakness_targeted_optimization",
+   "topic": "FINDINGS：S99 針對兩個弱點的優化——月中第二次進場檢查（2026-11-26）",
+   "conclusion_one_line": "不通過，維持現行。同一期營收在月中再問一次動能門檻的 6 個變體，訓練期全部為負（−1.04～−3.00 個百分點），照登記選「不改」；凍結格 F|5 在驗證期也少 2.23 個百分點（0/20），月中補買的股票比同檔數隨機挑的動能股還差。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "s9_signal_timing",
+   "topic": "研究中心註記（2026-11-16，S26 除權息修正後重驗）：所有判定不變。A10 名次 1／1；A10 − 家族中位數 3.40／7.21 → 3.96／12.24 個百分點（仍 ≥ 3，仍改用家族中位數）。A10～A15 100 條：W10_70 中位數 43.01% → 43.17%、差的 10% 40.64%",
+   "conclusion_one_line": "複製員補充：(1) 時效遞減是凹的，集中在期限後頭一兩天；20 條路徑斜率中位數 W10 −0.95、WN −2.67 個百分點／天（20／20 為負），第 11 節「1.5／4」只適用第一天；(2) 準時（延遲 0）使用者的迴歸估計約 46.5%／59.0%，晚 0～4 天才是 43%／51%；家族差距約 6～7 成是時效、其餘是 A10 單一路徑運氣；(3) B11pes 較高的機制是出場名單用舊營收、持股留下（賣 62 對 147 筆），「假日月不換股」在 A10 上也多 4～8 個百分點，但隨機少換 49 ",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "seasonal_statarb",
+   "topic": "季節性與套利組 FINDINGS（研究員中途被停止；主研究員依 results.json 整理）",
+   "conclusion_one_line": "沒有可用策略；兩個待觀察的季節現象（52 週高點 2 月濾網、同池等權 2 月偏強）",
+   "verdict_auto": "通過／可用（含待觀察）",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "short_term",
+   "topic": "短線型態組 FINDINGS（研究員中途被停止；主研究員依 results_r1.json、results_r2.json 整理）",
+   "conclusion_one_line": "不可用 隔夜與當沖全面虧損。 全體流動股「收盤買、隔日開盤賣」每筆淨 −0.27%～−0.31%（t −12～−17）；「開盤買、收盤賣」當沖每筆淨 −0.42%（t −15～−19）。隔夜毛報酬為正（+0.19%～+0.24%），但不夠付 0.5% 成本。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "strategy_ensemble",
+   "topic": "FINDINGS：多策略綜合投組（strategy_ensemble）",
+   "conclusion_one_line": "執行：python3 -I -B build_navs.py && python3 -I -B prereg.py && python3 -I -B run.py && python3 -I -B diag.py，約 40 秒。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "technical",
+   "topic": "技術分析組 FINDINGS：經典技術分析扣成本後能否打敗大盤（上市股、只做多現股）",
+   "conclusion_one_line": "不可用。 21 條經典規則（KD、MACD、RSI、布林 3 種、帶量突破 5 種、均線 4 種、K 線 3 種，預設參數、事前固定）在挑選期 2005-01～2019-04 0 條通過（門檻：組合淨 CAGR 0 且對上市等權 t ≥ 2）。t 最高的是帶量突破持 60 日，只有 +0.58。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "timing_daily",
+   "topic": "FINDINGS：擇時開關日頻長期驗證（timing_daily）",
+   "conclusion_one_line": "執行順序：python3 -I -B prereg.py && python3 -I -B run.py && python3 -I -B diag.py",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "timing_switch",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 results.json,run.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "tpex_main",
+   "topic": "FINDINGS：主策略延伸到上櫃股（tpex_main）",
+   "conclusion_one_line": "上市＋上櫃合併版（流動性前 400，n30，滑價 0.1%）：不可用",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "turnover_buffer",
+   "topic": "FINDINGS：持股緩衝區（turnover_buffer，第 2 輪）",
+   "conclusion_one_line": "主策略（P1 × 營收）加緩衝區：不可用，維持原版。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "value_fix",
+   "topic": "FINDINGS：面板成交值異常修正（value_fix）",
+   "conclusion_one_line": "不會改變任何已報告的結論。 主策略 n30 年化少約 1～2 個百分點，n10 幾乎不變。對 0050 t 的變動在 ±0.16 以內，對等權 t 的變動在 ±0.1 以內。所有判定門檻兩邊都落在同一側。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_bensdorp_weekly_rotation",
+   "topic": "FINDINGS：Bensdorp 週輪動（Weekly Rotation）",
+   "conclusion_one_line": "momentum_family/mlib.py → exec_rebuild/exlib.py。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_betting_against_beta",
+   "topic": "FINDINGS：低 Beta／押注反 Beta（Frazzini–Pedersen 2014 BAB，只做多版）",
+   "conclusion_one_line": "不可用 主規則：Q1_EW_TAIEX，也就是市場用加權指數、縮減 β 最低 20%、等權，扣基本成本。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_broken_board_fanbao",
+   "topic": "FINDINGS：炸板次日反包（A 股「曾漲停未封」反包戰法）",
+   "conclusion_one_line": "不可用 主版（MAIN_H5）扣成本後，挑選期和驗證期都沒有勝過同池等權，也都輸給 0050。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_connors_mdd",
+   "topic": "FINDINGS：Connors 多日下跌（MDD, Multiple Days Down），200 日線上、5 日線下、5 日中 4 日收黑時買，站上 5 日線時賣（w12_connors_mdd）",
+   "conclusion_one_line": "不可用 PRIMARY 是書中積極版 AGG_NT：最多加碼到 2 單位，收盤站上 SMA5 時出場，不設停損，20 槽組合。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_connors_pctb",
+   "topic": "FINDINGS：Connors %b 策略（SMA200 之上、%b 連 3 日 < 0.2 買、%b 0.8 賣）（w12_connors_pctb）",
+   "conclusion_one_line": "不可用 主版本（PRIMARY）：個股、5 日布林通道 1 個標準差（P5_1）、基本版（不加碼）、不設停損（NT）、20 槽。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_conservative_formula",
+   "topic": "FINDINGS：Robeco 保守公式（van Vliet–Blitz 2018：低波動＋淨配息率＋動能），台股上市殖利率版",
+   "conclusion_one_line": "季底收盤算訊號，隔日開盤成交。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_dividend_month_premium",
+   "topic": "FINDINGS：預期配息月溢酬（Hartzmark–Solomon 2013 JFE）",
+   "conclusion_one_line": "不可用 判定依據（主設定，exlib 成本、滑價 0.1%，來回約 0.67%）：預期配息組（L）扣成本後減同池等權（b），每月平均如下（t 以月份分群）：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_dogs_of_tw50",
+   "topic": "FINDINGS：台灣版道瓊狗股（Dogs of the Dow）—大型股中殖利率最高 10 檔、每年換一次",
+   "conclusion_one_line": "結論：不可用",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_first_board_gap_down",
+   "topic": "FINDINGS：首板低開（昨日首板、今日低開 1%～4% 開盤買）",
+   "conclusion_one_line": "results.json：PREREG、全部結果、verdict、post_checks。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_foreign_flow_bollinger_timing",
+   "topic": "FINDINGS — w12 外資總買超布林擇時（北向資金布林擇時的台股版）",
+   "conclusion_one_line": "不可用。 主版本在挑選期和驗證期都沒有贏同池等權到 t ≥ 2；驗證期還大幅落後 0050 買進持有。18 組參數裡，沒有任何一組在任何一段通過。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_foreign_intensity_monthly",
+   "topic": "FINDINGS：w12_foreign_intensity_monthly，外資買超強度月選股（北向資金增持因子台股版）",
+   "conclusion_one_line": "月底收盤算訊號、隔日開盤成交、開盤漲停遞補）。 模擬函式與 w12_betting_against_beta 相同，是 exlib.sim_portfolio 的目標權重版。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_foreign_streak_pullback",
+   "topic": "FINDINGS：w12_foreign_streak_pullback，外資連續買超＋拉回（외국인 연속 순매수 + 눌림）",
+   "conclusion_one_line": "不可用 主版本 BASE 在挑選期和驗證期都沒過。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_gap_fill_daytrade",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 events_G2.csv.gz,events_G5.csv.gz,events_ON3.csv.gz,events_PRIMARY.csv.gz）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  },
+  {
+   "folder": "w12_limit_hit_lottery",
+   "topic": "FINDINGS：漲停次數樂透股（淨觸板率 NET20／NET60、Hung–Yang 修正 MAX）",
+   "conclusion_one_line": "不可用 依事前規則，用法 (1) 和用法 (3) 都是「不可用」。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_macd_zero_200ema_rush",
+   "topic": "FINDINGS：Trading Rush MACD（200 EMA 之上、零軸下黃金交叉、1.5R 停利）",
+   "conclusion_one_line": "不可用 主版本 A（1.5R 停利）用滑價 0.1% 判定，挑選期、驗證期都沒過：兩段都輸同池等權與 0050，而且差距顯著（t 在 −4 到 −6 之間）。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_pre_holiday_0050",
+   "topic": "FINDINGS — w12 假日前效應（Quantpedia 83；台股 Lin–Liu 2002、Gupta–Yuan 農曆年前）",
+   "conclusion_one_line": "不可用。 挑選期扣成本前確實有假日前效應，每次 +0.33%（t 3.09）。但這個超額幾乎全部來自 2005～2011 年，扣掉來回 0.271% 的成本後就沒了。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_radge_bbo",
+   "topic": "FINDINGS：Nick Radge 布林突破（BBO：100 日、上軌 +3σ 突破買、跌破下軌 −1σ 賣）",
+   "conclusion_one_line": "產出",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_residual_momentum",
+   "topic": "FINDINGS：殘差動能（Blitz–Huij–Martens 2011；Robeco、Quantpedia 136）",
+   "conclusion_one_line": "results.json：PREREG、meta、6 個組合 × 7 個期間、配對差、診斷、判定。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_second_board_relay",
+   "topic": "FINDINGS：一進二／二板接力（A 股連板戰法、日本ストップ高翌日）",
+   "conclusion_one_line": "不可用 主規格是 BASE 的 C 版（連板持有），挑選期和驗證期都輸。扣成本後，每筆事件對同池等權的異常報酬顯著為負，日曆組合遠落後 0050 和同池等權。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_stop_low_next_open_rebound",
+   "topic": "FINDINGS：跌停翌日開盤買反彈（日本ストップ安翌日寄り買い）",
+   "conclusion_one_line": "不可用 判定只看主規格的 B 版，也就是 Day3 開盤賣。這是事前固定的。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_trend_factor_hzz",
+   "topic": "FINDINGS：多均線趨勢因子（Han–Zhou–Zhu 2016 JFE；中國 A 股版 Liu–Zhou–Zhu）",
+   "conclusion_one_line": "results.json：PREREG、meta、6 個組合 × 6 個期間、配對差、診斷（IC、五分位、β̄、相關）、判定。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w12_turn_of_month_0050",
+   "topic": "FINDINGS — w12 月底月初效應（Turn-of-the-Month；Lakonishok–Smidt 1988；Quantpedia 41）",
+   "conclusion_one_line": "不可用。 挑選期與驗證期在扣成本後都沒有贏過「同池等權×曝險」，也沒有贏過「0050×曝險」。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_bias_reversion",
+   "topic": "FINDINGS：葛蘭碧買點4「負乖離過大買進」（w1_bias_reversion）",
+   "conclusion_one_line": "不可用 主版本（PRIMARY）：BIAS20 ≤ −10%、touch、不加濾網、出場 A（乖離歸零即出，最長 20 日）。扣成本後，挑選期和驗證期都沒贏同池等權，也輸 0050。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_bull_alignment_rising",
+   "topic": "FINDINGS：均線多頭排列且均線同步上揚（月換股）（w1_bull_alignment_rising）",
+   "conclusion_one_line": "不可用。 主規格是 SHORT_ALL，判定條件是「扣成本後勝同池等權（t ≥ 2）且不輸 0050」。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_canslim_proxy",
+   "topic": "FINDINGS：CAN SLIM 代理版（盈餘成長＋接近新高＋強勢＋法人＋大盤）（fundamental）",
+   "conclusion_one_line": "nav.parquet：日頻淨值。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_granville_pullback_ma60",
+   "topic": "FINDINGS：葛蘭碧買點 2/3「上揚季線量縮回測不破」（w1_granville_pullback_ma60）",
+   "conclusion_one_line": "不可用。 主規格是 MA60、回測區間 0~3%、出場 A（固定持有 20 日）。扣成本後，它在挑選期對同池等權顯著為負，在驗證期約等於 0。兩段的組合年化都大輸 0050。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_kd_high_passivation",
+   "topic": "FINDINGS：KD 高檔鈍化視為強勢買進（羅威派）",
+   "conclusion_one_line": "結果：results.json（PREREG、meta、approx_check、results、yearly_events、verdict、truelow_check）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_ma_squeeze_breakout",
+   "topic": "FINDINGS：均線糾結（5/10/20）帶量長紅突破（w1_ma_squeeze_breakout）",
+   "conclusion_one_line": "不可用。 主規格扣成本後，挑選期與驗證期都顯著輸給同池等權：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_minervini_trend_template",
+   "topic": "FINDINGS：Minervini 趨勢模板（SEPA 第二階段，8 條件）（w1_minervini_trend_template）",
+   "conclusion_one_line": "成交價格陣列與成本直接 import exec_rebuild/exlib.py，原檔沒改。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_pe_river_low",
+   "topic": "FINDINGS：本益比河流圖下緣買進（w1_pe_river_low）",
+   "conclusion_one_line": "不可用 這條規則是：本益比跌到自身 24 個月的第 20 百分位，且推算 EPS 不低於 12 個月前，就買進；本益比回到 24 個月中位數，或持有滿 12 個月，就賣出。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_rev_13m_high_stop7",
+   "topic": "FINDINGS：營收 13 個月新高＋連 2 月年增＋營收 1 億，停損停利各 7%（商周版）",
+   "conclusion_one_line": "不可用 挑選期、驗證期都沒通過。三個條件分別是：事件異常 t ≥ 2、資金曲線對同池等權 t ≥ 2、年化不輸 0050。兩段三個條件全部沒過。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_rev_record_high",
+   "topic": "FINDINGS：月營收創歷史新高（CMoney 被動投資實驗室版；含 48／13 個月新高變體）",
+   "conclusion_one_line": "產出：results.json、results_diag.json、nav.parquet、_info_{H_all,H48,H13}.pkl（每月訊號與入選明細）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_rev_yoy_turnaround",
+   "topic": "FINDINGS：營收年增率由負轉正／連 3 月遞增（營收轉機股，CMoney 教學）",
+   "conclusion_one_line": "產出",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_trust_first_buy_small",
+   "topic": "FINDINGS：投信首買／投信認養中小型股（chips）",
+   "conclusion_one_line": "結果：results.json（PREREG、meta、results、yearly_events、verdict、diag_posthoc）；每筆事件：events_.csv.gz",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_turtle_donchian",
+   "topic": "FINDINGS：海龜通道（S1 20/10、S2 55/20、2N 停損、加碼）",
+   "conclusion_one_line": "不可用 主規則 PRIMARY 是 S1 不加碼。扣成本（滑價 0.1%）後，挑選期與驗證期都沒有贏同池等權，也都輸 0050。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w1_tuyang_streak",
+   "topic": "FINDINGS — w1_tuyang_streak：土洋合作（外資＋投信同步連買 3 日）",
+   "conclusion_one_line": "不可用 主版本 TY_H20：挑選期、驗證期都沒過；持有 5 日的 TY_H5 兩段也都沒過。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_52w_low_nearness",
+   "topic": "FINDINGS：接近 52 週低點（Chen-Yu 錨定低點 NL）與 52 週低點反彈",
+   "conclusion_one_line": "不可用 主版本（Chen-Yu／Quantpedia 313，買 NL 最小 10%）在台股方向相反。 最接近 52 週低點的一組，挑選期和驗證期都顯著輸同池等權與 0050。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_adr25_breadth_timing",
+   "topic": "FINDINGS：騰落レシオ（ADR25 漲跌家數比）逆勢擇時（w3_adr25_breadth_timing）",
+   "conclusion_one_line": "判定：不可用。 判定只看事前指定的主規格：N25、L70、H120、cross、來回成本 0.1%。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_amihud_illiquidity",
+   "topic": "FINDINGS：Amihud 非流動性溢酬（流動股池內，含 Lou-Shu 成交值分量）",
+   "conclusion_one_line": "不可用 主規則（A250_Q5）挑選期與驗證期都沒有通過「扣成本後勝同池等權 t ≥ 2」。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_ath_breakout_duke",
+   "topic": "FINDINGS：DUKE 新高値ブレイク（上市以來新高＋營收成長）",
+   "conclusion_one_line": "產出",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_bollinger_squeeze",
+   "topic": "FINDINGS：布林通道壓縮（Bollinger Squeeze：BandWidth 6 個月新低後突破）",
+   "conclusion_one_line": "產出",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_clenow_stocks_on_move",
+   "topic": "FINDINGS：Clenow《Stocks on the Move》回歸斜率×R² 動能（w3_clenow_stocks_on_move）",
+   "conclusion_one_line": "check.py：獨立檢查，包括分數與 np.polyfit 比對、目標權重分布、逐年交易統計。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_connors_crsi",
+   "topic": "FINDINGS：ConnorsRSI（CRSI）超賣＋限價低接（w3_connors_crsi）",
+   "conclusion_one_line": "不可用 主版本 PRIMARY＝F200_c10_E70_A：收盤 SMA200、CRSI < 10；隔日開盤 ≤ 收盤×0.96 才以開盤價成交；CRSI 70 出場；時間停損 10 日；10 槽。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_connors_double7",
+   "topic": "FINDINGS：Connors 雙重 7 日（Double 7s），SMA200 之上收盤創 7 日新低時買、創 7 日新高時賣（w3_connors_double7）",
+   "conclusion_one_line": "不可用 主版本（PRIMARY）：N7_T20。條件是收盤 SMA200 且收盤創 7 日新低；隔日開盤買，收盤創 7 日新高時隔日開盤賣，另設 20 日時間停損，10 槽組合。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_connors_r3",
+   "topic": "FINDINGS：Connors R3（RSI(2) 連三降、RSI70 出場）（w3_connors_r3）",
+   "conclusion_one_line": "不可用 主版本（PRIMARY）是 WHS_T10：條件 (3) 採 WHS 讀法 RSI_t-2 < 60，出場為 RSI(2) 70，時間停損 10 日，10 槽。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_connors_rsi2_sma5",
+   "topic": "FINDINGS：Connors RSI(2) 均值回歸，200 日均線濾網、站上 5 日均線出場（w3_connors_rsi2_sma5）",
+   "conclusion_one_line": "不可用 主版本（PRIMARY）：th10_A_T10，即 RSI(2) < 10、收盤 SMA5 出場、10 日時間停損、10 槽。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_connors_tps",
+   "topic": "FINDINGS：Connors TPS（時間、價格、分批加碼）（w3_connors_tps）",
+   "conclusion_one_line": "不可用 主版本 P_F_T20 判定不可用",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_dividend_lowvol",
+   "topic": "FINDINGS：紅利低波（中證紅利低波 H30269／00713 選股法，簡化版）",
+   "conclusion_one_line": "股利推估邏輯複製自 w4_sun_7pct_dividend_bible（不 import）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_frog_in_pan_momentum",
+   "topic": "FINDINGS：溫水煮青蛙動能（FIP／資訊離散度 ID 篩選的 12-1 動能）",
+   "conclusion_one_line": "nav.parquet：各組合日頻 NAV。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_high_volume_premium",
+   "topic": "FINDINGS：高成交量報酬溢酬／異常成交量（GKM 2001、Kaniel-Ozoguz-Starks 41 國、Lee-Kim-Kim、RVOL）",
+   "conclusion_one_line": "results.json：PREREG、RESULTS、VERDICT。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_idio_vol",
+   "topic": "FINDINGS：特質波動率（AHXZ IVOL，雙向測）月換股",
+   "conclusion_one_line": "不可用 判定方向是 A（最低 IVOL 組），依事前規則在挑選期決定：A 對等權 t −1.69，高於 B 的 −5.75。A 在兩段都沒過。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_limitup_pullback",
+   "topic": "FINDINGS：漲停回馬槍（首板漲停後縮量回檔、收盤不破漲停日開盤）",
+   "conclusion_one_line": "不可用 主規格（縮量 0.5、觀察窗 3 日、持有 5 日）扣成本後，挑選期與驗證期都顯著輸給同池等權，也輸給 0050。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_pead_ttm_eps_proxy",
+   "topic": "FINDINGS：w3_pead_ttm_eps_proxy（盈餘公告漂移 PEAD，用本益比反推近四季 EPS 的 SUE 近似）",
+   "conclusion_one_line": "不可用 主版本（SUE_price 前 10%，持有 60 個交易日，滑價 0.1%）在挑選期和驗證期，扣成本後都沒贏同池等權，t 都接近 0。驗證期還大幅輸給 0050。依事前登記的條件，兩段都不通過，判定為不可用。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_price_delay",
+   "topic": "FINDINGS：價格延遲溢酬（Hou-Moskowitz 2005 D1）",
+   "conclusion_one_line": "結果：results.json、nav.parquet、monthly_counts_W_EW_D10.csv、run_log.txt",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_psy12_cross",
+   "topic": "FINDINGS：PSY12 心理線 12 日穿越（w3_psy12_cross）",
+   "conclusion_one_line": "不可用 主版本（PRIMARY）是 Monex 個股版：PSY12 由 ≤25 回升到 25 時進場；跌破 75、持有滿 20 日、或跌 10% 停損，三者先到就出場；組合最多 20 檔，優先買 60 日報酬最低的。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_radge_weekend_trend",
+   "topic": "FINDINGS：Nick Radge 週末趨勢交易者（Weekend Trend Trader）",
+   "conclusion_one_line": "結論：不可用",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_revenue_sue",
+   "topic": "FINDINGS：標準化月營收驚奇 SURGE（季節性隨機漫步加漂移）",
+   "conclusion_one_line": "產出",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_rsrs_timing",
+   "topic": "FINDINGS：RSRS 阻力支撐相對強度擇時（光大證券）（w3_rsrs_timing）",
+   "conclusion_one_line": "判定：不可用。 判定只看事前指定的主規格 zR2_N18_M600_T0.7_none（修正標準分 z×R²、N=18、M=600、門檻 ±0.7、不加濾網），成本來回 0.1%，看擇時組合。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_size_rotation_28",
+   "topic": "FINDINGS：二八輪動（大小型股動能輪動，空手濾網）",
+   "conclusion_one_line": "產出：results.json（PREREG、results、VERDICT、POSTHOC_checks）、navs.parquet（日頻 NAV）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_vcp_contraction_breakout",
+   "topic": "FINDINGS：波動收縮型態（VCP）突破，程式化近似版",
+   "conclusion_one_line": "不可用 組合（主判定：滑價 0.1%、每檔 5%、最多 20 檔）兩段都沒過。 過關條件是「對同池等權 t ≥ 2，且年化不輸 0050」。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_volume_trough",
+   "topic": "FINDINGS：地量見地價（w3_volume_trough）",
+   "conclusion_one_line": "不可用 主規格 B_L120_H20： 120 日地量＋收盤低於 60 日均線，地量後 10 日內放量收紅才進場，持有 20 日，停損 0.93。扣成本後兩段都明顯輸給同池等權：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_weekly_reversal",
+   "topic": "FINDINGS：一週短期反轉（Lehmann 週反轉，含產業調整、殘差、量縮輸家、持有 2 週版本）",
+   "conclusion_one_line": "不可用 主版本扣一般成本後，挑選期與驗證期都大幅輸給同池等權和 0050（對等權月 t 分別是 −5.06 和 −7.48）。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w3_weinstein_stage2",
+   "topic": "FINDINGS：Weinstein 階段分析：第二階段突破（w3_weinstein_stage2）",
+   "conclusion_one_line": "產出：results.json、results_diag.json、nav.parquet、events_V1X1／V2X1／V1X2／V2X2.csv.gz、run_log.txt、diag_log.txt",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_0050_drawdown_add",
+   "topic": "FINDINGS：0050 定期定額＋跌深分批加碼（w4_0050_drawdown_add）",
+   "conclusion_one_line": "不可用 主規格是「每月 1 單位定期定額，另存 0.5 單位預備金，0050 從前高跌 10%／20%／30% 時各投入 1/3」，扣成本。挑選期（2005-01～2019-04）和驗證期（2019-05～2026-10）的 XIRR 都比同金額純定期定額低，事件檢定的 t 也都不到 2。依事前判定規則，兩段都不過。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_buffett_roe_pe_screen",
+   "topic": "FINDINGS：存股族的巴菲特條件（w4_buffett_roe_pe_screen）",
+   "conclusion_one_line": "不可用 規則： 每月第一個交易日用 pe_5y 篩股，條件有四個：ROE 代理（PB/PE）≥ 15%、0 < PE < 15、殖利率 3%、近 3 年每年都有現金除息。全部符合的股票在隔日開盤等權買進，持有 1 個月後重新篩選。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_bullish_engulfing_low",
+   "topic": "FINDINGS：低檔多頭吞噬（紅 K 吞噬黑 K）＋放量＋確認 K（w4_bullish_engulfing_low）",
+   "conclusion_one_line": "不可用。 主規格（CONF：五個條件全部成立，t+2 開盤買）在挑選期與驗證期都不過關。扣成本後，每筆事件對同池等權的淨異常報酬兩段都是負的，日曆組合的年化也兩段都大輸 0050 與同池等權。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_choke_volume_first_red",
+   "topic": "FINDINGS：窒息量後的第一根表態紅 K（w4_choke_volume_first_red）",
+   "conclusion_one_line": "完整數字在 results.json。4 組事件明細放在 scratchpad 的 w4_choke_<規格_events.csv.gz，沒有放進研究資料夾。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_chu_jiahong_strong_bar_ma5_exit",
+   "topic": "FINDINGS：朱家泓 多頭排列＋漲幅 3.5% 長紅過前高，跌破 5 日線出場（w4_chu_jiahong_strong_bar_ma5_exit）",
+   "conclusion_one_line": "check_events.py：事後診斷與抽樣核對，不影響判定。輸出在 check_log.txt，也寫進 results.json 的 diagnostics_posthoc。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_climax_volume_black_exit",
+   "topic": "FINDINGS：高檔爆量長黑出場（疊加在主策略上的出場規則）（w4_climax_volume_black_exit）",
+   "conclusion_one_line": "其他產出：",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_daytrade_ratio_screen",
+   "topic": "FINDINGS：當沖比率籌碼濾網（w4_daytrade_ratio_screen）",
+   "conclusion_one_line": "python3 -I run.py；敏感度版本：python3 -I run.py 20。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_dryup_volume_rebound",
+   "topic": "FINDINGS：低檔窒息量後首根帶量紅 K（w4_dryup_volume_rebound）",
+   "conclusion_one_line": "不可用 主規格 K50_H10（窒息量 < 0.5 × 20 日均量，持有 10 日）連扣成本前的初篩都沒過：挑選期每筆對同池等權的毛異常報酬是 −0.51%（t_month −3.86），門檻是 ≥ +1% 且 t ≥ 2。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_historical_price_band",
+   "topic": "FINDINGS：存股估價，歷年股價法（高低價法）與股利法（便宜價買、昂貴價賣）",
+   "conclusion_one_line": "不可用 兩個主規格在價格類挑選期與驗證期，扣成本後都輸同池等權（t 全為負），也都輸 0050，判定為不可用。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_lev2_half_rebalance",
+   "topic": "FINDINGS：正 2（00631L）50％＋現金 50％ 再平衡（w4_lev2_half_rebalance）",
+   "conclusion_one_line": "產出： results.json（PREREG／results／POSTHOC_diagnostics）、nav.parquet（各規格日 NAV）。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_lin_pencil_base_breakout",
+   "topic": "FINDINGS：林則行《飆股的長相》鉛筆型平穩期後創新高＋量增＋營收成長（w4_lin_pencil_base_breakout）",
+   "conclusion_one_line": "不可用 判定對象是主規則 BASE，成本用滑價 0.1%。挑選期和驗證期兩段組合都輸同池等權和 0050，沒有一段過關。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_ma20_deduction_low",
+   "topic": "FINDINGS：均線扣抵「月線剛翻揚＋扣抵低價區上揚」（w4_ma20_deduction_low）",
+   "conclusion_one_line": "不可用。 主規格是 K5、無濾網、跌破月線出場（最長 60 日）。扣成本後，挑選期與驗證期的事件淨異常報酬都顯著為負。兩段的組合年化也都大輸 0050 與同池等權。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_obv_leads_new_high",
+   "topic": "FINDINGS：OBV 能量潮先創新高、股價還沒創新高；OBV 均線黃金交叉（w4_obv_leads_new_high）",
+   "conclusion_one_line": "不可用。 主版本 MAIN 的規則是：OBV 創 60 日新高、收盤 < 0.95 × 60 日最高收盤、收盤 MA60；出場用教學規則（收盤 < MA20 或 OBV < OBV 的 MA20），最長 40 日。扣成本後的結果：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_peg_revenue_growth",
+   "topic": "FINDINGS：w4_peg_revenue_growth，「PEG < 0.75 低估成長股」（以營收成長率代替 EPS 成長率）",
+   "conclusion_one_line": "不可用 主版本（PEG < 0.75、g＝近 12 個月營收年增率、取 PEG 最低 30 檔、PEG 1.2 提前賣、每月換股、滑價 0.1%）在挑選期和驗證期都輸同池等權，也都輸 0050。兩段都沒過門檻。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_roe_yield_compounder",
+   "topic": "FINDINGS：存股 ROE＋殖利率＋本益比篩選（隱含 ROE = PB/PE）",
+   "conclusion_one_line": "不可用 主規格（每年 7 月換股、滑價 0.1%）兩段都沒過判定：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_sun_7pct_dividend_bible",
+   "topic": "FINDINGS：孫慶龍「7% 存股聖經」（5 年平均現金股利殖利率 ≥ 7% 買、≤ 5% 賣一半、≤ 3% 全賣）",
+   "conclusion_one_line": "不可用 主規格是 E1 股利推估、遲滯帶、閒置放現金、滑價 0.1%。挑選期和驗證期都沒過判定。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_tower_line_n3",
+   "topic": "FINDINGS：寶塔線（3 日收盤）翻紅買、第 2 根轉黑賣（莊文宗雙線戰法）（w4_tower_line_n3）",
+   "conclusion_one_line": "check_events.py：事後核對與拆解，不影響判定。輸出在 check_log.txt，也寫進 results.json 的 diagnostics_posthoc。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_vol_leads_price_vma_cross",
+   "topic": "FINDINGS：量先價行，5 日均量黃金交叉 20 日均量、價格均線尚未交叉（w4_vol_leads_price_vma_cross）",
+   "conclusion_one_line": "不可用。 主規格 VL_H20（條件 1～4 全部成立、最長持有 20 日）扣成本後的結果：",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_vr_volume_ratio",
+   "topic": "FINDINGS：VR 成交量比率，低檔底部量買進、過熱出場（附 PSY 心理線）（w4_vr_volume_ratio）",
+   "conclusion_one_line": "不可用。 兩個主規格在挑選期和驗證期都沒有過關，事前固定只有 2 個檢定。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_w_bottom_neckline",
+   "topic": "FINDINGS：W 底突破頸線（w4_w_bottom_neckline）",
+   "conclusion_one_line": "不可用。 主版本（帶量突破，t+1 開盤買）在挑選期和驗證期，扣成本後都穩定輸給同池等權（t 分別為 −4.8、−4.0），也輸 0050。不扣成本時對等權仍是負的（t 為 −2.2、−2.1），所以不是成本把它吃掉，是型態本身沒有超額報酬。三個變體（不要求量、回測頸線再買、兩者合併）在兩段同樣都是負的。",
+   "verdict_auto": "不通過／不可用",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "w4_xiao_volume_dimple_attack",
+   "topic": "FINDINGS：蕭明道 凹洞量後攻擊量（量縮整理後放量）（w4_xiao_volume_dimple_attack）",
+   "conclusion_one_line": "check_events.py：事後核對、拆解、src 3 量價抽查，不影響判定。輸出在 check_log.txt，也寫進 results.json 的 diagnostics_posthoc。",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": "FINDINGS.md"
+  },
+  {
+   "folder": "xq_recon_screener",
+   "topic": "",
+   "conclusion_one_line": "（無 FINDINGS 檔，只有 diag.json,diag.py,diag_ky.json,diag_ky.py）",
+   "verdict_auto": "基礎建設／稽核／描述或未能自動判讀",
+   "source_file": null
+  }
+ ],
+ "backlog_entries": [
+  {
+   "date": "2026-11-17",
+   "id": "S45",
+   "topic": "股池門檻家族（成交值×股價 15 格，正式開關全開）",
+   "conclusion_one_line": "現行−家族中位數 +1.85 個百分點 <3 → 沒被挑過、不打折；第 1 名很薄（領先 0.01 個百分點）；保守參考 44.50%。低門檻格容量不可行。不改預設。N +14。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S46",
+   "topic": "動能門檻家族（45 格，正式開關）",
+   "conclusion_one_line": "現行排第 1、−家族中位數 +6.25 個百分點 ≥3 → 偏樂觀；主因回看 20 日；參考預期 46.40%→40.42%（P10 35.94%）。0 格勝過現行，不改預設。待獨立重現（R46）後才改網站／報告。 N +44。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S49",
+   "topic": "進場均線家族（6 格，只改進場、E0 不動）",
+   "conclusion_one_line": "現行 60 日排第 1 但−中位數 +1.80 個百分點 <3 → 沒被挑過；家族很平（44.31～46.40%）；長均線回撤較淺可另立題。SURGE 視窗維引用 S17（+1.89，沒被挑過）。不改預設、不疊加打折。N +5。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S48",
+   "topic": "出場規則家族（24 格）",
+   "conclusion_one_line": "現行排 13、−中位數 −0.03 個百分點 → 沒被挑過；60 日出場均線反而最差一欄。不改預設。候選（事後）：20 名＋120 日、不用排名＋20 日 → 交 S50 依協定訓練／驗證。N +23。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S47",
+   "topic": "資金配置家族（衛星×每檔 15 格＋空位現金）",
+   "conclusion_one_line": "現行排 8/15、−中位數 0.00、Calmar +1.5% → 沒被挑過、不打折；候選 S70_D8／S80_D10／S100_D12（每檔約 8%，回撤深 1～2 個百分點）；空位留現金 −8.15 但回撤淺 8.6。不改預設。N +13。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S50",
+   "topic": "出場候選訓練／驗證",
+   "conclusion_one_line": "訓練凍結 C2（不用排名＋20 日均線，+6.53），驗證 V1 10/20、V2 −0.10、V3 −1.03 不過，只 V4 過 → 不改，E0 維持。N +3（候選已在 S48 內，不重複計）。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S51",
+   "topic": "每檔加碼訓練／驗證",
+   "conclusion_one_line": "凍結 S70_D8，S25 全過（V2 +2.26 勉強），但回撤深 1.34、Calmar 持平、容量變差、驗證期非盲 → 列為風險偏好選項；待 R51 重現後交使用者決定。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S52",
+   "topic": "資料窺探校正",
+   "conclusion_one_line": "全期 DSR≈0、廣族群 SPA p 0.068（切點中位數約 0.13）、BHY 打折後約 0.5 個百分點 → 不顯著，G3 不通過；近親族群內顯著（p 0.028）。策略不改；履歷措辭待 R52 重現後改為「歷史正超額、未通過資料窺探校正」。N +0。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S54",
+   "topic": "大盤濾網家族",
+   "conclusion_one_line": "空位買 0050 版無效；空位留現金版回撤淺 9～11、Calmar 較好但年化少 7～10 → 0 格明顯較好，改善主要來自留現金本身。不改預設。N +7。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S53",
+   "topic": "波動調整部位（A 1/σ60、B 衛星波動目標，6 格）",
+   "conclusion_one_line": "Calmar 0 格較好、報酬少 1.6～2.9 → 不採用；加碼好處來自總曝險。N +6。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S56",
+   "topic": "同產業持股上限（2/3/4 檔×遞補與否）",
+   "conclusion_one_line": "0 格明顯較好；上限 2 檔 Calmar 較差；最大回撤段是全市場跌，分散不了。不改預設。N +6。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S57",
+   "topic": "月中出場檢查",
+   "conclusion_one_line": "D_MA2 依規則剛好明顯較好（Calmar +0.108），但好處只來自 2025-04 單一事件、2019～2023 較差 → 列候選不優先、不改預設；−15% 停損不採用。N +5。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S55",
+   "topic": "真正樣本外 2008-01～2013-01",
+   "conclusion_one_line": "年化超額 +1.27 個百分點、NW t 0.51 → 方向一致但不顯著；到 2015-06 為 −1.10。待 R55 重現後改履歷措辭。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S58",
+   "topic": "春節 1、2 月合併 YoY（C1/C2/C3）",
+   "conclusion_one_line": "訓練 −0.02／−0.21／−0.76 → 凍結不改；驗證 C1 V1 10/20、V2 +0.13；與 S34 一致。不改。N +3。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S59",
+   "topic": "環境歸因（描述）",
+   "conclusion_one_line": "7 變數皆無法解釋超額，差在選股命中率；2011～2014 型環境預期每年落後 0050 0～6 個百分點；建議健康度燈號（另題）。未重現、不對外。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S60",
+   "topic": "因子歸因（正式淨值）",
+   "conclusion_one_line": "CAPM α +12.2（t 2.68）→ 四因子＋營收 α +5.16（t 1.18），58% 可由因子解釋，主要是動能＋營收動能；五因子 +13.1；XQ 版扣因子 α≈0。與 S24/S26 一致。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S61",
+   "topic": "健康度燈號",
+   "conclusion_one_line": "5 年誤報 68.5%（遠高於預期 5～25%），樣本內紅燈後反而大賺 → 只當資料檢查提示；暫不上網站。現況綠燈。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S63",
+   "topic": "散戶做法比較",
+   "conclusion_one_line": "季換股超額消失、只持 5 檔是集中度、營收新高懶人版樣本外為負、0050 半數＝現行稀釋一半；無建議選項，不改預設。描述性。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S62",
+   "topic": "小資金可行性（5～50 萬）",
+   "conclusion_one_line": "可買零股時各本金基準情境 2019 起仍贏 0050 +14～16 個百分點，無「不如 0050」門檻；只買整張 50 萬以下超額被吃掉一半以上；低消 20 元在 5 萬本金每年多付約 4 個百分點。描述性、未重現。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S64",
+   "topic": "散戶行為與稅",
+   "conclusion_one_line": "只買一半 −6.0、回落停手 −4.2～−9.5（回撤不變淺）、漏做 25% −2.1、追高 3% 不買 −1.6、稅 0～−0.9（對 0050 超額不變）。描述性、未重現。"
+  },
+  {
+   "date": "2026-11-17",
+   "id": "S65",
+   "topic": "新手進場方式（117 個起始月新起跑）",
+   "conclusion_one_line": "一次到位最好；分 3／6 個月、等 0050 回落 10% 皆較差。第一年中位數 +29%（0050 +20%）、最差 −15%；前三年年化中位數 36%、最差 10%，93 個起始月無一輸 0050（樣本內、多頭期）。描述性、未重現。"
+  },
+  {
+   "date": "2026-11-18",
+   "id": "S67",
+   "topic": "名單 ≤2 檔的處理（加倍／不買／放寬補足）",
+   "conclusion_one_line": "訓練 +0.20／−0.17／−0.57 → 不改；驗證也不過。照現行做。N +3。"
+  },
+  {
+   "date": "2026-11-18",
+   "id": "S66",
+   "topic": "散戶 ETF 對照（17 檔，含息）",
+   "conclusion_one_line": "無一檔贏 0050（006208 除外）或現行策略；高股息回撤淺 6～12 但年化少 5～8 個百分點；70/30 組合不優於單買 0050。描述性、未重現。"
+  },
+  {
+   "date": "2026-11-18",
+   "id": "S68",
+   "topic": "上櫃獨立股池（正式開關＋除權息修正）",
+   "conclusion_one_line": "對 0050 超額 −1.19（t −0.30）／2019 起 −1.61（t −0.28）、3/20 條為正 → 不支持；與 S16 同向。股池維持只上市。N +2。"
+  },
+  {
+   "date": "2026-11-18",
+   "id": "S70",
+   "topic": "獲利確認（營業虧損不買／毛利資產低不買／依毛利資產排序）",
+   "conclusion_one_line": "訓練 +0.25／−3.38／0.00 → 不改；驗證 C1 −2.29（2/20）。擋掉 2408 類翻身股。N +3。"
+  },
+  {
+   "date": "2026-11-18",
+   "id": "S69",
+   "topic": "十年前瞻驗證計畫（已登記凍結，待 R69、待擁有者決定是否採用停用規則）",
+   "conclusion_one_line": "真實 +5 時 10 年顯著機率只有 17%；序貫界線＋「滿 5 年累積 <0 停用」務實線。工程待辦：live.json 改含息口徑。"
+  },
+  {
+   "date": "2026-11-19",
+   "id": "S72",
+   "topic": "安慰劑",
+   "conclusion_one_line": "SURGE 排名換成隨機，300 次無一追上現行（2019 起隨機中位數 26.92%、最高 33.47%，現行 48.76%；p 0.0033）；殼（季線＋動能＋集中）≈ 0050 −2 個百分點，超額幾乎全來自 SURGE 排名；純動能排名 20 條全輸、回撤 −47～−53%；原始年增率≈隨機。待 R72 重現後寫進履歷。"
+  },
+  {
+   "date": "2026-11-19",
+   "id": "S71",
+   "topic": "IFRS 斷點水準校正（B2）",
+   "conclusion_one_line": "2013-02～2015-06 超額 +3.68（t 1.49）、合併 2008-01～2015-06 +2.10（IR 0.39、t 1.08）→ 方向一致但不顯著。未重現、不改規則。"
+  },
+  {
+   "date": "2026-11-20",
+   "id": "S74",
+   "topic": "月中跌破季線事件（132 件）",
+   "conclusion_one_line": "撐到換股日對 0050 超額平均 +0.15%、勝率 47% → 看不出差別；越深越難站回但超額不更差。與 S57 一致，不改。描述性。"
+  },
+  {
+   "date": "2026-11-20",
+   "id": "S73",
+   "topic": "開局大跌的歷史",
+   "conclusion_one_line": "6 日 −13% 非常少見（117 次新起跑僅 1 次更差）；最差 10% 起點之後 12 個月中位數 +34%（與平常相近）；第 6 日停手改放 0050 的 12 個月後中位數少 19 個百分點、11/12 輸。描述性；同級急跌歷史上只有兩段。"
+  },
+  {
+   "date": "2026-11-20",
+   "id": "S75",
+   "topic": "連續帳戶 2008-01～2026-10",
+   "conclusion_one_line": "V_BRIDGE 100 萬→5,308 萬（年化 23.52%，路徑中位數 22.83%）、V_MASK 3,883 萬（21.48%）、0050 1,291 萬（14.57%）；最大回撤 −49.2%（2008）；超額集中在 2019 後。未重現。"
+  },
+  {
+   "date": "2026-11-20",
+   "id": "R75",
+   "topic": "獨立重現 S75 成功（100 項全符）。註記",
+   "conclusion_one_line": "2008 年少跌主要是起跑日慣例＋單一筆 2033；藍線比紫線 2016 後的差距來自整股時代資金規模、非規則效益；0050 早年含息來源只有一份。"
+  },
+  {
+   "date": "2026-11-20",
+   "id": "S78",
+   "topic": "全期四區塊交叉驗證（288 格）——不通過",
+   "conclusion_one_line": "區塊外四塊超額 +7.1／−0.7／+23.2／+16.8，2013–2016 沒贏；前後段差距沒縮（11.43→13.28）。多出的報酬來自不留底倉（曝險），同權重下選股只多 +0.94（t 0.44）。「每塊都好」p＝0.127；「全期有超額」p＝0.023。結論：早期這類訊號本來就賺得少，維持現行。留題庫（低優先）：120 日線＋不設漲幅門檻。資料窺探次數 +288。未獨立重現。"
+  },
+  {
+   "date": "2026-11-20",
+   "id": "S80",
+   "topic": "市場狀態層（66 格）——不通過",
+   "conclusion_one_line": "凍結規則（寬度<40% 全部出場抱現金）前段跌幅 −50%→−24%、年化 +2.9（全靠 2008），後段年化 −8.6（0/20 條較好）、跌幅沒變淺；66 格在後段年化全為負，0 格過門檻。結論：維持現行；降跌幅屬風險偏好選項（約每 1 個百分點跌幅換 0.7 個百分點年化）。資料窺探次數 +66。未獨立重現。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S77",
+   "topic": "只用 2008–2015 訂規則（147 格）、後段驗證一次——不通過",
+   "conclusion_one_line": "挑到的仍是同一個 SURGE（改 120 日線、不設漲幅門檻），前段 +4.59（t 1.28，不顯著），後段 37.80% 對現行 38.86%（−1.06；20 條路徑 0/20 為正）。結論：前段弱是那個年代這類訊號本來賺得少，不是規則沒對上；維持現行。資料窺探次數 +146。未獨立重現。共用引擎待辦：代號 2432 重用造成舊部位凍結；11 檔 2008–2009 無價格。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S81",
+   "topic": "名單放寬／遞補／拉長持有（192 格 × 整張、零股）——不通過",
+   "conclusion_one_line": "凍結格前段只多 1.0～2.2、後段少 3.3～5.5；192 格 0 格全過。放寬名單前後段都變差（成本與每檔變小）；遞補後段保得住但前段不穩；零股本身比任何規則改動有用（現行前段 +1.93→+4.98）。維持現行。資料窺探次數 +192。未獨立複製。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S79",
+   "topic": "營收加其他資訊（110 格）——不通過",
+   "conclusion_one_line": "訓練段 0 格合格，凍結＝現行；變體到後段中位數比現行少 3.26，現行排第 15／110。低波動最差；SURGE 與 6／12 個月報酬合成排名留題庫（幅度小、跌幅深）。資料窺探次數 +109。未獨立重現。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S83",
+   "topic": "環境溫度計——領先指標 0/45 通過（校正後），策略超額不延續；同步指標 6 組通過",
+   "conclusion_one_line": "飆股密度、大漲家數比例、右尾厚度可當「環境溫度計」放進健康燈號（不可擇時）。2026-10-22 讀數＝熱（連續 12 個月）。待辦：把三個溫度計接進 s61_health_light 與網站（需獨立複製定義後）。未獨立重現。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S84",
+   "topic": "大盤急跌後那次換股的歷史——225 個訊號月只有 11 個急跌月（8 段）",
+   "conclusion_one_line": "季線上只剩約一成、名單中位數 3 檔（2 個月 0 檔）、約 75% 的錢在 0050；新帳戶之後 12 個月中位數 +34.2%（最差 −7.0%、最深帳面 −33.5%），7/8 賺錢，主要是大盤反彈；反例 2008-07、2011-08。樣本太少不能當預測；不建議擇時。未獨立重現。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "R82",
+   "topic": "／R83 獨立複製——S83 對外數字全部重現（更正",
+   "conclusion_one_line": "熱連續 16 個月，非 12）；S82 主要數字重現，對外寫法改 4 處（占「選股交易損益」七成＝帳戶總獲利 47.5%；完全沒買到 13.4% vs 晚一個月補買 17.9%；不扣成本口徑註明；最大浮盈 ≥50% 為 65 筆）。已寫進 xq_scripts/README.md 第 32.1、32.2 節。待辦：網站加「7 條操作須知」與溫度計區塊（溫度計需每月更新程式）。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "R76",
+   "topic": "／R84 獨立複製——全部重現（S84 逐月相同）。對外寫法注意",
+   "conclusion_one_line": "後段去掉大贏家後超額「接近零」（取法敏感）；12 個月為日曆一年口徑；S76 L1 與重點數字是兩種算法。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S85",
+   "topic": "兩套策略合併／閒置資金（4 個同口徑候選＋3 個參考 × 4 種結構＝28 格）——不通過",
+   "conclusion_one_line": "訓練段 0 格合格、無凍結格；候選在冷月與 SURGE 相關 0.58～0.70、SURGE 輸的月份沒有一個候選是賺的；處置股 70/30 是近失；主策略合併全面較差；200 日線開關只在驗證段過（擇時）。維持現行。資料窺探次數 +28。未獨立重現。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S88",
+   "topic": "財報品質過濾（20 格）——不通過",
+   "conclusion_one_line": "訓練期「應計高或現金流負不買」+3.12（20/20），驗證期 −3.16（0/20），擋掉 2408 等大贏家；與隨機剔除無分別。大輸家不集中在財報差的股票；毛利／營益年減的組反而賺較多（財報落後約 105 天，與 S28、S70 同機制）。試驗數 +19。應收、存貨因缺資產負債表未測。未獨立重現。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S89",
+   "topic": "進場後轉弱提早出場（26 格）——不通過",
+   "conclusion_one_line": "訓練期全部為負（−0.10～−3.32），凍結格驗證 +0.49（門檻 +2）且靠 2 筆；輸家看得出來時已跌完大半（賣在 −14.5%、不賣平均回到 −7.4%）；「沒動就走」最差。維持只在訊號日檢查出場。更正：S64 的 −4.8 是帳戶層級回落停手，不是個股停損。試驗數 +26。未獨立複製。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S90",
+   "topic": "三大法人買賣超（2015 起完整資料，30 格）——不通過",
+   "conclusion_one_line": "法人特徵與交易報酬等級相關 −0.07～+0.08；「法人買超才買」訓練期就 −1.7～−10.2；凍結格（投信賣超不買）訓練 +1.04、驗證 −5.08（0/20），比隨機剔除還差，擋掉 4 筆大贏家、沒擋到任何大輸家。補上 S22 因資料不足沒做的結論。試驗數 +30。未獨立重現。"
+  },
+  {
+   "date": "2026-11-21",
+   "id": "S91",
+   "topic": "融資融券與借券（2015 起，28 格）——不通過",
+   "conclusion_one_line": "凍結格訓練 +1.44、驗證 −10.35（0/20），比隨機剔除差。融資暴增組同時包了全部大輸家與一半大贏家；融券多的反而最賺；借券無差別。可留作提醒（非過濾）：融資餘額超過股本 8%（中位數 −7.0%）、追高單（中位數 −7.1%、0 大贏家）。紀律提醒：驗證峰值記憶體 4.84GB 超標——之後協定要求「逐格產生訊號、跑完即釋放」。試驗數 +28。未獨立重現。"
+  },
+  {
+   "date": "2026-11-22",
+   "id": "S92",
+   "topic": "應收／存貨與財報實際公告日（12 格）——不通過",
+   "conclusion_one_line": "凍結格訓練 +0.98、驗證 −2.84（0/20），隨機剔除 20 次全部比它好；存貨類擋到 AI 伺服器／散熱大贏家；S88 改用實際公告日仍 −5.05，時點不是原因（資料齡 105→102 天）。描述：財報公告後 10 天內進場的 53 筆平均 +22.3%（事後、集中驗證段，不能當規則）。試驗數 +12。新資料三題（S90 法人、S91 融資融券借券、S92 應收存貨）全部不通過；累計「過濾類」研究的共同結論：大贏家進場時在價量、財報、籌碼上都不像贏家，任何過濾都會誤殺。"
+  },
+  {
+   "date": "2026-11-22",
+   "id": "S93",
+   "topic": "集保大戶／散戶持股變化（12 格，含 2 格出場端）——不通過",
+   "conclusion_one_line": "訓練期全部為負（進場過濾 −7～−14；出場 −1.4～−2.3），驗證 −1.07（5/20），提早賣掉大贏家 3017、沒救到任何大輸家。大贏家進場時多是「大戶在賣、股東人數暴增」（籌碼發散）。樣本短、檢定力低。試驗數 +12。至此新資料五類（法人、融資融券、借券、應收存貨、集保）全部不通過。"
+  },
+  {
+   "date": "2026-11-22",
+   "id": "S95",
+   "topic": "「財報剛公告／季報月進場較好」樣本外檢驗——不成立，結案",
+   "conclusion_one_line": "2008～2015 合併平均超額差 −1.1（p 0.65）；S92 的觀察只靠 2022 年後（2016～2021 的 ≤10 天組方向相反）。可留作實盤觀察（需 2026-11 後新資料另題登記）。資料窺探次數 +1。"
+  },
+  {
+   "date": "2026-11-22",
+   "id": "S96",
+   "topic": "估值（官方本益比／淨值比／殖利率，10 格）——不通過",
+   "conclusion_one_line": "凍結格驗證 −5.14（0/20），擋掉 2408、3047、1524。大贏家進場時偏貴（淨值比在全上市百分位中位數 0.81），大輸家也一樣，估值分不出來；「本益比 30 不買」訓練期 −6.80。淨值比 ≤1 的 48 筆勝率 21%、0 筆大贏家（事後觀察）。估值資料抽查通過（淨值比 100% 在 ±5% 內）。試驗數 +10。「加條件過濾」類至此全部測完（價量、財報、應收存貨、法人、融資融券借券、集保、估值、提早出場）：全部不通過。"
+  },
+  {
+   "date": "2026-11-23",
+   "id": "S97",
+   "topic": "開盤鎖漲跌停——現行回測沒有高估",
+   "conclusion_one_line": "引擎本來就有「開盤漲停不買、跌停順延」（s10lib 第 247、322 行；總監派題時誤以為沒有，已更正）。拿掉限制只多 0.76（標準路徑）／0.08（20 條中位數）個百分點。2015-07 起名單 548 筆中開盤鎖漲停 4 筆（0.73%）。待辦：連續引擎 2015-06 前應改用 7% 漲跌幅（全期 23.56%→23.50%、2008～2015H1 7.32%→6.74%），是否更新對外的 2008 起數字需稽核重現後處理。"
+  },
+  {
+   "date": "2026-11-24",
+   "id": "R97",
+   "topic": "（稽核）獨立重現 S97 的 7% 漲跌幅修正——成功，數字完全相同。對外的 2008 年起數字應更新",
+   "conclusion_one_line": "年化 23.56→23.50、最大回撤 −49.21→−49.91、100 萬→5,294 萬、2008～2015 年中 7.32→6.74；14 勝 5 負不變；正式引擎 48.86% 不受影響。待辦（工程）：cslib.Panel 加日期開關（含 2008-10 跌幅 3.5%）、重跑 s75 v2 全套後換數字，並同步專案報告、網站、xlsx。另列未驗證：早年手續費 2.8 折是否合理、2014 前除權息參考價。"
+  },
+  {
+   "date": "2026-11-26",
+   "id": "R98",
+   "topic": "（稽核）",
+   "conclusion_one_line": "總監對產品擁有者講的逐筆統計與 t 值全部重現。帳戶層級 t 2.54（相依調整後 2.3～2.9），過 2 沒過 3，成立。弱點是集中：627 筆去掉最賺 12 筆 t 就低於 2、去掉 28 筆平均超額 ≤ 0；225 個月去掉最好 3 個月 t 低於 2。逐筆 t 3.65 不宜對外單獨引用。同日另派 S98（檢定力與多重檢定更新）、S99（針對盤整盤與大贏家依賴兩個弱點的優化，先盤點再選 1 題）。"
+  },
+  {
+   "date": "2026-11-26",
+   "id": "S99",
+   "topic": "針對兩個弱點的優化（先盤點 25 個已測方向，再選 1 題）",
+   "conclusion_one_line": "月中第二次進場檢查——不通過。6 格訓練期全負（−1.04～−3.00），凍結格驗證 −2.23（0/20），月中補買 45 筆勝率 31.1%、平均 −2.24%，比隨機挑還差。2008～2015 年中 6.74%→7.08% 但來自多曝險、隨機對照 17/20 未達標。試驗數 +6（累計約 4,032）。下一題候選：W2-A「撐過第二份營收才買滿」。"
+  },
+  {
+   "date": "2026-11-27",
+   "id": "S100",
+   "topic": "分批買進（先買半份、通過第一次檢查才補滿；8 格）——不通過",
+   "conclusion_one_line": "訓練期全負（−3.24～−9.35），驗證 R1 同曝險隨機對照只贏 4/20，回撤反而深 6 個百分點；前 5% 占比 69.6%→79.6%、其餘 95% 超額 −0.37%→−1.59%。原因：大贏家補買時已漲中位數 +17%。試驗數 +8（累計約 4,040）。弱點 2 已三題同向失敗（S89、S99、S100），建議改列「已知且暫無解的性質」。"
+  },
+  {
+   "date": "2026-11-27",
+   "id": "S101",
+   "topic": "報告警訊診斷（描述性，試驗 +0）",
+   "conclusion_one_line": "⚠/△ 中第 8、9、13、11 日版主要為規格口徑；第 7 項市場結構為底、2011～2013／2019 選股超額為負推過門檻；策略弱點集中在超額層（超額 SR 0.65、DSR 22%、逐筆前 5% 占超額 123%）。未測候選 U1 上月名單遞補、U2 破線後站回買回、U3 訊號新鮮度，待使用者決定。"
+  },
+  {
+   "date": "2026-11-27",
+   "id": "S103",
+   "topic": "台指期疊加（F1a beta 中性、F1b 期貨加槓桿、F2 條件避險、F3 底倉改 TX）",
+   "conclusion_one_line": "驗證期全部不及格（0/20 路徑三項全過），不採用。主因 0050 與 TX 追蹤差大（2024 年 +48.6% 對 +28.2%）；槓桿使 MDD 惡化 10pp 以上；條件避險在 V 型反彈虧損。流程瑕疵：FROZEN 後修 run_s103.py 一行（20 路徑鍵名），已記錄。未獨立重現。"
+  },
+  {
+   "date": "2026-11-27",
+   "id": "S102",
+   "topic": "U1（上期前 10 名遞補）／U2（破線賣出後站回買回）",
+   "conclusion_one_line": "兩題都不通過，正式策略不改。U1 驗證期 V1～V3 ✗、遞補 39 筆勝率 33%、集中度上升；U2 V1/V3/V4 ✓ 但 V2 ✗（中位數 +0.75 < +2），好處全在 2024 後、12 筆，列前瞻觀察。試驗數 +5，累計約 4,045。U1 定義於登記前改過一次（已記於 PREREG）。未獨立重現。"
+  },
+  {
+   "date": "2026-11-27",
+   "id": "S105",
+   "topic": "底倉改 00631L（L1 衛星 85%＋15% 正2、L2 多放現金、L3 加曝險）",
+   "conclusion_one_line": "不採用。凍結 L1_B 驗證期年化 +3.8pp 但 MDD 多跌 5.8pp、Sharpe 1.451 < 1.518，0/20 路徑全過；多賺只是槓桿。存疑：repo 內 00631L 價格檔 2024～2026 相對「每日 2×0050」落差 −25～−59pp/年，可能是資料問題或真實追蹤差，未向第二來源查證；若資料有誤需重跑。未獨立重現。"
+  },
+  {
+   "date": "2026-11-27",
+   "id": "S104",
+   "topic": "空方／權證",
+   "conclusion_one_line": "三題不可用。K1 營收負驚奇放空腿驗證期年化 −17.3%（20/20 為負），多 100%＋空 30% 年化少 6pp，只是比較貴的減碼；K2 小哥式雙向（20MA 斜率＋布林）驗證期 −8.5%、V1～V4 全不過，成本吃掉毛利；K3 合成權證 20% 資金年化 +7.4pp 但 MDD 深 13.9pp、Sharpe 降，且對隱波假設極敏感（1.5 倍時歸零），只能當方向參考。放空限制未模擬（偏樂觀）。未獨立重現。"
+  },
+  {
+   "date": "2026-11-27",
+   "id": "R107",
+   "topic": "完整報告獨立複製（不讀原程式）",
+   "conclusion_one_line": "116 項中 114 項一致，指定核心 114/114 全部一致（複利、9 核心、14 項中可由淨值算者、蒙地卡羅、滾動、對照組、判定 ✓7 ⚠4 △3）。不一致 2 項皆為加列（換股執行日／訊號日 PnL 占比），因換股日曆 226 對 225 天，不影響判定。第 5、9、10 項需引擎，未獨立重算。"
+  },
+  {
+   "date": "2026-11-27",
+   "id": "S106",
+   "topic": "新股抽籤＋處置股盤點",
+   "conclusion_one_line": "抽籤（篩選：現增價差 ≥5%、初上市櫃興櫃價差 ≥20%，撥券日開盤賣，扣 20 元處理費、50 元郵寄費、賣出成本）每身分證年期望淨收益 2020～2025 中位數約 1.5 萬（最差 2023 年 0.8 萬、2025 年 4.4 萬），但分布偏、15～42% 年份為負；需獨立現金池 10～30 萬，不可從 0050 挪（機會成本大於收益）。破發約 3%。處置股：事件層近年為正但挑選期 t<2、長歷史不成立、需常備現金、與主策略月超額相關 0.5～0.7，維持紙上前瞻（2027-08 重評）。"
+  },
+  {
+   "date": "2026-11-28",
+   "id": "R108",
+   "topic": "獨立複製 S102 U2|any（不讀原程式）",
+   "conclusion_one_line": "51 項全部一致（誤差 1e-14），驗證期年化差中位數 +0.745 個百分點（20/20 為正）、V1/V3/V4 過、V2 不過、總判定不通過，12 筆買回逐筆相同（2344 一筆約占七成損益）。結論成立：U2 只列前瞻觀察。"
+  },
+  {
+   "date": "2026-11-29",
+   "id": "S107",
+   "topic": "ROIC／研發強度品質過濾（講義最後一項未測做法）",
+   "conclusion_one_line": "不通過。訓練期最佳 Q2「ROIC<0 不買遞補」+0.65（T0 門檻 +1 未過）；凍結驗證 −1.61 個百分點（0/20），被擋名單含 2408 +297%、3047 +131%。財報落後約 100 天、大贏家常是帳面 ROIC 差的翻身股（第六次重現：S29、S70、S88、S92、S96、S107）。講義 12 項全部測完。試驗數 +4，累計約 4,049。有息負債以非流動負債代理（已記）。未獨立重現。"
+  },
+  {
+   "date": "2026-12-01",
+   "id": "S108",
+   "topic": "只買整張、資金彈性（描述性，N+0，80 格；基準 48.86／34.46／381／46.42 逐日差 0）",
+   "conclusion_one_line": "2019 起 20 路徑中位數（0050 28.82%）Z0 零股 100 萬 46.72%；W1 整張買不起放棄 100/200/300/500 萬＝41.65/44.59/45.51/46.17%（500 萬才差 <1 個百分點）；W2 四捨五入至少 1 張 100 萬 48.60% 但單檔最大權重 78.6%、2015 起回撤 −46.6%，多賺來自曝險與集中，300～500 萬風險才回到零股版水準；W3 每檔固定 1 張（外部注資、時間加權）35.55%，需最多 684 萬。建議：本金 <300 萬用整張＋"
+  },
+  {
+   "date": "2026-12-02",
+   "id": "R109",
+   "topic": "獨立複製 S108（不讀原程式）",
+   "conclusion_one_line": "基準逐日差 0；W1 100/500 萬與 Z0 差 0；W2 因三個細節讀法（目標股數除數、半額門檻、減碼只賣整張）差 −0.11／−0.27 個百分點，改成同讀法後逐位相同。建議成立：100 萬整張＋零股混用；只買整張且買不起就放棄需約 500 萬（差 −0.82）；W2 小本金多賺靠集中（單檔最大 78.6%、2015 起回撤 −46.7% 對 −33.5%），不採用。"
+  },
+  {
+   "date": "2026-12-02",
+   "id": "S109",
+   "topic": "訊號新鮮度（U3）",
+   "conclusion_one_line": "不通過。現行 84% 交易本來就是「首次」，F3 首次優先幾乎等於現行（驗證 +0.46，全來自 2026-05 一次換股，V2/V3 不過）；F1 只買首次 −1.20、F2 只買連續 −7.86（訓練 0/20）。描述證據互相矛盾。不再往名單內排序／新鮮度調參。試驗數 +3，累計約 4,052。未獨立重現。"
+  },
+  {
+   "date": "2026-12-02",
+   "id": "S110",
+   "topic": "讓獲利奔跑（浮盈大的部位放寬出場）",
+   "conclusion_one_line": "不通過。凍結 G2（浮盈 ≥50% 只看季線）訓練 +8.43（20/20），但禁買 2021 航運三檔（2615/2609/2603）後降為 −0.26；驗證期 V1 不過（10/20）、R2 不過（+1.44，10/20），主跑 43.66% 對 44.70%；延長持有的 10 筆有 7 筆吐回獲利；集中度上升。2008～2018 略差。試驗數 +4，累計約 4,053。未獨立重現。"
+  },
+  {
+   "date": "2026-12-03",
+   "id": "S111",
+   "topic": "月初試算 vs 訊號日正式名單（描述性）",
+   "conclusion_one_line": "訊號日前 5 個交易日的試算買進名單只有 22% 進正式名單、78% 沒進（前 10 日 83%）；照試算提前買 E5／E10 2019 起每年少 3.20／4.19 個百分點，20 路徑 0/20 贏；早買到真正入選者多賺，但被換掉的股票（來回成本＋報酬差）吃掉更多。結論：試算只用來預習與準備資金，不提前下單。未獨立重現。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "R110",
+   "topic": "獨立複製 S111（不讀原程式）",
+   "conclusion_one_line": "重疊率逐月相同（k=5 試算沒進正式 78.56%）；E5／E10 20 路徑中位數 −3.43／−4.30（原 −3.20／−4.19），0/20 勝；100 萬主路徑差異來自拉回檢查日慣例，改成 S111 讀法後逐位相同。建議「不要照試算提前下單」成立。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S114",
+   "topic": "台指期隔夜效應",
+   "conclusion_one_line": "不可用。凍結 O3（加權站上 20MA 才隔夜）訓練 Sharpe 1.11（仍輸買進持有 1.20）；驗證年化 7.4%、Sharpe 0.66、在場夜淨 t 1.44（門檻 2），C1/C2 不過；成本加倍 t 0.73；微台成本吃掉 91%。隔夜毛報酬存在，但只持有夜間放掉一半曝險、扣成本後追不上買進持有。落選 O2 驗證期四項過但訓練 t 1.29、報酬集中 2026，不作證據。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S113",
+   "topic": "短線盤點＋投信首次連買短線",
+   "conclusion_one_line": "盤點 26 列，個股短線全數不可用（共通原因：來回成本約 1.2% 吃光毛優勢、盤後資訊要隔天開盤才能用、毛效應多集中在 2015 前、2024 起權值股行情）；能過的只有處置股（待觀察）與 SURGE 本身。投信首次連買 X1|H10：訓練每筆淨 +0.67%（t 0.92），驗證每筆淨 −2.30%、組合年化 −10.7%，不可用。N +6。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S112",
+   "topic": "外資台指期淨未平倉波段",
+   "conclusion_one_line": "不可用。凍結 A_F20（外資 20 日淨流量0，TX）驗證年化 8.3%、Sharpe 0.64（買進持有 26.3%／1.13）；B_L60（0050 版）13.0%／0.90（0050 33.1%／1.32）。重要發現：research/tw_rule_edges/tx_signal_strategies.py 的探索稿有前視（法人資料 15:00 公布卻用當天收盤上車），合法口徑報酬大幅縮水，預測力多在可成交前已反映。法人資料本機只從 2018-06 起。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S115",
+   "topic": "財報季效應（截止日後營收年增率前 1/5）",
+   "conclusion_one_line": "不可用。凍結 G2（持有 10 日）驗證 23 窗平均淨超額 +0.23%、贏 0050 10/23、t 0.28；原研究的 t 3.49 是對上市等權、未扣成本。與 SURGE 日報酬相關 0.82、SURGE 持股日 90% 在其名單內——是 SURGE 的稀釋版，無分散效果。N +6。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "IDEA-01",
+   "topic": "候選點子 27 個、初篩 5 題（2016～2021 粗算，非驗證）。推薦順序",
+   "conclusion_one_line": "①融券強制回補軋空（初篩每筆淨 +1.03%、t 3.12，進場日敏感）②台指期月底月初效應（每筆淨 +0.46%、t 2.07，和 SURGE 幾乎無關）③除息季逆價差換倉（未初篩）④上櫃轉上市掛牌前（樣本僅 28 筆）⑤現增除權前（看過資料才提，需新期間驗證）。不推薦：投信作帳、融資斷頭反彈、借券回補、ETF 折溢價、可轉債、美股夜盤。派 S116（融券回補）、S117（期貨月初）、S118（現增除權）。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S117",
+   "topic": "台指期月底月初效應",
+   "conclusion_one_line": "不可用。凍結 G1 驗證 57 筆每筆淨 +0.32%（t 0.64）、Sharpe 0.30（買進持有 1.08）、拿掉最賺 5 筆為負；2016-10 後月初幾天並不比平常日好（扣同天數平均日報酬後訓練 +0.21%、驗證 −0.06%）；長歷史效應集中 2005～2010。持有日與 SURGE 相關 0.84，初篩「幾乎無關」不成立。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S116",
+   "topic": "融券強制回補軋空",
+   "conclusion_one_line": "不可用。最後回補日其實是停券區段第 2 天；本機無法證明停券在進場前已公開，改用「去年停券日 +364 天」近似（±5 日內命中 63%）後，訓練期 t 3.12 消失（最佳 C4 t 1.47）；凍結 C4 驗證 228 筆淨超額 −0.04%、月叢集 t 0.38、拿掉最賺 5 筆為負。初篩偏強部分來自用了進場當天盤後才公布的券資比。即使事前知道實際停券日，嚴成本下也只 t 1.98、中位數為負。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "AUD-1204",
+   "topic": "稽核",
+   "conclusion_one_line": "①兩來源 10 月營收不一致的 2 檔上市（3593、6472）離前 20 名門檻很遠，換官方數字整份重排名單不變；12/11 當晚要對 11 月營收重跑兩來源比對（前 25 名＋持股）。②網站模擬帳戶 69 項、preview 85 項獨立重算全部一致（12/3 收盤：總資產 951,623）。附帶發現待處理：holdings 合計列備註文字與含息口徑矛盾（第一次除息前要改）；除權息事件日落在休市日的不會被套用（封存中 10 筆，規則上的洞，待量化）；tw_revenue.csv 9 月有 9 家上市沒吃到事後更"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S118",
+   "topic": "現金增資除權前買進",
+   "conclusion_one_line": "不可用。訓練（2015-04～2019-04）6 格全負（原窗 k=10 每筆淨 −1.89%、t −2.53）；凍結 G3（k=15）驗證 141 筆每筆淨 +0.82%（t 0.79）、相對 0050 −1.42%、拿掉最賺 5 筆為負、組合 17.0% 對 0050 24.9%。走勢：除權前 20～6 日漲、最後 4～5 日回落。與 SURGE 重疊 0、相關 0.01，但容量小。流程註記：研究員讀 tsd 的 MOPS 主旨時 git 自動從既有官方資料倉庫（jb7k6295r7-bot/tw-stock-"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S119",
+   "topic": "台指期均線趨勢濾網",
+   "conclusion_one_line": "依事前登記不通過。凍結 G1（加權站上 20 日線才持有 TX 多單）驗證期收盤成交版四項全過（年化 18.8%、Sharpe 1.24、MDD −15.8%），隔日開盤成交版 Sharpe 1.07、槓桿後年化 23.5% 兩項不過（TX 買進持有 25.3%、Sharpe 1.11、MDD −30.3%）；事前寫死兩版都要過。贏買進持有全靠 2022 一年；與 SURGE 日相關 0.51。定位：曝險約四成、回撤砍半的大盤部位，不是贏大盤的策略。可列前瞻紙上追蹤候選，SURGE 不改。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S120",
+   "topic": "跨資產 ETF 月頻輪動／配置",
+   "conclusion_one_line": "不通過。訓練期（2017-01～2021-12）雙動能四格 Sharpe 全輸 0050；凍結 B（0050 40／00646 30／00679B 20／00635U 10 季調）驗證年化 17.0%、Sharpe 1.17、MDD −21.8%，0050 為 29.6%／1.21／−33.9%；只過「回撤淺」一項。與 SURGE 日相關 0.73，2022 股債雙殺長債無保護。流程註記：研究員暫存檔（etf_daily.parquet 約 10MB 等 3 檔）被 22f9d383 一併提交，本次提交刪除；歷史不"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "EXEC-1204",
+   "topic": "產品擁有者實際帳戶工具",
+   "conclusion_one_line": "owner_orders.py（下單表，選股／配置／漲跌停沿用正式程式）、owner_fills.py（成交→帳戶、成交價對開盤差）、test_owner_tools.py（總監重跑全部通過）、state/owner/（空手、現金 100 萬）。12/11 晚間排程已加入 owner_orders 指令。待產品擁有者決定：(a) 第二個月起 3% 緩衝算法；(b) 漲停沒買到的錢要不要當天改買 0050；(c) 極小零股要不要省略。目前一律照現行規則、不動。"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "S121",
+   "topic": "台指選擇權 PCR（未平倉比）擇時",
+   "conclusion_one_line": "不通過。凍結 G5（PCR 低於過去 250 日 20 分位空手）驗證期 Sharpe 0.83 對 TX 買進持有 1.11、MDD −29.4% 對 −30.3%、同波動年化 16.0% 對 25.3%，三項全不過；alpha t −0.05；五年全輸。未凍結的「PCR 高做多」格驗證期好看但訓練期被淘汰、方向在三段時間反覆，不得採用。研究三席改派 IDEA-02 候選再盤點。"
+  }
+ ]
+}

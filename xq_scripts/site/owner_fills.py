@@ -18,8 +18,13 @@
 # 「差%」＝成交均價 ÷ 當日整股開盤價 − 1；「不利差%」買進＝差%、賣出＝−差%（正的＝比開盤價吃虧）。
 #   回測假設照開盤價成交再加每邊「半檔＋0.3%」；S86 指出零股實際差多少是最大的未驗證成本，所以零股、整股分開統計。
 # 成本：買進總成本＝成交金額＋手續費；賣出依平均成本法沖銷，已實現損益＝成交金額 − 手續費 − 交易稅 − 沖銷成本。
+# 2026-12-04 加（EXEC-1204b；兩個都只提醒，不改帳、不改規則、不下單）：
+#   - 沒成交提醒：拿 orders/ 最近一張下單表對成交紀錄，列出「該賣沒賣到」（下一個交易日再掛，附掛單價算法）、「該買沒買到」（錢留現金、下月重新分配），
+#     以及賣單沒成交時交割現金夠不夠的估算。寫在 fill_report.txt 第五節。
+#   - 除權息／減資／分割提醒：呼叫 owner_events.py（只讀本機事件資料），列出持有期間已發生但 cash_events.csv 還沒記的、和未來 10 個交易日內看得到的。
+#     寫在 fill_report.txt 第六節與 event_reminders.txt。不會自動寫 cash_events.csv。--no-event-check 可以關掉。
 # 個資：這些檔只記代號、股數、價格、日期、現金；不要放姓名、帳號、券商。
-import argparse, csv, glob, io, json, os, subprocess, sys
+import argparse, csv, glob, importlib.util, io, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OWNER_DEFAULT = os.path.join(HERE, "state", "owner")
@@ -90,8 +95,8 @@ def read_events(path):
     return out
 
 
-def official_opens(repos, day):
-    """官方日 K 那一天的整股開盤價 {代號: 開盤}；依序試各倉庫，都讀不到回傳 None（不連網、不猜）。"""
+def official_opens(repos, day, field="open"):
+    """官方日 K 那一天的整股開盤價 {代號: 開盤}（field="close"＝收盤價）；依序試各倉庫，都讀不到回傳 None（不連網、不猜）。"""
     env = dict(os.environ, GIT_NO_LAZY_FETCH="1")
     for rp in repos:
         if not rp or not os.path.isdir(rp): continue
@@ -100,16 +105,17 @@ def official_opens(repos, day):
         out = {}
         for row in csv.DictReader(io.StringIO(r.stdout.decode("utf-8-sig"))):
             if (row.get("market") or "") not in ("twse", "tpex"): continue
-            try: o = float(row.get("open") or "")
+            try: o = float(row.get(field) or "")
             except ValueError: continue
             if o > 0: out[str(row.get("stock_id")).strip()] = o
         return out
     return None
 
 
-def replay(init_cash, fills, events):
-    """從起始現金把事件與成交照日期重算。回傳（現金, 持股 {代號: [股數, 總成本]}, 已實現損益, 逐日現金最低點, 警告）。"""
-    cash = float(init_cash); pos = {}; realized = 0.0; warn = []; low = (cash, None)
+def replay(init_cash, fills, events, strict=True):
+    """從起始現金把事件與成交照日期重算。回傳（現金, 持股 {代號: [股數, 總成本]}, 已實現損益, 逐日現金最低點, 每個成交日的現金 {日期: dict}）。
+    strict=False：現金變負也繼續算（只給「沒成交提醒」估交割現金用；正式記帳一律 strict）。"""
+    cash = float(init_cash); pos = {}; realized = 0.0; daily = {}; low = (cash, None)
     days = sorted({f["日期"] for f in fills} | {e["日期"] for e in events})
     for d in days:
         for e in [e for e in events if e["日期"] == d]:
@@ -119,21 +125,22 @@ def replay(init_cash, fills, events):
                 if not e["代號"]: raise SystemExit(f"現金事件檔第 {e['row']} 列股數調整要填代號")
                 p = pos.setdefault(e["代號"], [0, 0.0]); p[0] += e["股數變動"]
                 if p[0] < 0: raise SystemExit(f"現金事件檔第 {e['row']} 列：{e['代號']} 調整後股數變成負的")
-        fs = [f for f in fills if f["日期"] == d]
+        fs = [f for f in fills if f["日期"] == d]; c0 = cash; pay = got = 0.0
         for f in sorted(fs, key=lambda f: (f["買賣"] != "賣", f["row"])):          # 同一天先算賣再算買（和交割淨額一致）
             n = f["成交股數"]; f["成交金額"] = n * (f["成交均價"] or 0.0); f["已實現損益"] = None
             if not n: continue
             p = pos.setdefault(f["代號"], [0, 0.0])
             if f["買賣"] == "買":
-                p[0] += n; p[1] += f["成交金額"] + f["手續費"]; cash -= f["成交金額"] + f["手續費"]
+                p[0] += n; p[1] += f["成交金額"] + f["手續費"]; cash -= f["成交金額"] + f["手續費"]; pay += f["成交金額"] + f["手續費"]
             else:
                 if n > p[0]: raise SystemExit(f"成交紀錄第 {f['row']} 列：{d} 賣 {f['代號']} {n:,} 股，但帳上只有 {p[0]:,} 股（少記了買進、或代號打錯？）")
                 c = p[1] * n / p[0]; net = f["成交金額"] - f["手續費"] - f["交易稅"]
                 f["已實現損益"] = net - c; realized += net - c
-                p[0] -= n; p[1] -= c; cash += net
+                p[0] -= n; p[1] -= c; cash += net; got += net
+        if fs: daily[d] = dict(成交前現金=c0, 買進應付=pay, 賣出實收=got, 成交後現金=cash)
         if cash < low[0]: low = (cash, d)
-        if cash < -0.5: raise SystemExit(f"{d} 的成交算完之後現金變成負的（{cash:,.0f} 元）。請檢查成交紀錄有沒有重複或打錯；如果是另外匯錢進來，請在 cash_events.csv 記一筆「入金」。沒有寫任何檔。")
-    return cash, {c: p for c, p in pos.items() if p[0]}, realized, low, warn
+        if strict and cash < -0.5: raise SystemExit(f"{d} 的成交算完之後現金變成負的（{cash:,.0f} 元）。請檢查成交紀錄有沒有重複或打錯；如果是另外匯錢進來，請在 cash_events.csv 記一筆「入金」。沒有寫任何檔。")
+    return cash, {c: p for c, p in pos.items() if p[0]}, realized, low, daily
 
 
 def slip_stats(fills):
@@ -163,6 +170,96 @@ def pick_base(plans_dir, last_fill_day, n50, override, prev):
     return b, f"{best[2]}（訊號日 {best[0]}）的換股後底倉 {best[1]:,.0f} 股" + ("" if b == best[1] else f"，但實際 0050 只有 {n50:,} 股，改記 {b:,.0f} 股")
 
 
+def _limit_prices():
+    """monthly_rebalance.py 的 limit_prices（只用標準函式庫；和 owner_orders.py 同一個函式，不另寫一份）。讀不到回傳 None。"""
+    try:
+        sp = importlib.util.spec_from_file_location("monthly_rebalance", os.path.join(HERE, "monthly_rebalance.py")); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+        return m.limit_prices
+    except Exception:
+        return None
+
+
+def unfilled(plans_dir, fills, pos, daily, closes=None):
+    """拿最近一張「有成交紀錄」的下單表對成交紀錄。只提醒，不改任何東西。
+    pos＝{代號: [股數, 成本]}（目前持股）；daily＝replay() 的每日現金；closes(日)＝{代號: 官方收盤} 或 None。
+    回傳 dict(lines＝報告文字, sells＝該賣沒賣到, buys＝該買沒買到, cash＝交割現金估算, sheet＝用的下單表檔名)。"""
+    out = dict(lines=[], sells=[], buys=[], cash=[], sheet=None, extra=[])
+    sheets = []
+    for p in sorted(glob.glob(os.path.join(plans_dir, "owner_orders_*.json"))):
+        try: J = json.load(open(p, encoding="utf-8"))
+        except Exception: continue
+        if J.get("訊號日") and isinstance(J.get("下單表"), list): sheets.append((J["訊號日"], os.path.basename(p), J))
+    sheets.sort(key=lambda x: x[:2])
+    if not sheets:
+        out["lines"] = ["  orders/ 裡找不到含下單表的 json（還沒跑 owner_orders.py？），沒有比對。"]; return out
+    win = lambda i: [f for f in fills if f["日期"] > sheets[i][0] and (i + 1 == len(sheets) or f["日期"] <= sheets[i + 1][0])]
+    k = max((i for i in range(len(sheets)) if win(i)), default=None)
+    L = out["lines"]
+    if k is None:
+        L.append(f"  最近一張下單表 {sheets[-1][1]}（訊號日 {sheets[-1][0]}）之後還沒有任何成交紀錄（還沒執行、或還沒記），沒有比對。"); return out
+    sig, name, J = sheets[k]; fs = win(k); out["sheet"] = name
+    exec_day = min(f["日期"] for f in fs); last_day = max(f["日期"] for f in fs)
+    L.append(f"  對照下單表 {name}（訊號日 {sig}{'；演練' if J.get('演練') else ''}）與 {exec_day}" + (f"～{last_day}" if last_day != exec_day else "") + f" 的成交紀錄 {len(fs)} 列。")
+    if k + 1 < len(sheets):
+        L.append(f"  注意：之後已經有新的下單表 {sheets[-1][1]}（訊號日 {sheets[-1][0]}，還沒有成交紀錄）；沒賣掉的部分以新表為準。")
+    lp = _limit_prices(); planned = set()
+    for r in J["下單表"]:
+        act = r.get("動作"); code = str(r.get("代號") or "")
+        if act not in ("賣出", "買進") or not code: continue
+        side = "賣" if act == "賣出" else "買"; planned.add((code, side))
+        P = int(r.get("股數") or 0); mine = [f for f in fs if f["代號"] == code and f["買賣"] == side]; F = sum(f["成交股數"] for f in mine)
+        ref = r.get("參考價") or 0; tried = sorted({f["日期"] for f in mine})
+        how = ("成交紀錄裡沒有這一筆（沒送單、或忘了記？）" if not mine else f"{'、'.join(tried)} 有掛單" + ("，一股都沒成交" if not F else f"，只成交 {F:,} 股"))
+        if F > P: out["extra"].append(f"{code} {act}成交 {F:,} 股，比下單表的 {P:,} 股多，請核對有沒有重複記或多下。")
+        if side == "賣":
+            rest = min(P - F, pos.get(code, [0])[0])
+            if rest <= 0: continue
+            it = dict(代號=code, 名稱=r.get("名稱", ""), 應賣=P, 已賣=F, 還沒賣=rest, 約金額=rest * ref, 說明=how, 最後掛單日=tried[-1] if tried else exec_day, 參考收盤=None, 下一日掛單價=None)
+            cl = closes(it["最後掛單日"]) if closes else None
+            if cl and cl.get(code) and lp:
+                it["參考收盤"] = cl[code]; _, ld, _, spx = lp(cl[code], code.startswith("00")); it["跌停價"] = ld; it["下一日掛單價"] = spx
+            out["sells"].append(it)
+        else:
+            rest = P - F
+            if rest <= 0: continue
+            out["buys"].append(dict(代號=code, 名稱=r.get("名稱", ""), 應買=P, 已買=F, 沒買到=rest, 約金額=rest * ref, 說明=how))
+    for f in fs:
+        if f["成交股數"] and (f["代號"], f["買賣"]) not in planned:
+            out["extra"].append(f"{f['日期']} {f['買賣']} {f['代號']} {f['成交股數']:,} 股不在這張下單表上（代號打錯、或另外下的單？）。")
+    L.append(f"  甲、該賣沒賣到：{len(out['sells'])} 檔" + ("　← 下一個交易日開盤再掛（回測規則：開盤跌停賣不掉就隔天再賣）" if out["sells"] else ""))
+    for it in out["sells"]:
+        L.append(f"    {it['代號']} {it['名稱']}：應賣 {it['應賣']:,} 股、已賣 {it['已賣']:,} 股，還有 {it['還沒賣']:,} 股（{it['還沒賣'] // 1000} 張 {it['還沒賣'] % 1000} 股，約 {it['約金額']:,.0f} 元）沒賣掉。{it['說明']}。")
+        if it["下一日掛單價"] is not None:
+            L.append(f"      參考：以 {it['最後掛單日']} 官方收盤 {it['參考收盤']:g} 算，下一個交易日跌停價 {it['跌停價']:g}，掛單價 {it['下一日掛單價']:g}（跌停價上一檔）。")
+        else:
+            L.append(f"      參考掛單價：本機讀不到 {it['最後掛單日']} 的官方收盤（沒給 --tsd 或日 K 還沒更新），請照下面的算法或直接看券商軟體。")
+    if out["sells"]:
+        L += ["    隔天掛單價怎麼算（和下單表同一個算法）：",
+              "      1. 參考價＝前一個交易日的收盤價（不是訊號日收盤了）。",
+              "      2. 跌停價＝參考價 × 0.9，往上取到跳動單位（個股：未滿 10 元 0.01、10～50 元 0.05、50～100 元 0.1、100～500 元 0.5、500～1000 元 1、1000 元以上 5；0050 這類 ETF：未滿 50 元 0.01、50 元以上 0.05）。",
+              "      3. 掛單價＝跌停價再加一個跳動單位（跌停價上一檔），限價、ROD。最簡單：看券商軟體顯示的當日跌停價，往上加一檔。",
+              "      4. 整張 08:30～08:59 送整股單；零頭 09:00 起送盤中零股單，同一個價。開盤又跌停沒成交 → 刪單，再下一個交易日照同樣算法重掛。",
+              "      5. 每天掛的都要記一列到 fill_log.csv（沒成交填 0）。那天若剛好除權息，跌停價以券商軟體為準。"]
+    L.append(f"  乙、該買沒買到：{len(out['buys'])} 檔" + ("　← 不追、不遞補、不改買別檔或 0050；錢留在現金，下個月的下單表會把它算進總資產重新分配" if out["buys"] else ""))
+    for it in out["buys"]:
+        L.append(f"    {it['代號']} {it['名稱']}：應買 {it['應買']:,} 股、已買 {it['已買']:,} 股，{it['沒買到']:,} 股沒買到（約 {it['約金額']:,.0f} 元留在現金）。{it['說明']}。")
+    if out["buys"]:
+        L.append(f"    合計約 {sum(it['約金額'] for it in out['buys']):,.0f} 元留在現金（以訊號日收盤估）。沒成交的買單記得當天刪掉，隔天不要再掛。")
+    if out["sells"]:
+        U = sum(it["約金額"] for it in out["sells"]); est = (J.get("合計") or {}).get("預估現金剩餘")
+        L.append("  丙、賣單沒成交時，交割現金夠不夠（估算；買進在成交後第 2 個營業日上午扣款）")
+        L.append(f"    沒賣掉的約 {U:,.0f} 元（以訊號日收盤估）這次收不到。" + (f"下單表原本預估換股後現金剩 {est:,.0f} 元 → 如果買單全部照表成交，大約剩 {est - U:,.0f} 元" + ("，會不夠。" if est - U < 0 else "，還夠。") if est is not None else ""))
+        for d in sorted({it["最後掛單日"] for it in out["sells"]} | {exec_day}):
+            x = daily.get(d)
+            if not x: continue
+            c = x["成交後現金"]; item = dict(日期=d, 買進應付=x["買進應付"], 賣出實收=x["賣出實收"], 成交後現金=c, 不足=max(-c, 0.0)); out["cash"].append(item)
+            L.append(f"    照成交紀錄：{d} 買進應付 {x['買進應付']:,.0f} 元、賣出實收 {x['賣出實收']:,.0f} 元，當天成交前帳上現金 {x['成交前現金']:,.0f} 元 → 交割後現金 {c:,.0f} 元。"
+                     + (f"【可能不足 {-c:,.0f} 元】請在交割日（{d} 之後第 2 個營業日）上午前把錢補進交割帳戶，並在 cash_events.csv 記一筆「入金」。" if c < -0.5 else "照紀錄夠付。"))
+        L.append("    注意：隔天才賣掉的錢，交割也晚一天，趕不上前一天買進的扣款；所以不能指望隔天賣掉來付。帳上現金是照成交紀錄算的，請和銀行交割帳戶餘額核對。")
+    if out["extra"]: L += ["  丁、其他請核對"] + ["    " + x for x in out["extra"]]
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="產品擁有者實際帳戶：成交紀錄 → 帳戶狀態與成交價對開盤價的差（只讀寫檔案）")
     ap.add_argument("--state-dir", default=OWNER_DEFAULT, help="帳戶狀態資料夾")
@@ -175,6 +272,9 @@ def main(argv=None):
     ap.add_argument("--raw", default=RAW_DEFAULT, help="研究中心的官方日 K 封存倉庫（--tsd 本機沒有那一天時改讀這裡）")
     ap.add_argument("--base-shares", type=float, help="直接指定底倉股數（一般不用）")
     ap.add_argument("--dry-run", action="store_true", help="只印結果，不寫檔")
+    ap.add_argument("--no-event-check", action="store_true", help="不做除權息／減資／分割提醒")
+    ap.add_argument("--asof", help="除權息提醒的基準日 YYYY-MM-DD（預設今天）")
+    ap.add_argument("--event-raw-root", help="除權息事件封存的資料夾（預設研究中心 raw/；一般不用改）")
     a = ap.parse_args(argv)
     sd = os.path.abspath(a.state_dir); out = os.path.abspath(a.out_dir or sd)
     fp = a.fills or os.path.join(sd, "fill_log.csv"); ep = a.events or os.path.join(sd, "cash_events.csv")
@@ -207,7 +307,22 @@ def main(argv=None):
             if abs(f["差%"]) > MAX_DIFF: f["警告"].append(f"成交均價和開盤價差 {f['差%']:+.1f}%，超過漲跌幅，一定有欄位填錯；這一筆不列入統計（記帳照成交均價）")
             else: f["不利差%"] = f["差%"] if f["買賣"] == "買" else -f["差%"]
         elif f["成交股數"]: f["警告"].append("沒有當日整股開盤價，這一筆不列入統計")
-    cash, pos, realized, low, _ = replay(init_cash, fills, events)
+    ccache = {}
+    def closes(d):                                            # 官方收盤（只讀本機）：給「隔天再掛」的參考掛單價用
+        if not a.tsd: return None
+        if d not in ccache: ccache[d] = official_opens([a.tsd, a.raw], d, "close")
+        return ccache[d]
+    pd_abs = os.path.abspath(pd_)
+    try:
+        cash, pos, realized, low, daily = replay(init_cash, fills, events)
+    except SystemExit as e:
+        if "現金變成負的" in str(e):                           # 最需要提醒的情況：賣單沒成交、買單成交 → 先把提醒印出來再停（照舊不寫檔）
+            try:
+                _, pos2, _, _, daily2 = replay(init_cash, fills, events, strict=False)
+                print("\n".join(["【現金不足，先看這份沒成交提醒】"] + unfilled(pd_abs, fills, pos2, daily2, closes)["lines"]) + "\n")
+            except SystemExit: pass
+        raise
+    UF = unfilled(pd_abs, fills, pos, daily, closes)
     last_day = max([f["日期"] for f in fills if f["成交股數"]] + [e["日期"] for e in events], default=None)
     n50 = pos.get(E50, [0, 0.0])[0]
     base, base_src = pick_base(pd_, max([f["日期"] for f in fills if f["成交股數"]], default=None), n50, a.base_shares, I.get("底倉股數"))
@@ -238,6 +353,16 @@ def main(argv=None):
     if none:
         L.append("四、沒成交的委託（買不到的不追、錢留在現金；賣不掉的隔天開盤再掛）")
         L += [f"  {f['日期']} {f['買賣']} {f['代號']} {f['類別']} 委託價 {f['委託價'] if f['委託價'] is not None else '—'}　{f['備註']}" for f in none] + [""]
+    L += ["五、對照下單表的沒成交提醒（只提醒；程式不會自動重掛或改帳）"] + UF["lines"] + [""]
+    ev_txt = None
+    if not a.no_event_check:
+        L.append("六、除權息／減資／分割提醒（只提醒；要記帳請人工填 cash_events.csv 後重跑）")
+        try:
+            sp = importlib.util.spec_from_file_location("owner_events", os.path.join(HERE, "owner_events.py")); OE = importlib.util.module_from_spec(sp); sp.loader.exec_module(OE)
+            ER = OE.check(fills, events, chk_date(a.asof, "--asof") if a.asof else None, a.tsd, a.event_raw_root or OE.RAW_ROOT_DEFAULT)
+            L += ["  " + x for x in OE.render(ER, title=False)]; ev_txt = "\n".join(OE.render(ER)) + "\n"
+        except Exception as e:
+            L += [f"  這次沒有跑成功（{type(e).__name__}: {e}）；帳戶計算不受影響，請找工程看。", ""]
     ws = [f"第 {f['row']} 列（{f['日期']} {f['買賣']} {f['代號']} {f['類別']}）：{x}" for f in fills for x in f["警告"]] + notes
     if ws: L += ["注意"] + ["  " + x for x in ws] + [""]
     rep = "\n".join(L) + "\n"
@@ -258,7 +383,8 @@ def main(argv=None):
             wr.writerow([f["日期"], f["代號"], f["買賣"], f["類別"], r4(f["委託價"]), f["成交股數"], r4(f["成交均價"]), round(f.get("成交金額", 0.0), 2), f["手續費"], f["交易稅"], r4(f["開盤"]), f["開盤來源"],
                          r4(f["差%"]), r4(f["不利差%"]), "" if f.get("已實現損益") is None else round(f["已實現損益"], 2), f["備註"], "；".join(f["警告"])])
     open(os.path.join(out, "fill_report.txt"), "w", encoding="utf-8").write(rep)
-    print(f"已寫：{out}/holdings.csv、account.json、fill_stats.csv、fill_report.txt")
+    if ev_txt is not None: open(os.path.join(out, "event_reminders.txt"), "w", encoding="utf-8").write(ev_txt)
+    print(f"已寫：{out}/holdings.csv、account.json、fill_stats.csv、fill_report.txt" + ("、event_reminders.txt" if ev_txt is not None else "") + "（cash_events.csv 沒有動）")
     return 0
 
 
