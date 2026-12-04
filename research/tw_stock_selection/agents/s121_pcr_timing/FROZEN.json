@@ -1,0 +1,54 @@
+{
+ "frozen_grid": "G5_AVOID20",
+ "definition": {
+  "window": 250,
+  "quantile": 0.2,
+  "condition": "PCR < 分位數",
+  "pos_if_true": 0,
+  "pos_if_false": 1
+ },
+ "train_gate_passed_open": false,
+ "lev_k": {
+  "open": 1.1984,
+  "nclose": 1.1765
+ },
+ "train_summary": {
+  "open": {
+   "CAGR": 0.1565,
+   "vol": 0.1345,
+   "sharpe": 1.1485,
+   "maxDD": -0.2373,
+   "in_market_day": 0.7914,
+   "gates": {
+    "J1_sharpe_ge_bh": false,
+    "J2_mdd_shallower_8pp": false,
+    "J3_levered_cagr_ge_bh": false
+   }
+  },
+  "nclose": {
+   "CAGR": 0.1497,
+   "vol": 0.137,
+   "sharpe": 1.0865,
+   "maxDD": -0.2145,
+   "in_market_day": 0.7907,
+   "gates": {
+    "J1_sharpe_ge_bh": false,
+    "J2_mdd_shallower_8pp": true,
+    "J3_levered_cagr_ge_bh": false
+   }
+  }
+ },
+ "train_bh": {
+  "CAGR": 0.1974,
+  "vol": 0.1612,
+  "sharpe": 1.1985,
+  "maxDD": -0.3002
+ },
+ "frozen_at": "2026-12-04T12:47:17",
+ "prereg_sha256": "b3f88091c492f002e8b6b5a387748d8d55821df4f1b700a3ed2d38ff4026f294",
+ "code_sha256": {
+  "s121lib.py": "71816bc3d91fe7a91f821fcc797bbbaf60fbe984d555e4426515519513edc487",
+  "run_s121.py": "032f07a0570c02e6216aeaa84b6a07d5453342472c438d16f83c3c9cfe2505d5"
+ },
+ "code_matches_prereg": true
+}

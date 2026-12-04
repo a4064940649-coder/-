@@ -1,0 +1,154 @@
+{
+ "data_sha256": {
+  "/home/user/chijiun/tx-flow-trend-backtest/input/prices.csv": "76ad5d25ae640156048c1fb71ec78b6f5d614e744d0d68f9d62112aab6e74eeb",
+  "/home/user/chijiun/tx-flow-trend-backtest/input/all_contracts.csv": "0227209ace6f044e143e0d7dd369f9927d801d5fc0125e30b6b3a3640a361d43",
+  "/home/user/-/research/tw_stock_selection/agents/integrate_o6/data/taiex_twii.csv": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "/home/user/-/xq_scripts/site/navs_official.csv.gz": "b17733f90dd324706b49050b1f327d8113d8454402ca3d5ecf499fc19aaa580c",
+  "/home/user/jonatw/finlab-txd/data/raw/taifex_pcr.csv": "8be8f2257d7cc84866cb05a15c1f43b37104d2134bbc77e564a5b042f15b979f"
+ },
+ "pcr_file": {
+  "path": "/home/user/jonatw/finlab-txd/data/raw/taifex_pcr.csv",
+  "columns": [
+   "date",
+   "pcr"
+  ],
+  "rows": 4118,
+  "start": "2010-01-04",
+  "end": "2026-10-22",
+  "duplicated_dates": 0,
+  "nan": 0,
+  "non_positive": 0,
+  "sorted": true,
+  "weekend_rows(皆為補行交易的週六，與 TX、加權日曆一致)": [
+   "2010-02-06",
+   "2012-02-04",
+   "2012-03-03",
+   "2012-12-22",
+   "2013-02-23",
+   "2013-09-14",
+   "2014-12-27",
+   "2016-01-30",
+   "2016-06-04",
+   "2016-09-10",
+   "2017-02-18",
+   "2017-06-03",
+   "2017-09-30",
+   "2018-03-31",
+   "2018-12-22"
+  ]
+ },
+ "pcr_distribution": {
+  "quantiles": {
+   "0.0": 50.17,
+   "0.01": 64.48,
+   "0.05": 76.4305,
+   "0.25": 97.665,
+   "0.5": 112.11,
+   "0.75": 129.555,
+   "0.95": 162.83,
+   "0.99": 183.5188,
+   "1.0": 222.36
+  },
+  "mean": 114.753,
+  "std": 25.4564,
+  "share_above_100": 0.7173,
+  "autocorr_lag1": 0.8892,
+  "autocorr_lag5": 0.7313,
+  "autocorr_lag20": 0.5226,
+  "daily_change_abs_median": 5.29,
+  "daily_change_abs_p99": 42.01,
+  "by_year_median": {
+   "2010": 103.85,
+   "2011": 99.18,
+   "2012": 102.74,
+   "2013": 106.57,
+   "2014": 117.35,
+   "2015": 100.7,
+   "2016": 126.365,
+   "2017": 136.075,
+   "2018": 123.58,
+   "2019": 131.23,
+   "2020": 126.72,
+   "2021": 121.66,
+   "2022": 90.52,
+   "2023": 105.95,
+   "2024": 108.555,
+   "2025": 104.6,
+   "2026": 125.09
+  }
+ },
+ "pcr_is_OI_ratio": {
+  "verdict": "未平倉量比（買賣權未平倉量比率%＝賣權未平倉 ÷ 買權未平倉 × 100），不是成交量比。",
+  "evidence": [
+   "同 repo 的 src/pcr.py 抓期交所 pcRatioDown 的 CSV，取第 7 欄，程式註解寫明「買賣權未平倉量比率%」；docstring 也寫「買賣權未平倉量 P/C ratio」。",
+   "數值分布：中位數約 112、72% 的日子 > 100、日對日自相關 0.89（未平倉比的特徵是水位高、變動慢；成交量比通常在 70～110、自相關低很多）。",
+   "月結算日當天 PCR 的平均絕對變動是平常日的兩倍多（到期序列未平倉歸零），這是未平倉比才有的現象，見 settlement_effect。"
+  ],
+  "cannot_verify": "本機沒有期交所原始下載檔，無法逐筆核對；也沒有成交量比的欄位可對照。seed 檔由該 repo 的研究工具凍結，是否為「當時初次公布值」無法驗證（期交所此欄一般不修訂）。"
+ },
+ "calendar_pcr_vs_tx": {
+  "tx_days": 2438,
+  "tx_start": "2016-10-05",
+  "tx_end": "2026-10-05",
+  "tx_days_without_pcr": [],
+  "pcr_days_not_tx_day": [],
+  "pcr_after_tx_end(未用)": 12,
+  "rule": "TX 交易日若無 PCR，沿用前一個有 PCR 的交易日的目標部位；PCR 有而 TX 沒有的日子只進入滾動分位數的計算。"
+ },
+ "calendar_pcr_vs_taiex_2010_2016": {
+  "taiex_days": 1666,
+  "taiex_days_without_pcr": 0,
+  "pcr_days_not_in_taiex": 0,
+  "examples_taiex_without_pcr": []
+ },
+ "settlement_effect": {
+  "monthly_settlement_days_with_pcr": 120,
+  "mean_pcr_change_on_settlement_day": -3.2719,
+  "mean_abs_change_on_settlement_day": 17.9646,
+  "mean_abs_change_all_days": 8.0649,
+  "note": "月結算日當天到期序列的未平倉歸零，PCR 會機械式跳動；週選（2012-11 起）每週三也有同樣效應但較小。本研究不做調整，列為存疑。"
+ },
+ "tx": {
+  "rows": 2438,
+  "start": "2016-10-05",
+  "end": "2026-10-05",
+  "rolls": 120,
+  "nan_in_held_prices": 0,
+  "note": "TX 逐契約行情只從 2016-10-05 起，訓練期實際起日＝2016-10-06（第一個有前收的交易日）。2010-01～2016-09 用加權指數做長歷史描述。"
+ },
+ "signal_warmup": {
+  "G1_HI50_LF": {
+   "first_signal_date": "2010-12-30",
+   "warmup_ok_before_tx_start": true
+  },
+  "G2_HI60_LF": {
+   "first_signal_date": "2010-12-30",
+   "warmup_ok_before_tx_start": true
+  },
+  "G3_HI50_W60_LF": {
+   "first_signal_date": "2010-04-06",
+   "warmup_ok_before_tx_start": true
+  },
+  "G4_LO50_LF": {
+   "first_signal_date": "2010-12-30",
+   "warmup_ok_before_tx_start": true
+  },
+  "G5_AVOID20": {
+   "first_signal_date": "2010-12-30",
+   "warmup_ok_before_tx_start": true
+  },
+  "G6_HI50_LS": {
+   "first_signal_date": "2010-12-30",
+   "warmup_ok_before_tx_start": true
+  }
+ },
+ "surge": {
+  "file": "/home/user/-/xq_scripts/site/navs_official.csv.gz",
+  "col": "E0|W10_70",
+  "start": "2015-07-02",
+  "end": "2026-10-22",
+  "tx_days_missing_in_surge": 0
+ },
+ "timing": "期交所 PCR 在交易日 d 收盤後（約 15:00 以後）才公布。訊號＝PCR[d] 對「含 d 的最近 W 個公布日」滾動分位數。open 版在 d+1 的 TX 日盤開盤（08:45）成交；nclose 版在 d+1 的 TX 日盤收盤（13:45）成交。沒有任何版本在 d 當日收盤成交。未使用夜盤（本機沒有夜盤資料；實際上 d 當天 15:00 夜盤開盤後就能成交，本研究保守用隔日日盤）。",
+ "seen_before_prereg": "資料檢查時看過 PCR 各年水位（含驗證期年份的中位數），沒有看過任何驗證期報酬或訊號績效。"
+}

@@ -1,0 +1,120 @@
+{
+ "id": "S121 台指選擇權 Put/Call Ratio（未平倉比）擇時，TX 執行",
+ "hypothesis": "台指選擇權的賣權多由法人／大戶賣出收權利金，PCR（未平倉比）高代表有人願意在下方大量賣 Put，後續大盤偏強；PCR 低代表下方支撐少或買權賣壓重，後續偏弱。所以主假設是「PCR 相對自己過去一年偏高 → 持有 TX 多單；偏低 → 空手」（對散戶情緒是反向、對 PCR 數值是順向）。G4 是鏡像對照（PCR 低才做多），用來確認方向。",
+ "prior_knowledge(已看過)": [
+  "jonatw/finlab-txd 的 src/pcr.py docstring 與 docs/paper-lane-review.md：該 repo 自稱「PCR > 自身 trailing-252 p60 → 隔日做多加權指數、否則空手」全期 2010～2026 Sharpe 1.07／MDD −25%（含驗證期，口徑是加權指數、2bps／邊、非 TX），並稱已過其自家稽核。這是別人的全期結果，本題 G2 與它最接近。",
+  "同檔提到 2026-06-22 起紙上追蹤約一個月 −2.0%、某日空手躲過 −4.4%。",
+  "S119／S117／S114／S112 的 FINDINGS：驗證期 TX 買進持有年化約 24～26%、Sharpe 約 1.1、MDD 約 −30～−31%；在場比例低的擇時在 2026 年大漲時年化都輸買進持有。",
+  "資料檢查時看過 PCR 各年的水位（2022 年中位數約 90，其餘年份 100～136）；沒有看過本題任何格子的驗證期報酬。",
+  "偏誤方向：只會讓「通過」更可疑；若不通過，不影響結論。"
+ ],
+ "periods": {
+  "train": [
+   "2016-10-01",
+   "2021-12-31"
+  ],
+  "train_actual_start": "2016-10-06（TX 逐契約資料 2016-10-05 起）",
+  "valid": [
+   "2022-01-01",
+   "2026-10-31"
+  ],
+  "valid_actual_end": "2026-10-05（TX 資料終點）",
+  "long_history_descriptive": [
+   "2010-01-01",
+   "2016-09-30"
+  ],
+  "note": "逐日報酬依日期切段；訓練階段程式只模擬到 2021-12-31。驗證期由 2016-10 起連續模擬後切出 2022-01-03 以後的日報酬（模擬是因果的）。"
+ },
+ "signal": "交易日 d 收盤後公布的 PCR[d]，對「到 d 為止、含 d 的最近 W 個 PCR 公布日」的滾動分位數（線性內插；滿 W 筆才有值）。不用全樣本分位數、不用任何 d 之後的資料。相等視為條件不成立。TX 交易日若無 PCR，沿用前一交易日的目標部位。無緩衝帶、無停損、無其他濾網。",
+ "grids(共 6 格)": {
+  "G1_HI50_LF": {
+   "window": 250,
+   "quantile": 0.5,
+   "condition": "PCR > 分位數",
+   "pos_if_true": 1,
+   "pos_if_false": 0
+  },
+  "G2_HI60_LF": {
+   "window": 250,
+   "quantile": 0.6,
+   "condition": "PCR > 分位數",
+   "pos_if_true": 1,
+   "pos_if_false": 0
+  },
+  "G3_HI50_W60_LF": {
+   "window": 60,
+   "quantile": 0.5,
+   "condition": "PCR > 分位數",
+   "pos_if_true": 1,
+   "pos_if_false": 0
+  },
+  "G4_LO50_LF": {
+   "window": 250,
+   "quantile": 0.5,
+   "condition": "PCR < 分位數",
+   "pos_if_true": 1,
+   "pos_if_false": 0
+  },
+  "G5_AVOID20": {
+   "window": 250,
+   "quantile": 0.2,
+   "condition": "PCR < 分位數",
+   "pos_if_true": 0,
+   "pos_if_false": 1
+  },
+  "G6_HI50_LS": {
+   "window": 250,
+   "quantile": 0.5,
+   "condition": "PCR > 分位數",
+   "pos_if_true": 1,
+   "pos_if_false": -1
+  }
+ },
+ "execution": {
+  "open(主判定)": "訊號日 d 的次一交易日 d+1，TX 日盤開盤（08:45）成交；d 收盤→d+1 開盤的隔夜仍是舊部位。",
+  "nclose(另報)": "訊號日 d 的次一交易日 d+1，TX 日盤收盤（13:45）成交。",
+  "forbidden": "任何在 d 當日收盤成交的版本都是偷看，程式不提供。"
+ },
+ "contract_and_roll": "H(d)＝最後交易日嚴格晚於 d 的最近月份契約；結算日的前一交易日收盤換到次月（賣舊買新各一邊成本），不持有到期契約進入結算日，損益同一契約計算。",
+ "exposure": "名目＝淨值 × 1，每日重設、口數不取整；空手現金 0 利率。",
+ "costs": {
+  "tax": "期交稅 0.002% 每邊",
+  "fee": "每口每邊 50 元（TX 0.25 點）",
+  "slippage": "主設定每邊 2 點；另報 1、3、5 點",
+  "roll": "換月兩邊（策略在場時與買進持有都付）"
+ },
+ "benchmark": "TX 買進持有：同一套契約與換月規則、同成本口徑、名目 × 1。",
+ "vol_matched_leverage": "k＝min(1.5, 買進持有年化波動 ÷ 策略年化波動)，用訓練期波動算好寫進 FROZEN，驗證期不重算（另報事後 k 與不設上限的 k 當描述）。槓桿版日報酬＝k × 淨日報酬。",
+ "selection_rule": "訓練期、主成本（2 點）、open 版：每格算三道門檻 T1 Sharpe ≥ 買進持有；T2 MDD 比買進持有淺 ≥ 8 個百分點；T3 k 倍後年化 ≥ 買進持有。在三道全過的格子裡取 open 版 Sharpe 最高者凍結；若沒有格子全過，仍凍結 open 版 Sharpe 最高者並註記「訓練期未過門檻」。只凍結一格。長歷史描述不參與選格。",
+ "validation_criteria": {
+  "J1": "驗證期 Sharpe ≥ TX 買進持有 Sharpe（rf 0、×√245）",
+  "J2": "驗證期 MDD 比買進持有淺至少 8 個百分點",
+  "J3": "用凍結 k 放大後的驗證期年化 ≥ 買進持有年化（k 上限 1.5）",
+  "PASS": "open 版（主成本 2 點）J1、J2、J3 全部成立才算通過。nclose 版與 1／3／5 點另報；若 open 過而 nclose 或 3 點不過，仍判通過但必須在結論標明「對成交時點／成本敏感」。"
+ },
+ "validation_runs_once": "results.json 存在就拒跑。驗證後不換格、不改門檻；事後分析另存 results_posthoc.json 並標明不改判定。",
+ "must_report": [
+  "對買進持有的 alpha／beta 與 alpha t 值（OLS 與 Newey-West 10 階）",
+  "成對 20 日區塊 bootstrap 的 Sharpe 差（2000 次）",
+  "逐年報酬",
+  "最賺 5 筆持有段占全部對數報酬的比例、持有段統計",
+  "滑價 1／3／5 點",
+  "與 SURGE（navs_official E0|W10_70）日報酬相關（全部日、在場日）",
+  "SURGE 兩段空頭（2022 全年；2024-07-01～2025-04-30）本策略、買進持有、SURGE 的報酬與回撤",
+  "SURGE 50%＋本策略 50%（每日再平衡近似）",
+  "未凍結格的驗證期數字（只列參考、不算數）"
+ ],
+ "long_history": "加權價格指數（不含息）2010-01～2016-09（分位數暖機後實際約 2011-01 起）：d 的訊號在 d+1 開盤（指數開盤價，不可直接交易）與 d+1 收盤成交兩種，不扣成本、不參與判定。",
+ "written": "2026-12-04T12:47:14",
+ "data_sha256": {
+  "/home/user/chijiun/tx-flow-trend-backtest/input/prices.csv": "76ad5d25ae640156048c1fb71ec78b6f5d614e744d0d68f9d62112aab6e74eeb",
+  "/home/user/chijiun/tx-flow-trend-backtest/input/all_contracts.csv": "0227209ace6f044e143e0d7dd369f9927d801d5fc0125e30b6b3a3640a361d43",
+  "/home/user/-/research/tw_stock_selection/agents/integrate_o6/data/taiex_twii.csv": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "/home/user/-/xq_scripts/site/navs_official.csv.gz": "b17733f90dd324706b49050b1f327d8113d8454402ca3d5ecf499fc19aaa580c",
+  "/home/user/jonatw/finlab-txd/data/raw/taifex_pcr.csv": "8be8f2257d7cc84866cb05a15c1f43b37104d2134bbc77e564a5b042f15b979f"
+ },
+ "code_sha256": {
+  "s121lib.py": "71816bc3d91fe7a91f821fcc797bbbaf60fbe984d555e4426515519513edc487",
+  "run_s121.py": "032f07a0570c02e6216aeaa84b6a07d5453342472c438d16f83c3c9cfe2505d5"
+ }
+}
