@@ -99,7 +99,7 @@ def load_local_events(codes, lo, hi, tsd=None, raw_root=RAW_ROOT_DEFAULT):
                         put(_ev(r.get("date") or day, r.get("stock_id"), cls, kind, r.get("pre_close"), r.get("ref_price"), r.get("value"), f"官方日 K 倉庫 {d}"))
             cover.append(f"官方日 K 倉庫（--tsd）：日 K 到 {dk_last or '？'}；這段期間的事件檔本機讀到 {n_ok} 個")
     else:
-        warn.append("沒有給 --tsd：只用研究中心封存的事件資料，封存最後一筆之後的事件看不到（見下面各來源日期）")
+        warn.append("沒有給 --tsd：只用研究中心封存的事件資料，封存最後一筆之後的事件看不到（各來源日期見上面；ETF 分割只有 0050 有封存）")
 
     def rows_csv(path, gz=False):
         try:
@@ -146,7 +146,7 @@ def load_local_events(codes, lo, hi, tsd=None, raw_root=RAW_ROOT_DEFAULT):
                         d = str(r["date"])[:10]; seen(group, d)
                         kind = KIND_MAP.get(str(r.get("type") or ""), str(r.get("type") or "?")) if cls == "exright" else (str(r.get("reason") or "").strip() or ("面額變更" if cls == "split" else "減資"))
                         put(_ev(d, r["code"], cls, kind, r.get("prev_close"), r.get("ref_price"), r.get("value"), f"上櫃封存 {name}"))
-            cover.append("上櫃封存（tsd_extra）：除權息最後一筆 {}、減資 {}、面額變更 {}".format(*(last.get(g, "（沒有資料）") for _, _, g in otc)))
+            cover.append("上櫃封存（tsd_extra）：除權息最後一筆 {}、面額變更 {}、減資 {}（後兩種事件少，最後一筆早不代表資料舊）".format(*(last.get(g, "（沒有資料）") for _, _, g in otc)))
         except Exception as e:
             warn.append(f"上櫃事件封存（tsd_extra 的 parquet）讀不到（{type(e).__name__}: {e}）；上櫃持股的除權息／減資這次沒有檢查")
     else:

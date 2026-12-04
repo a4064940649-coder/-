@@ -1,0 +1,146 @@
+--- a/research/tw_stock_selection/agents/s18_live_list/live_surge/make_list.py	2026-12-04 22:51:20.012460354 +0000
++++ b/research/tw_stock_selection/agents/s18_live_list/live_surge/make_list.py	2026-12-04 22:51:20.330730411 +0000
+@@ -136,7 +136,8 @@
+ class Data:
+     """日 K 與月營收。repos：由舊到新；同一天的檔，後面的倉庫覆蓋前面的（並記錄 blob 是否相同）。"""
+ 
+-    def __init__(self, repos, rev_csv=REV_DEFAULT, rev_cutoff=None):
++    def __init__(self, repos, rev_csv=REV_DEFAULT, rev_cutoff=None, rev_override_months=0):
++        self.rev_override_months = int(rev_override_months or 0)
+         self.repos = [Repo(r) for r in repos]
+         self.daily = {}                      # 日期 → (repo, blob)
+         self.overlap_diff = []
+@@ -192,7 +193,8 @@
+         base_max = r['month'].max()
+         self.rev_info['rev_csv'] = self.rev_csv
+         self.rev_info['rev_csv_last_month'] = str(base_max.date())[:7]
+-        sup = {}
++        sup = {}; ovr = {}
++        ovr_lo = base_max - pd.DateOffset(months=self.rev_override_months - 1) if self.rev_override_months > 0 else None
+         for rp in self.repos:
+             try:
+                 files = rp.ls('data/mops/revenue_hist')
+@@ -201,9 +203,27 @@
+             for path, sha in files.items():
+                 mname = path.split('/')[-1]
+                 mm = re.match(r'^(\d{4}-\d{2})_twse\.csv$', mname)
+-                if not mm or pd.Timestamp(mm.group(1) + '-01') <= base_max:
++                if not mm:
++                    continue
++                if pd.Timestamp(mm.group(1) + '-01') <= base_max:
++                    if ovr_lo is not None and pd.Timestamp(mm.group(1) + '-01') >= ovr_lo:
++                        ovr[mm.group(1)] = (mm.group(1), rp, sha, path)
+                     continue
+                 sup[mm.group(1)] = (mm.group(1), rp, sha, path)      # 同月份：後面（較新）的倉庫覆蓋前面的
++        # 基底檔已有的近月份：倉庫彙總表有、數字不同的上市公司改用倉庫版（基底檔是某一天的凍結版，吃不到之後的更正）。
++        # 只改基底檔已有的列，不新增公司；不做時點檢查（歷史月份本來就用最新修訂值，和回測相同）。
++        for mon, rp, sha, path in sorted(ovr.values(), key=lambda x: x[0]):
++            o = pd.read_csv(io.BytesIO(rp.read([sha])[sha]), dtype={'stock_id': str})
++            o = o[o['stock_id'].str.fullmatch(r'[1-9]\d{3}')].drop_duplicates('stock_id', keep='last')
++            v = pd.to_numeric(o['當月營收'], errors='coerce'); L = pd.Series(v.to_numpy(), index=o['stock_id'].to_numpy()).dropna()
++            msk = (r['month'] == pd.Timestamp(mon + '-01')) & (r['market'] == 'sii') & r['code'].isin(L.index)
++            new = r.loc[msk, 'code'].map(L).astype(float)
++            ch = new.index[(new - r.loc[msk, 'revenue_k_twd']).abs() > 0.5]
++            if len(ch):
++                self.rev_info.setdefault('override', {})[mon] = dict(
++                    source=f'{rp.path}@{rp.head[:12]}:{path}', blob=sha,
++                    changed=[dict(code=r.at[i, 'code'], base=float(r.at[i, 'revenue_k_twd']), repo=float(new[i])) for i in ch])
++                r.loc[ch, 'revenue_k_twd'] = new[ch]
+         prev_codes = set(r.loc[(r['month'] == base_max) & (r['market'] == 'sii'), 'code'])
+         for mon, rp, sha, path in sorted(sup.values(), key=lambda x: x[0]):
+             b = rp.read([sha])[sha]
+@@ -276,9 +296,22 @@
+     return e.drop_duplicates(['date', 'code'], keep='last')
+ 
+ 
+-def exright_fix_chg(IDX, COLS, C, CHG, MK, ev):
+-    """逐行同 cslib.exright_fix_chg（說明見該處）。回傳（修正後 CHG, info, 布林矩陣：漲跌價差＝0 且收盤有變、不在 TWT49U）。"""
++def postpone_events(IDX, ev):
++    """逐行同 cslib.postpone_events：事件日不是交易日（颱風假）的事件，日期改成下一個交易日；多一欄 postponed。"""
++    IDX = pd.DatetimeIndex(IDX); ev = ev.copy()
++    pos = IDX.searchsorted(ev['date'].values)
++    non = (~ev['date'].isin(IDX)).to_numpy() & (pos < len(IDX)) & (ev['date'] >= IDX[0]).to_numpy()
++    ev['postponed'] = non
++    ev.loc[non, 'date'] = IDX[pos[non]]
++    return ev.sort_values('postponed', kind='stable').drop_duplicates(['date', 'code'], keep='first')
++
++
++def exright_fix_chg(IDX, COLS, C, CHG, MK, ev, postpone=False):
++    """逐行同 cslib.exright_fix_chg（說明見該處）。回傳（修正後 CHG, info, 布林矩陣：漲跌價差＝0 且收盤有變、不在 TWT49U）。
++    postpone：True＝事件日休市的事件順延到下一個交易日，順延格一律用 TWT49U 參考價（同 cslib.EXRIGHT_POSTPONE）；False＝舊口徑（丟掉）。"""
+     IDX = pd.DatetimeIndex(IDX); CHG = np.array(CHG, dtype=float, copy=True)
++    if postpone:
++        ev = postpone_events(IDX, ev)
+     T, N = C.shape
+     has = np.isfinite(C) & (C > 0)
+     CF = pd.DataFrame(np.where(has, C, np.nan)).ffill().to_numpy()
+@@ -292,15 +325,24 @@
+     REFX[e['date'].map(di).to_numpy(), e['code'].map(ci).to_numpy()] = e['ref_price'].to_numpy()
+     inx = np.isfinite(REFX) & (MK == 1)
+     prev_tr = np.vstack([np.zeros((1, N), bool), has[:-1]])
+-    m = has & inx & zero
++    PX = np.zeros((T, N), bool)
++    if postpone:
++        ep = e[e['postponed']]
++        PX[ep['date'].map(di).to_numpy(), ep['code'].map(ci).to_numpy()] = True
+     with np.errstate(invalid='ignore', divide='ignore'):
+         rr = C / REFX
+-        oob = m & ~((rr >= 0.899) & (rr <= 1.101))
++        inband = (rr >= 0.899) & (rr <= 1.101)
++        m = has & inx & (zero | (PX & inband))
++        oob = m & ~inband
+         REFX[oob] = prevC[oob]
+         CHG[m] = C[m] - REFX[m]
+         m3 = z & ~inx & ~prev_tr & (MK == 1) & (np.abs(C / prevC - 1) <= 0.105)
+     CHG[m3] = C[m3] - prevC[m3]
+     info = dict(n_twt49u=int(m.sum()), n_rights_issue_fallback=int(oob.sum()), n_prev_untraded=int(m3.sum()))
++    if postpone:
++        info['n_postponed'] = int((PX & has & inx).sum())
++        info['postponed_cells'] = [dict(date=str(IDX[t].date()), code=str(COLS[j]), close=float(C[t, j]), ref_price=float(REFX[t, j]))
++                                   for t, j in zip(*np.nonzero(PX & has & inx))]
+     return CHG, info, (z & ~inx), m3
+ 
+ 
+@@ -361,7 +403,7 @@
+ 
+ # ---------------------------------------------------------------- 計算
+ def compute(D, month, window=WINDOW, allow_partial=False, exright=False, twt49u_dir=TWT49U_DEFAULT, extra_codes=(), deadline=False,
+-            reduce=False, reduce_csv=REDUCE_DEFAULT):
++            reduce=False, reduce_csv=REDUCE_DEFAULT, exright_postpone=False):
+     """回傳當月的 L_MA 排名、F1、全部股票在訊號日的欄位（dict）。
+     exright：True＝除權息參考價修正（見檔頭）；False＝舊口徑（逐位同 2026-11-16 之前）。extra_codes：另外要做可疑格子檢查的代號（持股）。
+     deadline：True＝換股日套用營收期限例外表（見檔頭）；False＝舊口徑（逐位同 2026-11-17 之前）。
+@@ -402,7 +444,7 @@
+     if exright:
+         ev = load_twt49u(twt49u_dir)
+         CHG0 = CHG
+-        CHG, xinfo, zx, m3 = exright_fix_chg(pd.DatetimeIndex(dates), codes, C, CHG, MK, ev)
++        CHG, xinfo, zx, m3 = exright_fix_chg(pd.DatetimeIndex(dates), codes, C, CHG, MK, ev, postpone=exright_postpone)
+         tw_last = ev['date'].max()
+         exr = dict(on=True, rule="cslib.exright_fix_chg（＝data_exright_fix/exr_common.corrected_chg(mode='main')）", twt49u_dir=str(twt49u_dir),
+                    twt49u_last=str(tw_last.date()), window=f'{dates[0]}～{dates[-1]}', **xinfo,
+@@ -884,6 +926,10 @@
+                    help='除權息參考價修正（預設開啟；TWT49U 封存，見檔頭）')
+     a.add_argument('--no-exright-fix', dest='exright_fix', action='store_false', help='關閉修正（舊口徑，和 2026-11-16 之前的名單逐位相同）')
+     a.add_argument('--twt49u-dir', default=TWT49U_DEFAULT, help='TWT49U 封存資料夾（YYYY/YYYY-MM.csv.gz）')
++    a.add_argument('--exright-postpone', dest='exright_postpone', action='store_true', default=False,
++                   help='除權息事件日休市（颱風假）的事件順延到下一個交易日並用 TWT49U 參考價（預設關閉＝舊口徑；同 cslib.EXRIGHT_POSTPONE）')
++    a.add_argument('--rev-override-months', type=int, default=0,
++                   help='基底營收檔最後 N 個月的上市數字，倉庫有彙總表時以倉庫版覆蓋（吃進事後更正；預設 0＝不覆蓋，舊口徑）')
+     a.add_argument('--deadline-fix', dest='deadline_fix', action='store_true', default=True,
+                    help='換股日套用營收期限例外表（預設開啟；cslib.deadline_exceptions()，見檔頭）')
+     a.add_argument('--reduce-fix', dest='reduce_fix', action='store_true', default=True,
+@@ -912,11 +958,11 @@
+         return 0
+     if args.cmd != 'list':
+         ap.print_help(); return 2
+-    D = Data(repos, rev_csv=args.rev_csv, rev_cutoff=args.rev_cutoff)
++    D = Data(repos, rev_csv=args.rev_csv, rev_cutoff=args.rev_cutoff, rev_override_months=args.rev_override_months)
+     hold0 = read_holdings(args.holdings) if args.holdings else None
+     res = compute(D, args.month, allow_partial=args.allow_partial_rev, exright=args.exright_fix, twt49u_dir=args.twt49u_dir,
+                   extra_codes=[c for c in (hold0 or {}) if c != '0050'], deadline=args.deadline_fix,
+-                  reduce=args.reduce_fix, reduce_csv=args.reduce_csv)
++                  reduce=args.reduce_fix, reduce_csv=args.reduce_csv, exright_postpone=args.exright_postpone)
+     meta = dict(data_last_day=D.dates[-1], repos=[f'{r.path}@{r.head}' for r in D.repos], overlap_blob_diff=D.overlap_diff, rev=D.rev_info,
+                 exright=res.pop('exright', None),
+                 deadline=res.pop('deadline', None) or dict(on=False, note='舊口徑：換股日一律用 10 日規則，不看期限例外表'))

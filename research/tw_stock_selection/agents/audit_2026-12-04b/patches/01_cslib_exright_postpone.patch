@@ -1,0 +1,73 @@
+--- a/research/tw_stock_selection/agents/o_ext_canslim_xs/cslib.py	2026-12-04 22:51:20.003990788 +0000
++++ b/research/tw_stock_selection/agents/o_ext_canslim_xs/cslib.py	2026-12-04 22:51:20.329866067 +0000
+@@ -21,6 +21,10 @@
+ # 除權息參考價修正（2026-11-16 加，opt-in；規則＝agents/data_exright_fix/exr_common.corrected_chg(mode='main')）。
+ # 預設 False：Panel 與加這段之前逐位相同。True：見 exright_fix_chg()。也可用 Panel(exright_fix=True) 單次指定。
+ EXRIGHT_FIX = False
++# 除權息事件日落在休市日（颱風假）的處理（AUD-1204b，opt-in）。預設 False：這種事件照舊丟掉，結果與加這段之前逐位相同。
++# True：事件順延到下一個交易日，而且順延後的格子一律用 TWT49U 參考價（官方日 K 在順延日的漲跌價差不是 0，
++#       而是對「開盤競價基準」算；現增除權則是對前收算），見 exright_fix_chg()。只在 EXRIGHT_FIX＝True 時有作用。
++EXRIGHT_POSTPONE = False
+ TWT49U_DIR = Path('/home/user/-/research/tw_stock_selection/raw/twt49u/twse-exright')   # 證交所 TWT49U 封存（見同層 README.md）
+ # 營收申報期限修正（2026-11-17 加，opt-in；依據 agents/s40_revenue_deadline_pit 建議 1、2 與 agents/s41_ins15_handling 處理 A；
+ # 驗證見 agents/deadline_engine_fix/）。兩個預設都是 False：與加這段之前逐位相同。資料檔見 REV_DEADLINE_DIR/README.md。
+@@ -106,14 +110,31 @@
+     return e.drop_duplicates(['date', 'code'], keep='last')
+ 
+ 
+-def exright_fix_chg(IDX, COLS, C, CHG, MK, ev):
++def postpone_events(IDX, ev):
++    """事件日不是交易日（颱風假等臨時休市；證交所實務是除權息交易日順延到恢復交易的第一天，TWT49U 仍掛原日期）→ 日期改成下一個交易日。
++    回傳（事件表複本，多一欄 postponed）。早於面板第一天、晚於面板最後一天的不動（之後照舊被濾掉）；順延後撞到同日同代號原有事件時留原有那筆。
++    只看「事件日之後第一個交易日」，面板截斷在那一天之後結果相同。"""
++    IDX = pd.DatetimeIndex(IDX); ev = ev.copy()
++    pos = IDX.searchsorted(ev['date'].values)
++    non = (~ev['date'].isin(IDX)).to_numpy() & (pos < len(IDX)) & (ev['date'] >= IDX[0]).to_numpy()
++    ev['postponed'] = non
++    ev.loc[non, 'date'] = IDX[pos[non]]
++    return ev.sort_values('postponed', kind='stable').drop_duplicates(['date', 'code'], keep='first')
++
++
++def exright_fix_chg(IDX, COLS, C, CHG, MK, ev, postpone=None):
+     """官方日 K 的漲跌價差在除權息日與「前一日無成交」日一律是 0（agents/data_exright_fix/AUDIT.md）。回傳（修正後 CHG 複本, 資訊 dict）。
+     逐行同 exr_common.corrected_chg(mode='main')：
+     (a) 上市（MK＝1）、當天在 TWT49U、漲跌價差＝0（或缺值）→ CHG＝收盤 − TWT49U 參考價；
+         收盤落在參考價 ±10.1% 以外（現金增資除權，TWT49U 參考價含現增理論價）→ 改用前一成交收盤。
+     (b) 上市、不在 TWT49U、漲跌價差＝0、收盤對前一成交收盤有變、前一日無成交、漲跌 ≤ 10.5% → CHG＝收盤 − 前一成交收盤。
+-    其餘（上櫃、超過 10.5% 的參考價重設、原因不明）不動。只看當日與過去，所以截斷面板前後算結果相同。"""
++    其餘（上櫃、超過 10.5% 的參考價重設、原因不明）不動。只看當日與過去，所以截斷面板前後算結果相同。
++    postpone（None＝用模組設定 EXRIGHT_POSTPONE，預設 False）：True＝事件日休市的事件順延到下一個交易日（postpone_events），
++    順延後的格子不管官方漲跌價差是不是 0，只要收盤在參考價 ±10.1% 內就 CHG＝收盤 − TWT49U 參考價（±10.1% 外保留官方值）。"""
+     IDX = pd.DatetimeIndex(IDX); CHG = np.array(CHG, dtype=float, copy=True)
++    postpone = bool(EXRIGHT_POSTPONE if postpone is None else postpone)
++    if postpone:
++        ev = postpone_events(IDX, ev)
+     T, N = C.shape
+     has = np.isfinite(C) & (C > 0)
+     CF = pd.DataFrame(np.where(has, C, np.nan)).ffill().to_numpy()
+@@ -127,16 +148,23 @@
+     REFX[e['date'].map(di).to_numpy(), e['code'].map(ci).to_numpy()] = e['ref_price'].to_numpy()
+     inx = np.isfinite(REFX) & (MK == 1)
+     prev_tr = np.vstack([np.zeros((1, N), bool), has[:-1]])
+-    m = has & inx & zero
++    PX = np.zeros((T, N), bool)                                            # 順延後的事件格（postpone＝False 時全 False）
++    if postpone:
++        ep = e[e['postponed']]
++        PX[ep['date'].map(di).to_numpy(), ep['code'].map(ci).to_numpy()] = True
+     with np.errstate(invalid='ignore', divide='ignore'):
+         rr = C / REFX
+-        oob = m & ~((rr >= 0.899) & (rr <= 1.101))
++        inband = (rr >= 0.899) & (rr <= 1.101)
++        m = has & inx & (zero | (PX & inband))
++        oob = m & ~inband
+         REFX[oob] = prevC[oob]
+         CHG[m] = C[m] - REFX[m]
+         m3 = z & ~inx & ~prev_tr & (MK == 1) & (np.abs(C / prevC - 1) <= 0.105)
+     CHG[m3] = C[m3] - prevC[m3]
+     info = dict(n_twt49u=int(m.sum()), n_rights_issue_fallback=int(oob.sum()), n_prev_untraded=int(m3.sum()),
+                 n_total=int(m.sum() + m3.sum()), twt49u_last=str(ev['date'].max().date()) if len(ev) else None)
++    if postpone:
++        info['n_postponed'] = int((PX & has & inx).sum())
+     return CHG, info
+ 
+ 

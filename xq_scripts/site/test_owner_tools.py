@@ -4,7 +4,9 @@
 #   python3 -I -B xq_scripts/site/test_owner_tools.py
 # 1. 漲跌停、跳動單位、掛單價：owner_orders 用的（＝monthly_rebalance.limit_prices）對「用整數（分）獨立重算」與手算的已知價位。
 # 2. owner_fills：造一小份成交紀錄，逐元核對現金、持股、平均成本、已實現損益、差%，以及錯誤輸入會被擋下。
-import contextlib, csv, importlib.util, io, json, os, sys, tempfile, shutil
+# 4. owner_events（EXEC-1204b）：沙盒裡造事件封存，核對沒有事件／現金股利／配股／分割／已記帳／未來事件，且不會寫 cash_events.csv。
+# 5. owner_fills 沒成交提醒（EXEC-1204b）：賣單未成交（隔天掛單價）、買單未成交（錢留現金）、交割現金不足的估算。
+import contextlib, csv, gzip, hashlib, importlib.util, io, json, os, sys, tempfile, shutil
 from fractions import Fraction
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -15,7 +17,7 @@ def load(name, path=None):
     return m
 
 
-OO = load("owner_orders"); OF = load("owner_fills"); MR = load("monthly_rebalance")
+OO = load("owner_orders"); OF = load("owner_fills"); MR = load("monthly_rebalance"); OE = load("owner_events")
 FAIL = []
 
 
@@ -146,7 +148,157 @@ def test_account_reader():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def make_raw(root, twt, e50=(), reduce=()):
+    """沙盒事件封存（和正式 raw/ 同樣的資料夾與欄位）。"""
+    by = {}
+    for r in twt: by.setdefault(r[0][:7], []).append(r)
+    for ym, rows in by.items():
+        d = os.path.join(root, "twt49u", "twse-exright", ym[:4]); os.makedirs(d, exist_ok=True)
+        with gzip.open(os.path.join(d, ym + ".csv.gz"), "wt", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh); w.writerow(["date", "code", "prev_close", "ref_price", "value", "type"]); w.writerows(rows)
+    if e50:
+        os.makedirs(os.path.join(root, "e50_tr_official"), exist_ok=True)
+        write_csv(os.path.join(root, "e50_tr_official", "etf_0050_events.csv"), ["date", "kind", "prev_close", "ref_price", "value", "factor", "source", "prev_close_matches_daily"], e50)
+    if reduce:
+        os.makedirs(os.path.join(root, "twse_reduce"), exist_ok=True)
+        write_csv(os.path.join(root, "twse_reduce", "twse_reduce_events.csv"), ["date", "code", "prev_close", "ref_price", "reason"], reduce)
+
+
+def test_events():
+    print("四、除權息／減資／分割提醒（owner_events；沙盒事件封存）")
+    d = tempfile.mkdtemp(prefix="owner_test_")
+    try:
+        raw = os.path.join(d, "raw"); os.makedirs(raw)
+        json.dump({"現金": 1000000, "底倉股數": None, "截至": "t0"}, open(os.path.join(d, "account_init.json"), "w"))
+        fp = os.path.join(d, "fill_log.csv"); ep = os.path.join(d, "cash_events.csv")
+        write_csv(fp, OF.FILL_COLS, [["2026-12-14", "1111", "買", "整股", 110, 1000, 100, 143, 0, 100, ""], ["2026-12-14", "1111", "買", "零股", 110, 500, 100, 71, 0, 100, ""],
+                                     ["2026-12-14", "2222", "買", "整股", 55, 2000, 50, 143, 0, 50, ""], ["2026-12-14", "0050", "買", "整股", 220, 1000, 200, 285, 0, 200, ""],
+                                     ["2026-12-21", "1111", "賣", "零股", 80, 500, 95, 68, 143, 95, "除息日當天才賣，仍領得到"]])
+        chk = lambda ev=(), asof="2026-12-30": OE.check(OF.read_fills(fp), OF.read_events(ep) if ev is None else list(ev), asof, None, raw)
+        # (a) 沒有事件
+        make_raw(raw, [["2026-12-10", "1111", 100, 97, 3, "息"], ["2026-12-23", "3333", 30, 29, 1, "息"]])
+        R = chk()
+        ok(not R["missing"] and not R["recorded"] and not R["upcoming"], "沒有事件：買進前（12/10）與沒持有的股票（3333）的事件都不列")
+        ok("沒有。" in "\n".join(OE.render(R)) and "請另外看券商軟體" in "\n".join(OE.render(R)), "沒有事件時報告寫「沒有」，並提醒本機沒有預告表")
+        ok(OE.check([], [], "2026-12-30", None, raw)["codes"] == [] and "空手" in "\n".join(OE.render(OE.check([], [], "2026-12-30", None, raw))), "空手（沒有成交紀錄）不會出錯")
+        # (b) 現金股利、配股、0050 分割、減資、未來事件
+        make_raw(raw, [["2026-12-10", "1111", 100, 97, 3, "息"], ["2026-12-21", "1111", 100, 95, 5, "息"], ["2026-12-22", "2222", 50, 45.4545, 4.5455, "權"],
+                       ["2026-12-23", "3333", 30, 29, 1, "息"], ["2027-01-06", "1111", 96, 94, 2, "息"], ["2027-01-20", "2222", 50, 49, 1, "息"]],
+                 e50=[["2026-12-28", "分割", 200, 50, "", 4, "tsd事件檔", 1]], reduce=[["2026-12-29", "2222", 40, 50, "彌補虧損"]])
+        R = chk(); M = {(x["ev"]["code"], x["ev"]["date"]): x for x in R["missing"]}
+        ok(len(R["missing"]) == 4 and not R["recorded"], "已發生沒記的 4 筆（1111 息、2222 權、0050 分割、2222 減資）")
+        m = M[("1111", "2026-12-21")]
+        ok(m["股數"] == 1500 and abs(m["est"]["現金"] - 7500) < 1e-6 and m["沒記"] == ["現金股利"], "現金股利：除息日當天賣的 500 股仍算，1,500 股 × 5 元＝7,500 元")
+        m = M[("2222", "2026-12-22")]
+        ok(m["est"]["股數變動"] == 200 and m["沒記"] == ["股數調整"], "配股：權值 4.5455 ÷（50 − 4.5455）＝每股 0.1 股，2,000 股 → 多 200 股")
+        ok(M[("0050", "2026-12-28")]["est"]["股數變動"] == 3000, "0050 一拆四：1,000 股 → 多 3,000 股")
+        ok(M[("2222", "2026-12-29")]["股數"] == 2000 and M[("2222", "2026-12-29")]["est"]["股數變動"] == -400, "減資（彌補虧損）40 → 50：2,000 股 → 少 400 股（配股還沒記，所以用 2,000 股算）")
+        ok([(x["ev"]["code"], x["ev"]["date"], x["股數"]) for x in R["upcoming"]] == [("1111", "2027-01-06", 1000)] and abs(R["upcoming"][0]["est"]["現金"] - 2000) < 1e-6,
+           f"未來 10 個交易日（到 {R['until']}）只列 1111 1/6 除息（目前 1,000 股 ≈ 2,000 元）；1/20 的超出範圍不列")
+        txt = "\n".join(OE.render(R))
+        ok(all(k in txt for k in ("1111", "2026-12-21", "現金股利", "每股 5 元", "7,500 元", "類別填「現金股利」", "類別填「股數調整」")), "白話清單有代號、日期、類型、每股金額、估算金額與怎麼記")
+        # (c) 記了之後就不再提醒；金額差太多會請核對
+        write_csv(ep, OF.EVENT_COLS, [["2027-01-15", "現金股利", "1111", 7342, "", "扣補充保費後"], ["2027-01-25", "股數調整", "2222", "", 200, "配股"], ["2026-12-28", "股數調整", "0050", "", 3000, "分割"]])
+        R = chk(None, "2027-01-28")
+        ok([(x["ev"]["code"], x["ev"]["date"]) for x in R["missing"]] == [("2222", "2026-12-29"), ("1111", "2027-01-06"), ("2222", "2027-01-20")] and len(R["recorded"]) == 3,
+           "記了現金股利／配股／分割的 3 筆移到「已有紀錄」；沒記的（減資、後兩次除息）繼續提醒，一筆紀錄不會重複抵兩個事件")
+        ok("請核對" not in "\n".join(OE.render(R)), "記的金額和估算差在 5% 內不囉嗦")
+        write_csv(ep, OF.EVENT_COLS, [["2027-01-15", "現金股利", "1111", 750, "", "少打一個 0"]])
+        ok("差超過 5%，請核對" in "\n".join(OE.render(chk(None, "2026-12-30"))), "記的金額和估算差太多會請他核對")
+        # (d) 接進 owner_fills；不會動 cash_events.csv
+        before = open(ep, "rb").read()
+        with contextlib.redirect_stdout(io.StringIO()): OF.main(["--state-dir", d, "--asof", "2026-12-30", "--event-raw-root", raw])
+        rep = open(os.path.join(d, "fill_report.txt"), encoding="utf-8").read(); er = open(os.path.join(d, "event_reminders.txt"), encoding="utf-8").read()
+        ok("六、除權息／減資／分割提醒" in rep and "還沒記「股數調整」" in rep and "2222" in er and "基準日 2026-12-30" in er, "owner_fills 的報告第六節與 event_reminders.txt 都有提醒")
+        ok(open(ep, "rb").read() == before and sorted(os.listdir(d)) == sorted(["raw", "account_init.json", "fill_log.csv", "cash_events.csv", "holdings.csv", "account.json", "fill_stats.csv", "fill_report.txt", "event_reminders.txt"]),
+           "cash_events.csv 逐位元沒變，也沒有多寫別的檔")
+        H = {r["代號"]: r for r in csv.DictReader(open(os.path.join(d, "holdings.csv"), encoding="utf-8"))}
+        ok(H["2222"]["股數"] == "2000" and H["0050"]["股數"] == "1000", "提醒不會自動調整帳戶：沒記的配股、分割，持股股數不變")
+        with contextlib.redirect_stdout(io.StringIO()): OE.main(["--state-dir", d, "--asof", "2026-12-30", "--raw-root", raw, "--dry-run"])
+        with contextlib.redirect_stdout(io.StringIO()): OF.main(["--state-dir", d, "--no-event-check", "--dry-run"])
+        ok(open(ep, "rb").read() == before, "單獨跑 owner_events、--no-event-check 都正常")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_unfilled():
+    print("五、沒成交提醒（owner_fills 對照下單表）")
+    d = tempfile.mkdtemp(prefix="owner_test_")
+    try:
+        json.dump({"現金": 300000, "底倉股數": None, "截至": "t0"}, open(os.path.join(d, "account_init.json"), "w"))
+        os.makedirs(os.path.join(d, "orders")); raw = os.path.join(d, "raw"); os.makedirs(raw)
+        row = lambda act, c, n, ref: {"動作": act, "代號": c, "名稱": "測試" + c, "股數": n, "整張數": n // 1000, "零股數": n % 1000, "參考價": ref}
+        json.dump({"訊號日": "2026-12-11", "換股後底倉股數": 0, "合計": {"預估現金剩餘": 69000},
+                   "下單表": [row("賣出", "4444", 2500, 40), row("買進", "5555", 3000, 60), row("買進", "6666", 1000, 50), row("續抱", "7777", 100, 10)]},
+                  open(os.path.join(d, "orders", "owner_orders_2026-12.json"), "w"))
+        old = [["2026-11-16", "4444", "買", "整股", 44, 2000, 40, 100, 0, 40, ""], ["2026-11-16", "4444", "買", "零股", 44, 500, 40, 20, 0, 40, ""]]      # 現金 300,000 − 80,100 − 20,020＝199,880
+        s0 = [["2026-12-14", "4444", "賣", "整股", 36.05, 0, "", "", "", 36, "開盤跌停刪單"], ["2026-12-14", "4444", "賣", "零股", 36.05, 0, "", "", "", 36, "開盤跌停沒送"]]
+        b5 = [["2026-12-14", "5555", "買", "整股", 65.9, 3000, 60, 256, 0, 60, ""]]
+        b6_no = [["2026-12-14", "6666", "買", "整股", 54.9, 0, "", "", "", 55, "開盤漲停刪單"]]
+        fp = os.path.join(d, "fill_log.csv")
+        run = lambda: (lambda buf: (contextlib.redirect_stdout(buf).__enter__(), OF.main(["--state-dir", d, "--asof", "2026-12-14", "--event-raw-root", raw]), buf.getvalue())[2])(io.StringIO())
+        # (a) 全部成交：沒有提醒項目
+        write_csv(fp, OF.FILL_COLS, old + [["2026-12-14", "4444", "賣", "整股", 36.05, 2000, 39, 111, 234, 39, ""], ["2026-12-14", "4444", "賣", "零股", 36.05, 500, 39, 28, 58, 39, ""]] + b5 + [["2026-12-14", "6666", "買", "整股", 54.9, 1000, 50, 71, 0, 50, ""]])
+        with contextlib.redirect_stdout(io.StringIO()): OF.main(["--state-dir", d, "--asof", "2026-12-14", "--event-raw-root", raw])
+        rep = open(os.path.join(d, "fill_report.txt"), encoding="utf-8").read()
+        ok("該賣沒賣到：0 檔" in rep and "該買沒買到：0 檔" in rep and "交割現金夠不夠" not in rep, "全部成交：賣、買都 0 檔，沒有交割現金警示")
+        # (b) 賣單沒成交＋一檔買單沒成交：現金 199,880 − 180,256＝19,624，夠付
+        write_csv(fp, OF.FILL_COLS, old + s0 + b5 + b6_no)
+        with contextlib.redirect_stdout(io.StringIO()): OF.main(["--state-dir", d, "--asof", "2026-12-14", "--event-raw-root", raw])
+        rep = open(os.path.join(d, "fill_report.txt"), encoding="utf-8").read()
+        ok("該賣沒賣到：1 檔" in rep and "還有 2,500 股（2 張 500 股，約 100,000 元）沒賣掉" in rep and "下一個交易日開盤再掛" in rep and "跌停價再加一個跳動單位" in rep, "賣單未成交：列出 4444 還有 2,500 股沒賣、隔天再掛與掛單價算法")
+        ok("該買沒買到：1 檔" in rep and "6666" in rep and "1,000 股沒買到（約 50,000 元留在現金）" in rep and "下個月的下單表會把它算進總資產重新分配" in rep and "5555 測試5555：應買" not in rep,
+           "買單未成交：6666 約 50,000 元留現金、下月重新分配；有買到的 5555 不列")
+        ok("買進應付 180,256 元、賣出實收 0 元" in rep and "交割後現金 19,624 元。照紀錄夠付。" in rep and "大約剩 -31,000 元，會不夠" in rep, "交割現金估算：照紀錄剩 19,624 元夠付；並提示若買單全成交會不夠（69,000 − 100,000）")
+        A = json.load(open(os.path.join(d, "account.json"), encoding="utf-8")); H = {r["代號"]: r for r in csv.DictReader(open(os.path.join(d, "holdings.csv"), encoding="utf-8"))}
+        ok(abs(A["現金"] - 19624) < 0.01 and H["4444"]["股數"] == "2500" and "6666" not in H, "只提醒不改帳：現金 19,624、4444 仍 2,500 股、沒買到的 6666 不在持股")
+        # (c) 有官方收盤時算出隔天掛單價（和 monthly_rebalance.limit_prices 同一個函式）
+        fills = OF.read_fills(fp); _, pos, _, _, daily = OF.replay(300000, fills, [])
+        U = OF.unfilled(os.path.join(d, "orders"), fills, pos, daily, lambda day: {"4444": 36.0} if day == "2026-12-14" else None)
+        ok(len(U["sells"]) == 1 and U["sells"][0]["下一日掛單價"] == MR.limit_prices(36.0, False)[3] == 32.45 and U["sells"][0]["跌停價"] == 32.4 and "掛單價 32.45" in "\n".join(U["lines"]),
+           "隔天參考掛單價：12/14 收盤 36 → 跌停 32.4 → 掛 32.45")
+        # (d) 只賣掉整張、零股沒賣；買單只買到一部分
+        write_csv(fp, OF.FILL_COLS, old + [["2026-12-14", "4444", "賣", "整股", 36.05, 2000, 39, 111, 234, 39, ""], s0[1]] + [["2026-12-14", "5555", "買", "整股", 65.9, 2000, 60, 171, 0, 60, ""]] + b6_no)
+        fills = OF.read_fills(fp); _, pos, _, _, daily = OF.replay(300000, fills, [])
+        U = OF.unfilled(os.path.join(d, "orders"), fills, pos, daily)
+        ok(U["sells"][0]["還沒賣"] == 500 and {x["代號"]: x["沒買到"] for x in U["buys"]} == {"5555": 1000, "6666": 1000}, "部分成交：4444 還有 500 股沒賣；5555、6666 各 1,000 股沒買到")
+        # (e) 賣單沒成交、買單全成交 → 現金不足：先印提醒再停、不寫檔
+        with contextlib.redirect_stdout(io.StringIO()):
+            write_csv(fp, OF.FILL_COLS, old + s0 + b5 + b6_no); OF.main(["--state-dir", d, "--asof", "2026-12-14", "--event-raw-root", raw])
+        before = open(os.path.join(d, "account.json"), encoding="utf-8").read()
+        write_csv(fp, OF.FILL_COLS, old + s0 + b5 + [["2026-12-14", "6666", "買", "整股", 54.9, 1000, 50, 71, 0, 50, ""]])
+        buf = io.StringIO(); err = ""
+        try:
+            with contextlib.redirect_stdout(buf): OF.main(["--state-dir", d, "--asof", "2026-12-14", "--event-raw-root", raw])
+        except SystemExit as e: err = str(e)
+        ok("現金變成負的" in err and "【可能不足 30,447 元】" in buf.getvalue() and "該賣沒賣到：1 檔" in buf.getvalue(), "賣單未成交又買滿：估出交割現金不足 30,447 元（199,880 − 180,256 − 50,071），先印提醒再停")
+        ok(before == open(os.path.join(d, "account.json"), encoding="utf-8").read(), "現金不足時照舊不寫帳戶檔")
+        # (f) 沒送單／不在表上的成交／還沒執行
+        write_csv(fp, OF.FILL_COLS, old + b5 + [["2026-12-14", "8888", "買", "零股", 11, 100, 10, 20, 0, 10, ""]])
+        fills = OF.read_fills(fp); _, pos, _, _, daily = OF.replay(300000, fills, [])
+        U = OF.unfilled(os.path.join(d, "orders"), fills, pos, daily); t = "\n".join(U["lines"])
+        ok("成交紀錄裡沒有這一筆" in t and "8888 100 股不在這張下單表上" in t, "下單表有、成交紀錄完全沒記的會註明；不在下單表上的成交會請核對")
+        U = OF.unfilled(os.path.join(d, "orders"), OF.read_fills(fp)[:2], {"4444": [2500, 100120.0]}, {})
+        ok(not U["sells"] and not U["buys"] and "還沒有任何成交紀錄" in "\n".join(U["lines"]), "下單表產生後還沒有成交紀錄：不會把整張表都當成沒成交")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def snapshot_official():
+    sd = os.path.join(HERE, "state", "owner"); out = {}
+    for base, _, fs in os.walk(sd):
+        for f in fs: out[os.path.relpath(os.path.join(base, f), sd)] = hashlib.sha256(open(os.path.join(base, f), "rb").read()).hexdigest()
+    return out
+
+
+def test_official_untouched(before):
+    print("六、正式帳戶檔沒有被動到")
+    after = snapshot_official()
+    ok(after == before, f"跑完全部測試，正式 state/owner 的 {len(before)} 個檔逐位元沒變、沒有多出檔案")
+
+
 if __name__ == "__main__":
-    test_limits(); test_fills(); test_account_reader()
+    SNAP = snapshot_official()
+    test_limits(); test_fills(); test_account_reader(); test_events(); test_unfilled(); test_official_untouched(SNAP)
     print("\n結果：" + ("全部通過" if not FAIL else f"{len(FAIL)} 項失敗：" + "；".join(FAIL)))
     sys.exit(1 if FAIL else 0)

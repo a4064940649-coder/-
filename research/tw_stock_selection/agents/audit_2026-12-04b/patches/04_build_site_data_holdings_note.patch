@@ -1,0 +1,11 @@
+--- a/xq_scripts/site/build_site_data.py	2026-12-04 22:51:20.308097743 +0000
++++ b/xq_scripts/site/build_site_data.py	2026-12-04 22:51:20.331942700 +0000
+@@ -543,7 +543,7 @@
+         "本月交易": f"{md(live_start)} 開盤以 {START_CAPITAL:,} 元起算",
+         "備註": (f"起始資金 {START_CAPITAL:,} 元（{live_start} 開盤）→ {last_day} 收盤總資產 {total_i:,} 元：個股 {n_st} 檔 {st_mv:,} 元＋0050 {e_mv:,} 元＋現金 {cash_i:,} 元；"
+                  f"累計損益 {pnl:+,} 元（{pnl / START_CAPITAL * 100:+.2f}%）" + (f"＝已實現 {REAL_i:+,} 元（歷次換股）＋目前持股損益 {unreal_i:+,} 元" if MULTI else "") + f"。同期只買 0050：{e_nav:,} 元（{(e_nav / START_CAPITAL - 1) * 100:+.2f}%）；"
+-                 f"策略{'領先' if diff_pp >= 0 else '落後'} {abs(diff_pp):.2f} 個百分點。" + ("沒有扣手續費、證交稅；" if not MULTI else "帳戶起始那次買進不計費用，之後每次換股的交易成本（嚴成本）已經扣掉（在已實現列）；只買 0050 的對照帳戶沒有費用；") + ("0050 與個股都沒有另外加股利" if not (ACC["log"] or ACC["log_e"]) else
++                 f"策略{'領先' if diff_pp >= 0 else '落後'} {abs(diff_pp):.2f} 個百分點。" + ("沒有扣手續費、證交稅；" if not MULTI else "帳戶起始那次買進不計費用，之後每次換股的交易成本（嚴成本）已經扣掉（在已實現列）；只買 0050 的對照帳戶沒有費用；") + ("含息口徑：期間持股與 0050 都還沒有遇到除權息，所以目前沒有股利入帳；之後遇到除息日，現金股利會加進現金列（同期只買 0050 的對照帳戶也一樣）" if not (ACC["log"] or ACC["log_e"]) else
+                     f"含息口徑：策略帳戶已領現金股利 {div_tot:,} 元（在現金列），同期只買 0050 也含 0050 的現金股利（" + ("除息日收盤再投入" if BENCH_REINVEST else "留在現金、不再投入") + "；除權息事件見 meta）"))})
+     n_sell = sum(1 for x in hold if str(x.get("目前狀態", "")).startswith("會賣"))
+     SUM = {"帳戶起始日": live_start, "起始資金": START_CAPITAL, "目前總資產": total_i, "累計損益金額": pnl, "累計損益%": round(pnl / START_CAPITAL * 100, 2),
