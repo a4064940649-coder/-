@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/user/-/research/tw_stock_selection/agents/s137_cross_asset_sleeve/run_s137.py", line 101, in <module>
+    {'train': train, 'valid': valid}[sys.argv[1]]()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/user/-/research/tw_stock_selection/agents/s137_cross_asset_sleeve/run_s137.py", line 82, in valid
+    o = S.simulate(b, R, w, a, z); o2 = S.simulate(b, R, w, a, z, cost_mult=2.0)
+  File "/home/user/-/research/tw_stock_selection/agents/s137_cross_asset_sleeve/s137lib.py", line 63, in simulate
+    if not np.isfinite(r): raise ValueError(f'缺 {c} {idx[k]}')
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 缺 00679B 2025-06-11 00:00:00

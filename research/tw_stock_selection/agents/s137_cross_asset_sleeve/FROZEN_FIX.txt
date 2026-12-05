@@ -1,0 +1,10 @@
+S137 FROZEN 修正（凍結選格不變：G3_BG30；PREREG 不變）
+原因：第一次執行 run_s137.py valid 在算出任何驗證期數字前就中止（valid_run_log 只有錯誤訊息：缺 00679B 2025-06-11）。
+prep.py 原本以 0050 的交易日當日曆；0050 在 2025-06-11～06-17 因一拆四停牌 5 天，導致 00679B／00635U 這 5 天被漏掉。
+修正：日曆改為三檔 ETF 日期的聯集（一行）。核對：2021-12-31 以前 00679B、00635U 的 etf_tr 列與修正前逐列完全相同；
+用修正後資料重算訓練期 6 格，年化／MDD／Sharpe／Calmar 與 results_train.json 差 0 → 選格不受影響。
+run_s137.py 只加讀本檔、以下列雜湊覆蓋 FROZEN.txt 的對應項；模擬程式 s137lib.py 未改。
+FROZEN.txt sha256 4d4c17f25b83c5456677e08a1030af12232f543535539b19c42392fb318282ac
+code prep.py e554bd5c896e523ec81e9eea23961a3ba0a60a04eb6a83b0957f42186f8634ad
+code run_s137.py 16775a953abab53090c633d75dc71b9ad268f293406b2fa413b3d5ae01343ddb
+data etf_tr.csv.gz 106adc2167098ab0ae1e71494809d82b44ea4f01dd34bb369f045f942ecb43ed
