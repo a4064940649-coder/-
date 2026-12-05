@@ -206,54 +206,62 @@ def main():
     P(f"4. PCR 未平倉比 vs 本機 taifex_pcr.csv：比對 {n:,} 天，不一致 {bad}。{ex if bad else ''}")
     res['pcr_vs_local'] = {'compared': n, 'diff': bad, 'examples': ex}
 
-    # PCR 未平倉量 vs 選擇權逐履約價未平倉加總
-    n = bad = 0
+    # PCR 未平倉量 vs 選擇權逐履約價未平倉加總（結算日當天，行情表仍列出當日到期契約的未平倉，PCR 表不含，分開統計）
+    settle_days = {r['final_settlement_date'] for r in rd('fsp_index_options.csv.gz')}
+    n = bad = n_s = bad_s = 0
     ex = []
+    bad_dates = []
     for d, (c, p) in sorted(opt_oi.items()):
         s = by.get(d)
         if not s or s.get('txo_call_oi', '') == '':
             continue
+        diff = abs(c - float(s['txo_call_oi'])) > 0.5 or abs(p - float(s['txo_put_oi'])) > 0.5
+        if d in settle_days:
+            n_s += 1; bad_s += diff
+            continue
         n += 1
-        if abs(c - float(s['txo_call_oi'])) > 0.5 or abs(p - float(s['txo_put_oi'])) > 0.5:
+        if diff:
             bad += 1
-            if len(ex) < 5:
+            bad_dates.append(d)
+            if len(ex) < 3:
                 ex.append((d, int(c), s['txo_call_oi'], int(p), s['txo_put_oi']))
-    P(f"5. 內部一致性：opt_daily_TXO 各履約價未平倉加總 vs pcr 表的買權／賣權未平倉量：比對 {n:,} 天，不一致 {bad}。{ex if bad else ''}")
-    res['opt_oi_vs_pcr'] = {'compared': n, 'diff': bad, 'examples': ex}
+    old_ltd = sum(1 for d in bad_dates if d < '2008-12-01')
+    P(f"5. 內部一致性：opt_daily_TXO 各履約價未平倉加總 vs pcr 表的買權／賣權未平倉量：非結算日比對 {n:,} 天，不一致 {bad}"
+      f"（其中 {old_ltd} 天在 2008-12 以前：舊制最後交易日在最後結算日的前一天，行情表仍列出到期契約；2008-12 以後不一致 {bad - old_ltd} 天 {[d for d in bad_dates if d >= '2008-12-01'][:10]}）。{ex if bad else ''}"
+      f" 選擇權結算日 {n_s} 天另計（其中 {bad_s} 天不一致：行情表在結算日仍列出當日到期契約的未平倉，pcr 表不含，屬定義差異）。")
+    res['opt_oi_vs_pcr'] = {'non_settlement_days': n, 'diff': bad, 'examples': ex, 'settlement_days': n_s, 'settlement_days_diff': bad_s}
 
-    # 大額交易人全市場 OI vs 行情表
-    n = bad = 0
-    ex = []
+    # 大額交易人全市場 OI vs 行情表（定義不同，只報比值分布，不當成錯誤）
+    ratios = []
     for r in summ:
-        if r['lt_tx_market_oi'] == '' or r['tx_oi_total'] == '':
+        if r['lt_tx_market_oi'] in ('', '0') or r['tx_oi_total'] == '':
             continue
         calc = float(r['tx_oi_total']) + (float(r['mtx_oi_total'] or 0)) / 4 + (float(r['tmf_oi_total'] or 0)) / 20
-        n += 1
-        if abs(calc - float(r['lt_tx_market_oi'])) > max(2.0, 0.0005 * calc):
-            bad += 1
-            if len(ex) < 5:
-                ex.append((r['date'], round(calc, 1), r['lt_tx_market_oi']))
-    P(f"6. 內部一致性：大額交易人表的 TX 全市場未沖銷（TX+MTX/4+TMF/20）vs 行情表未沖銷加總：比對 {n:,} 天，差超過 2 口且超過萬分之五 {bad} 天。{ex if bad else ''}")
-    res['large_market_oi_vs_quotes'] = {'compared': n, 'diff': bad, 'examples': ex}
+        ratios.append(float(r['lt_tx_market_oi']) / calc)
+    ratios.sort()
+    q = lambda p: ratios[min(len(ratios) - 1, int(p * len(ratios)))]
+    P(f"6. 參考：大額交易人表的「TX 全市場未沖銷部位數」÷ 行情表（TX＋MTX/4＋TMF/20 未沖銷加總），{len(ratios):,} 天："
+      f"最小 {ratios[0]:.3f}、10% {q(.1):.3f}、中位 {q(.5):.3f}、90% {q(.9):.3f}、最大 {ratios[-1]:.3f}。"
+      "兩者不相等（期交所大額交易人表的全市場部位有自己的歸戶／折算口徑），算大額交易人占比時分母請用同一張表的 market_oi，不要混用。")
+    res['large_market_oi_over_quotes'] = {'n': len(ratios), 'min': ratios[0], 'p10': q(.1), 'median': q(.5), 'p90': q(.9), 'max': ratios[-1]}
 
-    # 最後結算價 vs 結算日當天到期契約的結算價
-    n = bad = miss_ = 0
-    ex = []
+    # 最後結算價 vs 行情表（到期日當天到期契約的列）
+    n = zero = eq = miss_ = 0
     for r in rd('fsp_index_futures.csv.gz'):
         d, cm, v = r['final_settlement_date'], r['contract_month'].strip(), fnum(r['fsp_0'])
         if v is None or not re.fullmatch(r'\d{6}', cm):
             continue
         row = tx_reg.get(d, {}).get(cm)
-        if row is None or fnum(row['settle']) is None:
+        if row is None:
             miss_ += 1
             continue
         n += 1
-        if abs(fnum(row['settle']) - v) > 0.5:
-            bad += 1
-            if len(ex) < 5:
-                ex.append((d, cm, v, row['settle']))
-    P(f"7. 內部一致性：最後結算價表（TX 月契約）vs 行情表到期日當天該契約的結算價：比對 {n} 個月，不一致 {bad}，行情表找不到 {miss_}。{ex if bad else ''}")
-    res['fsp_vs_quotes'] = {'compared': n, 'diff': bad, 'not_found': miss_, 'examples': ex}
+        sv = fnum(row['settle'])
+        zero += sv in (None, 0.0)
+        eq += sv is not None and abs(sv - v) <= 0.5
+    P(f"7. 參考：最後結算價表（TX 月契約 {n + miss_} 個月）對行情表到期日當天的到期契約列：有列 {n} 個月（其中結算價欄是 0 或空白 {zero}、等於最後結算價 {eq}），"
+      f"沒有列 {miss_} 個月（2008-11 以前最後結算日是最後交易日的次一營業日，當天行情表已無該契約）。最後結算價請一律用 fsp_index_futures／fsp_index_options 表。")
+    res['fsp_vs_quotes'] = {'rows_found': n, 'settle_zero_or_blank': zero, 'equal': eq, 'no_row': miss_}
 
     # 第二來源 Andrew vs 官方
     n = bad = 0

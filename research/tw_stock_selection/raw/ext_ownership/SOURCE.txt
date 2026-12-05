@@ -1,0 +1,42 @@
+S131 個股籌碼與持股資料收集 —— 來源紀錄（研究三席，抓取日 2026-12-05 UTC 09:10～11:15）
+====================================================================
+每個檔的 sha256 在 SHA256SUMS.txt（1,088 個檔）。大檔不進 git（.gitignore：upstream_tsd/、tpex_qfii_daily/、finmind_shareholding/、derived/）。
+重建：bash fetch_upstream.sh <上游倉庫路徑> → python3 -I -B build_lists.py → fetch_tpex_qfii.py → build_derived.py → coverage.py。
+
+一、既有上游倉庫（第一順位；255 個檔，upstream_tsd/<上游路徑>.gz，內容與上游逐位元相同後 gzip）
+  倉庫：https://github.com/jb7k6295r7-bot/tw-stock-data ，本機部分複製 HEAD 2ac1c432c16412c32fd7da9727d7dfcacfb520a1（2026-12-04 21:34 UTC）
+  讀法：git ls-tree 看檔名、git show HEAD:<路徑> 讀內容（檔案清單在 upstream_filelist.txt）。
+  各表的原始官方來源（依上游各資料夾 README）：
+   - data/meta/foreign_holding：證交所 MI_QFIIS（selectType=ALLBUT0999）、櫃買 insti/qfii；每月最後交易日一份
+   - data/meta/insider_holding（IRB110／IRB130）、insider_monthly（IRB140／190／200）：證交所 siis.twse.com.tw/publish 靜態月報
+   - data/meta/insider_predeclare：公開資訊觀測站舊站「內部人持股轉讓事前申報彙總表」ajax_t56sb21（上游已把自然人姓名換成雜湊碼）
+   - data/meta/attention.csv、disposal.csv：證交所／櫃買的注意、處置公告
+   - data/meta/treasury_buyback.csv：公開資訊觀測站「買回自己公司股份彙總統計表」
+   - data/mops/news、data/meta/mops_ezsearch：公開資訊觀測站重大訊息主旨；seo_cb_events、takeover_events 由主旨分類；placement_detail 為私募專區
+   - data/tdcc、data/tdcc_hist：集保結算所開放資料 getOD.ashx?id=1-5（每週只給最新一週）
+   - 另附上游探針紀錄 _tdcc_probe／_sbl_probe／_broker_probe／_bsr_probe（說明分點為何取不到）
+  使用條款摘要：皆為主管機關／交易所依法公開的申報與交易統計。上游 README 註明 mopsov 的 robots.txt 是 disallow（上游以小量、有間隔手動抓）；
+   本次沒有對 MOPS 發任何請求，只讀上游已存的檔。上游倉庫本身未附授權條款，僅供內部研究、不對外再散布。
+
+二、櫃買中心官方（第三順位；本次自己抓）
+  端點：https://www.tpex.org.tw/www/zh-tw/insti/qfii?date=YYYY/MM/DD&response=json （僑外資及陸資持股比例排行表，實為全名單）
+  抓取：2026-12-05 09:20～11:12 UTC，810 發成功（另有開工前探測 2 發），每發間隔 ≥ 4 秒（實際約 6 秒一發），User-Agent「research-data-fetch/1.0 (python-urllib)」，
+        不帶 cookie、不帶任何個人資料。第 811 發（2023-08-02）回 HTTP 522 → 依規則立刻停，沒有重試。
+  存檔：tpex_qfii_daily/<年>/<YYYYMMDD>.json.gz（官方回應原樣）810 個交易日 2023-08-04～2026-12-03；精簡表 derived/tpex_qfii_daily.parquet。
+  使用條款摘要：櫃買中心網站資料著作權屬該中心，供投資人參考；本次僅內部研究、不再散布、不做商業使用。
+
+三、FinMind 開放資料 API（第四順位；第三方轉存）
+  端點：https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockShareholding&data_id=<代號>&start_date=2004-01-01 （不帶 token）
+  結果：2 次嘗試共 9 發，6 發成功（2330、7769、2454、2317、3008、3661），兩次都很快回 HTTP 402（用量上限；本機對外是共用位址）→ 停，不再試。
+  存檔：finmind_shareholding/<代號>.csv.gz、derived/finmind_shareholding_sample.parquet。只當第二來源核對用。
+  使用條款摘要：免費層供個人／研究使用、有每小時請求上限；不得轉售。
+
+四、被擋而停用的來源
+  證交所 www.twse.com.tw：2026-12-05 09:18 UTC 共打 3 發（MI_QFIIS 20261201 成功；MI_QFIIS 20150105、TWTB4U 20150105 回 947 bytes 的
+  「因為安全性考量，您所執行的頁面無法呈現」擋阻頁）。依規則整站停用，沒有重試、沒有換身分。fetch_twse_daily_NOT_RUN.py 是留給之後用的程式，本次沒執行、沒測試。
+  櫃買當沖歷史：試了 1 發 intraday/stat（回「參數輸入錯誤」），沒有再猜其他參數。
+  另外做了 3 次網路搜尋（集保歷史週檔、當沖歷史、外資持股逐日的 GitHub 公開倉庫），沒有找到可用的現成倉庫。
+
+五、沒有做的事
+  沒有送出任何個人資料；沒有繞過任何防護；沒有 commit／push；沒有改上游倉庫與任何既有檔；沒有碰未公開資訊。
+  註：一開始用 git ls-tree -l（帶檔案大小）時觸發了上游倉庫的自動補抓（約 2 分鐘後手動停掉），只多下載了物件、沒有改動工作內容。
