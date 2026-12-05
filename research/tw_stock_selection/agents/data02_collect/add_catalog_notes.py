@@ -76,6 +76,7 @@ def main():
         'tdcc_etf_2-41': ('集保 ETF 集保月分析（月底保管數、集保戶數＝受益人數）', '資料年月次月中旬公布→保守次月 20 日'),
     }
     for k, (c, rule) in snap.items():
+        if not os.path.isdir(os.path.join(ROOT, 'raw', 'ext_daily_snapshot', k)): continue  # 還沒有任何一天存檔（例：被擋停用的端點）
         add('raw/ext_daily_snapshot/' + k, '*', c + '；從 2026-12-05 起每天累積一檔', '日（月）', rule, '官方 OpenAPI／開放資料（daily_snapshot.py；詳見 raw/ext_daily_snapshot/SOURCE.txt）', '見 raw/ext_daily_snapshot/COVERAGE.txt')
     R += macro_rows()
     with open(NOTES, 'w', encoding='utf-8-sig', newline='') as f:

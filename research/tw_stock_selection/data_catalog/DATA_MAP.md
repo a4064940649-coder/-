@@ -7,7 +7,7 @@
 - 手寫說明（內容、可得日規則）：`research/tw_stock_selection/data_catalog/catalog_notes.csv`
 - 每個 `ext_*` 資料夾都有 `SOURCE.txt`（來源、抓取時間、sha256）與 `COVERAGE.txt`（涵蓋範圍與核對）
 - 讀下載資料的 Python 一律 `python3 -I -B`
-- 狀態：**草稿（2026-12-05）**，收集還在進行，完成後定稿
+- 狀態：**第一版（2026-12-05）**；上櫃逐日外資持股往前補抓中
 
 ## 一、台股價格與交易（主力資料）
 
@@ -66,12 +66,15 @@
 | 停止買賣 | `raw/tsd_extra/stophalt/` | 2026-09～ |
 | 調整融資比率／融券成數公告 | `raw/tsd_extra/marginratio_notices_twse/` | 2015～ |
 | 創新板名單 | `raw/tsd_extra/tib_twse/` | 2022-09～ |
+| 每日漲跌停價（上市＝適用當天；上櫃＝收盤日、給次日用，合併要錯一天） | `raw/ext_macro/pricelimit/` | 2015-01～ |
 
 ## 六、公告與事件
 
 | 內容 | 位置 | 期間 |
 |---|---|---|
 | 分類事件表（現增、可轉債、公開收購、經營權、私募、庫藏股等） | `raw/ext_events/events/` | 1999～ |
+| 全部事件長表（含可得日 avail_date，17 萬列） | `raw/ext_events/events/events_all` | 1998～ |
+| 主旨關鍵字 11 類事件（減資、股利、澄清、董事長異動、合併等） | `raw/ext_events/events/ev_news_keyword` | 1998～ |
 | 重大訊息主旨全歷史 | `raw/ext_events/news_subjects/`、`raw/ext_ownership/upstream_tsd/data/mops/news/` | 1998～ |
 | 公告快易查原始欄位 | `raw/ext_ownership/upstream_tsd/data/meta/mops_ezsearch/` | 2015～2019 |
 | 私募明細、現增可轉債事件、公開收購 | `raw/ext_ownership/upstream_tsd/data/meta/placement_detail/`、`seo_cb_events/`、`takeover_events/` | 1999～ |
@@ -80,8 +83,8 @@
 
 | 內容 | 位置 | 期間 |
 |---|---|---|
-| 櫃買可轉債每日行情 | `raw/ext_cb/cb_daily/`、原檔 `daily_orig/` | 收集中 |
-| 發行條件 | `raw/ext_cb/issue_terms/` | 收集中 |
+| 櫃買可轉債每日行情 | `raw/ext_cb/cb_daily/`、原檔 `daily_orig/` | 2007-01～（4,894 天不缺） |
+| 發行條件（官方只給當天，從 2026-12-05 起每日累積） | `raw/ext_cb/issue_terms/`、`raw/ext_daily_snapshot/tpex_bond_ISSBD5/` | 2026-12～ |
 
 ## 八、期貨與選擇權
 
@@ -89,8 +92,8 @@
 |---|---|---|
 | 期貨各契約日行情（年檔、TX／MTX／TMF） | `raw/ext_taifex/raw/fut_annual/`、`fut_daily_*` | 1998～ |
 | 整理後表格 | `raw/ext_taifex/tables/` | 1998～ |
-| 三大法人期貨選擇權 | `raw/ext_taifex/raw/inst_official_3y/` | 收集中 |
-| 大額交易人未平倉 | `raw/ext_taifex/raw/large_fut/` | 2004～（收集中） |
+| 三大法人期貨選擇權 | `raw/ext_taifex/raw/inst_official_3y/` | 2023-12～（官方只給三年） |
+| 大額交易人未平倉（期貨、選擇權） | `raw/ext_taifex/raw/large_fut/` 等 | 2004-07～ |
 | Put/Call ratio | `raw/ext_taifex/raw/pcr/` | 2001-12～ |
 | GitHub 第二來源（核對用） | `raw/ext_taifex/github_secondary/` | — |
 | 臺指選擇權各履約價日行情 | `raw/ext_taifex/raw/`、`tables/` | 2001-12～（509 萬列） |
@@ -104,8 +107,8 @@
 |---|---|---|
 | 費半、那指、S&P、道瓊、台積電 ADR、VIX、美債、美元、油、金、日韓陸港 | `raw/ext_usmkt/tables/best/`（各來源原檔 `by_source/`、`raw_dl/`） | 1949～（依序列） |
 | 台股交易日 ↔ 美股收盤對齊表 | `raw/ext_usmkt/tables/tw_us_alignment.csv.gz` | 1999～ |
-| 央行利率、匯率、貨幣供給 | `raw/ext_macro/cbc/` | 依表 |
-| 景氣燈號與指標 | `raw/ext_macro/ndc/` | 1982～ |
+| 央行 31 個資料集（M1B/M2、新台幣收盤匯率逐日、拆款利率、政策利率、公債殖利率等） | `raw/ext_macro/cbc/` | 1960～（依表） |
+| 景氣燈號與指標（**是修正後數字，不是當時公布值，不能直接當回測訊號**） | `raw/ext_macro/ndc/` | 1982～ |
 | 進出口物價 | `raw/ext_macro/dgbas/` | 依表 |
 
 ## 十、每日快照（官方 API 只給最新一天，每天存一份累積歷史）
@@ -127,5 +130,9 @@
 - 2024 年以前的分鐘 K
 - 券商分點進出歷史
 - 權證逐日歷史
-- 2016～2019 當沖資料、逐日外資持股（證交所網站歷史查詢被擋）
+- 2014～2020-10 當沖資料、上市逐日外資持股（證交所網站歷史查詢被擋）
+- 期貨三大法人 2023-12 以前（官方只給三年；FinMind 需註冊）
+- 集保股權分散 2019-06 以前
+- 景氣燈號當時公布值、主計總處 CPI／GDP／失業率
+- 可轉債歷史轉換價、期貨保證金歷史
 - 上櫃 2015 年以前日 K

@@ -1,4 +1,4 @@
-ext_daily_snapshot 來源（DATA-02 資料席，建立 2026-12-05 18:02 台北）
+ext_daily_snapshot 來源（DATA-02 資料席，建立 2026-12-05 22:16 台北）
 ================================================================
 程式：research/tw_stock_selection/data_catalog/daily_snapshot.py（每天跑一次；說明在檔頭）
 端點（SOURCE_MAP 第六節建議，官方只給最新一天）：
@@ -11,6 +11,9 @@ ext_daily_snapshot 來源（DATA-02 資料席，建立 2026-12-05 18:02 台北�
   sitca_fund_nav            https://www.sitca.org.tw/MemberK0000/F/03/nav.csv    境內基金（含 ETF）每日淨值
   tdcc_etf_2-41             https://opendata.tdcc.com.tw/getOD.ashx?id=2-41      ETF 集保月分析（受益人數）
 使用條款：政府資料開放授權條款－第 1 版（data.gov.tw 目錄標示）：可自由利用、須註明出處；各機關網站使用條款：可自用與研究，轉載須註明出處。 期交所另有使用條款 https://www.taifex.com.tw/cht/edu/userTerms
+被擋紀錄：2026-12-05 第一次實跑時 t187ap13_L 回 HTTP 307＋947 bytes「因為安全性考量…」擋阻頁（與 DATA-01 記錄的 mopsfin／twse 網站擋阻頁相同），
+  依規定停用該端點、不重試。當次程式把同主機的 t187ap42_L 跳過；數分鐘後修改程式時再跑一次，t187ap42_L（不同端點、第一次請求）回 200 正常存檔。
+  之後的規則：端點被擋就永久停用（要人工確認後加 --retry-blocked 才會再試一次），同主機其他端點當天全部跳過（跨次執行也算）。
 注意：t187ap12_L 內含申報人姓名（官方公開欄位，原樣保存）；本程式不送出任何個人資料。
 
 抓取紀錄（fetch_log.jsonl 全文摘要）：

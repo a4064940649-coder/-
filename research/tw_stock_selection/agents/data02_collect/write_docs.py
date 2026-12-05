@@ -172,6 +172,8 @@ FinMind 可轉債日行情（TaiwanStockConvertibleBondDaily）要付費層，�
   無檔日期（前 40 個）：{fe.get('nofile', [])[:40]}
   資料日 → 可得日：當天收盤後公布 ⇒ avail_date＝次一交易日開盤；next_ref／next_limit_* 本來就是給次一交易日用的。
   核對：每檔的 DATADATE（民國日期）都和檔名日期比對過（不符清單在上表）；2018-01-02 與 DATA-01 樣本檔同日同網址。
+  第二來源（cb_pl_check.json）：2026-12-04 行情表代號 {J('cb_pl_check.json').get('cb_vs_issbd5_20261204', {})}（ISSBD5 多出的 10 檔沒查原因，推測是當天未掛牌、停止交易或私募債）；
+        2026 年 next_limit = next_ref ±10%（依升降單位 150 以下 0.05、150～1000 為 1、1000 以上 5 進位）符合率 {J('cb_pl_check.json').get('cb_limit_rule_2026', {}).get('rate', '')}。
   ⛔ 陷阱：轉換價會隨除權息與反稀釋調整，這張表沒有轉換價；歷史轉換價請用 raw/ext_events 的 cb_conv_price_adj 主旨（公告日）或從今天起逐日存的 ISSBD5。
           不能拿前幾天的舊成交價當今天的價。
 
@@ -247,7 +249,10 @@ B. 每日漲跌停價（pricelimit/）
 
 四、每日漲跌停價（pricelimit/<twse|tpex>_pricelimit_<年>.csv.gz）
 {pll or '  （尚在彙整，見 build_pricelimit.py）'}
-  核對：上游另有 data/universe/daily 日K；本表未另行逐筆對官方網頁（證交所網站歷史查詢在本環境被擋）。
+  核對（cb_pl_check.json，2024 全年）：上市 limit_up/limit_down ＝ open_base ×1.1／×0.9（依升降單位）符合率 {J('cb_pl_check.json').get('pricelimit_rule_2024_twse', {}).get('rate', '')}，
+        不符的主要是槓桿／反向 ETF（±20% 等）；上櫃 next_limit ＝ close ×1.1／×0.9 符合率 {J('cb_pl_check.json').get('pricelimit_rule_2024_tpex', {}).get('rate', '')}，
+        不符的是次日參考價≠收盤（除權息、減資恢復等）。9999.95／0.01 表示無漲跌幅限制（如新上市首五日），用前要排除。
+        未另行逐筆對官方網頁（證交所網站歷史查詢在本環境被擋）。
 
 五、沒抓到／不收的
   - 主計總處 CPI、GDP、失業率：DATA-01 解析的金融類目錄裡沒有這些資料集（只有進出口物價），依指示不重抓 69MB 目錄，故未收；需要時請 DATA-01 補目錄或給資料集編號。

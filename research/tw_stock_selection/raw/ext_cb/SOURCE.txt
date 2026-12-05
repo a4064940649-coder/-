@@ -1,0 +1,35 @@
+ext_cb 來源（DATA-02 資料席，2026-12-05 22:16 台北）
+================================================================
+1. 可轉(交)換公司債每日行情（櫃買中心靜態 CSV，一個交易日一檔，cp950）
+   網址：https://www.tpex.org.tw/storage/bond_zone/tradeinfo/cb/<西元年>/<年月>/RSta0113.<YYYYMMDD>-C.csv
+   抓取時間（UTC）：2026-12-05T09:36:32+00:00 ～ 2026-12-05T14:06:48+00:00；請求 5043 次，間隔 ≥ 3.2 秒，一般 curl 身分；逐檔 sha256 在 fetch_log.jsonl
+   抓取程式：research/tw_stock_selection/agents/data02_collect/fetch_tpex_cb.py（可續傳）；整理：build_cb_tables.py
+   原檔：daily_orig/<年>/RSta0113.<YYYYMMDD>-C.csv.gz（官方位元組原樣 gzip）；乾淨表：cb_daily/cb_daily_<年>.csv.gz
+   不存在的日子：官方回 302 轉到 /errors（不是擋阻），紀錄 result=nofile，不再重抓。
+2. 轉(交)換公司債發行資料（發行條件、現行轉換價等）：櫃買 OpenAPI https://www.tpex.org.tw/openapi/v1/bond_ISSBD5_data
+   只給「現在」一份；issue_terms/ 放最新一份複本，逐日累積在 raw/ext_daily_snapshot/tpex_bond_ISSBD5/（daily_snapshot.py）。
+使用條款：政府資料開放授權條款－第 1 版（data.gov.tw 目錄標示）：可自由利用、須註明出處；各機關網站使用條款：可自用與研究，轉載須註明出處。
+FinMind 可轉債日行情（TaiwanStockConvertibleBondDaily）要付費層，未使用。
+
+本資料夾壓縮檔 sha256（daily_orig 逐檔 sha256 改看 fetch_log.jsonl 的原始位元組 sha256）：
+  35cb710345f9bb365d2e418f92602da31a2c3784462113708dfa5a2d68e6efde  cb_daily/cb_daily_2007.csv.gz  1012793 bytes
+  b9ed5d9f1169ea4bdc90eaca533c35db2f5808e5ff5fcbb14ecd519a8587671d  cb_daily/cb_daily_2008.csv.gz  873426 bytes
+  aad2465e4bdc389cfcb641e24a09ef059e084953e7da48bfefe5340a59ff98c3  cb_daily/cb_daily_2009.csv.gz  820393 bytes
+  c1038d703457fd7f8bec2974f6d2a67ebdfa5de1420198597c9c86558cec92e9  cb_daily/cb_daily_2010.csv.gz  843344 bytes
+  4834f58f89d75c91358bb026632a8eec57ae269477aaa859c4c2b980a7acc202  cb_daily/cb_daily_2011.csv.gz  1347312 bytes
+  b09680a3f987dbee23323cf6b17663bd4cef321d417210cdc6df3732cfff3d61  cb_daily/cb_daily_2012.csv.gz  1640657 bytes
+  fbbce15fbc86506b1a96bc20448d9a897cbbf27b35be0fc5316c60c966579e1f  cb_daily/cb_daily_2013.csv.gz  1691044 bytes
+  547f82f2f16051474f2f4e4ee3efa154eb0344806408a8e635510fbd1919aca3  cb_daily/cb_daily_2014.csv.gz  1584073 bytes
+  eaacaf62617bb6397571394db0adc1859967bd9da445bba94ab90e3ed3a893f2  cb_daily/cb_daily_2015.csv.gz  1729761 bytes
+  9ee7579b916aeb13beff7e323742d028f1d0abab8dcecc8dac6c33967c721bbf  cb_daily/cb_daily_2016.csv.gz  1663226 bytes
+  ddb5401d2002b7144b3244408914a48368894310c93917f142fbb8ba80ad0fa7  cb_daily/cb_daily_2017.csv.gz  1004528 bytes
+  1d62b67678a7a3c485e15f22a7dc3f95343c7565dd9befebf12ccaf4db513369  cb_daily/cb_daily_2018.csv.gz  720636 bytes
+  30f921f015dc50e05912b070de28d8b62d3e8c8867229b1491f4fb98d49d4608  cb_daily/cb_daily_2019.csv.gz  734276 bytes
+  5205cdacd48f434d16156c4a8c4fb875fae7a2811a2e119c4ed277a4a5db7d3f  cb_daily/cb_daily_2020.csv.gz  922436 bytes
+  608de204185789653ad8ee3e8a40c414e4a96fc41bb56c7a9fdee64cb9df4f21  cb_daily/cb_daily_2021.csv.gz  1197605 bytes
+  26a0e14d45db1c1d3a7588a3486d9b9e30fdcdab40dc8972e06dd9b0d43de5c2  cb_daily/cb_daily_2022.csv.gz  1732229 bytes
+  faaf4d6c89f6dcd008eaa0d646c597e23ab431b15f9702810cd03ccc2ef3bead  cb_daily/cb_daily_2023.csv.gz  1999207 bytes
+  d9233fb122e6a45a01dddc1b636fbdf0560e6182234ac5850e472e1ae6404a54  cb_daily/cb_daily_2024.csv.gz  2197802 bytes
+  1bb2c66f3172a24b08a14822be5e49de1cd849a9cd547ae000be6ad86d8915e2  cb_daily/cb_daily_2025.csv.gz  2290751 bytes
+  2173460e88b3a999a3d0aa78c2b2fc14cb756d4cfe4331ee09076172839dafef  cb_daily/cb_daily_2026.csv.gz  2403915 bytes
+  c82795548746aded620382d0877113a1853ad4a19a0a64ef628653d86a493ecc  issue_terms/tpex_ISSBD5_2026-12-05.csv.gz  21869 bytes
