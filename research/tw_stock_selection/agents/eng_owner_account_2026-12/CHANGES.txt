@@ -44,7 +44,7 @@ EXEC-1204　產品擁有者實際帳戶：專屬下單表產生器＋成交紀�
   6. 底倉股數：取訊號日早於最後成交日的最近一張下單表 json 的「換股後底倉股數」，不超過實際 0050 股數。
 
 五、12/11 當晚的指令（接在 monthly_rebalance.py plan 之後；checklist S5b）
-  python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <tsd> --rev-cutoff 2026-12-11T14:00:00Z
+  python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <tsd> --rev-cutoff 2026-12-11T22:00:00Z
   （走官方營收備援時加 --extra-repo <同一個資料夾>）→ 把 xq_scripts/site/state/owner/orders/owner_orders_2026-12.txt ＋ order_guide_1214.txt 交給產品擁有者。
   12/14 收盤後：填 state/owner/fill_log.csv → python3 -I -B xq_scripts/site/owner_fills.py --tsd <tsd>
 

@@ -62,7 +62,11 @@ else:
         diff_keys = {k for k in set(a_) | set(b_) if a_.get(k) != b_.get(k)}
         note.append('不同的頂層鍵：' + ','.join(sorted(diff_keys)))
     # 2026-12-01 產品擁有者決定：只有 N（面板股票檔數，隨上游快照變）不同、且四項數字與逐日淨值差 0 時，判 PASS
-    res_ok = res_same or diff_keys <= {'N'}
+    # 產品擁有者 2026-12-05 決定：reduce_info／exright_info 只描述封存檔的列數與最後日期，補封存後必然改變；
+    # 報酬、筆數、逐日淨值另有檢查（dmax、nums_ok），這兩個描述鍵不同視為通過，但寫進備註。
+    INFO_KEYS = {'N', 'reduce_info', 'exright_info'}
+    res_ok = res_same or diff_keys <= INFO_KEYS
+    if not res_same and res_ok and (diff_keys - {'N'}): note.append('封存說明欄不同（產品擁有者 2026-12-05 決定視為通過；數字與逐日淨值相同）')
     if not res_same and res_ok: note.append('只有 N 不同（產品擁有者 2026-12-01 決定視為通過）')
     ok = same_shape and dmax == 0 and res_ok and nums_ok
     if not same_shape: note.append('淨值檔形狀不同')

@@ -27,11 +27,11 @@ S1. 18:30 第一次檢查
   1) 更新 tsd 到最新（每日排程同一個做法）。
   2) python3 -I -B research/tw_stock_selection/raw/tsd_extra/update_daily.py <tsd>
      （它會把新的月營收彙總表、首見紀錄、事件檔的 blob 抓進 tsd；後面的檢查都設 GIT_NO_LAZY_FETCH，沒抓到會誤判「還不能」）
-  3) python3 -I -B <A>/eng_audit_fixes_2026-11/check_revenue_ready.py --month 2026-11 --tsd <tsd> --cutoff 2026-12-11T14:00:00Z --holdings xq_scripts/site/state/holdings_after_2026-11.csv --json /tmp/…/rev_ready_1830.json
+  3) python3 -I -B <A>/eng_audit_fixes_2026-11/check_revenue_ready.py --month 2026-11 --tsd <tsd> --cutoff 2026-12-11T22:00:00Z --holdings xq_scripts/site/state/holdings_after_2026-11.csv --json /tmp/…/rev_ready_1830.json
      預期：上市涵蓋率 A ≥ 95%、持股（3311 已賣後仍以持股檔為準）都有營收 →【可以出名單】。金融保險股 15 家出現在「截止後」或「沒有」屬正常。
      若印「本機讀不到內容（部分複製）」：跑 S3 的 blob 預抓，再跑一次。
   4) 總檢查（會向官方各請求 1 次，不要重複跑）：
-     python3 -I -B <A>/eng_official_second_source/rebalance_readiness.py --signal-date 2026-12-11 --tsd <tsd> --holdings xq_scripts/site/state/holdings_after_2026-11.csv --rev-cutoff 2026-12-11T14:00:00Z
+     python3 -I -B <A>/eng_official_second_source/rebalance_readiness.py --signal-date 2026-12-11 --tsd <tsd> --holdings xq_scripts/site/state/holdings_after_2026-11.csv --rev-cutoff 2026-12-11T22:00:00Z
      它檢查：(a) 日 K 最新日 ≥ 12/11；(b) 11 月營收兩來源家數、名單產生器口徑涵蓋率（呼叫 check_revenue_ready）、站上季線候選缺營收；
      (c) TWT49U 封存是否含到 12/11 的每筆除權息、GitHub 與官方逐筆一致；(d) 減資封存是否含 120 天內每筆（GitHub、官方 TWTAUU）；
      (e) 每日回測檢查最後一列是今天且 PASS；(f) 兩來源營收不同的公司若在季線上前 30 名，兩版各算前 20／F1，不同就判還不能（人工確認後加 --ack-mismatch）。
@@ -74,13 +74,13 @@ S3. 21:30 正式準備
   5) 最後一次 check_revenue_ready（同 S1-3）。
 
 S4. 22:00 後 出名單（正式路徑；這一步會寫 <L> 與 state/orders）
-     python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-12 --tsd <tsd> --rev-cutoff 2026-12-11T14:00:00Z
+     python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-12 --tsd <tsd> --rev-cutoff 2026-12-11T22:00:00Z
      官方備援時先：python3 -I -B <A>/eng_official_second_source/official_to_repo.py 2026-11 <固定資料夾，例如 research/tw_stock_selection/raw/official_backup/2026-11>
                    plan（以及 12/14 settle）都加 --extra-repo <同一個資料夾>。（--extra-repo 已在演練實跑通過）
      預期輸出：<L>/2026-12.{csv,json,md}、<L>/2026-12_strategy.{csv,json,md}、state/orders/orders_2026-12_strategy.csv、orders_2026-12_new1m.csv、orders_2026-12.md、holdings_before_2026-12.csv。
      檢查點（打開 <L>/2026-12.json）：
        - status＝有訊號、sig_date＝2026-12-11、rev_month＝2026-11、exec_date＝null（當晚正常）
-       - meta.rev.supplement['2026-11']：coverage ≥ 0.95、cutoff＝2026-12-11 14:00:00+00:00（備援時寫「未做時點檢查」）、source 指到正確倉庫
+       - meta.rev.supplement['2026-11']：coverage ≥ 0.95、cutoff＝2026-12-11 22:00:00+00:00（備援時寫「未做時點檢查」）、source 指到正確倉庫
        - meta.rev.supplement['2026-10'] 也在（tw_revenue.csv 只到 2026-09，10 月同樣從倉庫補）
        - meta.exright.days_after_twt49u_in_window＝[]；unverified 若有列，逐格看
        - meta.reduce.reduce_last ≥ 最近一次減資事件日；cells_in_top20_f1_holdings 有列就人工看
@@ -95,7 +95,7 @@ S5. 網站資料（名單是「預計」）
      核對：preview_today（月份 2026-12）的買賣應和策略帳戶版名單相同（差別只有期間現金股利：preview 不加股利）。
 
 S5b. 產品擁有者的專屬下單表（2026-12-04 加，EXEC-1204；要在 S4 之後跑，會和 <L>/2026-12.json 核對名單）
-     python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <tsd> --rev-cutoff 2026-12-11T14:00:00Z     （官方備援時同樣加 --extra-repo <同一個資料夾>）
+     python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <tsd> --rev-cutoff 2026-12-11T22:00:00Z     （官方備援時同樣加 --extra-repo <同一個資料夾>）
      讀 xq_scripts/site/state/owner/account.json、holdings.csv（12 月＝空手、現金 1,000,000）；寫 state/owner/orders/owner_orders_2026-12.csv／.txt／.json。
      檢查點：第一段「名單核對」寫「…相同」；總資產 1,000,000、保留現金 30,000、用 970,000 計算、新買每檔目標 67,900；只有「買進」沒有「賣出」「續抱」；
              每檔 整張數 × 1000＋零股數＝股數；掛單價＝漲停價下一檔（抽 2 檔對券商軟體，12/14 開盤前再對一次）；預估現金剩餘約 3 萬出頭、不是負的。
@@ -131,3 +131,5 @@ E3. 收盤後：
                 「填的開盤價和官方日 K 不同」只是提醒，程式已改用官方值。
      c) fill_report.txt 第二節（零股相對整股開盤價的不利差）回報研究中心（S86：最大的未驗證成本）。
      d) 之後期間領到現金股利、配股、入金／出金：記 state/owner/cash_events.csv 再重跑 b)。1 月訊號日（2027-01-12）晚上同 S5b 改 --month 2027-01，就會用他的實際持股出賣出／續抱／買進。
+
+【2026-12-05 產品擁有者決定】營收首見紀錄（revenue_seen）的檔名時間是台北時間，程式把它當 UTC 比對；所以 12 月起截止字串一律寫「訊號日T22:00:00Z」＝台北 22:00（原意）。舊寫法 T14:00:00Z 實際截在台北 14:00。程式不改。rebalance_readiness.py、check_revenue_ready.py 的預設值仍是 T14:00:00Z，當晚一定要明確給 --rev-cutoff／--cutoff 2026-12-11T22:00:00Z。證據：agents/eng_rehearsal_2026-12-05/logs/finding_revenue_seen_timezone.log。

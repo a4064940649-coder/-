@@ -1,0 +1,93 @@
+{
+ "id": "S128",
+ "frozen_cell": "G5",
+ "signal": "AB",
+ "H": 3,
+ "prereg_sha256": "5657d8e6b4eba45e27d070a4e17cfc15a06eae3621355133d18d8e5c014c2fbf",
+ "results_train_sha256": "535a1fc606c162e293b43481c8be10de6d6b7c687a7a4c270d7ae0e4058f60a8",
+ "lib_sha256": "308903dd6f9b1f65c4bc66f8e5af314a6e780f94c14ddf1511cbb7a6df8b1679",
+ "signal_hash_le_2021": "030a1387fd37a4ed636b1520d0e8cbcfa5de595085d48f0d22d781a98a18f565",
+ "selection": {
+  "G1": {
+   "n": 45,
+   "t_episode_cluster": -0.869,
+   "net_mean_pct": -0.1516
+  },
+  "G2": {
+   "n": 36,
+   "t_episode_cluster": -1.2523,
+   "net_mean_pct": -0.9262
+  },
+  "G3": {
+   "n": 38,
+   "t_episode_cluster": 0.291,
+   "net_mean_pct": 0.1246
+  },
+  "G4": {
+   "n": 26,
+   "t_episode_cluster": -0.2464,
+   "net_mean_pct": -0.1243
+  },
+  "G5": {
+   "n": 17,
+   "t_episode_cluster": 0.4835,
+   "net_mean_pct": 0.2303
+  },
+  "G6": {
+   "n": 16,
+   "t_episode_cluster": -0.7705,
+   "net_mean_pct": -0.6529
+  }
+ },
+ "train_gate": {
+  "T1": false,
+  "T2": true,
+  "T3": true
+ },
+ "train_gate_detail": {
+  "T1_net_pct": 0.2303,
+  "T1_t": 0.4835,
+  "T2_net_pct": 0.3577,
+  "T2_n": 11,
+  "T3_positive_panics": [
+   "2008",
+   "2011",
+   "2015"
+  ],
+  "T3_all_five_positive": false,
+  "T3_panics": {
+   "2008": {
+    "n": 1,
+    "net_mean_pct": 5.0251,
+    "sum_pct": 5.0251,
+    "worst_pct": 5.0251
+   },
+   "2011": {
+    "n": 1,
+    "net_mean_pct": 0.5314,
+    "sum_pct": 0.5314,
+    "worst_pct": 0.5314
+   },
+   "2015": {
+    "n": 3,
+    "net_mean_pct": 0.5616,
+    "sum_pct": 1.6847,
+    "worst_pct": -0.5836
+   },
+   "2018": {
+    "n": 1,
+    "net_mean_pct": -1.3908,
+    "sum_pct": -1.3908,
+    "worst_pct": -1.3908
+   },
+   "2020": {
+    "n": 3,
+    "net_mean_pct": -0.8513,
+    "sum_pct": -2.5538,
+    "worst_pct": -10.648
+   }
+  }
+ },
+ "train_gate_pass": false,
+ "note": "訓練門檻沒過仍跑一次驗證，但最終判定一律不通過（PREREG）。"
+}

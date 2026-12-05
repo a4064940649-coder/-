@@ -119,9 +119,9 @@
 ## 每月換股流程（2026-11-19；`monthly_rebalance.py`，只產生檔案、不下單）
 - **訊號日（2026-12-11）收盤後，建議台北 22 點後**（先把官方日 K 倉庫更新到 12/11；TWT49U 封存有新月份就補）：
   0. 先跑兩個檢查（都只讀、不改檔）：
-     - 月營收到齊：`python3 -I -B research/tw_stock_selection/agents/eng_audit_fixes_2026-11/check_revenue_ready.py --month 2026-11 --tsd <官方日K倉庫> --cutoff 2026-12-11T14:00:00Z --holdings xq_scripts/site/state/holdings_after_2026-11.csv`（注意 `--month` 是**營收月份**，12 月名單用 2026-11）。印出【可以出名單】才往下做；【還不能】先更新倉庫。**2026-11-21 起先跑總檢查**：`python3 -I -B research/tw_stock_selection/agents/eng_official_second_source/rebalance_readiness.py --signal-date 2026-12-11 --tsd <官方日K倉庫> --holdings xq_scripts/site/state/holdings_after_2026-11.csv`（一次看日 K、兩來源營收、除權息、減資、每日回測檢查；會向官方公開資料站各請求 1 次）。GitHub 倉庫沒有當月營收、但總檢查說官方快照可用時走官方備援：`official_to_repo.py 2026-11 <新資料夾>` 後，`monthly_rebalance.py plan／settle` 都加 `--extra-repo <新資料夾>`（要先套用 `eng_official_second_source/diffs/monthly_rebalance_extra_repo.diff`）。兩個來源都沒有才走人工備援（同資料夾 `manual_revenue_to_repo.py`，做法見 `plan.json` 第 3 項）。
+     - 月營收到齊：`python3 -I -B research/tw_stock_selection/agents/eng_audit_fixes_2026-11/check_revenue_ready.py --month 2026-11 --tsd <官方日K倉庫> --cutoff 2026-12-11T22:00:00Z --holdings xq_scripts/site/state/holdings_after_2026-11.csv`（注意 `--month` 是**營收月份**，12 月名單用 2026-11）。印出【可以出名單】才往下做；【還不能】先更新倉庫。**2026-11-21 起先跑總檢查**：`python3 -I -B research/tw_stock_selection/agents/eng_official_second_source/rebalance_readiness.py --signal-date 2026-12-11 --tsd <官方日K倉庫> --holdings xq_scripts/site/state/holdings_after_2026-11.csv`（一次看日 K、兩來源營收、除權息、減資、每日回測檢查；會向官方公開資料站各請求 1 次）。GitHub 倉庫沒有當月營收、但總檢查說官方快照可用時走官方備援：`official_to_repo.py 2026-11 <新資料夾>` 後，`monthly_rebalance.py plan／settle` 都加 `--extra-repo <新資料夾>`（要先套用 `eng_official_second_source/diffs/monthly_rebalance_extra_repo.diff`）。兩個來源都沒有才走人工備援（同資料夾 `manual_revenue_to_repo.py`，做法見 `plan.json` 第 3 項）。
      - 除權息封存涵蓋：名單輸出的 meta.exright.days_after_twt49u_in_window 應該是空的；不是空的就先補 TWT49U 月檔（`convert_exright.py build`，見 `plan.json` 第 1 項）。
-  1. `python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-12 --tsd <暫存>/tsd --rev-cutoff 2026-12-11T14:00:00Z`
+  1. `python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-12 --tsd <暫存>/tsd --rev-cutoff 2026-12-11T22:00:00Z`
      - 跑 make_list.py 兩次：空倉 100 萬版 `lists/2026-12.{csv,json,md}`、策略帳戶版 `lists/2026-12_strategy.{csv,json,md}`（持股＝帳戶到訊號日的持股，現金含期間股利，底倉取段落表）。
      - 產生預計下單清單 `state/orders/orders_2026-12_strategy.csv`、`orders_2026-12_new1m.csv`、`orders_2026-12.md`：先賣後買；每檔股數（整張＋零股）、以訊號日收盤估的約略金額、
        掛單價（買＝漲停價下一檔、賣＝跌停價上一檔，整股 ROD 限價，08:30～09:00 送出）、開盤沒成交立刻刪單。漲跌停價以訊號日收盤當參考價估（執行日除權息時以交易所公告為準）。
@@ -193,7 +193,7 @@
   `account_init.json`（起始：空手、現金 1,000,000）、`account.json`＋`holdings.csv`（目前帳戶狀態，`owner_fills.py` 產生）、`fill_log_template.csv`（成交紀錄空白範本，複製成 `fill_log.csv` 再填）、
   `cash_events_template.csv`（入金／出金／現金股利／股數調整，選用，複製成 `cash_events.csv`）、`orders/`（下單表）、`README.txt`（欄位怎麼填）。
 - **訊號日晚上（接在 `monthly_rebalance.py plan` 之後）產生他的下單表**：
-  `python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <暫存>/tsd --rev-cutoff 2026-12-11T14:00:00Z`（備援營收時同樣加 `--extra-repo <資料夾>`）
+  `python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <暫存>/tsd --rev-cutoff 2026-12-11T22:00:00Z`（備援營收時同樣加 `--extra-repo <資料夾>`）
   - 讀 `state/owner/account.json`、`holdings.csv`；寫 `state/owner/orders/owner_orders_2026-12.{csv,txt,json}`。給產品擁有者的是 `.txt`（或 `.csv`）＋ `eng_dryrun_2026-12/order_guide_1214.txt`。
   - 規則：總資產＝現金＋持股 × 訊號日收盤；保留「總資產 × 3%」現金（`--buffer 0.97`），其餘照策略規則算：賣出／續抱照名單判定、續抱不調整、新買每檔＝（投入計算的總資產 − 底倉）÷ 10（新開始＝總資產 × 0.97 × 7%）、
     空位與底倉放 0050、錢不夠先賣 0050 再少買（全部是 `make_list.plan()` 的現行邏輯）。現金比 3% 緩衝少時不會為了補緩衝去賣 0050（表上會註明）。
@@ -210,3 +210,5 @@
 - **下個月**：同一行 `owner_orders.py`（改月份）就會用他的實際持股與現金出賣出／續抱／買進。上個月漲停沒買到的錢留在現金，這時算進總資產重新分配。
 - 單元測試：`python3 -I -B xq_scripts/site/test_owner_tools.py`（漲跌停／跳動單位對獨立算法 12,250 個價位＋16 個手算價位、記帳逐元核對）。演練：`owner_orders.py --drill-signal-date latest --state-dir <暫存> …`（輸出標「演練」，不能指到正式 `state/owner`）。
 - 已知限制與沙盒測試紀錄：`research/tw_stock_selection/agents/eng_owner_account_2026-12/CHANGES.txt`、`test_log.txt`。
+
+【2026-12-05 產品擁有者決定】營收首見紀錄（revenue_seen）的檔名時間是台北時間，程式把它當 UTC 比對；所以 12 月起截止字串一律寫「訊號日T22:00:00Z」＝台北 22:00（原意）。舊寫法 T14:00:00Z 實際截在台北 14:00。程式不改。rebalance_readiness.py、check_revenue_ready.py 的預設值仍是 T14:00:00Z，當晚一定要明確給 --rev-cutoff／--cutoff 2026-12-11T22:00:00Z。證據：agents/eng_rehearsal_2026-12-05/logs/finding_revenue_seen_timezone.log。
