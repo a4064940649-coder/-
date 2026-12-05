@@ -1,0 +1,20 @@
+S138 事前登記補充（PREREG_ADDENDUM，v2；寫在驗證期任何計算之前）
+=================================================================
+PREREG.txt sha256 4213f51b29643a7489861dd042a60faf7f3e1adee2b92d248ccadaa1ff2270fd（本文不改）
+
+發現的程式錯誤（第一次跑 train 之後發現，驗證期還沒跑）：
+- s138lib.overlay_etf 在 fund=mgn（參考格 G3 與第九節的合成拆解）把「借錢買的 00632R 市值 V」也算進淨值，等於每次進場憑空多出 V。
+  症狀：G3 訓練期 Sharpe 只有 1.02、MDD −28.0%，和同結構的 S135 期貨版（1.40、−22.8%）差太多。
+- 修正：mgn 只把損益（已在 C）算進淨值，V 本身不算（own＝0）；e50 不受影響（V 是真的用賣 0050 的錢買的，Y＝−V 已抵銷）。
+- 第一次 train 的輸出原樣保留在 v1_bug/（results_train.json、FROZEN.txt、FROZEN.sha256）。
+- 規則、格子、門檻、選格方法、訊號全部不變；可選格 G1、G2 屬 e50，數值應與 v1 完全相同（v2 train 會比對）。
+  v1 凍結的是 G2 INV_e50_k1.0（訓練期三項門檻都過）；v2 依同一規則重跑，凍結結果應相同。
+- 新增引擎自我檢查（訓練期、成本 0、永遠避險）：mgn 放空 0050 價格、mgn 理想反向 ETF 的組合日報酬，
+  和「原版 − 前一日避險比例 × 0050 價格報酬」的逐日相關 0.99962／0.99954，絕對差中位數 1.6e−5（S135 期貨版同類檢查 0.9992）。
+- prereg_ok 改成檢查本補充檔的程式 sha（PREREG.txt 與本檔各自的 sha256 都要對）。
+
+程式 sha256（v2）
+code s138lib.py be9af79fb16a4fde4beec717ca8725563fc7551b56b5a2597d5a1d9336b5a437
+code run_s138.py 551d7bdae64038c9d3e003b2b366c24ab07e7c2998751b7432ed6bb8e14b1fc5
+code ../s135_hedge_switch/s135lib.py 0443ffcf490570ed2071a08ce8765bd933b5bf5992b20055a1ee44c4b6ec9b63
+code ../s134_market_switch/s134lib.py 02b4d8775e040a17be507db1020bf8c0abaf3bab35549ba688f28c20376ec30b

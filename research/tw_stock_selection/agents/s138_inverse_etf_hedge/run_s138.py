@@ -31,10 +31,11 @@ def data_sha():
 
 
 def prereg_ok():
-    txt = (HERE / 'PREREG.txt').read_text(encoding='utf-8')
+    txt = (HERE / 'PREREG_ADDENDUM.txt').read_text(encoding='utf-8')      # v2：程式 sha 以補充登記為準（PREREG.txt 本文不改）
     ok = {f: (h in txt) for f, h in code_sha().items()}
-    reg = (HERE / 'PREREG.sha256').read_text().split()[0]
-    return ok, reg == L.sha(HERE / 'PREREG.txt')
+    reg = (HERE / 'PREREG.sha256').read_text().split()[0] == L.sha(HERE / 'PREREG.txt')
+    add = (HERE / 'PREREG_ADDENDUM.sha256').read_text().split()[0] == L.sha(HERE / 'PREREG_ADDENDUM.txt')
+    return ok, reg and add and (L.sha(HERE / 'PREREG.txt') in txt)
 
 
 def check():
@@ -75,6 +76,22 @@ def check():
     one = pd.Series(1.0, index=b.index)
     o = L.overlay_etf(b, one, e50ins, 1, 'e50', 1.0, st, en, cost_mult=0.0)
     out['selfcheck_swap_0050_for_0050_nocost_maxdiff'] = float((o['ret'] - rs.loc[o['ret'].index]).abs().max())
+    one = pd.Series(1.0, index=b.index)
+    # v3 新增：永遠避險、成本 0 時，組合日報酬 ≈ 原版 ＋ 前一日避險比例 ×（工具報酬 − 0050 含息報酬）［e50］或 − 前一日避險比例 × 0050 價格報酬［mgn］，
+    # 換股日也要成立（v2 的錯誤就出在換股日）
+    r50p = W.tw50['c'].pct_change(); re = b['e50C'].pct_change()
+    for nm, ins, sign, fund in (('e50_ideal', W.ideal, 1, 'e50'), ('e50_inv', W.inv, 1, 'e50'), ('mgn_ideal', W.ideal, 1, 'mgn'), ('mgn_short50', W.tw50, -1, 'mgn')):
+        o = L.overlay_etf(b, one, ins[['o', 'c', 'trade']], sign, fund, 1.0, st, en, cost_mult=0.0)
+        ix = o['ret'].index; h = o['hedge'].shift(1).loc[ix]
+        ri = ins['c'].pct_change().loc[ix]
+        ap = rs.loc[ix] + h * (ri - re.loc[ix]) if fund == 'e50' else rs.loc[ix] + h * ri * 1.0 * (1 if sign > 0 else 1)
+        if fund == 'mgn' and sign < 0:
+            ap = rs.loc[ix] - h * r50p.loc[ix]
+        dd = (o['ret'] - ap).iloc[1:]
+        exm = b['exec_day'].astype(bool).loc[ix].iloc[1:]
+        out[f'selfcheck_always_{nm}'] = dict(corr=float(o['ret'].iloc[1:].corr(ap.iloc[1:])), absdiff_median=float(dd.abs().median()),
+                                             absdiff_max_exec_days=float(dd[exm.values].abs().max()), absdiff_max_other=float(dd[~exm.values].abs().max()),
+                                             sum_diff=float(dd.sum()))
     # 理想反向指數：日報酬 ＝ −0050 價格日報酬
     r50 = W.tw50['c'].pct_change(); ri = W.ideal['c'].pct_change()
     out['selfcheck_ideal_vs_minus_tw50_maxdiff'] = float((ri + r50).abs().iloc[1:].max())

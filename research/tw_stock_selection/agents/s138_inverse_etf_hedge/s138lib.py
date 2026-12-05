@@ -15,6 +15,7 @@ S134 s134lib（metrics、dsr、成本常數）。訊號完全不改。
        換股日 2025-06-12 落在其中，順延到 2025-06-18）。
 目標：風險高時 V*＝sign × k × stockfrac[t−1] × X（開盤）；風險低 V*＝0。sign＝+1（反向 ETF、理想反向）、−1（放空 0050 價格）。
   fund='e50'：同步令 Y＝−|V*|（賣 0050 買反向 ETF；風險低時賣反向 ETF 買回 0050）；|V*| 上限＝(1−stockfrac[t−1])×X（底倉賣光為止）。
+             每個調整日先把上一段累積的避險盈虧 V＋Y 掃回 X（成本同 S135 掃 C），再重設（v3 修正）。
   fund='mgn'：只持有 U 單位、損益進 C；每個換股日先把 C 掃回 X（成本同 S135：按 stockfrac 加權個股／0050 單邊成本），再重設 U。
 ETF 成本（本題嚴成本）：買＝手續費 0.0399%＋滑價 0.1%；賣＝手續費 0.0399%＋證交稅 0.1%＋滑價 0.1%。0050 與 00632R 同一套。
 """
@@ -106,6 +107,7 @@ def overlay_etf(base, risk, ins, sign, fund, k, start, end, cost_mult=1.0, log=F
     cur = 0.0; prev = 1.0; n_sw = 0; pending = False; cap_n = 0; n_adj = 0
     out_r = np.full(i1, np.nan); HED = np.full(i1, np.nan); cday = np.zeros(i1); minC = 0.0; trades = []
     deferred = []
+    own = 1.0 if fund == 'e50' else 0.0       # e50：V 是帳戶真正持有的資產；mgn：V 是借錢買的，只有損益（在 C）算進淨值（v1 漏了這點，見 PREREG_ADDENDUM）
     for t in range(i0, i1):
         X *= navO[t] / navC[t - 1]; Y *= eO[t] / eC[t - 1]
         if fund == 'mgn' and U != 0.0:
@@ -121,6 +123,11 @@ def overlay_etf(base, risk, ins, sign, fund, k, start, end, cost_mult=1.0, log=F
             if fund == 'mgn' and ex[t] and abs(C) > 1e-12:
                 cost += C * (sfp * L4.C_STOCK_BUY + (1 - sfp) * L4.C_E50_BUY) if C > 0 else -C * (sfp * L4.C_STOCK_SELL + (1 - sfp) * L4.C_E50_SELL)
                 X += C; C = 0.0
+            sw = 0.0
+            if fund == 'e50' and abs(U * po[t] + Y) > 1e-12:   # 換股日先把避險部位累積的盈虧（V＋Y）掃回 X（成本同 S135 掃 C）；v2 漏了這步
+                sw = U * po[t] + Y
+                cost += sw * (sfp * L4.C_STOCK_BUY + (1 - sfp) * L4.C_E50_BUY) if sw > 0 else -sw * (sfp * L4.C_STOCK_SELL + (1 - sfp) * L4.C_E50_SELL)
+                X += sw; Y -= sw
             tgt = ht * sfp * X
             if fund == 'e50':
                 cap = max(1.0 - sfp, 0.0) * X
@@ -146,11 +153,11 @@ def overlay_etf(base, risk, ins, sign, fund, k, start, end, cost_mult=1.0, log=F
                 n_sw += 1
             cur = ht
             if log and (abs(dV) > 1e-12 or abs(d50) > 1e-12):
-                trades.append(dict(date=str(idx[t].date()), T=float(X + Y + U * po[t] + C), dV=float(dV), d0050=float(d50), px_open=float(po[t]),
+                trades.append(dict(date=str(idx[t].date()), T=float(X + Y + own * U * po[t] + C), dV=float(dV), d0050=float(d50), sweep=float(sw), px_open=float(po[t]),
                                    sfp=float(sfp), risk=int(rk[t])))
         if cost > 0:
             cost *= cost_mult
-            tot = X + Y + U * po[t] + C
+            tot = X + Y + own * U * po[t] + C
             cday[t] = cost / tot
             C -= cost
             if fund == 'e50':                     # 沒有現金帳：成本從 SURGE 帳戶扣（等比例）
@@ -158,7 +165,7 @@ def overlay_etf(base, risk, ins, sign, fund, k, start, end, cost_mult=1.0, log=F
         X *= navC[t] / navO[t]; Y *= eC[t] / eO[t]
         if fund == 'mgn' and U != 0.0:
             C += U * (pc[t] - po[t])
-        tot = X + Y + U * pc[t] + C
+        tot = X + Y + own * U * pc[t] + C
         out_r[t] = tot / prev - 1; prev = tot
         HED[t] = abs(U * pc[t]) / tot
         minC = min(minC, C / tot)
