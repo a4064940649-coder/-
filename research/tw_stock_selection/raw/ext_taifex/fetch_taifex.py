@@ -237,7 +237,8 @@ def job_vix():
     monthly_get = RAW / 'vix'
     monthly_get.mkdir(parents=True, exist_ok=True)
     n = {'ok': 0, 'missing': 0}
-    for y, m, _, _ in months(2006, 12):
+    first = TODAY.year * 12 + TODAY.month - 1 - 3   # 官方只放當月＋前 3 個月（2026-12-05 實測更早的月份檔不存在）
+    for y, m, _, _ in months(first // 12, first % 12 + 1):
         out = monthly_get / f'{y}{m:02d}new.txt.gz'
         if out.exists() and (y, m) != (TODAY.year, TODAY.month):
             continue

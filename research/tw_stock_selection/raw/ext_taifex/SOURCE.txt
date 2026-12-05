@@ -1,0 +1,58 @@
+raw/ext_taifex：期交所（TAIFEX）公開部位與行情資料
+建立：2026-12-05（研究二席，題目 S130 改為資料收集）。抓取時間：2026-12-05 09:20～10:56 UTC（台北 17:20～18:56）。
+每一個請求的網址、參數、時間、HTTP 狀態、位元組數、原始內容 sha256 都在 fetch_log.jsonl（1,227 列）；
+raw/ 與 github_secondary/ 每個檔案的 sha256 在 SHA256SUMS.txt（1,270 個檔）；tables/ 每個輸出檔的 sha256 在 tables/manifest.json。
+
+一、來源與網址
+A. 期交所官方網站「下載 CSV」功能（https://www.taifex.com.tw/cht/…，POST，回 MS950 編碼的 CSV）——主要來源
+   3/futDataDown   down_type=2&his_year=YYYY            期貨每日行情年度壓縮檔（全部期貨商品）1998～2025 → raw/fut_annual/<年>.zip（原樣）
+   3/futDataDown   down_type=1&commodity_id=TX|MTX|TMF   期貨每日行情逐月（2026 年，尚無年度檔）→ raw/fut_daily_<商品>/<年月>.csv.gz
+   3/optDataDown   down_type=2&his_year=YYYY            選擇權每日行情年度壓縮檔 2001～2025 → 只留 TXO 的列，原樣逐月存 raw/opt_daily_TXO/<年月>.csv.gz；
+                                                        原壓縮檔的 sha256、大小、各月列數記在 raw/opt_daily_TXO/<年>.annual_done 與 fetch_log.jsonl
+   3/optDataDown   down_type=1&commodity_id=TXO          選擇權每日行情逐月（2026 年）→ 同上資料夾
+   3/largeTraderFutDown、3/largeTraderOptDown            大額交易人未沖銷部位結構（期貨／選擇權，全部商品）2004-07 起，逐月 → raw/large_fut、raw/large_opt
+   3/pcRatioDown                                         臺指選擇權 Put/Call 比 2001-12 起，逐月 → raw/pcr
+   3/futContractsDateDown、3/optContractsDateDown、3/callsAndPutsDateDown、3/totalTableDateDown、3/futAndOptDateDown
+                                                         三大法人（期貨依商品、選擇權依商品、選擇權買賣權分計、總表、期貨選擇權二類）
+                                                         官方只開放近三年：2023-12-05～2026-12-04 → raw/inst_official_3y
+   5/futIndxFSP、5/optIndxFSP（HTML 表）                  指數期貨／選擇權最後結算價 1998-09、2002-01 起 → raw/misc/fsp_*.html.gz
+   5/indexMargingDown                                    股價指數類保證金一覽表（只有現行值，官方更新日期 2026/08/12）→ raw/misc/margin_index_current.csv.gz
+   https://www.taifex.com.tw/file/taifex/Dailydownload/vix/log2data/<年月>new.txt
+                                                         臺指選擇權波動率指數每日收盤（官方只放當月＋前 3 個月）→ raw/vix
+B. 期交所 OpenAPI（https://openapi.taifex.com.tw/v1/…，swagger：/swagger.json）：為自動介接設計，但每個端點只給最新一個交易日，沒有歷史參數。
+   這次只用來確認欄位與官方下載檔一致，沒有存檔。之後要做「每日增量更新」時最適合用它（三大法人、大額交易人、PCR、行情、結算價、保證金都有）。
+C. GitHub 公開倉庫（第二來源，只取資料檔、不執行其中程式；重建用 fetch_github_secondary.sh）
+   https://github.com/Joshua6300018/Taifex_Crawler  commit 45cae569…（2021-04-19） history_data/{TXF,MXF}_{Foreign,Dealer,InvestmentTrust}.csv、TX1.csv、MTX1.csv
+       內容：該作者每天從期交所舊版三大法人下載端點（7_12_8dl.asp）累積的「多空未平倉口數淨額」，2015-02-24～2018-10-03。
+   https://github.com/Andrew810523/taifex-data      commit 016896b8…（2026-12-04） data/{stats,options,raw,latest}.json
+       內容：該作者整理的每日籌碼表（外資／自營臺指選擇權買賣權未平倉口數與金額、外資與自營大小台期貨未平倉、PCR、現貨買賣超等），2022-01-03 起。
+   看過但沒有採用：yaggg112/daily_future_analysis（2014～2024 期貨年度行情，官方已有）、thstarshine/taifex-crawler（逐筆成交壓縮檔）、
+   zzac9ej/TAIFEX-Data-Analysis（圖片）、white5168/taifex_crawler、ZivHong/twse_taifex_crawler、TiTiTung/TAIFEX_Data_analysis（只有程式）。
+D. 既有上游倉庫（scratchpad/tsd，jb7k6295r7-bot/tw-stock-data）：用 git ls-tree 看過 87,152 個檔名，沒有任何期交所／期貨／選擇權資料。
+E. 試過但被擋而停止的來源
+   FinMind 公開 API（api.finmindtrade.com/api/v4/data，TaiwanFuturesInstitutionalInvestors）：兩次都回 HTTP 402「Requests reach the upper limit」，沒有再試、沒有存任何資料。
+   GitHub REST API 讀其他人倉庫的檔案清單：本工作階段不開放（HTTP 403），改用 git 讀公開倉庫（工作階段原本就提供的方式）。
+
+二、抓取方式（照規則）
+- 單線、同一個主機的請求間隔 ≥ 3.2 秒；User-Agent 用通用的程式名；沒有送出任何個人資料、帳號或 cookie。
+- 沒有驗證碼、登入、WAF 攔截；官方對「超出可查區間／當日尚無資料」回的是一般提示頁，記為 nodata，不重試、不改參數硬闖。
+- 讀下載資料的 Python 一律 python3 -I -B；年度壓縮檔只在記憶體裡讀成員內容，不解壓到磁碟、不執行任何內容。
+
+三、使用條款摘要
+- 期交所網站使用條款（https://www.taifex.com.tw/cht/edu/userTerms，2026-12-05 讀取）：網站內容的智慧財產權屬臺灣期貨交易所或其他權利人；
+  未經事前書面同意不得重製、散布、公開發表或轉載；引用須註明出處並保持資料完整。例外是期交所已授權「政府資料開放平臺」（data.gov.tw）提供公眾使用的資料。
+  資料僅供參考，期交所不擔保正確性與即時性。
+  → 這份資料只供研究中心內部研究使用；不要對外散布原始檔或整理後的表（含放到公開的 git 倉庫、網站）。要對外引用數字時註明「資料來源：臺灣期貨交易所」。
+- OpenAPI：說明頁連到同一份使用條款；同一批資料在 data.gov.tw 以政府資料開放授權條款提供。
+- 兩個 GitHub 倉庫都沒有附授權條款（預設作者保留權利）；內容是期交所公開數字的整理。只做內部核對與補缺口用，不對外散布。
+
+四、重建步驟
+  python3 -I -B fetch_taifex.py all          # 約 1,000 個請求、約 1.5 小時；已存在的月份會跳過（當月與三大法人最後一段會重抓）
+  bash fetch_github_secondary.sh <空的暫存目錄>
+  python3 -I -B build_tables.py              # raw/ → tables/（約 2 分鐘，記憶體 < 1GB）
+  python3 -I -B check_coverage.py            # 寫 COVERAGE.txt、coverage.json
+  檔案大小：raw/ 218MB、tables/ 129MB，單檔都 < 50MB。tables/opt_daily_TXO/（約 70MB，可由 raw 重建）列在 .gitignore。
+
+五、檔案說明
+  tables/daily_summary.csv.gz  每日一列的彙整（TX 近月 OHLC、TX／MTX／TMF 總未平倉與成交量、PCR、大額交易人、官方三大法人、散戶多空比、第二來源法人淨額）
+  其餘各表欄位見 build_tables.py 檔頭與 tables/manifest.json 的 columns／note；涵蓋範圍、缺日、核對結果與缺什麼見 COVERAGE.txt。

@@ -93,6 +93,10 @@
 | 大額交易人未平倉 | `raw/ext_taifex/raw/large_fut/` | 2004～（收集中） |
 | Put/Call ratio | `raw/ext_taifex/raw/pcr/` | 2001-12～ |
 | GitHub 第二來源（核對用） | `raw/ext_taifex/github_secondary/` | — |
+| 臺指選擇權各履約價日行情 | `raw/ext_taifex/raw/`、`tables/` | 2001-12～（509 萬列） |
+| 每日彙整（TX 近月、未平倉、PCR、大額、法人、散戶多空比） | `raw/ext_taifex/tables/daily_summary.csv.gz` | 1998～ |
+
+註：期交所條款禁止重製散布，倉庫是公開的，**期交所資料檔不進 git**，只存在本機；容器重置後用 `fetch_taifex.py`、`build_tables.py` 重建（約 1,230 個請求）。三大法人只有 2023-12 起（官方只給三年）。
 
 ## 九、美股與國際市場、總經
 

@@ -324,7 +324,7 @@ def build_misc():
                 parts = line.split()
                 if len(parts) >= 3 and re.fullmatch(r'\d{8}', parts[0]):
                     d = f'{parts[0][:4]}-{parts[0][4:6]}-{parts[0][6:]}'
-                    day[d] = (parts[1], parts[-1])  # 同一天最後一筆＝收盤
+                    day[d] = (parts[1], parts[2])  # 欄位：日期、時間、波動率指數、收盤前 1 分鐘平均；同一天最後一筆＝收盤
         if day:
             w = Writer('vix_daily.csv.gz', ['date', 'last_time', 'vix_last'])
             for d in sorted(day):
