@@ -53,7 +53,12 @@ def tree(d):
     return names, by
 
 def dir_entry(dn, fns):
-    ds = sorted(x for x in (fdate(f) for f in fns) if x)
+    ds = [x for x in (fdate(f) for f in fns) if x]
+    # 只有四位數字的（可能是股票代號被當成年份）：只要有一個落在 1990～2027 之外就整批不採
+    yo = [x for x in ds if len(x) == 4]
+    if yo and (any(not ('1990' <= x <= '2027') for x in yo) or len(yo) > 60):
+        ds = [x for x in ds if len(x) != 4]
+    ds.sort()
     ext = collections.Counter(os.path.splitext(f)[1].lower() or '(無)' for f in fns)
     e = {'path': dn or '(根目錄)', 'files': len(fns), 'ext': dict(ext.most_common(5)),
          'first': ds[0] if ds else None, 'last': ds[-1] if ds else None,
