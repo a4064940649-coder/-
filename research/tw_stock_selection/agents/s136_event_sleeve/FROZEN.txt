@@ -1,0 +1,13 @@
+S136 凍結（訓練期 2015-07-01～2021-12-31 結束後、驗證期任何計算之前）
+依 PREREG 第七節：12 格中合格（Q）6 格，依訓練期 Sharpe 取前 2：
+FROZEN_CELL: TB_H60_x0
+FROZEN_CELL: TB_H60_x15
+原因：TB_H60_x0 Sharpe 1.403（原版 1.378）、年化 28.91%（原版 27.44%）、MDD −27.30%（原版 −27.00%，深 0.3pp）、Calmar 1.059（原版 1.016）→ 走 Calmar 路線合格；
+      TB_H60_x15 Sharpe 1.399、年化 28.20%、MDD −27.15%、Calmar 1.039 → 同上。
+注意：兩格都是庫藏股、抱 60 日，只差替換比例；Sharpe 路線（MDD 不更深）沒有過（TB_H20 兩格才過 Sharpe 路線，但 Sharpe 排名較低，依規則不選）。
+PREREG.txt sha256 3773647200dcbeed24161cee2f907f383448d803307c3f0e93b8fec04ca0bf13
+s136lib.py sha256 93045a6b946e9fc079ac1791a8405c4a277977aa6ee7e2a69bd9f1c8eb95a3b4
+train.py sha256 cfb0ae569cba8109f3d26c8895fa22a7c71622b8ab6ece6477ae443d32e9107c
+validate.py sha256 93c074e074029a1a54ec19e19daea09d33f385494e0e355be605b5698c689895
+train_results.json sha256 b31cbd44a2e530b2b18b6585829fefa05ce2566f11a3ad34818d1f25779f42f7
+train_table.csv sha256 761f02fa62c493fb6487d2e4a725140a800a191210842632608ed215e5f69020
