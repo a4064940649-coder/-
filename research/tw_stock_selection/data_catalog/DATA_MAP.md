@@ -7,7 +7,7 @@
 - 手寫說明（內容、可得日規則）：`research/tw_stock_selection/data_catalog/catalog_notes.csv`
 - 每個 `ext_*` 資料夾都有 `SOURCE.txt`（來源、抓取時間、sha256）與 `COVERAGE.txt`（涵蓋範圍與核對）
 - 讀下載資料的 Python 一律 `python3 -I -B`
-- 狀態：**第一版（2026-12-05）**；上櫃逐日外資持股往前補抓中
+- 狀態：**第一版（2026-12-05）**；上櫃逐日外資持股已補到 2017-12-26
 
 ## 一、台股價格與交易（主力資料）
 
@@ -51,7 +51,7 @@
 | 內部人持股轉讓事前申報 | `raw/ext_ownership/upstream_tsd/data/meta/insider_predeclare/` | 2003-05～ |
 | 董監經理人大股東持股與質押（月） | `raw/ext_ownership/upstream_tsd/data/meta/insider_holding/`、`insider_monthly/` | 2006～ |
 | 融資融券（上游另一份） | `raw/ext_ownership/upstream_tsd/data/stocks_margin/` | — |
-| 上櫃外資持股逐日（官方） | `raw/ext_ownership/derived/tpex_qfii_daily.parquet` | 2023-08-04～（可用 fetch_tpex_qfii.py 往前補到 2007-05） |
+| 上櫃外資持股逐日（官方） | `raw/ext_ownership/derived/tpex_qfii_daily.parquet`（原檔 `tpex_qfii_daily/`） | 2017-12-26～（2,174 天、175 萬列；更早的 2007-05～2017-12 補抓時官方回 522 暫停，可再用 fetch_tpex_qfii.py 續補） |
 | 注意股、處置股 | `raw/ext_ownership/upstream_tsd/data/meta/attention.csv`、`disposal.csv` | 2010-12～ |
 | 庫藏股彙總 | `raw/ext_ownership/upstream_tsd/data/meta/treasury_buyback.csv` | 2000-08～ |
 | 重訊主旨含「買回」「現金增資」 | `raw/ext_ownership/derived/news_buyback.csv.gz`、`news_seo.csv.gz` | 1998～ |
