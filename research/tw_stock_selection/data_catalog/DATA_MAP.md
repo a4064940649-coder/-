@@ -1,0 +1,121 @@
+# 台股研究中心 總資料庫地圖（先看這份再抓資料）
+
+**規則：要用任何資料，先查這份地圖與 `catalog.csv`；這裡有的不准重抓。** 新抓的資料一律放進下表對應的類別資料夾，並更新 `catalog.csv`（`python3 -I -B research/tw_stock_selection/data_catalog/build_catalog.py`）與本檔。
+
+- 總資料庫根目錄：`research/tw_stock_selection/raw/`
+- 逐表明細（起訖、筆數、欄位、資料日→可得日規則、核對狀態）：`research/tw_stock_selection/data_catalog/catalog.csv`
+- 手寫說明（內容、可得日規則）：`research/tw_stock_selection/data_catalog/catalog_notes.csv`
+- 每個 `ext_*` 資料夾都有 `SOURCE.txt`（來源、抓取時間、sha256）與 `COVERAGE.txt`（涵蓋範圍與核對）
+- 讀下載資料的 Python 一律 `python3 -I -B`
+- 狀態：**草稿（2026-12-05）**，收集還在進行，完成後定稿
+
+## 一、台股價格與交易（主力資料）
+
+| 內容 | 位置 | 期間 |
+|---|---|---|
+| 日 K（上市、上櫃、興櫃同表） | `raw/tsd_extra/daily/` | 2015-01～ |
+| 2015 年以前上市日 K | `raw/pre2015/` | 2004～2014 |
+| 上游官方日 K 倉庫（本機部分複製） | `raw/jb7k6295r7-bot_tw-stock-data/`；最新一份在 scratchpad `tsd/` | 2015～ |
+| 上市每日漲跌家數、漲跌停家數 | `raw/tsd_extra/breadth_twse/` | 2015～ |
+| 0050 官方含息累積報酬（基準） | `raw/e50_tr_official/` | 2015～ |
+
+## 二、除權息、減資、面額變更（還原價必用）
+
+| 內容 | 位置 | 期間 |
+|---|---|---|
+| 上市除權除息計算結果表 TWT49U | `raw/twt49u/twse-exright/` | 2014～ |
+| 上市減資恢復買賣 | `raw/twse_reduce/` | 2015-08～ |
+| 上櫃除權息、減資、面額變更 | `raw/tsd_extra/otc_exright/`、`otc_reduce/`、`otc_parvalue/` | 2008／2013／2019～ |
+
+## 三、基本面
+
+| 內容 | 位置 | 期間 |
+|---|---|---|
+| 月營收彙總表原檔快照 | `raw/tsd_extra/revenue_raw/` | — |
+| 月營收（策略用基底檔） | `research/tw_stock_selection/agents/…/tw_revenue.csv`（見 make_list.py 的 REV_DEFAULT） | — |
+| 月營收申報期限例外 | `raw/rev_deadline_exceptions/` | — |
+| 資產負債表、財報 XBRL 細項、研發費用 | `raw/tsd_extra/bs_hist/`、`fs_xbrl/`、`rd_hist/` | 2013～ |
+| 財報實際上傳時間 | `raw/tsd_extra/filing_dates/` | 2013～ |
+| 本益比、殖利率、淨值比（官方） | `raw/tsd_extra/per_twse/`、`per_tpex/`（含 `_early` 2012～2014） | 2012～ |
+
+## 四、籌碼
+
+| 內容 | 位置 | 期間 |
+|---|---|---|
+| 三大法人逐股買賣超 | `raw/tsd_extra/inst_twse/`、`inst_tpex/`、`inst_twse_early/` | 2012-05～ |
+| 三大法人全市場金額 | `raw/tsd_extra/instamt_*` | 2004～ |
+| 融資融券逐股、全市場 | `raw/tsd_extra/margin_twse/`、`margin_tpex/`、`marginmkt_*` | 2004／2007～ |
+| 借券賣出餘額 | `raw/tsd_extra/sbl_twse/`、`sbl_tpex/` | 2015～ |
+| 集保股權分散（週） | `raw/tsd_extra/tdcc/`、`tdcc_summary/`；歷史另見 `raw/ext_ownership/upstream_tsd/data/tdcc_hist/` | 2017-07～（2019-06 起連續） |
+| 外資持股比例 | `raw/ext_ownership/finmind_shareholding/`、`derived/`、`upstream_tsd/data/meta/foreign_holding/`、`tpex_qfii_daily/` | 2004～ |
+| 內部人持股轉讓事前申報 | `raw/ext_ownership/upstream_tsd/data/meta/insider_predeclare/` | 2003-05～ |
+| 董監經理人大股東持股與質押（月） | `raw/ext_ownership/upstream_tsd/data/meta/insider_holding/`、`insider_monthly/` | 2006～ |
+| 融資融券（上游另一份） | `raw/ext_ownership/upstream_tsd/data/stocks_margin/` | — |
+
+## 五、交易制度名單
+
+| 內容 | 位置 | 期間 |
+|---|---|---|
+| 上市全額交割、上櫃變更交易方法 | `raw/tsd_extra/fulldelivery_twse/`、`chtm_tpex/` | 2015～ |
+| 停止買賣 | `raw/tsd_extra/stophalt/` | 2026-09～ |
+| 調整融資比率／融券成數公告 | `raw/tsd_extra/marginratio_notices_twse/` | 2015～ |
+| 創新板名單 | `raw/tsd_extra/tib_twse/` | 2022-09～ |
+
+## 六、公告與事件
+
+| 內容 | 位置 | 期間 |
+|---|---|---|
+| 分類事件表（現增、可轉債、公開收購、經營權、私募、庫藏股等） | `raw/ext_events/events/` | 1999～ |
+| 重大訊息主旨全歷史 | `raw/ext_events/news_subjects/`、`raw/ext_ownership/upstream_tsd/data/mops/news/` | 1998～ |
+| 公告快易查原始欄位 | `raw/ext_ownership/upstream_tsd/data/meta/mops_ezsearch/` | 2015～2019 |
+| 私募明細、現增可轉債事件、公開收購 | `raw/ext_ownership/upstream_tsd/data/meta/placement_detail/`、`seo_cb_events/`、`takeover_events/` | 1999～ |
+
+## 七、可轉債
+
+| 內容 | 位置 | 期間 |
+|---|---|---|
+| 櫃買可轉債每日行情 | `raw/ext_cb/cb_daily/`、原檔 `daily_orig/` | 收集中 |
+| 發行條件 | `raw/ext_cb/issue_terms/` | 收集中 |
+
+## 八、期貨與選擇權
+
+| 內容 | 位置 | 期間 |
+|---|---|---|
+| 期貨各契約日行情（年檔、TX／MTX／TMF） | `raw/ext_taifex/raw/fut_annual/`、`fut_daily_*` | 1998～ |
+| 整理後表格 | `raw/ext_taifex/tables/` | 1998～ |
+| 三大法人期貨選擇權 | `raw/ext_taifex/raw/inst_official_3y/` | 收集中 |
+| 大額交易人未平倉 | `raw/ext_taifex/raw/large_fut/` | 2004～（收集中） |
+| Put/Call ratio | `raw/ext_taifex/raw/pcr/` | 2001-12～ |
+| GitHub 第二來源（核對用） | `raw/ext_taifex/github_secondary/` | — |
+
+## 九、美股與國際市場、總經
+
+| 內容 | 位置 | 期間 |
+|---|---|---|
+| 費半、那指、S&P、道瓊、台積電 ADR、VIX、美債、美元、油、金、日韓陸港 | `raw/ext_usmkt/tables/best/`（各來源原檔 `by_source/`、`raw_dl/`） | 1949～（依序列） |
+| 台股交易日 ↔ 美股收盤對齊表 | `raw/ext_usmkt/tables/tw_us_alignment.csv.gz` | 1999～ |
+| 央行利率、匯率、貨幣供給 | `raw/ext_macro/cbc/` | 依表 |
+| 景氣燈號與指標 | `raw/ext_macro/ndc/` | 1982～ |
+| 進出口物價 | `raw/ext_macro/dgbas/` | 依表 |
+
+## 十、每日快照（官方 API 只給最新一天，每天存一份累積歷史）
+
+| 內容 | 位置 |
+|---|---|
+| 選擇權 Delta、上市內部人日報、上櫃外資持股、ETF 受益人數、基金淨值、債券發行等 | `raw/ext_daily_snapshot/<端點>/<日期>` |
+| 每日累積程式 | `research/tw_stock_selection/data_catalog/daily_snapshot.py` |
+
+## 十一、官方第二來源快照（換股日核對用）
+
+| 內容 | 位置 |
+|---|---|
+| 官方營收、除權息、減資快照 | `raw/official_snapshots/` |
+
+## 十二、目前沒有合規來源（需要產品擁有者協助找）
+
+- ETF 歷史淨值與折溢價
+- 2024 年以前的分鐘 K
+- 券商分點進出歷史
+- 權證逐日歷史
+- 2016～2019 當沖資料、逐日外資持股（證交所網站歷史查詢被擋）
+- 上櫃 2015 年以前日 K

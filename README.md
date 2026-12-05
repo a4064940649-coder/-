@@ -26,6 +26,7 @@
 | 正式回測淨值 | `xq_scripts/site/navs_official.csv.gz` |
 | 全部研究（S1～S80，每題有事前登記、程式、結果、結論） | `research/tw_stock_selection/agents/s*/FINDINGS.md` |
 | 研究紀錄總表 | `research/tw_stock_selection/BACKLOG.md` |
+| **總資料庫地圖（要用資料先看這裡，有的不准重抓）** | `research/tw_stock_selection/data_catalog/DATA_MAP.md`、逐表明細 `data_catalog/catalog.csv` |
 
 ## 資料夾怎麼看（2026-11-20 整理）
 | 位置 | 內容 |

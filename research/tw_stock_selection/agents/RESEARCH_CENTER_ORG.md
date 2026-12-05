@@ -127,3 +127,9 @@
 - 仍然不變的底線：只用公開資料、不碰未公開重大消息；不繞過任何網站防護（被擋 403／驗證碼／WAF 就停，不重試、不換身分）；請求放慢（間隔 ≥ 3 秒）；不對外送出任何個人資料；不下真單；不改 SURGE 現行規則（年化 24% 那套已凍結）。
 - 新資料一律存到 research/tw_stock_selection/raw/ext_<來源>/，附 SOURCE.txt（網址、抓取時間、sha256、授權或使用條款摘要）；大檔不進 git（寫 .gitignore），留抓取程式可重建。
 - 取得順序：既有上游倉庫 → GitHub 公開資料倉庫 → 官方開放資料／OpenAPI（為自動存取設計的端點）→ 其他公開來源。
+
+## 2026-12-05 產品擁有者指示：總資料庫，避免重複抓取
+
+- 所有資料放在總資料庫 `research/tw_stock_selection/raw/`，地圖在 `research/tw_stock_selection/data_catalog/DATA_MAP.md`，逐表明細在 `catalog.csv`。
+- **每個代理派題時都要寫：「先讀 DATA_MAP.md 與 catalog.csv；那裡有的資料直接用、不准重抓」**。新抓的資料放進對應類別、附 SOURCE.txt／COVERAGE.txt，完成後重跑 build_catalog.py 並更新 DATA_MAP.md。
+- 研究以台股資料為主；缺的資料列在 DATA_MAP.md 第十二節，產品擁有者可協助去 GitHub 找。
