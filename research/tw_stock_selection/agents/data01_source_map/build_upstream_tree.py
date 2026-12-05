@@ -13,7 +13,8 @@ def git(d, *a):
 # ---- 讀所有研究程式（判斷「用過沒」）----
 code = {}
 for root, dirs, files in os.walk(BASE):
-    if 'jb7k6295r7-bot_tw-stock-data' in root or '/data01_source_map' in root:
+    # 盤點腳本本身（idea01／idea02 的 build_inventory、本題）只是列清單，不算「研究用過」
+    if 'jb7k6295r7-bot_tw-stock-data' in root or '/data01_source_map' in root or '/agents/idea01_candidates' in root or '/agents/idea02_candidates' in root:
         dirs[:] = []; continue
     for f in files:
         if f.endswith(('.py', '.sh')):
