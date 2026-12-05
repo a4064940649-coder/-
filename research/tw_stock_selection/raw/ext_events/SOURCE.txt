@@ -1,0 +1,155 @@
+ext_events 來源（DATA-02 資料席，建立 2026-12-05 18:02 台北）
+================================================================
+來源：研究中心既有上游倉庫 https://github.com/jb7k6295r7-bot/tw-stock-data （本機 blob:none 部分複製，用 git show 讀，不改上游）
+上游 HEAD：2ac1c432c16412c32fd7da9727d7dfcacfb520a1 2026-12-04T21:34:30+00:00
+整理時間（UTC）：2026-12-05T09:59:21+00:00
+整理程式：research/tw_stock_selection/agents/data02_collect/build_events.py（主表與分類）、check_events.py（交叉核對）
+使用條款：上游公開倉庫 jb7k6295r7-bot/tw-stock-data（研究中心既有資料來源；內容取自證交所／櫃買／公開資訊觀測站公開頁面；倉庫本身未標授權，僅研究自用、不轉散布）。
+  上游原始來源：公開資訊觀測站重大訊息（mops.twse.com.tw）、公開資訊觀測站私募專區、證交所／櫃買「庫藏股買回資訊」彙總表。
+注意：籌碼席已把同一批上游原檔原樣複本放在 raw/ext_ownership/upstream_tsd/（news、seo_cb_events、takeover_events、placement_detail、treasury_buyback）；
+  本資料夾是整理後的乾淨表（加可得日、官方公告類別、關鍵字分類、合併長表），不是重複下載。
+
+讀入的上游檔 sha256（原始位元組）：
+  22fd985c122163925145ee28b0e61acb06d3a71ee8bb23303bdc706f8b67864e  data/meta/mops_ezsearch/2015-01.csv
+  a33b1a02dee0b58871d85db2f2c65cd6f7ba76e3633297a3a8b9af83f9366b78  data/meta/mops_ezsearch/2015-02.csv
+  143ba8e540f6cfef27fa695c63d7bfc6c7e30baa75b37ff31074150014986bd6  data/meta/mops_ezsearch/2015-03.csv
+  0497c3bd41766aa1619d56f8f97ceb2a543a55273fcb1f9e68f673bc98d84776  data/meta/mops_ezsearch/2015-04.csv
+  0e74a0bced53d4727649e9f7829e35a7b4b516855ca0d8c562762d7ad91e70c8  data/meta/mops_ezsearch/2015-05.csv
+  622ba68e4cc77210b8653f662a8626c1127f94e6d4e5954da3aa661bc0595a77  data/meta/mops_ezsearch/2015-06.csv
+  a8a8baa733b564026aa01f8c6b96cd237a27bd8536b654bbe260b9c30cce9a7b  data/meta/mops_ezsearch/2015-07.csv
+  3c7373e24c37d6026a87eb54b16dbae2dfe1d6d4e594b0c1ec75111f2e35f0d8  data/meta/mops_ezsearch/2015-08.csv
+  161ace4cabe7cfc06d9a57093dce756a7aedf89edd1a5b72ba7afcf2695217fe  data/meta/mops_ezsearch/2015-09.csv
+  5e5e0474e1557b4f7fb934c98da8e78765b0b0729a20c9ec9b77a86082c67bc5  data/meta/mops_ezsearch/2015-10.csv
+  137d0957db7dc58812f8dcea109109b7194aefc7e21ee70832a016f156635974  data/meta/mops_ezsearch/2015-11.csv
+  dc7060f5c2b49a390ed4b13b38ea0e5c63f838c9ca7f1bcbba3435cd401f5c49  data/meta/mops_ezsearch/2015-12.csv
+  d9198f88ced0bf56521d64513c6a102377047fdf6b4b7655de8740ac38fb8afc  data/meta/mops_ezsearch/2016-01.csv
+  1cb42fea69597fd7b3333b2ca26385767f697613f8189bf803e5cb7cb344ea49  data/meta/mops_ezsearch/2016-02.csv
+  bf20115b92ce89d3e55b01e008aac14ebadfa837701d1eac9e75b2b4549110f1  data/meta/mops_ezsearch/2016-03.csv
+  6852e2e1d68dd0f53a3434136e8631d1fdda545005dab50ee1b93ac63b7dc42f  data/meta/mops_ezsearch/2016-04.csv
+  92140f36551227e2c3d51c5dd8b9dd8e2859270e27301b6c8157820e6c084479  data/meta/mops_ezsearch/2016-05.csv
+  557886b70e5e7c577989b028ac1db218072bacf54f4508be70b1b164e63d6620  data/meta/mops_ezsearch/2016-06.csv
+  b3792bad2d64b434bb1ee3f4d167e468f1654cbc7c32eb76528835e061286441  data/meta/mops_ezsearch/2016-07.csv
+  3d05bc525b69a48a64327ef9cdc2b9b4194bb021382f3259ee61cd3ea310d076  data/meta/mops_ezsearch/2016-08.csv
+  71380d9949a102f249c1ee9e864842315493ae09d25f51c4643c23df914d16f1  data/meta/mops_ezsearch/2016-09.csv
+  5ad4fb89946441908da81ecc52c5c3fa2595307b9ed6048d3cff26c6a91c4089  data/meta/mops_ezsearch/2016-10.csv
+  8f7176081fc638096bb8bec28ab2a8abc21eae56194c9eaf6cfb2231c43527d6  data/meta/mops_ezsearch/2016-11.csv
+  01988f9cdd06dc87e1510b9e36d75cbbb6d294f595b0d484180623ed5aa74fb9  data/meta/mops_ezsearch/2016-12.csv
+  e4d6879b318f1e37bfbcc13e86481385cd40672ffe7b9c45170d4275fadd446b  data/meta/mops_ezsearch/2017-01.csv
+  7e8c6ddf3038749b6840497273baa86406148d208e78757318489cee4402495f  data/meta/mops_ezsearch/2017-02.csv
+  483560b20a58b3fe13d57bc4e5855afe2d031345a0c92f7bfde2c0c8b30e99a2  data/meta/mops_ezsearch/2017-03.csv
+  4c55467b0caea8e06d51a7148a67978f19bea87f3e402ae5da32a7d8018c8ddc  data/meta/mops_ezsearch/2017-04.csv
+  7f54f516df0c4bacc6e0a62a24e6d47788051c33d0b19b905b2aa6e3b07629e8  data/meta/mops_ezsearch/2017-05.csv
+  c4afdd7727c9eb1e1c47501cf7fa720478ee8002984026567cfae3042f21a8ae  data/meta/mops_ezsearch/2017-06.csv
+  7c6433104242c0081e35bf9a3d12dcdfe100ef238ea02475aafd1567cb6d4ca3  data/meta/mops_ezsearch/2017-07.csv
+  d063093d579ba2d470277357b840775f73147619b11190bf48be82a9f83b5823  data/meta/mops_ezsearch/2017-08.csv
+  3fa827df11ab63304b822d98550b2cccfe727eb87be3aa438651e5121452eac9  data/meta/mops_ezsearch/2017-09.csv
+  7978b80b98ab3441038d222ce7f2814a54d08f0f29a7106d80458479aa9b0954  data/meta/mops_ezsearch/2017-10.csv
+  e8e5c4b1c0a74560c13282250a6c058bc902b116a3d2aae4fec13498c10503bb  data/meta/mops_ezsearch/2017-11.csv
+  4f6053ed073b6d2772028f297b9d24fc5e3cee02f3c691e557ba4d64150a6a34  data/meta/mops_ezsearch/2017-12.csv
+  df5936b5b4a3ed81a04a8403907e5a29d800281c97c7f8088820cea24d34468a  data/meta/mops_ezsearch/2018-01.csv
+  3c39714f81e035b39e4ecf4c920a15dbdb37ade3e3285b1e689fa063c3f515f8  data/meta/mops_ezsearch/2018-02.csv
+  74cf9f9b1850e9fd10b893515e32e2af549affa0a8998acc0e378ce0ab167d19  data/meta/mops_ezsearch/2018-03.csv
+  3b30c1419b2cc8afb3dc916552e2cb15fd528cca751f7eaa444ec03985ea5c5b  data/meta/mops_ezsearch/2018-04.csv
+  cac338c93b2e47edc0c1195987da301e9269833f0f76c431bec0e4b117b46baf  data/meta/mops_ezsearch/2018-05.csv
+  6de86c2cdf424cdb69d81f9f3f98edeb9a6d9ad98ceab9d69b24edccc5aefeee  data/meta/mops_ezsearch/2018-06.csv
+  7fe9477d06e370d89e3d0d6e2833e6e1f050408dc63ac685cd311872b26154a5  data/meta/mops_ezsearch/2018-07.csv
+  c333c538762c5c60c0c71cef4b9833949edac61b910bfd5ae9941599e77ca798  data/meta/mops_ezsearch/2018-08.csv
+  fd4b45ef0e35b50feb55ecc9dc9fe537054e2348abe0c9885404daa4bc60250c  data/meta/mops_ezsearch/2018-09.csv
+  0c986d1b27cf5b39b9733f44869ca855b64897d9727a305e24738e67db2a25df  data/meta/mops_ezsearch/2018-10.csv
+  313a7a446ad3cfc45bc6e1a10adb26391f1dba5957cd06c67b6040b65f2b97ae  data/meta/mops_ezsearch/2018-11.csv
+  b6250d7a3eaf37420ac1ae09efd3ae1eb6437645f4d76e9602cc4242a88857c7  data/meta/mops_ezsearch/2018-12.csv
+  c2455a21550de20f0f9bdb82366e89450a629062416d593c023da3ed3f53695e  data/meta/mops_ezsearch/2019-01.csv
+  076bbb3f9ce4b1e421ff03bef919d118d0667ead287673e8ff1940dc83a1e05e  data/meta/mops_ezsearch/2019-02.csv
+  3f0add7d72c20f18e9dc0c8265ee68f9adda5f15a7dc17b154dd1ec9863aae25  data/meta/mops_ezsearch/2019-03.csv
+  631e7de4f9697222b311d0b273dc26f8fdbded050c813c749af2d91f27cdc6f5  data/meta/mops_ezsearch/2019-04.csv
+  d1725d60af58a9992b71bbf8d708076ebd6c2f08f58c92230ad359b6f0ef6610  data/meta/mops_ezsearch/2019-05.csv
+  b928cec7ec83803d699ee350ee6ae0a79563f131cc83d11bbb747a006191d840  data/meta/mops_ezsearch/2019-06.csv
+  e1b899909a24424eb0e322216b455d84f80e5f36c8214bff0b5ccf8475d76a05  data/meta/mops_ezsearch/2019-07.csv
+  63888d9377113d098b1ee0ef5b287ff195a684363c1c60faa3e88d87dcb85a09  data/meta/mops_ezsearch/2019-08.csv
+  9c4b96e1c457761918eeec696d936ff2d83600bfc2dbbe29015d717aaef2641e  data/meta/mops_ezsearch/2019-09.csv
+  dd499f66b4af3fe5674d72708fb0a2c108b33f37372c354412d68b2c19b8c4c3  data/meta/mops_ezsearch/2019-10.csv
+  b73d0e41d58b4adc151fd7f4a1539333b9200f33ed2029364ff729e28cb43a22  data/meta/mops_ezsearch/2019-11.csv
+  43dcd1e985070d0ad7ed543bde61367f14682a694cf3e1f5c330410900a50bd2  data/meta/mops_ezsearch/2019-12.csv
+  cb2e6e0423232cdc14f166555988ce18234581a54050fdf6a22572816e7eef8b  data/meta/mops_ezsearch/2020-01.csv
+  596716d7abdabe72bdd26b476ff41e30eb5b6f739238c0a279b371e19dac7ef7  data/meta/mops_ezsearch/2020-02.csv
+  03642b1eacb59be3d406d32dbfdf4415b3a472d56cd8ce7ae864fd245f47356a  data/meta/mops_ezsearch/2020-03.csv
+  b22301391b58009940aa0e58735c0bae74b1e2323e0685fbc013d024313a2cb1  data/meta/mops_ezsearch/2020-04.csv
+  fe692010edf9bb5b0a6e5e2a5329371fff13b9f57e8d27f14cb26b4db6931492  data/meta/mops_ezsearch/2020-05.csv
+  04625e2863331884128e765bebb42530d6cb8f5f6f3f1d2a8c427d6f4be79418  data/meta/mops_ezsearch/2020-06.csv
+  841aa639aab2f27fcc34bb42d854932e3d8d22e29bd0f080de4544c11f436043  data/meta/mops_ezsearch/2020-07.csv
+  bb79b8609fecb781c899c8ded533bb0c80775fbc317f26a05d6962479b89e45f  data/meta/mops_ezsearch/2020-08.csv
+  d87acd4910bd130428f5dbde003c2c1b07d8c9a0ab951f16e5c67815f9065fc9  data/meta/mops_ezsearch/2020-09.csv
+  01fb2c482ddd8a311b9b80997155277ed267947fc63342474b1bef7f523ccf00  data/meta/mops_ezsearch/2020-10.csv
+  6389027a9098478812416f181c68a87372722efb3a953e038fa459800ef0dfb7  data/meta/mops_ezsearch/2020-11.csv
+  2e761879def5ab244d524dd338ebde2b9dcb313130d2e0affd3f6de44fb504f2  data/meta/mops_ezsearch/2020-12.csv
+  3ccdc416aa5ca37c26b8c1eaeea469eb8414ce5b02821d1113ce5889f569b8a1  data/meta/placement_detail/placement_detail.csv
+  ab62bb6e199522dfbf220b5a59d4cf4c784af47fae58a3ae29483eee52255118  data/meta/seo_cb_events/seo_cb_events.csv
+  36666f65cfdebfcf973a594eb3fe2af998c396b707fc6bde64982bfb67bf94bd  data/meta/takeover_events/takeover_events.csv
+  0713236b794358ea9fe6bee236e2acf70538e6ff93bc1aaf1928305599f9160f  data/meta/treasury_buyback.csv
+  9c7b7318981e979ba2520a73170b9cf633d5ea065841480a40f845f120f40561  data/mops/news/1998.csv
+  2352bafb3aee62732325b9b6835bffdefba5e7ff671a50161b6908696ed8d9eb  data/mops/news/1999.csv
+  d6d30a70c53b6de243a63e555e9d507a66189f7bfd1711faba52d9a0187eacd5  data/mops/news/2000.csv
+  bb108cf868241453bf3da75f496ddb8c2d1f2b2e7413f4966fcbf58a3d500615  data/mops/news/2001.csv
+  fa7cb3da95d0d9516c8e18577376847781a8bbbb17226c3b900419bb0d13578e  data/mops/news/2002.csv
+  2cb5cba725fd62d0c03352c888d22f02425b9dd745773f44f238346e0c4c9c80  data/mops/news/2003.csv
+  4c38351dcb90232fb429654acdfd0f0e16b7b0645940599cd5c86fea0fcbd341  data/mops/news/2004.csv
+  8fef627fa3cdab9b8060efd4b2abeea2b21f2fee9db10697b3ac9911e83db7b0  data/mops/news/2005.csv
+  60a83b581483713f6d13626d253bc1a3edb2f5fa227c6570d250e4ff535786e9  data/mops/news/2006.csv
+  f5cf45d61aa647d1d5fe587f36ee018777af87e0d356b56243cc393147013ccb  data/mops/news/2007.csv
+  cbc8208a2dd0356f4701501ed34c83606c9f8106b46f3080a9fce23eb84bdb68  data/mops/news/2008.csv
+  a46a5fb5c0aa9f38a2778880bab0ad131f9784bc45f8a5e43d42b1e97b6150c2  data/mops/news/2009.csv
+  c303afe5541a1d69c33dea7df208430b7ab8867a44f491b83c0936ad8ee95436  data/mops/news/2010.csv
+  1235abc59d33809daaf7691628adc9fb4b5efdaaf5e689b583afa50651cf8294  data/mops/news/2011.csv
+  d5e0f7af706a75155c769f5b1039000221a0114b9380169d966c2515f53538c4  data/mops/news/2012.csv
+  991e56ad431c521a18db2fbb3580d124fa31b71a4c12ce592caeae92fb114564  data/mops/news/2013.csv
+  ae3c9c15a4c217a00c0c2666849cee52f98cea4e59275237d714b1c24607b39c  data/mops/news/2014.csv
+  f3a799608752a44567fcb51611f12094b914feec7e35ba93b4b659fac5c9ca95  data/mops/news/2015.csv
+  295def32de4d39ac78d7f8e1149827cf83a5c3d07d357f1fcd38e4311bffe6e6  data/mops/news/2016.csv
+  516317f5fa0d4702b4ca7e6dfd4a9a6a8846d0429f2c6e5c301a98472b59901d  data/mops/news/2017.csv
+  2b38c3b2019455b594f388c809ae3c9caf4add48c38c302ef7ad4114d47f1c4a  data/mops/news/2018.csv
+  44c3cb0ac0c6f4cfd3bf3b2b24dcf913dfabc0ded2ceaeb30910789f0af3d466  data/mops/news/2019.csv
+  2f01d2d107d36dc93c6804e618a4e1feac814a671e864614394360c81a6d3cbe  data/mops/news/2020.csv
+  f1232cbdee1d88a63c81b478a9c0596a5f18cdd9923a8e3b9fd153f4a9550b28  data/mops/news/2021.csv
+  3e7d5d3c2ea1dc9c8c5030327a854096a870324609913dccf27e6a5d5de1c63d  data/mops/news/2022.csv
+  43fb9cdefd3ba07a98ef4c81afbaecf081dd3b59a602a51d979b795e7bf040aa  data/mops/news/2023.csv
+  98cbfd5eef7077915bc30e95e94cea2b5e14bc91862eefdcd34b1e7daaaa19f2  data/mops/news/2024.csv
+  71918ef7a6d661f149280b1d4ed832f649ab5c5dec01c74f71c4d758c3f2c36a  data/mops/news/2025.csv
+  339953cac4514de55d91f77c489afd409a8a8a5c2ecabef32b746b731fa66831  data/mops/news/2026.csv
+
+本資料夾檔案 sha256（壓縮檔）：
+  b7560f5c5efdaf1ef921a95cbb7c5b6c8312d3ab34d71c453104a8e900d40e04  events/ev_news_keyword.csv.gz  4025947 bytes
+  6c4bafe42325322b995d027a0c27eb5f9d7deeb1fb25ef112d6e26e8be9a99a0  events/ev_placement_detail.csv.gz  99569 bytes
+  2b6d602a22a4e045c0b813ba0ed0da4099b5e8dc5c9cbea015b6f76167a1fbeb  events/ev_seo_cb.csv.gz  181936 bytes
+  20c62545438855c7e16ec03ed6debd3162c69cb03ad963c73643fcdf6c20fa4c  events/ev_takeover.csv.gz  81471 bytes
+  a2257640979c5f605cbc431ce5abe82144b5204bc3c4daf9e70471b9d6b862d6  events/ev_treasury_buyback.csv.gz  331875 bytes
+  692e49f17867d6569189f797571c61e9c72d68614c543dea2d5a3657ed2641d7  events/events_all.csv.gz  3109050 bytes
+  4f3b04e924cca69ea89aca6daecd7a3d183f707d3212e57a4651825096392ed9  events/kw_sample15.csv.gz  4635 bytes
+  26e919e0901c6972731c7547b61631842c6fd231cbfdd718107c9905b509c203  news_subjects/news_1998.csv.gz  1696 bytes
+  73d8c48d0570e7457f7a38b2b9de8f9cea1ee75859102da86b90f1580729f575  news_subjects/news_1999.csv.gz  708765 bytes
+  124dd66fec450d5955dd26741aa3ae6495c8b05471f4db5802e72bd9bcc14f58  news_subjects/news_2000.csv.gz  858023 bytes
+  a36f02348ddc3261864f79a73f373ed1dd53032979262d4d28b4d5422ac60bae  news_subjects/news_2001.csv.gz  1066430 bytes
+  20a010fc32648bf45fb1479f12964702297204fc206c409b3f5141bfe904c800  news_subjects/news_2002.csv.gz  1417483 bytes
+  720c4c3974ab221ab7bf6f810b41ab12d821688e3331730ab0bf186bcc2fc4b0  news_subjects/news_2003.csv.gz  1325151 bytes
+  790fa41f6a980cdebab59068b6312f9b4cc4fc685da04806acd77d9c6966b086  news_subjects/news_2004.csv.gz  1386603 bytes
+  8c6683fdd26007f8da42d9e7f65904bc74f9150b159b02d9079d59c8007aaba7  news_subjects/news_2005.csv.gz  1356578 bytes
+  967d0894a6cc8c3ae15d128eb0d8532e440d30997f2688e7019b4a592e8ddab6  news_subjects/news_2006.csv.gz  1229778 bytes
+  b4d2911ede662fa8e6fc0fdb2a346931526965bbc4e2a5e0caa8fff8bf587be2  news_subjects/news_2007.csv.gz  1368202 bytes
+  ee9edb82b7c4b6a895078121852371fa262372a47970c12ae9257e9ba51bbe45  news_subjects/news_2008.csv.gz  1478139 bytes
+  1183bdfec26b964435b744a492265239c55ed921c3e5a90a68d7cd3fadf547b4  news_subjects/news_2009.csv.gz  1366985 bytes
+  a471b77b8bcda0305d23ed0b5b5d2739649e6b3dd144a45dd0e116284784a7ba  news_subjects/news_2010.csv.gz  1497648 bytes
+  97d03fef0e522be5c0b8eae7a4e7fc33a98dbd1352cbae835a103209eefdd49e  news_subjects/news_2011.csv.gz  1686399 bytes
+  82eea9d799a0666a87c734c0b19864a767d6699be88cf14795d19b24e770ad3f  news_subjects/news_2012.csv.gz  1576338 bytes
+  ea1e142174b543d21cb9aee4d90e7f5ce40a6a2f6fdcc2624f53f210e459542c  news_subjects/news_2013.csv.gz  1668745 bytes
+  39495fa95bb302f6aba70770a3fc9fbf7dc0dfc22b86039d40db00629cf7c752  news_subjects/news_2014.csv.gz  1686708 bytes
+  8d8c1189e125416701b43bbd663d6c17ce813c23ab1ed74e86f7dcefa1dd95e6  news_subjects/news_2015.csv.gz  1889516 bytes
+  8fdf1cc7f230e48ad0b3e0728824293bf943d7c9c156ebb8e39f461017fb744f  news_subjects/news_2016.csv.gz  1863365 bytes
+  cacfec424147db45c05c7037cb671ca2a75f78a7bbf7ffc64ef59e55e9c5a631  news_subjects/news_2017.csv.gz  1914917 bytes
+  72f22165a0c75299e0a0f3e7363e7f65cd14a129464732905d01f8e0bbfa3641  news_subjects/news_2018.csv.gz  1959541 bytes
+  f6200394167ffa19a061b86c940fc4464ac45d4f72b269774ee80408a7d2f3f8  news_subjects/news_2019.csv.gz  2017591 bytes
+  dc4457818821cbed26aa076b2f57bfd87154cf86b6d82c9601f5e53813908553  news_subjects/news_2020.csv.gz  2146420 bytes
+  67c19f8e1a09d86fa0a74022105664f972e35d7a5e8677782846792ae9926c80  news_subjects/news_2021.csv.gz  2250402 bytes
+  7c7c326cd1bff6e7e5a69eb98c7f4aac58c0d0dd167d0bebd92d72e312438c09  news_subjects/news_2022.csv.gz  2057004 bytes
+  93a8767ec72a623312713baa15d52941dc9b85061de9050006874cfeb77e1a79  news_subjects/news_2023.csv.gz  1987815 bytes
+  7338b69b2ca8fad644f866a2167873bfaada32dc3016e8b66d0103d3aeef166e  news_subjects/news_2024.csv.gz  2224712 bytes
+  1a59b870209f9416d8f59b367c2b48ee7260f8f92b90839989bcd0a4717b5987  news_subjects/news_2025.csv.gz  2382729 bytes
+  440372eccea3d440093d471fffbb536ef27d2e64592658e8d10f7eca2d8b31fc  news_subjects/news_2026.csv.gz  2394727 bytes

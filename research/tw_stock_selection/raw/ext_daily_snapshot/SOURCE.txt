@@ -1,0 +1,24 @@
+ext_daily_snapshot 來源（DATA-02 資料席，建立 2026-12-05 18:02 台北）
+================================================================
+程式：research/tw_stock_selection/data_catalog/daily_snapshot.py（每天跑一次；說明在檔頭）
+端點（SOURCE_MAP 第六節建議，官方只給最新一天）：
+  taifex_DailyOptionsDelta  https://openapi.taifex.com.tw/v1/DailyOptionsDelta
+  twse_t187ap12_L           https://openapi.twse.com.tw/v1/opendata/t187ap12_L   內部人持股轉讓事前申報－轉讓日報
+  twse_t187ap13_L           https://openapi.twse.com.tw/v1/opendata/t187ap13_L   內部人持股轉讓事前申報－未轉讓日報（2026-12-05 回 307 擋阻頁，已停用）
+  twse_t187ap42_L           https://openapi.twse.com.tw/v1/opendata/t187ap42_L   權證每日成交
+  tpex_3insti_qfii          https://www.tpex.org.tw/openapi/v1/tpex_3insti_qfii  上櫃外資持股比例逐股（籌碼席另有官網逐日歷史 raw/ext_ownership/tpex_qfii_daily；這份可當第二來源）
+  tpex_bond_ISSBD5          https://www.tpex.org.tw/openapi/v1/bond_ISSBD5_data  轉(交)換債發行資料
+  sitca_fund_nav            https://www.sitca.org.tw/MemberK0000/F/03/nav.csv    境內基金（含 ETF）每日淨值
+  tdcc_etf_2-41             https://opendata.tdcc.com.tw/getOD.ashx?id=2-41      ETF 集保月分析（受益人數）
+使用條款：政府資料開放授權條款－第 1 版（data.gov.tw 目錄標示）：可自由利用、須註明出處；各機關網站使用條款：可自用與研究，轉載須註明出處。 期交所另有使用條款 https://www.taifex.com.tw/cht/edu/userTerms
+注意：t187ap12_L 內含申報人姓名（官方公開欄位，原樣保存）；本程式不送出任何個人資料。
+
+抓取紀錄（fetch_log.jsonl 全文摘要）：
+  2026-12-05T17:54:20+08:00 taifex_DailyOptionsDelta   HTTP 200  1351380 bytes saved             資料日 2026-12-04  sha256 13dcdf6b3d752327ae8218c09b7f8411689d0825c1cda131303ee81d2c612d4e
+  2026-12-05T17:54:22+08:00 twse_t187ap12_L            HTTP 200     2186 bytes saved             資料日 2026-12-04  sha256 8e6a6175f08ada0596e8ee15e61ff851c9b24fb99eb3664182d7364a46765cb5
+  2026-12-05T17:54:25+08:00 twse_t187ap13_L            HTTP 307      947 bytes blocked           資料日   sha256 6fc2399a56e54e7863f7546de8427c221f9d84a7f82cdaa0cb9dec50a7d864fb
+  2026-12-05T17:54:29+08:00 tpex_3insti_qfii           HTTP 200   311439 bytes saved             資料日 2026-12-04  sha256 3e94bfb7f4ebf67ca45439ac45713684aa0fa637c2999142af48c81a46916620
+  2026-12-05T17:54:33+08:00 tpex_bond_ISSBD5           HTTP 200   455945 bytes saved             資料日 2026-12-05  sha256 caeace2325b12f3be3feb801ebd01cc235712b69da48ecae5e991e54ccc5ecd5
+  2026-12-05T17:54:36+08:00 sitca_fund_nav             HTTP 200   624222 bytes saved             資料日 2026-12-04  sha256 b3efd430bc64df99cc411b7cabacb93563324aa18c1df33645ff29b1393696f6
+  2026-12-05T17:54:54+08:00 tdcc_etf_2-41              HTTP 200    32185 bytes saved             資料日 2026-10  sha256 86ebda5f1701071d06a9beeaa3bf574e20381ca1e41ee84d352dabf610711a67
+  2026-12-05T17:55:29+08:00 twse_t187ap42_L            HTTP 200  6543029 bytes saved             資料日 2026-12-04  sha256 9cf27259cb76203c8f56d9a597d11fbcd3f03cbd184e8005be5bd78ab13fcf3d

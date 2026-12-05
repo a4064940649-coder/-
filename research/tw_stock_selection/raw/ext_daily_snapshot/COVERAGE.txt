@@ -1,0 +1,18 @@
+ext_daily_snapshot 涵蓋（2026-12-05 18:02 台北）
+================================================================
+每個端點一個資料夾，一個資料日一檔 <資料日>.csv.gz（JSON 端點已攤平成 CSV，欄名照官方）。
+  sitca_fund_nav：1 天 2026-12-04（4504 列）；欄 日期、會員代號、公司名稱、基金統編、基金代號、基金名稱、基金淨值、漲跌、漲跌幅、類型代號、幣別、受益憑證代號
+  taifex_DailyOptionsDelta：1 天 2026-12-04（9336 列）；欄 Contract、CallPut、ContractMonth(Week)、StrikePrice、Delta、ContractSettlementDay
+  tdcc_etf_2-41：1 天 2026-10（364 列）；欄 資料年月、證券代號、證券名稱、本月底保管數、前月底保管數、增減數額、增減百分比、發行單位數、集保戶數
+  tpex_3insti_qfii：1 天 2026-12-04（901 列）；欄 Date、Rank、SecuritiesCompanyCode、CompanyName、NumberOfSharesIssued、AvailableSharesForOC/FIToInvest、CurrentlySharesOC/FIHeld、PercentageOfAvailableInvestmentForOC/FI、PercentageOfSharesOC/FMIHeld、UpperLimitOfRegulatedInvestment、Note
+  tpex_bond_ISSBD5：1 天 2026-12-05（425 列）；欄 Date、IssuerCode、IssuerName、BondCode、BondType、SeriesNumber、TrancheNumber、IssueDate、MaturityDate、IssueAmount、OutstandingAmount、CouponRate
+  twse_t187ap12_L：1 天 2026-12-04（3 列）；欄 出表日期、公司代號、公司名稱、申報人身分、姓名、預定轉讓方式及股數-轉讓方式、預定轉讓方式及股數-轉讓股數、每日於盤中交易最大得轉讓股數、受讓人、目前持有股數-自有持股、目前持有股數-保留運用決定權信託股數、預定轉讓總股數-自有持股
+  twse_t187ap42_L：1 天 2026-12-04（41120 列）；欄 出表日期、交易日期、權證代號、權證名稱、成交金額、成交張數
+
+資料日的認定：取內容的日期欄（出表日期／Date／日期／資料年月）；期交所 DailyOptionsDelta 沒有日期欄，用「台北 15:00 以後抓算當天、以前算前一個平日、週末推到週五」（國定假日沒處理：假日跑會把前一交易日的資料記成假日前的平日，若該平日已存則不覆寫）。
+資料日 → 可得日：
+  - DailyOptionsDelta、t187ap42_L（權證）、tpex_3insti_qfii、t187ap12_L：當天收盤後（傍晚）公布 ⇒ 次一交易日開盤可用。
+  - tpex_bond_ISSBD5：Date＝出表日，當天可用；轉換價是「當時有效值」，逐日累積後才有歷史。
+  - sitca_fund_nav：日期＝淨值日，晚上公布 ⇒ 次一交易日可用。
+  - tdcc_etf_2-41：資料年月＝月底保管狀況，次月中旬後公布 ⇒ 保守用次月 20 日。
+核對：首次實跑 2026-12-05（週六），各端點列數見上；tpex_3insti_qfii 可與 raw/ext_ownership/tpex_qfii_daily 同日檔比對。

@@ -1,0 +1,305 @@
+ext_macro 來源（DATA-02 資料席，2026-12-05 18:02 台北）
+================================================================
+A. 國發會／中央銀行／主計總處 官方開放資料
+  資料集清單取自 agents/data01_source_map/datagov_finance_datasets.json（DATA-01 已解析的 data.gov.tw 目錄；本次沒有再抓 69MB 目錄）。
+  抓取程式：research/tw_stock_selection/agents/data02_collect/fetch_macro.py（間隔 ≥ 3.2 秒；--refresh 每月重抓、舊版另存 .vYYYYMMDD.gz 保留當時公布值）
+  整理：build_macro_tables.py（國發會 ZIP 解成 5 表、主計總處 XML 轉長表）；核對：check_macro.py
+  使用條款：政府資料開放授權條款－第 1 版（data.gov.tw 目錄標示）：可自由利用、須註明出處；各機關網站使用條款：可自用與研究，轉載須註明出處。
+  成功 70 個檔；失敗或被擋 0 個。
+  [6024] 貨幣總計數  cbc/6024_貨幣總計數/EF15M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
+      抓取 2026-12-05T09:48:54+00:00  HTTP 200  144074 bytes  sha256 92f3a20be942cbd06b066d3c26ba73e514f6c26044ee3ec8e798e85b0b9fd33b  更新頻率 每1月
+  [6024] 貨幣總計數  cbc/6024_貨幣總計數/EF15Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15Y01.csv
+      抓取 2026-12-05T09:48:56+00:00  HTTP 200  12755 bytes  sha256 d87fabe42aa9f20ec8d44550f588a57401a5e905d944c7f2e37b0ff258384860  更新頻率 每1月
+  [6024] 貨幣總計數  cbc/6024_貨幣總計數/EF17M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF17M01.csv
+      抓取 2026-12-05T09:49:00+00:00  HTTP 200  144313 bytes  sha256 52670045883b5670ddab0b888b30260b0d38b2b3e537272ef15d4c0ba6bcccb3  更新頻率 每1月
+  [6024] 貨幣總計數  cbc/6024_貨幣總計數/EF17Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF17Y01.csv
+      抓取 2026-12-05T09:49:03+00:00  HTTP 200  12780 bytes  sha256 ad6107b55d3b0aa3f20c392f7dbc555b0558474f56e8ef56504bbf4f2117d066  更新頻率 每1月
+  [6533] 準備貨幣  cbc/6533_準備貨幣/EF11M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF11M01.csv
+      抓取 2026-12-05T09:49:07+00:00  HTTP 200  28210 bytes  sha256 007e4958fb3af63175b3deb6dfb34adb2794430ce734e630069ee5988dad7444  更新頻率 每1月
+  [6533] 準備貨幣  cbc/6533_準備貨幣/EF11Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF11Y01.csv
+      抓取 2026-12-05T09:49:09+00:00  HTTP 200  2559 bytes  sha256 9284cf06e4e023ef9e260ea118825a70534fdbef491ef10586e3cc7745c8e848  更新頻率 每1月
+  [6533] 準備貨幣  cbc/6533_準備貨幣/EF12M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF12M01.csv
+      抓取 2026-12-05T09:49:12+00:00  HTTP 200  28212 bytes  sha256 6cecd0eb7f2cbbfcf300c84ee648f62dd39fc7f2e7a7d914572b35802d3dba7f  更新頻率 每1月
+  [6533] 準備貨幣  cbc/6533_準備貨幣/EF12Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF12Y01.csv
+      抓取 2026-12-05T09:49:16+00:00  HTTP 200  2562 bytes  sha256 afd6a4db3a5ea033eb3f6dc404dcb702051e679020a4335e67847b7ecae97489  更新頻率 每1月
+  [10755] 貨幣總計數M1B變動因素分析  cbc/10755_貨幣總計數M1B變動因素分析/EF19M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF19M01.csv
+      抓取 2026-12-05T09:49:19+00:00  HTTP 200  83522 bytes  sha256 037c022bdff9adeb7e7052fbf7de9a7f8b0bacceee47b4ff21137562225db441  更新頻率 每1月
+  [10755] 貨幣總計數M1B變動因素分析  cbc/10755_貨幣總計數M1B變動因素分析/EF19Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF19Y01.csv
+      抓取 2026-12-05T09:49:22+00:00  HTTP 200  7373 bytes  sha256 4728bee8eb4624d1ecf413870525ff6aa60d9bc02d398dca5b767f873352604e  更新頻率 每1月
+  [10756] 貨幣總計數M2變動因素分析  cbc/10756_貨幣總計數M2變動因素分析/EF21M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF21M01.csv
+      抓取 2026-12-05T09:49:25+00:00  HTTP 200  73361 bytes  sha256 bada6bbb410bc655bab9d5b19974ebef9dd5b6fdb8f2a60d39f44c2c211140ea  更新頻率 每1月
+  [10756] 貨幣總計數M2變動因素分析  cbc/10756_貨幣總計數M2變動因素分析/EF21Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF21Y01.csv
+      抓取 2026-12-05T09:49:28+00:00  HTTP 200  6478 bytes  sha256 9d66490f9265188d58f63726b209dcd2f948e888527070896fb3ec74317b617c  更新頻率 每1月
+  [10754] 準備貨幣變動因素分析  cbc/10754_準備貨幣變動因素分析/EF13M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF13M01.csv
+      抓取 2026-12-05T09:49:31+00:00  HTTP 200  40097 bytes  sha256 7cc68caf7fbdc7986048071cfdb8a90dbb3c1373bcb80243bf34ef86a44cdce4  更新頻率 每1月
+  [10754] 準備貨幣變動因素分析  cbc/10754_準備貨幣變動因素分析/EF13Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF13Y01.csv
+      抓取 2026-12-05T09:49:35+00:00  HTTP 200  3765 bytes  sha256 b6adf6bd49e96ce6f3d8e0a4449bc39f6627d83aea259a9e49801028e67eb3a9  更新頻率 每1月
+  [10783] 中央銀行利率  cbc/10783_中央銀行利率/EG28D01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG28D01.csv
+      抓取 2026-12-05T09:49:38+00:00  HTTP 200  2849 bytes  sha256 b5916b064bb8fc59bcdd58b9814b029d6bdfb3f82b7e52785d292871591b8cb3  更新頻率 每1月
+  [6022] 央行貼放利率  cbc/6022_央行貼放利率/webF1.csv.gz
+      https://www.cbc.gov.tw/Public/Data/opendata/webF1.csv
+      抓取 2026-12-05T09:49:41+00:00  HTTP 200  1456 bytes  sha256 2b07898ec156f16c5f5232657f330a8b21b85c9cb026b8e98994f92b46415d78  更新頻率 不定期更新
+  [6023] 金融業隔夜拆款利率  cbc/6023_金融業隔夜拆款利率/WebF2.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/WebF2.csv
+      抓取 2026-12-05T09:49:45+00:00  HTTP 200  100058 bytes  sha256 59056f48c7454baca0fc224d43b086a1d8f808b20c995a7adf45af917505298e  更新頻率 每1日
+  [10808] 金融業拆款利率  cbc/10808_金融業拆款利率/EG37D01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG37D01.csv
+      抓取 2026-12-05T09:49:48+00:00  HTTP 200  1407243 bytes  sha256 a0efbe30a7d72ccb5c44a414c7afba09e47d0f7bfa1ac182ef118343e3b6c6dc  更新頻率 每1月
+  [10808] 金融業拆款利率  cbc/10808_金融業拆款利率/EG37M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG37M01.csv
+      抓取 2026-12-05T09:49:51+00:00  HTTP 200  72400 bytes  sha256 a2a6f3e82203b6c886bc7a88ede08f12df56e4724940bea74fa2b944c0bf89f3  更新頻率 每1月
+  [10808] 金融業拆款利率  cbc/10808_金融業拆款利率/EG37Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG37Y01.csv
+      抓取 2026-12-05T09:49:53+00:00  HTTP 200  6515 bytes  sha256 358c3ef4393de70bc3847065f88f7bdfa6083fd5e798fc940a44128b2cdcc448  更新頻率 每1月
+  [10832] 貨幣市場利率  cbc/10832_貨幣市場利率/EG41M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG41M01.csv
+      抓取 2026-12-05T09:49:58+00:00  HTTP 200  68903 bytes  sha256 48f2eb7f5efb0a6374bae7be5836ee8b1d5f66bae790c59142dfd2364b13cc4c  更新頻率 每1月
+  [10832] 貨幣市場利率  cbc/10832_貨幣市場利率/EG41Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG41Y01.csv
+      抓取 2026-12-05T09:50:01+00:00  HTTP 200  6743 bytes  sha256 8b03ebdf0356ad8b8c520eb0cd3b8d4a6e50c74f70050fa2a774506b53f9ec09  更新頻率 每1月
+  [10840] 資本市場利率  cbc/10840_資本市場利率/EG43M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG43M01.csv
+      抓取 2026-12-05T09:50:03+00:00  HTTP 200  56890 bytes  sha256 57af95d121a835f52a8dd1c10f94362a28a68599f4f6562fb60280a31b5fc497  更新頻率 每1月
+  [10840] 資本市場利率  cbc/10840_資本市場利率/EG43Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG43Y01.csv
+      抓取 2026-12-05T09:50:06+00:00  HTTP 200  5945 bytes  sha256 6af8dff5689de6e582c1195106fc87cd3588cc9429f3225d8383a972992edc14  更新頻率 每1月
+  [10847] 銀行業利率  cbc/10847_銀行業利率/EG2WM01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG2WM01.csv
+      抓取 2026-12-05T09:50:11+00:00  HTTP 200  1250759 bytes  sha256 06999d11e1ed71cbe9cf4c4c96144ccc2df2928cf1e122ac2a7cc3ee605e6d0c  更新頻率 每1月
+  [6550] 存放款加權平均利率  cbc/6550_存放款加權平均利率/EG39Q01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG39Q01.csv
+      抓取 2026-12-05T09:50:13+00:00  HTTP 200  9387 bytes  sha256 8e4f4337566549e6e7ede1efd20d1d91be0b84c67346e8e565faa7e9de188fbf  更新頻率 每3月
+  [6550] 存放款加權平均利率  cbc/6550_存放款加權平均利率/EG39Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG39Y01.csv
+      抓取 2026-12-05T09:50:16+00:00  HTTP 200  2449 bytes  sha256 bf9f9202b7cd3b144c7079b2a4b2fa57fc5b7ab6d4e1a2c8c294916a27bae56a  更新頻率 每3月
+  [10359] 五大銀行存放款利率歷史月資料  cbc/10359_五大銀行存放款利率歷史月資料/A13Rate.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/A13Rate.csv
+      抓取 2026-12-05T09:50:20+00:00  HTTP 200  261088 bytes  sha256 7a0c1a37b14fcfb82b6e4aa3ee77f57e4b2d34f5723d16d3953c5ecac6b256f4  更新頻率 每1月
+  [10797] 即期匯率  cbc/10797_即期匯率/EG52M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG52M01.csv
+      抓取 2026-12-05T09:50:23+00:00  HTTP 200  96561 bytes  sha256 3c739e9f0771fcc1f843892da9bf49f4c66354208de8d5173bc0ed4e21443364  更新頻率 每1月
+  [10818] 美元即期匯率及遠期信用狀美金利率  cbc/10818_美元即期匯率及遠期信用狀美金利率/EG51D01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG51D01.csv
+      抓取 2026-12-05T09:50:26+00:00  HTTP 200  432653 bytes  sha256 1286521af728c9481575a94d87f76b2fd22e5775f31e5dcfb0181605191cb9ba  更新頻率 每1月
+  [10818] 美元即期匯率及遠期信用狀美金利率  cbc/10818_美元即期匯率及遠期信用狀美金利率/EG51M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG51M01.csv
+      抓取 2026-12-05T09:50:29+00:00  HTTP 200  21616 bytes  sha256 8bb97a22ec30bdb9677535ff73c27f075a69b7da08e0ac0c8180d982df520fbc  更新頻率 每1月
+  [7232] 銀行間市場新臺幣對美元收盤匯率  cbc/7232_銀行間市場新臺幣對美元收盤匯率/FTDOpenData015.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/外匯局/FTDOpenData015.csv
+      抓取 2026-12-05T09:50:33+00:00  HTTP 200  78636 bytes  sha256 3eb880732b61a795284a6e8558bba09ad1f0f61524cda594e7210164bb8a7d4a  更新頻率 每1年
+  [7232] 銀行間市場新臺幣對美元收盤匯率  cbc/7232_銀行間市場新臺幣對美元收盤匯率/FTDOpenData016.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/外匯局/FTDOpenData016.csv
+      抓取 2026-12-05T09:50:35+00:00  HTTP 200  3403 bytes  sha256 d2555350092f67ff89548fcd4d993adeb6f265c83dba03b8b800558ca3cf5d7d  更新頻率 每1年
+  [7232] 銀行間市場新臺幣對美元收盤匯率  cbc/7232_銀行間市場新臺幣對美元收盤匯率/FTDOpenData017.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/外匯局/FTDOpenData017.csv
+      抓取 2026-12-05T09:50:38+00:00  HTTP 200  254 bytes  sha256 576f65079039928edc12ab982273b91536afc03212ad28716215d32a9d07390f  更新頻率 每1年
+  [10817] 美元兌新臺幣遠期匯率  cbc/10817_美元兌新臺幣遠期匯率/EG55D01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG55D01.csv
+      抓取 2026-12-05T09:50:42+00:00  HTTP 200  1165505 bytes  sha256 34b9075528062dd14ed134a4a30b583ee4ddeeca6bbce45f21d229753d798870  更新頻率 每1月
+  [10817] 美元兌新臺幣遠期匯率  cbc/10817_美元兌新臺幣遠期匯率/EG55M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG55M01.csv
+      抓取 2026-12-05T09:50:45+00:00  HTTP 200  55304 bytes  sha256 9b10d6bb3dd69a61dbeeca8b09d03b52a6cab14e8627382207f50fc1c4754d44  更新頻率 每1月
+  [10817] 美元兌新臺幣遠期匯率  cbc/10817_美元兌新臺幣遠期匯率/EG55Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG55Y01.csv
+      抓取 2026-12-05T09:50:48+00:00  HTTP 200  4764 bytes  sha256 a02a31391a28e7611ba7829f316e7b6ac11ba6439bc5e50f6e6e369212149e44  更新頻率 每1月
+  [6563] 我國與主要貿易對手通貨對美元之匯率  cbc/6563_我國與主要貿易對手通貨對美元之匯率/BP01M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/BP01M01.csv
+      抓取 2026-12-05T09:50:52+00:00  HTTP 200  153108 bytes  sha256 4042a0d12de4db248c50cc35f0a8dfb540e04135132f00e84acd116643637f8d  更新頻率 每1月
+  [6563] 我國與主要貿易對手通貨對美元之匯率  cbc/6563_我國與主要貿易對手通貨對美元之匯率/BP01Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/BP01Y01.csv
+      抓取 2026-12-05T09:50:55+00:00  HTTP 200  12711 bytes  sha256 c54845cfb1dcf99f3de20b8ddb6c0225dd0f4720d8efc1673fd4c92666a02e12  更新頻率 每1月
+  [6563] 我國與主要貿易對手通貨對美元之匯率  cbc/6563_我國與主要貿易對手通貨對美元之匯率/BP01D01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/BP01D01.csv
+      抓取 2026-12-05T09:50:58+00:00  HTTP 200  1580157 bytes  sha256 42e2dd3067646c66350d15fba4bda3c799d31d1b56b4b8b0979dc2f2bdec9c87  更新頻率 每1月
+  [10804] 股票市場統計-股票交易與股價指數  cbc/10804_股票市場統計-股票交易與股價指數/EG27M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG27M01.csv
+      抓取 2026-12-05T09:51:01+00:00  HTTP 200  61534 bytes  sha256 6d2c98cdb21555ceb9beb95a2a1558c3a2d4515905f4d983c0130a16cdd055f0  更新頻率 每1月
+  [10804] 股票市場統計-股票交易與股價指數  cbc/10804_股票市場統計-股票交易與股價指數/EG27Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG27Y01.csv
+      抓取 2026-12-05T09:51:04+00:00  HTTP 200  5393 bytes  sha256 d39cf9d6671688af914c566a6100d160bfd25aba9e5776b8b62a9b271e5e3b45  更新頻率 每1月
+  [10805] 股票市場統計-信用交易  cbc/10805_股票市場統計-信用交易/EG25M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG25M01.csv
+      抓取 2026-12-05T09:51:07+00:00  HTTP 200  111389 bytes  sha256 f07c06bc972e076f2d00abe312dae63874934a866805068bfe30b83a8e4b64f5  更新頻率 每1月
+  [10805] 股票市場統計-信用交易  cbc/10805_股票市場統計-信用交易/EG25Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG25Y01.csv
+      抓取 2026-12-05T09:51:10+00:00  HTTP 200  10200 bytes  sha256 e7b6433cc42e4a473ea86daf4669e44eb9de1b33f165ba0673ea54868da2652f  更新頻率 每1月
+  [6559] 國際收支統計-金融帳-證券投資  cbc/6559_國際收支統計-金融帳-證券投資/BPK2Q01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/BPK2Q01.csv
+      抓取 2026-12-05T09:51:14+00:00  HTTP 200  82316 bytes  sha256 da77cb6bd043f1e912b85d5bd442bd1f40ad8a67b72212e205d8db16c3f73fa8  更新頻率 每3月
+  [10786] 出進口外匯收支  cbc/10786_出進口外匯收支/EG46M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG46M01.csv
+      抓取 2026-12-05T09:51:17+00:00  HTTP 200  57423 bytes  sha256 74aa44379c67f681b6c141b9978b06a7c0cacd91e809345ac8a9a61b9dbe489e  更新頻率 每1月
+  [10786] 出進口外匯收支  cbc/10786_出進口外匯收支/EG46Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG46Y01.csv
+      抓取 2026-12-05T09:51:20+00:00  HTTP 200  5387 bytes  sha256 239d188f8afc101e473b8386896c97290d2e10f336e1a20e1f071c10c9b4996d  更新頻率 每1月
+  [10749] 證券劃撥存款  cbc/10749_證券劃撥存款/證券劃撥上網資料.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/證券劃撥上網資料.csv
+      抓取 2026-12-05T09:51:23+00:00  HTTP 200  23295 bytes  sha256 1937ef0eb7182212dca0fbace490023add726523df2461e587003ce3d8bf1d3d  更新頻率 每1月
+  [10836] 債券市場統計-國內公司債及金融債券之發行、償還及餘額  cbc/10836_債券市場統計-國內公司債及金融債券之發行償還及餘額/EGB4M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EGB4M01.csv
+      抓取 2026-12-05T09:51:27+00:00  HTTP 200  105628 bytes  sha256 5083637d8d2960a617778a0ac2fde065e2f694443ee25ad99b47e51707436e21  更新頻率 每1月
+  [10836] 債券市場統計-國內公司債及金融債券之發行、償還及餘額  cbc/10836_債券市場統計-國內公司債及金融債券之發行償還及餘額/EGB4Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EGB4Y01.csv
+      抓取 2026-12-05T09:51:29+00:00  HTTP 200  9391 bytes  sha256 0b98bdd2e20948a281da292fde4ede9da2fc669ab223bf1121ceca84976ad6a0  更新頻率 每1月
+  [10835] 債券市場統計-政府公債之發行、償還及餘額  cbc/10835_債券市場統計-政府公債之發行償還及餘額/EGA4M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EGA4M01.csv
+      抓取 2026-12-05T09:51:33+00:00  HTTP 200  98982 bytes  sha256 2b064f770c8d89918ad787ef4cad14d32432929908886cbfbaa1102f877bb91c  更新頻率 每1月
+  [10835] 債券市場統計-政府公債之發行、償還及餘額  cbc/10835_債券市場統計-政府公債之發行償還及餘額/EGA4Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EGA4Y01.csv
+      抓取 2026-12-05T09:51:36+00:00  HTTP 200  9751 bytes  sha256 821d0121bdf64c9a1b360d5c35995ea298299b03f3a3ef8e3dfa97a635ef900e  更新頻率 每1月
+  [10837] 債券市場統計-債券交易金額  cbc/10837_債券市場統計-債券交易金額/EG23M01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG23M01.csv
+      抓取 2026-12-05T09:51:40+00:00  HTTP 200  75178 bytes  sha256 34ea0ea045c655716290491ca42511c5e8066ab022c59f62ec710c207dea3021  更新頻率 每1月
+  [10837] 債券市場統計-債券交易金額  cbc/10837_債券市場統計-債券交易金額/EG23Y01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EG23Y01.csv
+      抓取 2026-12-05T09:51:42+00:00  HTTP 200  6850 bytes  sha256 d7ab8ebab0c4276b6aebb2b5a5feab15ec9115f2ced5867a021c789dc15e4a3e  更新頻率 每1月
+  [7230] 存款及其他各種負債準備金比率  cbc/7230_存款及其他各種負債準備金比率/requiredreserveratios.csv.gz
+      https://www.cbc.gov.tw/public/data/opendata/業務局/存款科/requiredreserveratios/requiredreserveratios.csv
+      抓取 2026-12-05T09:51:46+00:00  HTTP 200  1335 bytes  sha256 91a77d4d82f3adf67f9baf3286e5dfea9601a9d734484d5a45253ec94cc52b35  更新頻率 不定期更新
+  [10795] 存款、其他各種負債及信託資金準備率  cbc/10795_存款其他各種負債及信託資金準備率/EF71D01.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/EF71D01.csv
+      抓取 2026-12-05T09:51:49+00:00  HTTP 200  3440 bytes  sha256 863f629b4b004c87d8089a78db4abf3a5dc8380497ae80bcf7b1a9a2d63f495e  更新頻率 每1月
+  [20470] 銀行存放央行準備金乙戶利率  cbc/20470_銀行存放央行準備金乙戶利率/Theinterestrateforreserves.csv.gz
+      https://www.cbc.gov.tw/public/data/opendata/業務局/存款科/Theinterestrateforreserves/Theinterestrateforreserves.csv
+      抓取 2026-12-05T09:51:52+00:00  HTTP 200  870 bytes  sha256 6006c265bfa0611b73f1aa9dbc145ee9b31a26b52275868624774e6db826d054  更新頻率 不定期更新
+  [10748] 金融機構放款與投資及金融市場票債券發行餘額  cbc/10748_金融機構放款與投資及金融市場票債券發行餘額/LOAN-S.csv.gz
+      https://www.cbc.gov.tw/public/data/OpenData/經研處/LOAN-S.csv
+      抓取 2026-12-05T09:51:55+00:00  HTTP 200  22906 bytes  sha256 d2ff3d0cd80a764413ffc62c58f244633afb5724a370573bbfae99f3f77c82a6  更新頻率 每1月
+  [6099] 景氣指標及燈號  ndc/6099_景氣指標及燈號/download.zip.gz
+      https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvNTc4MS82MzkyL2VhMjM1YmQ5LWQwNTItNGE2OS1hYmZjLWQ1Yzc4NWQzZDBlMi56aXA%3d&n=5pmv5rCj5oyH5qiZ5Y%2bK54eI6JmfLnppcA%3d%3d&icon=.zip
+      抓取 2026-12-05T09:51:59+00:00  HTTP 200  71549 bytes  sha256 85362ee70951f8eb22c67fefea1fe14cc03c19a32cdf1221445a1e85e9fed392  更新頻率 每1月
+  [39486] 台灣歷次景氣循環峰谷日期  ndc/39486_台灣歷次景氣循環峰谷日期/download.csv.gz
+      https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvMC85ODYyL2VkNWU3NDAwLTM3OGYtNDA3YS05NmZhLWQ2ZGJkMjI0MzJkMS5jc3Y%3d&n=5Y%2bw54Gj5q235qyh5pmv5rCj5b6q55Kw5bOw6LC35pel5pyfLmNzdg%3d%3d&icon=..csv
+      抓取 2026-12-05T09:52:02+00:00  HTTP 200  738 bytes  sha256 6fa33da2b11b4ccfe5fd59566f294ac30e0def00ab7ba83d6261227939256a16  更新頻率 不定期更新
+  [34003] 景氣循環的類型  ndc/34003_景氣循環的類型/d89a564e-a0ba-4738-ae05-3842c20a18d3.csv.gz
+      https://ws.ndc.gov.tw/001/administrator/10/relfile/0/9862/d89a564e-a0ba-4738-ae05-3842c20a18d3.csv
+      抓取 2026-12-05T09:52:05+00:00  HTTP 200  423 bytes  sha256 d9ae1704f8ea1778e170c428c8d6d0d4336db12285da3c53d9e9cd4139810e03  更新頻率 不定期更新
+  [34004] 歷次景氣循環認定工作  ndc/34004_歷次景氣循環認定工作/download.csv.gz
+      https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvMC85ODYyLzk5MGE5YzVkLWZkMzAtNDI4Mi1hZTQ2LWY0ZGU4MzIxNjljMi5jc3Y%3d&n=5q235qyh5pmv5rCj5b6q55Kw6KqN5a6a5bel5L2cLmNzdg%3d%3d&icon=..csv
+      抓取 2026-12-05T09:52:08+00:00  HTTP 200  738 bytes  sha256 6fa33da2b11b4ccfe5fd59566f294ac30e0def00ab7ba83d6261227939256a16  更新頻率 不定期更新
+  [27543] 最新景氣概況新聞稿  ndc/27543_最新景氣概況新聞稿/download.csv.gz
+      https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvNTc4MS8yNTEzOS85MThmYjdmMi00MTY1LTQ0ZjUtYjIzOC01NDc4NWQ0ODBlZTEuY3N2&n=5pyA5paw5pmv5rCj5qaC5rOB5paw6IGe56i%2fLmNzdg%3d%3d&icon=.csv
+      抓取 2026-12-05T09:52:11+00:00  HTTP 200  13845 bytes  sha256 b7599045150da0342517b90be1f82f7d76bb425bd72242295285d6bb55ea04cf  更新頻率 每1月
+  [31564] 臺灣景氣指標月刊  ndc/31564_臺灣景氣指標月刊/download.csv.gz
+      https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvMC85ODYyL2ZiNmYyNmZlLWE0YzctNGYzOC04M2MwLTc4NjFmYmRjZjYzZi5jc3Y%3d&n=6Ie654Gj5pmv5rCj5oyH5qiZ5pyI5YiKLmNzdg%3d%3d&icon=..csv
+      抓取 2026-12-05T09:52:15+00:00  HTTP 200  6184 bytes  sha256 a9e4e3d1189fde52d46854f819ba00e09d908e11f11ab57670230c0a54d3ea93  更新頻率 每1月
+  [55785] 兩岸經貿交流相關統計指標─中國大陸金融：中國大陸股價指數、人民幣兌美元匯價、人民銀行存放款基準利率、外匯存底  ndc/55785_兩岸經貿交流相關統計指標中國大陸金融中國大陸股價指數人民幣兌/download.csv.gz
+      https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvMC85ODYyL2FmOGUyNzdjLTdiNDgtNDNhOC04YjVjLTRjZWVjOGIzOTJhNS5jc3Y%3d&n=5Lit5ZyL5aSn6Zm46IKh5YO55oyH5pW444CB5Lq65rCR5bmj5YWM576O5YWD5Yyv5YO544CB5Lq65rCR6YqA6KGM5a2Y5pS%2b5qy%2b5Z%2b65rqW5Yip546H44CB5aSW5Yyv5a2Y5bqVci5jc3Y%3d&
+      抓取 2026-12-05T09:52:18+00:00  HTTP 200  1197 bytes  sha256 ec4ce3685e2ee2713b29b55b82088bcb6a0599a198d7a9ad012c262e85eb6c58  更新頻率 不定期更新
+  [55781] 兩岸經貿交流相關統計指標─中國大陸景氣指標：中國大陸採購經理人指數  ndc/55781_兩岸經貿交流相關統計指標中國大陸景氣指標中國大陸採購經理人指/ed538e7c-fb90-48ee-905e-15b57a22d3c8.csv.gz
+      https://ws.ndc.gov.tw/001/administrator/10/relfile/0/9862/ed538e7c-fb90-48ee-905e-15b57a22d3c8.csv
+      抓取 2026-12-05T09:52:21+00:00  HTTP 200  377 bytes  sha256 27b70daba0d02d169a2920f2051fd94e69db75121172a48dc2ce43ad51fdaaa3  更新頻率 不定期更新
+  [8242] 進口物價用途別分類指數(新臺幣計價)  dgbas/8242_進口物價用途別分類指數(新臺幣計價)/pr0303a1m.xml.gz
+      https://ws.dgbas.gov.tw/001/Upload/461/relfile/11525/230549/pr0303a1m.xml
+      抓取 2026-12-05T09:52:26+00:00  HTTP 200  1791755 bytes  sha256 3c2fc40bb9775d41de67596447eb0b231b8e94c09f34ac051fbb1b901d310bbc  更新頻率 每1月
+  [8243] 進口物價用途別分類指數(美元計價)  dgbas/8243_進口物價用途別分類指數(美元計價)/pr0306a1m.xml.gz
+      https://ws.dgbas.gov.tw/001/Upload/461/relfile/11525/230550/pr0306a1m.xml
+      抓取 2026-12-05T09:52:28+00:00  HTTP 200  1790762 bytes  sha256 fec8ffdde08af7948136a1ff5b9af0bf4484332bf32413a60c9bdcc92f456cea  更新頻率 每1月
+  [14338] 出口物價用途別分類指數(新臺幣計價)  dgbas/14338_出口物價用途別分類指數(新臺幣計價)/pr0405a1m.xml.gz
+      https://ws.dgbas.gov.tw/001/Upload/461/relfile/11525/230541/pr0405a1m.xml
+      抓取 2026-12-05T09:52:32+00:00  HTTP 200  1171017 bytes  sha256 1c5a90921163b477c5a2cfd623d32ea3bbafb9b03f20bd536f1819127beefe8b  更新頻率 每1月
+  [14340] 出口物價用途別分類指數(美元計價)  dgbas/14340_出口物價用途別分類指數(美元計價)/pr0408a1m.xml.gz
+      https://ws.dgbas.gov.tw/001/Upload/461/relfile/11525/230542/pr0408a1m.xml
+      抓取 2026-12-05T09:52:34+00:00  HTTP 200  1170283 bytes  sha256 0af92f18e9269e11f22daee0758cd40f220d5f5cc7e7eaf1fc38a98beefa171f  更新頻率 每1月
+
+B. 每日漲跌停價（pricelimit/）
+  來源：研究中心既有上游倉庫 https://github.com/jb7k6295r7-bot/tw-stock-data 的 data/universe/pricelimit（上市）、data/universe/otcpricelimit（上櫃）
+        （上游取自證交所／櫃買每日公告；本機 blob:none 部分複製用 git show 讀，每次向 GitHub 補抓後等 3 秒）
+  程式：research/tw_stock_selection/agents/data02_collect/build_pricelimit.py
+  使用條款：上游公開倉庫 jb7k6295r7-bot/tw-stock-data（研究中心既有資料來源；內容取自證交所／櫃買／公開資訊觀測站公開頁面；倉庫本身未標授權，僅研究自用、不轉散布）。
+
+壓縮檔 sha256：
+  9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba  cbc/10359_五大銀行存放款利率歷史月資料/A13Rate.csv.gz  15479 bytes
+  37cf110d6bdbeb0ee186dfdbfd7f040bff21369972b3700aee5a91c074d5ec06  cbc/10748_金融機構放款與投資及金融市場票債券發行餘額/LOAN-S.csv.gz  9051 bytes
+  fb342f86062890a16ad17abdd7c2f939c58649c9e88fd9eadf8d958c888adf72  cbc/10749_證券劃撥存款/證券劃撥上網資料.csv.gz  9973 bytes
+  aa680c173d5f9e95576c5466797183aa3c3c2645dc553f1b0d7ed02357fba22c  cbc/10754_準備貨幣變動因素分析/EF13M01.csv.gz  14223 bytes
+  13ac566d30cb7da879a5385e49979e2603c9d3b7b75c2dd5ccf2526286b5dfce  cbc/10754_準備貨幣變動因素分析/EF13Y01.csv.gz  1658 bytes
+  c0916244ca0afaa6a3049cd9bb65e5c21a142b402a552e5100d3975779830366  cbc/10755_貨幣總計數M1B變動因素分析/EF19M01.csv.gz  34017 bytes
+  8749603472bff56654c685e1cfb704010dd64ac33ce05249b56886ace8e3a551  cbc/10755_貨幣總計數M1B變動因素分析/EF19Y01.csv.gz  3312 bytes
+  7499cc6852c65af9bfa2ea12f3d26e2169e74cbcd31d2f9745f2c85be62fb5cc  cbc/10756_貨幣總計數M2變動因素分析/EF21M01.csv.gz  30095 bytes
+  335eccdb18f3d066e42f75e80206007a47774b579edc6aad6800ba937df4140c  cbc/10756_貨幣總計數M2變動因素分析/EF21Y01.csv.gz  2931 bytes
+  de98a70216d7c26090385ba3eab9429ff5042cb56d94a58b3ef7f2f367eaa3f8  cbc/10783_中央銀行利率/EG28D01.csv.gz  770 bytes
+  566b0e0f5c9d10180b2275195023b0b72211cfc5febd2a45d9c623d0b468a2dc  cbc/10786_出進口外匯收支/EG46M01.csv.gz  22456 bytes
+  904d109ea9f8d5b14949e5ebdf4a31a2d13cf84f9b503d80903be7eab95633ea  cbc/10786_出進口外匯收支/EG46Y01.csv.gz  2290 bytes
+  cb6a2afb903a78cdffbbfe35cde950727922a338dd3add242a15a0bb4b4da4f2  cbc/10795_存款其他各種負債及信託資金準備率/EF71D01.csv.gz  762 bytes
+  713eb9bd8e2ca7409163325c31e70b6346620491c726e90a2aab0956982073d0  cbc/10797_即期匯率/EG52M01.csv.gz  24955 bytes
+  a238cd802de51ef421d5f22b79d91a4a66f669c7cc7ed398f92e73bcd1c2bc0f  cbc/10804_股票市場統計-股票交易與股價指數/EG27M01.csv.gz  25234 bytes
+  82a1bfbb4045d0fc4ff739a0fe368168a58b7ed8fad3c98dad72c7328513a6c2  cbc/10804_股票市場統計-股票交易與股價指數/EG27Y01.csv.gz  2421 bytes
+  fd1d2eb6157a0a6d72ceeca769e66b670144cbae3c21db33a384cf5af70fbd6a  cbc/10805_股票市場統計-信用交易/EG25M01.csv.gz  43846 bytes
+  1cc008e8b4a10a8d025c1ab6ebefd9a129171d03a6da934328ed84140629f249  cbc/10805_股票市場統計-信用交易/EG25Y01.csv.gz  4288 bytes
+  8a41c5eb6fc81c9b1ffc9ce1c5bbb76779314afc70208a8851a55d38426b3624  cbc/10808_金融業拆款利率/EG37D01.csv.gz  205993 bytes
+  b5e3fe7581347ce518eb6dd6cbf920b33f08468885a5a7f7ac21c44eb18f7cba  cbc/10808_金融業拆款利率/EG37M01.csv.gz  15388 bytes
+  9ce26c4448b6082268294cc52d5ff0c618ec77e27c8fde170703bf7b68f15e88  cbc/10808_金融業拆款利率/EG37Y01.csv.gz  1703 bytes
+  8d0b8dbbc3bcfdd3f846d0d40132a46498f56f41272006cdb15d8876a9d95e5b  cbc/10817_美元兌新臺幣遠期匯率/EG55D01.csv.gz  228618 bytes
+  69e35c5c3e0744570bd4893c3702aa782470e841f307bfce21429f58fc1406ac  cbc/10817_美元兌新臺幣遠期匯率/EG55M01.csv.gz  13636 bytes
+  7dcfc6865f7ff1b165fc471884a4bce0c4397b569ec4d41b7222682e1374a5ef  cbc/10817_美元兌新臺幣遠期匯率/EG55Y01.csv.gz  1355 bytes
+  d8ae1620747ae39fb165c7cf77e9656aa1524c8822b2aed43d087029f63d6c76  cbc/10818_美元即期匯率及遠期信用狀美金利率/EG51D01.csv.gz  61054 bytes
+  83135d6dc01632488ca4dc763918d727e04b6b7ad029025495ea132b0824394c  cbc/10818_美元即期匯率及遠期信用狀美金利率/EG51M01.csv.gz  5094 bytes
+  ba1f599056e8f7848bc0408d9fa3a5972b25d95d6bd17ea4c0ce63c3ccbf1e1e  cbc/10832_貨幣市場利率/EG41M01.csv.gz  14763 bytes
+  205d311ca4ef71326120023a14759108aceeaf04d866939ad26a5be86ed77ec8  cbc/10832_貨幣市場利率/EG41Y01.csv.gz  1889 bytes
+  bc8573cf277f427e9b0b6e32e3050450f487d4ebf833f2efa8ed605a57f5730e  cbc/10835_債券市場統計-政府公債之發行償還及餘額/EGA4M01.csv.gz  24677 bytes
+  943983485135bda337a88aacea54d1a6ffaab86edd2accedebe5ddd03bf293e2  cbc/10835_債券市場統計-政府公債之發行償還及餘額/EGA4Y01.csv.gz  3297 bytes
+  25a3f82ac31f7f301982f3b9fcebe2895d93a4d385e13933452674d1a300a524  cbc/10836_債券市場統計-國內公司債及金融債券之發行償還及餘額/EGB4M01.csv.gz  31936 bytes
+  eac166264391d8f3f4932972cb6d1c691f56dda7c669b2475c343e06367761b7  cbc/10836_債券市場統計-國內公司債及金融債券之發行償還及餘額/EGB4Y01.csv.gz  3168 bytes
+  d85aa4fafa61da351b9c69bbafe29f9a7286a5736780341aad7694c599156e3d  cbc/10837_債券市場統計-債券交易金額/EG23M01.csv.gz  29476 bytes
+  a77cf1b490020267447fce1afc0475fb98726ec47cc88e12283f73e7e0d629b6  cbc/10837_債券市場統計-債券交易金額/EG23Y01.csv.gz  2993 bytes
+  9cde5384ee0db34087238ac287cda56e808cbff615de3e65fd9398e04d09ed79  cbc/10840_資本市場利率/EG43M01.csv.gz  9896 bytes
+  6233562eba8c81d8ca97c26e623cfc0a3b9d31c832ac2bf983a4e2a31c7f426b  cbc/10840_資本市場利率/EG43Y01.csv.gz  1673 bytes
+  0dcb7f0c1ccf013e49cda034e251fd4fa0ad353c326fa36b8bc8ee16c2d2a3d8  cbc/10847_銀行業利率/EG2WM01.csv.gz  41442 bytes
+  7108fdf32aea85d37d9dbb8a0bc7853fc6086a44194eb0308519389b941ec8a1  cbc/20470_銀行存放央行準備金乙戶利率/Theinterestrateforreserves.csv.gz  508 bytes
+  5ac3cb3af5e7b9157963b2bcc9789e56ca1b0bf10fe7bbf1940e16d0afdb1442  cbc/6022_央行貼放利率/webF1.csv.gz  525 bytes
+  9cd083d117966440e9c320f20120bc72c7893451f2a014fcbdfbbb83ad05864f  cbc/6023_金融業隔夜拆款利率/WebF2.csv.gz  19765 bytes
+  543ed18be4eb8089fba3b699f2bbd317986bc502fe1b2c87b2af388600818350  cbc/6024_貨幣總計數/EF15M01.csv.gz  58096 bytes
+  5ddc72f043523fe5363181fb3c81d42cff1ae667b3f5df62d6fa669f3473855f  cbc/6024_貨幣總計數/EF15Y01.csv.gz  5429 bytes
+  bda00ba5d0bb66358d1cd66eb948d4b3d93c4d5a1c330b97bbc776edd3c5224d  cbc/6024_貨幣總計數/EF17M01.csv.gz  58384 bytes
+  a5f6e4bcc6ffcee7d88534fb4a6e88e9903afc68af446cd30363a6892758f121  cbc/6024_貨幣總計數/EF17Y01.csv.gz  5436 bytes
+  e742db5e37ad91bc25b54b6c34ebaabeb4ffb52d54069875af452386e97aab02  cbc/6533_準備貨幣/EF11M01.csv.gz  11151 bytes
+  cbbb89a08f5ac29ec3990bc005cae9a7f4b6df8eaaf11b68dc194fe57fd9aa21  cbc/6533_準備貨幣/EF11Y01.csv.gz  1137 bytes
+  3a6c366592a9edd7a9ffbd3292eb0671f00417be0a5993194022e1e8158817ee  cbc/6533_準備貨幣/EF12M01.csv.gz  11221 bytes
+  53518f534f028d5e119ebd75becac1cb587e4ffe9071f70fe47a37b9a43e1f55  cbc/6533_準備貨幣/EF12Y01.csv.gz  1148 bytes
+  60db6ffee24a594c801c3136a2bf685f83023d5f924cfdb0d53b39c2b2980c1d  cbc/6550_存放款加權平均利率/EG39Q01.csv.gz  2438 bytes
+  68ea0203c019bd410eb645e0ab17bca025f15b1d5df8a5688a79ceaed5a361c0  cbc/6550_存放款加權平均利率/EG39Y01.csv.gz  835 bytes
+  e8d03e66efda07ee450c89cc1de680303cf252ac7f1ca8658bc6bd792c5fc9d5  cbc/6559_國際收支統計-金融帳-證券投資/BPK2Q01.csv.gz  14703 bytes
+  7f1a0e1bf89226ece2256c623e93c77bf40b97b7226a19494e2b7a69ae14f3e0  cbc/6563_我國與主要貿易對手通貨對美元之匯率/BP01D01.csv.gz  350200 bytes
+  8881c99888d29bec806bf061c62b364f60d4b1a423ce687636d364e6d2d38214  cbc/6563_我國與主要貿易對手通貨對美元之匯率/BP01M01.csv.gz  36520 bytes
+  3855b72edfa10e874b9e4cb85022122af8f0545db9412fb9898e5a62aa97ee4b  cbc/6563_我國與主要貿易對手通貨對美元之匯率/BP01Y01.csv.gz  4058 bytes
+  2eccbfbd0cf6107b1ebaeea0e7826d21f8919b52af3836912eaa2d7e69aeaf0b  cbc/7230_存款及其他各種負債準備金比率/requiredreserveratios.csv.gz  497 bytes
+  7e68e47f01afcf8230d965889c48bf0ed11b88a4e8655c5a4e40faf18338da84  cbc/7232_銀行間市場新臺幣對美元收盤匯率/FTDOpenData015.csv.gz  21321 bytes
+  402f65da1dd03a3c8f7d6a812df25fcb954a16a9d929a5a147ca63d6dc5ce9c6  cbc/7232_銀行間市場新臺幣對美元收盤匯率/FTDOpenData016.csv.gz  1155 bytes
+  d20494902fc6e8d2f9c4017a294f17f7d7e0d8ec222c3949ca4ec5ff28865efb  cbc/7232_銀行間市場新臺幣對美元收盤匯率/FTDOpenData017.csv.gz  196 bytes
+  6424f2f42a04855c032881b1d03b7cc9cb3d1bc0c04d7ea59316497851add2c8  dgbas/14338_出口物價用途別分類指數(新臺幣計價)/pr0405a1m.xml.gz  40899 bytes
+  cd03c1c33d9853684e94f6fdc4003e2c3ca496d01748ed97020d9f87899ee283  dgbas/14338_出口物價用途別分類指數(新臺幣計價)/pr0405a1m_long.csv.gz  36510 bytes
+  a8367c4c780a2f790abd0939427f5ba585714bde7cd4867cea6723305ccbc9c1  dgbas/14340_出口物價用途別分類指數(美元計價)/pr0408a1m.xml.gz  40141 bytes
+  caa78b020ed438f6c19e5d19736a4c139e01faea42bdee5898af6309d32913fd  dgbas/14340_出口物價用途別分類指數(美元計價)/pr0408a1m_long.csv.gz  35917 bytes
+  1c4b1f6a863614ca0449c921ba50ee609c686e0d3a6d85fab0a43b0a60ee8636  dgbas/8242_進口物價用途別分類指數(新臺幣計價)/pr0303a1m.xml.gz  62074 bytes
+  bb4ed998523490c1d3fd8b100a2af534bec44f493c3768322942a7c5b7460e09  dgbas/8242_進口物價用途別分類指數(新臺幣計價)/pr0303a1m_long.csv.gz  56109 bytes
+  fbc7309bc4d3a7746c9fc7ca35a4c033144d24fa5830628c2d5497a97fdc64ca  dgbas/8243_進口物價用途別分類指數(美元計價)/pr0306a1m.xml.gz  61896 bytes
+  d2965119eb0a44da40ec39e77ca15a1e5da10953ebedb9a7ba16bfc0ecc3d5d1  dgbas/8243_進口物價用途別分類指數(美元計價)/pr0306a1m_long.csv.gz  55768 bytes
+  e117889aba0a366ba6bff69b4d0f382c6efc3bd27b73b1a61f00fbd3260228e2  ndc/27543_最新景氣概況新聞稿/download.csv.gz  1659 bytes
+  efc82a53e66c14fa60b3198253b9a5bc80548f1f833eb5f22e0dd9d2db6e3a72  ndc/31564_臺灣景氣指標月刊/download.csv.gz  1348 bytes
+  d35d649fafef67588f3adb411a637e933de6974cfb632aa95fb5d7201c7978a7  ndc/34003_景氣循環的類型/d89a564e-a0ba-4738-ae05-3842c20a18d3.csv.gz  406 bytes
+  29990db0bc19e50d2ba1af2556b138470daed99015e713a2a8e16ab513e41586  ndc/34004_歷次景氣循環認定工作/download.csv.gz  372 bytes
+  bdef795a383394963d1b8d3b1c105d7462c0e286d5a5626b8b1c7fc10bc83f7e  ndc/39486_台灣歷次景氣循環峰谷日期/download.csv.gz  372 bytes
+  7e2a8b302337444941584f083f1df96f87b811866ea821c1222e90d12d68881c  ndc/55781_兩岸經貿交流相關統計指標中國大陸景氣指標中國大陸採購經理人指/ed538e7c-fb90-48ee-905e-15b57a22d3c8.csv.gz  248 bytes
+  cab828d26699af99bed33eaa247d50c0c1c17bcc2952574b489519a8a541d788  ndc/55785_兩岸經貿交流相關統計指標中國大陸金融中國大陸股價指數人民幣兌/download.csv.gz  626 bytes
+  df9da4ada8d1ea264302013dbdc76d6d696a91c28076adba78186fbf1fb7c548  ndc/6099_景氣指標及燈號/download.zip.gz  70401 bytes
+  02621e7e24a4cb35586ce6a1cd79d968aecef56b22bfb06d099300fc77d872e1  ndc/6099_景氣指標及燈號/ndc6099_coincident_components.csv.gz  11893 bytes
+  e7b8e506dfbeb07481630c745269d950c8d5e2b28ead82a73624191280c65686  ndc/6099_景氣指標及燈號/ndc6099_lagging_components.csv.gz  10036 bytes
+  79bd6f3d66117e6f3b494d5362c5568be455e02c9effcc827f37f54abe68ff14  ndc/6099_景氣指標及燈號/ndc6099_leading_components.csv.gz  11055 bytes
+  8f74c5590be766cda2c7ac931b1b2ee7a75bf13144094c0758e824a69bce53ea  ndc/6099_景氣指標及燈號/ndc6099_signal_components.csv.gz  15624 bytes
+  5e31a6a7c4013e005df32462e84cc3f1765ed9fa88d586907d39853b2d8792b8  ndc/6099_景氣指標及燈號/ndc6099_signal_indexes.csv.gz  21255 bytes

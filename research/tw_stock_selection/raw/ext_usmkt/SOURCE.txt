@@ -1,0 +1,67 @@
+美股與國際市場日資料（raw/ext_usmkt）來源紀錄
+============================================================
+抓取時間（UTC）：2026-12-05T09:32:56Z ～ 2026-12-05T09:47:26Z（台北時間 2026-12-05 傍晚）；抓取程式 fetch_usmkt.py（sha256 01e0a380256f5143…）
+請求數 209、成功 209；每次間隔 3.5 秒；curl 預設身分，不帶 cookie、不帶金鑰、不送任何個人資料。
+原始回應打包：raw_dl.tar.gz（sha256 d614f653f2688fde7bd03680b2497bdcebbbd472db007e2db5af6a81c231e197）；解開後每個檔的 sha256 在 fetch_manifest.json，下面列每個來源的檔數與合計。
+
+一、採用的來源
+------------------------------------------------------------
+【fred】聖路易聯準銀行 FRED
+　網址：https://fred.stlouisfed.org/graph/fredgraph.csv?id=<序列代號>
+　內容：序列：NASDAQCOM、NASDAQ100、SP500、DJIA、VIXCLS、DGS10、DGS2、DEXTAUS、DTWEXBGS、DCOILWTICO、DCOILBRENTEU、NIKKEI225。只有收盤值，沒有開高低量。
+　檔案：raw_dl/fred/ 共 12 檔、2.28 MB；各檔 sha256 見 fetch_manifest.json（全部檔 sha256 排序後串接再取 sha256＝b9b762d342d24da8e5c0c8f756940d3f…）
+　使用條款摘要：公開下載端點（robots.txt 未禁止 /graph/fredgraph.csv，要求抓取間隔 1 秒）。FRED 使用條款：資料可供個人、教育、研究等非商業用途；部分序列著作權屬原提供者（那斯達克、標普道瓊、日經、ICE），不得轉散布；SP500／DJIA 因授權只提供最近 10 年。
+
+【cboe】Cboe 官方 VIX 歷史檔
+　網址：https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv（轉址一次到 cdn-api.cboe.com）
+　內容：VIX 開高低收，1990 起。
+　檔案：raw_dl/cboe/ 共 1 檔、0.48 MB；各檔 sha256 見 fetch_manifest.json（全部檔 sha256 排序後串接再取 sha256＝5f899490c43fbf492761732fa439c800…）
+　使用條款摘要：Cboe 官網公開提供的歷史資料下載檔；著作權屬 Cboe，僅內部研究用，不轉散布。
+
+【ustreasury】美國財政部每日公債殖利率曲線
+　網址：https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/<年>/all?type=daily_treasury_yield_curve&field_tdr_date_value=<年>&page&_format=csv
+　內容：1999～2026 每年一檔；取 2 Yr、10 Yr 兩欄。
+　檔案：raw_dl/ustreasury/ 共 28 檔、0.47 MB；各檔 sha256 見 fetch_manifest.json（全部檔 sha256 排序後串接再取 sha256＝730ead6ed9ca1f8a7b7788e5e843da84…）
+　使用條款摘要：美國政府公開資料（公有領域）；robots.txt 允許。
+
+【nikkei】日經官方指數網站
+　網址：https://indexes.nikkei.co.jp/nkave/historical/nikkei_stock_average_daily_en.csv
+　內容：日經 225 開高低收，只給 2023-01 起。
+　檔案：raw_dl/nikkei/ 共 1 檔、0.06 MB；各檔 sha256 見 fetch_manifest.json（全部檔 sha256 排序後串接再取 sha256＝1fdeb2031bd1cf95b42749306d19536c…）
+　使用條款摘要：日經官網公開下載檔；著作權屬日本經濟新聞社，僅內部研究用，不轉散布。
+
+【sina】新浪財經公開行情端點
+　網址：stock.finance.sina.com.cn …/US_MinKService.getDailyK?symbol=<tsm|.sox|.ndx|.inx|.dji|.ixic>；stock2.finance.sina.com.cn …/GlobalFuturesService.getGlobalFuturesDailyKLine?symbol=<GC|CL|OIL>；money.finance.sina.com.cn …/CN_MarketData.getKLineData?symbol=sh000001；vip.stock.finance.sina.com.cn …/NewForexService.getDayKLine?symbol=<fx_sdiniw|fx_susdtwd>；…/Global_IndexService.getDayLine?symbol=<NKY|KOSPI|HSI>
+　內容：美股與指數日 K（開高低收量）、全球期貨、外匯、上證。完整網址在 fetch_usmkt.py 與 fetch_manifest.json。
+　檔案：raw_dl/sina/ 共 15 檔、7.07 MB；各檔 sha256 見 fetch_manifest.json（全部檔 sha256 排序後串接再取 sha256＝140e8ed589b6e069591f54cf28474f46…）
+　使用條款摘要：網站圖表用的公開 JSON 端點，沒有正式文件與授權聲明；網站內容著作權屬新浪。未逐條閱讀其服務條款 → 只做內部研究與核對，不對外轉散布；各主機無 robots.txt 禁止（302／404）。
+
+【tencent】騰訊財經公開行情端點
+　網址：https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=<hkHSI|usTSM.N>,day,<起>,<迄>,640,
+　內容：恆生指數 1999 起、台積電 ADR 2007-03 起（開高低收量）。us.SOX、usINX、usNDX、usDJI 這個端點沒有日 K（回空）。
+　檔案：raw_dl/tencent/ 共 30 檔、0.94 MB；各檔 sha256 見 fetch_manifest.json（全部檔 sha256 排序後串接再取 sha256＝b2019a5fa0f40269ddac3d972e233386…）
+　使用條款摘要：同上：公開 JSON 端點、無正式授權聲明，只做內部研究與核對，不轉散布。
+
+【cnyes】鉅亨網圖表歷史端點
+　網址：https://ws.api.cnyes.com/ws/api/v1/charting/history?symbol=<代號>&resolution=D&quote=1&from=<較新時間>&to=0
+　內容：代號：GI:SOX:INDEX、GI:NDX:INDEX、GI:INX:INDEX、GI:DJI:INDEX、GI:IXIC:INDEX、USS:TSM:STOCK、FX:USDTWD:FOREX、GI:DXY:INDEX、GF:GCCON:FUTURES、GI:NKY:INDEX、GI:KOSPI:INDEX、GI:SSEC:INDEX、GI:HSI:INDEX、TWS:TSE01:INDEX、TWS:2330:STOCK、TWS:0050:STOCK。每次回約 5 年，往回翻頁。
+　檔案：raw_dl/cnyes/ 共 122 檔、8.19 MB；各檔 sha256 見 fetch_manifest.json（全部檔 sha256 排序後串接再取 sha256＝883fc005bf50b077d182c69653fec3f7…）
+　使用條款摘要：網站圖表用的公開 JSON 端點，無正式文件；著作權屬鉅亨網。未逐條閱讀其服務條款 → 只做內部研究與核對，不轉散布。
+
+二、試過但拿不到的來源（照規定：被擋就停，不重試、不換身分、不繞過）
+------------------------------------------------------------
+・Stooq（stooq.com/q/d/l/?s=^sox&i=d）：TLS 交握時連線被重設（curl 35），試 2 次同樣 → 停。
+・Yahoo Finance chart API（query1.finance.yahoo.com/v8/finance/chart/^SOX）：HTTP 429「Too Many Requests」→ 停。
+・Nasdaq 官網 API（api.nasdaq.com/api/quote/SOX|TSM/historical）：HTTP/2 串流被對方中斷（curl 92）→ 停。
+・東方財富（push2his.eastmoney.com）：空回應（curl 52）→ 停。
+・FinMind USStockPrice（^SOX、TSM…）：HTTP 402（免費額度已被用完；與其他席共用每小時 300 次）。隔約 50 分鐘再試 1 次仍 402 → 停。程式 fetch_finmind.py 已備好，額度恢復後跑一次（7 個請求）即可補上第三來源，build_tables.py 會自動納入。
+・GitHub 公開倉庫：用 GitHub 搜尋找到 3 個，都不能用——ertjona/tsmc-adr-premium（只有程式，資料檔被 .gitignore 排除）、eshaanmattoo/us_stocks（只有 NASDAQ／NYSE 個股還原價，沒有 TSM、沒有指數）、dykim0210/tsmc-adr-premium（未取用）。沒有找到含費半／那斯達克 100 長歷史的公開資料倉庫。
+・騰訊端點的美股指數（us.SOX、usINX、usNDX、usDJI）：回應正常但日 K 為空。新浪 Global_IndexService 的 HSI：回 null。鉅亨的 VIX、公債殖利率、原油：查無資料代號。
+
+三、重建方式
+------------------------------------------------------------
+python3 -I -B fetch_usmkt.py     重抓全部原始回應到 raw_dl/（約 15 分鐘、209 個請求）
+python3 -I -B fetch_finmind.py   （可選）FinMind 第三來源
+python3 -I -B build_tables.py    整理成 tables/、產生 coverage.json（只讀本機，約 1 分鐘）
+python3 -I -B gen_docs.py        產生本檔與 COVERAGE.txt
+raw_dl/ 不進 git（.gitignore），原樣保存在 raw_dl.tar.gz；tables/ 的 .csv.gz 可進 git（合計約 7 MB）。
