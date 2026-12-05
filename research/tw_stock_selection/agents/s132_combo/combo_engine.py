@@ -125,8 +125,9 @@ def signal_rows(ctx, freq='monthly', shift=0):
     raise ValueError(freq)
 
 
-def xs_z(v, mask, clip=3.0):
-    """橫斷面 z 分數（只在 mask 內計算；mask 外與缺值回傳 nan）。"""
+def xs_z(v, mask, clip=None):
+    """橫斷面 z 分數（只在 mask 內計算；mask 外與缺值回傳 nan）。clip＝None 不去極值（預設）：
+    去極值會讓最高分的幾檔並列，而選股正好發生在最高分那一端（對帳 R3 實測 ±3 去極值會改變 SURGE 名單）。"""
     z = np.full(v.shape, np.nan)
     ok = mask & np.isfinite(v)
     if ok.sum() < 5:
@@ -134,12 +135,13 @@ def xs_z(v, mask, clip=3.0):
     x = v[ok]; sd = x.std()
     if not sd > 0:
         z[ok] = 0.0; return z
-    z[ok] = np.clip((x - x.mean()) / sd, -clip, clip)
+    zz = (x - x.mean()) / sd
+    z[ok] = np.clip(zz, -clip, clip) if clip else zz
     return z
 
 
 def make_signal_combo(ctx, extra=None, weights=None, mode='surge', freq='monthly', shift=0, depth=10, mom_lo=0.10, nsel=10,
-                      pool_n=20, exit_n=20, missing='zero', end=None):
+                      pool_n=20, exit_n=20, missing='zero', end=None, clip=None):
     """推廣自 s10lib.make_signal_s10（mode='surge' 時逐行等價；E0 出場＝掉出前 exit_n 名）。
     extra：{名稱: T×N 矩陣}；weights：{名稱: 權重}，'SURGE' 為 SURGE 的權重（zsum 預設全部等權；rerank 不用 SURGE 權重）。
     missing：'zero'＝其他訊號缺值時該項 z 記 0（中性）；'drop'＝缺值股票不入選。end：訊號列晚於 end 不產生（訓練期只算到 end）。"""
@@ -164,12 +166,12 @@ def make_signal_combo(ctx, extra=None, weights=None, mode='surge', freq='monthly
             zx = {}
             for n in names:
                 v = np.asarray(extra[n][k], dtype=float)
-                z = xs_z(v, fin)
+                z = xs_z(v, fin, clip)
                 if missing == 'zero':
                     z = np.where(fin & ~np.isfinite(z), 0.0, z)
                 zx[n] = z
             if mode == 'zsum':
-                acc = weights.get('SURGE', 0.0) * xs_z(s, fin); wsum = weights.get('SURGE', 0.0)
+                acc = weights.get('SURGE', 0.0) * xs_z(s, fin, clip); wsum = weights.get('SURGE', 0.0)
                 for n in names:
                     acc = acc + weights.get(n, 0.0) * zx[n]; wsum += weights.get(n, 0.0)
                 sc = np.where(fin, acc / wsum, np.nan)
@@ -193,7 +195,8 @@ def make_signal_combo(ctx, extra=None, weights=None, mode='surge', freq='monthly
         else:
             fin2 = fin & np.isfinite(sc)
             ok_ma = fin2 & P.F_MA60[k]
-            o_ma = np.flatnonzero(ok_ma)[np.argsort(-sc[ok_ma], kind='stable')]
+            cand = np.flatnonzero(ok_ma)
+            o_ma = cand[np.lexsort((-np.nan_to_num(s[cand], nan=-1e18), -sc[cand]))]   # 合成分數同分時以 SURGE 分數決定
             exit_order = o_ma
             rk = sc
         r20 = P.RET20[k]
