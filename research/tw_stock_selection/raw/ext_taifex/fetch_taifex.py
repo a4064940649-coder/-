@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """期交所（TAIFEX）公開資料抓取程式（可重建）。用法：python3 -I -B fetch_taifex.py <工作> [...]
-工作：fut_TX fut_MTX fut_TMF opt_TXO large_fut large_opt pcr inst3y misc all
+工作：fut opt large_fut large_opt pcr inst3y misc vix all
+  fut＝期貨年度壓縮檔（全部期貨商品，官方「年度下載」）＋尚無年度檔的年份改抓 TX／MTX／TMF 逐月檔
+  opt＝選擇權年度壓縮檔（只留 TXO 列、原樣逐月存；其他商品不留）＋尚無年度檔的年份改抓 TXO 逐月檔
 規則：單線、每次請求間隔 >= 3.2 秒；只用官方網站「下載 CSV」功能背後的端點與官方 OpenAPI；
       不帶任何個人資料、不偽裝瀏覽器（User-Agent 用通用的程式名）；
       遇到 403／429／驗證碼／非預期內容就整支停下來，不重試、不換身分。
 原始回應（Big5/MS950）原樣 gzip（mtime=0，sha256 可重現）存在 raw/<表>/…；已存在的月份不重抓（當月例外）。
 抓取紀錄：fetch_log.jsonl（每個請求一列：時間、網址、參數、HTTP 狀態、位元組、sha256、結果）。
 """
-import datetime as dt, gzip, hashlib, json, sys, time, urllib.parse, urllib.request, urllib.error
+import datetime as dt, gzip, hashlib, json, re, sys, tempfile, time, urllib.parse, urllib.request, urllib.error, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -108,19 +110,166 @@ def monthly(job, ep, start, mk_data, head):
     print('DONE', job, n, flush=True)
 
 
-def fut(cid, start):
+def fut_m(cid, start):
     monthly(f'fut_daily_{cid}', '3/futDataDown', start,
             lambda a, b: {'down_type': '1', 'commodity_id': cid, 'queryStartDate': a, 'queryEndDate': b}, '交易日期')
 
 
+def opt_m(start):
+    monthly('opt_daily_TXO', '3/optDataDown', start,
+            lambda a, b: {'down_type': '1', 'commodity_id': 'TXO', 'queryStartDate': a, 'queryEndDate': b}, '交易日期')
+
+
+def http_zip(url, data):
+    """下載年度壓縮檔到暫存檔（不進記憶體）。回傳 (暫存路徑, 位元組, sha256) 或 None（官方回提示頁＝沒有這一年）。"""
+    wait = GAP - (time.time() - _last[0])
+    if wait > 0:
+        time.sleep(wait)
+    req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode(), headers={'User-Agent': UA})
+    h = hashlib.sha256()
+    n = 0
+    tmp = tempfile.NamedTemporaryFile(prefix='taifex_', suffix='.zip.tmp', dir=str(HERE), delete=False)
+    try:
+        with urllib.request.urlopen(req, timeout=900) as r:
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                tmp.write(chunk); h.update(chunk); n += len(chunk)
+    except urllib.error.HTTPError as e:
+        tmp.close(); Path(tmp.name).unlink()
+        _last[0] = time.time()
+        log({'url': url, 'data': data, 'http': e.code, 'result': 'http_error'})
+        raise Blocked(f'HTTP {e.code} {url} {data}')
+    tmp.close()
+    _last[0] = time.time()
+    path = Path(tmp.name)
+    rec = {'url': url, 'data': data, 'http': 200, 'bytes': n, 'sha256_raw': h.hexdigest()}
+    if not zipfile.is_zipfile(path):
+        head = path.read_bytes()[:3000].decode('utf-8', errors='replace')
+        path.unlink()
+        if n < 2000 and 'alert(' in head:
+            rec['result'] = 'nodata'; log(rec)
+            return None
+        rec['result'] = 'unexpected'; log(rec)
+        raise Blocked(f'非預期回應（可能被擋）：{url} {data} {n} bytes')
+    return path, rec
+
+
+def fut_year():
+    """期貨年度檔：raw/fut_annual/<年>.zip 原樣保存（全部期貨商品）。回傳第一個沒有年度檔的年份。"""
+    d = RAW / 'fut_annual'
+    d.mkdir(parents=True, exist_ok=True)
+    for y in range(1998, TODAY.year + 1):
+        out = d / f'{y}.zip'
+        if out.exists():
+            continue
+        got = http_zip(BASE + '3/futDataDown', {'down_type': '2', 'his_year': str(y)})
+        if got is None:
+            print('fut_year 無年度檔', y, flush=True)
+            return y
+        path, rec = got
+        path.replace(out)
+        rec.update(result='ok', file=f'raw/fut_annual/{y}.zip'); log(rec)
+        print('fut_year', y, rec['bytes'], flush=True)
+    return TODAY.year + 1
+
+
+def opt_year():
+    """選擇權年度檔：只把 TXO 的列原樣（MS950）依月份寫到 raw/opt_daily_TXO/<年月>.csv.gz，壓縮檔本身不留（含全部個股選擇權，太大）。"""
+    d = RAW / 'opt_daily_TXO'
+    d.mkdir(parents=True, exist_ok=True)
+    for y in range(2001, TODAY.year + 1):
+        mark = d / f'{y}.annual_done'
+        if mark.exists():
+            continue
+        got = http_zip(BASE + '3/optDataDown', {'down_type': '2', 'his_year': str(y)})
+        if got is None:
+            print('opt_year 無年度檔', y, flush=True)
+            return y
+        path, rec = got
+        outs, counts, members = {}, {}, []
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                members.append([info.filename, info.file_size])
+                with z.open(info) as fh:
+                    header = fh.readline()
+                    for line in fh:
+                        parts = line.split(b',', 2)
+                        if len(parts) < 3 or parts[1].strip() != b'TXO':
+                            continue
+                        m = re.match(rb'(\d{4})/(\d{1,2})/', parts[0].strip())
+                        if not m:
+                            continue
+                        ym = f'{int(m.group(1))}{int(m.group(2)):02d}'
+                        if ym not in outs:
+                            fo = open(d / f'{ym}.csv.gz.tmp', 'wb')
+                            g = gzip.GzipFile(filename='', mode='wb', fileobj=fo, mtime=0)
+                            g.write(header)
+                            outs[ym] = (fo, g); counts[ym] = 0
+                        outs[ym][1].write(line)
+                        counts[ym] += 1
+        for ym, (fo, g) in outs.items():
+            g.close(); fo.close()
+            (d / f'{ym}.csv.gz.tmp').replace(d / f'{ym}.csv.gz')
+        path.unlink()
+        mark.write_text(json.dumps({'zip_sha256': rec['sha256_raw'], 'zip_bytes': rec['bytes'], 'members': members, 'txo_rows_by_month': counts}, ensure_ascii=False))
+        rec.update(result='ok_txo_extracted', members=members, txo_rows=sum(counts.values()), months=len(counts)); log(rec)
+        print('opt_year', y, rec['bytes'], sum(counts.values()), flush=True)
+    return TODAY.year + 1
+
+
+def job_fut():
+    y = fut_year()
+    for cid, first in [('TX', 1998), ('MTX', 2001), ('TMF', 2024)]:
+        if y <= TODAY.year:
+            fut_m(cid, (max(y, first), 1))
+
+
+def job_opt():
+    y = opt_year()
+    if y <= TODAY.year:
+        opt_m((max(y, 2001), 1))
+
+
+def job_vix():
+    """臺指選擇權波動率指數（官方每日下載區的逐月文字檔）。"""
+    monthly_get = RAW / 'vix'
+    monthly_get.mkdir(parents=True, exist_ok=True)
+    n = {'ok': 0, 'missing': 0}
+    for y, m, _, _ in months(2006, 12):
+        out = monthly_get / f'{y}{m:02d}new.txt.gz'
+        if out.exists() and (y, m) != (TODAY.year, TODAY.month):
+            continue
+        url = f'https://www.taifex.com.tw/file/taifex/Dailydownload/vix/log2data/{y}{m:02d}new.txt'
+        wait = GAP - (time.time() - _last[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=120) as r:
+                raw = r.read()
+        except urllib.error.HTTPError as e:
+            _last[0] = time.time()
+            log({'url': url, 'http': e.code, 'result': 'missing' if e.code == 404 else 'http_error'})
+            if e.code == 404:
+                n['missing'] += 1
+                continue
+            raise Blocked(f'HTTP {e.code} {url}')
+        _last[0] = time.time()
+        if raw[:200].lstrip().lower().startswith((b'<!doctype', b'<html')):
+            log({'url': url, 'http': 200, 'bytes': len(raw), 'result': 'missing_html'})
+            n['missing'] += 1
+            continue
+        save_gz(out, raw)
+        log({'url': url, 'http': 200, 'bytes': len(raw), 'sha256_raw': hashlib.sha256(raw).hexdigest(), 'result': 'ok', 'file': f'raw/vix/{out.name}'})
+        n['ok'] += 1
+    print('DONE vix', n, flush=True)
+
+
 JOBS = {
-    # 期貨每日行情（含各到期月份、一般＋盤後時段、成交量、結算價、未沖銷契約數）
-    'fut_TX': lambda: fut('TX', (1998, 7)),
-    'fut_MTX': lambda: fut('MTX', (2001, 4)),
-    'fut_TMF': lambda: fut('TMF', (2024, 7)),
-    # 臺指選擇權每日行情（全部履約價、全部到期別、一般＋盤後）
-    'opt_TXO': lambda: monthly('opt_daily_TXO', '3/optDataDown', (2001, 12),
-                               lambda a, b: {'down_type': '1', 'commodity_id': 'TXO', 'queryStartDate': a, 'queryEndDate': b}, '交易日期'),
+    'fut': job_fut,    # 期貨每日行情（各到期月份、一般＋盤後時段、成交量、結算價、未沖銷契約數）
+    'opt': job_opt,    # 臺指選擇權每日行情（全部履約價、全部到期別、一般＋盤後）
+    'vix': job_vix,
     # 大額交易人未沖銷部位結構（期貨／選擇權，全部商品）
     'large_fut': lambda: monthly('large_fut', '3/largeTraderFutDown', (2004, 7),
                                  lambda a, b: {'queryStartDate': a, 'queryEndDate': b}, '日期'),
@@ -177,7 +326,7 @@ def misc():
 def main():
     jobs = sys.argv[1:]
     if jobs == ['all']:
-        jobs = ['inst3y', 'misc', 'pcr', 'fut_TX', 'fut_MTX', 'fut_TMF', 'large_fut', 'large_opt', 'opt_TXO']
+        jobs = ['inst3y', 'misc', 'pcr', 'fut', 'large_fut', 'large_opt', 'opt', 'vix']
     for j in jobs:
         try:
             {'inst3y': inst3y, 'misc': misc, **JOBS}[j]()
