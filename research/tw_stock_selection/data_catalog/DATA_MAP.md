@@ -51,6 +51,12 @@
 | 內部人持股轉讓事前申報 | `raw/ext_ownership/upstream_tsd/data/meta/insider_predeclare/` | 2003-05～ |
 | 董監經理人大股東持股與質押（月） | `raw/ext_ownership/upstream_tsd/data/meta/insider_holding/`、`insider_monthly/` | 2006～ |
 | 融資融券（上游另一份） | `raw/ext_ownership/upstream_tsd/data/stocks_margin/` | — |
+| 上櫃外資持股逐日（官方） | `raw/ext_ownership/derived/tpex_qfii_daily.parquet` | 2023-08-04～（可用 fetch_tpex_qfii.py 往前補到 2007-05） |
+| 注意股、處置股 | `raw/ext_ownership/upstream_tsd/data/meta/attention.csv`、`disposal.csv` | 2010-12～ |
+| 庫藏股彙總 | `raw/ext_ownership/upstream_tsd/data/meta/treasury_buyback.csv` | 2000-08～ |
+| 重訊主旨含「買回」「現金增資」 | `raw/ext_ownership/derived/news_buyback.csv.gz`、`news_seo.csv.gz` | 1998～ |
+
+註：`upstream_tsd/`（182MB）不進 git，容器重置後用 `raw/ext_ownership/fetch_upstream.sh` 重建。外資持股逐日上市沒有來源（證交所擋、FinMind 額度用完）。
 
 ## 五、交易制度名單
 
