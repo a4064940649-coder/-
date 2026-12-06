@@ -18,8 +18,8 @@ tx = pd.read_csv(RS / 'raw/ext_taifex/tables/fut_daily_TX.csv.gz', dtype={'expir
                  usecols=['date', 'expiry', 'session', 'is_spread', 'open', 'close', 'settle'])
 tx = tx[(tx.session == 'regular') & (tx.is_spread == 0) & (tx.expiry.str.fullmatch(r'\d{6}'))].copy()
 tx['date'] = pd.to_datetime(tx['date'])
+lastday = tx.groupby('expiry')['date'].max()          # 最後交易日＝最後一筆日盤資料日（用截斷前全資料）
 tx = tx[(tx.date >= '2007-01-01') & (tx.date <= '2026-10-22')]
-lastday = tx.groupby('expiry')['date'].max()          # 最後交易日＝最後一筆日盤資料日
 tw = pd.read_csv(AG / 'integrate_o6/data/taiex_twii.csv', parse_dates=['date']).drop_duplicates('date')
 tw = tw[(tw.close > 0) & (tw.date >= '2007-01-01') & (tw.date <= '2026-10-22')].set_index('date').sort_index()
 cal = pd.DatetimeIndex(sorted(set(tw.index) & set(tx.date)))
@@ -58,7 +58,7 @@ def simulate(mode, slip=2.0, cmult=1.0, bh=False):
         if mode == 'close' or bh or (mode == 'open_chart' and t < sw):
             # 收盤成交：t-1 收盤決定部位
             if mode == 'open_chart' and not bh:
-                tgt = s.iloc[j - 2]      # 訊號 d → d+1 收盤成交
+                tgt = s.iloc[j - 2] if j - 2 >= i0 else 0.0   # 訊號 d → d+1 收盤成交；起始部位 0（2008-01-02 訊號才是第一筆）
             else:
                 tgt = s.iloc[j - 1]
             # t-1 收盤的交易：舊部位 prev_pos_close（契約 cprev）→ 新部位 tgt（契約 c）
@@ -103,6 +103,11 @@ def bear_dd(r, a, b):
     nav = pd.concat([pd.Series([1.0]), (1 + x).cumprod().reset_index(drop=True)])
     return round(((nav / nav.cummax()) - 1).min() * 100, 2)
 
+def bear_dd_ex(r, a, b):  # longlib 口徑：段內淨值峰到谷，不含段前一天（＝不含段內第一天的報酬）
+    x = r[(r.index >= pd.Timestamp(a)) & (r.index <= pd.Timestamp(b))].iloc[1:]
+    nav = pd.concat([pd.Series([1.0]), (1 + x).cumprod().reset_index(drop=True)])
+    return round(((nav / nav.cummax()) - 1).min() * 100, 2)
+
 # ---- 跑 ----
 mine = {}
 mine['close'] = simulate('close'); mine['open_chart'] = simulate('open_chart'); mine['open_tx'] = simulate('open_tx')
@@ -127,14 +132,15 @@ for k, col in colmap.items():
         mm, tt = metrics(m, a, b), metrics(theirs, a, b)
         e['periods'][p] = {'mine': mm, 'theirs': tt, 'diff_pp': {x: round(mm[x] - tt[x], 3) for x in mm}}
     for p, (a, b) in BEARS.items():
-        e['bears'][p] = {'mine': bear_dd(m, a, b), 'theirs': bear_dd(theirs, a, b)}
+        e['bears'][p] = {'mine_incl_day1': bear_dd(m, a, b), 'mine_longlib': bear_dd_ex(m, a, b), 'theirs_nav_longlib': bear_dd_ex(theirs, a, b)}
     out['series'][k] = e
 # 位置欄比對（部位不是價格，可寫）
 pos_cmp = {}
 for k, col in [('close', 'pos_overnight_close')]:
     pass
 out['position_check'] = {
-    'close_signal_vs_pos_overnight_close_mismatch_days': int((sig.reindex(nav.index).fillna(0).iloc[1:] != nav['pos_overnight_close'].iloc[1:]).sum()),
+    # 研究員 pos_overnight_close 在 t 列＝t-1 收盤到 t 的部位，所以和 sig.shift(1) 比
+    'close_sig_lag1_vs_pos_overnight_close_mismatch_days_after_2008-01-02': int((sig.shift(1).reindex(nav.index).iloc[1:] != nav['pos_overnight_close'].iloc[1:]).sum()),
     'in_market_frac_P1_close': round(float(sig.reindex(nav.index)[(nav.index >= '2008-01-01') & (nav.index <= '2018-12-31')].mean()), 4)}
 # 換月次數
 rolls = (H != H.shift(1)).loc['2008-01-03':].sum()

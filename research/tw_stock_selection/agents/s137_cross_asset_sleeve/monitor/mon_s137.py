@@ -141,5 +141,21 @@ vd.index = pd.to_datetime(vd.index)
 mo = sim(CELLS['G3_BG30'], *PER['valid'], use_open=True)
 OUT['valid_daily_G3_vs_mine_open_basis'] = dict(max_abs_diff=float((mo - vd['ret'].reindex(mo.index)).abs().max()),
                                                 file_metrics=met(vd['ret']))
+
+# ---------- 4. FINDINGS 中 results 檔找不到的數字（最大回撤區間）＋可算的空頭段 ----------
+def seg(r, a, z):
+    x = r.loc[a:z]; eq = (1 + x).cumprod(); return dict(ret=float(eq.iloc[-1] - 1), mdd=float((eq / eq.cummax() - 1).min()))
+def dd_window(r):
+    eq = (1 + r).cumprod(); dd = eq / eq.cummax() - 1; t = dd.idxmin(); pk = eq.loc[:t].idxmax(); return str(pk.date()), str(t.date()), float(dd.min())
+g3v = sim(CELLS['G3_BG30'], *PER['valid'], use_open=True); g3t = sim(CELLS['G3_BG30'], *PER['train'], use_open=True)
+bv = A_.pct_change().loc[PER['valid'][0]:PER['valid'][1]]; bt = A_.pct_change().loc[PER['train'][0]:PER['train'][1]]
+pk, tr_, m = dd_window(bv)
+OUT['mdd_window'] = dict(base=(pk, tr_, m), G3=dd_window(g3v))
+eq = (1 + g3v).cumprod(); OUT['G3_in_base_window'] = dict(ret=float(eq.loc[tr_] / eq.loc[pk] - 1), inner_mdd=seg(g3v.loc[pk:tr_].iloc[1:], pk, tr_)['mdd'])
+for c, s_ in [('0050', E_.pct_change()), ('00679B', mine['00679B'].r_cc), ('00635U', mine['00635U'].r_cc)]:
+    x = (1 + s_.loc[pk:tr_].iloc[1:]).prod() - 1; OUT.setdefault('assets_in_base_window', {})[c] = float(x)
+OUT['bears'] = {k: dict(base=seg(b_, a, z), G3=seg(g_, a, z)) for k, (a, z), b_, g_ in [
+    ('2018', ('2018-01-01', '2018-12-31'), bt, g3t), ('2020上半', ('2020-01-01', '2020-06-30'), bt, g3t),
+    ('2022', ('2022-01-01', '2022-12-31'), bv, g3v), ('2024-07～2025-04', ('2024-07-01', '2025-04-30'), bv, g3v)]}
 json.dump(OUT, open(HERE / 'mon_s137_out.json', 'w'), ensure_ascii=False, indent=1)
 print(json.dumps(OUT, ensure_ascii=False, indent=1))
