@@ -1,0 +1,95 @@
+== m07 12:13:21
+/home/user/-/research/tw_stock_selection/agents/new03/monitor/m07_selection.py:10: DtypeWarning: Columns (0: an_code) have mixed types. Specify dtype option on import or set low_memory=False.
+  k = pd.read_csv(EV / 'ev_news_keyword.csv.gz', dtype={'stock_id': str})
+/home/user/-/research/tw_stock_selection/agents/new03/monitor/m07_selection.py:31: UserWarning: This pattern is interpreted as a regular expression, and has match groups. To actually get the groups, use str.extract.
+  n_num_yuan=int(to['subject'].astype(str).str.contains(r'[0-9０-９]+(\.[0-9]+)?\s*元').sum()),
+capital_reduction 列數 1915 repeat30=0 1674 market {'sii': 730, 'otc': 682, 'pub': 444, 'rotc': 59}
+EV-01 {'n_cash_reduction_all': 436, 'n_cash_reduction_repeat0': 405, 'train_sii_otc': 239, 'train_sii_otc_repeat0': 217, 'y2008_2018': 217, 'company_years_2008_2018': 188, 'by_year': {2008: 10, 2009: 9, 2010: 11, 2011: 10, 2012: 16, 2013: 18, 2014: 28, 2015: 35, 2016: 40, 2017: 45, 2018: 41, 2019: 31, 2020: 20, 2021: 15, 2022: 30, 2023: 15, 2024: 10, 2025: 15, 2026: 17}, 'market_all': {'sii': 246, 'otc': 123, 'pub': 57, 'rotc': 10}, 'n_offset_loss': 828}
+TO-01 {'n': 125, 'first': '2001-04-02', 'last': '2026-08-17', 'train': 56, 'market': {'otc': 65, 'sii': 60}, 'by_year_train': {2008: 2, 2009: 2, 2010: 5, 2011: 3, 2012: 2, 2013: 9, 2014: 6, 2015: 4, 2016: 2, 2017: 9, 2018: 12}, 'n_num_yuan': 0, 'n_num_yuan_loose': 0}
+  寬鬆命中例： []
+  寬鬆命中例： []
+EV-01 主事件 {'by_year_repeat0': {2008: 10, 2009: 9, 2010: 11, 2011: 10, 2012: 16, 2013: 18, 2014: 25, 2015: 33, 2016: 34, 2017: 39, 2018: 37, 2019: 26, 2020: 19, 2021: 15, 2022: 29, 2023: 14, 2024: 10, 2025: 14, 2026: 16}, 'y2008_2018_sii_otc': 198, 'company_years': 186, 'by_year_repeat0_sii_otc': {2008: 9, 2009: 9, 2010: 8, 2011: 10, 2012: 11, 2013: 13, 2014: 16, 2015: 27, 2016: 28, 2017: 36, 2018: 31, 2019: 22, 2020: 18, 2021: 14, 2022: 23, 2023: 12, 2024: 10, 2025: 13, 2026: 15}, 'offset_loss_repeat0': 659}
+== grep 檢查 12:13:43
+[含 SOX/費半 的檔（排除 new03、data_monitor）]
+84
+[同檔同時含 SOX/費半 與 beta/β/敏感度]
+./data01_source_map/sources.json
+./data01_source_map/build_source_map.py
+./data01_source_map/SOURCE_MAP.txt
+./rep138_independent/rep138.py
+./rep138_independent/FINDINGS.md
+./rep138_independent/FINDINGS.txt
+./long_s119/PREREG.txt
+./long_s119/FINDINGS.md
+./long_s119/results.json
+./long_s119/FINDINGS.txt
+./long_s119/run_long_s119.py
+./s134_market_switch/PREREG.txt
+./s134_market_switch/FINDINGS.md
+./s134_market_switch/FINDINGS.txt
+./original_o7/plan.json
+./long_base_v3/s139_on_v3.py
+./long_base_v3/s139_on_v3.json
+./s135_hedge_switch/PREREG.txt
+./s135_hedge_switch/FINDINGS.md
+./s135_hedge_switch/s135lib.py
+./s135_hedge_switch/FINDINGS.txt
+./eng_full_report_2026-11-27/SURGE月營收驚奇_完整報告.html
+./s138_inverse_etf_hedge/PREREG.txt
+./s138_inverse_etf_hedge/run_s138.py
+./s138_inverse_etf_hedge/FINDINGS.md
+./s138_inverse_etf_hedge/FINDINGS.txt
+./s138_inverse_etf_hedge/MONITOR.txt
+./new01/LANDSCAPE.txt
+./new01/CANDIDATES.txt
+./original_o12/plan.json
+./original_o12/results_all.json
+./idea01_candidates/candidates.json
+./long_s23/PREREG.txt
+./long_s23/FINDINGS.md
+./long_s23/FINDINGS.txt
+./long_s54/FINDINGS.md
+./long_s54/FINDINGS.txt
+./long_s54/run_long_s54.py
+./long00_rerun_inventory/PLAN.txt
+./long00_rerun_inventory/inventory.csv
+./long_s134/PREREG.txt
+./long_s134/run_long_s134.py
+./long_s134/FINDINGS.md
+./long_s134/FINDINGS.txt
+./long_s134/MONITOR.txt
+./s139_hedge_2008_2026/monitor/m_s139_extra.py
+./s139_hedge_2008_2026/MONITOR.txt
+./long_s11/monitor/m0_full.txt
+./long_s10/monitor/m0_timeline.txt
+./new04/uslib_orig_copy.py
+./long_s138/PREREG.txt
+./long_s138/FINDINGS.md
+./long_s138/FINDINGS.txt
+./long_s138/MONITOR.txt
+[同一行同時含]
+## original_o7/plan.json
+8: 0。這個月差對（0050 − 同池等權）月價差的 β 在 0.6～1.0。如果 2006～2018 也同樣 > 0，「2019 
+9:�活股，要標註）；src 3 期間另立 flag，做排除敏感度。(2) 市值（本題要自建）：先用 GitHub MCP searc
+18:/etf_0050.csv；0052、006208 用 extras/etf_long.csv.gz 做敏感度。(3) 主策略淨值：o_v4_revenue_patch_official/navs_v4
+18:_listing_exec_engine 若在本題凍結前交出 V7，只做敏感度，不換主欄。(4) 集中度代理：前 5 大 60 日成�
+## original_o12/plan.json
+8:19 年後權值股領漲的月份，對（2330−0050）的 β ≥ 0，也就是不像主策略那樣是負的。",
+9:��子」單一大類（誠實 PIT）；往回套細類只做敏感度。\n- 月營收：/home/user/niklavsd/bottleneck-signals/da
+17:主策略超額的相關應 < 0.6；對（2330−0050）的 β ≥ 0。研究員事前預期純強勢股版和主策略的
+## idea01_candidates/candidates.json
+12:  "成本敏感度",
+27:   "成本敏感度": "中（每筆毛約 1.8%，單邊 0.4%）",
+40:   "成本敏感度": "低",
+53:   "成本敏感度": "低",
+## data01_source_map/SOURCE_MAP.txt
+56:　　- 短線：隱波急升日之後，高 beta 小型股（SURGE 類型）的隔日開盤風險——可�
+## rep138_independent/FINDINGS.txt
+59:��出等於個股市值的 0050、買等額 00632R」，淨 beta 約 1 − 2×個股比例。
+## s135_hedge_switch/FINDINGS.txt
+136:- 敏感度：
+## long_s119/FINDINGS.txt
+16:��。把開盤版改成全期 TX 開盤成交（原規則，敏感度）：也不通過。只看收盤版：也不通過。
+38:元、滑價每邊 2 點；成本 ×2；滑價 1／3／5 點敏感度。
+43:  open_tx     ：敏感度。全期 d+1 的 TX 開盤成交（＝原 S119 開盤版原
+105:v2 敏感度：S119 本身不受 v2／v3 影響（是獨立的 TX 部位

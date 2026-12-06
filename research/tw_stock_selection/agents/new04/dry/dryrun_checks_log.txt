@@ -1,0 +1,140 @@
+================================================================================
+PASS 引擎逐位相同 H=20 
+PASS 引擎逐位相同 H=60 {'cost': 'x2'}
+PASS 引擎逐位相同 H=120 {'idle': 'cash'}
+PASS 引擎逐位相同 H=120 {'ban': ([[False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False],
+       ...,
+       [False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False]], shape=(5168, 60))}
+PASS 引擎逐位相同 H=60 {'cost': 'zero', 'extend': True}
+PASS finish_prices 逐位相同
+PASS 進場日都有開盤價（停止買賣日不買）  [106 筆]
+PASS 出場日都有開盤價（停止買賣日不賣）  [106 筆]
+PASS 沒有任何成交落在合成停止買賣期間
+PASS 停止買賣期間日報酬＝0（估值凍結）  [791 格]
+PASS 到期日落在停止期的交易延到恢復買賣日（含）之後才賣  [11 筆跨停止期到期]
+PASS 引擎有記錄「無開盤價延後賣」  [46]
+FAIL 恢復日含息日報酬＝收盤÷參考價−1（官方段＋重建段）  [113 件，最大相對誤差 7.11e-04]
+FAIL 恢復日參考價 REF＝真參考價
+FAIL 恢復日漲跌停價以參考價計算
+PASS 恢復日 |日報酬| ≤ 漲跌幅（沒有假跳升）
+PASS 對照：原始價格在恢復日確有大跳升（檢查有鑑別力）  [平均 |收盤÷停止前收盤−1|＝0.348]
+PASS 未修正的舊資料型態：恢復日日報酬記 0（不會有假跳升，但抹掉當天漲跌）
+FAIL 發行股數重建的參考價＝合成真參考價  [49 件]
+PASS 官方段（2015-08-24 起）不重建
+PASS 財富守恆恆等式（600 股×參考價＋退款＝1,000 股×停止前收盤）  [參考價 21.6667]
+PASS 重建不合格 → 保留面板原值並計數
+PASS 股數錯誤時重建檢查判不合格  [[{'code': '1110', 'date': Timestamp('2007-11-16 00:00:00'), 'ref_price': 21.520000000000003, 'r': 0.75, 'ok': False, 'src': 'rebuilt'}]]
+PASS 停止買賣缺口偵測找到合成停止期  [113/113]
+PASS 進場日嚴格晚於發布日  [114 件]
+PASS 訊號只出現在股池內
+PASS 每筆交易的訊號日都有訊號
+PASS 交易在訊號日次一交易日開盤進場
+PASS 首次條件是全部事件的子集合  [90/112]
+PASS 主旨分類：正例全收、反例全排除  [[True, True, True, True, False, False, False, False, False, False, False]]
+PASS 180 日去重  [[datetime.date(2010, 3, 1), datetime.date(2011, 3, 1), datetime.date(2013, 3, 1), datetime.date(2017, 3, 1), datetime.date(2010, 3, 1)]]
+PASS 首次（前 1,095 日無事件）判定  [[True, False, False, True, True]]
+PASS 同池對照可計算
+PASS 叢集 t 有限值  [1.581]
+PASS 無訊號＋閒置現金 → 淨值恆等於本金
+PASS D4 禁買遮罩：被禁的交易消失
+PASS 引擎淨值全為有限值且 > 0
+
+合計 33/37 通過（2026-12-06 12:17:00.506762+00:00）
+================================================================================
+PASS 引擎逐位相同 H=20 
+PASS 引擎逐位相同 H=60 {'cost': 'x2'}
+PASS 引擎逐位相同 H=120 {'idle': 'cash'}
+PASS 引擎逐位相同 H=120 {'ban': ([[False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False],
+       ...,
+       [False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False]], shape=(5168, 60))}
+PASS 引擎逐位相同 H=60 {'cost': 'zero', 'extend': True}
+PASS finish_prices 逐位相同
+PASS 進場日都有開盤價（停止買賣日不買）  [106 筆]
+PASS 出場日都有開盤價（停止買賣日不賣）  [106 筆]
+PASS 沒有任何成交落在合成停止買賣期間
+PASS 停止買賣期間日報酬＝0（估值凍結）  [791 格]
+PASS 到期日落在停止期的交易延到恢復買賣日（含）之後才賣  [11 筆跨停止期到期]
+PASS 引擎有記錄「無開盤價延後賣」  [46]
+PASS 恢復日含息日報酬＝收盤÷參考價−1（官方段＋重建段）  [113 件，最大相對誤差 0.00e+00]
+PASS 恢復日參考價 REF＝真參考價
+PASS 恢復日漲跌停價以參考價計算
+PASS 恢復日 |日報酬| ≤ 漲跌幅（沒有假跳升）
+PASS 對照：原始價格在恢復日確有大跳升（檢查有鑑別力）  [平均 |收盤÷停止前收盤−1|＝0.348]
+PASS 未修正的舊資料型態：恢復日日報酬記 0（不會有假跳升，但抹掉當天漲跌）
+PASS 發行股數重建的參考價＝合成真參考價  [49 件]
+PASS 官方段（2015-08-24 起）不重建
+PASS 財富守恆恆等式（600 股×參考價＋退款＝1,000 股×停止前收盤）  [參考價 21.6667]
+PASS 重建不合格 → 保留面板原值並計數
+PASS 股數錯誤時重建檢查判不合格  [[{'code': '1110', 'date': Timestamp('2007-11-16 00:00:00'), 'ref_price': 21.520000000000003, 'r': 0.75, 'ok': False, 'src': 'rebuilt'}]]
+PASS 停止買賣缺口偵測找到合成停止期  [113/113]
+PASS 進場日嚴格晚於發布日  [114 件]
+PASS 訊號只出現在股池內
+PASS 每筆交易的訊號日都有訊號
+PASS 交易在訊號日次一交易日開盤進場
+PASS 首次條件是全部事件的子集合  [90/112]
+PASS 主旨分類：正例全收、反例全排除  [[True, True, True, True, False, False, False, False, False, False, False]]
+PASS 180 日去重  [[datetime.date(2010, 3, 1), datetime.date(2011, 3, 1), datetime.date(2013, 3, 1), datetime.date(2017, 3, 1), datetime.date(2010, 3, 1)]]
+PASS 首次（前 1,095 日無事件）判定  [[True, False, False, True, True]]
+PASS 同池對照可計算
+PASS 叢集 t 有限值  [1.581]
+PASS 無訊號＋閒置現金 → 淨值恆等於本金
+PASS D4 禁買遮罩：被禁的交易消失
+PASS 引擎淨值全為有限值且 > 0
+
+合計 37/37 通過（2026-12-06 12:17:15.661336+00:00）
+================================================================================
+PASS 引擎逐位相同 H=20 
+PASS 引擎逐位相同 H=60 {'cost': 'x2'}
+PASS 引擎逐位相同 H=120 {'idle': 'cash'}
+PASS 引擎逐位相同 H=120 {'ban': ([[False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False],
+       ...,
+       [False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False],
+       [False, False, False, ..., False, False, False]], shape=(5168, 60))}
+PASS 引擎逐位相同 H=60 {'cost': 'zero', 'extend': True}
+PASS finish_prices 逐位相同
+PASS 進場日都有開盤價（停止買賣日不買）  [106 筆]
+PASS 出場日都有開盤價（停止買賣日不賣）  [106 筆]
+PASS 沒有任何成交落在合成停止買賣期間
+PASS 停止買賣期間日報酬＝0（估值凍結）  [791 格]
+PASS 到期日落在停止期的交易延到恢復買賣日（含）之後才賣  [11 筆跨停止期到期]
+PASS 引擎有記錄「無開盤價延後賣」  [46]
+PASS 恢復日含息日報酬＝收盤÷參考價−1（官方段＋重建段）  [113 件，最大相對誤差 0.00e+00]
+PASS 恢復日參考價 REF＝真參考價
+PASS 恢復日漲跌停價以參考價計算
+PASS 恢復日 |日報酬| ≤ 漲跌幅（沒有假跳升）
+PASS 對照：原始價格在恢復日確有大跳升（檢查有鑑別力）  [平均 |收盤÷停止前收盤−1|＝0.348]
+PASS 未修正的舊資料型態：恢復日日報酬記 0（不會有假跳升，但抹掉當天漲跌）
+PASS 發行股數重建的參考價＝合成真參考價  [49 件]
+PASS 官方段（2015-08-24 起）不重建
+PASS 財富守恆恆等式（600 股×參考價＋退款＝1,000 股×停止前收盤）  [參考價 21.6667]
+PASS 重建不合格 → 恢復日漲跌價差設 0（日報酬 0）、其他格不動
+PASS 規則 (b) 型的假跳升會被參考價修正蓋掉  [113 件]
+PASS 2015-08 前有官方參考價者（tail）直接採用官方值
+PASS 股數錯誤時重建檢查判不合格  [[{'code': '1110', 'date': Timestamp('2007-11-16 00:00:00'), 'ref_price': 21.520000000000003, 'r': 0.75, 'ok': False, 'src': 'rebuilt'}]]
+PASS 停止買賣缺口偵測找到合成停止期  [113/113]
+PASS 進場日嚴格晚於發布日  [114 件]
+PASS 訊號只出現在股池內
+PASS 每筆交易的訊號日都有訊號
+PASS 交易在訊號日次一交易日開盤進場
+PASS 首次條件是全部事件的子集合  [90/112]
+PASS 主旨分類：正例全收、反例全排除  [[True, True, True, True, False, False, False, False, False, False, False]]
+PASS 180 日去重  [[datetime.date(2010, 3, 1), datetime.date(2011, 3, 1), datetime.date(2013, 3, 1), datetime.date(2017, 3, 1), datetime.date(2010, 3, 1)]]
+PASS 首次（前 1,095 日無事件）判定  [[True, False, False, True, True]]
+PASS 同池對照可計算
+PASS 叢集 t 有限值  [1.581]
+PASS 無訊號＋閒置現金 → 淨值恆等於本金
+PASS D4 禁買遮罩：被禁的交易消失
+PASS 引擎淨值全為有限值且 > 0
+
+合計 39/39 通過（2026-12-06 12:20:04.634883+00:00）
