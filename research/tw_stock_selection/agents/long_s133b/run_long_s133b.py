@@ -90,6 +90,23 @@ for sh in SHIFTS:
 gc.collect()
 RAW = S.load_raw_long()
 CHIPS, CMETA = S.build_chips_long(P, sorted(set(k for v in KS.values() for k in v)), RAW)
+# A-orig：同一批訊號列，直接呼叫原 s133lib.build_chips（只在記憶體把 CE.signal_rows 換成長期訊號列；raw 給全部年檔），PLV／PCH／PD30／PD90／PDPCT90 須逐位相同
+import types                                                    # noqa: E402
+sys.path.insert(0, str(AG / 's133_chip_overlay'))
+import s133lib as OL                                            # noqa: E402
+_i110, _ = S._read_all('insider_holding/irb110_*.csv.gz')
+_i110 = _i110[_i110['market'] == 'sii'].copy(); _i110['published'] = pd.to_datetime(_i110['published']); _i110['ym'] = pd.PeriodIndex(_i110['data_ym'], freq='M')
+_sr = OL.CE.signal_rows
+OL.CE.signal_rows = lambda ctx, freq='monthly', shift=0: [(None, k) for k in KS[shift]]
+try:
+    _oc = OL.build_chips(types.SimpleNamespace(P=P), raw=dict(fh=RAW['fh'], i110=_i110, i130=RAW['i130'], pd=RAW['pd']), shifts=tuple(SHIFTS))
+finally:
+    OL.CE.signal_rows = _sr
+ACC['A_orig_build_chips'] = dict(rows=len(_oc), same_rows=(sorted(_oc) == sorted(CHIPS)),
+                                 same={c: all(np.array_equal(_oc[k][c], CHIPS[k][c], equal_nan=True) for k in CHIPS) for c in ('PLV', 'PCH', 'PD30', 'PD90', 'PDPCT90')})
+ACC['A_orig_build_chips']['ok'] = ACC['A_orig_build_chips']['same_rows'] and all(ACC['A_orig_build_chips']['same'].values())
+log('A-orig build_chips', ACC['A_orig_build_chips']); assert ACC['A_orig_build_chips']['ok'], '與原 build_chips 不同'
+del _oc, _i110; gc.collect()
 bad_pit = [m for m in CMETA.values() if not ((m['fh_e1'] is None or m['fh_e1'] < m['date']) and (m['pl_pub'] is None or m['pl_pub'] < m['date'])
                                               and (m['pd_last'] is None or m['pd_last'] < m['date']) and m['pch_prev_pub_before'])]
 ACC['A2_pit'] = dict(rows=len(CMETA), violations=len(bad_pit), ok=(len(bad_pit) == 0 and len(CMETA) == 900))

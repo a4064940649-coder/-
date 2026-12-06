@@ -125,3 +125,37 @@ for ym in ['2026-08', '2026-09', '2026-10']:
 # ---- 7. 已知錯誤（6945 2026-06）與極端 DSNET
 e = i110[(i110.stock_id == '6945')].sort_values('ym').tail(6)[['data_ym', 'published', 'issued_shares', 'ds_increase', 'ds_decrease', 'ds_shares', 'ds_pct_of_issued']]
 print('\n[7] 6945 rows:\n', e.to_string())
+
+# ---- 1b. foreign_pct 是無條件捨去到 2 位（不是四捨五入）？
+tr = np.floor(calc * 100 + 1e-6) / 100
+print('\n[1b] foreign_pct == floor(foreign_shares/issued, 2dp):', int(((tr - x.foreign_pct).abs() < 0.0051).sum()), '/', len(x),
+      ' |diff|<0.0101:', int(((calc - x.foreign_pct).abs() < 0.0101).sum()))
+
+# ---- 5b. IRB110 issued 不等於同月外資快照時，第一個相等的外資月底落在第幾個月（負＝之前）
+fhp = fh.pivot_table(index='ym', columns='stock_id', values='issued_shares', aggfunc='last')
+lag = []
+sub = mm[~mm['eq']].sample(4000, random_state=1) if (~mm['eq']).sum() > 4000 else mm[~mm['eq']]
+for _, r in sub.iterrows():
+    if r.stock_id not in fhp.columns: continue
+    col = fhp[r.stock_id]
+    hit = None
+    for L in (1, 2, 3, -1, -2, 4, 5, 6, 9, 12):
+        p = r.ym + L
+        if p in col.index and col.loc[p] == r.issued_shares: hit = L; break
+    lag.append(hit)
+print('\n[5b] IRB issued != same-month FH (sample', len(lag), '): first matching FH month offset:', pd.Series(lag).value_counts(dropna=False).to_dict())
+# 對 FinMind 逐日（6 檔）：IRB issued 與 published 當天、資料月底當天的發行股數
+rows = []
+for s in ['2330', '2317', '2454', '3008', '3661']:
+    f = fm[fm.stock_id == s].set_index('date')['NumberOfSharesIssued']
+    ii = i110[i110.stock_id == s]
+    for _, r in ii.iterrows():
+        e = r.ym.to_timestamp(how='end').normalize(); p = r.published
+        fe = f.loc[:e].iloc[-1] if len(f.loc[:e]) else np.nan; fp = f.loc[:p - pd.Timedelta(days=1)].iloc[-1] if len(f.loc[:p - pd.Timedelta(days=1)]) else np.nan
+        fl = f.loc[p:].iloc[:40]
+        rows.append(dict(s=s, ym=str(r.ym), irb=r.issued_shares, at_month_end=fe, before_pub=fp, eq_me=r.issued_shares == fe, eq_pub=r.issued_shares == fp,
+                         eq_later_only=(r.issued_shares != fe and r.issued_shares != fp and (fl == r.issued_shares).any())))
+Q = pd.DataFrame(rows)
+print('[5c] FinMind daily issued (5 stocks, %d IRB rows): IRB==month-end %d, IRB==day-before-published %d, neither %d, only equals a value AFTER published %d' %
+      (len(Q), Q.eq_me.sum(), Q.eq_pub.sum(), (~Q.eq_me & ~Q.eq_pub).sum(), Q.eq_later_only.sum()))
+print(Q[~Q.eq_me | ~Q.eq_pub].head(15).to_string())
