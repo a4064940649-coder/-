@@ -1,0 +1,74 @@
+NEW-06R 事前登記（PREREG）：NEW-06 MAC-01「央行貨幣資金面擇時」依 PREREG 原意（日平均 M1B／M2）修正執行
+==========================================================================================================
+研究席 NEW-06R，2026-12-06（UTC，本機時鐘 date -u）。本檔定稿後計算 sha256 寫入 PREREG.sha256（並記 UTC 時間），之後才複製／修改任何程式。
+性質：依 PREREG 修正執行，非盲。不改 agents/new06/ 任何檔。不連網、不下單、不用期交所（TAIFEX）資料、不 git commit、只寫 .txt／.csv／.py／.json 到 agents/new06r/。
+
+一、為什麼重跑（MON-50；agents/new06/ERRATA.txt 第八、九項；agents/data_monitor/mon50/MON50_REPORT.txt）
+- NEW-06 PREREG 第三節第 1 點口徑寫「日平均」，SELECTION 第 50 行主規則理由也是日平均（央行新聞稿口徑），但路徑寫 EF17M01；
+  MON-50 三證確認 EF17M01＝月底數、EF15M01＝日平均。NEW-06 正式執行（results.json）實際用月底數＝非 PREREG 口徑。
+- 本題照 NEW-06 PREREG 的原意（日平均）重跑一次，原執行改稱「月底數執行紀錄」，數字保留、只做描述性比較。
+
+二、非盲聲明（重要）
+- 本結果不能當乾淨樣本外。寫本檔前已知（NEW-06 posthoc.json 'EOP' 變體＝其實是日平均，僅 GAPUP 一格）：
+  GAPUP 日平均版 訓練 年化 11.18%／Sharpe 1.005；驗證 年化 26.52%／Sharpe 1.652／MDD −17.85%；DSR 0.311（N＝4,548）；K1～K4 過；切換 38 次；K6 未算。
+- 也已知：NEW-06 月底數版全部 9 格成績（results.json、FINDINGS）、0050 各段成績（訓練 Sharpe 0.380、驗證 年化 28.89%／Sharpe 1.273／MDD −33.96%）、
+  MON-41 擾動與單月翻轉結果、MON-50 訊號比對（日平均 vs 月底數 24 個執行日不同，訓練 16、驗證 8；切換 44→38；初值 vs 日平均修正值 0 個不同）。
+- 未知（寫本檔時沒算、沒看過）：日平均版 GAPUP 以外 6 個貨幣格（GAP0、M1BUP、EITHER、GAP0_H、GAPUP_H、EITHER_H）的任何報酬數字；
+  因此選中格是否仍是 GAPUP 事前不確定。GAPUP 的 K6、成本×2 細節、安慰劑也未看過。
+- 本人讀過：new06/PREREG.txt 全文、mlib.py（全）、run.py（全）、posthoc.py（全）、dryrun_checks.py（grep）、ERRATA.txt、FINDINGS.txt 前 60 行、
+  results.json 判定區塊、posthoc.json EOP 區塊、MON50_REPORT.txt 第一節、raw/ext_macro_vintage/COVERAGE.txt 第三節、初值表表頭與 EF15／EF17 欄名、MON41 報告 grep「擾動」。
+
+三、唯一改動（其餘一律照 NEW-06 PREREG 原文）
+- 貨幣總計數改讀 raw/ext_macro/cbc/6024_貨幣總計數/EF15M01.csv.gz（日平均修正值；sha256 543ed18b…，2026-12-05 抓取版）。
+  欄位、年增率欄（「Ｍ１Ｂ-年增率」「Ｍ２-年增率」）與讀法同 NEW-06 mlib.read_money。
+- 另報「初值版」：raw/ext_macro_vintage/cbc_m1b_m2_vintage.csv（央行新聞稿日平均初值，232 個資料月 2007-07～2026-10；sha256 a29a0076…；只讀 csv，不動 scripts/），
+  L 與 L−3 兩端都用初值，同一引擎同一規則跑 8 主格。用途＝一致性檢查（PIT），不計格、不參與選格與判定。
+  預期：GAPUP 訊號與 EF15 修正值 227／227 相同（MON-50）；其他貨幣格事前未比對，若有差異照實報告，不改判定。
+- 程式改動限於：mlib.py 的 MONEY_FILE 那一行（EF17→EF15）；加上「讀初值表」選項（read_money_vintage、load_real 的 vintage 參數）；
+  run.py 的 N_TRIALS、輸出位置與標題字樣、初值版模式、下列第六節的描述性附加計算。訊號、引擎、成本、成績單函式一字不改。
+
+四、沿用 NEW-06 PREREG 原文（不重抄，以 agents/new06/PREREG.txt 為準，sha256 f2c75f30…）
+- 第三節其餘資料（重貼現率 EG28D01、第一銀行一個月期定存機動、0050 e50_spliced 含息、SURGE navC 只算相關）。
+- 第四節訊號（資料月 L＝執行月−2、gap0／gapup／m1bup／either／rate12／ma200、資料不足→看多）。
+- 第五節帳戶、成交、成本（嚴成本、成本×2、零成本描述）。
+- 第六節 8 主格（GAP0、GAPUP、M1BUP、EITHER、RATE12、GAP0_H、GAPUP_H、EITHER_H）＋描述格 D1_MA200。
+  （RATE12、D1_MA200 不用貨幣資料，結果應與 NEW-06 逐位相同，作為引擎一致性檢查。）
+- 第七節期間：帳戶 2007-12-31 收盤起、終點 2026-10-22；訓練 2008-01～2019-03、驗證 2019-04～2026-10、全期 2008-01～2026-10。
+- 第八節描述性報告（含段落貢獻、中和前 1／2／3 段、安慰劑循環平移、與 SURGE 50/50、七段空頭、逐年）。
+- 第九節選格與判定（只看訓練段、嚴成本、8 主格；訓練 Sharpe > 0050 且訓練段切換 ≥ 4 次中訓練 Sharpe 最高；同值取年化較高；
+  K1 驗證 Sharpe > 0050；K2 驗證 MDD ≥ 0050 MDD + 10 點；K3 驗證年化 ≥ 0050 − 5 點；K4 成本×2 版 K1～K3 全成立；
+  K5 驗證 DSR ≥ 0.95；K6 拿掉驗證段貢獻最大空手段落後驗證 Sharpe 仍 > 0050；全部符合＝通過）。不換格、不換標準、不重跑。
+- 第十二節乾跑不變式（dryrun_checks.py 原樣複製，34 項須全過）、第十三節執行規則（單次、tee -a、results.json 存在則拒跑；
+  印出任何一格成績前因程式錯誤中止才可修錯重跑，全部記錄）。
+- 註：NEW-06 PREREG 原文沒有 walk-forward，也沒有擾動測試（擾動是 MON-41 事後稽核所做）。本題不把兩者加入判定；以描述方式補報（第六節）。
+
+五、試驗數與 DSR
+- 讀 agents/data_monitor/trial_ledger.csv 末列（MIX-05,2,4759；檔案 sha256 905483cf…，18:05 UTC 讀）：累計 4,759。
+- 本題建議入帳 +7（7 個用到貨幣資料的格：GAP0、GAPUP、M1BUP、EITHER、GAP0_H、GAPUP_H、EITHER_H；RATE12 與 D1_MA200 和 NEW-06 完全相同，不重計；
+  初值版為一致性檢查、不計）。K5 用 N＝4,766。
+- 另報保守 DSR：N＝4,768（+9，連 RATE12、D1_MA200 也重計）；並報 N＝4,548（NEW-06 原 N，只為對照）、N＝9（本題內）。保守 DSR 不進判定。
+
+六、描述性附加（不進判定、不計試驗數）
+(a) 與 NEW-06 月底數執行比較：選中格、各格成績與切換日差異逐項列出，只描述，不據此改判、不據此宣稱「修正後變好／變壞」是規則效果。
+(b) 擾動測試（照 MON-41 方法）：選中格，每個資料月的 gap 加獨立 N(0,σ)（加在 M1B 年增率上，M2 不動），σ＝0.05、0.10、0.20、0.30、0.50，
+    各 200 次（種子固定 20261206＋σ 序），報 K1～K4 全過比例、驗證 Sharpe 中位與 P10、驗證 MDD P10、DSR 最大值。
+(c) Walk-forward（描述）：每年 1 月起，用 2008-01 到前一年 12 月的擴張窗，以第九節同一選格規則（窗內 Sharpe > 0050 且窗內切換 ≥ 4 次中 Sharpe 最高）選格，
+    持有該格當年的嚴成本日報酬（各格本來就是連續帳戶，只取日報酬接起來，不另計換格成本）；起始 2012（至少 4 年窗），報 2012-01～2026-10、
+    及驗證段 2019-04～2026-10 的年化、Sharpe、MDD，與每年選中的格。沒有合格格的年份持有 0050。
+(d) 初值版 8 主格成績與訊號差異（第三節）。
+
+七、執行前自行檢查（停止條件）
+- 正式執行前，用 EF15 只算訊號（不算任何報酬）：GAPUP 切換次數必須＝38；與 EF17 不同的執行日必須＝24 個（訓練 16、驗證 8），
+  日期集合須與 raw/ext_macro_vintage/COVERAGE.txt 第三節清單（gapup_signal_init_vs_revised.csv 的 flip_avg_rev_vs_asrun）完全相同；
+  GAPUP 初值版訊號與 EF15 版 227／227 相同。任一不符 → 停止，不做正式執行，回報。
+- 同時列出其他 6 個貨幣格 EF15 vs EF17、EF15 vs 初值版的訊號差異個數（只是資料核對）。
+
+八、判定規則
+- 沿用 NEW-06 原規則（第四節），K5 的 N＝4,766。全部 K1～K6 符合＝「通過」，任一不符＝「不通過」。
+- 即使「通過」，因非盲，本結果只能寫成「依 PREREG 修正執行（非盲）通過」，不得當乾淨樣本外證據；最多建議紙上追蹤，不得據此實盤。
+- 與 NEW-06 原執行（月底數）比較時只描述，不以兩者擇優、不合併。
+
+九、程式與檔案
+- agents/new06r/mlib.py、run.py、dryrun_checks.py（由 agents/new06/ 複製）、precheck_signals.py（第七節自檢）。定版 sha256 寫 CODE.sha256。
+- 正式執行：python3 -I -B run.py --real | tee -a run_log.txt；初值版：python3 -I -B run.py --real-vintage | tee -a run_log.txt（輸出 vintage/）。
+- 產出：results.json、nav_main.csv.gz、switches_all.csv.gz、vintage/…、precheck.json、run_log.txt、FINDINGS.txt（不寫 .md）；乾跑輸出於 dry/。
