@@ -1,1 +1,460 @@
 2026-12-06T13:10:49Z 開始 NEW-07；已讀 BACKLOG 末40行、agents 清單、long_s133b/PREREG 前150行、s131/insider_public FINDINGS、s136 PREREG、grep 重複性、upstream README 三份、CHECKLIST、new04 PREREG
+2026-12-06T13:13:17Z 執行 phase1_feas.py（只算件數／分布／PIT 時差）
+{
+ "sii_rows": 45011,
+ "sii_gift_rows": 18280,
+ "sii_trust_rows": 10993,
+ "gift_mixed_methods": 0,
+ "gift_transferee_type": {
+  "individual": 17659,
+  "org": 562,
+  "trust_bank": 59
+ },
+ "gift_valid_start_minus_declare_days": {
+  "count": 18280.0,
+  "mean": 0.0,
+  "std": 0.0,
+  "min": 0.0,
+  "25%": 0.0,
+  "50%": 0.0,
+  "75%": 0.0,
+  "max": 0.0
+ },
+ "gift_valid_len_days": {
+  "count": 18280.0,
+  "mean": 2.0,
+  "std": 0.0,
+  "min": 2.0,
+  "25%": 2.0,
+  "50%": 2.0,
+  "75%": 2.0,
+  "max": 2.0
+ },
+ "gift_declare_weekday": {
+  "0": 5045,
+  "1": 4270,
+  "2": 4177,
+  "3": 2931,
+  "4": 1828,
+  "5": 29
+ },
+ "foreign_holding_range": [
+  "2004-02-27",
+  "2026-11-30"
+ ],
+ "gift_events_stockday": 7878,
+ "gift_events_no_shares": 243,
+ "gift_pct_quantiles": {
+  "0.1": 0.001622696466026818,
+  "0.25": 0.009053703033160589,
+  "0.5": 0.04504378300752114,
+  "0.75": 0.1516367738442902,
+  "0.9": 0.45775791302931296,
+  "0.95": 0.8816628996005679,
+  "0.99": 2.7612174367528253
+ },
+ "gift_month_dist_all": {
+  "1": 605,
+  "2": 438,
+  "3": 692,
+  "4": 490,
+  "5": 472,
+  "6": 720,
+  "7": 702,
+  "8": 532,
+  "9": 778,
+  "10": 746,
+  "11": 586,
+  "12": 1117
+ },
+ "calendar": {
+  "first": "2007-01-02",
+  "last": "2026-10-22",
+  "n": 4865,
+  "has_2025_06_12": true
+ },
+ "events_in_universe": {
+  "ALL|liq>=500萬": {
+   "train": 3185,
+   "valid": 1770,
+   "train_stocks": 470,
+   "valid_stocks": 357
+  },
+  "BIG0.1|liq>=500萬": {
+   "train": 894,
+   "valid": 404,
+   "train_stocks": 303,
+   "valid_stocks": 190
+  },
+  "BIG0.05|liq>=500萬": {
+   "train": 1325,
+   "valid": 642,
+   "train_stocks": 370,
+   "valid_stocks": 247
+  },
+  "MULTI|liq>=500萬": {
+   "train": 1676,
+   "valid": 844,
+   "train_stocks": 300,
+   "valid_stocks": 178
+  },
+  "ALL|liq>=1000萬": {
+   "train": 2877,
+   "valid": 1627,
+   "train_stocks": 421,
+   "valid_stocks": 330
+  },
+  "BIG0.1|liq>=1000萬": {
+   "train": 718,
+   "valid": 336,
+   "train_stocks": 263,
+   "valid_stocks": 167
+  },
+  "BIG0.05|liq>=1000萬": {
+   "train": 1087,
+   "valid": 543,
+   "train_stocks": 327,
+   "valid_stocks": 223
+  },
+  "MULTI|liq>=1000萬": {
+   "train": 1523,
+   "valid": 766,
+   "train_stocks": 261,
+   "valid_stocks": 166
+  },
+  "ALL|liq>=3000萬": {
+   "train": 2182,
+   "valid": 1328,
+   "train_stocks": 324,
+   "valid_stocks": 280
+  },
+  "BIG0.1|liq>=3000萬": {
+   "train": 391,
+   "valid": 230,
+   "train_stocks": 170,
+   "valid_stocks": 128
+  },
+  "BIG0.05|liq>=3000萬": {
+   "train": 620,
+   "valid": 364,
+   "train_stocks": 222,
+   "valid_stocks": 174
+  },
+  "MULTI|liq>=3000萬": {
+   "train": 1191,
+   "valid": 630,
+   "train_stocks": 194,
+   "valid_stocks": 131
+  },
+  "ALL|liq>=10000萬": {
+   "train": 1403,
+   "valid": 1017,
+   "train_stocks": 216,
+   "valid_stocks": 203
+  },
+  "BIG0.1|liq>=10000萬": {
+   "train": 184,
+   "valid": 135,
+   "train_stocks": 93,
+   "valid_stocks": 82
+  },
+  "BIG0.05|liq>=10000萬": {
+   "train": 277,
+   "valid": 211,
+   "train_stocks": 135,
+   "valid_stocks": 115
+  },
+  "MULTI|liq>=10000萬": {
+   "train": 784,
+   "valid": 503,
+   "train_stocks": 130,
+   "valid_stocks": 92
+  }
+ },
+ "year_table_liq3000": {
+  "2008": {
+   "all": 243,
+   "big01": 49,
+   "multi": 156
+  },
+  "2009": {
+   "all": 246,
+   "big01": 47,
+   "multi": 124
+  },
+  "2010": {
+   "all": 222,
+   "big01": 42,
+   "multi": 122
+  },
+  "2011": {
+   "all": 194,
+   "big01": 31,
+   "multi": 107
+  },
+  "2012": {
+   "all": 158,
+   "big01": 23,
+   "multi": 79
+  },
+  "2013": {
+   "all": 165,
+   "big01": 38,
+   "multi": 87
+  },
+  "2014": {
+   "all": 177,
+   "big01": 25,
+   "multi": 96
+  },
+  "2015": {
+   "all": 223,
+   "big01": 42,
+   "multi": 126
+  },
+  "2016": {
+   "all": 167,
+   "big01": 33,
+   "multi": 82
+  },
+  "2017": {
+   "all": 200,
+   "big01": 38,
+   "multi": 114
+  },
+  "2018": {
+   "all": 156,
+   "big01": 19,
+   "multi": 81
+  },
+  "2019": {
+   "all": 162,
+   "big01": 18,
+   "multi": 92
+  },
+  "2020": {
+   "all": 186,
+   "big01": 26,
+   "multi": 110
+  },
+  "2021": {
+   "all": 154,
+   "big01": 18,
+   "multi": 75
+  },
+  "2022": {
+   "all": 160,
+   "big01": 30,
+   "multi": 75
+  },
+  "2023": {
+   "all": 177,
+   "big01": 42,
+   "multi": 77
+  },
+  "2024": {
+   "all": 196,
+   "big01": 42,
+   "multi": 93
+  },
+  "2025": {
+   "all": 173,
+   "big01": 27,
+   "multi": 70
+  },
+  "2026": {
+   "all": 150,
+   "big01": 31,
+   "multi": 54
+  }
+ },
+ "month_dist_liq3000_train": {
+  "1": 163,
+  "2": 110,
+  "3": 191,
+  "4": 119,
+  "5": 144,
+  "6": 203,
+  "7": 245,
+  "8": 165,
+  "9": 266,
+  "10": 212,
+  "11": 123,
+  "12": 241
+ },
+ "train_top_company_event_share": {
+  "top1": 0.08890925756186985,
+  "top10": 0.2676443629697525,
+  "n_companies": 324
+ },
+ "concurrent_events_H60_liq3000": {
+  "train_median": 44.0,
+  "train_p10": 31.0,
+  "valid_median": 44.0,
+  "valid_p10": 31.0
+ },
+ "concurrent_events_H120_liq3000": {
+  "train_median": 91.0,
+  "train_p10": 70.0,
+  "valid_median": 87.0,
+  "valid_p10": 67.0
+ },
+ "concurrent_events_H250_liq3000": {
+  "train_median": 195.0,
+  "train_p10": 165.0,
+  "valid_median": 178.0,
+  "valid_p10": 154.0
+ },
+ "irb110_published_minus_monthend_days": {
+  "count": 250.0,
+  "mean": 21.344,
+  "std": 2.688974961836113,
+  "min": 17.0,
+  "25%": 20.0,
+  "50%": 20.0,
+  "75%": 22.0,
+  "max": 31.0
+ },
+ "irb110_months": 250
+}
+2026-12-06T13:14:30Z 執行 phase1_feas2.py（365 日去重後件數、同時事件數；只算件數）
+{
+ "ALL": {
+  "train": 988,
+  "valid": 548,
+  "train_stocks": 365,
+  "train_top1_share": 0.011133603238866396,
+  "per_year": {
+   "2007": 159,
+   "2008": 82,
+   "2009": 105,
+   "2010": 101,
+   "2011": 76,
+   "2012": 58,
+   "2013": 69,
+   "2014": 74,
+   "2015": 67,
+   "2016": 63,
+   "2017": 65,
+   "2018": 59,
+   "2019": 55,
+   "2020": 70,
+   "2021": 64,
+   "2022": 72,
+   "2023": 72,
+   "2024": 82,
+   "2025": 75,
+   "2026": 68
+  },
+  "concurrent_H60": {
+   "train_median": 17.0,
+   "train_p10": 11.0,
+   "valid_median": 17.0,
+   "valid_p10": 11.0
+  },
+  "concurrent_H120": {
+   "train_median": 34.0,
+   "train_p10": 25.0,
+   "valid_median": 35.0,
+   "valid_p10": 26.0
+  },
+  "concurrent_H250": {
+   "train_median": 72.0,
+   "train_p10": 60.0,
+   "valid_median": 72.0,
+   "valid_p10": 59.0
+  }
+ },
+ "BIG": {
+  "train": 475,
+  "valid": 262,
+  "train_stocks": 257,
+  "train_top1_share": 0.01263157894736842,
+  "per_year": {
+   "2007": 88,
+   "2008": 41,
+   "2009": 52,
+   "2010": 52,
+   "2011": 32,
+   "2012": 27,
+   "2013": 34,
+   "2014": 29,
+   "2015": 38,
+   "2016": 26,
+   "2017": 31,
+   "2018": 22,
+   "2019": 24,
+   "2020": 25,
+   "2021": 30,
+   "2022": 36,
+   "2023": 39,
+   "2024": 52,
+   "2025": 30,
+   "2026": 29
+  },
+  "concurrent_H60": {
+   "train_median": 8.0,
+   "train_p10": 4.0,
+   "valid_median": 8.0,
+   "valid_p10": 4.0
+  },
+  "concurrent_H120": {
+   "train_median": 16.0,
+   "train_p10": 11.0,
+   "valid_median": 16.0,
+   "valid_p10": 10.0
+  },
+  "concurrent_H250": {
+   "train_median": 33.0,
+   "train_p10": 26.0,
+   "valid_median": 33.0,
+   "valid_p10": 25.0
+  }
+ },
+ "MULTI": {
+  "train": 555,
+  "valid": 239,
+  "train_stocks": 234,
+  "train_top1_share": 0.018018018018018018,
+  "per_year": {
+   "2007": 105,
+   "2008": 58,
+   "2009": 54,
+   "2010": 64,
+   "2011": 40,
+   "2012": 33,
+   "2013": 37,
+   "2014": 40,
+   "2015": 35,
+   "2016": 26,
+   "2017": 30,
+   "2018": 30,
+   "2019": 26,
+   "2020": 45,
+   "2021": 27,
+   "2022": 28,
+   "2023": 29,
+   "2024": 37,
+   "2025": 31,
+   "2026": 19
+  },
+  "concurrent_H60": {
+   "train_median": 9.0,
+   "train_p10": 5.0,
+   "valid_median": 8.0,
+   "valid_p10": 4.0
+  },
+  "concurrent_H120": {
+   "train_median": 18.0,
+   "train_p10": 12.0,
+   "valid_median": 15.0,
+   "valid_p10": 11.0
+  },
+  "concurrent_H250": {
+   "train_median": 39.0,
+   "train_p10": 29.0,
+   "valid_median": 30.0,
+   "valid_p10": 26.0
+  }
+ }
+}
