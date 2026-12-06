@@ -24,3 +24,20 @@ V3 禁買聯集 {'S043': [['2021-11-18', '2022-04-07']], 'S000': [['2024-03-29',
 D4：CUR 全期禁前10 26.94%、IB60 全期禁前10 12.44%
 A3 True；A4 True
 寫檔完成：results.json、nav_main.csv.gz（(4907, 17)）、navs_family.csv.gz（(4907, 200)）；run 次數 {'run': 261}；耗時 16s；峰值 158MB
+====================================================================================================
+LONG-S32 乾跑 開始 2026-12-06 11:15:26 UTC；PREREG sha256 a65059d6e1c204b3c032d2e453b8499534cc895527d100ba04a1aa4fc00a73b3；程式 sha256 12635fe3fa26ae3d5533ed023ddb2d36ceb595c768db58b830bc2d763cf87cd9
+乾跑：倍數函式與原 s32lib 逐位比對 40 組合成案例，不符 0
+面板：T=5168 N=60 起點 2008-01-02；峰值記憶體 112MB
+A0 v3 strict：4907 天、同日期 True、到分最大差 0.0
+A0 v3 x2：4907 天、同日期 True、到分最大差 0.0
+A0 v2 strict：4907 天、同日期 True、到分最大差 0.0
+A1 v3 strict：記錄版＋掛勾 CUR 與 A0 逐位相同 True、交易相同 True、到分差 0.0、掛勾警告 {}
+A1 v3 x2：記錄版＋掛勾 CUR 與 A0 逐位相同 True、交易相同 True、到分差 0.0、掛勾警告 {}
+A1 v2 strict：記錄版＋掛勾 CUR 與 A0 逐位相同 True、交易相同 True、到分差 0.0、掛勾警告 {}
+A2 倍數檢查：{'IV60': {'n_rows': 924, 'n_bad_bounds': 0, 'n_sum_ne_n': 0, 'n_sum_ne_n_not_all_clipped': 0, 'max_abs_sum_dev': 0.0, 'n_sum_gt_n': 0, 'n_sum_lt_n': 0}, 'IVAR60': {'n_rows': 924, 'n_bad_bounds': 0, 'n_sum_ne_n': 0, 'n_sum_ne_n_not_all_clipped': 0, 'max_abs_sum_dev': 0.0, 'n_sum_gt_n': 0, 'n_sum_lt_n': 0}, 'IB60': {'n_rows': 924, 'n_bad_bounds': 0, 'n_sum_ne_n': 0, 'n_sum_ne_n_not_all_clipped': 0, 'max_abs_sum_dev': 0.0, 'n_sum_gt_n': 0, 'n_sum_lt_n': 0}, 'HV3': {'n_rows': 924, 'n_bad_bounds': 0, 'n_sum_ne_n': 0, 'n_sum_ne_n_not_all_clipped': 0, 'max_abs_sum_dev': 0.0, 'n_sum_gt_n': 0, 'n_sum_lt_n': 0}, 'HV3_CASH': {'n_rows': 924, 'n_bad_bounds': 0, 'n_sum_ne_n': 0, 'n_sum_ne_n_not_all_clipped': 0, 'max_abs_sum_dev': 0.0, 'n_sum_gt_n': 0, 'n_sum_lt_n': 0}}
+CUR：20 條完成 1s；訓練中位數 15.20%、驗證中位數 17.46%；警告 {'_runs': 23, '_runs_with_warning': 0}；記憶體 120MB
+IV60：20 條完成 1s；訓練中位數 18.01%、驗證中位數 17.05%；警告 {'size_over_avail': 60, '_runs': 20, '_runs_with_warning': 20}；記憶體 122MB
+IVAR60：20 條完成 1s；訓練中位數 15.14%、驗證中位數 16.88%；警告 {'size_over_avail': 60, '_runs': 20, '_runs_with_warning': 20}；記憶體 123MB
+IB60：20 條完成 1s；訓練中位數 17.02%、驗證中位數 15.70%；警告 {'size_over_avail': 60, '_runs': 20, '_runs_with_warning': 20}；記憶體 124MB
+HV3：20 條完成 1s；訓練中位數 14.71%、驗證中位數 11.12%；警告 {'size_over_avail': 60, '_runs': 20, '_runs_with_warning': 20}；記憶體 126MB
+HV3_CASH：20 條完成 1s；訓練中位數 12.25%、驗證中位數 15.81%；警告 {'size_over_avail': 60, '_runs': 20, '_runs_with_warning': 20}；記憶體 127MB

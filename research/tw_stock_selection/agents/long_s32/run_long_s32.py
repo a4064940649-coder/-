@@ -31,6 +31,7 @@ else:
     OUTDIR = H
     assert not (OUTDIR / 'results.json').exists(), 'results.json 已存在：本題只跑一次，拒絕重跑'
     assert sha(H / 'PREREG.txt') == (H / 'PREREG.sha256').read_text().split()[0], 'PREREG.txt 與 PREREG.sha256 不符'
+    assert sha(H / 'PREREG_AMEND1.txt') == (H / 'PREREG_AMEND1.sha256').read_text().split()[0], 'PREREG_AMEND1.txt 與 sha256 不符'
     for line in (H / 'CODE.sha256').read_text().splitlines():
         if line.strip():
             h_, f_ = line.split()[:2]
@@ -419,7 +420,8 @@ def r2(s):
     return np.round(np.asarray(s, float), 2)
 
 
-RES = dict(topic='LONG-S32', mode='dry' if DRY else 'formal', prereg_sha256=sha(H / 'PREREG.txt'), code_sha256=sha(__file__),
+RES = dict(topic='LONG-S32', mode='dry' if DRY else 'formal', prereg_sha256=sha(H / 'PREREG.txt'), prereg_amend1_sha256=sha(H / 'PREREG_AMEND1.txt'), code_sha256=sha(__file__),
+           formal_run_no=2, formal_run_1_note='第 1 次正式跑 11:14:00 在 A2 停下（PREREG 的 A2 寫錯，見 PREREG_AMEND1.txt），沒有跑任何非現行格',
            n_trials=N_TRIALS, n_trials_note='ledger 最新列 LONG-S49 累計 4,503（PREREG 11:07:23 看到）＋本題 5 格',
            engine_sha=dict(longtool_simulate_lt=T.SRC_SHA['simulate_lt'], rec_copy=REC_SHA),
            started_utc=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()))
@@ -492,7 +494,7 @@ for ver, cst in (('v3', 'strict'), ('v3', 'x2'), ('v2', 'strict')):
 # A2：倍數（只算倍數，不看報酬）
 a2 = {}
 for cell in CAND + ['HV3_CASH']:
-    rq = RULES[cell]; nbad = 0; nrow = 0
+    rq = RULES[cell]; nbad = 0; nrow = 0; nsum = 0; nsum_bad = 0; maxdev = 0.0; nover = 0; nunder = 0
     for s in SHIFTS:
         sel, _, M = make_hooks(cell)
         S2, _, _ = (T._signal(P, U0, T.surge_rt('B2'), s, sel) if not DRY else (None, None, None))
@@ -507,9 +509,14 @@ for cell in CAND + ['HV3_CASH']:
             if cell == 'HV3_CASH':
                 nbad += int(not np.all(np.isin(np.round(v, 12), [0.5, 1.0])))
             else:
-                nbad += int(abs(v.sum() - len(v)) >= 1e-9 or v.min() < LO - 1e-12 or v.max() > HI + 1e-12)
-    a2[cell] = dict(n_rows=nrow, n_bad=nbad)
-ACC['A2_multipliers'] = dict(by_rule=a2, pass_=all(x['n_bad'] == 0 for x in a2.values()))
+                nbad += int(v.min() < LO - 1e-12 or v.max() > HI + 1e-12)               # A2a 上下限
+                dev = v.sum() - len(v)
+                if abs(dev) >= 1e-9:                                                   # A2c 描述；A2b 必須全部夾住
+                    nsum += 1; maxdev = max(maxdev, abs(dev)); nover += int(dev > 0); nunder += int(dev < 0)
+                    nsum_bad += int(not np.all((np.abs(v - LO) < 1e-12) | (np.abs(v - HI) < 1e-12)))
+    a2[cell] = dict(n_rows=nrow, n_bad_bounds=nbad, n_sum_ne_n=nsum, n_sum_ne_n_not_all_clipped=nsum_bad, max_abs_sum_dev=maxdev, n_sum_gt_n=nover, n_sum_lt_n=nunder)
+ACC['A2_multipliers'] = dict(by_rule=a2, rule='PREREG_AMEND1：A2a 上下限、A2b Σm≠n 的列必須全部夾在上下限、A2c 描述',
+                             pass_=all(x['n_bad_bounds'] == 0 and x['n_sum_ne_n_not_all_clipped'] == 0 for x in a2.values()))
 log(f'A2 倍數檢查：{a2}')
 assert ACC['A2_multipliers']['pass_'], 'A2 不過：停'
 gc.collect()
