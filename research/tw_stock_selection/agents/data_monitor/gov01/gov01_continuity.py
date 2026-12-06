@@ -200,7 +200,9 @@ if pclose.index.duplicated().any():
 # 5 0050
 e_tsd = tw[tw.code == '0050'].date
 e_as = asoul[asoul.code.isin(['0050', '50'])].date
-m0050 = check('0050 日K（asoul＋tsd）', pd.concat([e_as, e_tsd]), start='2007-01-02')
+m0050 = check('0050 日K tsd_extra/daily（2015～；asoul 不含 ETF）', e_tsd, start='2015-01-05')
+pc50 = '0050' in pclose.columns
+log(f'asoul 含 ETF 代碼={bool(len(e_as))}；data_panel 含 0050 欄={pc50}；2015 年前 0050 日資料只有 e50_spliced（含息還原收盤）')
 e50 = pd.read_csv(f'{RAW}/e50_tr_official/etf_0050_tr.csv')
 check('0050 官方含息累積報酬 e50_tr_official', D(e50['date']), df=e50, dupkey=['date'])
 sp = pd.read_csv(f'{RS}/agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv')
@@ -225,6 +227,7 @@ for name, df in [('TWT49U 上市除權息', ex), ('上市減資 twse_reduce', rd
     have_m = set(dd.dt.to_period('M'))
     nom = [str(m) for m in months if m not in have_m]
     dup = int(df.duplicated(['date', 'code'] + (['type'] if 'type' in df else [])).sum())
+    log(f'{name}：記在休市日的列數 {int(dd.isin(bad).sum())}')
     EV.append([name, dd.min().date(), dd.max().date(), len(df), dup, len(bad), ' '.join(str(d.date()) for d in bad[:50]),
                ' '.join(f'{y}:{n}' for y, n in yr.items()), ' '.join(nom)])
 ev = pd.DataFrame(EV, columns=['table', 'start', 'end', 'rows', 'dup_date_code', 'n_dates_not_trading', 'dates_not_trading', 'rows_per_year', 'months_without_event'])
@@ -243,13 +246,12 @@ for nm, pat, start, cal in [('三大法人 上市 inst_twse_early', 'inst_twse_e
         continue
     df['date'] = D(df['date']).values
     check(nm, df.date, per_stock=df.groupby('date').size(), df=df, dupkey=['date', 'code'])
-for nm, df, key in [('融資融券 全市場 marginmkt_twse(2004～)', mm, ['date', 'item']), ('三大法人 全市場金額 instamt_twse(2004～)', ia, None)]:
-    if key is None:
-        key = ['date'] + [c for c in df.columns if df[c].dtype == object and c != 'date'][:1]
+for nm, df, key in [('融資融券 全市場 marginmkt_twse(2004～)', mm, ['date', 'item']), ('三大法人 全市場金額 instamt_twse(2004～)', ia, ['date', 'investor'])]:
     check(nm, df.date, df=df, dupkey=key)
 iat = load_glob(f'{TX}/instamt_tpex_market/*/*.parquet')
 iat['date'] = D(iat['date']).values
-check('三大法人 全市場金額 instamt_tpex(2017～)', iat.date, df=iat, dupkey=['date'] + [c for c in iat.columns if iat[c].dtype == object and c != 'date'][:1])
+check('三大法人 全市場金額 instamt_tpex(2017～)', iat.date, df=iat, dupkey=['date', 'investor'])
+log('instamt_tpex investor 標籤（2018-01-15 前後格式改變）：前 ' + str(sorted(iat[iat.date < '2018-01-15'].investor.unique())) + '；後 ' + str(sorted(iat[iat.date >= '2018-01-15'].investor.unique())))
 check('漲跌家數 breadth_twse', D(br['date']), df=br, dupkey=['date'])
 # 8 外資持股
 q1 = pd.read_parquet(f'{RAW}/ext_tpex_hist/tables/tpex_qfii_daily_early.parquet', columns=['date', 'code'])
