@@ -1,0 +1,221 @@
+{
+ "columns": {
+  "tables/daily/2010/2010-06.parquet": [
+   "date",
+   "code",
+   "name",
+   "market",
+   "open",
+   "high",
+   "low",
+   "close",
+   "volume",
+   "amount",
+   "change",
+   "limit",
+   "shares",
+   "transactions",
+   "price_basis",
+   "last_price"
+  ],
+  "tables/daily_extra/2010.parquet": [
+   "date",
+   "code",
+   "change_raw",
+   "bid",
+   "ask",
+   "next_limit_up",
+   "next_limit_down"
+  ],
+  "tables/daily_old_warrants/2010.parquet": [
+   "date",
+   "code",
+   "name",
+   "market",
+   "open",
+   "high",
+   "low",
+   "close",
+   "volume",
+   "amount",
+   "change",
+   "limit",
+   "shares",
+   "transactions",
+   "price_basis",
+   "last_price"
+  ],
+  "tables/exmark_from_daily.parquet": [
+   "date",
+   "code",
+   "name",
+   "mark",
+   "type",
+   "prev_close",
+   "open",
+   "close",
+   "in_otc_exright",
+   "in_official",
+   "off_prev_close",
+   "off_ref_price",
+   "right_value",
+   "div_value",
+   "value",
+   "off_type"
+  ],
+  "tables/otc_exright_official_2007_2014.parquet": [
+   "date",
+   "code",
+   "name",
+   "prev_close",
+   "ref_price",
+   "value",
+   "right_value",
+   "div_value",
+   "kind_raw",
+   "type",
+   "open_base",
+   "source",
+   "limit_up",
+   "limit_down",
+   "cash_div",
+   "stock_div_per1000",
+   "in_otc_exright"
+  ],
+  "tables/tpex_qfii_daily_early.parquet": [
+   "date",
+   "code",
+   "name",
+   "issued_shares",
+   "foreign_avail_shares",
+   "foreign_shares",
+   "foreign_avail_pct",
+   "foreign_pct",
+   "limit_pct",
+   "note"
+  ]
+ },
+ "names": {
+  "codes_with_name_changes": 77,
+  "name_changes_total": 88,
+  "example": [
+   [
+    "2007-07-02",
+    "捷鴻"
+   ],
+   [
+    "2008-08-22",
+    "力昕"
+   ],
+   [
+    "2009-09-01",
+    "亞昕"
+   ]
+  ]
+ },
+ "code_params": {
+  "fetch_tpex_hist_gap_default": [
+   "3.5"
+  ],
+  "assert_gap": true,
+  "fetch_once_sleep": [
+   "3.5"
+  ],
+  "fetch_qfii_dates_sleep": [
+   "4"
+  ],
+  "qfii_GAP": [
+   "4.0"
+  ],
+  "cookie_or_session_used": true,
+  "user_agents": [
+   "research-data-fetch/1.0 (python-urllib)"
+  ]
+ },
+ "timing_daily": {
+  "files": 1891,
+  "empty_days_requested": 106,
+  "total_requests": 1997,
+  "first": "2026-12-06T00:45:22.140910149",
+  "last": "2026-12-06T02:46:27.281724215",
+  "avg_sec_per_request": 3.64,
+  "min_mean_gap_over_k_consecutive_writes": {
+   "1": 0.332,
+   "10": 2.935,
+   "50": 3.416,
+   "200": 3.617
+  }
+ },
+ "timing_exright": {
+  "files": [
+   "exDailyQ_2007.json.gz",
+   "exDailyQ_2008.json.gz",
+   "exDailyQ_2009.json.gz",
+   "exDailyQ_2010.json.gz",
+   "exDailyQ_2011.json.gz",
+   "exDailyQ_2012.json.gz",
+   "exDailyQ_2013.json.gz",
+   "exDailyQ_2014.json.gz"
+  ],
+  "gaps": [
+   451.41,
+   5.23,
+   5.35,
+   6.69,
+   5.5,
+   7.5,
+   6.26
+  ]
+ },
+ "timing_qfii_2017": {
+  "files": 143,
+  "min_gap": 4.31
+ },
+ "logs": {
+  "chain2.log": {
+   "bytes": 0,
+   "block_words": []
+  },
+  "check_out.txt": {
+   "bytes": 7726,
+   "block_words": []
+  },
+  "daily_run1.log": {
+   "bytes": 936,
+   "block_words": [
+    "429",
+    "403"
+   ]
+  },
+  "daily_run2.log": {
+   "bytes": 57,
+   "block_words": []
+  },
+  "exright_2008_2014.log": {
+   "bytes": 2275,
+   "block_words": []
+  },
+  "exright_probe.log": {
+   "bytes": 322,
+   "block_words": []
+  },
+  "inst_probe.log": {
+   "bytes": 1039,
+   "block_words": [
+    "HTTP 520"
+   ]
+  },
+  "inst_run1.log": {
+   "bytes": 54,
+   "block_words": []
+  },
+  "qfii_run1.log": {
+   "bytes": 0,
+   "block_words": []
+  },
+  "qfii_run2.log": {
+   "bytes": 0,
+   "block_words": []
+  }
+ }
+}

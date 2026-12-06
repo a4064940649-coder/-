@@ -31,9 +31,9 @@
 | 上市除權除息計算結果表 TWT49U | `raw/twt49u/twse-exright/` | 2014～ |
 | 上市減資恢復買賣 | `raw/twse_reduce/` | 2015-08～ |
 | 上櫃除權息、減資、面額變更 | `raw/tsd_extra/otc_exright/`、`otc_reduce/`、`otc_parvalue/` | 2008／2013／2019～ |
-| 上櫃日 K 2007-07～2014（DATA-03；欄位口徑同 tsd_extra/daily；舊式 5 碼權證另放 daily_old_warrants/）⚠ 待 MON 稽核 | `raw/ext_tpex_hist/tables/daily/` | 2007-07-02～2014-12-31 |
-| 上櫃除權息日標記（從日 K 字樣抽出；補 otc_exright 漏的 165 筆，只有日期與種類）⚠ 待稽核 | `raw/ext_tpex_hist/tables/exmark_from_daily.parquet` | 2007-07～2014 |
-| 上櫃除權息計算結果表（官方，2007 年僅 3 筆） | `raw/ext_tpex_hist/tables/otc_exright_official_2007_2014.parquet` | 2007-12～2014 |
+| 上櫃日 K 2007-07～2014（DATA-03；欄位口徑同 tsd_extra/daily；舊式 5 碼權證另放 daily_old_warrants/）✅ MON-D03 通過（2026-12-06），以 SHA256SUMS sha b2a1f497…abe3 版本為準；使用前必讀 raw/ext_tpex_hist/MONITOR.txt 第四節 12 條注意事項（2007 上半年無資料、2007 無權息值、2013 前減資靠參考價斷點、與 pre2015／data_panel 合併要去重等） | `raw/ext_tpex_hist/tables/daily/` | 2007-07-02～2014-12-31 |
+| 上櫃除權息日標記（從日 K 字樣抽出；補 otc_exright 漏的 165 筆，只有日期與種類）⛔ 暫不開放（MON-D03：2007 字樣不完整、檔案改寫後 sha 不符，待複核） | `raw/ext_tpex_hist/tables/exmark_from_daily.parquet` | 2007-07～2014 |
+| 上櫃除權息計算結果表（官方，2007 年僅 3 筆）⛔ 暫不開放（2011-07-27 3454 無效列待刪，待複核） | `raw/ext_tpex_hist/tables/otc_exright_official_2007_2014.parquet` | 2007-12～2014 |
 | ⚠ otc_exright 已知問題：2008～2014 漏 165 筆（多為後來下市／轉上市）；42 筆日期記在颱風休市日（2008-07-28、2009-08-07、2012-08-02、2013-08-21、2014-07-23），實際順延下一交易日 | `raw/tsd_extra/otc_exright/` | — |
 
 ## 三、基本面
@@ -145,4 +145,4 @@
 - 集保股權分散 2019-06 以前
 - 景氣燈號當時公布值、主計總處 CPI／GDP／失業率
 - 可轉債歷史轉換價、期貨保證金歷史
-- 上櫃 2015 年以前日 K：DATA-03 已補 2007-07-02～2014-12-31（待數據監控組稽核，稽核通過前不得用於研究）；2007-01～06 官方無資料。上櫃三大法人 2007～2014、外資持股 2007-05～2017-10-05 仍缺（DATA-04 續抓）。
+- 上櫃 2015 年以前日 K：DATA-03 已補 2007-07-02～2014-12-31（MON-D03 通過，日 K 主表可用）；2007-01～06 官方無資料。上櫃三大法人 2007～2014、外資持股 2007-05～2017-10-05 仍缺（DATA-04 續抓）。

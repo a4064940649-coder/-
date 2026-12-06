@@ -104,3 +104,15 @@ ratio = nl.next_limit_up / nl.close
 res['next_limit_ratio'] = {'median': float(ratio.median()), 'p01': float(ratio.quantile(0.01)), 'p99': float(ratio.quantile(0.99))}
 (OUT / 'out_m02.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
 print(json.dumps(res, ensure_ascii=False, default=str)[:6000])
+
+# 追加：照 DATA-03 口徑（前一列須有收盤、不 ffill；排除 otc_exright／otc_reduce 事件）重算 99.983%
+ex = pd.concat([pd.read_parquet(f, columns=['code', 'date']) for f in glob.glob(str(RAW / 'tsd_extra/otc_exright/*/*.parquet'))])
+rd = pd.concat([pd.read_parquet(f, columns=['code', 'date']) for f in glob.glob(str(RAW / 'tsd_extra/otc_reduce/*/*.parquet'))])
+ev = set(zip(ex.code, pd.to_datetime(ex.date))) | set(zip(rd.code, pd.to_datetime(rd.date)))
+P['pc_strict'] = P.groupby('code').close.shift()
+q = P[P.change.notna() & P.pc_strict.notna() & P.close.notna()]
+q = q[[(c, d) not in ev for c, d in zip(q.code, q.date)]]
+ok = np.isclose(q.close - q.change, q.pc_strict, atol=0.006)
+res['close_minus_change_strict'] = {'rows': int(len(q)), 'ok': int(ok.sum()), 'ok_pct': round(float(ok.mean() * 100), 3), 'bad': int((~ok).sum())}
+(OUT / 'out_m02.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
+print(res['close_minus_change_strict'])
