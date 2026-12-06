@@ -1,0 +1,200 @@
+LONG-S133B 事前登記（PREREG）：S133「SURGE 進場加籌碼確認」中董監質押（PLEDGE）、內部人轉讓事前申報（PDSELL）兩訊號的 16 格，原格原判定搬到 2008～2026 長期帳戶重跑，並重判原凍結格 C2（rerank|PLEDGE|1）（研究席，2026-12-06）
+==============================================================================================================================================================================================
+本檔寫在本題任何「籌碼層」帳戶模擬之前（這 16 格在長期引擎上的報酬、回撤、交易：沒有算過、沒有看過）。
+框架、引擎、切法、驗收、選格與判定規則一律沿用 LONG-S133（agents/long_s133/PREREG.txt，sha256 8af595e8…），只換訊號（FH、DSNET → PLEDGE、PDSELL）並加 C2 重判。
+不改任何既有檔、不 commit、不連網、不抓資料；一律 python3 -I -B；單一程序依序跑、一次只載一份面板（約 1.3GB，上限約 4GB）。
+不改 SURGE 正式規則、不碰 o_g8p2a_protocol_addendum/、live_tracking/main_forward、o_forward_infra_live、audit_daily/log.csv；不讀 long_s133/monitor/、long_s133/MONITOR*（MON-29 進行中）。
+
+一、寫本檔之前做過的事（誠實揭露，FINDINGS 照抄；時間為 UTC，任務送達後第一個指令 08:16:26 的 date）
+------------------------------------------------------------------------------------------------
+  讀檔（08:16:26～08:22:02）：
+    原 S133（agents/s133_chip_overlay/）：PREREG.txt、FROZEN.txt、FINDINGS.txt 全文；s133lib.py 全文；train_table.csv 表頭與 PLEDGE、PDSELL 16 列（原公布訓練期數字）；
+      validate_results.json 只印鍵名。
+    LONG-S133（agents/long_s133/）：PREREG.txt 全文、FINDINGS.txt 全文、s133long.py 全文、run_long_s133.py 全文、probe_signal.py 全文、CODE.sha256、PREREG.sha256；
+      monitor 資料夾與 MONITOR 檔沒有讀、沒有列目錄內容（只在 ls agents/long_s133 時看到檔名清單，裡面沒有 monitor 資料夾）。
+    long00_rerun_inventory/PLAN.txt 全文；inventory.csv 表頭與 grep「S133」兩列（217:S133 含總監更正、45:insider_public）。
+    long_base_v3/README.txt 全文；long_tool/README.txt 全文（含第十一節規則 10）、longtool.py 用 grep 列函式名（def／class 行）。
+    s132_combo/combo_engine.py 第 1～60 行 grep import 與常數、signal_rows 函式（確認 import 無副作用）。
+    data_catalog/DATA_MAP.md 與 catalog.csv grep（質押、irb130、predeclare、事前申報、insider）；raw/ext_ownership/SOURCE.txt 前 40 行；
+      upstream_tsd/data/meta/insider_holding/README.md.gz、insider_predeclare/README.md.gz 前 80 行；irb130_2008、insider_predeclare_2008 各前 3 行。
+    data_monitor/CHECKLIST.txt 全文；trial_ledger.csv 末 5 列（08:16）與末 2 列（08:22:02 重讀，最新列 LONG-S133 累計 4,420）。
+    用 sha256sum 算引用檔雜湊（08:18:07、08:22:02）；ls scratchpad 頂層（看到 mon29_* 等檔名，沒有開啟）。
+  結構探查與資料抽查（沒有任何帳戶模擬、沒有任何報酬）：python3 -I -B probe_signal.py，一次，08:19:51～08:20:11，輸出全文 probe_log.txt。印出：
+    面板 4,865 列 × 1,222 檔、回測 2008-01-02～2026-10-22；每個位移 225 個訊號列（位移 0 第一個 2008-02-13）；
+    IRB130 上市 2006-01～2026-10 共 250 個月、連續、同月同代號 0 重複，發布日－資料月底 17～31 天；換股日能用的質押資料一律是「前兩個資料月」（2008～2026 每年都是），
+      訊號日－發布日 11～33 天（≤ 60 天規則從未觸發）；
+    事前申報上市市場交易類（一般／鉅額／盤後／拍賣）13,630 列（2003-05-02～2026-12-04），2008 年 761 列、2019 年 247 列，逐年筆數見 probe_log；股數空白 0 列；
+    訊號列上股池內覆蓋率 PLV 100%、PCH 99.4%～99.9%、PDPCT90 100%（逐年，2008 起）；股池內每月平均 PLV ≥ 40 的 24～52 檔、≥ 60 的 9～20 檔、PCH ≥ ＋10 的 4.7～11.5 檔、
+      PD30 ≥ 1 的 9.7～29.8 檔、PD90 ≥ 1 的 22～64 檔、PDPCT90 ≥ 0.5% 的 9～25 檔（全股池，不是 SURGE 前 20 名）；PIT 違反 0；沒有任何訊號列整列缺值。
+    資料抽查（catalog 標「未核對」，見第十一節）：A 訊號值→原始 irb130 列 12／12 一致；B IRB190 質權設定事件 ≤ irb130 本月設定 12／12（全部 3,535 筆都成立）；
+      C 申報原始列→PD30／PD90／PDPCT90 重算 12／12 一致；D 市場交易類 ≥ 100 萬股申報對 IRB 轉讓事件月報（申報月起 3 個月內）12 筆中 5 筆有對應（全部 3,376 筆中 62.4%）。
+  寫本檔之前看過的報酬數字（全部已公布，不是盲測）：
+    (a) 原 S133 全部公布結果（2015-07～2026-10，正式引擎）：訓練期 32 格表（PLEDGE 8 格 Sharpe 1.382～1.457 全部 ≥ 原版 1.378、只有 rerank λ1.0 合格＝C2；
+        PDSELL 8 格 1.341～1.384，沒有合格）；驗證期 C2 44.51%／1.481／−32.70%、原版 45.16%／1.499／−31.61%、DSR 0.234；未通過。
+    (b) 長期基底（v3，W10_70）：全期 23.44%（245 日；日曆天 23.50%）／−49.91%；訓練 2008-01～2018-12 7.71%、Sharpe 0.4687、四條路徑 Sharpe 中位數 0.4577、已出場 305 筆；
+        驗證 50.15%／1.709／−31.52%、DSR 0.374（N＝4,414）；20 條中位數訓練 7.73%、驗證 47.28%；七段空頭主跑 −49.91／−24.68／−20.70／−22.43／−26.97／−27.55／−31.52；
+        原切法基底 29.94%／1.402／−27.10%、2022 起 45.29%。
+    (c) LONG-S133 的 FH、DSNET 16 格全部結果（FINDINGS 全文：訓練段 5 格合格、凍結 rerank|DSNET|1、tilt|FH|0.5、驗證段全部未通過；重排用法「訓練好、驗證反轉」）。
+  所以本題驗證段（2019-01～2026-10）有 3 年在原 S133 訓練期、5 年在原驗證期；C2 在 2022 起輸原版事前已知。本題新資訊在 2008～2015-06 與 16 格在長期連續帳戶的整體表現。
+
+二、問題、範圍與起點
+--------------------
+  原 S133：SURGE 進場加一層籌碼檢查（出場不變），4 訊號 × 3 用法＝32 格；訓練期 2 格合格（C1 DSNET 重排 λ0.5、C2 質押重排 λ1.0），驗證期兩格都輸原版 → 未通過。
+  LONG-S133 已做 FH、DSNET 16 格（長期不通過，待 MON-29）。inventory S133 列總監更正：原四訊號是 FH、DSNET、PLEDGE、PDSELL（沒有融資、集保），PLEDGE、PDSELL 另派本題。
+  範圍：S3 董監質押 PLEDGE、S4 內部人轉讓事前申報 PDSELL 的 16 格（各 8 格：排除 3、重排 3、傾斜 2）＋原凍結格 C2 重判。
+  起點：IRB130 2006-01 起、事前申報 2003-05 起、外資檔（PDPCT90 分母）2004-02 起，都早於 2008；探查確認 2008-02-13 第一個訊號列 PLV、PCH、PD30、PD90、PDPCT90 都有值
+    → 訓練段照章程 2008-01 起，不延後。
+  股本：PDPCT90 分母＝外資持股檔（foreign_holding，上市月底快照）k 之前最近月底的 issued_shares（原 S133 寫法，每月 PIT），就是 PLAN 總監追加規則指定的 2013 前股本來源；
+    本題沒有讀 shares_full.parquet。PLV 是官方董監質押比例本身（＝累計設定 ÷ 實際持有），不需要股本。
+  H：16 格中有格子在長期訓練段（2008～2018）照原挑選規則合格，且在驗證段（2019-01～2026-10）照原通過標準通過。
+  先驗：不通過約 90%（原 S133 C2 驗證期已失效；PDSELL 原訓練期 8 格沒有合格；LONG-S133 的重排用法驗證段全部反轉；過去籌碼過濾 SURGE 全部不通過）。
+
+三、規則（照原 S133 PREREG 第三～五節，一字不改；只換引擎與期間）
+------------------------------------------------------------
+  訊號（嚴格 PIT：資料公開日 d 必須嚴格早於訊號日 k 的日曆日期；成交在 k＋1 開盤）：
+    S3 PLEDGE：insider_holding/irb130_*（上市 market＝sii），公開日＝published，可用條件 published < k。水準 PLV＝最新一期 ds_pledged_pct（%）；
+       變化 PCH＝PLV − 3 個資料月前那期的 ds_pledged_pct（百分點；缺那期 → 缺值）；最新一期 published 距 k 超過 60 天 → 缺值。讀 2006～2026 全部年檔。
+    S4 PDSELL：insider_predeclare/（上市 market＝sii），只取 method 由 general／block／afterhours／auction 組成的列；贈與、信託、洽特定人、過額配售、轉讓私募一律不算。
+       公開日＝declare_date，可用條件 declare_date < k。PD30／PD90＝declare_date 在 [k−30 天, k) 或 [k−90 天, k) 的申報筆數；
+       PDPCT90＝[k−90 天, k) 內申報 shares 合計 ÷ issued_shares × 100（%），issued_shares 取外資檔 k 之前最近月底的值（原程式取法：只要有前一個月底就取，不受 45 天條件限制）。
+       讀 2003～2026 全部年檔。valid_end、unfinished、change_note 等事後欄一律不用。
+    （DATA_MAP／catalog 寫「次一交易日可用」；原 S133 用更保守的「公開日 < 訊號日」，本題照原。）
+  籌碼分數 c（重排、傾斜用）：訊號日 fin（股池且 SURGE 有值）上的橫斷面平均名次 → Φ⁻¹((r−0.5)/n)；缺值 c＝0。
+    PLEDGE：c＝0.5×nscore(−PLV)＋0.5×nscore(−PCH)；PDSELL：c＝nscore(−PDPCT90)（沒申報＝0 股，並列）。（原 nscore／chip_score 逐字複製）
+  三種用法（原 make_overlay 逐條；只改「進場」，出場一律不變：訊號日掉出 SURGE 站上 60MA 前 20 名就賣；籌碼轉壞不強迫賣出）：
+    a) 排除 excl：在站上 60MA、依 SURGE 由高到低的順序裡拿掉被標記者，剩下取前 10 名，再套 RET20 > 10%，最多 10 檔。缺值不排除。
+       PLEDGE：PLV ≥ 40／PLV ≥ 60／PCH ≥ ＋10；PDSELL：PD30 ≥ 1／PD90 ≥ 1／PDPCT90 ≥ 0.5。
+    b) 重排 rerank：站上 60MA 的 SURGE 前 20 名，新分數＝z(SURGE)＋λ×c（z 為 fin 上的橫斷面 z 分數，combo_engine.xs_z 逐字複製），依新分數（同分以 SURGE）取前 10，
+       再套 RET20 > 10%，最多 10 檔；買進順序照新分數。λ ∈ {0.25, 0.5, 1.0}。
+    c) 傾斜 tilt：名單與原版完全相同；每檔目標金額＝引擎原本的 u ×m，s＝clip(c÷2, −1, 1)，m′＝1＋α×s，m＝m′÷當月名單 m′ 平均。α ∈ {0.25, 0.5}。只在進場時。
+  16 格（trial_id 照原）：excl|PLEDGE|PLV>=40、excl|PLEDGE|PLV>=60、excl|PLEDGE|PCH>=10、rerank|PLEDGE|0.25、rerank|PLEDGE|0.5、rerank|PLEDGE|1、tilt|PLEDGE|0.25、tilt|PLEDGE|0.5、
+    excl|PDSELL|PD30>=1、excl|PDSELL|PD90>=1、excl|PDSELL|PDPCT90>=0.5、rerank|PDSELL|0.25、rerank|PDSELL|0.5、rerank|PDSELL|1、tilt|PDSELL|0.25、tilt|PDSELL|0.5。
+  實作（引擎與掛勾，與 LONG-S133 相同）：
+    引擎＝longtool 的 simulate_lt（掛勾全不給時與原引擎逐位相同）＋ longtool._signal（s10lib.make_signal_s10，rule B2＝V_BRIDGE）；W10_70（0050 底倉 30%、衛星 70%、每檔＝衛星÷10、
+    最多 10 檔、±10pp 拉回、閒錢掃 0050、單筆 ≤ 成交值 5%、2020-10-26 前整張、不到目標一半不買、開盤漲停不買、跌停順延賣）。
+    排除與重排＝selector 掛勾（只用訊號列 k 當天的 SURGE 分數、股池、F_MA60、RET20，以及公開日 < k 的籌碼）；回傳 targets list，續抱集合沿用原版（L_MA 前 20 名）。
+    傾斜＝selector 回傳 None（原版名單，程式斷言重算名單與原版逐檔相同）＋ size 掛勾：目標＝c.u × m(k, j)，k＝執行日 t−1；u 只當金額基準乘常數（longtool README 第十節規則 6）；
+      每次 run 的 hook_warning_counts 記錄並寫進 FINDINGS（規則 9）。比較基準一律是現行 W10_70 無掛勾原版、自己相減（規則 10：不用 report(bench='base')）。
+  啟動時程式核對：nscore、chip_score、bad_mask、trial_id 與 s133_chip_overlay/s133lib.py 原檔、xs_z 與 s132_combo/combo_engine.py 原檔用 ast 逐字比對；
+    16 格＝原 s133lib.GRID 中 PLEDGE、PDSELL 的格；MKT_TRADE 與原檔相同；並把同一批訊號列丟給原 s133lib.build_chips（只在記憶體把 CE.signal_rows 換成長期訊號列、raw 給全部年檔），
+    PLV／PCH／PD30／PD90／PDPCT90 須與本題 build_chips_long 逐位相同（A-orig）。任何一項不同就停。
+  2015-01-05 前 0050 沒有開盤價：引擎以當天收盤當 0050 開盤（0050 部分收盤成交；個股買進金額 u 含當天 0050 收盤），所有格與基底相同（longtool README 第七節 4）；本題不讀 navO。
+
+四、期間、口徑、路徑（同 LONG-S133）
+------------------------------------
+  所有帳戶從 2008-01-02 連續跑到 2026-10-22、中途不重設；分段都從同一條淨值切（longlib.window 口徑：段基底日＝段首月前最後一個交易日、年化 245 日、
+  段 MDD 含基底日、Sharpe＝日報酬 mean/sd(ddof=1)×√245、rf＝0；全期另附日曆天）。
+  主口徑段：訓練 TR＝2008-01～2018-12；驗證 VA＝2019-01～2026-10。
+  另報（描述）：2008-01～2015-06、2015-07～2018-12、2019-01～2023-12、2024-01～2026-10、全期、DATA-05 段 2010-03～2018-12、原切法 OTR＝2015-07～2021-12、OVA＝2022-01～2026-10。
+  七段空頭（longlib.bears 段內口徑）：2008、2011、2015、2018、2020 上半、2022、2024-07～2025-04；另報完整水下期（段內谷底那天的歷史前高 → 前高到回前高之間最低點 → 回前高日）。
+  路徑：20 條＝本金 60／80／100／150／200 萬 × 位移 0～3；主路徑＝100 萬、位移 0；「四條路徑」＝100 萬 × 位移 0～3。
+  已出場交易筆數：進場日與出場日都在該段內、why ≠ open_end 的筆數。
+
+五、驗收（正式跑開頭自動做；任何一項不過就停、不報結果）
+------------------------------------------------------
+  A0 不加籌碼確認＝長期基底：sim（selector None、100 萬、位移 0）v3 嚴、v3 成本×2、v2 嚴三口徑，逐日淨值四捨五入到分與 long_base_v3 的 base_daily_v3／_v3_x2／_v2 navC 差 0（4,618 天）；
+     v3 嚴期末＝52,939,143.42；並與 longtool.run() 逐位相同。
+  A0b 原版 20 條路徑（v3 嚴）期末與 s75 results_v3.json V_BRIDGE paths 逐條相對差 < 1e-9。
+  A1 退化情形＝基底（v3 嚴、100 萬、位移 0；PLEDGE、PDSELL 各做）：排除「門檻 ≥ 1e9（沒有任何股票被標記）」、重排 λ＝0、傾斜 α＝0、mode＝surge（逐月重算名單並斷言相同），
+     逐日淨值與 A0 逐位相同、到分與 base_daily_v3 差 0、交易筆數相同。
+  A2 PIT：900 個訊號列（位移 0～3）：質押最新期 published < 訊號日、PCH 用的前 3 期 published < 訊號日、90 天內最後一筆申報 declare_date < 訊號日、分母月底 < 訊號日；全部成立。
+  A3 自寫區間函式對 longlib.window（基底主路徑；TR、VA、全期）年化、MDD、Sharpe、日曆天年化差 < 1e-12。
+  A-orig（第三節）與原檔副本 ast 比對。
+
+六、判定（照原 S133 第八節、第十節，不放寬；與 LONG-S133 第六節相同）
+--------------------------------------------------------------------
+  訓練段選格（主口徑 v3 嚴；未四捨五入 float64；距門檻 < 0.005（Sharpe）或 < 0.005 個百分點（MDD）標「邊界」，判定照 float）：
+    合格＝四條全符合：(1) TR 主路徑 Sharpe ≥ 基底 TR 主路徑 Sharpe ＋ 0.05；(2) TR 主路徑 MDD ≥ 基底 TR MDD − 1 個百分點；
+      (3) 四條路徑 TR Sharpe 中位數 > 基底四條路徑 TR Sharpe 中位數；(4) TR 已出場交易筆數 ≥ 基底的 70%。
+    合格者依 TR Sharpe 由高到低，每個訊號最多 1 格，最多 2 格＝凍結候選（程式機械挑）。沒有合格者 →「未通過（訓練段即無候選）」。
+  驗證段判定（凍結候選各自）：全部符合才「通過」：(1) VA 主路徑年化 或 Sharpe 優於基底；(2) VA 主路徑 MDD ≥ 基底 VA MDD；
+    (3) DSR > 0.95：候選 VA 日報酬的 Sharpe、偏態、峰度、日數，N＝4,436（第九節），各試驗年化 Sharpe 變異數 0.25（主判定）；0.04 只當敏感度。
+  加嚴：通過者另看 VA 年化 20 條配對差（候選 − 基底，同路徑）：≥ 15／20 條為正且中位數 > 0 才「通過（路徑穩健）」，否則「通過但路徑不穩健」。
+  整題：任一凍結候選「通過（路徑穩健）」→「長期通過：值得獨立複製（不改 SURGE、不改預設）」；否則「不通過：長期維持原結論（籌碼確認層不加進 SURGE）」。
+  C2 重判（PLAN「原題有 FROZEN 的一律原樣套用、不重新挑格」）：不論 C2（rerank|PLEDGE|1）有沒有被上面的選格選中，直接對它套驗證段三條件＋20 條配對加嚴，
+    寫「C2 長期重判：通過（路徑穩健）／通過但路徑不穩健／未通過」；同時列 C2 在訓練段四條件各自是否符合、原切法（OTR 四條件、OVA 三條件＋配對）的結果，並與原 S133 公布數字並列。
+    C2 重判是單獨一行判定，不改整題判定（若 C2 重判通過而整題不通過，照實並列，並寫明需另行獨立複製）——不另開一條讓整題通過的路，避免放寬。
+  另報（描述，不改判定）：每格 20 條路徑配對差（TR、VA、各分段的年化差與 MDD 差的中位數、為正條數；同時給「兩邊各自 20 條中位數相減」並註明兩者不同）；
+    訓練段 Sharpe 最高的格的 VA 結果；訓練段與驗證段 16 格 20 條中位數名次的 Spearman；
+    家族 P3（家族＝基底＋16 格＝17 個；P3＝基底中位數 − 17 個中位數的中位數；≥ 3 個百分點 →「該段偏樂觀」；TR、VA 兩段都偏樂觀 →「原版被挑過」、都沒有 →「沒被挑過」、一段 →「兩段不一致」）；
+    七段空頭：每格主路徑段內跌幅與完整水下期；20 條逐條差（正＝變淺）≥ 15／20 且中位數 ≥ ＋1 →「較淺」、≤ 5／20 且中位數 ≤ −1 →「較深」、其他「差不多」；0050 含息同段對照。
+  原切法對照（描述）：同一批連續淨值改用 OTR 選格、OVA 判定（同條件同 N），與原 S133 公布結果並列（原引擎 2015-07 起跑、本題 2008 起連續，數字不會逐位相同）。
+
+七、集中度與描述（同 LONG-S133）
+--------------------------------
+  每格主路徑：排除用法每月被標記檔數（前 20 名內）平均（訓練／驗證分開）、每月名單與原版重疊比例、平均每月買進檔數、已出場筆數、平均持股、傾斜倍數範圍。
+  每格對基底的損益差依股票拆解（同代號交易損益合計之差），前 1、前 3 檔占總差比例，及期末淨值差（兩種口徑不同時註明）；逐年差（贏幾年、輸幾年）；
+  凍結候選與 C2 另報 VA 好處最大一年拿掉後的 VA 年化差。凍結候選若是排除用法：安慰劑 500 次（種子 20261206；隨機剔除同樣檔數），報候選 VA 年化在安慰劑分布的百分位。
+
+八、敏感度（描述，不改主判定；基底同口徑重跑、配對）
+------------------------------------------------------
+  20 條路徑：成本 ×1.25（cmult 1.25、xslip 0.003、oddx 0）、成本 ×2（COSTS['strict_x2']）、v2（全期漲跌幅 10%）——各自重做選格、驗證判定、C2 重判、配對差。
+  rule＝'MASK'（V_MASK）：主路徑 17 個帳戶各一次。DATA-05：選格改用 2010-03～2018-12（同四條件）。DSR 變異數 0.04。
+
+九、試驗數
+----------
+  原 S133 計 32 格（全部計入）。依 PLAN.txt 最後一段（長期重跑照原扣法；逐位等於長期基底的格屬驗收格不計；同 LONG-S133 先例）：本題 16 格全部計入＝+16。
+  起算＝寫本檔時（08:22:02 重讀）trial_ledger.csv 最新列 LONG-S133 累計 4,420 → N＝4,436。C2 重判是 16 格之一（rerank|PLEDGE|1），不另計。
+  若正式跑發現某格 20 條路徑逐日淨值與基底逐位相同，該格屬驗收格、不計，FINDINGS 寫明調整後格數；DSR 仍用 4,436。
+  敏感度、20 路徑、原切法、安慰劑、DATA-05、MASK 不另計。事後更正由總監在 ledger 與 ERRATA 調整。
+
+十、預測（可被否證）
+--------------------
+  1. 不通過（約 90%）。訓練段合格 0～3 格；驗證段即使有候選也輸基底或 DSR 遠低於 0.95（基底自己的 VA DSR 約 0.37）。
+  2. C2 長期重判「未通過」（原驗證期已輸）；C2 訓練段（2008～2018）可能合格也可能不合格，各半。
+  3. PDSELL 排除用法：前 20 名內每月被標記約 0.2～1.5 檔，多數格 TR Sharpe 與基底差在 ±0.05 內；PDSELL 8 格長期不比基底穩定好。
+  4. 質押家族在訓練段平均略正（同原 S133），驗證段平均 ≤ 0。
+  5. 七段空頭：多數格「差不多」；P3：基底「沒被挑過」。
+
+十一、限制（FINDINGS 照抄）
+------------------------
+  只含上市股（籌碼資料也只用上市）；存活者偏誤（2013 起營收檔只有存活公司）；2014 前除權息日報酬記 0；2020-10-26 前只能買整張；0050 真開盤價 2015-01-05 起；
+  2015-06-01 前漲跌幅 7%（v3；v2 敏感度）；2013 IFRS 斷點 B2 校正（另報 MASK）；訊號日期固定；只在開盤成交；DATA-05（2008～2009 約 40 檔轉上市股不在股池 → 另報 2010-03 起選格）；
+  IRB130、事前申報在 catalog 都是「未核對」：本題自己抽查（第一節 A～D；沒有官方第二來源可逐筆對，B、D 是同一官方系統的另一張表，D 只是一致性描述）；
+  質押月報換股日只能用前兩個資料月（訊號偏舊）；事前申報是「預計」轉讓，不一定成交；上市市場交易類申報 2015 後每年只有 250～380 筆，前 20 名內很稀；
+  事前申報的 market 是申報當時市場，轉上市前的上櫃申報不算；驗證段大部分已由原 S133 公布（第一節），不是盲測；20 條路徑不獨立。
+
+十二、產出與程序
+----------------
+  agents/long_s133b/：PREREG.txt、PREREG.sha256（本檔，結果前）、s133blong.py、run_long_s133b.py、probe_signal.py、probe_log.txt、CODE.sha256（乾跑與正式跑前）、
+    run_log.txt、results.json、nav_main.csv.gz（主路徑 17 帳戶各口徑＋MASK＋0050，到分）、nav_paths_v3.csv.gz（v3 嚴 17 帳戶 × 20 條，到分）、FINDINGS.txt。不寫 .md。
+  乾跑：DRY＝1，只用合成資料——引擎換成假引擎（淨值是與報酬無關的亂數、交易是假的、0050 也是亂數），所有事後描述、集中度、股票層級統計都只來自假引擎；
+    真實部分只有面板載入、籌碼建置、A-orig、selector 名單（不涉報酬）與 ast 比對；乾跑不讀 base_daily、results_v3.json、0050 真實序列，不呼叫 longtool.run()。
+    輸出寫 scratchpad/long_s133b/dry，印出內容在 FINDINGS 揭露，檔案保留不刪。若乾跑誤算到任何真實報酬：立刻停、檔案不刪、在本檔第十四節與 FINDINGS 逐字揭露。
+  正式跑只跑一次（results.json 存在就拒跑；啟動時核對 PREREG 與程式 sha256）。若驗收失敗停下要修程式重跑，FINDINGS 揭露，錯誤版程式與 log 保留（改名 *_v1）。
+  預估：17 帳戶 × 4 位移 × 5 本金 × 4 口徑＝1,360 次＋MASK 17＋驗收約 15＋（安慰劑 500，視凍結結果），約 6～12 分鐘；峰值約 1.5～2GB。
+
+十三、引用檔 sha256（寫本檔時）
+------------------------------
+code ../long_tool/longtool.py 0c449f85784d5621a3b4d6697cee170814edd8e1e51ab5a3461c93b84559ce03
+ref  ../long_tool/README.txt c99ecf6b7229c81c1aec728fa294d1c97efe1d5e7b2d1b878eb88fe33be3d063
+code ../long_base_v3/longlib.py f58b2860e35f8c835df4c8b309a72ac074b8012f1807a6034fd74ba071093c8d
+ref  ../long_base_v3/README.txt 97499290dcbf1f15b66d75bbdd5e9978f01c0881ee3f955a29063472bf5d22ee
+data ../long_base_v3/base_daily_v3.csv.gz b35f48f5c823dad8f774e6a2d95f8260641e94f359d8eb1d47308f22ba18f4f8
+data ../long_base_v3/base_daily_v3_x2.csv.gz 7492672ddf5ef406dfd275c4dae213587be5c681b7f4b48f772d1a8107a2a458
+data ../long_base_v3/base_daily_v2.csv.gz 76109193f3bfdbd3a9726c1a650f12a26e42e798aca32618b8b985db590b2e32
+ref  ../s75_continuous_2008_2026/v3_2026-11-25_limit7/results_v3.json 5c39af8f054ede82be77f8770b6622efd5dedc1b7dbaa64a1d301558292c8fa4
+code ../s133_chip_overlay/s133lib.py 03785273bf57380e53131fb97d6312e9c35646e1df3e949c79705652c721f955
+ref  ../s133_chip_overlay/PREREG.txt 9cc8f8f8c3476e04c96e130e846c859de1bd32054b77b824b92209c93c83c4eb
+ref  ../s133_chip_overlay/FROZEN.txt 76d0e847e576c4710876775f77e4ca5be708a01f53006eb647df33d9f8eb3b25
+ref  ../s133_chip_overlay/FINDINGS.txt 62bafcd6a61fe8702ba7353ce58b5384be80186dea322a9059e9126d07ef695c
+code ../s132_combo/combo_engine.py 10c28b5fb3e4764ae093b00b0020a24d735a9e5beec6972b469f41f6ea284f74
+ref  ../long_s133/PREREG.txt 8af595e852d14051ed3cf02654c2f9b2fdab44b85f06d6cd1d10da7d94d92340
+ref  ../long_s133/FINDINGS.txt 152b82faff28189ae117fc127a07756852169c3d69d9a15acc9a85e42cb3ebd5
+ref  ../long_s133/s133long.py 7a2b07802c45589e0d8c906094f1bb0d8d3aadfca1ed4d2e927447196722f67f
+ref  ../long_s133/run_long_s133.py 27cc01cac076cf0c316dc7ec71006e01b04349fc9f4ce0c73921fae4420f7e88
+ref  ../long_s133/probe_signal.py 5654f61583a4b7df4d2246c69e22a7cd45b21b20aa5ba4753e3c4a39d3f954fe
+data ../../raw/ext_ownership/upstream_tsd/data/meta/insider_holding/irb130_*.csv.gz（21 檔依檔名排序串接）db5b295537311d586c0c1452a421e8e8ae3c28090f03776cd7408f0b6f5df96e
+data ../../raw/ext_ownership/upstream_tsd/data/meta/insider_predeclare/insider_predeclare_*.csv.gz（24 檔依檔名排序串接）63b5fb5f767df2fd8d110216e8a21fa20b71fb4b23c352cda7a69dc77ad4cd75
+data ../../raw/ext_ownership/upstream_tsd/data/meta/foreign_holding/foreign_holding_*.csv.gz（23 檔依檔名排序串接）32ff4163450b861a5c0eb9aa8d9aa9122a4b1521ccf8bf4522d92eb55405c523
+data ../../raw/ext_ownership/upstream_tsd/data/meta/insider_holding/irb110_*.csv.gz（21 檔，只用於 A-orig 呼叫原 build_chips）b4dd3c0e5c7ad4b2a1f1b50ecfa4290575a27b266a51d6657452f3b4dae1b0c9
+data ../../raw/ext_ownership/upstream_tsd/data/meta/insider_monthly/insider_pledge_set.csv.gz（只用於抽查 B）c14502704372691454dd26da2e110a7d4064c28ace40799a0b94167a9ceaec35
+data ../../raw/ext_ownership/upstream_tsd/data/meta/insider_monthly/insider_transfer.csv.gz（只用於抽查 D）314a9b30283a125d724c0a624c648004467d6d8cf2950cdcf3d01d7f97d4354e
+ref  ../data_monitor/trial_ledger.csv 46558028777c3bb980620e42227e84261d221e4165ae476ec039facb8253c06e
+ref  ../long00_rerun_inventory/PLAN.txt 7bd7b6a49153c79c3e296edd5b87bca1f07d9d48a507365b91bcec6e3634d158
+ref  ../long00_rerun_inventory/inventory.csv 9b5fb6213b95cdb1731575f3007d3aecfa0254f2ee1252c9355fc93830797254
+code s133blong.py、run_long_s133b.py、probe_signal.py；ref probe_log.txt（見 CODE.sha256）
+
+十四、修正紀錄
+--------------
+（無）
