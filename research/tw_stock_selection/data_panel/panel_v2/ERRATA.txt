@@ -1,0 +1,4 @@
+DATA-07（panel_v2）勘誤（依 MON-49 稽核，2026-12-06；總監寫入）
+總判定「有條件可用」：資料本身無錯，補值／報酬／flag／adj／日曆全部獨立重現，重跑 build 位元組相同。9 項文字勘誤已併入 data_catalog/DATA_MAP.md 補登段（MON-49 最終文字）。
+條件：1. 新研究直接讀 data_panel/panel_v2（restore_env.sh 複製到 scratchpad/panel 的仍是原檔）；2. 用到 2019-05～2025-09 須揭露個股層級缺列（32 檔停在 2019-05-16 的存活者偏誤）與 src3 局部尺度段（25 檔 221 格）。
+另：panel_v2 實際於 commit 31b2cc46（訊息為「MIX-04 入帳」）進 git，與訊息不符；DATA-07 完成紀錄為 e1921aa0。草稿 open sha 尾碼應為 …976e。全文 agents/data_monitor/mon49/MON49_REPORT.txt

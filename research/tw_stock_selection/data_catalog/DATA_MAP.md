@@ -15,7 +15,8 @@
 |---|---|---|
 | 日 K（上市、上櫃、興櫃同表） | `raw/tsd_extra/daily/` | 2015-01～ |
 | 2015 年以前上市日 K | `raw/pre2015/asoul_twse_2007_2015H1.csv.gz` | 2007-01～2015-06 |
-| 舊 E3 面板（上市，舊主策略與 w 系列用；調整價、收盤、旗標等） | `research/tw_stock_selection/data_panel/panel/` | 2004～ |
+| 舊 E3 面板（上市，舊主策略與 w 系列用；調整價、收盤、旗標等）⚠ 缺 2024-01-02～02-05（G01），2024-02-15 報酬為 25 日累積；有 2018-01-13 週六假列（G02）。保留供舊研究重現；新研究改用 panel_v2。scratchpad/panel 是本檔的複本（restore_env.sh）。 | `research/tw_stock_selection/data_panel/panel/` | 2004～ |
+| 舊 E3 面板修正版 v2（補 2024-01-02～02-05 共 25 交易日、刪 2018-01-13 週六假列；欄位、型別、口徑同原檔；**新研究一律直接讀 data_panel/panel_v2；舊研究維持 data_panel/panel 以便重現**；⚠ restore_env.sh 仍把「原檔」複製到 scratchpad/panel，讀 scratchpad/panel 的程式拿到的是原檔）✅ MON-49 有條件可用（2026-12-06） | `research/tw_stock_selection/data_panel/panel_v2/`（說明 BUILD_v2.txt、sha256 panel_v2.sha256；程式 data_panel/scripts_v2/） | 2004-01-02～2026-10-22（5,610 交易日；以市場層級日曆核對零缺漏、零多餘、零重複） |
 | 上游官方日 K 倉庫（本機部分複製） | `raw/jb7k6295r7-bot_tw-stock-data/`；最新一份在 scratchpad `tsd/` | 2015～ |
 | 上市每日漲跌家數、漲跌停家數 | `raw/tsd_extra/breadth_twse/` | 2015～ |
 | 0050 官方含息累積報酬（基準） | `raw/e50_tr_official/` | 2015～ |
@@ -118,8 +119,10 @@
 |---|---|---|
 | 費半、那指、S&P、道瓊、台積電 ADR、VIX、美債、美元、油、金、日韓陸港 | `raw/ext_usmkt/tables/best/`（各來源原檔 `by_source/`、`raw_dl/`） | 1949～（依序列） |
 | 台股交易日 ↔ 美股收盤對齊表 | `raw/ext_usmkt/tables/tw_us_alignment.csv.gz` | 1999～ |
-| 央行 31 個資料集（M1B/M2、新台幣收盤匯率逐日、拆款利率、政策利率、公債殖利率等） | `raw/ext_macro/cbc/` | 1960～（依表） |
-| 景氣燈號與指標（**是修正後數字，不是當時公布值，不能直接當回測訊號**） | `raw/ext_macro/ndc/` | 1982～ |
+| 央行 31 個資料集（M1B/M2、新台幣收盤匯率逐日、拆款利率、政策利率、公債殖利率等）。⚠ 6024 貨幣總計數：EF15M01／EF15Y01＝日平均、EF17M01／EF17Y01＝月底數（央行金融統計月報頁 EF15＝『A.日平均數』、EF17＝『B.月底數』；年資料結構與新聞稿初值逐月核對，MON-50）。NEW-06／MIX-03 PREREG 與 mlib 把 EF17M01 標成日平均，實際用的是月底數。初值見 raw/ext_macro_vintage/。 | `raw/ext_macro/cbc/` | 1960～（依表） |
+| 景氣燈號與指標（**是修正後數字，不是當時公布值，不能直接當回測訊號**）。初值只有 2024-01～2025-10 共 22 月（raw/ext_macro_vintage/ndc_signal_vintage.csv）；2018-02～2026-10 公布日有 10 個月落在 M+2 月（8 個在 M+2 月 1 日之後，最晚 2026-01→2026-03-09），『M+2 月 1 日可用』不安全，改用實際公布日或 M+2 月 10 日。 | `raw/ext_macro/ndc/` | 1982～ |
+| 央行 M1B／M2 年增率「當時公布初值」（日平均、未季調，新聞稿；含公布日、來源網址、原始檔 sha256）；同口徑修正值差異與 GAPUP 訊號比對 | `raw/ext_macro_vintage/cbc_m1b_m2_vintage.csv`（比對：`cbc_init_vs_revised.csv`、`gapup_signal_init_vs_revised.csv`；說明 `COVERAGE.txt`；稽核 MON-50） | 資料月 2007-07～2026-10（232 月，缺 0） |
+| 景氣對策信號「當時公布初值」（分數、燈號、公布日；月刊 PDF 第一頁新聞稿）；另有初值公布日表 | `raw/ext_macro_vintage/ndc_signal_vintage.csv`、`ndc_release_dates.csv` | 初值 2024-01～2025-10（22 月）；公布日 2018-02～2026-10 |
 | 進出口物價 | `raw/ext_macro/dgbas/` | 依表 |
 
 ## 十、每日快照（官方 API 只給最新一天，每天存一份累積歷史）
@@ -210,3 +213,45 @@
 ### 補登（2026-12-06，MON-45）：產業別 PIT 表
 - agents/o_lc_sector_rotation_pit/raw/industry_pit.csv：證交所官方產業別日期快照（NEW-10 使用）。注意非完全 PIT：成分股日約 5.8% 的產業別為事後觀測；用於回測須只取當日已觀測者。
 - 加權指數開盤值對大型股實際跳空的反映度長期遞減（2008 0.88→2017 0.33），以加權開盤值做跳空研究須揭露。
+
+### 補登（2026-12-06，DATA-06；MON-50 稽核）：央行貨幣總計數與景氣燈號初值（vintage）
+- 位置：`raw/ext_macro_vintage/`（SOURCE.txt、COVERAGE.txt；程式在 scripts/，讀下載檔一律 python3 -I -B）。產品擁有者 2026-12-06 授權；www.cbc.gov.tw 531 次、ws.ndc.gov.tw 26 次請求，全部 200，無 403／429／挑戰頁；www.ndc.gov.tw／index.ndc.gov.tw（Cloudflare 403）0 次請求。間隔：平均每請求 3.5 秒，但 17:16:48～17:17:52 有三個程序並行（60 秒內合計 40 次），未全程維持「3.2 秒」。557 個原始檔 sha256 全部吻合。
+- 央行初值 `cbc_m1b_m2_vintage.csv`：每月「金融情況」新聞稿的日平均 M1B、M2 年增率（2 位小數、未季調）與公布日；資料月 2007-07～2026-10 共 232 月、缺 0（2026-11 預定 2026-12-23 發布）。公布日皆在 M+1 月 18～31 日 →「M+2 月 1 日可用」232 月全成立。2011-01 新聞稿文字 M2 5.59 與表 5.5 不一致，取文字（對訊號無影響）。
+- ⚠ 口徑：EF15M01＝日平均、EF17M01＝月底數。NEW-06 mlib.py／PREREG 第 36 行／SELECTION／FINDINGS 把 EF17M01 標為日平均，正式執行實際用月底數；MIX-03 經 new06_mlib_copy 同樣；NEW-06 posthoc 的「期底版」與 MON-41 gapup_margins.csv 的 eop_* 欄實際是日平均。
+- 初值 vs 同口徑（EF15 日平均）修正值：2012-01 起 178 個月 M1B、M2 各自差 ≤0.005（純捨入，缺口差 ≤0.009）；實質修正只在 2007～2011 的 M2（最大 0.40、>0.2 共 9 月）。GAPUP 227 個執行日：初值訊號＝日平均修正值訊號（翻轉 0）。
+- 初值（日平均）vs NEW-06 實際（月底修正值）：翻轉 24 個執行日（NEW-06 訓練 16、驗證 8；MIX-03 TRAIN 11、TUNE 5、OOS 8），全部由口徑造成；切換次數 44→38。清單見 COVERAGE.txt 第三節、agents/data_monitor/mon50/gapup_signals_mine.csv。
+- 月底數初值：新聞稿不含、金融統計月報網頁無歷史各期 → 無歷史初值；`scripts/monthly_snapshot.py` 自 2026-12-06 起每月保存 EF15M01／EF17M01 當月版本。
+- 景氣燈號初值 `ndc_signal_vintage.csv`：只有資料月 2024-01～2025-10 共 22 月（data.gov.tw 31564 月刊清單只列 22 期、停在 202511 期；更早的月刊與新聞稿只在被擋的 www.ndc.gov.tw）。與 ndc6099 修正值比：6 月差 ±1 分、燈號 0 次改變。`ndc_release_dates.csv`：2018-02～2026-10 公布日（無分數），10 個月落在 M+2 月。2008～2023 燈號初值仍「無合規來源」（NEW-08 PIT 關卡未解除）。
+- 每月保存：`cd raw/ext_macro_vintage && python3 -I -B scripts/monthly_snapshot.py`（原始檔存 cbc|ndc/snapshots/<日期>/、整理表只追加）。注意：不要再跑 build_cbc_table.py 重建（會刪掉每月追加的列）；monthly_snapshot 的 EF15／EF17 註解口徑寫反，解析優先序與重建程式相反、無主機白名單（MON-50 勘誤，待資料席修）。
+- 容量：ndc 106 MB（月刊 PDF）、cbc 33 MB；是否進 git（或改 LFS／只留 sha）由總監決定。
+- 取代：第 195 行 MON-41 註記「初值待補」→ 日平均初值已補（本節）；月底數仍只有修正值。
+
+### 補登（2026-12-06，DATA-07；MON-49 稽核有條件可用）：data_panel/panel_v2（舊 E3 面板修正版；原檔保留）
+- 位置：research/tw_stock_selection/data_panel/panel_v2/（檔名同原檔：close_raw、open、high、value、adj、ret、flag、src .parquet、meta.json、delisted_unknown.json；
+  另 BUILD_v2.txt、panel_v2.sha256）。程式：data_panel/scripts_v2/build_panel_v2.py、verify_panel_v2.py（CODE.sha256）。紀錄：agents/data_monitor/data07/；稽核：agents/data_monitor/mon49/。
+- 使用規則：**新研究一律直接讀 data_panel/panel_v2；舊研究維持 data_panel/panel 以便重現**（原檔一個位元組未改，與 git HEAD 相同）。
+  注意：restore_env.sh 仍把 data_panel/panel（原檔）複製到 scratchpad/panel；約 150 支程式讀 scratchpad/panel（字面 131 支＋組路徑 20 支），另 13 支讀題目內 raw/panel 副本，
+  它們都還是原檔口徑。完整清單 agents/data_monitor/mon49/refs_panel_users.csv。
+- sha256（前 8…後 4）：adj b94ad876…4805、close_raw e3ac089c…6ecc、flag 7292df35…3abe、high 156459c4…fede、open 098f7def…976e、ret e1e6e41b…acfa、
+  src 328681b7…7975、value 49460519…5ab2、meta a00881d8…19ec、delisted_unknown 8912b162…c585（與原檔同）。重跑 build_panel_v2.py 輸出位元組相同（MON-49 實測）。
+- 與原檔差異：
+  1. 補 2024-01-02～02-05 共 25 交易日、24,901 格（1,001 檔有值；股池＝缺口兩側原檔有資料的 1,003 檔；來源 raw/tsd_extra/daily 上市官方日 K，src＝5 新代碼，只出現在這 24,901 格）；
+     收盤／開盤／最高／成交值（元）對 tsd、s75 panel_cs 逐格差 0，收盤／成交值另對第二上游 MI_INDEX（joeyc）逐格差 0。
+     除權息 8 筆用 TWT49U 官方參考價（flag 2）、減資 3432（2024-01-22，參考價 19.69，R −9.85%）用 twse_reduce 官方參考價（flag 3）；
+     tsd 在「個股前一交易日無成交」後漲跌價差一律記 0（2023-11～2025-10 上市 927 例全為 0），這 44 格以最後收盤為參考價（flag 0）。
+     4 檔存託憑證（9103、9105、9110、9136）原檔 2019-05-17～2025-09-23 整段無資料，不補。
+  2. 刪 2018-01-13（週六）假列；46 檔 2018-01-15 報酬改以 01-12 為前收（tsd 漲跌價差 46/46 一致；只有 9110 值變 1.4327%→1.1429%；flag 45 格 3／1→0）。
+  3. 2024-02-15 報酬改回單日（899 格；最大 |R| 65.6%→10.0%；2911、3308 依原規則改收盤／開盤，flag 3）；
+     2024-03-18 有 92 格、2025-09-24 有 10 格跨個股缺列的報酬改以 2024-02-05 為前收（仍 flag 4；其中值改變 89＋10 格）。
+  4. close_raw、open、high、value、src 在共同 5,585 列逐格相同；ret 993 格、flag 948 格只在上述預期格不同；
+     adj 依原式全欄重算：2018-01-13 前逐格相同，之後 266,632 格只差浮點（相對 ≤1e-12），17,110 格實質不同（49 檔：假列 42 檔＋2762、2911、3308、3432、4588、6446、6906），
+     每檔在最後更正點之後 v2/v1 為常數（相對離散 ≤5e-15）＝不含更正點的任一區間 adj 報酬與原檔相同（MON-49 抽 23,543 個區間差 ≤3e-15）。
+- 仍有的已知限制（未修；沿自原檔）：
+  a. 個股層級缺列：tsd 上市有成交、面板無列 2015～2025 共 39,844 格（342 檔；占同期有成交格成交值 0.53%；清單 agents/data_monitor/data07/v2_stock_level_missing_vs_tsd.csv.gz）。
+     其中 16,450 格是 32 檔面板停在 2019-05-16、實際交易到 2021～2023 才下市（2019-05～2023 回測有存活者偏誤；清單 mon49/doubt1_panel_ends_early.csv）；
+     4 檔存託憑證 6,154 格；2024-02-15～03-15 每日約 108～111 檔缺。洞後報酬多記 flag 0（多為 1 日洞）、flag 4 或 5。另 2007～2014 asoul 有成交而面板無列 317 格（10 檔）。
+  b. 2024-02-15～2025-09-23 為 src 3（Yahoo 近似收盤）口徑：對官方收盤中位偏離 0.29pp／日，>2pp 4,142 格（1.1%）；
+     沒有整段尺度不同的股票，但 25 檔有局部段偏離 >10%（221 格；如 2911 2024-02-15～02-27 ×1.39、3308 02-15～03-20 ×1.17、2607 2025-09-08～23 ×4.0、4414 2025-05～07 ×3.8、4763 2025-05～06 ×0.10），
+     段邊界多被原規則 flag 3／5 擋下，少數漏網（例 2374 2025-09-08 −10.8%／09-17 +8.7%，官方 +0.1%／−2.6%；6120 2025-09-08 +10.1%，官方 −0.9%）。
+  c. 6446 原檔 2019-05-15 有一列孤立的上櫃期資料；v2 2024-01-25（轉上市首日）記 flag 5、報酬空值。
+- GOV-01 缺口登記 G01、G02 狀態：在 panel_v2 已修；data_panel/panel 依決定保留原狀。

@@ -48,6 +48,7 @@ f4 = F.stack().dropna(); f4 = f4[f4 == 4]
 pr('  v2 2015 起 flag 4 格數', int((f4.index.get_level_values(0) >= pd.Timestamp('2015-01-01')).sum()), '；依年', pd.Series(f4.index.get_level_values(0).year).value_counts().sort_index().to_dict())
 # 每檔洞的段數（連續缺格段）
 mpos = pd.Series(np.arange(len(idx)), index=idx)
+miss = miss.sort_values(['code', 'date']).copy()
 miss['p'] = miss['date'].map(mpos)
 miss['run'] = (miss.groupby('code')['p'].diff() != 1).cumsum()
 runs = miss.groupby(['code', 'run']).agg(start=('date', 'min'), end=('date', 'max'), n=('p', 'size')).reset_index()
@@ -96,21 +97,31 @@ ev = ev[(ev['ref_price'] > 0) & (ev['prev_close'] > 0)]
 ev['F'] = ev['prev_close'] / ev['ref_price']
 evF = ev.groupby(['date', 'code'])['F'].prod()
 R = B['ret']; Fl = B['flag']
-rows = []
-s3i = s3.index
-s3set = set(s3i)
-for c in sorted(set(s3i.get_level_values(1))):
-    s = C[c].dropna()
-    d3 = s.index[[(d, c) in s3set for d in s.index]]
-    for d in d3:
-        k = s.index.get_loc(d)
-        if k == 0:
-            continue
-        p = s.index[k - 1]
-        tc = tsdi['close'].get((d, c), np.nan); tp = tsdi['close'].get((p, c), np.nan)
-        Fx = float(evF.get((d, c), 1.0))
-        rows.append([c, d, p, R.at[d, c], Fl.at[d, c], tc / tp * Fx - 1 if np.isfinite(tc) and np.isfinite(tp) else np.nan, Fx != 1.0])
-E = pd.DataFrame(rows, columns=['code', 'date', 'prev', 'ret_v2', 'flag_v2', 'ret_official', 'event'])
+# 大偏離格（>10%、2～10%）分布
+big = df[(df['ratio'] - 1).abs() > 0.10]
+pr('  >10% 格：檔數', big['code'].nunique(), '；日期範圍', str(big['date'].min().date()), str(big['date'].max().date()),
+   '；依月', big.groupby(big['date'].dt.to_period('M')).size().astype(int).to_dict())
+pr('   檔別', big.groupby('code').size().sort_values(ascending=False).to_dict())
+mid = df[((df['ratio'] - 1).abs() > 0.02) & ((df['ratio'] - 1).abs() <= 0.10)]
+pr('  2～10% 格：檔數', mid['code'].nunique(), '；依月（前 8）', mid.groupby(mid['date'].dt.to_period('M')).size().sort_values(ascending=False).head(8).astype(int).to_dict())
+first_seg = df[df['date'] <= pd.Timestamp('2024-03-31')]
+pr('  2024-02-15～03-31 子段：|偏離|>2% 格', int(((first_seg['ratio'] - 1).abs() > 0.02).sum()), '／', len(first_seg), '；之後', int(((df.loc[df['date'] > pd.Timestamp('2024-03-31'), 'ratio'] - 1).abs() > 0.02).sum()), '／', int((df['date'] > pd.Timestamp('2024-03-31')).sum()))
+# 向量化：每格前一觀測（v2 本身）、官方前收（tsd 在 v2 前一觀測日的收盤）
+Cv = C.to_numpy(); n_, m_ = Cv.shape
+prev_idx = np.full((n_, m_), -1)
+last = np.full(m_, -1)
+for i in range(n_):
+    prev_idx[i] = last
+    last = np.where(~np.isnan(Cv[i]), i, last)
+TC = tsdi['close'].unstack().reindex(index=idx, columns=C.columns).to_numpy()
+FEV = evF.unstack().reindex(index=idx, columns=C.columns).fillna(1.0).to_numpy() if len(evF) else np.ones((n_, m_))
+Sv = S.to_numpy(); Rv = R.to_numpy(); Flv = Fl.to_numpy()
+ii, jj = np.where(Sv == 3)
+pi = prev_idx[ii, jj]
+ok_ = pi >= 0
+ii, jj, pi = ii[ok_], jj[ok_], pi[ok_]
+r_off = TC[ii, jj] / TC[pi, jj] * FEV[ii, jj] - 1
+E = pd.DataFrame({'code': C.columns[jj], 'date': idx[ii], 'prev': idx[pi], 'ret_v2': Rv[ii, jj], 'flag_v2': Flv[ii, jj], 'ret_official': r_off, 'event': FEV[ii, jj] != 1.0})
 E['ad'] = (E['ret_v2'] - E['ret_official']).abs()
 e = E[E['ret_v2'].notna() & E['ret_official'].notna()]
 pr(f'  src 3 期間單日報酬 v2 對官方：{len(e)} 格，中位絕對差 {e["ad"].median()*100:.3f}pp，>0.5pp {int((e["ad"] > 0.005).sum())}（{(e["ad"] > 0.005).mean()*100:.2f}%），'

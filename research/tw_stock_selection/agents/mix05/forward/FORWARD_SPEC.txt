@@ -1,0 +1,51 @@
+MIX-05 前推紀錄規格（forward_tracker）與操作步驟
+==================================================
+依據：agents/mix05/PREREG.txt 第六～八節（sha256 57ded5ca…a5e4，2026-12-06T17:54:00Z 定版）。本檔只是把 PREREG 寫成操作說明，不新增規則；兩者不一致以 PREREG 為準。
+程式：monthly_check.py（sha256 2efd4715…10d0）、forward_eval.py（7ef5f0b0…99c5），見 CODE.sha256。只讀本機資料、不連網、不下單。
+
+一、時程
+| 日期 | 動作 |
+| 每月最後交易日收盤後（第一次 2026-12-31） | 資料組把 0050 含息收盤更新到當日 → 跑 monthly_check（decision 列） |
+| 下月第一個交易日開盤後（第一次預計 2027-01-04） | 有 0050 OHLC 後再跑一次同一月份 → 補 execution 列（官方開盤價、含息開盤指數） |
+| 2027-12-31 | forward_eval 中期檢視：只描述，不判定 |
+| 2028-12-31 | forward_eval 主評估：判定（可評估時為最終） |
+| 2029-12-31、2030-12-31 | 只有主評估「無法評估」的格才延長；2030-12-31 為最終 |
+2026-10-30、2026-11-30 的月底判斷在定版前，不計入前推（自測列在 forward/selftest_pre_forward.csv，不在正式 tracker）。
+
+二、每月指令（在 agents/mix05/ 下）
+  python3 -I -B monthly_check.py --month 2026-12 --e50 <0050 含息檔 date,adj> --ohlc <0050 OHLC date,open,high,low,close>
+  - 12-31 當晚檔內還沒有 1 月資料：確認 12-31 確為證交所當月最後交易日後加 --assume-last。
+  - 回傳碼 0＝已寫或已存在且一致；2＝資料不足（沒寫任何列，補資料後重跑）；3＝與既有紀錄不一致（已寫 mismatch 列，須人工查原因並在 FINDINGS 揭露）。
+  - 輸出追加到 forward/forward_tracker.csv；印出建議 tee -a forward/monthly_check_log.txt。
+
+三、forward_tracker.csv 欄位（只追加，不覆寫、不刪列；更正＝新增列）
+| 欄位 | 說明 |
+| run_utc | 執行時間（UTC） |
+| row_type | decision／execution／mismatch |
+| decision_date | 判斷日（該月 0050 含息檔最後一列日期） |
+| e50_file、e50_sha256、e50_last_date | 使用的含息檔路徑、sha256、檔內最後日期 |
+| confirm | file_has_next_month（檔內已有下月日期）或 manual_assume_last（人工確認） |
+| e50_tr_close、ma200、ret60 | 判斷日含息收盤、200 日均線、60 日報酬（只用 ≤ 判斷日的列） |
+| regime | 判定環境 bull／range／bear（多頭＝>200 日均且 60 日報酬 >0；空頭＝<均線且 <0；其餘盤整） |
+| prev_decision_date、prev_regime | 上一個月底的判斷（同檔同公式重算） |
+| M3_ws、M3_we、M3_cash、M3_switch | M3 應持有：選股子帳戶、0050、定存比例；與上月相比是否切換 |
+| M4_ws、M4_we、M4_cash、M4_switch | M4 同上 |
+| quarter_end | 是否季底（＝選股季換股訊號日；名單由 forward_eval 產生） |
+| counted | decision_date ≥ 2026-12-31＝計入前推 |
+| exec_date | 判斷日後第一個 0050 有列日（下月第一個交易日；停牌則順延） |
+| e50_open_raw、e50_close_raw、e50_tr_open | 執行日 0050 官方開盤／收盤、含息開盤指數（＝開盤÷收盤×含息收盤） |
+| script_sha256、prereg_sha256 | monthly_check.py 與 PREREG.txt 的 sha256（定版核對） |
+| note | 例：OHLC 待補、停牌、定版前月份 |
+M3＝多頭 (選股 1, 0050 0)｜盤整 (0, 0)｜空頭 (0, 0)；M4＝多頭 (1, 0)｜盤整 (0.5, 0.5)｜空頭 (0, 1)；其餘放定存。
+
+四、評估（forward_eval.py）
+  python3 -I -B -W ignore forward_eval.py --real --eval-date 2028-12-31 --data-end <延伸面板最後日>
+  - 帳戶 2026-12-31 收盤 1,000 萬全現金起算；M3、M4、C_SEL 以凍結引擎重算（嚴成本、成本×2）；基準 0050 含息同期。
+  - 可評估：E1 ≥400 交易日；E2 該格切換 ≥3 次且至少 1 個月底判非多頭；E3 0050 期間 MDD 深於 −15%。
+  - 判定 K1 Sharpe>0050、K2 MDD 淺 ≥10 點、K3 年化 ≥0050−5 點、K4 成本×2 仍 K1～K3。
+  - 核對：引擎重算的每個月底環境須與 tracker decision 列（counted＝True）逐月相同（tracker_audit）；不同以引擎為準並揭露。
+  - 每個評估日只跑一次（輸出檔已存在即拒跑）；選股名單寫在輸出 JSON 的 picks（季訊號日前 10 名）。
+  - 載入層：延伸面板若結構不同，只能改載入層並另存 sha、揭露；引擎、規則、判定不得改。
+
+五、統計力提醒
+歷史上（四個子期間）M3 每年切換約 1.9～3.3 次、M4 約 2.1～4.8 次；兩年前推約 4～9 次切換。兩年 Sharpe 標準誤約 0.7～0.8。即使通過也只是「前推沒有否定」，不是統計證明。
