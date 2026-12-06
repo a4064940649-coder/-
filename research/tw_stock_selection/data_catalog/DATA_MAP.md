@@ -14,7 +14,8 @@
 | 內容 | 位置 | 期間 |
 |---|---|---|
 | 日 K（上市、上櫃、興櫃同表） | `raw/tsd_extra/daily/` | 2015-01～ |
-| 2015 年以前上市日 K | `raw/pre2015/` | 2004～2014 |
+| 2015 年以前上市日 K | `raw/pre2015/asoul_twse_2007_2015H1.csv.gz` | 2007-01～2015-06 |
+| 舊 E3 面板（上市，舊主策略與 w 系列用；調整價、收盤、旗標等） | `research/tw_stock_selection/data_panel/panel/` | 2004～ |
 | 上游官方日 K 倉庫（本機部分複製） | `raw/jb7k6295r7-bot_tw-stock-data/`；最新一份在 scratchpad `tsd/` | 2015～ |
 | 上市每日漲跌家數、漲跌停家數 | `raw/tsd_extra/breadth_twse/` | 2015～ |
 | 0050 官方含息累積報酬（基準） | `raw/e50_tr_official/` | 2015～ |
@@ -34,7 +35,8 @@
 | 月營收彙總表原檔快照 | `raw/tsd_extra/revenue_raw/` | — |
 | 月營收（策略用基底檔） | `research/tw_stock_selection/agents/…/tw_revenue.csv`（見 make_list.py 的 REV_DEFAULT） | — |
 | 月營收申報期限例外 | `raw/rev_deadline_exceptions/` | — |
-| 資產負債表、財報 XBRL 細項、研發費用 | `raw/tsd_extra/bs_hist/`、`fs_xbrl/`、`rd_hist/` | 2013～ |
+| 資產負債表（簡明表） | `raw/tsd_extra/bs_hist/` | 2015Q1～ |
+| 財報 XBRL 細項、研發費用 | `raw/tsd_extra/fs_xbrl/`、`rd_hist/` | 2013～ |
 | 財報實際上傳時間 | `raw/tsd_extra/filing_dates/` | 2013～ |
 | 本益比、殖利率、淨值比（官方） | `raw/tsd_extra/per_twse/`、`per_tpex/`（含 `_early` 2012～2014） | 2012～ |
 
@@ -135,4 +137,4 @@
 - 集保股權分散 2019-06 以前
 - 景氣燈號當時公布值、主計總處 CPI／GDP／失業率
 - 可轉債歷史轉換價、期貨保證金歷史
-- 上櫃 2015 年以前日 K
+- 上櫃 2015 年以前日 K（DATA-03 從櫃買官網補抓中；舊題 tpex_main／o_tpex_pool_extension 用過的上櫃來源未登錄，待查）
