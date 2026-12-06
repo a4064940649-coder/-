@@ -153,3 +153,8 @@
   - `raw/ext_tpex_hist/tables/inst_tpex/2014/2014-12.parquet`（上櫃三大法人僅 2014-12；2007-07～2014-11 端點不提供）
   - `raw/ext_tpex_hist/tables/tpex_qfii_daily_early.parquet`（上櫃外資持股 2012-07-09～2017-12-25；2007-05～2012-07-06 因 HTTP 520 暫停）
   - `raw/ext_tpex_hist/tables/exmark_2007_unmarked.parquet`（17 筆 2007 未標記斷點）
+
+- 補登（MON-20 指出，2026-12-06）：
+  - `agents/s39_first_print_revenue/data/first_print.csv.gz`：月營收首次公布值（2024-07 起；sha 0b9f96f2…c43e27）
+  - `agents/s40_revenue_deadline_pit/data/visibility_cells.csv`：訊號日看不到的股月表（sha 25e0dcb9…b1ac）
+  - `agents/s40_revenue_deadline_pit/data/deadline_calendar.csv`：營收申報期限日曆（sha 5a900a4e…aa1e）

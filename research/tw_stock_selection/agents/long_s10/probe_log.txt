@@ -1,0 +1,72 @@
+=== 探查第 1 次 2026-12-06 06:19:56～06:20:03 UTC（probe_signal.py 第一部分）
+panel 4865 1222 2007-01-02 2008-01-02 2026-10-22 load_s 6.0
+attrs ['AMT', 'AO', 'C', 'CF', 'CHG', 'COLS', 'E50', 'E50C_raw', 'E50O', 'E50O_raw', 'F_MA20', 'F_MA60', 'G', 'IDX', 'LIMDN', 'LIMUP', 'MA60', 'MK', 'N', 'O', 'R', 'REF', 'RET20', 'T', 'V60', 'bad_ret', 'ci', 'e50_missing', 'e50_open_missing', 'e50_source', 'exright_fix', 'exright_info', 'has', 'liq', 'listed', 'nbar', 'not91', 'reduce_fix', 'reduce_info', 't0', 'twii_missing']
+has F_MA20 True
+COSTS keys ['light', 'strict', 'oddlot', 'stress05', 'strict_x2', 'zero']
+strict {'cmult': 1.0, 'xslip': 0.003, 'oddx': 0.0}
+strict_x2 {'cmult': 2.0, 'xslip': 0.003, 'oddx': 0.0}
+F_MA60 == (G>rmean60) from t0: 0
+MK==1 & G NaN cells from t0: 0  MK==1 & MA60 NaN: 0
+MK==1 & no open cells from t0: 18718
+on those: G finite share 1.0  R==0 share 1.0  R NaN share 0.0
+no-open days with G == G[t-1]: 1.0 n 18718
+has XF False
+has XFLAG False
+has EXR False
+has DIV False
+has CF True
+=== 探查第 2 次 06:20:34～06:20:41 UTC（加第二部分）
+panel 4865 1222 2007-01-02 2008-01-02 2026-10-22 load_s 4.7
+attrs ['AMT', 'AO', 'C', 'CF', 'CHG', 'COLS', 'E50', 'E50C_raw', 'E50O', 'E50O_raw', 'F_MA20', 'F_MA60', 'G', 'IDX', 'LIMDN', 'LIMUP', 'MA60', 'MK', 'N', 'O', 'R', 'REF', 'RET20', 'T', 'V60', 'bad_ret', 'ci', 'e50_missing', 'e50_open_missing', 'e50_source', 'exright_fix', 'exright_info', 'has', 'liq', 'listed', 'nbar', 'not91', 'reduce_fix', 'reduce_info', 't0', 'twii_missing']
+has F_MA20 True
+COSTS keys ['light', 'strict', 'oddlot', 'stress05', 'strict_x2', 'zero']
+strict {'cmult': 1.0, 'xslip': 0.003, 'oddx': 0.0}
+strict_x2 {'cmult': 2.0, 'xslip': 0.003, 'oddx': 0.0}
+F_MA60 == (G>rmean60) from t0: 0
+MK==1 & G NaN cells from t0: 0  MK==1 & MA60 NaN: 0
+MK==1 & no open cells from t0: 18718
+on those: G finite share 1.0  R==0 share 1.0  R NaN share 0.0
+no-open days with G == G[t-1]: 1.0 n 18718
+has XF False
+has XFLAG False
+has EXR False
+has DIV False
+has CF True
+no-open days where F_MA60 flips True->False: 53  F_MA20: 148
+exright_info type dict ['n_twt49u', 'n_rights_issue_fallback', 'n_prev_untraded', 'n_total', 'twt49u_last']
+cells raw close drop >5% but G change > -1% (likely ex-right days) from t0: 3908
+  of which F_MA60 flips True->False on that day: 33
+ex pre2014
+    3380 2012-07-19 O 21.55 C 21.6 CF 21.6 R 0.00465 G 0.9287 MA60 0.98936 F60 False F20 False MK 1
+    3380 2012-07-20 O 21.65 C 21.65 CF 21.65 R 0.00231 G 0.93085 MA60 0.98696 F60 False F20 False MK 1
+    3380 2012-07-23 O 21.75 C 21.35 CF 21.35 R -0.01386 G 0.91795 MA60 0.9842 F60 False F20 False MK 1
+    3380 2012-07-24 O 20.0 C 19.9 CF 19.9 R 0.0 G 0.91795 MA60 0.98155 F60 False F20 False MK 1
+    3380 2012-07-25 O 19.9 C 20.25 CF 20.25 R 0.01759 G 0.9341 MA60 0.97938 F60 False F20 False MK 1
+    3380 2012-07-26 O 20.25 C 20.2 CF 20.2 R -0.00247 G 0.93179 MA60 0.97696 F60 False F20 False MK 1
+    3380 2012-07-27 O 20.3 C 20.3 CF 20.3 R 0.00495 G 0.9364 MA60 0.97469 F60 False F20 False MK 1
+ex post2016
+    2903 2026-06-26 O 23.3 C 23.15 CF 23.15 R -0.01068 G 2.76188 MA60 2.70968 F60 True F20 False MK 1
+    2903 2026-06-29 O 23.35 C 23.45 CF 23.45 R 0.01296 G 2.79767 MA60 2.71117 F60 True F20 True MK 1
+    2903 2026-06-30 O 23.45 C 23.0 CF 23.0 R -0.01919 G 2.74398 MA60 2.71127 F60 True F20 False MK 1
+    2903 2026-07-01 O 22.1 C 21.8 CF 21.8 R 0.0023 G 2.75029 MA60 2.71138 F60 True F20 False MK 1
+    2903 2026-07-02 O 21.75 C 22.05 CF 22.05 R 0.01147 G 2.78183 MA60 2.71181 F60 True F20 False MK 1
+    2903 2026-07-03 O 22.05 C 22.05 CF 22.05 R 0.0 G 2.78183 MA60 2.71214 F60 True F20 False MK 1
+    2903 2026-07-06 O 22.05 C 22.55 CF 22.55 R 0.02268 G 2.84491 MA60 2.71353 F60 True F20 True MK 1
+suspension runs >=5 days: 427
+suspension
+    1475 2013-08-23 O nan C nan CF 5.75 R 0.0 G 0.14656 MA60 0.15425 F60 False F20 False MK 1
+    1475 2013-08-26 O 5.35 C 5.35 CF 5.35 R -0.06957 G 0.13637 MA60 0.15351 F60 False F20 False MK 1
+    1475 2013-08-27 O nan C nan CF 5.35 R 0.0 G 0.13637 MA60 0.15294 F60 False F20 False MK 1
+    1475 2013-08-28 O nan C nan CF 5.35 R 0.0 G 0.13637 MA60 0.15256 F60 False F20 False MK 1
+    1475 2013-08-29 O nan C nan CF 5.35 R 0.0 G 0.13637 MA60 0.15199 F60 False F20 False MK 1
+   ... resume
+    1475 2013-09-13 O nan C nan CF 5.35 R 0.0 G 0.13637 MA60 0.14471 F60 False F20 False MK 1
+    1475 2013-09-14 O nan C nan CF 5.35 R 0.0 G 0.13637 MA60 0.14435 F60 False F20 False MK 1
+    1475 2013-09-16 O 5.71 C 5.71 CF 5.71 R 0.06729 G 0.14554 MA60 0.14414 F60 True F20 True MK 1
+    1475 2013-09-17 O nan C nan CF 5.71 R 0.0 G 0.14554 MA60 0.14408 F60 True F20 True MK 1
+    1475 2013-09-18 O nan C nan CF 5.71 R 0.0 G 0.14554 MA60 0.14401 F60 True F20 True MK 1
+shift 0 A2_mismatch 0 n_sig 225 first 2008-02-13 RQ months 225
+shift 1 A2_mismatch 0 n_sig 225 first 2008-02-14 RQ months 225
+shift 2 A2_mismatch 0 n_sig 225 first 2008-02-15 RQ months 225
+shift 3 A2_mismatch 0 n_sig 225 first 2008-02-18 RQ months 225
+maxrss_mb 1339
