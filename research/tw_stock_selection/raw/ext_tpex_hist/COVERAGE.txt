@@ -1,0 +1,36 @@
+DATA-03 上櫃 2015 年以前歷史資料 —— 涵蓋範圍與核對（2026-12-06；核對數字出自 tables/check_result.json，由 check_all.py 產生）
+====================================================================
+一、上櫃日 K  tables/daily/<年>/<YYYY-MM>.parquet
+  起訖 2007-07-02～2014-12-31，1,870 個交易日，1,101,145 列；每日約 520（2007）～690（2014）檔。欄位、型別與 raw/tsd_extra/daily 完全相同（market=tpex），
+  可 tsd_extra_load.load('daily', root='raw/ext_tpex_hist/tables') 讀，與 2015 起直接 concat。
+  逐年：2007 128 日 68,622 列｜2008 249 日 134,606｜2009 251 日 136,278｜2010 251 日 138,741｜2011 247 日 144,417｜2012 250 日 154,830｜2013 246 日 158,040｜2014 248 日 165,611
+  口徑：無成交→開高低收、漲跌為空值且 price_basis=無成交；除權息日官方漲跌欄寫「除權／除息／除權息」→change 空值（與 tsd_extra 相同，原字在 daily_extra 的 change_raw）；
+        limit＝一價到底時依漲跌正負標 up/down/flat（用 tsd_extra 2015 全年 16.9 萬列驗證規則一致）。
+  舊式 5 碼權證（代號 7xxxx，官方 2007～2011 混在「不含權證」查詢裡）移到 tables/daily_old_warrants/<年>.parquet（381,931 列），不在主面板。
+  官方多給的欄位（最後買賣價、次日漲跌停價、漲跌原字）：tables/daily_extra/<年>.parquet
+  缺日：無。2007-01～2007-06 官方不提供（缺口）。
+二、核對
+  (a) 接縫：官網 2015 抽 21 日（2015-01-05 起）與 tsd_extra 上櫃逐筆比對 14,561 列，代號集合完全一致、全部 12 個欄位（含收盤、成交股數）0 差異。
+      2014-12-31 → 2015-01-05：兩日都有成交的 656 檔，2015-01-05 收盤−漲跌＝本資料 2014-12-31 收盤，656/656；兩日代號集合皆 684 檔、完全相同。
+  (b) 交易日曆 vs 上市日 K（raw/pre2015）2007-07-02～2014-12-31：兩邊都是 1,870 日，差異日 0。（週六補班日 14 個已含在內）
+  (c) 除權息：8299 群聯、5483 中美晶、5347 世界、3293 鈊象、4105 東洋 共 36 個 otc_exright 事件：日 K 都有「除X」字樣且種類相同 36/36；
+      前一交易日收盤＝官方前收 36/36；開盤跳動與官方參考價跌幅差距 ≤7 個百分點 36/36。
+      全面比對 2008～2014：日 K 除權息字樣 2,828 筆、otc_exright 2,705 筆、兩邊都有 2,663。
+        otc_exright 漏掉的 165 筆（2008:45、2009:41、2010:26、2011:22、2012:18、2013:10、2014:3，多為後來下市或轉上市的股票）→ 列在 tables/exmark_from_daily.parquet（in_otc_exright=False）
+        otc_exright 有但日 K 當天沒字樣 42 筆，全集中在颱風休市日 2008-07-28、2009-08-07、2012-08-02、2013-08-21、2014-07-23（實際除權息順延到下一交易日；otc_exright 記的是原排定日，用它還原價要往後順延）。
+  (d) 內部一致：收盤−漲跌＝前一交易日收盤 99.983%（1,058,306 列；排除除權息、減資日）；不符 176 列多為颱風順延的除權息日及減資／停復牌。
+三、上櫃除權息 2007
+  官方計算結果表 2007 年只有 3 筆（2007-12-17～19）：tables/otc_exright_official_2007_2014.parquet。
+  2007-07～12 的除權息日由日 K 字樣抽出 384 筆（tables/exmark_from_daily.parquet，只有日期與種類、沒有權息值）；2007-01～06 無資料。
+四、上櫃外資持股逐日（續補）
+  本次 2017-10-06～2017-12-25，55 日、40,831 列：精簡表 tables/tpex_qfii_daily_early.parquet（欄位同 ext_ownership/derived/tpex_qfii_daily.parquet）。
+  仍缺 2007-05-02～2017-10-05。未被擋，續抓指令見下。
+五、未完成
+  三大法人上櫃逐股 2007～2014（tsd_extra/inst_tpex 只有 2015 起，缺的是整段 2007～2014，不只 2012-05 以前）：端點探測未執行。
+  除權息計算結果表 2008～2014 逐年 7 發（可補 otc_exright 漏的 165 筆權息值）：未執行。
+六、續抓（在 research/tw_stock_selection/raw/ext_tpex_hist/ 下依序執行，不要同時跑）
+  python3 -I -B ../ext_ownership/fetch_tpex_qfii.py --start 2007-05-02 --end 2017-12-25 --order desc --max-seconds 7000   （約 2,700 發、每發約 5 秒，要跑 2 次）
+  python3 -I -B fetch_qfii_dates.py weekend_makeup_days.txt
+  for y in 2008 2009 2010 2011 2012 2013 2014; do python3 -I -B fetch_once.py "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=$y/01/01&endDate=$y/12/31&response=json" raw_dl/exright/exDailyQ_$y.json.gz || break; done
+  python3 -I -B fetch_tpex_hist.py --kind inst --start 2007-07-02 --end 2014-12-31 --max-seconds 7000   （先手動試 1 發確認端點與格式）
+  之後：python3 -I -B build_exright.py；python3 -I -B build_qfii_early.py；python3 -I -B check_all.py；python3 -I -B make_sums.py

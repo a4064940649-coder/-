@@ -1,0 +1,22 @@
+DATA-03 上櫃 2015 年以前歷史資料補抓 —— 來源紀錄（資料部，抓取 2026-12-06 UTC 00:44～03:40）
+====================================================================
+所有檔的 sha256 在 SHA256SUMS.txt（make_sums.py 產生）；整理面板每年另有 tables/daily/<年>/SHA256SUMS、_parts.tsv、_sources.tsv。
+共同規則：只打櫃買中心官網公開 JSON 端點；不登入、不帶 cookie、不帶個人資料；User-Agent「research-data-fetch/1.0 (python-urllib)」；
+  每發間隔 ≥3.5 秒（外資持股沿用 fetch_tpex_qfii.py 的 4 秒）；同一時間只有一支程式在發請求（chain2.sh 依序串接）；
+  HTTP 非 200／非 JSON／stat 不是 ok／日期不符 → 立刻停。本次全程沒有遇到任何擋阻或錯誤。
+使用條款摘要：櫃買中心網站資料著作權屬該中心，供投資人參考；僅內部研究、不再散布、不做商業使用。
+
+一、上櫃股票每日收盤行情（所有證券，不含權證、牛熊證）
+  端點：https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date=YYYY/MM/DD&type=EW&response=json （西元日期參數可用，回應內為民國日期）
+  程式：fetch_tpex_hist.py --kind daily；週一到週五＋週六補班日（weekend_makeup_days.txt，取自上市日 K 日曆）
+  原檔：raw_dl/daily/<年>/<YYYYMMDD>.json.gz（官方回應逐位元 gzip）1,891 檔＝2007-07-02～2014-12-31 的 1,870 個交易日＋2015 接縫抽樣 21 日；
+        0 列的日子（假日、颱風休市、以及 2007-07-02 以前）記在 raw_dl/daily/_empty.txt（106 日）。
+  官方最早只到 2007-07-02：2007-01-02、2007-04-02、2007-06-29 皆回 0 列（stat ok）。
+二、上櫃除權除息計算結果表
+  端點：https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=YYYY/01/01&endDate=YYYY/12/31&response=json
+  只抓 2007 年 1 發：raw_dl/exright/exDailyQ_2007.json.gz，官方 2007 年只有 3 筆（最早 2007-12-17）。
+三、上櫃外資持股逐日（續補 raw/ext_ownership 既有資料）
+  端點與程式：../ext_ownership/fetch_tpex_qfii.py（原樣執行，沒改）；原檔寫入 ../ext_ownership/tpex_qfii_daily/2017/（與既有格式相同）
+  本次新增 55 個交易日 2017-10-06～2017-12-25（上次 522 的 2017-12-25 先試 1 次即成功）。因交回時間到而手動停止（非被擋）。
+  fetch_qfii_dates.py：補 fetch_tpex_qfii.py 日曆漏掉的週六補班日用（同端點、同檢查），本次尚未執行到。
+四、其他程式：parse_lib.py（解析）、build_tables.py（面板）、build_exright.py、build_qfii_early.py、check_all.py（核對）、fetch_once.py（單發探測）、make_sums.py。
