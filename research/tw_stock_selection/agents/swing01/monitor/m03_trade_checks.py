@@ -38,10 +38,13 @@ dk['date'] = pd.to_datetime(dk['date'])
 a = pd.read_csv(RAW / 'pre2015/asoul_twse_2007_2015H1.csv.gz', dtype={'code': str}, parse_dates=['date'])
 a = a[(a['date'] >= '2014-01-01') & (a['date'] < '2015-01-05') & (a['code'].isin(codes + ['0050']))]
 dk = pd.concat([a[['date', 'code', 'open', 'close', 'change', 'volume', 'amount']], dk[['date', 'code', 'open', 'close', 'change', 'volume', 'amount']]]).drop_duplicates(['date', 'code'], keep='last')
-cal = pd.DatetimeIndex(sorted(dk.loc[dk.code == '0050', 'date'].unique()))
-cal = cal[cal <= '2026-10-22']
+# 交易日曆：原始 0050 日 K 在 2025-06-11～06-17 缺 5 天（原始檔缺口），改用原始日 K 全部上市代號出現過的日期
+cal = pd.DatetimeIndex(sorted(set(pd.to_datetime(sum([pd.read_parquet(f, columns=['date'])['date'].unique().tolist() for f in fs], []))) | set(a['date'])))
+cal = cal[(cal >= '2014-01-01') & (cal <= '2026-10-22')]
 ex = pd.concat([pd.read_csv(f, dtype={'code': str}) for f in sorted(glob.glob(str(RAW / 'twt49u/twse-exright/*/*.csv.gz')))])
 ex['date'] = pd.to_datetime(ex['date']); ex = ex[ex.code.isin(codes)].drop_duplicates(['date', 'code'], keep='last')
+rdc = pd.read_csv(RAW / 'twse_reduce/twse_reduce_events.csv', dtype={'code': str}, parse_dates=['date'])
+ex = pd.concat([ex, rdc[rdc.code.isin(codes)][['date', 'code', 'prev_close', 'ref_price']].assign(type='減資')]).drop_duplicates(['date', 'code'], keep='last')
 rows = []
 for i, tag in pick:
     r = tr.loc[i]; c = r.code; Hh = H[r.cell]; stop = 0.15 if Hh > 15 else 0.08
@@ -72,7 +75,7 @@ for i, tag in pick:
     for d in days[1:]:
         if d in xe.index and np.isfinite(kk.at[d, 'close']):
             pc = k[k.index < d]['close'].iloc[-1]
-            fac *= pc / xe.at[d, 'ref_price'] if 0.899 <= kk.at[d, 'close'] / xe.at[d, 'ref_price'] <= 1.101 else 1.0
+            fac *= pc / xe.at[d, 'ref_price'] if (xe.at[d, 'type'] == '減資' or 0.899 <= kk.at[d, 'close'] / xe.at[d, 'ref_price'] <= 1.101) else 1.0
         val.append((d, fac))
     # 停損／時間：逐日收盤市值（含息）÷買進金額
     trig = None
@@ -101,7 +104,13 @@ for i, tag in pick:
             if o <= ld + 1e-9:
                 notes.append(f'{d.date()} 開盤 {o} ≤ 跌停 {ld}'); j += 1; continue
             notes.append(f'{d.date()} 應可賣（開盤 {o}）'); break
-        chk['出場日正確（含延後）'] = (j == ix)
+        # 成交值 5% 上限：第一個可賣日若部位開盤市值 > 5% 成交值 → 分日賣
+        if j < ix and j < len(cal):
+            d = cal[j]; amt = k['amount'].get(d, np.nan); vo = sh * val[cal.get_loc(d) - ie - 1][1] * k.at[d, 'open']
+            if vo > 0.05 * amt:
+                notes.append(f'{d.date()} 部位 {vo:,.0f} > 5% 成交值 {0.05*amt:,.0f} → 分日賣')
+                j += 1
+        chk['出場日正確（含延後／分日）'] = (j == ix)
         chk_note = '；'.join(notes)
     else:
         chk_note = ''
@@ -110,7 +119,8 @@ for i, tag in pick:
     fac_x = val[-1][1] if val else 1.0
     gross = sh * fac_x * o_x * (1 - sl2)
     net = gross - max(20.0, gross * FEE) - gross * TAX
-    chk['賣出淨額（原始價＋TWT49U 因子）≈ 紀錄'] = abs(net / r.proceeds - 1) < 2e-3
+    if not any('分日賣' in x for x in chk_note.split('；')):
+        chk['賣出淨額（原始價＋TWT49U／減資因子）≈ 紀錄'] = abs(net / r.proceeds - 1) < 2e-3
     nex = sum(1 for d in days[1:] if d in xe.index)
     rows.append(dict(cell=r.cell, tag=tag, code=c, sig=str(r.sig_date.date()), ent=str(r.ent_date.date()), exit=str(r.exit_date.date()), why=r.why,
                      hold=int(r.hold_days), shares=sh, open_e=o_e, limup=round(lu, 2), open_x=o_x, ex_events=nex, div_factor=round(fac_x, 5),
