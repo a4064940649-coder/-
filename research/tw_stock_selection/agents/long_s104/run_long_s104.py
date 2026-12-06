@@ -8,7 +8,9 @@ import numpy as np, pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-DRY = os.environ.get('DRY') == '1'
+DRYV = os.environ.get('DRY', '')
+DRY = DRYV == '1'          # 乾跑 1：只到 A4／名單／可融券（不跑套筒）
+DRY2 = DRYV == '2'         # 乾跑 2：套筒換成假引擎（淨值為固定正弦、報酬 0 的假交易），只檢查程式路徑能跑完；不跑任何真套筒、輸出只寫 scratchpad
 SCR = Path('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s104')
 SCR.mkdir(parents=True, exist_ok=True)
 sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
@@ -24,7 +26,9 @@ def log(*a):
 
 # ---------------------------------------------------------------- 啟動核對
 assert sha(HERE / 'PREREG.txt') == (HERE / 'PREREG.sha256').read_text().split()[0], 'PREREG 與登記 sha 不符'
-if not DRY:
+OUT = SCR / 'dry2' if DRY2 else HERE
+OUT.mkdir(parents=True, exist_ok=True)
+if not (DRY or DRY2):
     for ln in (HERE / 'CODE.sha256').read_text().splitlines():
         h, f = ln.split()
         assert sha(HERE / f) == h, f'{f} 與 CODE.sha256 不符'
@@ -108,10 +112,19 @@ if DRY:
     sys.exit(0)
 
 # ---------------------------------------------------------------- 正式：A3／A0 不過就停
-k1rows_check = {}
-_, _, _ = None, None, None
-acc['A3_ok'] = None
 assert acc['A0_ok'] and acc['A4_ok'], f'驗收不過：{acc}'
+if DRY2:
+    def _stub(d_, side, cand, exitf, t_start, t_end, slots=10, **kw):
+        nav = np.full(d_.T, np.nan); tt = np.arange(t_start, t_end + 1)
+        nav[t_start:t_end + 1] = 1.0 + 0.01 * np.sin(tt / 50.0)
+        lg = []
+        for t in range(t_start, t_end):
+            c = cand(t)
+            if c is not None and len(c):
+                for j in list(c)[:slots]:
+                    lg.append((int(j), t + 1, min(t + 21, t_end), 0.0, 'rebal'))
+        return nav, pd.DataFrame(lg, columns=['j', 'ent_t', 'exit_t', 'ret', 'why'])
+    L.sleeve = _stub
 
 # k1_run 的 rows 不對外，用 hold_to 反推：包一層 sleeve 攔截
 _orig_sleeve = L.sleeve
@@ -142,7 +155,7 @@ acc['A1'] = dict(k1_w0=float((S.overlay(b3, z, 0.0) / b3 - 1).abs().max()), k2_w
 acc['A1_ok'] = max(acc['A1'].values()) < 1e-12
 log('A1 A2 A3', json.dumps({k: acc[k] for k in ('A1', 'A2', 'A3')}))
 del nZ, tZ, nZL, tZL, mm
-if not (acc['A1_ok'] and acc['A2_ok'] and acc['A3_ok']):
+if not (acc['A1_ok'] and acc['A2_ok'] and acc['A3_ok']) and not DRY2:
     res['acceptance'] = acc
     (SCR / 'stopped_acc.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
     log('驗收不過，停止'); (HERE / 'run_log.txt').write_text('\n'.join(LOG) + '\n'); sys.exit(3)
@@ -202,7 +215,7 @@ K1['main'] = summarize(P20m)
 log('K1 main done')
 NAVM['K1_short_main'] = navm[0]
 NAVM['K1_combo_w0.3'] = S.overlay(b3, navm[0], 0.3); NAVM['K1_combo_w0.5'] = S.overlay(b3, navm[0], 0.5)
-pd.DataFrame({f's{si}': navm[si] for si in S.SHIFTS}).round(6).to_csv(HERE / 'nav_k1_paths.csv.gz')
+pd.DataFrame({f's{si}': navm[si] for si in S.SHIFTS}).round(6).to_csv(OUT / 'nav_k1_paths.csv.gz')
 
 
 def cnt(P20, *keys):
@@ -368,6 +381,7 @@ desc['elig_calibration'] = dict(picks_2015on=len(picks), real_not_shortable=int(
                                 picks_pre2015=int(sum(len(rowsK[k]) for k in rk if k < t_m)),
                                 pre2015_proxy_no=int(sum(not PROXY[k, j] for k in rk if k < t_m for j in rowsK[k])))
 desc['candidates'] = dict(median=float(np.median(list(ncand.values()))), min=int(min(ncand.values())),
+                          lowest5={str(P.IDX[k].date()): v for k, v in sorted(ncand.items(), key=lambda x: x[1])[:5]},
                           median_2008_2009=float(np.median([v for k, v in ncand.items() if P.IDX[k].year <= 2009])))
 # 主路徑成績單（DSR 用 N）
 desc['main_report'] = dict(short={k: S.brief_win(s0, k, S.N_TRIALS) for k in WK}, combo_w03={k: S.brief_win(cb0, k, S.N_TRIALS) for k in WK},
@@ -448,7 +462,7 @@ res['K3'] = dict(status='做不到（長期版不做）', reason='權證逐日�
 res['acceptance'] = acc
 res['acceptance_all_ok'] = bool(all(v for k, v in acc.items() if k.endswith('_ok')))
 res['meta'].update(runtime_s=round(time.time() - t00), maxrss_mb=rss(), months=len(MONTHS))
-pd.DataFrame({k: (v.reindex(IDXB) if isinstance(v, pd.Series) else v) for k, v in NAVM.items()}, index=IDXB).round(6).to_csv(HERE / 'nav_main.csv.gz')
-(HERE / 'results.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
+pd.DataFrame({k: (v.reindex(IDXB) if isinstance(v, pd.Series) else v) for k, v in NAVM.items()}, index=IDXB).round(6).to_csv(OUT / 'nav_main.csv.gz')
+(OUT / 'results.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
 log('done', res['meta'])
-(HERE / 'run_log.txt').write_text('\n'.join(LOG) + '\n')
+(OUT / 'run_log.txt').write_text('\n'.join(LOG) + '\n')
