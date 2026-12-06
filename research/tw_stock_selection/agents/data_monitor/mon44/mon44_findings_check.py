@@ -34,7 +34,7 @@ B = rb[[c for c in rb.columns if c.startswith('body_')]]; B.columns = [c[5:] for
 for seg, (a, b) in (('train', ('2008-01-01', '2019-03-31')), ('valid', ('2019-04-01', '2026-10-31'))):
     cm = B.loc[a:b].corr(min_periods=60)
     off = cm.where(~np.eye(len(cm), dtype=bool))
-    vals = off.stack()
+    vals = off.stack().dropna()
     print(f'\n=== 本體兩兩相關 {seg}：{len(vals)//2} 對；0～0.5 之間 {(vals.between(0, 0.5)).sum()//2} 對、>0.5 {(vals > 0.5).sum()//2} 對、<0 {(vals < 0).sum()//2} 對')
     for k in ('N5', 'N4', 'N1'):
         print(f'  {k} 對其他成分最大 {off[k].max():.3f}、最小 {off[k].min():.3f}')
