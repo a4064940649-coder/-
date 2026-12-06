@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetchlib as F
 idx = list(csv.DictReader(open(os.path.join(F.BASE, 'cbc/cbc_news_index.csv'), encoding='utf-8')))
 pat = re.compile(sys.argv[1] if len(sys.argv) > 1 else r'(\d{2,3})年(\d{1,2})月(份)?(金融情況|貨幣總計數|金融情勢)')
-sel = [r for r in idx if pat.search(r['title']) and r['href'] and r['date'] >= '2008-01-01']
+sel = [r for r in idx if pat.search(r['title']) and r['href'] and r['date'] >= (sys.argv[2] if len(sys.argv) > 2 else '2008-01-01')]
 print('selected', len(sel), flush=True)
 for r in sorted(sel, key=lambda r: r['date']):
     href = r['href'] if r['href'].startswith('http') else 'https://www.cbc.gov.tw' + r['href']

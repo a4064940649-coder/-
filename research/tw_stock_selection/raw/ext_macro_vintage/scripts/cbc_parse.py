@@ -32,6 +32,12 @@ def parse(t):
     # 句子：「M1B及M2年增率分別(上升|下降)?為x%及y%」
     m = re.search(r'M1B及M2年增率分別(?:[^0-9%-]{0,12}?)' + NUM + r'%及' + NUM + '%', s1)
     if m: out['m1b_yoy_sentence'], out['m2_yoy_sentence'] = float(m.group(1)), float(m.group(2))
+    if 'm1b_yoy_sentence' not in out:
+        m = re.search(r'M1A[、,]M1B及M2年增率分別(?:[^0-9%-]{0,12}?)' + NUM + r'%[、,]' + NUM + r'%及' + NUM + '%', s1)
+        if m: out['m1b_yoy_sentence'], out['m2_yoy_sentence'] = float(m.group(2)), float(m.group(3))
+    # 舊表（2007～）：「M1B年增率 9.14 7.36 M2年增率 4.65 5.16」（第一個數＝當月）
+    m = re.search(r'M1B年增率\s*' + NUM + r'\s+' + NUM + r'\s+M2年增率\s*' + NUM, s.replace('M1B 年增率', 'M1B年增率').replace('M2 年增率', 'M2年增率'))
+    if m: out['m1b_yoy_table'], out['m2_yoy_table'] = float(m.group(1)), float(m.group(3))
     # 表：M1B 月增 年增 累計年增 ；M2 同
     m = re.search(r'M1B\s+' + NUM + r'\s+' + NUM + r'(?:\s+' + NUM + r')?\s+M2\s+' + NUM + r'\s+' + NUM, s)
     if m:

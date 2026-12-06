@@ -6,6 +6,7 @@ OUT = os.path.join(F.BASE, 'cbc', 'cbc_news_index.csv')
 def parse(t):
     return re.findall(r'<li><span class="num">(\d+)</span><time>([\d-]+)</time><a href="([^"]*)" title="([^"]*)"', t)
 rows = []
+STOP = sys.argv[3] if len(sys.argv) > 3 else '2007-12-01'
 start, end = int(sys.argv[1]) if len(sys.argv) > 1 else 1, int(sys.argv[2]) if len(sys.argv) > 2 else 400
 for pg in range(start, end + 1):
     try:
@@ -17,7 +18,7 @@ for pg in range(start, end + 1):
     if not L: print('no rows', pg); break
     rows += [(pg,) + x for x in L]
     print(pg, L[0][1], L[-1][1], len(L), flush=True)
-    if L[-1][1] < '2007-12-01': break
+    if L[-1][1] < STOP: break
 with open(OUT, 'a', newline='', encoding='utf-8') as f:
     w = csv.writer(f)
     if f.tell() == 0: w.writerow(['page', 'num', 'date', 'href', 'title'])
