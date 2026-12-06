@@ -158,3 +158,5 @@
   - `agents/s39_first_print_revenue/data/first_print.csv.gz`：月營收首次公布值（2024-07 起；sha 0b9f96f2…c43e27）
   - `agents/s40_revenue_deadline_pit/data/visibility_cells.csv`：訊號日看不到的股月表（sha 25e0dcb9…b1ac）
   - `agents/s40_revenue_deadline_pit/data/deadline_calendar.csv`：營收申報期限日曆（sha 5a900a4e…aa1e）
+
+- 補登（MON-27，2026-12-06）：處置名單 o19 衍生檔 DISP_OFFICIAL_v2（證交所處置年檔封存，2003 起；2011 起與 upstream_tsd 來源逐筆核對，去掉 DR／ETF 後 1,496／1,496 一致；2010 以前列數偏低、未驗證）。路徑見 agents/long_s14/PREREG.txt。另：本檔處置來源的 disposal 檔實際副檔名為 .csv.gz。
