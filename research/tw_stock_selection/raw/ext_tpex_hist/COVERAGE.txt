@@ -68,3 +68,6 @@ DATA-03 上櫃 2015 年以前歷史資料 —— 涵蓋範圍與核對（2026-12
             foreign＋trust＋dealer＝total、dealer_self＋dealer_hedge＝dealer 皆 100%；交易日與日 K 一致（24 日）；代號全在當日日 K 內。
   [3] 03:01 上櫃外資持股逐日 第 1 輪開始（背景）：fetch_tpex_qfii.py --start 2007-05-02 --end 2017-10-05 --order desc --max-seconds 7000；log logs/qfii_run2.log
       進度 03:22：第 1 輪已抓 200 發，回到 2016-12-14，無錯誤（每發約 4.9 秒）。
+      第 1 輪 03:01～04:58 正常結束（到 --max-seconds，exit 0）：1,262 發全部 200，回到 2012-10-04；log logs/qfii_run2.log；原檔逐一解壓檢查 0 損壞。
+      （總監通知工作程序曾重啟；查核結果第 1 輪在重啟前已自行跑完，沒有半截檔／.tmp。）
+      第 2 輪 05:32 開始（背景）：同指令續抓（已存在的日子自動跳過），log logs/qfii_run3.log。
