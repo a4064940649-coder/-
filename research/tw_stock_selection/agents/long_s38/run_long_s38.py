@@ -28,8 +28,8 @@ def say(*a):
     print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
 
 
-N_LEDGER, N_RESERVE, N_CELLS = 4270, 20, 16
-N_TRIALS = N_LEDGER + N_RESERVE + N_CELLS                      # 4,306（PREREG 第五節）
+N_LEDGER, N_RESERVE, N_CELLS = 4275, 10, 16
+N_TRIALS = N_LEDGER + N_RESERVE + N_CELLS                      # 4,301（PREREG 第五節，修訂後）
 _last = (AG / 'data_monitor' / 'trial_ledger.csv').read_text().strip().splitlines()[-1].split(',')
 assert int(_last[2]) == N_LEDGER, f'trial_ledger 最後一列不是 {N_LEDGER}：{_last}'
 
@@ -374,7 +374,7 @@ REF['S139_A_v3（s139_on_v3.json，%）'] = dict(seg=S139['seg'], bears=S139['be
 out = dict(
     topic='LONG-S38：S38 風險偏好選擇表 16 格，2008-01～2026-10 長期帳戶重跑（描述性；任何格都不改預設）',
     PREREG_sha256=sha(HERE / 'PREREG.txt'), CODE_sha256=sha(Path(__file__)), n_trials=N_TRIALS,
-    n_trials_note='N＝4,270（trial_ledger 最後一列 LONG-S57）＋LONG-S8、LONG-S30 各預留 10＋本題 16 格＝4,306；總監會依實際更正',
+    n_trials_note='N＝4,275（trial_ledger 最後一列 LONG-S8）＋LONG-S30 預留 10＋本題 16 格＝4,301（第一版 4,306 已在結果前修訂）；總監會依實際更正；格−現行一律自己相減，不用 bench=base',
     units='比例（0.2344＝23.44%）；*_pp 為百分點；CAGR＝245 日口徑，CAGR_cal／cagr_full_cal_s75＝日曆天口徑',
     acceptance=acc, cells=CELLS, current=CUR, path_keys=[k for k, _, _ in KEYS], main_path=MAINK,
     main=MAIN, main_npos=NPOS, median20=med, worst20=worst, diff_vs_CUR=dif, questions=Q,
