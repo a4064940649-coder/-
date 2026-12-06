@@ -5,7 +5,9 @@
          in_otc_exright（raw/tsd_extra/otc_exright 是否有同日同代號）。只有日期與種類，沒有權值息值。
 2. tables/otc_exright_official_2007_2014.parquet：官方「除權除息計算結果表」exDailyQ 逐年原檔（raw_dl/exright/）解析，
    欄位比照 otc_exright（date, code, prev_close, ref_price, value, type, open_base, source, kind_raw）再加 name、limit_up、limit_down、
-   cash_div、stock_div_per1000、in_otc_exright。官方最早一筆 2007-12-17（2007 全年只有 3 筆）。"""
+   cash_div、stock_div_per1000、in_otc_exright；DATA-04 加 right_value（權值）、div_value（息值）。官方最早一筆 2007-12-17（2007 全年只有 3 筆）。
+3. DATA-04：exmark_from_daily.parquet 另加 in_official（官方 exDailyQ 有無同日同代號）、off_prev_close、off_ref_price、
+   right_value、div_value、value、off_type（取自 2.，只對同日同代號完全相符的列填值）——補回 otc_exright 漏的事件的權值息值。"""
 import glob, gzip, json, sys
 from pathlib import Path
 import pandas as pd
@@ -42,6 +44,7 @@ if rows:
         y, mo, da = s.split('/'); return pd.Timestamp(int(y) + 1911, int(mo), int(da))
     o = pd.DataFrame({'date': d['除權息日期'].map(roc), 'code': d['代號'].str.strip(), 'name': d['名稱'].str.strip()})
     o['prev_close'] = L.num(d['除權息前收盤價']); o['ref_price'] = L.num(d['除權息參考價']); o['value'] = L.num(d['權值+息值'])
+    o['right_value'] = L.num(d['權值']); o['div_value'] = L.num(d['息值'])
     o['kind_raw'] = d['權/息'].str.strip(); o['type'] = o.kind_raw.str.replace('除', '', regex=False)
     o['open_base'] = L.num(d['開始交易基準價']); o['source'] = 'exDailyQ'
     o['limit_up'] = L.num(d['漲停價']); o['limit_down'] = L.num(d['跌停價'])
@@ -51,3 +54,14 @@ if rows:
     o.to_parquet(HERE / 'tables/otc_exright_official_2007_2014.parquet', index=False)
     print('official exright', len(o), o.date.min(), o.date.max(), 'new vs otc_exright', int((~o.in_otc_exright).sum()),
           o.assign(y=pd.to_datetime(o.date).dt.year).groupby('y').size().to_dict())
+
+    # 3. 把官方權值息值併回日 K 字樣表（同日同代號完全相符才填）
+    oo = o.rename(columns={'prev_close': 'off_prev_close', 'ref_price': 'off_ref_price', 'type': 'off_type'})[
+        ['date', 'code', 'off_prev_close', 'off_ref_price', 'right_value', 'div_value', 'value', 'off_type']]
+    m = pd.read_parquet(HERE / 'tables/exmark_from_daily.parquet')
+    m = m.merge(oo, on=['date', 'code'], how='left')
+    m.insert(m.columns.get_loc('in_otc_exright') + 1, 'in_official', m['off_type'].notna())
+    m.to_parquet(HERE / 'tables/exmark_from_daily.parquet', index=False)
+    g = m[~m.in_otc_exright & (pd.to_datetime(m.date) >= '2008-01-01')]
+    print('exmark not in otc_exright (2008-2014)', len(g), 'filled from official', int(g.in_official.sum()),
+          'type same', int((g.type == g.off_type).sum()), 'unfilled', g[~g.in_official][['date', 'code', 'name', 'mark']].astype(str).values.tolist())
