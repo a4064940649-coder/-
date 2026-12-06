@@ -1,0 +1,88 @@
+== T0 重建（DATA-08 版 build_cbc_table.py）與現表逐位元組相同（只有 news/ 來源時）
+PASS T0 --out 重建 csv sha 等於現表  a29a0076eb627139f9a4800ed4813502d2c5904202b124ee5060657610d75b4e
+PASS T0 --out 重建 problems sha 等於現表
+PASS T0 預設路徑重建：判定相同、不改寫  重建結果與現表逐位元組相同，不改寫。
+== T1 正常月：2026-10 新聞稿只在快照（monthly 追加）＋國發會同期兩份 PDF（202502_1、202502_2）
+200 snapshots/20261223/lp-302-1-1-20.html 45107
+200 snapshots/20261223/lp-302-1-2-20.html 45869
+200 snapshots/20261223/lp-302-1-3-20.html 45305
+央行 2026-08 已在表上，略過
+央行 2026-09 已在表上，略過
+200 snapshots/20261223/cp-302-195215-0cac3-1.html 44799
+央行 2026-10 追加 7.08 7.11 table=sentence 
+200 snapshots/20261223/EF17M01.csv 144313
+200 snapshots/20261223/EF15M01.csv 144074
+200 snapshots/20261223/31564_monthly_list.csv 6184
+200 snapshots/20261223/27543_press_list.csv 13845
+國發會月刊清單 22 列（20 期），已抓 20 列，未抓 2 列：['202502', '202502']
+200 monthly_pdf/202502_1.pdf 5002201
+國發會 2024-12 追加 38 紅燈 monthly_pdf/202502_1.pdf
+200 monthly_pdf/202502_2.pdf 5025694
+國發會 2025-01 追加 34 黃紅燈 monthly_pdf/202502_2.pdf
+國發會新聞稿清單最新： ('2026-10', '2026-11-27')
+PASS T1 2026-10 已追加
+PASS T1 追加列除 note 外與原表逐欄相同  {'note': ('monthly_snapshot 20261223', '')}
+PASS T1 追加列 note＝monthly_snapshot 20261223  monthly_snapshot 20261223
+PASS T1 其餘 231 列不變
+PASS T1 新聞稿只抓 2026-10 一則（2026-08、09 已在表上未抓）  ['https://www.cbc.gov.tw/tw/cp-302-195215-0cac3-1.html']
+PASS T1 國發會同期兩份 PDF 都抓  ['202502_2.pdf', '202502_1.pdf']
+PASS T1 兩份各自的資料月都追加（2 列）  [('2024-12', '38'), ('2025-01', '34')]
+PASS T1 追加國發會列與原表（parse_ndc.py）逐欄相同（source 文字除外）  [{}, {}]
+PASS T1 其餘 22 期 PDF 未重抓（以網址判斷）  10
+PASS T1 build_cbc_table 讀 snapshots/ 重建：與 monthly 追加後的表逐位元組相同、不改寫  重建結果與現表逐位元組相同，不改寫。
+PASS T1 --out 重建 sha＝追加後表 sha
+PASS T1 本次抓取紀錄（舊 6 筆之後）每筆含 pid／lock_wait_s／gap_prev_start_s／start_ts  6
+PASS T1 request_lock_log 每個實際請求一筆  (10, 10)
+== T2 防呆：現表含 news/、snapshots/ 以外來源的列 → 拒絕覆寫
+PASS T2a 有來源不明列：exit 2、拒絕、檔案不變  ['拒絕覆寫 <scratchpad>/t/t2/cbc_m1b_m2_vintage.csv：現表 1 列會消失、0 列會改變（現表可能含 news/、snapshots/ 以外來源的列，或解析規則已變）。未寫任何檔。', '  消失 2026-11 7.0 7.0 000000000000 人工追加（測試）']
+PASS T2b 追加列來源缺席：exit 2、拒絕、檔案不變（舊版會靜默刪掉 2026-10）  ['拒絕覆寫 <scratchpad>/t/t2b/cbc_m1b_m2_vintage.csv：現表 1 列會消失、0 列會改變（現表可能含 news/、snapshots/ 以外來源的列，或解析規則已變）。未寫任何檔。', '  消失 2026-10 7.08 7.11 58ba8b8b004c monthly_snapshot 20261223']
+PASS T2c 對照：原版重建確實刪掉 2026-10（重現勘誤七）
+== T3 文字≠表（2011-01）、未見「日平均」（2026-09 改造檔）、主機白名單、重導
+200 snapshots/20261223/lp-302-1-1-20.html 872
+200 snapshots/20261223/lp-302-1-2-20.html 9
+200 snapshots/20261223/lp-302-1-3-20.html 9
+200 snapshots/20261223/cp-302-38265-D9C84-1.html 45001
+央行 2011-01 追加 9.35 5.59 MISMATCH ⚠標記：monthly_snapshot 20261223；新聞稿文字與表不一致（文字 9.35/5.59；表 9.35/5.5），取文字；⚠待人工確認
+200 snapshots/20261223/cp-302-193075-5bcb1-1.html 45178
+央行 2026-09 追加 7.2 7.24 table=sentence ⚠標記：monthly_snapshot 20261223；⚠貨幣總計數段未見「日平均」字樣，口徑待人工確認；⚠待人工確認
+拒絕請求（主機白名單）： evil.example.com 主機不在白名單 ('www.cbc.gov.tw', 'ws.ndc.gov.tw') https://evil.example.com/tw/cp-302-1-x-1.html
+拒絕（主機白名單），未請求： evil.example.com 主機不在白名單 ('www.cbc.gov.tw', 'ws.ndc.gov.tw') https://evil.example.com/tw/cp-302-1-x-1.html
+拒絕請求（主機白名單）： www.ndc.gov.tw 已知被擋主機（Cloudflare 403），依規則不請求 https://www.ndc.gov.tw/tw/cp-302-2.html
+拒絕（主機白名單），未請求： www.ndc.gov.tw 已知被擋主機（Cloudflare 403），依規則不請求 https://www.ndc.gov.tw/tw/cp-302-2.html
+拒絕請求（主機白名單）： www.cbc.gov.tw 非 https（http） http://www.cbc.gov.tw/tw/cp-302-3.html
+拒絕（主機白名單），未請求： www.cbc.gov.tw 非 https（http） http://www.cbc.gov.tw/tw/cp-302-3.html
+拒絕請求（主機白名單）： www.cbc.gov.tw 非預設埠 8443 https://www.cbc.gov.tw:8443/tw/cp-302-4.html
+拒絕（主機白名單），未請求： www.cbc.gov.tw 非預設埠 8443 https://www.cbc.gov.tw:8443/tw/cp-302-4.html
+拒絕請求（主機白名單）： evil.example.com 主機不在白名單 ('www.cbc.gov.tw', 'ws.ndc.gov.tw')（重導目的地） https://evil.example.com/EF17M01.csv
+拒絕（主機白名單），未請求： evil.example.com 主機不在白名單 ('www.cbc.gov.tw', 'ws.ndc.gov.tw')（重導目的地） https://evil.example.com/EF17M01.csv
+200 snapshots/20261223/EF15M01.csv 144074
+200 snapshots/20261223/31564_monthly_list.csv 6184
+200 snapshots/20261223/27543_press_list.csv 13845
+國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
+國發會新聞稿清單最新： ('2026-10', '2026-11-27')
+PASS T3 2011-01 取文字 M2 5.59（不取表 5.5）  ('9.35', '5.59')
+PASS T3 2011-01 note 寫明文字與表兩組數字並標 ⚠待人工確認  monthly_snapshot 20261223；新聞稿文字與表不一致（文字 9.35/5.59；表 9.35/5.5），取文字；⚠待人工確認
+PASS T3 2011-01 數值、公布日、網址、sha 與原表相同
+PASS T3 2026-09（去掉「日平均」字樣）口徑＝未確認、note 標記  ('未確認', 'monthly_snapshot 20261223；⚠貨幣總計數段未見「日平均」字樣，口徑待人工確認；⚠待人工確認')
+PASS T3 2026-09 數值仍與原表相同（只標記不改值）
+PASS T3 白名單外連結 0 次送到假網站（evil、www.ndc.gov.tw、http、非預設埠）  ['https://www.cbc.gov.tw/tw/lp-302-1-1-20.html', 'https://www.cbc.gov.tw/tw/lp-302-1-2-20.html', 'https://www.cbc.gov.tw/tw/lp-302-1-3-20.html', 'https://www.cbc.gov.tw/tw/cp-302-38265-D9C84-1.html', 'https://www.cbc.gov.tw/tw/cp-302-193075-5bcb1-1.html', 'https://www.cbc.gov.tw/public/data/OpenData/經研處/EF17M01.csv', 'https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv', 'https://www.cbc.gov.tw/public/data/moved/EF15M01.csv', 'https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvMC85ODYyL2ZiNmYyNmZlLWE0YzctNGYzOC04M2MwLTc4NjFmYmRjZjYzZi5jc3Y%3d&n=6Ie654Gj5pmv5rCj5oyH5qiZ5pyI5YiKLmNzdg%3d%3d&icon=..csv', 'https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvNTc4MS8yNTEzOS85MThmYjdmMi00MTY1LTQ0ZjUtYjIzOC01NDc4NWQ0ODBlZTEuY3N2&n=5pyA5paw5pmv5rCj5qaC5rOB5paw6IGe56i%2fLmNzdg%3d%3d&icon=.csv']
+PASS T3 拒絕紀錄 5 筆（4 個連結＋1 個重導目的地），寫入 monthly_fetch_log.jsonl  [('evil.example.com', "主機不在白名單 ('www.cbc.gov.tw', 'ws.ndc.gov.tw')"), ('www.ndc.gov.tw', '已知被擋主機（Cloudflare 403），依規則不請求'), ('www.cbc.gov.tw', '非 https（http）'), ('www.cbc.gov.tw', '非預設埠 8443'), ('evil.example.com', "主機不在白名單 ('www.cbc.gov.tw', 'ws.ndc.gov.tw')（重導目的地）")]
+PASS T3 拒絕也寫入 request_lock_log.jsonl
+PASS T3 EF17 重導到白名單外主機：不跟、不存檔
+PASS T3 EF15 站內重導：逐跳檢查後跟隨、存檔、紀錄 hops  [{'url': 'https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv', 'http': '302', 'location': 'https://www.cbc.gov.tw/public/data/moved/EF15M01.csv'}]
+PASS T3 未把任何主機寫進 .stopped_hosts.json（拒絕≠被擋）
+PASS T3 build_cbc_table 讀 snapshots/ 重建：結果＝monthly 追加後表依資料月排序（逐位元組），沒有任何列消失或改變  已寫入：新增 0 列 []
+PASS T3 重建後 cbc_parse_problems.json 列出兩筆標記列（2011-01 MISMATCH、2026-09 未見日平均）  [('snapshots/20261223/cp-302-193075-5bcb1-1.html', 'table=sentence', False), ('snapshots/20261223/cp-302-38265-D9C84-1.html', 'MISMATCH', True)]
+PASS T3 check_url 單元：data.gov.tw 不在白名單
+PASS T3 check_url 單元：index.ndc.gov.tw 標為已知被擋
+PASS T3 check_url 單元：帳密 URL 拒絕
+== T4 國發會解析與 parse_ndc.py 一致（22 份本機 PDF）
+PASS T4 22 列分數／燈號／上月值逐欄相同
+== T5 跨程序互斥：3 個程序同時各發 4 次請求（假 curl 每次 0.4 秒；正式 GAP=3.2）
+PASS T5 3 個程序都完成、共 12 筆請求、3 個 pid  ([0, 0, 0], 12)
+PASS T5 相鄰請求開始間隔全部 ≥3.2 秒  min 3.200 max 3.201
+PASS T5 請求期間無重疊（整段持鎖）
+PASS T5 有程序實際等過鎖（lock_wait_s>0）並記錄  [6.401, 9.599, 9.601]
+   T5 開始間隔（秒）： [3.2, 3.2, 3.2, 3.201, 3.2, 3.2, 3.2, 3.2, 3.2, 3.2, 3.201]
+
+總計：40 項，PASS 40，FAIL 0

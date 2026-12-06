@@ -1,6 +1,7 @@
 # 解析央行「XX年XX月金融情況」新聞稿 HTML → 資料月、公布日、日平均 M1B／M2 年增率（初值，未季調）。
 # 只做字串處理；呼叫端以 python3 -I -B 執行。
 # 取值規則：句子與表格各自解析，排除「累計…平均年增率」與「經調整季節性因素」的數字；兩者都有時必須一致。
+# 兩者的取捨與互核統一在 choose()（文字＞表；不一致標 MISMATCH），build_cbc_table.py 與 monthly_snapshot.py 共用（DATA-08）。
 import re, html
 
 def body_text(t):
@@ -69,3 +70,26 @@ def parse(t):
         if m: out['m1b_yoy_table'], out['m2_yoy_table'] = float(m.group(1)), float(m.group(3))
     out['mentions_daily_avg'] = ('日平均' in sec)
     return out, s
+
+def choose(o):
+    """DATA-08：build_cbc_table.py 與 monthly_snapshot.py 共用的取值規則（兩者必須一致）。
+    優先序：文字句（新聞稿正文）＞表；文字與表都有時互核，不一致→check='MISMATCH'（取文字、note 記錄、標記待人工確認）。
+    另檢查「貨幣總計數」段是否有「日平均」字樣（daily_avg）。回 dict(m1b, m2, check, mismatch, daily_avg)。"""
+    m1 = o.get('m1b_yoy_sentence', o.get('m1b_yoy_table')); m2 = o.get('m2_yoy_sentence', o.get('m2_yoy_table'))
+    chk = ''; mis = ''
+    if 'm1b_yoy_table' in o and 'm1b_yoy_sentence' in o:
+        chk = 'table=sentence' if (o['m1b_yoy_table'], o['m2_yoy_table']) == (o['m1b_yoy_sentence'], o['m2_yoy_sentence']) else 'MISMATCH'
+    elif 'm1b_yoy_table' in o: chk = 'table_only'
+    elif 'm1b_yoy_sentence' in o: chk = 'sentence_only'
+    if chk == 'MISMATCH':
+        mis = '文字 %s/%s；表 %s/%s' % (o['m1b_yoy_sentence'], o['m2_yoy_sentence'], o['m1b_yoy_table'], o['m2_yoy_table'])
+    return dict(m1b=m1, m2=m2, check=chk, mismatch=mis, daily_avg=o.get('mentions_daily_avg'))
+
+def note_parts(check, mismatch, release_date, list_date, daily_avg=True):
+    """note 欄文字（與 DATA-06 原表格式相同；未見「日平均」字樣時另加警示）。"""
+    note = []
+    if check == 'MISMATCH': note.append('新聞稿文字與表不一致（%s），取文字' % mismatch)
+    elif check != 'table=sentence': note.append('解析：' + check)
+    if list_date and release_date != list_date: note.append('清單日期 %s' % list_date)
+    if not daily_avg: note.append('⚠貨幣總計數段未見「日平均」字樣，口徑待人工確認')
+    return note

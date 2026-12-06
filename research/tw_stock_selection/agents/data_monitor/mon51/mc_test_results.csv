@@ -1,0 +1,18 @@
+test,ok,detail
+T1 無下月資料且未 --assume-last → 回傳 2、不寫檔,True,rc=2；[2026-12] 資料不足，未寫列：檔案最後一日 2026-12-31 之後沒有下個月資料，無法確認是 2026-12 最後交易日；確認後加 --assume-last
+T2 --assume-last 寫 1 列 decision、counted True、季底 True、環境＝自寫公式,True,rc=0；列 1；regime range／自寫 range
+T3 重跑：decision 不重寫、補 execution 一列、價格正確、檔頭以前內容不變（只追加）,True,rc=0；列 2；執行日 2027-01-01（2027-01-01 為合成工作日）
+T4 第三次跑：不寫任何列,True,rc=0
+T5 資料修正致環境不同：寫 mismatch 列、回傳 3、原 decision 列不變,True,"rc=3；新環境 bear；列型 ['decision', 'execution', 'mismatch']"
+T5b 同一份修正資料再跑：又追加一列相同 mismatch（重複列）,False,rc=3；mismatch 列數 2（每跑一次就多一列；不影響判定，但 tracker 會累積重複）
+T6 誤用 --assume-last（12-30 非月底）後，正確資料到：同月出現兩列 decision 且沒有 mismatch 列,False,"rc 0/0；decision 列 [('2026-12-30', 'range', 'manual_assume_last'), ('2026-12-31', 'range', 'file_has_next_month')]；mismatch 0（比對鍵是 decision_date 不是月份）"
+T7 0050 檔缺月底當日（停牌或資料漏列）：程式以檔內最後一列（12-30）判斷且標 file_has_next_month、無任何警告,False,rc=0；decision_date 2026-12-30 confirm file_has_next_month（沒有交易所日曆核對；要到 forward_eval 的 tracker_audit 才會發現）
+T8 月底當日 adj 為空白：該列被丟棄、以前一日判斷、無警告,False,rc=0；decision_date 2026-12-30
+T9 同一日期兩列（不同值）：靜默取檔案中較後一列、無警告,False,rc=0；採用值 41.70599387228512（原值 83.4120、重複列 41.7060）
+T10 不足 200＋60 列 → 回傳 2、不寫,True,rc=2；[2026-12] 資料不足，未寫列：資料只有 219 列，不足 200 日均線＋60 日報酬（PREREG 寫「錯誤」，程式為回傳 2＝資料不足，可接受）
+T11 檔內沒有該月 → 回傳 2、不寫,True,rc=2；[2027-06] 資料不足，未寫列：檔內沒有 2027-06 的資料
+T12 2026-11（定版前）counted False、note 標示,True,rc=0；counted False
+T13 盤整↔空頭：M3_switch False、M4_switch True,True,"('2026-09', 'bear', 'range', 5)；M3 False M4 True"
+T14 agents/mix05/forward/ 全部檔案 sha 與 mtime 未變,True,3 檔
+T15 tracker 不是 .csv → 拒絕（assert）,True,rc=1
+T16 列內 script_sha256＝CODE.sha256、prereg_sha256＝PREREG.sha256（但程式只記錄、不比對；被改也照寫）,True,OK
