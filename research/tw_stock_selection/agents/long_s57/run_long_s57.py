@@ -75,6 +75,10 @@ for cf, ckw in CONFIGS.items():
         R[cf][c] = o
         print(cf, c, f'{time.time() - t00:.0f}s', flush=True)
 
+# ---- 迴圈結果先存 scratchpad（後處理若當掉，只修後處理、從這裡接續，不重跑回測；有發生會寫進 FINDINGS）
+import pickle
+_TMP = Path('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s57'); _TMP.mkdir(parents=True, exist_ok=True)
+pickle.dump(dict(R=R, NAV_MAIN=NAV_MAIN, NAV_PATHS=NAV_PATHS, WARN_TOTAL=WARN_TOTAL), open(_TMP / 'loop_state.pkl', 'wb'))
 # ---- 判定（原 S57 規則，分段）
 J = {}
 for cf in CONFIGS:
