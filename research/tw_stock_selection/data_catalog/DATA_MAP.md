@@ -34,6 +34,7 @@
 | 上櫃日 K 2007-07～2014（DATA-03；欄位口徑同 tsd_extra/daily；舊式 5 碼權證另放 daily_old_warrants/）✅ MON-D03 通過（2026-12-06），以 SHA256SUMS sha b2a1f497…abe3 版本為準；使用前必讀 raw/ext_tpex_hist/MONITOR.txt 第四節 12 條注意事項（2007 上半年無資料、2007 無權息值、2013 前減資靠參考價斷點、與 pre2015／data_panel 合併要去重等） | `raw/ext_tpex_hist/tables/daily/` | 2007-07-02～2014-12-31 |
 | 上櫃除權息日標記（從日 K 字樣抽出；補 otc_exright 漏的 165 筆，只有日期與種類）⛔ 暫不開放（MON-D03：2007 字樣不完整、檔案改寫後 sha 不符，待複核） | `raw/ext_tpex_hist/tables/exmark_from_daily.parquet` | 2007-07～2014 |
 | 上櫃除權息計算結果表（官方，2007 年僅 3 筆）⛔ 暫不開放（2011-07-27 3454 無效列待刪，待複核） | `raw/ext_tpex_hist/tables/otc_exright_official_2007_2014.parquet` | 2007-12～2014 |
+| ⚠ 上市日 K 2007～2015H1（asoul）已知缺口：2007-05～2009-12 轉上市的約 40 檔，轉上市後的交易全缺（2010 起由 data_panel 補齊）；另有 19 檔共 44 列是轉換前的上櫃行情誤放在上市檔（DATA-05） | `raw/pre2015/asoul_twse_2007_2015H1.csv.gz` | — |
 | ⚠ otc_exright 已知問題：2008～2014 漏 165 筆（多為後來下市／轉上市）；42 筆日期記在颱風休市日（2008-07-28、2009-08-07、2012-08-02、2013-08-21、2014-07-23），實際順延下一交易日 | `raw/tsd_extra/otc_exright/` | — |
 
 ## 三、基本面

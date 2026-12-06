@@ -1,0 +1,55 @@
+panel 4865 rows x 1222 cols; first 2007-01-02 t0 2008-01-02 last 2026-10-22 1339 MB
+revenue months 2005-01 ~ 2026-09 cols 1222 non-null cols in panel 1099
+[B2] STD bitwise equal to longtool surge_rt('B2'): True
+[MASK] STD bitwise equal to longtool surge_rt('MASK'): True
+[MASK] STD 2016-01+ bitwise equal to original s17lib.rev_family: True | sigma0 B2 0 MASK 0
+[MASK] W12 2016-01+ bitwise equal to original s17lib.rev_family: True | sigma0 B2 0 MASK 0
+[MASK] W36 2016-01+ bitwise equal to original s17lib.rev_family: True | sigma0 B2 0 MASK 0
+[MASK] RATE 2016-01+ bitwise equal to original s17lib.rev_family: True | sigma0 B2 0 MASK 0
+[MASK] SM3 2016-01+ bitwise equal to original s17lib.rev_family: True | sigma0 B2 0 MASK 0
+[MASK] NOMU 2016-01+ bitwise equal to original s17lib.rev_family: True | sigma0 B2 0 MASK 0
+[MASK] ROB 2016-01+ bitwise equal to original s17lib.rev_family: True | sigma0 B2 0 MASK 0
+signal rows (B2 STD, shift 0): 225 first 2008-01 last 2026-09
+--- rule B2: valid-in-universe counts at signal rows (k0)
+  STD   first>=50 2008-01 | <50 rows by period {'A_0801_1506': 0, 'B_1507_1812': 0, 'valid': 0} | mean valid {'A_0801_1506': 394.1, 'B_1507_1812': 387.4, 'valid': 566.2}
+  W12   first>=50 2008-01 | <50 rows by period {'A_0801_1506': 0, 'B_1507_1812': 0, 'valid': 0} | mean valid {'A_0801_1506': 407.2, 'B_1507_1812': 399.1, 'valid': 571.3}
+  W36   first>=50 2009-01 | <50 rows by period {'A_0801_1506': 12, 'B_1507_1812': 0, 'valid': 0} | mean valid {'A_0801_1506': 341.2, 'B_1507_1812': 370.8, 'valid': 558.6}
+  RATE  first>=50 2008-01 | <50 rows by period {'A_0801_1506': 0, 'B_1507_1812': 0, 'valid': 0} | mean valid {'A_0801_1506': 394.1, 'B_1507_1812': 387.4, 'valid': 566.2}
+  SM3   first>=50 2008-03 | <50 rows by period {'A_0801_1506': 2, 'B_1507_1812': 0, 'valid': 0} | mean valid {'A_0801_1506': 384.3, 'B_1507_1812': 384.6, 'valid': 565.0}
+  NOMU  first>=50 2008-01 | <50 rows by period {'A_0801_1506': 0, 'B_1507_1812': 0, 'valid': 0} | mean valid {'A_0801_1506': 394.1, 'B_1507_1812': 387.4, 'valid': 566.2}
+  ROB   first>=50 2008-01 | <50 rows by period {'A_0801_1506': 0, 'B_1507_1812': 0, 'valid': 0} | mean valid {'A_0801_1506': 394.1, 'B_1507_1812': 387.4, 'valid': 566.2}
+--- rule MASK: valid-in-universe counts at signal rows (k0)
+  STD   first>=50 2008-01 | <50 rows by period {'A_0801_1506': 30, 'B_1507_1812': 6, 'valid': 0} | mean valid {'A_0801_1506': 261.4, 'B_1507_1812': 343.5, 'valid': 566.2}
+  W12   first>=50 2008-01 | <50 rows by period {'A_0801_1506': 24, 'B_1507_1812': 0, 'valid': 0} | mean valid {'A_0801_1506': 299.5, 'B_1507_1812': 399.1, 'valid': 571.3}
+  W36   first>=50 2009-01 | <50 rows by period {'A_0801_1506': 42, 'B_1507_1812': 18, 'valid': 0} | mean valid {'A_0801_1506': 209.7, 'B_1507_1812': 238.6, 'valid': 558.6}
+  RATE  first>=50 2008-01 | <50 rows by period {'A_0801_1506': 30, 'B_1507_1812': 6, 'valid': 0} | mean valid {'A_0801_1506': 261.4, 'B_1507_1812': 343.5, 'valid': 566.2}
+  SM3   first>=50 2008-03 | <50 rows by period {'A_0801_1506': 32, 'B_1507_1812': 8, 'valid': 0} | mean valid {'A_0801_1506': 251.9, 'B_1507_1812': 326.5, 'valid': 565.0}
+  NOMU  first>=50 2008-01 | <50 rows by period {'A_0801_1506': 30, 'B_1507_1812': 6, 'valid': 0} | mean valid {'A_0801_1506': 261.4, 'B_1507_1812': 343.5, 'valid': 566.2}
+  ROB   first>=50 2008-01 | <50 rows by period {'A_0801_1506': 30, 'B_1507_1812': 6, 'valid': 0} | mean valid {'A_0801_1506': 261.4, 'B_1507_1812': 343.5, 'valid': 566.2}
+--- Spearman (cross-section, universe at k0) vs STD, B2, median by period
+  W12   {'A_0801_1506': (0.867, 90), 'B_1507_1812': (0.889, 42), 'valid': (0.884, 93)}
+  W36   {'A_0801_1506': (0.943, 78), 'B_1507_1812': (0.951, 42), 'valid': (0.957, 93)}
+  RATE  {'A_0801_1506': (0.969, 90), 'B_1507_1812': (0.975, 42), 'valid': (0.973, 93)}
+  SM3   {'A_0801_1506': (0.833, 88), 'B_1507_1812': (0.819, 42), 'valid': (0.839, 93)}
+  NOMU  {'A_0801_1506': (0.836, 90), 'B_1507_1812': (0.82, 42), 'valid': (0.851, 93)}
+  ROB   {'A_0801_1506': (0.964, 90), 'B_1507_1812': (0.97, 42), 'valid': (0.971, 93)}
+--- shift-0 lists via selector (signal only; T._signal, no account simulation)
+  [B2] STD   no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 90, 'mean_list': 3.16, 'zero': 8, 'overlap_vs_STD': 1.0}, 'B_1507_1812': {'months': 42, 'mean_list': 3.67, 'zero': 1, 'overlap_vs_STD': 1.0}, 'valid': {'months': 93, 'mean_list': 4.19, 'zero': 3, 'overlap_vs_STD': 1.0}}
+  [B2] W12   no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 90, 'mean_list': 3.13, 'zero': 6, 'overlap_vs_STD': 0.574}, 'B_1507_1812': {'months': 42, 'mean_list': 3.38, 'zero': 3, 'overlap_vs_STD': 0.645}, 'valid': {'months': 93, 'mean_list': 4.11, 'zero': 3, 'overlap_vs_STD': 0.606}}
+  [B2] W36   no-rebalance(<50) months 12 ['2008-01', '2008-02', '2008-03']... | {'A_0801_1506': {'months': 90, 'mean_list': 2.64, 'zero': 18, 'overlap_vs_STD': 0.657}, 'B_1507_1812': {'months': 42, 'mean_list': 3.31, 'zero': 1, 'overlap_vs_STD': 0.717}, 'valid': {'months': 93, 'mean_list': 4.37, 'zero': 2, 'overlap_vs_STD': 0.781}}
+  [B2] RATE  no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 90, 'mean_list': 3.12, 'zero': 6, 'overlap_vs_STD': 0.71}, 'B_1507_1812': {'months': 42, 'mean_list': 3.52, 'zero': 1, 'overlap_vs_STD': 0.774}, 'valid': {'months': 93, 'mean_list': 4.12, 'zero': 1, 'overlap_vs_STD': 0.662}}
+  [B2] SM3   no-rebalance(<50) months 2 ['2008-01', '2008-02'] | {'A_0801_1506': {'months': 90, 'mean_list': 3.18, 'zero': 8, 'overlap_vs_STD': 0.591}, 'B_1507_1812': {'months': 42, 'mean_list': 3.05, 'zero': 4, 'overlap_vs_STD': 0.541}, 'valid': {'months': 93, 'mean_list': 3.88, 'zero': 2, 'overlap_vs_STD': 0.519}}
+  [B2] NOMU  no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 90, 'mean_list': 3.04, 'zero': 9, 'overlap_vs_STD': 0.676}, 'B_1507_1812': {'months': 42, 'mean_list': 3.4, 'zero': 0, 'overlap_vs_STD': 0.664}, 'valid': {'months': 93, 'mean_list': 4.15, 'zero': 3, 'overlap_vs_STD': 0.682}}
+  [B2] ROB   no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 90, 'mean_list': 3.18, 'zero': 5, 'overlap_vs_STD': 0.768}, 'B_1507_1812': {'months': 42, 'mean_list': 3.36, 'zero': 2, 'overlap_vs_STD': 0.66}, 'valid': {'months': 93, 'mean_list': 4.11, 'zero': 2, 'overlap_vs_STD': 0.613}}
+  [MASK] STD   no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 60, 'mean_list': 3.3, 'zero': 6, 'overlap_vs_STD': 1.0}, 'B_1507_1812': {'months': 36, 'mean_list': 3.67, 'zero': 1, 'overlap_vs_STD': 1.0}, 'valid': {'months': 93, 'mean_list': 4.19, 'zero': 3, 'overlap_vs_STD': 1.0}}
+  [MASK] W12   no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 60, 'mean_list': 3.33, 'zero': 5, 'overlap_vs_STD': 0.578}, 'B_1507_1812': {'months': 36, 'mean_list': 3.36, 'zero': 3, 'overlap_vs_STD': 0.641}, 'valid': {'months': 93, 'mean_list': 4.11, 'zero': 3, 'overlap_vs_STD': 0.606}}
+  [MASK] W36   no-rebalance(<50) months 24 ['2008-01', '2008-02', '2008-03']... | {'A_0801_1506': {'months': 60, 'mean_list': 2.45, 'zero': 17, 'overlap_vs_STD': 0.591}, 'B_1507_1812': {'months': 36, 'mean_list': 2.25, 'zero': 13, 'overlap_vs_STD': 0.459}, 'valid': {'months': 93, 'mean_list': 4.37, 'zero': 2, 'overlap_vs_STD': 0.781}}
+  [MASK] RATE  no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 60, 'mean_list': 3.35, 'zero': 4, 'overlap_vs_STD': 0.706}, 'B_1507_1812': {'months': 36, 'mean_list': 3.56, 'zero': 1, 'overlap_vs_STD': 0.761}, 'valid': {'months': 93, 'mean_list': 4.12, 'zero': 1, 'overlap_vs_STD': 0.662}}
+  [MASK] SM3   no-rebalance(<50) months 4 ['2008-01', '2008-02', '2016-01']... | {'A_0801_1506': {'months': 60, 'mean_list': 3.17, 'zero': 7, 'overlap_vs_STD': 0.55}, 'B_1507_1812': {'months': 36, 'mean_list': 2.92, 'zero': 4, 'overlap_vs_STD': 0.522}, 'valid': {'months': 93, 'mean_list': 3.88, 'zero': 2, 'overlap_vs_STD': 0.519}}
+  [MASK] NOMU  no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 60, 'mean_list': 3.25, 'zero': 6, 'overlap_vs_STD': 0.677}, 'B_1507_1812': {'months': 36, 'mean_list': 3.36, 'zero': 0, 'overlap_vs_STD': 0.675}, 'valid': {'months': 93, 'mean_list': 4.15, 'zero': 3, 'overlap_vs_STD': 0.682}}
+  [MASK] ROB   no-rebalance(<50) months 0 [] | {'A_0801_1506': {'months': 60, 'mean_list': 3.33, 'zero': 4, 'overlap_vs_STD': 0.76}, 'B_1507_1812': {'months': 36, 'mean_list': 3.39, 'zero': 2, 'overlap_vs_STD': 0.644}, 'valid': {'months': 93, 'mean_list': 4.11, 'zero': 2, 'overlap_vs_STD': 0.613}}
+STD selector rewrite shift 0: rows 225, target-list rows different (incl. order) 0, keep(X) cells different on signal rows 0
+STD selector rewrite shift 1: rows 225, target-list rows different (incl. order) 0, keep(X) cells different on signal rows 0
+STD selector rewrite shift 2: rows 225, target-list rows different (incl. order) 0, keep(X) cells different on signal rows 0
+STD selector rewrite shift 3: rows 225, target-list rows different (incl. order) 0, keep(X) cells different on signal rows 0
+done 25.8 s 1440 MB

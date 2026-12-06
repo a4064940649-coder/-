@@ -1,0 +1,300 @@
+COMP-01 期交所（TAIFEX）資料清查報告
+稽核員：COMP-01　日期：2026-12-06
+範圍：git repo /home/user/-，分支 claude/trusting-thompson-f9wa47，目前版本（git ls-files，31,627 檔）
+規則：總監規定。期交所原始價格，以及能還原價格的序列，都不能進 git。
+本次沒有 commit，沒有改或刪任何既有檔，沒有改寫歷史，也沒有連網。
+本資料夾只放：REPORT.txt（本檔）、HISTORY_TAIFEX_FILES.txt（歷史檔清單）、comp01_series_scan.py、comp01_keyword_scan.py（稽核用程式）。
+稽核程式只在本機讀期交所資料，輸出只有相關係數，不含期交所數值。
+
+======================================================================
+零、結論摘要
+======================================================================
+確定違規：9 檔，分屬 7 個研究
+  1. agents/data01_source_map/samples/github_jap963852741_Cast_Data_1998_fut.csv
+  2. agents/s117_tx_turn_of_month/results.json
+  3. agents/s123_tx_settlement/data_check.json
+  4. agents/s123_tx_settlement/results.json
+  5. agents/s124_tx_dividend_basis/results.json、results_train.json、results_posthoc.json（以 1 項計）
+  6. agents/s126_tx_extreme_basis/results.json（附帶 results_posthoc.json）
+  7. agents/s138_inverse_etf_hedge/results_valid.json、v2_bug/results_valid.json（MON-04 修正沒修乾淨）
+  8. agents/s139_hedge_2008_2026/nav_s139.csv.gz
+可能違規：3 項（由總監決定從嚴或保留）
+  9. agents/s135_hedge_switch/valid_nav_M_SOXMA_200_fut_1.0.csv.gz（和同資料夾的 base_daily.csv.gz 一起看）
+ 10. agents/rep138_independent/nav_train.csv.gz、nav_valid.csv.gz（A_fut 欄）
+ 11. agents/long_s138/nav_long_s138.csv.gz（A_restart、A_cont、A_cont_full 欄）
+其餘都判為不違規，見第三節。
+歷史中出現過的期交所資料檔共 1,323 檔，目前只剩 1 檔仍在追蹤（就是上面第 1 項）。見第四節。
+
+======================================================================
+一、方法
+======================================================================
+A. 找出用到期交所資料的研究
+   用 git grep 找程式裡讀了哪些檔：raw/ext_taifex/tables/*（fut_daily_TX、fut_daily_TMF、daily_summary、fsp_index_futures 等）、
+   /home/user/jonatw/finlab-txd/data/raw/taifex_pcr.csv、/home/user/chijiun/tx-flow-trend-backtest/input/*（期交所行情與法人部位）。
+   找到的研究：s103、s112、s114、s117、s119、s121、s123、s124、s126、s132、s134、s135、s138、s139、
+   long_s119、long_s134、long_s138、long_s53、rep138_independent、tw_rule_edges、data01、data_catalog、raw/ext_taifex。
+   s104（權證）、s120、s137（ETF）、s116、s115、s118、s122、s125、s127、s128 也一併檢查。
+B. 序列比對（comp01_series_scan.py）
+   對象：research/ 底下所有追蹤中的 csv、csv.gz、json、jsonl、parquet、npz、npy，共 4,686 檔。
+   跳過 TWSE／TPEx 原始資料夾：ext_cb、tsd_extra 等。pkl 不載入，因為 unpickle 有執行程式碼的風險。
+   - 原值比對：把每條日期序列對到期交所表的原值，看相對誤差是否小於 0.2%。
+     比對欄位：TX 近月開、高、低、收、結算、量、OI，daily_summary 全部數值欄（PCR、未平倉、大額交易人、VIX…），以及 TX 減加權指數的價差。
+   - 報酬比對：把序列轉成日報酬，和 TX 同契約的各種報酬比，再和加權指數、0050 報酬比，看是不是期貨特有。
+     TX 報酬包括收收、結結、開開、開收、收開、結開、開結。
+   - 配對差分：同一資料夾內任兩條序列的日報酬相減，看差值像不像 TX 報酬（避險損益）。
+     若資料夾有 frac、hedge、w 這類部位比例欄，再除以比例測一次。
+C. 關鍵字掃描（comp01_keyword_scan.py）
+   欄位名或 JSON 鍵含 tx、fut、settle、basis、oi、pcr、iv、premium、結算、未平倉、大額、期貨、選擇權、夜盤等字，
+   而且有 10 個以上數值的，全部列出後逐一人工判讀。
+D. 人工檢查
+   找 TX 價位區間（3,000～40,000）出現在價格類鍵名下的數值，並看 FINDINGS、MONITOR 文字檔。
+
+======================================================================
+二、違規檔逐檔判定
+======================================================================
+----------------------------------------------------------------------
+[1] research/tw_stock_selection/agents/data01_source_map/samples/github_jap963852741_Cast_Data_1998_fut.csv
+----------------------------------------------------------------------
+欄位：交易日期、契約、到期月份、開盤價、最高價、最低價、收盤價、漲跌價、漲跌%、成交量、結算價、未沖銷契約數、
+      最後最佳買價、最後最佳賣價、歷史最高價、歷史最低價。共 625 列（1998-07～ TX 逐契約日行情）。
+程度：確定違規
+理由：這是期交所 TX 日行情原始表，從 GitHub 第二來源轉存，內容就是期交所資料。
+      samples/.gitignore 只擋 taifex_*，這檔的檔名不是 taifex_ 開頭，所以 MON-14（2360d9f3）移出 6 檔時漏掉了。
+建議：git rm --cached 這檔，並在 samples/.gitignore 加上這一行：
+        github_jap963852741_Cast_Data_1998_fut.csv
+      或改成更寬的 *_fut.csv。
+      這只是來源樣本，沒有任何研究依賴它，移出不影響重現。
+      SOURCE_MAP.txt 留著來源網址即可。
+
+----------------------------------------------------------------------
+[2] research/tw_stock_selection/agents/s117_tx_turn_of_month/results.json
+----------------------------------------------------------------------
+欄位：trades[]（57 筆，2022-01～2026-09）：month、entry、exit、contract、p_entry、p_exit、gross_pct、net_pct
+程度：確定違規
+理由：p_entry 和 p_exit 是 TX 契約成交價原值（例如 17678、18167），一共 114 個期貨點值，形成逐月的 TX 價格序列。
+      gross_pct 是純期貨部位的逐筆報酬，但各筆之間不連續，無法連乘還原價位，本身風險低。
+建議：刪欄位重存。trades[] 拿掉 p_entry、p_exit，其餘欄位保留。
+      重存時另加 "trades_price_fields_removed": "COMP-01 2026-12-06，價位由 run_s117.py 在本機以期交所表重算"。
+      results.json 的 frozen_sha256 和 code_matches_prereg 不受影響。
+      同時修 run_s117.py 的輸出，或在 .gitignore 外另存本機完整版 results_full_local.json，以免重跑時又寫回去。
+
+----------------------------------------------------------------------
+[3] research/tw_stock_selection/agents/s123_tx_settlement/data_check.json
+----------------------------------------------------------------------
+欄位：
+  - monthly_table[]（120 個月，TX201610～TX202609）：exp_close、exp_settle_col、exp_bid、exp_ask、exp_volume、
+    N_open、N_close、N_settle_col、N_bid、N_ask、N_volume_S、N_volume_S±k、exp_volume_S-k、taiex_close
+  - spot_checks[]（6 筆）：同上欄位
+  共約 2,280 個期交所原值。
+程度：確定違規
+理由：這是期交所行情原始欄位，包括收盤、結算、最後買賣價和成交量，逐月 120 筆，等於轉存了期交所表的一部分。
+建議：刪欄位重存。monthly_table 和 spot_checks 只留以下欄位：
+        expiring、third_wed、rule_date、data_last_trade_date、match、shifted_by_holiday、next_contract_N、N_close_matches_all_contracts
+      數值欄全部拿掉。price_basis_on_settlement_day 這類彙總統計保留。
+      data_sha256 已記錄輸入檔雜湊，重現時用 data_check.py 在本機重算。
+
+----------------------------------------------------------------------
+[4] research/tw_stock_selection/agents/s123_tx_settlement/results.json
+----------------------------------------------------------------------
+欄位：frozen.trades[]（57 筆）：S、N、entry、exit、dir、p_entry、p_exit、net_pct
+程度：確定違規
+理由：同 [2]。p_entry 和 p_exit 是 TX 價位原值，共 114 點。
+建議：刪除 p_entry 和 p_exit 後重存。
+      net_pct 是單日、互不連續的報酬，保留。若要從嚴，改成只留彙總。
+
+----------------------------------------------------------------------
+[5] research/tw_stock_selection/agents/s124_tx_dividend_basis/
+    results.json（cycles_valid[] 57 筆）、results_train.json（cycles_train[] 63 筆）、results_posthoc.json（frozen_trades_detail[] 4 筆）
+----------------------------------------------------------------------
+欄位：index_sig（加權指數）、near／next 底下的 contract、expiry、fut_sig、basis、est_div、excess、excess_pct、realized_div_expost；
+      posthoc 的 index、fut、basis
+程度：確定違規
+理由：fut_sig 是訊號日 TX 近月、次月收盤價原值，共約 210 點。
+      即使刪掉 fut_sig，basis＝index_sig－fut_sig，而 index_sig 也在檔裡，所以價格一樣能直接還原。
+      excess＝basis－est_div，excess_pct＝excess/index_sig，同樣可以還原。
+建議：刪欄位重存。三個檔都拿掉 fut_sig、fut、basis、excess、excess_pct。
+      保留 contract、expiry、est_div、realized_div_expost、訊號是否成立（布林），以及彙總統計。
+      div_points.csv 是加權指數股利點，用的是 TWSE 資料，不違規，保留。
+
+----------------------------------------------------------------------
+[6] research/tw_stock_selection/agents/s126_tx_extreme_basis/results.json（附帶 results_posthoc.json）
+----------------------------------------------------------------------
+欄位：frozen.trades[]（64 筆）：sig、entry、exit、contract、next_month、p_entry、p_exit、net_pct；
+      results_posthoc.json 的 worst_trade.p_entry 和 p_exit（1 筆）
+程度：確定違規
+理由：同 [2]，共 128 個 TX 價位原值。
+建議：兩個檔都刪除 p_entry 和 p_exit 後重存，net_pct 保留。
+
+----------------------------------------------------------------------
+[7] research/tw_stock_selection/agents/s138_inverse_etf_hedge/results_valid.json
+    research/tw_stock_selection/agents/s138_inverse_etf_hedge/v2_bug/results_valid.json
+----------------------------------------------------------------------
+欄位：tmf.exec_rows[]（27 筆，2024-08～2026-10）：date、risk、stockfrac、tmf_notional、contracts_exact、contracts_round、hedge_ratio_after_round；
+      tmf.margin_table（期交所現行保證金 3 個數）
+程度：確定違規
+理由：MON-04（1baecbd0）刪了 tx_open 欄，但 run_s138.py 的 tmf_estimate() 設定 tmf_notional＝10×px，
+      而 px 就是 TX 近月開盤價（W.tx 的 po 欄）。
+      實測 27 筆的 tmf_notional/10 全部等於 daily_summary 的 tx_near_open。
+      contracts_exact＝stockfrac×1,000,000/(10×px)，stockfrac 也在同一列，所以也能反推 px。
+      hedge_ratio_after_round＝round(need)/need，同樣能反推。
+      也就是說，刪掉的 tx_open 實際上還在檔裡。
+      另外，run_s138.py 第 233 行仍會寫出 tx_open，重跑就會整欄回來。
+建議：兩個檔都刪欄位重存。exec_rows 拿掉 tmf_notional、contracts_exact、hedge_ratio_after_round，
+      保留 date、risk、stockfrac、contracts_round。
+      margin_table 是期交所公告的現行保證金，只有 3 個數，風險低，從嚴可一併刪除。
+      同時修 run_s138.py 的 tmf_estimate()：不輸出 tx_open、tmf_notional、contracts_exact，只輸出 contracts_round。
+      v2_bug 是舊錯誤版的存證，若不需要，可整檔移出追蹤。
+
+----------------------------------------------------------------------
+[8] research/tw_stock_selection/agents/s139_hedge_2008_2026/nav_s139.csv.gz
+----------------------------------------------------------------------
+欄位：date、orig、A_fut、C_cash、e0050、A_short_notional_frac（4,617 列，2008-01～2026-10）
+程度：確定違規
+理由：A_fut 是放空 TX 避險後的淨值，orig 是不避險的淨值，A_short_notional_frac 是逐日的放空名目比例。
+      (orig 日報酬 − A_fut 日報酬) / frac ＝ TX 日報酬。
+      實測 1,177 個避險日：
+        和 TX 同契約收收報酬的相關係數 0.990，中位絕對誤差 4bp。
+        和加權指數的相關係數只有 0.95，中位誤差 24bp。
+      這是期貨特有的報酬，不是指數報酬。1,177 天的 TX 逐日報酬連乘起來，就能還原這些期間的 TX 價格路徑。
+      同資料夾的 base_daily.csv.gz 的 navC 等於 orig，所以只刪 orig 也不夠。
+建議：二選一。
+  (a) 整檔移出追蹤並加進 s139_hedge_2008_2026/.gitignore：nav_s139.csv.gz。
+      results.json 的彙總統計保留，另在 FINDINGS 註明「逐日淨值由 run_s139.py 在本機重建，SHA256＝…」。
+  (b) 刪欄位重存成 nav_s139_public.csv.gz：只留 date、orig、C_cash、e0050，拿掉 A_fut 和 A_short_notional_frac。
+      A_fut 淨值改存月底值，或只存 results.json 的彙總。
+      即使沒有 frac 欄，orig 和 A_fut 逐日並列仍能估出避險損益（見 [9]–[11]），所以不建議保留逐日 A_fut。
+  建議採 (a)，或採 (b) 並把 A_fut 改成月頻。
+  monitor/m_s139_extra.json 的 B2_TX_near_over_TAIEX_ratio（12 天）和 m_s139_sens.json 的 TX_ratio_outside_3pct（10 天），
+  是 TX 對加權指數的比值，可以反推這 22 天的 TX 點位。
+  屬於少數日期的點值，判為不違規。從嚴可以把比值改成「是否超過 3%」的布林。
+
+----------------------------------------------------------------------
+[9] research/tw_stock_selection/agents/s135_hedge_switch/valid_nav_M_SOXMA_200_fut_1.0.csv.gz
+----------------------------------------------------------------------
+欄位：date、ret（股票＋TX 空單的合成日報酬）、hedge（0/1），1,164 列，其中避險日 307 天
+程度：可能違規
+理由：單看本檔，混了現貨與期貨，無法反推期貨價。
+      但同資料夾的 base_daily.csv.gz 有不避險的 navC，兩者相減，在避險日得到「避險比例×TX 報酬＋成本」：
+        和 TX 報酬的相關係數 0.90。
+        若用 base_daily 的 stockfrac 當比例，相關係數 0.77–0.78。
+      逐日避險比例沒有公開，所以無法精確還原。
+      對照組 s138 的 00632R 版（非期交所），同樣算法的相關係數是 0.93，可見單憑相關高低不能證明是期貨特有。
+      判為「可推估、不能精確還原」。
+建議：從嚴的話，移出追蹤並加進 .gitignore：valid_nav_*_fut_*.csv.gz。
+      results_valid.json 的彙總保留，可完整重現（run_s135.py 在本機重建）。
+      若保留，至少不要再公開逐日 hedge 比例。
+
+----------------------------------------------------------------------
+[10] research/tw_stock_selection/agents/rep138_independent/nav_train.csv.gz、nav_valid.csv.gz
+----------------------------------------------------------------------
+欄位：date、base、A_fut（TX 空單避險）、B_G2（00632R），1,596 列和 1,165 列
+程度：可能違規
+理由：base 減 A_fut 的日報酬差，和 TX 報酬的相關係數在訓練期 0.94、驗證期 0.875，加權指數則是 0.92 和 0.855。
+      比例欄沒有公開，無法精確還原。
+建議：刪掉 A_fut 欄重存，只留 date、base、B_G2。
+      或者 A_fut 只存月底值。rep138 的結論以 results_rep138.json 為準。
+
+----------------------------------------------------------------------
+[11] research/tw_stock_selection/agents/long_s138/nav_long_s138.csv.gz
+----------------------------------------------------------------------
+欄位：40 欄。其中 *_A_restart、*_A_cont、*_A_cont_full 是 S135 overlay2 的 fut 模式（TX 空單），*_orig_full 是不避險的淨值。
+程度：可能違規（風險較低）
+理由：orig_full 和 A_cont_full 的日報酬差，和 TX 的相關係數只有 0.71；除以 s139 的 stockfrac 後只有 0.57。
+      避險比例每天在變而且沒有公開，實務上無法還原。
+      但它和 [8] 同源，是 S139 A 期貨版的延續。
+建議：從嚴的話，刪掉 A_* 欄重存（保留 orig、G1、G2、splice 各欄）。
+      期貨版的結論以 results.json 的 futures_full brief 為準。
+
+======================================================================
+三、檢查過、判為不違規的檔（重點列出）
+======================================================================
+- raw/ext_taifex 追蹤中的檔：.gitignore、COVERAGE.txt、COVERAGE_notes.txt、SOURCE.txt、SHA256SUMS.txt、coverage.json、各 .py 和 .sh
+  內容是起訖、筆數、缺日清單、雜湊和程式碼，沒有價格或部位值。
+  COVERAGE.txt 有散戶比的分位數，屬於彙總。
+  tables/、raw/、github_secondary/ 都已 gitignore，目前沒有追蹤。
+- raw/ext_daily_snapshot/taifex_DailyOptionsDelta/：只追蹤 .gitignore。
+- data_catalog/catalog.csv、catalog_notes.csv、DATA_MAP.md、daily_snapshot.py：只有詮釋資料，即欄名、筆數、起訖、來源網址。
+- long_s119/：results.json（855 KB）、verify_orig.json、data_check.json、monitor/*.json 都只有彙總（CAGR、MDD、Sharpe、DSR）、
+  日期清單和來源相對差。monitor/b2_out.json 是 14 天的來源相對差（0.0），不是價格。兩個 nav 檔已 gitignore。
+- s103_futures_overlay/sleeves.npz：股票子策略淨值、部位比例和 0050，沒有期貨。results.json、FROZEN.json 只有彙總。
+- s114、s119、s121、s112：results 和 data_check 只有彙總，以及 1–2 個價位點（例如 tx_first_close、tx_close_2022_01_03）。
+  s112/e50_ohlc.csv 是 0050（TWSE）。
+- s134_market_switch/valid_nav_M_PCR_q20_0.0.csv.gz、long_s134/nav_cells_v3.csv.gz、nav_frozen.csv.gz 的 risk_PCR_q20：
+  只有由 PCR 或大額交易人分位數算出的 0/1 訊號，以及現股和現金的切換淨值，無法反推 PCR 或部位原值。
+- long_s134/nav_frozen.csv.gz 和 long_s53/nav_long_s53.csv.gz 的 E1_tx_open_v3 各欄：
+  2015 年前用 TX 開盤除以前收的比例，推估 0050 開盤價，只影響換股日。
+  和主版不同的只有 75 天，又混在股票部位裡，無法還原。不違規，但記一筆。
+- s138 的 valid_nav_INV_e50_k1.0.csv.gz 和 long_s138 的 G1、G2 欄：避險工具是 00632R（TWSE 上市 ETF），不是期交所。
+- s137、s120、long_s137：ETF 和跨資產，報酬差和加權指數或 0050 的相關較高，不是期貨特有。
+- tw_rule_edges/output/tx_futures_tests.json、tx_signal_strategies.json：只有彙總，沒有逐日值。
+- s123、s124、long_s119、long_s138、s139 等的 FINDINGS 和 MONITOR 文字檔：只有少數價位或日期，例如「TX 從 18,273 漲到 49,949」。
+- live_tracking/main_forward/disp_nav.csv：掃描標記出和 TX 相關 0.99，查證後是處置衛星策略閒置時持有 0050，和期交所無關。
+- o_ext_zheng2_signal/raw/hschi_00631L_open_close.csv：00631L 是 TWSE 上市的槓桿 ETF，報酬和 TX 高度相關是商品性質，資料不是期交所的。
+- 範圍外但要留意（不是期交所，授權另議）：
+  raw/ext_usmkt/tables/best/{BRENT,GOLD,WTI}_FUT.csv.gz（國外期貨）
+  data01_source_map/samples/cboe_vix_history_1990_2026.csv（CBOE）
+- w12_*、r86 的 tx 欄、w3_price_delay 的 W_TX：分別是股票事件欄和加權指數，和台指期無關。
+
+======================================================================
+四、git 歷史中曾經出現過的期交所資料檔（只列，不動歷史）
+======================================================================
+完整清單：HISTORY_TAIFEX_FILES.txt（1,323 檔）
+查法：git log --all --diff-filter=A --name-only
+摘要（檔數｜目前仍追蹤｜首次新增的 commit）：
+  data01_source_map/samples/（taifex_* 6 檔＋Cast_Data_1998_fut.csv）　7｜1｜3fe695bc
+      其中 6 檔已由 2360d9f3 移出，Cast_Data_1998_fut.csv 仍在追蹤。
+  long_s119/nav_long_s119.csv.gz、nav_all_grids.csv.gz　2｜0｜aa4b908b
+  raw/ext_daily_snapshot/taifex_DailyOptionsDelta/2026-12-04.csv.gz　1｜0｜a30cd357
+  raw/ext_taifex/fetch_log.jsonl、fetch_run.log　2｜0｜3fe695bc
+  raw/ext_taifex/github_secondary/Andrew810523_taifex-data/*.json.gz　4｜0｜cdab49f9
+  raw/ext_taifex/github_secondary/Joshua6300018_Taifex_Crawler/*.csv　8｜0｜cdab49f9
+  raw/ext_taifex/raw/fut_annual/1998–2025.zip　28｜0｜cdab49f9
+  raw/ext_taifex/raw/fut_daily_TX/MTX/TMF/*.csv.gz　36｜0｜045ede7c、a30cd357
+  raw/ext_taifex/raw/inst_official_3y/*　20｜0｜3fe695bc
+  raw/ext_taifex/raw/large_fut/*.csv.gz　270｜0｜c3192040、6a02e006、8f54c456、98dabdf7、a30cd357、c7ed3acd、e7d42337
+  raw/ext_taifex/raw/large_opt/*.csv.gz　270｜0｜c3192040
+  raw/ext_taifex/raw/opt_daily_TXO/*.csv.gz　326｜0｜c3192040
+  raw/ext_taifex/raw/pcr/*.csv.gz　301｜0｜15f12027、3fe695bc、a30cd357、cdab49f9
+  raw/ext_taifex/raw/misc/（fsp_index_*.html.gz、margin_index_current.csv.gz）　3｜0｜3fe695bc
+  raw/ext_taifex/tables/*.csv.gz、manifest.json、margin_index_current.csv　19｜0｜c3192040、cdab49f9
+      包括 fut_daily_TX、MTX、TMF、daily_summary、large_fut、large_opt、pcr、inst_*、fsp_*、secondary_*。
+  raw/ext_taifex/tables/opt_daily_TXO/2001–2026.csv.gz　26｜0｜c3192040
+內容層級的歷史（檔還在追蹤，舊版本含期交所值）：
+  - s138_inverse_etf_hedge/results_valid.json 在 7cfa1a09 的版本含 tmf.exec_rows[].tx_open（27 筆 TX 開盤價），
+    1baecbd0 刪除。v2_bug/results_valid.json 也一樣：7cfa1a09 的版本有 27 筆 tx_open，1baecbd0 刪除（已查證）。
+  - [2]–[8] 各檔目前版本就違規，所以它們在歷史中的每個版本都含同樣的期交所值。
+    s117、s123、s124、s126 是 2026-12-04 新增；s139 nav、s138 是 2026-12-05 起新增。
+  - 公開 repo 的歷史仍可取得上述檔。是否要清理歷史，例如 git filter-repo 後強推，或向 GitHub 申請清快取，由總監決定。
+    本次沒有動歷史。
+
+======================================================================
+五、建議處理彙總（給總監執行）
+======================================================================
+移出追蹤並加 .gitignore：
+  - agents/data01_source_map/samples/github_jap963852741_Cast_Data_1998_fut.csv
+    samples/.gitignore 加這個檔名，或加 *_fut.csv。
+  - agents/s139_hedge_2008_2026/nav_s139.csv.gz（建議作法 (a)）
+  - （從嚴）agents/s135_hedge_switch/valid_nav_M_SOXMA_200_fut_1.0.csv.gz
+  - （從嚴，可選）agents/s138_inverse_etf_hedge/v2_bug/results_valid.json
+刪欄位重存（保留其他欄與彙總；在檔內加註刪除了哪些欄、原因、由哪支程式在本機重算）：
+  - s117/results.json：trades[].p_entry、p_exit
+  - s123/results.json：frozen.trades[].p_entry、p_exit
+  - s123/data_check.json：monthly_table[] 和 spot_checks[] 的全部價、量、買賣價欄
+  - s124/results.json、results_train.json：cycles_*[].near/next 的 fut_sig、basis、excess、excess_pct
+  - s124/results_posthoc.json：frozen_trades_detail[] 的 fut、basis
+  - s126/results.json：frozen.trades[].p_entry、p_exit
+  - s126/results_posthoc.json：worst_trade.p_entry、p_exit
+  - s138/results_valid.json、v2_bug/results_valid.json：tmf.exec_rows[] 的 tmf_notional、contracts_exact、hedge_ratio_after_round
+    margin_table 從嚴可一併刪除。
+  - （從嚴）rep138_independent/nav_train.csv.gz、nav_valid.csv.gz：A_fut 欄
+  - （從嚴）long_s138/nav_long_s138.csv.gz：*_A_restart、*_A_cont、*_A_cont_full 欄
+程式端要一起修，否則重跑會把欄位寫回去：
+  - s138 run_s138.py 的 tmf_estimate()（目前仍輸出 tx_open 和 tmf_notional）
+  - s117、s123、s126 的 run 檔：trades 輸出不含 p_entry、p_exit，或另存一份只在本機、已 gitignore 的完整版
+  - s123 的 data_check.py、s124 的 run 和 posthoc
+  - s139 的 run_s139.py：nav 輸出改成只寫本機，或只寫公開欄
+重現性：
+  - 各研究的 FROZEN、PREREG 雜湊不受影響，因為它們是程式和設定的雜湊。
+  - results 檔重存後，建議另存一份「原檔 SHA256」在檔內或 FINDINGS，證明公開版是由原檔刪欄而來。
+  - 完整數字由本機期交所表加原程式重算。期交所表可用 raw/ext_taifex/fetch_taifex.py 和 build_tables.py 重建，
+    SHA256SUMS.txt 已記錄雜湊。

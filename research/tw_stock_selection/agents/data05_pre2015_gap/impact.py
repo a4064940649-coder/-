@@ -29,7 +29,7 @@ for _, r in gap.iterrows():
     GJ[r['code']] = (j, s, e)
 trades = pd.read_csv(AG / 's75_continuous_2008_2026/trades.csv.gz', dtype={'code': str})
 
-rows = []; summ = {}
+rows = []; summ = {}; MON = []
 for ver, rule in K.VERSIONS.items():
     F, RT = K.surge(P, rule)
     S, av = RT['S'], RT['av']
@@ -52,6 +52,18 @@ for ver, rule in K.VERSIONS.items():
         pool = o_ma[:10]
         p_r20 = float((P.RET20[k][pool] > 0.10).mean()) if len(pool) else np.nan
         held = set(tv[(tv['ent_t'] <= k) & (tv['exit_t'] > k)]['code'])
+        # 月層級：缺口股進前 20 的期望檔數（× p_ma）→ 原本第 (20−g)～20 名被擠出；其中持有中的檔數＝可能多出的出場
+        g_s = [S.loc[m].get(c, np.nan) for c, (j, s0, e0) in GJ.items()
+               if s0 <= k <= e0 and not (j is not None and P.MK[k, j] == 1)]
+        g_s = np.array([x for x in g_s if np.isfinite(x)])
+        n_top20 = int(sum((so > x).sum() < 20 for x in g_s)); n_top10 = int(sum((so > x).sum() < 10 for x in g_s))
+        g_exp = n_top20 * (p_ma if np.isfinite(p_ma) else 0)
+        gi = int(round(g_exp))
+        disp = [str(P.COLS[x]) for x in o_ma[max(0, 20 - gi):min(20, len(o_ma))]] if gi else []
+        MON.append(dict(version=ver, month=str(m), sig_date=str(P.IDX[k].date()), n_ma=len(o_ma), n_tgt_real=len(real[k]['targets']),
+                        n_gap_listed=len(g_s), n_gap_top10=n_top10, n_gap_top20=n_top20, p_ma=p_ma, p_r20=p_r20,
+                        exp_entries=n_top10 * (p_ma if np.isfinite(p_ma) else 0) * (p_r20 if np.isfinite(p_r20) else 0),
+                        exp_top20=g_exp, held_now=len(held), held_displaced=sum(c in held for c in disp), displaced=' '.join(disp)))
         for c, (j, s0, e0) in GJ.items():
             if not (s0 <= k <= e0):
                 continue
@@ -82,7 +94,14 @@ for ver in K.VERSIONS:
                      by_year=f.assign(y=f['month'].str[:4]).groupby('y').agg(cases=('code', 'size'), top10=('top10', 'sum'), top20=('top20', 'sum'),
                                                                            pushed_held=('pushed_held', 'sum')).astype(int).to_dict('index'),
                      top10_list=t10[['month', 'code', 'surge', 'rank', 'n_ma', 'p_ma', 'p_r20']].round(3).to_dict('records'))
+M = pd.DataFrame(MON); M.to_csv(HERE / 'impact_month_level.csv', index=False, encoding='utf-8-sig')
+for ver in K.VERSIONS:
+    mm = M[M['version'] == ver]
+    summ[ver]['month_level'] = dict(exp_entries=round(float(mm['exp_entries'].sum()), 2), exp_top20_insertions=round(float(mm['exp_top20'].sum()), 2),
+        held_displaced_exits=int(mm['held_displaced'].sum()), months_with_displacement=mm.loc[mm['held_displaced'] > 0, 'month'].tolist(),
+        months_with_top10=mm.loc[mm['n_gap_top10'] > 0, 'month'].tolist())
 real_tr = trades[(trades['ent_date'] < '2015-01-05')].groupby('version').size().to_dict()
-out = dict(summary=summ, real_trades_entered_before_2015=real_tr)
+real_0809 = trades[(trades['ent_date'] < '2010-01-01')].groupby('version').size().to_dict()
+out = dict(summary=summ, real_trades_entered_before_2015=real_tr, real_trades_entered_2008_2009=real_0809)
 (HERE / 'impact.json').write_text(json.dumps(out, ensure_ascii=False, indent=1, default=str))
 print(json.dumps(out, ensure_ascii=False, indent=1, default=str))

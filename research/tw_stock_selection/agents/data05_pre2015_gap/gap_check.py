@@ -131,6 +131,18 @@ for c, r in FH_TW.iterrows():
 NL = pd.DataFrame(rows).sort_values(['list_date', 'code'])
 NL.to_csv(HERE / 'newlist_all.csv', index=False, encoding='utf-8-sig')
 GAP = NL[(NL['missing_asoul'] > 5)].copy()
+def verdict(r):
+    if r['kind'].startswith('轉上市'):
+        if r['s75_missing_pre2015'] > 5:
+            return '轉上市：上市後部分 asoul 與 data_panel 都沒有 → s75 面板未補（MK=0、無價格）'
+        return '轉上市：asoul 缺、data_panel（k66）已補齊 → s75 面板無缺'
+    if r['s75_missing_pre2015'] > 100:
+        return '推定轉上市（2007 上半年，上櫃日 K 2007-07 起才有、無法直接確認）：asoul 只有轉換前幾列 → s75 面板未補'
+    if r['list_date_how'].startswith('month_start'):
+        return '新上市：上市日推估誤差（外資月表早一個月出現），非缺口'
+    return '新上市：少數天數，推定停牌或下市日推估誤差，非系統缺口'
+GAP['verdict'] = GAP.apply(verdict, axis=1)
+GAP = GAP.rename(columns={'list_date': 'list_date'})
 GAP.to_csv(HERE / 'gap_list.csv', index=False, encoding='utf-8-sig')
 
 # ---------------------------------------------------------------- 全體股票：asoul vs data_panel 逐格
