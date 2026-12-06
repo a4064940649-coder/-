@@ -71,7 +71,7 @@ D. 人工檢查
 ----------------------------------------------------------------------
 欄位：trades[]（57 筆，2022-01～2026-09）：month、entry、exit、contract、p_entry、p_exit、gross_pct、net_pct
 程度：確定違規
-理由：p_entry 和 p_exit 是 TX 契約成交價原值（例如 17678、18167），一共 114 個期貨點值，形成逐月的 TX 價格序列。
+理由：p_entry 和 p_exit 是 TX 契約成交價原值，一共 114 個期貨點值，形成逐月的 TX 價格序列。
       gross_pct 是純期貨部位的逐筆報酬，但各筆之間不連續，無法連乘還原價位，本身風險低。
 建議：刪欄位重存。trades[] 拿掉 p_entry、p_exit，其餘欄位保留。
       重存時另加 "trades_price_fields_removed": "COMP-01 2026-12-06，價位由 run_s117.py 在本機以期交所表重算"。
