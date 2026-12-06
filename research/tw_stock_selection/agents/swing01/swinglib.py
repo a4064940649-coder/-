@@ -179,11 +179,11 @@ def load_shares(IDX, ci):
     d = d[d['market'] == 'twse'].rename(columns={'stock_id': 'code'})
     d['date'] = pd.to_datetime(d['date'])
     d = d[d['code'].isin(ci) & (d['issued_shares'] > 0)].drop_duplicates(['date', 'code'], keep='last')
-    sd = np.array(sorted(d['date'].unique()))
+    sd = pd.DatetimeIndex(sorted(d['date'].unique()))
     S = np.full((len(sd), len(ci)), np.nan)
     si = {x: i for i, x in enumerate(sd)}
     S[d['date'].map(si).to_numpy(), d['code'].map(ci).to_numpy()] = d['issued_shares'].to_numpy(float)
-    k = np.searchsorted(sd, IDX.values, side='left') - 1
+    k = np.searchsorted(sd.values, IDX.values, side='left') - 1
     SH = np.full((len(IDX), len(ci)), np.nan)
     ok = k >= 0
     SH[ok] = S[k[ok]]

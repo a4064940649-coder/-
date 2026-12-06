@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import swinglib as S  # noqa: E402
 
-N_TRIALS = 4462            # PREREG 第八節：寫 PREREG 當下 trial_ledger.csv 末列累計 4450 ＋ 本題 12 格
+N_TRIALS = 4475            # PREREG 第八節：寫 PREREG 當下 trial_ledger.csv 末列（LONG-S47）累計 4463 ＋ 本題 12 格
 MIN_TRAIN_TRADES = 60
 MDD_TOL_PP = 5.0
 TOP10_MAX = 0.50
