@@ -264,6 +264,10 @@ for si, tr in tru.items():
                 viol += 1
 acc['A5'] = dict(n_entries_on_ban_days=nchk, violations=viol); acc['A5_ok'] = viol == 0
 log('K1 uptick done A5', acc['A5'])
+if not acc['A5_ok'] and not DRY2:
+    res['acceptance'] = acc
+    (SCR / 'stopped_acc.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
+    log('A5 不過，停止'); (HERE / 'run_log.txt').write_text('\n'.join(LOG) + '\n'); sys.exit(3)
 # E＋U
 dEU = S.make_d(P, U & ELIG, 'v3'); dEU.SG, dEU.KK = d.SG, d.KK; dEU.LIMDN = dU.LIMDN
 P20eu, nv, _ = run_k1_variant(dEU, b3)

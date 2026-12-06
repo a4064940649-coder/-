@@ -1,0 +1,46 @@
+probe start 2026-12-06 07:21:22 UTC
+panel 4865 rows x 1222 cols; 2007-01-02 ~ 2026-10-22 ; t0 2008-01-02
+revenue months 2005-01 ~ 2026-09 ; k_n non-null {1: 715, 2: 697, 3: 691}
+A5a B2: SURGE finite 177165; finite where SURGE finite but z nan 0; max rel diff 0.00e+00
+A5a MASK: SURGE finite 152580; finite where SURGE finite but z nan 0; max rel diff 0.00e+00
+A5b MASK vs original s20lib formula (>=2016-01): MS equal True ; NPOS12 equal True
+A5c B2==MASK (>=2016-01) MS: True
+A5c B2==MASK (>=2016-01) MU: True
+A5c B2==MASK (>=2016-01) NPOS12: True
+A5d independent B2: picks 40 (near 2013-14: 15), finite compared 30, mismatch 0, max rel 2.54e-16
+A5d independent MASK: picks 25 (near 2013-14: 0), finite compared 15, mismatch 0, max rel 2.13e-16
+--- F1 B2 shift0: signal months 225 (2008-01..2026-09); targets 828; train months 122 targets 435; valid months 91 targets 393; feature NaN among targets: MS 0 NPOS12 0
+    first train sig_date 2008-02-13 last 2018-12-11 ; first valid sig_date 2019-01-11 last 2026-10-13
+    months with 0 targets 12 ; 2013-01..2015-12 signal months 36
+    keep MS33  train 0.614 valid 0.702  sub 0801_1212 0.616 1301_1512 0.593 1601_1811 0.628
+    keep MS50  train 0.460 valid 0.560  sub 0801_1212 0.455 1301_1512 0.454 1601_1811 0.473
+    keep MS67  train 0.326 valid 0.392  sub 0801_1212 0.293 1301_1512 0.370 1601_1811 0.341
+    keep MU    train 0.602 valid 0.700  sub 0801_1212 0.596 1301_1512 0.593 1601_1811 0.620
+    keep NP6   train 0.683 valid 0.712  sub 0801_1212 0.672 1301_1512 0.648 1601_1811 0.729
+    keep NP8   train 0.543 valid 0.534  sub 0801_1212 0.525 1301_1512 0.537 1601_1811 0.574
+    keep NP9   train 0.434 valid 0.453  sub 0801_1212 0.404 1301_1512 0.481 1601_1811 0.442
+    keep LOW   train 0.540 valid 0.440  sub 0801_1212 0.545 1301_1512 0.546 1601_1811 0.527
+    long-train F1 quantiles (descriptive only, NOT used): MS [-0.1036, 0.1681, 0.4559] NPOS12 [6.0, 8.0, 10.0] MU_mean 0.602
+    Spearman (train F1): MS~NPOS12 0.795 MS~MU 0.848
+    2408: F1 months 3; MS 2025-08:0.22 2025-10:0.43 2025-12:0.52
+    3653: F1 months 2; MS 2018-05:1.12 2026-07:1.68
+    1325: F1 months 4; MS 2020-02:-0.27 2020-03:-0.09 2020-04:0.13 2020-05:0.25
+    2603: F1 months 4; MS 2008-10:-2.02 2010-06:-1.35 2020-12:0.70 2021-02:0.60
+--- F1 MASK shift0: signal months 189 (2008-01..2026-09); targets 720; train months 88 targets 327; valid months 91 targets 393; feature NaN among targets: MS 0 NPOS12 0
+    first train sig_date 2008-02-13 last 2018-12-11 ; first valid sig_date 2019-01-11 last 2026-10-13
+    months with 0 targets 10 ; 2013-01..2015-12 signal months 0
+    keep MS33  train 0.621 valid 0.702  sub 0801_1212 0.616 1301_1512 nan 1601_1811 0.628
+    keep MS50  train 0.462 valid 0.560  sub 0801_1212 0.455 1301_1512 nan 1601_1811 0.473
+    keep MS67  train 0.312 valid 0.392  sub 0801_1212 0.293 1301_1512 nan 1601_1811 0.341
+    keep MU    train 0.606 valid 0.700  sub 0801_1212 0.596 1301_1512 nan 1601_1811 0.620
+    keep NP6   train 0.694 valid 0.712  sub 0801_1212 0.672 1301_1512 nan 1601_1811 0.729
+    keep NP8   train 0.544 valid 0.534  sub 0801_1212 0.525 1301_1512 nan 1601_1811 0.574
+    keep NP9   train 0.419 valid 0.453  sub 0801_1212 0.404 1301_1512 nan 1601_1811 0.442
+    keep LOW   train 0.538 valid 0.440  sub 0801_1212 0.545 1301_1512 nan 1601_1811 0.527
+    long-train F1 quantiles (descriptive only, NOT used): MS [-0.087, 0.1681, 0.4249] NPOS12 [6.0, 8.0, 10.0] MU_mean 0.606
+    Spearman (train F1): MS~NPOS12 0.771 MS~MU 0.847
+    2408: F1 months 3; MS 2025-08:0.22 2025-10:0.43 2025-12:0.52
+    3653: F1 months 2; MS 2018-05:1.12 2026-07:1.68
+    1325: F1 months 4; MS 2020-02:-0.27 2020-03:-0.09 2020-04:0.13 2020-05:0.25
+    2603: F1 months 4; MS 2008-10:-2.02 2010-06:-1.35 2020-12:0.70 2021-02:0.60
+probe end 2026-12-06 07:21:33 UTC 11s maxrss 1339 MB
