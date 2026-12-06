@@ -28,3 +28,18 @@ MIX-05 勘誤（依 MON-51 稽核，2026-12-06；總監寫入）
 9. mismatch 列未含 0050 檔 sha。
 10. 文字：「≥300＝GOV-01 定義」措辭不精確（兩者在 2015～2026 皆 2,905 日相同）；「中期晚跑結果相同」只在輸入不變時成立；期末停牌效應實測 17 個年底 170 個比較差異 0（機制上限每檔約 0.03～0.04 點）。
 SPEC 人為選擇空間：多輸入版本擇一、名單／評估執行期限、0050 月底停牌、「以 git 已 commit 版本為準」須寫死。→ FWD-02 修正。
+
+==== FWD-02（2026-12-06）：MON-53 10 項修正 → v3 ====
+CODE_v3.sha256 = 78f1567ea0a9266161d174e64d09e6e6d041990bbabd89ee2a7407351a14d5f4（產生 2026-12-06T20:22:59Z）。v2 與凍結檔未改，nav_hist 與 CODE_v2 相同。
+1 阻斷：loader_v3 載入時把 innov 截到 END；innov 未達 END 拒載。v2 於 innov 延到 10-30 重現 AssertionError，v3 同份資料 PASS。
+2 鎖定以 git HEAD 為準：正式紀錄 JSON 不可改、CSV 只可附加、不可刪、不可硬連結；只用唯讀 git 子命令。
+3 驗收入帳本（acceptance_v3_ledger.csv），閘門自行重算 ≤10-22 摘要；偽造 PASS＋帳本仍被拒（X4l）。
+4 正式模式只寫 forward/，拒替代日曆／輸入路徑；輸入登錄 inputs_registry.csv。
+5 驗收 A1 nav 位元相同、A2 載入陣列對 hist_ref_v3、A3 原始面板 ≤10-22、A4 實際讀取 371 檔清單。1216 ×1.2 在 v3 判 FAIL。
+6 跨日曆核對在判斷日前執行；未覆蓋 rc2、不一致 rc4。
+7 正式路徑以 samefile/inode 認定。8 核對實際 import 模組 __file__，正式模式須 python -I。9 mismatch 去重鍵含 0050 檔 sha（執行列含 OHLC sha）。
+10 FORWARD_SPEC_v3：輸入版本取「最早 commit 且驗收通過」者；名單限訊號後 15 交易日；評估限窗末後 20 交易日（逾期標 late）；0050 月底無列且之後有列→視為停牌沿用前收（halted_ffill），之後無列→rc2。
+測試：對抗 39/40（MC04 改名追蹤檔列殘餘 R1）、回歸 44/44（M8 依新停牌規則改預期、增 M8b）、修正證明 29/29。
+殘餘風險 R1～R8 見 SPEC 第八節（含改寫 git 歷史、總監未 commit、同進程 monkeypatch、自寫預覽碼）。
+上線前注意：v3 須 commit 後正式模式才可執行；A13Rate 目前到 2025-11，原地延伸會使 A2 FAIL，重建 hist_ref 須總監核准；資料組須每月底晚上更新 trading_days.txt。
+待 MON-54 稽核（須於 2026-12-31 首判前完成）。

@@ -1,0 +1,127 @@
+MIX-05 前推操作程序 v3（FWD-02，2026-12-06 UTC；研究席）
+==========================================================================================================
+依據：agents/mix05/PREREG.txt（sha256 57ded5ca…a5e4）第六～十節；ERRATA.txt；MON-53 報告（agents/data_monitor/mon53/MON53_REPORT.txt）勘誤 1～10。
+本檔只補「程序」，不改任何規則：環境定義、判斷時點、格（M3／M4）、引擎、成本、可評估條件 E1～E3、判定 K1～K4、兩格擇一，全部以 PREREG 為準；與 PREREG 不一致時以 PREREG 為準。
+本檔取代 FORWARD_SPEC_v2.txt 用於前推。v2 檔（FORWARD_SPEC_v2.txt、CODE_v2.sha256 所列程式）原樣保留、停用；v1 檔同。
+v3 程式執行時會核對 CODE_v3.sha256；本檔的條號（三-1～三-4）被程式訊息引用，改條號須另出新版。
+
+一、v3 程式（全部在 agents/mix05/forward/；sha 見 forward/CODE_v3.sha256）
+| 程式 | 做什麼 | 寫什麼（只新建／只追加） |
+| fwdv3lib.py | 共用：正式路徑以 inode 辨識、git 唯讀錨點、正式紀錄核對、CODE_v3 核對（實際 import 的模組）、日曆與交叉核對、輸入檔記錄器、摘要 | 不寫檔 |
+| loader_v3.py | 載入層：換凍結 load_real() 的面板快取、含息檔、END；innov.npz 依 END 截斷；記錄實際讀到的輸入檔（manifest）；真實模式閘門 | 不寫檔 |
+| hist_ref_v3.json | ≤2026-10-22 歷史參考摘要（make_hist_ref_v3.py 一次性產生；sha 入 CODE_v3） | — |
+| register_inputs_v3.py | 輸入組登錄（三-1） | inputs_registry.csv（追加）、inputs_manifest_<組號>.json（新建） |
+| acceptance_check_v3.py | 載入層驗收（七） | acceptance_v3_<組號>.json（新建）、acceptance_v3_ledger.csv（追加） |
+| monthly_check_v3.py | 每月判斷紀錄 | forward_tracker.csv（追加） |
+| picks_snapshot_v3.py | 每季名單當期留存（PREREG 八-4） | picks_<訊號日>.csv、picks_ledger.csv（追加） |
+| forward_eval_v3.py | 評估（import 凍結 forward_eval.evaluate 原樣計算） | forward_eval_v3_<評估日>.json（新建）、forward_eval_v3_ledger.csv（追加） |
+凍結依賴（sha 與 CODE.sha256、CODE_v2.sha256 相同，未改）：mix05lib.py、mix04lib_copy.py、mix02_mixlib_copy.py、forward_eval.py、PREREG.txt、swinglib／cslib／longlib；另 nav_hist.csv.gz。
+一律在 agents/mix05/ 下以 python3 -I -B -W ignore forward/<程式> 執行；不連網、不下單、不寫 forward/ 以外任何地方。
+正式模式＝輸出到 forward/（以 os.path.samefile／inode 辨識，符號連結、硬連結、../ 變體都認得）；任何其他資料夾＝測試模式。
+真實資料（--real）只能在正式模式執行；正式模式不接受 --calendar、--cross-calendar、--now-utc、--code-file、--anchor-sim、--panel-cache、--e50（名單／評估）。
+
+二、以 git 已 commit 的版本為準（勘誤 2；寫死）
+1. 正式紀錄（forward/ 頂層：forward_tracker.csv、inputs_registry.csv、inputs_manifest_*.json、acceptance_v3_ledger.csv、acceptance_v3_*.json、picks_ledger.csv、
+   picks_*.csv、forward_eval_v3_ledger.csv、forward_eval_v3_*.json）的權威版本＝git HEAD 中的版本。工作目錄與 HEAD 不同（未 commit 的新增、修改、刪除）時，
+   所有 v3 正式執行一律拒跑（rc 5），直到總監 commit（或查明並還原改動）。
+2. git 歷史中：JSON 只新建、從未改過；CSV 每一版都以前一版為前綴（只追加）；曾 commit 過的紀錄檔不得刪除；紀錄檔不得有硬連結。違反 → 拒跑，總監寫 ERRATA。
+3. v3 程式與 CODE_v3.sha256、hist_ref_v3.json 本身也必須已 commit 且與 HEAD 相同，正式模式才可執行（目前尚未 commit → 正式執行一律拒，屬預期）。
+4. 程式只執行唯讀 git 子指令（show、ls-files、log、diff、status，加 --no-optional-locks，清除 GIT_* 環境變數）；commit 由總監做。
+5. 每次正式執行後（rc 0／1／3 有寫檔者），總監當天 commit 該次產生或追加的所有紀錄檔與 log（commit 訊息寫程式、月份或評估日、rc）。
+   被拒的正式執行不寫紀錄檔，只在終端輸出；操作者一律 2>&1 | tee -a forward/<程式>_log.txt，log 也一起 commit。
+
+三、寫死的選擇規則與期限
+三-1 輸入組選擇規則（勘誤 4；程式強制：loader_v3.real_gate）
+  (a) 登錄：資料組每交付一組延伸輸入（面板快取＋0050 含息檔＋原地延伸的其他輸入），研究席當天執行
+      register_inputs_v3.py --panel-cache <延伸面板快取> --e50 <延伸含息檔> --note <交付說明>；程式載入一次並記錄實際讀到的每一個輸入檔（路徑＋sha）。
+      inputs_registry.csv 依登錄順序編組號 1、2、3…；同一 manifest 不得重複登錄；總監立即 commit。
+  (b) 驗收：每組登錄並 commit 後執行 acceptance_check_v3（正式模式）；每組只驗收一次（不得重驗），結果與 JSON sha 記入 acceptance_v3_ledger.csv，總監立即 commit。
+  (c) 選擇：名單與評估需要資料到某日（需要日）時，依「已 commit 的 inputs_registry.csv 登錄順序」找第一個涵蓋需要日的組
+      （面板、innov、含息檔最後一日都 ≥ 需要日）：
+        - 該組尚無已 commit 的驗收紀錄 → 拒跑（不得跳過先登錄的組）；
+        - 該組驗收 FAIL → 跳過，看下一個涵蓋需要日的組；
+        - 該組驗收 PASS → 選定。之後登錄的組（即使也 PASS）一律不得取代。
+      即「第一個已 commit 且驗收 PASS 的涵蓋組勝出，之後不得替換」。
+  (d) 選定後，閘門另核對：驗收 JSON 在 forward/ 且 sha＝ledger 登記；JSON 內 status PASS、official、組號與 manifest＝登錄值、nav_hist sha＝現檔＝CODE_v3、
+      acceptance_check_v3 sha＝CODE_v3、hist_ref sha＝CODE_v3；再於本次執行中重算 ≤2026-10-22 摘要（不信任 JSON 自述），並核對本次實際讀到的輸入檔 manifest＝登錄值。
+      選定組的輸入檔在登錄後被原地改動（manifest 不符）→ 拒跑；不得改用其他組。資料組須保留選定組的檔（不得覆寫），否則該期產出無法產生，須在 ERRATA 揭露。
+  (e) 原地延伸的固定路徑輸入（本益比 per_twse、處置、全額交割、月營收、財報＋filing_dates、利率、TWT49U、減資表）每天變動，manifest 也隨之變。
+      因此資料組交付一組輸入後，到該組的名單／評估跑完並 commit 前，不得再改動這些檔（凍結期）；要改就交付新組重新登錄。
+三-2 名單產生期限：訊號日（季底月最後交易日）後第 15 個交易日內（以市場日曆計，不含訊號日）執行 picks_snapshot_v3 --real。
+      逾期仍照產生，名單列記 lag_trading_days、late＝True，並在 FINDINGS／ERRATA 揭露（PREREG 六-2：晚於執行日產生者須揭露）。
+      2026-Q4（訊號日 2026-12-31）：期限＝2027 年第 15 個交易日。
+三-3 評估執行期限：窗末（該年證交所最後交易日）後第 20 個交易日內執行 forward_eval_v3 --real（中期 2027-12-31、主評估 2028-12-31、延期 2029、2030 相同）。
+      逾期仍照跑，JSON 與 ledger 記 lag_trading_days、late＝true，須揭露。依序執行：前一評估日 JSON 須已 commit，否則拒跑。
+三-4 0050 在月底最後交易日停牌（機械規則；monthly_check_v3 強制，不需也不接受任何人決定）：
+      (a) 含息檔沒有該月最後交易日 d 的列，且也沒有 d 之後的列 → rc 2、不寫（資料未更新；等資料）。
+      (b) 含息檔沒有 d 的列、但已有 d 之後的列 → 視為 0050 於 d 停牌：以 ≤ d 最後一筆含息收盤向前帶到市場日曆計算 MA200、60 日報酬與環境
+          （與凍結引擎 swinglib.load_e50 向前帶的作法相同，即 PREREG 六-2「以引擎為準」的口徑），照寫 decision 列（decision_date＝d），note 自動記 halted_ffill 與所用日期。
+          實務上 d 當晚停牌即 rc 2，次一交易日資料到時重跑即寫入；該月 execution 列照常取 0050 下一個有價日（note 記停牌順延）。
+      (c) 上月最後交易日停牌時，本月的 prev_regime 以同法計算。
+      (d) 若事後含息檔補上 d 的列（例如原為漏列而非停牌），重跑會產生 mismatch 列（rc 3）留痕；前推淨值一律以 forward_eval_v3 引擎在選定輸入組上的計算為準。
+      停牌事實由 note 自動揭露；總監只在 ERRATA 記錄事實（日期、公告），不作任何決定。
+
+四、交易日曆與交叉核對（勘誤 6）
+- 主來源：raw/tsd_extra/daily/*/*.parquet 中 market=twse 且有收盤價的股票數 ≥300 的日期。
+- 交叉來源：raw/ext_ownership/trading_days.txt。資料組須在每個交易日當晚與主來源同步更新（月底當晚一定要更新到當日），否則月底判斷拒寫。
+- monthly_check_v3：一律比對「上月月初～判斷日」（交叉來源若已有同月更晚的日期也一起比）的交易日集合；交叉來源未涵蓋判斷日 → rc 2 不寫；兩來源不同 → rc 4 不寫；
+  交叉來源也必須獨立確認同一個月底最後交易日（同樣的 next_month／last_calendar_day／assume_last 條件）。
+- forward_eval_v3：窗末（年底最後交易日）與評估窗的日期集合也做同一核對；不符或未涵蓋 → 拒跑。
+- --assume-last 限制同 FORWARD_SPEC_v2 四 (a)～(e)；次月資料到時一律複核，寫 confirm 或 mismatch。
+
+五、角色與時程（每月）
+| 時點（台北） | 誰 | 做什麼 |
+| 每月最後交易日 13:30 收盤後 | 資料組 | 更新 0050 含息檔（含當日）、tsd 上市日 K、trading_days.txt（同晚） |
+| 同上，資料到後 | 研究席 | python3 -I -B -W ignore forward/monthly_check_v3.py --month YYYY-MM --e50 <含息檔> 2>&1 \| tee -a forward/monthly_check_v3_log.txt |
+| 同上 rc 0 | 總監 | commit forward_tracker.csv＋log |
+| 下月第一個交易日收盤後 | 資料組／研究席 | 更新 0050 OHLC；同月份加 --ohlc 再跑（execution、confirm／mismatch）；總監 commit |
+| 季底後延伸輸入交付當天 | 研究席→總監 | register_inputs_v3 → commit → acceptance_check_v3 → commit → picks_snapshot_v3 --real --signal-date <季底最後交易日>（三-2 期限內）→ commit |
+| 窗末後 | 研究席→總監 | （同上登錄、驗收）→ forward_eval_v3 --real --eval-date <評估日>（三-3 期限內）→ commit |
+回傳碼：0＝已寫或一致；1＝驗收 FAIL（已記錄）；2＝資料不足（補資料後重跑，不得改用其他檔湊）；3＝與既有紀錄不一致（mismatch 已記；不覆寫、不刪列，總監寫 ERRATA）；
+4＝輸入資料錯誤（退回資料組）；5＝程式 sha 不符或程序拒絕（不得改程式繞過）。
+
+六、評估日（forward_eval_v3）
+| 評估 | 窗末 | 性質 |
+| 2027-12-31 中期 | 2027 年最後交易日 | 只描述、不判定、不對外發布 |
+| 2028-12-31 主評估 | 2028 年最後交易日（預計 12-29） | 判定 |
+| 2029-12-31、2030-12-31 | 各該年最後交易日 | 只重算前一評估日「無法評估」的格；2030 仍無法評估＝未能驗證（結案） |
+指令：python3 -I -B -W ignore forward/forward_eval_v3.py --real --eval-date <評估日> 2>&1 | tee -a forward/forward_eval_v3_log.txt
+（輸入組由三-1 自動選定，不再手給 --panel-cache／--e50／--acceptance。）
+程式強制：依序（前一評估 JSON 已 commit 且 sha＝ledger 歷史登記）；每個評估日只寫一次（以 git 歷史判斷，刪檔、刪列後 commit 也無效）；已定案格沿用原判定；
+窗末＝該年最後交易日且經交叉核對；載入層 END＝窗末；名單與 picks_<訊號日>.csv 第 1 版逐檔比對（picks_audit）。
+
+七、載入層驗收（acceptance_check_v3；事前寫死，勘誤 1、3、5）
+PASS＝下列 A1～A4 全成立；任一不成立＝FAIL（不得用於名單、評估）。
+- A1：END＝2026-10-22 以延伸輸入載入，凍結引擎重算 nav_hist 15 欄，與 nav_hist.csv.gz 逐位元組相同。
+- A2：END＝2026-10-22 載入後的每個陣列（依參考代號對齊；月營收只比 ≤2026-09 月份；財報依代號排序；不含 info、ci、rate_last）逐位元組 sha 等於 hist_ref_v3.json。
+- A3：原始面板 O、C、AMT、CHG、MK 與 innov A 在 ≤2026-10-22 的部分逐位元組 sha 等於 hist_ref_v3.json。
+- A4：本次實際讀到的全部輸入檔 manifest（目前 371 檔：面板三檔、含息檔、per_twse／per_twse_early、TWT49U、全額交割、filing_dates、fin_long、處置、月營收、
+  A13Rate 利率、減資表）在執行前後不變；正式模式另須等於登錄值。
+- B（診斷，不是門檻）：END＝延伸面板可用最後一日，只比 ≤2026-10-22；不為 0 時揭露。
+- innov.npz 長度超過 END 是正常交付結構：loader_v3 依 END 截斷（核對 innov 日期軸為 panel 日期軸的前綴、代號相同）；innov 不涵蓋 END 內面板最後一日 → 拒。
+- 注意：A13Rate 目前只到 2025-11（rate_last）。資料組若原地延伸 A13Rate，載入後 RATE 陣列在 ≤2026-10-22 也會改變 → A2 FAIL。
+  延伸利率前須先請總監決定是否以新檔重建 hist_ref（另出版本、寫 ERRATA）；在那之前 A13Rate 不得原地改動。
+
+八、殘餘風險（程式無法單獨防住，只靠 git 或程序；FWD-02 測試標記）
+R1 測試 tracker 改名／非正式資料夾：程式只能保護 forward/ 下以 inode 辨識的正式紀錄；在其他資料夾用其他檔名寫的「紀錄」不是正式紀錄（對抗 MC04）。
+   正式性只由「forward/ 內、已 commit」決定；任何引用都須指向 git 中 forward/ 的版本。
+R2 主、交叉兩個日曆來源同時漏同一天：兩源相同即通過（對抗 MC11 c）。依靠次月複核、forward_eval 年底核對與資料組 GOV-01 多源稽核。
+R3 改寫 git 歷史本身（rebase、force push）：程式以本地 HEAD 為準，無法偵測已被改寫的歷史。依靠遠端保護與稽核。
+R4 總監未 commit：未 commit 的輸出可被刪除後重跑（程式會拒絕「有未 commit 紀錄」的狀態，但刪除後即回到乾淨狀態）。依靠三之後立即 commit 的程序與 tee log。
+R5 同一 Python 程序內的任意程式碼（monkeypatch）：程式自我核對（CODE_v3、實際 import 的模組、__main__、-I）無法防住在同一程序內改寫函式的人；最終防線是 git＋稽核。
+R6 任何人都能另寫預覽程式私下計算前推結果；v3 只保證「正式紀錄」只能由 v3 正式程式在選定輸入組上產生一次。
+R7 固定路徑輸入原地延伸（三-1 (e)）：凍結期內被改 → 閘門拒跑（不會靜默換資料），但該期產出會延誤；依靠資料組遵守凍結期。
+R8 三-4 無法區分「停牌」與「月底漏列但有其後的列」：兩者都以向前帶計算（與引擎一致），事後補列會留 mismatch。
+
+九、MON-53 指出的文字更正（不改規則、不改數字）
+(a) FORWARD_SPEC_v2 二「≥300＝GOV-01 市場層級主日曆的定義」→ 更正：GOV-01 的定義是「market=twse 有列」；本程序用「有收盤價的股票數 ≥300」。
+    兩者在 2015-01-05～2026-12-04 共 2,905 日逐日完全相同，結果不變，但不是同一定義。
+(b) FORWARD_SPEC_v2 六「中期窗末固定，晚跑結果相同」→ 更正：只在輸入不變時成立。輸入（面板、含息檔、原地延伸的其他輸入）換版後晚跑，結果可能不同；
+    v3 以三-1 選定的輸入組與三-3 期限約束。
+(c) ERRATA 註記 (1) 期末停牌效應補數字：2009～2025 年 17 個年底、1 年／2 年窗共 170 個比較，差 0；年底停牌股 0～7 檔，持有中 0 檔；影響上限約每檔 0.03～0.04 個百分點。
+
+十、測試（forward/test_v3/；2026-12-06）
+- test_v3_regression.py：FWD-01 的 43 項回歸移植到 v3（M8 依三-4 改為「只到 12-30 → rc 2」，另加 M8b「有其後列 → halted_ffill」）。
+- test_v3_adv.py：MON-53 的 40 項對抗測試以 v3 黑盒重跑。
+- test_v3_fix.py：勘誤 1、2、3、4、5 的修正證明（innov 補到 10-30 的延伸快取、1216 十月 ×1.2、AC2～AC4、選組規則與閘門、git 唯讀錨點、manifest 類別）。
+結果見各 *_results.csv／*_stdout.txt。
