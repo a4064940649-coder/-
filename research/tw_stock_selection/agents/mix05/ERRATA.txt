@@ -62,3 +62,14 @@ N5：FAIL 組須重現才跳過；N6：執行中改檔→rc5 不入帳；N8：HE
 測試：回歸 44/44、對抗 39/40（MC04＝R1）、修正證明 29/29、MON-54 攻擊移植 29+29+11 缺陷 0、N 項證明 63/63、規則 AST 28/28。
 殘餘 R1～R10 見 SPEC 第八節（新增 R8 第二來源僅 tsd、R9 HALT_CAP 依單次歷史訂定、R10 快照 commit）。
 v3 停用；12-31 起用 monthly_check_v4（先 --dry 再正式並 commit）。總監必做見 SPEC 第十節。
+
+==== MON-55（2026-12-07）：稽核 v4 ====
+規則 0 變更；完整性 11/11；阻斷 0、重要 5、次要 11（詳 agents/data_monitor/mon55/FINDINGS.txt）。首判可執行（Go），條件：
+1. commit 前人工核對含息檔 10-23～12-31 的日報酬＝tsd 0050 收盤比（除權息日除外）——D1。
+2. 延伸含息檔＝e50_spliced.csv 原檔逐字＋其後新增列——D13。
+3. 12-31 至 01 月名單完成前，swing02／long_base_v3／o_ext_canslim_xs 不得改動 .py；12-31 下午先跑 --dry——D14。
+4. 在含錨點 b3f82215 的 repo 執行（淺層 clone 深度不足會誤擋）；每次 commit 後立即 push——R13。
+5. 01-04 先確認日曆含 01-04 再跑 --ohlc，人工核對 OHLC 與 tsd——D11、D12。
+01 月名單：登錄、驗收、名單同晚完成並避開 tsd 更新時段；人工比對選定組 AMT／H／L／VOL／MK（D2）；FAIL 驗收紀錄須有 tee log。
+forward_eval_v4 首次使用（2027-12）前須修 D3、D4、D5。新增殘餘 R11（選股前推段輸入無第二來源）、R12（tsd 上游事後修正，_revisions.tsv 已見 11-30、12-01）、R13（淺層 clone 深度）。
+→ FWD-04 出 v5 修 D1～D16；MON-56 稽核後才可取代 v4。
