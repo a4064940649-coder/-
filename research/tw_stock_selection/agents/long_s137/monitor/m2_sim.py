@@ -100,3 +100,15 @@ for k in ['SURGE', 'G3', 'C30', 'G1']:
     print(k, {sg: (O[k][sg]['CAGR'], O[k][sg]['MDD'], O[k][sg]['calmar']) for sg in SEG}, O[k]['bears'], O[k]['yearly'])
 print('DSR G3', O['G3']['驗證']['DSR_4249'], O['G3']['驗證']['DSR_4255'], 'SURGE', O['SURGE']['驗證']['DSR_4249'])
 print({k: v for k, v in O.items() if k.startswith('nav_rel') or k in ('verdict', 'cost_cum', 'researcher_nav_cols')})
+# --- 敏感度 E5（美債代理用前一天匯率）自己重算
+CC['B'] = np.where(d < CUT, P['B2030_FXL'], P['A00679B_cc'])
+e5, _ = sim({'B': 0.15, 'G': 0.15})
+CC['B'] = bond_cc
+O['E5_G3'] = {sg: win(e5, a, c) for sg, (a, c) in SEG.items()}; O['E5_G3']['bears'] = bears(e5)
+# --- 事後：美債代理只用 20 年期（researcher posthoc 對照）
+CC['B'] = np.where(d < CUT, P['B20'], P['A00679B_cc'])
+b20, _ = sim({'B': 0.15, 'G': 0.15}); CC['B'] = bond_cc
+O['B20only_G3'] = {sg: win(b20, a, c) for sg, (a, c) in SEG.items()}; O['B20only_G3']['bears'] = bears(b20)
+json.dump(O, open(H / 'm2_sim.json', 'w'), ensure_ascii=False, indent=1)
+for k in ['E5_G3', 'B20only_G3']:
+    print(k, {sg: (O[k][sg]['CAGR'], O[k][sg]['MDD']) for sg in SEG}, O[k]['bears']['2008'])

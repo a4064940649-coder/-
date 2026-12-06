@@ -1,0 +1,294 @@
+{
+ "說明": "LONG-TOOL 驗收（verify_longtool.py）。pass_all＝全部項目通過。",
+ "pass_all": false,
+ "n_checks": 36,
+ "n_fail": 4,
+ "checks": {
+  "A_v3_V_BRIDGE_無掛勾等於公布": {
+   "pass_": true,
+   "n_days": 4618,
+   "nav_max_abs_diff_rounded2": 0.0,
+   "n_days_differ": 0,
+   "trades_same": true,
+   "n_trades": 627,
+   "numbers_same": true,
+   "final_nav": 52939143.42481164,
+   "cagr_cal": 0.23501691470454178,
+   "maxdd": -0.4991061968672189
+  },
+  "A_v3_V_MASK_無掛勾等於公布": {
+   "pass_": true,
+   "n_days": 4618,
+   "nav_max_abs_diff_rounded2": 0.0,
+   "n_days_differ": 0,
+   "trades_same": true,
+   "n_trades": 539,
+   "numbers_same": true,
+   "final_nav": 39129688.03846498,
+   "cagr_cal": 0.21532309978107245,
+   "maxdd": -0.4991061968672189
+  },
+  "A_v2_V_BRIDGE_無掛勾等於公布": {
+   "pass_": true,
+   "n_days": 4618,
+   "nav_max_abs_diff_rounded2": 0.0,
+   "n_days_differ": 0,
+   "trades_same": true,
+   "n_trades": 632,
+   "numbers_same": true,
+   "final_nav": 53392744.32350159,
+   "cagr_cal": 0.2355774131175732,
+   "maxdd": -0.4921181877742651
+  },
+  "A_v2_V_MASK_無掛勾等於公布": {
+   "pass_": true,
+   "n_days": 4618,
+   "nav_max_abs_diff_rounded2": 0.0,
+   "n_days_differ": 0,
+   "trades_same": true,
+   "n_trades": 543,
+   "numbers_same": true,
+   "final_nav": 39075977.58230884,
+   "cagr_cal": 0.2152343256323077,
+   "maxdd": -0.4921181877742651
+  },
+  "A_v3_strict_開盤淨值與個股比例等於基底": {
+   "pass_": true,
+   "max_rel_diff": {
+    "navC": 4.936239444428371e-15,
+    "navO": 4.951865033428663e-15,
+    "stockfrac": 4.5428444482917985e-15,
+    "e50C": 0.0,
+    "e50O": 4.877697179388985e-15
+   },
+   "flags_same": true,
+   "file": "base_daily_v3.csv.gz"
+  },
+  "A_v3_x2_開盤淨值與個股比例等於基底": {
+   "pass_": true,
+   "max_rel_diff": {
+    "navC": 4.901997470117996e-15,
+    "navO": 4.882871223727463e-15,
+    "stockfrac": 4.952941047749377e-15,
+    "e50C": 0.0,
+    "e50O": 4.877697179388985e-15
+   },
+   "flags_same": true,
+   "file": "base_daily_v3_x2.csv.gz"
+  },
+  "A_v2_strict_開盤淨值與個股比例等於基底": {
+   "pass_": true,
+   "max_rel_diff": {
+    "navC": 4.798878880995493e-15,
+    "navO": 4.8005809902924325e-15,
+    "stockfrac": 4.718974855213895e-15,
+    "e50C": 0.0,
+    "e50O": 4.877697179388985e-15
+   },
+   "flags_same": true,
+   "file": "base_daily_v2.csv.gz"
+  },
+  "A_v2_x2_開盤淨值與個股比例等於基底": {
+   "pass_": true,
+   "max_rel_diff": {
+    "navC": 4.904240770255156e-15,
+    "navO": 5.0030927718741175e-15,
+    "stockfrac": 4.77858438271847e-15,
+    "e50C": 0.0,
+    "e50O": 4.877697179388985e-15
+   },
+   "flags_same": true,
+   "file": "base_daily_v2_x2.csv.gz"
+  },
+  "A_v3_20條路徑等於公布": {
+   "pass_": true,
+   "mine": {
+    "cagr_full_median": 0.2269045541473168,
+    "cagr_full_min": 0.21323563671821155,
+    "cagr_full_max": 0.2384041014947822,
+    "maxdd_median": -0.49997662438154755,
+    "maxdd_worst": -0.5332076935963946
+   },
+   "ref": {
+    "cagr_full_median": 0.2269045541473168,
+    "cagr_full_min": 0.21323563671821155,
+    "cagr_full_max": 0.2384041014947822,
+    "maxdd_median": -0.49997662438154755,
+    "maxdd_worst": -0.5332076935963946
+   },
+   "per_path_same": true
+  },
+  "B_div8_S51_S70_D8_等於既有引擎": {
+   "pass_": true,
+   "final_mine": 75335428.62301013,
+   "final_ref": 75335428.62301013,
+   "n_trades": 645,
+   "differs_from_base": true
+  },
+  "B_idle_cash_S54_等於既有引擎": {
+   "pass_": true,
+   "final_mine": 26654192.598724607,
+   "final_ref": 26654192.598724607,
+   "n_trades": 624,
+   "differs_from_base": true
+  },
+  "B_WN_lock_S8主格寫法_等於既有引擎": {
+   "pass_": true,
+   "final_mine": 139498466.13046157,
+   "final_ref": 139498466.13046157,
+   "n_trades": 564,
+   "differs_from_base": true
+  },
+  "B_sat60_div12_等於既有引擎": {
+   "pass_": true,
+   "final_mine": 36508233.117294066,
+   "final_ref": 36508233.117294066,
+   "n_trades": 601,
+   "differs_from_base": true
+  },
+  "C_selector_回傳原名單_結果不變": {
+   "pass_": true,
+   "final": 52939143.42481164
+  },
+  "C_selector_回傳代號字串_結果不變": {
+   "pass_": true,
+   "final": 52939143.42481164
+  },
+  "C_selector_名單加續抱集合_結果不變": {
+   "pass_": true,
+   "final": 52939143.42481164
+  },
+  "C_exit_replace_重寫原版E0_結果不變": {
+   "pass_": true,
+   "final": 52939143.42481164
+  },
+  "C_exit_附加_永不賣_結果不變": {
+   "pass_": true,
+   "final": 52939143.42481164
+  },
+  "C_entry_原樣_結果不變": {
+   "pass_": true,
+   "final": 52939143.42481164
+  },
+  "C_size_原樣_結果不變": {
+   "pass_": true,
+   "final": 52939143.42481164
+  },
+  "C_account_None_結果不變": {
+   "pass_": true,
+   "final": 52939143.42481164
+  },
+  "C_account_空dict與idle_e50_結果不變": {
+   "pass_": true,
+   "final": 52939143.42481164
+  },
+  "C_全部一起_結果不變": {
+   "pass_": false,
+   "final": 7513994.9735760745
+  },
+  "C_v2_全部原樣掛勾_結果不變": {
+   "pass_": true
+  },
+  "D1_帳戶掛勾全期擋買_等於0050扣成本": {
+   "pass_": false,
+   "expect": "0 筆交易；年化比 0050 低 0～0.5 個百分點",
+   "n_trades": 0,
+   "cagr_cal": 0.14638311232195345,
+   "cagr_0050": 0.14540017944133665,
+   "diff_pp": 0.09829328806167936
+  },
+  "D2_金額掛勾減半_個股比例約半": {
+   "pass_": false,
+   "expect": "平均個股比例 0.35～0.65 倍；筆數 ±15%",
+   "stockfrac_ratio": 0.4160953618332892,
+   "trades_ratio": 0.8484848484848485,
+   "cagr_cal": 0.19025613423687804,
+   "cagr_base": 0.23501691470454178
+  },
+  "D3_出場掛勾月中停損15": {
+   "pass_": false,
+   "expect": "筆數增加、平均持有天數縮短、賣出日≥觸發日＋1",
+   "n_stop": 94,
+   "n_closed": 619,
+   "n_closed_base": 619,
+   "hold_mean": 32.18093699515347,
+   "hold_mean_base": 34.40226171243942,
+   "share_sold_next_day": 0.9680851063829787,
+   "cagr_cal": 0.22999259432477137,
+   "cagr_base": 0.23501691470454178
+  },
+  "D4_帳戶掛勾回撤上限25": {
+   "pass_": true,
+   "expect": "全期最大回撤比原版淺",
+   "maxdd": -0.3353588744162056,
+   "maxdd_base": -0.4991061968672189,
+   "n_ddcap_sells": 12,
+   "n_account_days": 2283,
+   "cagr_cal": 0.09090013883610104,
+   "cagr_base": 0.23501691470454178
+  },
+  "D5_選股掛勾只取前5": {
+   "pass_": true,
+   "expect": "平均持股檔數下降、筆數減少",
+   "npos_mean": 4.130576006929407,
+   "npos_mean_base": 4.632524902555219,
+   "n_trades": 557,
+   "n_trades_base": 627
+  },
+  "D6_進場掛勾2010前不買": {
+   "pass_": true,
+   "expect": "2010 前 0 筆、之後有交易",
+   "n_pre2010": 0,
+   "n_trades": 555
+  },
+  "E_report沒給試驗數要報錯": {
+   "pass_": true
+  },
+  "E_report試驗數None要報錯": {
+   "pass_": true
+  },
+  "E_report等於longlib直接算": {
+   "pass_": true,
+   "n_trials_used": 4249,
+   "ledger_last_row": "LONG-S137",
+   "full_CAGR245": 0.2344451825333913,
+   "full_maxDD": -0.4991061968672189,
+   "bears": {
+    "2008": -49.91,
+    "2011": -24.68,
+    "2015": -20.7,
+    "2018": -22.43,
+    "2020上半": -26.97,
+    "2022": -27.55,
+    "2024-07～2025-04": -31.52
+   }
+  },
+  "E_report_base對照可用": {
+   "pass_": true,
+   "vs_base_full_CAGR_pp": -4.464371245437748
+  },
+  "F_v3_掛勾後原版仍逐位相同": {
+   "pass_": true
+  },
+  "F_v2_掛勾後原版仍逐位相同": {
+   "pass_": true
+  }
+ },
+ "engine_sha": {
+  "simulate_s10": "606cf0e4c024f1c9bd7376876c71833f589190e17bad7cce92bab4aed68519aa",
+  "simulate_lt": "a2cec371b6374bf0f8888c0be01317fec772f06898f1e7fd3d9a5ab0c673d9e5"
+ },
+ "panel_load_s": 5.1,
+ "times_s": {
+  "run_v3_V_BRIDGE_s": 6.46,
+  "run_v3_V_MASK_s": 1.05,
+  "run_v2_V_BRIDGE_s": 0.32,
+  "run_v2_V_MASK_s": 0.26,
+  "paths20_v3_s": 7.0
+ },
+ "total_runtime_s": 27.0,
+ "maxrss_mb": 1339,
+ "註": {
+  "試驗數": "E 項只檢查 report 的機制；n_trials 取 trial_ledger.csv 最後一列只是示範，不是任何研究結論。D 項的數字是工具測試，不是研究結果。"
+ }
+}

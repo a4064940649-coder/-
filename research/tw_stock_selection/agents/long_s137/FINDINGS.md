@@ -167,3 +167,6 @@ PREREG.txt／PREREG.sha256、CODE.sha256、prep_proxy.py → proxy_tr.csv.gz、r
 run_long_s137.py → results.json、nav_long_s137.csv.gz（6 格＋C30／C15＋原版＋0050 逐日淨值）、nav_sens.csv.gz（敏感度逐日淨值）、run_log.txt；
 posthoc_check.py → posthoc_check.json（事後描述）。
 ```
+
+## 數據監控（MON-06，2026-12-06）：有錯需修正（輕微）→ 已更正（見 ERRATA.txt）
+代理序列（美債、黃金、接縫、台美時差）自行重算無錯；G3／C30／原版重算差 <0.01 個百分點；判定「未通過」正確。
