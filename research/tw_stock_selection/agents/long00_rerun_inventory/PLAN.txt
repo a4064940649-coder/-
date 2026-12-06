@@ -115,3 +115,6 @@ F. prereg_template.txt：預設切法、七段空頭、v2／v3 選擇、代理�
 6. 期貨三大法人 2023-12 前、集保 2019-06 前、上市逐股融資融券與借券 2015 前、當沖 2020-10 前、權證全部、分鐘 K 2024 前都沒有；相關題目只能晚起或用代理。
 7. 長期引擎的錢主要來自 2019 年後（S75、S76）；長期重考很可能讓不少「原本驗證期過」的格在 2008～2018 失效，這是預期內，不代表程式錯。
 8. 每題完成後照章程派獨立複製（R 系列）；複製題不必自己再做長期版。
+
+【2026-12-06 總監追加，MON-13 發現】用到市值或股本的題目（S12、S24、S25、S29、S60、S82、S104 等，凡讀 o_lc_sector_rotation_pit/data/shares_full.parquet 者）：2013 年前股本是回填的、不是 PIT。長期重跑時 2013 年前必須改用 raw/ext_ownership/upstream_tsd/data/meta/foreign_holding/ 的 issued_shares 月底快照（延遲照原題），並在 PREREG 寫明。
+【2026-12-06 總監追加】PREREG 引用檔的 sha 以 longtool.py、longlib.py 為準；README 可能因新增規則而變動，變動要在 FINDINGS 註明，不算違規。

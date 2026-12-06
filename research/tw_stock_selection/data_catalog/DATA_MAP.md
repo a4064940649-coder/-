@@ -22,6 +22,7 @@
 | 加權指數日 K（開高低收；舊題 integrate_o6 產生，TWMA 類訊號用） | `agents/integrate_o6/data/taiex_twii.csv` | 1999-01～2026-10-22 |
 | **2008～2026 長期回測共用基底（v3 主、v2 敏感度；逐日淨值、開盤淨值、個股比例）＋工具 longlib.py** | `agents/long_base_v3/` | 2008-01～2026-10-22 |
 | 0050 含息還原收盤（2015-01 前由 s75 v2 銜接；只有收盤，沒有開盤；2008 起與長期基底 e50C 相同，2007 年可當暖機）（MON-09 建議補登） | `agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv` | 2003-07-01～2026-11-20 |
+| 個股股本（逐日寬表）⚠ **2013 年前不是 PIT**：2005-06～2012 用後來股本回填（固定 802 欄、年變動僅數百次），2014 起與官方月檔相符；2013 年前要用時改用 `raw/ext_ownership/upstream_tsd/data/meta/foreign_holding/` 的 issued_shares 月底快照（MON-13，2026-12-06） | `agents/o_lc_sector_rotation_pit/data/shares_full.parquet` | 2005-06～ |
 
 ## 二、除權息、減資、面額變更（還原價必用）
 
