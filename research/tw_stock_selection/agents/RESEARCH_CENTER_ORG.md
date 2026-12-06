@@ -148,3 +148,4 @@
 - 監控員不得是該題研究員；不看原程式先自己重算主要數字（C2）。
 - **沒有 MONITOR.txt＝通過，該題結果不得寫進對外文件、網站或當作結論回報**；回報時一律附監控判定。
 - 監控登記表：agents/data_monitor/monitor_log.csv（題目、監控日期、判定、錯誤數、備註）。
+- 試驗數一律以 agents/data_monitor/trial_ledger.csv 為準：每題 PREREG 前先讀最後一列累計數，總監收回結果時補登一列（MON-03 建議）。

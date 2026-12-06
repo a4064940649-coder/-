@@ -199,3 +199,6 @@ python3 -I -B run_long_s119.py   → results.json、nav_long_s119.csv.gz、nav_a
 前提：本機 raw/ext_taifex/tables/fut_daily_TX.csv.gz（期交所資料不進 git）、long_base_v3 的四個基底檔、s139_on_v3.json。
 試驗數：4,191＋10（LONG-S134 預留）＋15（本題：原研究 5 格 × 3 種成交）＝4,216。
 ```
+
+## 數據監控（MON-03，2026-12-06）：有錯需修正 → 已更正（見 ERRATA.txt）
+兩項輕微錯（試驗數 4,216→4,239；2008 年跌幅解釋的「3.5% 跌停」與「約 8」）；自寫程式重算逐日淨值、各段、七段空頭全同（差 ≤0.01 個百分點）；前視無問題；判定「不通過」正確。

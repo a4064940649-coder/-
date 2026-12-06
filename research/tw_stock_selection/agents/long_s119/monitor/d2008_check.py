@@ -32,3 +32,18 @@ o = {
 }
 json.dump(o, open('/home/user/-/research/tw_stock_selection/agents/long_s119/monitor/d2008_out.json', 'w'), ensure_ascii=False, indent=1)
 for k, v in o.items(): print(k, v)
+
+# 追加：跌停 3.5% 只限跌幅？看下跌日；10-28 單日差；淨值版 11～12 月差；2008 年曆年段（longlib 口徑）
+o2 = {
+ 'taiex_min_daily_ret_pct_2008-10-15..11-30': round(float(ir.loc['2008-10-15':'2008-11-30'].min()) * 100, 2),
+ 'taiex_days_down_beyond_3.6pct_2008-10-15..11-30': int((ir.loc['2008-10-15':'2008-11-30'] < -0.036).sum()),
+ 'taiex_days_down_3.4_to_3.6pct_2008-10-15..11-30': int(((ir.loc['2008-10-15':'2008-11-30'] <= -0.034) & (ir.loc['2008-10-15':'2008-11-30'] >= -0.036)).sum()),
+ 'TX_minus_TAIEX_pp_2008-10-28': round(float(txr.get(pd.Timestamp('2008-10-28')) - ir.get(pd.Timestamp('2008-10-28'))) * 100, 2),
+ 'S119net_minus_indexrule_pp_2008-11..12': round(cum(net, '2008-11-01', '2008-12-31') - cum(idx_rule, '2008-11-01', '2008-12-31'), 2),
+ 'S119net_minus_indexrule_pp_2008-10..12': round(cum(net, '2008-10-01', '2008-12-31') - cum(idx_rule, '2008-10-01', '2008-12-31'), 2),
+ 'cal2008_dd_S119_close_net': dd(net, '2008-01-03', '2008-12-31'), 'cal2008_dd_index_rule': dd(idx_rule, '2008-01-03', '2008-12-31'),
+ 'cal2008_dd_S119_close_gross': dd(gross, '2008-01-03', '2008-12-31'),
+}
+o.update(o2)
+json.dump(o, open('/home/user/-/research/tw_stock_selection/agents/long_s119/monitor/d2008_out.json', 'w'), ensure_ascii=False, indent=1)
+for k, v in o2.items(): print(k, v)
