@@ -1,0 +1,53 @@
+[2026-12-06 13:01:08 UTC] NEW-06 run.py --synthetic 開始；N_TRIALS=4548
+帳戶起始日 2007-12-31；日曆 6083 天，止於 2026-10-22
+Traceback (most recent call last):
+  File "/home/user/-/research/tw_stock_selection/agents/new06/run.py", line 169, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/-/research/tw_stock_selection/agents/new06/run.py", line 70, in main
+    corr[w] = dict(surge=float(rs[mw].corr(rsg[mw])), e50=float(rs[mw].corr(re_[mw])))
+                                           ~~~^^^^
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/series.py", line 987, in __getitem__
+    key = check_bool_indexer(self.index, key)
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/indexing.py", line 2696, in check_bool_indexer
+    return check_array_indexer(index, result)
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/indexers/utils.py", line 570, in check_array_indexer
+    raise IndexError(
+    ...<2 lines>...
+    )
+IndexError: Boolean index has wrong length: 4909 instead of 6083
+[2026-12-06 13:01:14 UTC] NEW-06 run.py --synthetic 開始；N_TRIALS=4548
+帳戶起始日 2007-12-31；日曆 6083 天，止於 2026-10-22
+GAP0       訓練 年化   -2.50% Sh -0.031 MDD  -78.35% 切換   7 | 驗證 年化    3.04% Sh 0.391 MDD  -23.11% 切換   6
+GAPUP      訓練 年化  -15.87% Sh -0.771 MDD  -91.93% 切換  28 | 驗證 年化   -3.21% Sh -0.055 MDD  -62.37% 切換  20
+M1BUP      訓練 年化  -14.59% Sh -0.696 MDD  -90.81% 切換  29 | 驗證 年化   -3.44% Sh -0.051 MDD  -58.44% 切換  24
+EITHER     訓練 年化  -12.76% Sh -0.443 MDD  -92.66% 切換  18 | 驗證 年化   -3.14% Sh -0.042 MDD  -62.14% 切換  20
+RATE12     訓練 年化  -16.93% Sh -0.556 MDD  -96.00% 切換   2 | 驗證 年化  -13.07% Sh -0.471 MDD  -76.19% 切換   2
+GAP0_H     訓練 年化   -6.14% Sh -0.190 MDD  -81.52% 切換   7 | 驗證 年化   -6.46% Sh -0.390 MDD  -47.55% 切換   6
+GAPUP_H    訓練 年化  -14.09% Sh -0.575 MDD  -92.30% 切換  28 | 驗證 年化  -10.37% Sh -0.373 MDD  -71.68% 切換  20
+EITHER_H   訓練 年化  -13.01% Sh -0.428 MDD  -92.98% 切換  18 | 驗證 年化  -10.33% Sh -0.358 MDD  -71.59% 切換  20
+D1_MA200   訓練 年化    6.35% Sh 0.453 MDD  -36.37% 切換  21 | 驗證 年化   -5.66% Sh -0.374 MDD  -54.75% 切換  16
+0050       訓練 年化  -13.51% Sh -0.389 MDD  -93.52%     | 驗證 年化  -18.29% Sh -0.573 MDD  -85.54%
+選格：合格 ['GAP0', 'GAP0_H']；選中 GAP0
+判定格 GAP0（selected）：K1 True K2 True K3 True K4 True K5 False（DSR 0.000） K6 True → FAIL
+  驗證：年化 3.04%（0050 -18.29%）Sh 0.391（-0.573） MDD -23.11%（-85.54%）；成本×2 年化 2.90% Sh 0.375 MDD -23.11%；拿掉最大空手段後 Sh -0.319
+安慰劑（循環平移 226 次）：選中格驗證 Sharpe 勝過 97.3%、訓練 55.3%
+完成：5.5 秒、峰值記憶體 117 MB；輸出 /home/user/-/research/tw_stock_selection/agents/new06/dry
+=== 定版後乾跑 Sun Dec  6 13:02:23 UTC 2026
+[2026-12-06 13:02:26 UTC] NEW-06 run.py --synthetic 開始；N_TRIALS=4548
+帳戶起始日 2007-12-31；日曆 6083 天，止於 2026-10-22
+GAP0       訓練 年化   -2.50% Sh -0.031 MDD  -78.35% 切換   7 | 驗證 年化    3.04% Sh 0.391 MDD  -23.11% 切換   6
+GAPUP      訓練 年化  -15.87% Sh -0.771 MDD  -91.93% 切換  28 | 驗證 年化   -3.21% Sh -0.055 MDD  -62.37% 切換  20
+M1BUP      訓練 年化  -14.59% Sh -0.696 MDD  -90.81% 切換  29 | 驗證 年化   -3.44% Sh -0.051 MDD  -58.44% 切換  24
+EITHER     訓練 年化  -12.76% Sh -0.443 MDD  -92.66% 切換  18 | 驗證 年化   -3.14% Sh -0.042 MDD  -62.14% 切換  20
+RATE12     訓練 年化  -16.93% Sh -0.556 MDD  -96.00% 切換   2 | 驗證 年化  -13.07% Sh -0.471 MDD  -76.19% 切換   2
+GAP0_H     訓練 年化   -6.14% Sh -0.190 MDD  -81.52% 切換   7 | 驗證 年化   -6.46% Sh -0.390 MDD  -47.55% 切換   6
+GAPUP_H    訓練 年化  -14.09% Sh -0.575 MDD  -92.30% 切換  28 | 驗證 年化  -10.37% Sh -0.373 MDD  -71.68% 切換  20
+EITHER_H   訓練 年化  -13.01% Sh -0.428 MDD  -92.98% 切換  18 | 驗證 年化  -10.33% Sh -0.358 MDD  -71.59% 切換  20
+D1_MA200   訓練 年化    6.35% Sh 0.453 MDD  -36.37% 切換  21 | 驗證 年化   -5.66% Sh -0.374 MDD  -54.75% 切換  16
+0050       訓練 年化  -13.51% Sh -0.389 MDD  -93.52%     | 驗證 年化  -18.29% Sh -0.573 MDD  -85.54%
+選格：合格 ['GAP0', 'GAP0_H']；選中 GAP0
+判定格 GAP0（selected）：K1 True K2 True K3 True K4 True K5 False（DSR 0.000） K6 True → FAIL
+  驗證：年化 3.04%（0050 -18.29%）Sh 0.391（-0.573） MDD -23.11%（-85.54%）；成本×2 年化 2.90% Sh 0.375 MDD -23.11%；拿掉最大空手段後 Sh -0.319
+安慰劑（循環平移 226 次）：選中格驗證 Sharpe 勝過 97.3%、訓練 55.3%
+完成：4.5 秒、峰值記憶體 117 MB；輸出 /home/user/-/research/tw_stock_selection/agents/new06/dry
