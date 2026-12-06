@@ -1,0 +1,211 @@
+{
+ "base": {
+  "final": 52939143.42481164,
+  "cagr_cal": 0.23501691470454178,
+  "maxdd": -0.4991061968672189,
+  "n_trades": 627,
+  "n_buy": 627
+ },
+ "T1_exit_hook": {
+  "n_hook_sells": 721,
+  "lag_counts": {
+   "1": 717,
+   "2": 2,
+   "3": 2
+  },
+  "all_lag_ge1": true,
+  "deferred_only_when_limdn_or_noopen": false,
+  "samples": [
+   {
+    "code": "6282",
+    "trigger_date": "2008-04-21",
+    "exit_date": "2008-04-22",
+    "trading_days_between": 1,
+    "panel_open": 16.15,
+    "raw_open": 16.15,
+    "raw_source": "raw/pre2015/asoul_twse_2007_2015H1.csv.gz",
+    "open_equal": true,
+    "shares": 4000,
+    "proceeds": 64087.62322619998,
+    "proceeds_per_share": 16.021905806549995,
+    "proceeds_over_raw_open": 0.9920684709938078,
+    "panel_close_trigger_day": 15.95
+   },
+   {
+    "code": "2376",
+    "trigger_date": "2018-03-02",
+    "exit_date": "2018-03-05",
+    "trading_days_between": 1,
+    "panel_open": 69.1,
+    "raw_open": 69.1,
+    "raw_source": "raw/tsd_extra/daily/2018/2018-03.parquet",
+    "open_equal": true,
+    "shares": 1000,
+    "proceeds": 68608.70366269999,
+    "proceeds_per_share": 68.6087036627,
+    "proceeds_over_raw_open": 0.9928900674775687,
+    "panel_close_trigger_day": 68.1
+   },
+   {
+    "code": "2482",
+    "trigger_date": "2023-03-21",
+    "exit_date": "2023-03-22",
+    "trading_days_between": 1,
+    "panel_open": 63.0,
+    "raw_open": 63.0,
+    "raw_source": "raw/tsd_extra/daily/2023/2023-03.parquet",
+    "open_equal": true,
+    "shares": 6576,
+    "proceeds": 411307.93715799996,
+    "proceeds_per_share": 62.54682742670315,
+    "proceeds_over_raw_open": 0.9928067845508437,
+    "panel_close_trigger_day": 61.3
+   }
+  ],
+  "ctx_check": {
+   "n": 7722,
+   "v_vs_close_maxrel": 0.0,
+   "navhist_len_bad": 0,
+   "ret_chain_maxdiff": 2.220446049250313e-16
+  },
+  "note": "proceeds_over_raw_open＜1 是賣出滑價＋手續費＋證交稅（約 0.3%～0.6%）；股數×開盤價為成交基準。"
+ },
+ "T2_cheat_selector": {
+  "ran_without_error": true,
+  "cagr_cal": 0.7113692110107821,
+  "maxdd": -0.288995477763331,
+  "final": 24417002574.90572,
+  "cagr_base": 0.23501691470454178,
+  "n_trades": 402,
+  "worst_year": -0.11428669489216825,
+  "n_years_negative": 1,
+  "win_rate": 0.9502487562189055,
+  "win_rate_base": 0.4784688995215311
+ },
+ "T3_size_over_cash": {
+  "x5_eq": {
+   "n_buy": 0,
+   "n_trades": 0,
+   "blk_min": 815,
+   "shrunk": 0,
+   "skip_cash": 815,
+   "blk_nocash": 0,
+   "blk_lot": 0,
+   "min_cash_open": 0.0,
+   "min_cash_close": Infinity,
+   "stockfrac_max": 0.0,
+   "stockfrac_mean": 0.0,
+   "cagr_cal": 0.14638311232195345,
+   "maxdd": -0.5238283034613553
+  },
+  "1e12": {
+   "n_buy": 0,
+   "n_trades": 0,
+   "blk_min": 815,
+   "shrunk": 0,
+   "skip_cash": 815,
+   "blk_nocash": 0,
+   "blk_lot": 0,
+   "min_cash_open": 0.0,
+   "min_cash_close": Infinity,
+   "stockfrac_max": 0.0,
+   "stockfrac_mean": 0.0,
+   "cagr_cal": 0.14638311232195345,
+   "maxdd": -0.5238283034613553
+  },
+  "sv_all": {
+   "n_buy": 139,
+   "n_trades": 139,
+   "blk_min": 569,
+   "shrunk": 49,
+   "skip_cash": 550,
+   "blk_nocash": 70,
+   "blk_lot": 2,
+   "min_cash_open": 0.0,
+   "min_cash_close": 0.0,
+   "stockfrac_max": 0.9999999478344251,
+   "stockfrac_mean": 0.6530719018813586,
+   "cagr_cal": 0.4433787330499168,
+   "maxdd": -0.5390922398435654
+  },
+  "avail_plus_1": {
+   "n_buy": 226,
+   "n_trades": 226,
+   "blk_min": 281,
+   "shrunk": 226,
+   "skip_cash": 537,
+   "blk_nocash": 43,
+   "blk_lot": 213,
+   "min_cash_open": 0.0,
+   "min_cash_close": 0.0,
+   "stockfrac_max": 0.9999999894691047,
+   "stockfrac_mean": 0.6805824702977271,
+   "cagr_cal": 0.5602840032491239,
+   "maxdd": -0.546794961609788
+  },
+  "baseline_with_probes": {
+   "min_cash_open": 0.0,
+   "min_cash_close": 0.0,
+   "same_as_base": true
+  },
+  "negative": {
+   "error": null,
+   "n_buy": 0,
+   "n_trades": 0
+  },
+  "nan": {
+   "error": "ValueError: cannot convert float NaN to integer"
+  }
+ },
+ "T4_ctx_timing": {
+  "account_nav_hist_ends_prev_close": true,
+  "account_v50_ratio_before_20150105_vs_today_close_ret_maxdiff": 1.1102230246251565e-16,
+  "account_v50_ratio_before_20150105_vs_today_close_ret_n": 1639,
+  "account_v50_ratio_before_20150105_eq1_share": 0.04636973764490543,
+  "account_v50_ratio_from_20150105_vs_today_open_ret_maxdiff": 1.1102230246251565e-16,
+  "account_v50_ratio_from_20150105_eq1_share": 0.11009817671809256,
+  "E50O_eq_E50_before_20150105_share": 1.0,
+  "note": "帳戶掛勾 ctx.v50（及 ctx.B）＝前一天收盤值×今天 0050 開盤÷前收；2015-01-05 前 0050 開盤＝收盤 → 等於今天收盤報酬（偷看）；2015-01-05 起含今天開盤。"
+ },
+ "T4b_account_peek_exploit": {
+  "n_peek_sells": 152,
+  "mean_open_to_close_on_sell_day": -0.016383555236978688,
+  "cagr_cal_2008_2014_cheat": 0.06270937952156919,
+  "cagr_cal_2008_2014_base": 0.06578975287838906
+ },
+ "T5_entry_invalid": {
+  "add_held": {
+   "error": null,
+   "n_buy": 391,
+   "n_trades_logged": 282,
+   "lost_positions": 109,
+   "base_n_buy": 627,
+   "base_n_trades": 627,
+   "cagr_cal": -0.32237597828247644,
+   "final": 663.724376715483
+  },
+  "duplicate_first": {
+   "error": null,
+   "n_buy": 519,
+   "n_trades_logged": 417,
+   "lost_positions": 102,
+   "base_n_buy": 627,
+   "base_n_trades": 627,
+   "cagr_cal": -0.156660156529842,
+   "final": 40605.59373563281
+  }
+ },
+ "T7_report_base": {
+  "mask_no_hooks_vs_base_full_CAGR_pp": -1.964186238430532,
+  "shift2_no_hooks_vs_base_full_CAGR_pp": -1.3301485064714402,
+  "note": "bench='base' 只依 version／cost／capital 取原版，rule／shift／sat_w／div／idle 等都用預設；無掛勾的 MASK 或 shift=2 也會顯示非 0 差。"
+ },
+ "T6_no_residue": {
+  "v3_base_after_all_hooks_bitwise_same": true,
+  "v3_vs_published_maxabs_rounded2": 0.0,
+  "v2_final": 53392744.32350159,
+  "v3_engine_sha": "a2cec371b6374bf0f8888c0be01317fec772f06898f1e7fd3d9a5ab0c673d9e5",
+  "maxrss_mb": 1339
+ },
+ "runtime_s": 18.9
+}
