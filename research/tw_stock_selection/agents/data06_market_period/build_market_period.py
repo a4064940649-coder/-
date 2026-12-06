@@ -21,7 +21,8 @@ D0, D1 = pd.Timestamp('2007-01-02'), pd.Timestamp('2015-06-30')
 is4 = lambda c: isinstance(c, str) and len(c) == 4 and c.isdigit() and c[0] != '0'
 
 a = pd.read_csv(RS / 'raw/pre2015/asoul_twse_2007_2015H1.csv.gz', dtype={'code': str}, parse_dates=['date'])
-bad = pd.read_csv(HERE / 'v2_asoul_rows_on_tpex_days.csv', dtype={'code': str}, parse_dates=['date'])[['date', 'code']]
+# 轉換前上櫃尾段：v2 判準去掉的 50 列（44 列官方上櫃日＋6 列 2007H1 推定）→ 記為上櫃（推定），不算上市
+bad = pd.read_csv(HERE / 'removed_rows_v2.csv', dtype={'code': str}, parse_dates=['date'])[['date', 'code']]
 CAL = pd.DatetimeIndex(sorted(a['date'].unique()))                       # 上市交易日曆 2007-01-02～2015-06-30
 a = a.merge(bad.assign(_b=1), on=['date', 'code'], how='left'); a = a[a['_b'].isna()]
 dpc = pd.read_parquet(RS / 'data_panel/panel/close_raw.parquet').loc[D0:D1]
@@ -56,9 +57,10 @@ for c in codes_all:
 pre = pd.concat(pre) if pre else pd.DataFrame(columns=['date', 'code'])
 pre['market'] = 'tpex'; pre['how'] = 'asoul_plus_sign_2007H1'
 
-obs = pd.concat([tp, ts, pre, tw], ignore_index=True)
+orph = bad.assign(market='tpex', how='orphan_tail_presumed_tpex')
+obs = pd.concat([tp, ts, pre, orph, tw], ignore_index=True)
 # 同日同代號衝突：官方 > 推定 > 價格（上市價格列在官方上櫃日＝已在 v2 去掉；其餘衝突記數）
-prio = {'official_tpex_daily': 0, 'official_tsd_extra': 0, 'asoul_plus_sign_2007H1': 1, 'price_asoul_or_dp': 2}
+prio = {'official_tpex_daily': 0, 'official_tsd_extra': 0, 'asoul_plus_sign_2007H1': 1, 'orphan_tail_presumed_tpex': 1, 'price_asoul_or_dp': 2}
 obs['p'] = obs['how'].map(prio)
 conf = obs.groupby(['date', 'code'])['market'].nunique(); n_conf = int((conf > 1).sum())
 obs = obs.sort_values(['code', 'date', 'p']).drop_duplicates(['code', 'date'])
@@ -83,7 +85,14 @@ for c, g in obs.groupby('code', sort=True):
             r['n_twse_days_in_window'] = int(len(cal))
             r['n_twse_days_no_price'] = int(sum(1 for d in cal if d not in have))
         rows.append(r)
-mp = pd.DataFrame(rows)
+# 人工補列：3080 威力盟上市期（任何本機來源都沒有；DATA-05 gap_list：上櫃最後 2008-05-30，下市日前一日 2013-01-31）
+if not ((pd.DataFrame(rows)['code'] == '3080') & (pd.DataFrame(rows)['market'] == 'twse')).any():
+    cal = CAL[(CAL >= pd.Timestamp('2008-06-02')) & (CAL <= pd.Timestamp('2013-01-31'))]
+    rows.append(dict(code='3080', seg=2, market='twse', start=pd.Timestamp('2008-06-02').date(), end=pd.Timestamp('2013-01-31').date(),
+                     start_how='after_tpex_last', sources='manual_DATA05_delist_date', n_obs=0,
+                     n_twse_days_in_window=int(len(cal)), n_twse_days_no_price=int(len(cal))))
+mp = pd.DataFrame(rows).sort_values(['code', 'seg']).reset_index(drop=True)
+mp['confidence'] = np.where(mp['sources'].str.contains('manual|orphan|asoul_plus'), 'presumed', 'official_or_price')
 mp.to_csv(HERE / 'market_period_by_code.csv', index=False)
 tr = mp[(mp['market'] == 'twse') & (mp['start_how'] == 'after_tpex_last')]
 trw = tr[(pd.to_datetime(tr['start']) >= D0) & (pd.to_datetime(tr['start']) <= D1)]

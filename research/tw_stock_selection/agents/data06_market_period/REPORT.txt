@@ -161,3 +161,33 @@ rebuild_asoul_v2.py     從上游重現現行長表並產生 v2 → rebuild_v2.j
 上游來源取得：git clone --depth 1 https://github.com/Asoul/tsec（commit 7cf35211967f3c0632adf3be61eda8664a8ba09d），SRC＝<clone>/data。
 執行順序：verify_123.py → 其餘任意（build_market_period、s128_check、rebuild_asoul_v2 都讀 v2_asoul_rows_on_tpex_days.csv）。
 環境：容器重置後需 pip install pyarrow（restore_env.sh 第 3 步）。
+
+======================================================================
+七、續作（2026-12-06 下午，使用者核准「繼續做」三項：v2 入庫、補抓上市日 K、修 build_twse_panel.py）
+======================================================================
+(1) 已入庫（新檔，舊檔一律不動；raw/pre2015/SHA256SUMS.json 只新增三筆）
+  - raw/pre2015/asoul_twse_2007_2015H1_v2.csv.gz（sha256 9efdf35e…，1,531,901 列）＋ asoul_source_manifest_v2.json（上游 URL＋commit 7cf3521、產生程式、去掉 50 列清單位置）
+  - raw/pre2015/market_period_2007_2015H1.csv（每檔市場期間表；build_market_period.py 已改：50 列孤立尾段記「上櫃（推定）」、人工補 3080 上市段 2008-06-02～2013-01-31、
+    加 confidence 欄 presumed／official_or_price）。轉上市 68 筆（與 DATA-05 相同）；上市段無價格 16,768 天（DATA-05 16,649；差額主要是 3080 2010～2013）。
+  - 6176／8033 轉上市日：DATA-05 推定 2007-05-08／06-20（＝孤立列第一天）；本表依 v2 判準推定 2007-05-15／06-21（孤立列記上櫃）。兩者矛盾，
+    待 MI_INDEX 2007-05-08～05-14、2007-06-20 確認（有就上市、沒有就上櫃）。
+(2) 補抓證交所 MI_INDEX：**被擋，已依規則停止**
+  - fetch_mi_index.py（規則同 DATA-03：UA research-data-fetch/1.0、間隔 ≥ 3.5 秒、單一程式、非 200 即停、不重試不換端點）；原檔 raw/pre2015/twse_mi_index/<年>/<日>.json.gz。
+  - 成功 4 發（2008-06-24、06-25、06-26 試抓；2007-01-02），第 5 發 2007-01-03 回 **HTTP 307 Temporary Redirect** → 停止（log：twse_mi_index/fetch_log.jsonl）。
+  - 已抓 4 天與 asoul v2 同日同代號 2,711 格：開、高、收、成交金額、X 標記 **100% 相同**；漲跌價差不符 193 格全是平盤（asoul 空白、官方 0.00，同義）。
+  - 另：joeycchen72/taiwan-market-history 的 MI_INDEX 精簡檔只從 2014-01 起，補不了 2007～2009。
+(3) build_twse_panel.py 已修改（diff 見 git；整支無法重跑：k66、tw_stocker、screener 等上游本機副本不在 → **data_panel 未重建**）
+  - drop_otc_orphan_tail()：截 + 號後再去孤立上櫃尾段；單元測試（test_build_patch.py）對 Asoul 原檔產生的 50 列與 v2 去掉的 50 列完全相同。
+  - read_mi_index()＋來源 5：只補 Asoul／k66 都沒有的格（Asoul、k66 優先）；涵蓋區間按已抓日期的連續段計（部分抓取不會把未抓日誤判為資料錯誤）；
+    MI_INDEX 出現過的代號一律納入上市股池（修正 3080 類被 + 號比例誤判為櫃買下市而整檔排除）。資料夾不存在時行為與舊版相同。
+  - src＝5 視為官方來源（漲跌價差規則 A／B／C 同 1、2）。
+(4) **新發現：上市→櫃買管理股票的股票整檔不在 data_panel（存活者偏誤，方向有利於回測）**
+  - 2007-01-02 一天的 MI_INDEX 中，除轉上市股與 3080 外，另有 7 檔在 asoul 與 data_panel 都沒有：1107、2341 英群、2381 華宇、2396 精碟、2479、3053、3142。
+    2341／2381／2396 在 2008-06-24～26 仍有成交（成交金額 130 萬～950 萬元／日）——DATA-05 推定的「長期停止買賣」不成立，是資料缺。
+  - 成因：Asoul 這些代號只有被打入櫃買管理股票後的列（+ 號比例 1.00），沒有之前的上市列；build_twse_panel.py 以 + 號比例 > 0.3 判為「櫃買下市」整檔排除
+    （meta n_delisted_tpex_excluded＝124，其中多少屬此類未知）。這些多是財務困難、後來下市的公司 → 上市股池少了「輸家的最後幾年」，
+    對所有用 data_panel／asoul 的 2004～2009（可能到 2012）回測都是**高估**方向；量級 2007-01-02 約 7 檔／700 檔 ≈ 1%，全期需完整 MI_INDEX 才能量化。
+  - 修正後的 build_twse_panel.py 會把 MI_INDEX 出現過的代號納入股池，所以補抓完成並重建後即可修正（2010 起這類股票若仍上市，k66 也沒有——k66 只含抓取時仍上市者，需另查）。
+(5) 待使用者決定
+  - 證交所何時再試、用多慢的間隔（建議隔數小時後先手動試 1 發，成功再以 ≥ 10 秒間隔續抓；全程約 744 發 ≈ 2～2.5 小時，可分次）。
+  - data_panel 是否改走「增量修補」（不重跑整支 build_twse_panel.py：對受影響代號用 MI_INDEX＋v2 重算 close／ret／flag／adj，輸出到新資料夾 data_panel/panel_v2）。

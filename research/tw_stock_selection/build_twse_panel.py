@@ -8,6 +8,10 @@
   3 voidful/tw_stocker（Yahoo 5 分 K 彙總成日 K，抓取時仍上市者）：2024-02-15 ～ 2025-09-23
     收盤為 13:20 最後一根，非官方收盤（與官方收盤差異中位數 0%）；成交量不含收盤集合競價，依個股重疊期比例放大
   4 stevenhsiehsheng-ctrl/tw-stock-screener history.csv.gz（全市場官方日 K）：2025-09-24 ～ 2026-10-22
+  5 （DATA-06 2026-12-06 加）證交所 MI_INDEX 每日收盤行情（raw/pre2015/twse_mi_index，官方原檔）：只補 1、2 都沒有的格
+    （上游 Asoul 沒有轉上市股 2008～2015 的上市列；k66 只從 2010-01-04 起）。資料夾不存在則略過，輸出與舊版相同。
+  DATA-06 另修：轉上市前櫃買期的截斷，除了「最後一個 + 號列」之外，再去掉其後「接著中斷 > 60 個交易日」的孤立上櫃尾段
+    （最後幾個沒漲的上櫃交易日不帶 + 號，舊版會被當成上市，並成為 2010-01-04 跨缺口報酬的起點；見 agents/data06_market_period/REPORT.txt）。
 
 日報酬規則（官方來源 1、2 有「漲跌價差」欄，其基準是證交所公告的參考價）：
   A 參考價（收盤 − 漲跌價差）＝ 前收 → R = 收盤 / 前收 − 1
@@ -61,10 +65,53 @@ def inconsistent_rows(df):
     """官方來源中，漲跌價差隱含參考價與前收矛盾（且漲跌價差非 0）的列。"""
     c = df['c'].to_numpy(float); chg = df['chgv'].to_numpy(float)
     prev = np.r_[np.nan, c[:-1]]
-    off = df['src'].isin([1, 2]).to_numpy()
+    off = df['src'].isin([1, 2, 5]).to_numpy()
     ok = off & np.isfinite(chg) & np.isfinite(prev) & (chg != 0)
     inc = ok & (np.abs((c - chg) - prev) > 0.011 + 1e-4 * prev)
     return ok, inc
+
+MI_DIR = Path(__file__).resolve().parent / 'raw' / 'pre2015' / 'twse_mi_index'
+ORPHAN_GAP = 60      # 孤立上櫃尾段：最後一個 + 號列之後的連續列，若其後中斷 > 60 個交易日即去掉
+
+
+def drop_otc_orphan_tail(a, cal):
+    """a：read_exchange 結果（已截到最後一個 + 號列之後）。去掉開頭「其後中斷 > ORPHAN_GAP 個交易日」的連續列（≤ ORPHAN_GAP 列）。"""
+    if not len(a): return a
+    pos = cal.searchsorted(a.index)
+    gaps = np.diff(pos)
+    k = np.flatnonzero(gaps > ORPHAN_GAP)
+    if len(k) and k[0] + 1 <= ORPHAN_GAP:
+        return a.iloc[k[0] + 1:]
+    return a
+
+
+def read_mi_index(mi_dir=MI_DIR):
+    """證交所 MI_INDEX（type=ALLBUT0999）官方原檔 → {code: DataFrame(index=date; o,h,c,val,x,chgv)}；無資料夾回 {}。"""
+    import gzip as _gz, re as _re
+    out = {}
+    for f in sorted(glob.glob(str(Path(mi_dir) / '*' / '*.json.gz'))):
+        js = json.loads(_gz.decompress(Path(f).read_bytes()).decode('utf-8'))
+        if js.get('stat') != 'OK': continue
+        d = pd.Timestamp(js['date'])
+        for t in js.get('tables', []):
+            fl = t.get('fields') or []
+            if '證券代號' not in fl or '收盤價' not in fl: continue
+            ix = {k: fl.index(k) for k in ['證券代號', '成交金額', '開盤價', '最高價', '收盤價', '漲跌(+/-)', '漲跌價差']}
+            for r in t['data']:
+                c = str(r[ix['證券代號']]).strip()
+                if not is4(c): continue
+                sign = _re.sub('<[^>]+>', '', str(r[ix['漲跌(+/-)']])).strip()
+                n = lambda v: pd.to_numeric(str(v).replace(',', '').strip(), errors='coerce')
+                x = sign.upper() == 'X'; dv = n(r[ix['漲跌價差']])
+                chg = np.nan if x else (-dv if sign == '-' else (dv if np.isfinite(dv) else np.nan))
+                out.setdefault(c, []).append((d, n(r[ix['開盤價']]), n(r[ix['最高價']]), n(r[ix['收盤價']]), n(r[ix['成交金額']]), x, chg))
+    res = {}
+    for c, rows in out.items():
+        df = pd.DataFrame(rows, columns=['date', 'o', 'h', 'c', 'val', 'x', 'chgv']).set_index('date').sort_index()
+        df = df[df['c'] > 0]
+        if len(df): res[c] = df[~df.index.duplicated(keep='last')]
+    return res
+
 
 def compute_returns(df, cover_iv, ex_events, CAL):
     """df：單一股票，index=日期（升冪），欄位 o,h,c,val,x,chgv,src。回傳 (R, flag) ndarray。"""
@@ -88,7 +135,7 @@ def compute_returns(df, cover_iv, ex_events, CAL):
     lim = np.where(dates < LIMIT_CHANGE, 0.07, 0.10)
     obs_no = np.arange(N)
     is_gap = gap_unc > 0
-    official = np.isin(src, [1, 2])
+    official = np.isin(src, [1, 2, 5])
     approx = (src == 3) | ((src == 4) & (prev_src == 3))
     with np.errstate(divide='ignore', invalid='ignore'):
         r_prev = c / prev * F - 1
@@ -149,7 +196,15 @@ def main():
     delisted_tpex = {c for c in delisted_any if plus_share(c) > 0.3}
     delisted_unknown = delisted_any - delisted_tpex      # 視為上市（TWSE）下市股
     print('delisted in Asoul:', len(delisted_any), '| TPEx-format', len(delisted_tpex), '| TWSE-format', len(delisted_unknown), flush=True)
-    universe = sorted({c for c in asoul if is4(c) and c in twse_codes} | delisted_unknown | {c for c in k66 if is4(c)}
+    mi = read_mi_index()       # DATA-06：在 MI_INDEX 出現＝當日為上市股（含轉上市後下市、被 + 號比例誤判為櫃買的 3080 類）
+    mi_dates = sorted(set().union(*[set(v.index) for v in mi.values()])) if mi else []
+    calx = pd.DatetimeIndex(cal); pos = calx.get_indexer(pd.DatetimeIndex(mi_dates))
+    mi_runs, st = [], 0      # MI_INDEX 已抓日期的連續段（交易日曆上相鄰）→ 各段各自當作涵蓋區間
+    for i in range(1, len(pos) + 1):
+        if i == len(pos) or pos[i] != pos[i - 1] + 1:
+            mi_runs.append((pd.Timestamp(mi_dates[st]), pd.Timestamp(mi_dates[i - 1]))); st = i
+    print('MI_INDEX codes', len(mi), '| days', len(mi_dates), '| runs', len(mi_runs), flush=True)
+    universe = sorted({c for c in asoul if is4(c) and c in twse_codes} | delisted_unknown | {c for c in k66 if is4(c)} | set(mi)
                       | {c for c in yah if is4(c) and c in twse_codes} | {c for c in hist_g if c in twse_codes})
     print('universe codes', len(universe), '| delisted (market unknown, from Asoul)', len(delisted_unknown), flush=True)
     # Asoul 與 k66 重疊期（2010-01～2019-05）比對：找出 Asoul 錯置的日期（多數個股收盤與 k66 不符）
@@ -170,12 +225,21 @@ def main():
         k_first = k.index[0] if k is not None and len(k) else None
         if code in asoul:
             a = read_exchange(asoul[code], False).loc[:D_ASOUL_END]
-            if a['plus'].any(): a = a.loc[a.index > a.index[a['plus'].to_numpy()].max()]   # 去掉轉上市前的櫃買時期
+            if a['plus'].any():
+                a = a.loc[a.index > a.index[a['plus'].to_numpy()].max()]   # 去掉轉上市前的櫃買時期
+                a = drop_otc_orphan_tail(a, pd.DatetimeIndex(cal))          # DATA-06：再去掉孤立上櫃尾段
             a = a[~a.index.isin(asoul_bad)].drop(columns='plus')
             if k_first is not None: a = a.loc[:k_first - pd.Timedelta(days=1)]
             if len(a): a['src'] = 1; parts.append(a); iv.append((a.index[0], a.index[-1] if k_first is not None else D_ASOUL_END))
         if k is not None and len(k):
             k = k.drop(columns='plus').copy(); k['src'] = 2; parts.append(k); iv.append((k_first, D_K66_END))
+        if code in mi:   # DATA-06 來源 5：只補 Asoul／k66 都沒有的日子（放最前面，concat 後 keep='last' 讓 1、2 優先）
+            m5 = mi[code]
+            have = set().union(*[set(p.index) for p in parts]) if parts else set()
+            m5 = m5[~m5.index.isin(have) & ~m5.index.isin(asoul_bad)]
+            if k_first is not None: m5 = m5.loc[:k_first - pd.Timedelta(days=1)]
+            if len(m5):
+                m5 = m5.copy(); m5['src'] = 5; parts.insert(0, m5); iv.extend(mi_runs)
         if code in yah:
             y0 = pd.read_csv(yah[code], parse_dates=['date']).set_index('date').sort_index()
             y0 = y0[(y0['volume'] > 0) & (y0['close'] > 0)]
@@ -209,7 +273,7 @@ def main():
     bad_dates = sorted(set(frac[frac > 0.5].index))
     print('other market-wide inconsistent dates (src 1/2):', [(str(d.date()), round(float(frac[d]), 2)) for d in bad_dates], flush=True)
     for code in raw:
-        df = raw[code]; raw[code] = df[~(df.index.isin(bad_dates) & df['src'].isin([1, 2]))]
+        df = raw[code]; raw[code] = df[~(df.index.isin(bad_dates) & df['src'].isin([1, 2, 5]))]
     bad_dates = sorted(set(bad_dates) | set(asoul_bad))
     CAL = pd.DatetimeIndex(sorted((set(cal) | set().union(*[set(d.index) for d in raw.values()])) - (set(bad_dates) - set().union(*[set(d.index) for d in raw.values()]))))
     CAL = CAL[CAL >= pd.Timestamp('2004-01-01')]
