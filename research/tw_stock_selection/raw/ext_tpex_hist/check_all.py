@@ -55,25 +55,41 @@ res['b_calendar'] = {'tpex_days': len(ours), 'twse_days': len(tw),
                      'in_tpex_not_twse': sorted(str(pd.Timestamp(x).date()) for x in ours - tw),
                      'twse_days_marked_empty_by_tpex': sorted(str(x.date()) for x in tw if x.strftime('%Y%m%d') in empty)}
 
-# (c)
+# (c) 除權息日：官方日 K 的漲跌欄在除權息日寫「除權／除息／除權息」字樣（數值欄因此是空值，與 tsd_extra 相同）
+E = pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(str(HERE / 'tables/daily_extra/*.parquet')))], ignore_index=True)
+E['date'] = pd.to_datetime(E['date'])
 ex = pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(str(RAW / 'tsd_extra/otc_exright/*/*.parquet')))], ignore_index=True)
 ex['date'] = pd.to_datetime(ex['date'])
 ex = ex[ex.date <= '2014-12-31']
 P = P.sort_values(['code', 'date']); P['prev_close'] = P.groupby('code')['close'].shift(); P['prev_date'] = P.groupby('code')['date'].shift()
+PE = P.merge(E[['date', 'code', 'change_raw']], on=['date', 'code'], how='left')
 chk = []
 for code in ['8299', '5483', '5347', '3293', '4105']:
-    e = ex[ex.code == code]
-    for _, r in e.iterrows():
-        x = P[(P.code == code) & (P.date == r.date)]
+    for _, r in ex[ex.code == code].iterrows():
+        x = PE[(PE.code == code) & (PE.date == r.date)]
         if x.empty:
             chk.append({'code': code, 'date': str(r.date.date()), 'status': 'no_row'}); continue
         x = x.iloc[0]
-        ref_ok = bool(np.isclose(x.close - x.change, r.ref_price, atol=0.006)) if pd.notna(x.close) else None
-        prev_ok = bool(np.isclose(x.prev_close, r.prev_close, atol=0.006))
-        chk.append({'code': code, 'date': str(r.date.date()), 'type': r['type'], 'off_prev_close': r.prev_close, 'our_prev_close': x.prev_close,
-                    'off_ref': r.ref_price, 'our_close': x.close, 'our_change': x.change, 'jump_pct': round((x.open / x.prev_close - 1) * 100, 2) if pd.notna(x.open) else None,
-                    'ref_eq_close_minus_change': ref_ok, 'prev_close_eq': prev_ok})
+        chk.append({'code': code, 'date': str(r.date.date()), 'type': r['type'], 'mark': x.change_raw.strip(),
+                    'mark_type_ok': x.change_raw.strip() == '除' + r['type'],
+                    'off_prev_close': r.prev_close, 'our_prev_close': x.prev_close, 'prev_close_eq': bool(np.isclose(x.prev_close, r.prev_close, atol=0.006)),
+                    'off_drop_pct': round((r.ref_price / r.prev_close - 1) * 100, 2),
+                    'our_open_jump_pct': round((x.open / x.prev_close - 1) * 100, 2) if pd.notna(x.open) else None,
+                    'our_close_vs_ref_pct': round((x.close / r.ref_price - 1) * 100, 2) if pd.notna(x.close) else None})
 res['c_exright'] = chk
+c = pd.DataFrame([z for z in chk if 'mark' in z])
+res['c_summary'] = {'events': len(chk), 'no_row': sum('status' in z for z in chk), 'mark_type_ok': int(c.mark_type_ok.sum()), 'prev_close_eq': int(c.prev_close_eq.sum()),
+                    'open_jump_within_7pt_of_official_drop': int(((c.our_open_jump_pct - c.off_drop_pct).abs() <= 7).sum()),
+                    'open_jump_same_sign_as_drop': int((np.sign(c.our_open_jump_pct) == np.sign(c.off_drop_pct)).sum())}
+# 全面：日 K 除權息字樣 vs otc_exright（2008～2014）
+mk = E[E.change_raw.str.contains('除', na=False)]
+mk = mk[mk.date >= '2008-01-01']
+A = set(zip(mk.date, mk.code)); B = set(zip(ex.date, ex.code))
+eo = ex[[(d, c) not in A for d, c in zip(ex.date, ex.code)]]
+mo = mk[[(d, c) not in B for d, c in zip(mk.date, mk.code)]]
+res['c_all_2008_2014'] = {'daily_marks': len(A), 'otc_exright_events': len(B), 'both': len(A & B),
+                          'mark_not_in_otc_exright': len(mo), 'mark_not_in_otc_exright_by_year': mo.date.dt.year.value_counts().sort_index().to_dict(),
+                          'otc_exright_not_marked': len(eo), 'otc_exright_not_marked_by_date': eo.date.dt.strftime('%Y-%m-%d').value_counts().sort_index().to_dict()}
 
 # (d)
 q = P.dropna(subset=['close', 'change', 'prev_close']).copy()
