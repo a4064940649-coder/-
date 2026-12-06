@@ -1,0 +1,77 @@
+DATA-07 DATA_MAP 補登草稿（資料席，2026-12-06）
+本檔只是草稿，未改 data_catalog/DATA_MAP.md；由總監／監控組核後貼入。
+
+======================================================================
+一、建議貼入 DATA_MAP 第一節表格（「舊 E3 面板」那一列下方新增一列）
+======================================================================
+| 舊 E3 面板修正版 v2（補 2024-01-02～02-05 共 25 交易日、刪 2018-01-13 假列；欄位、型別、口徑同原檔；**新研究一律用 panel_v2；舊研究維持 data_panel/panel 以便重現**） | `research/tw_stock_selection/data_panel/panel_v2/`（說明 BUILD_v2.txt、sha256 panel_v2.sha256；程式 data_panel/scripts_v2/） | 2004-01-02～2026-10-22（5,610 交易日，市場日曆零缺漏、零重複） |
+
+並在原列「舊 E3 面板」說明加：⚠ 缺 2024-01-02～02-05（G01），2024-02-15 報酬為 25 日累積；有 2018-01-13 週六假列（G02）。保留供舊研究重現，新研究改用 panel_v2。
+
+======================================================================
+二、建議貼入 DATA_MAP 文末的補登段
+======================================================================
+### 補登（2026-12-06，DATA-07）：data_panel/panel_v2（舊 E3 面板修正版；原檔保留）
+- 位置：research/tw_stock_selection/data_panel/panel_v2/（檔名同原檔：close_raw、open、high、value、adj、ret、flag、src .parquet、meta.json、delisted_unknown.json；
+  另 BUILD_v2.txt、panel_v2.sha256）。程式：data_panel/scripts_v2/build_panel_v2.py、verify_panel_v2.py（CODE.sha256）。紀錄：agents/data_monitor/data07/。
+- 使用規則：**新研究一律用 panel_v2；舊研究維持 data_panel/panel 以便重現**（原檔一個位元組未改，sha256 見 BUILD_v2.txt 第六節）。
+- sha256：adj b94ad876…4805、close_raw e3ac089c…6ecc、flag 7292df35…3abe、high 156459c4…7fede、open 098f7def…acfa、ret e1e6e41b…cfa、
+  src 328681b7…7975、value 49460519…75ab2、meta a00881d8…19ec、delisted_unknown 8912b162…c585（與原檔同）。
+- 與原檔差異：
+  1. 補 2024-01-02～02-05 共 25 交易日、24,901 格（1,003 檔；來源 raw/tsd_extra/daily 上市官方日 K，src＝5 新代碼）；收盤／開盤／最高／成交值（元）對 tsd 與 s75 panel_cs 逐格差 0。
+     除權息 8 筆用 TWT49U 官方參考價（flag 2）、減資 3432 用 twse_reduce 官方參考價（flag 3）。4 檔存託憑證（9103、9105、9110、9136）原檔 2019-05～2025-09 整段無資料，不補。
+  2. 刪 2018-01-13（週六）假列；46 檔 2018-01-15 報酬改以 01-12 為前收（只有 9110 值變：1.4327%→1.1429%；flag 3／1→0）。
+  3. 2024-02-15 報酬改回單日（899 格；最大 |R| 65.6%→10.0%）；2024-03-18（89 格）、2025-09-24（10 格）跨個股缺列的報酬改以 2024-02-05 為前收，仍 flag 4。
+  4. close_raw、open、high、value、src 在共同 5,585 列逐格相同；ret 993 格、flag 948 格只在上述預期格不同；
+     adj 依原式全欄重算：2018-01-13 前逐格相同，之後 266,632 格只差浮點（相對 ≤1e-12），17,110 格實質不同（49 檔：假列 42 檔＋2762、2911、3308、3432、4588、6446、6906），每檔整段為常數比例。
+- 仍有的已知限制（未修）：tsd 有成交但面板無列的個股層級缺格 2015～2025 共 39,844 格（多在 2019-05～2025-09；清單 agents/data_monitor/data07/v2_stock_level_missing_vs_tsd.csv.gz），
+  跨洞報酬維持 flag 4；2024-02-15～2025-09-23 仍為 src 3（Yahoo 近似收盤）口徑；部分 src 3 股價為事後調整尺度（例 2911、3308）。
+- GOV-01 缺口登記 G01、G02 狀態：在 panel_v2 已修；data_panel/panel 依決定保留原狀。
+
+======================================================================
+三、引用 data_panel/panel 的程式清單（只列，不改任何程式）
+======================================================================
+GOV-01 所說 35 支：以 GOV-01 盤點當時的 git 版本 12fea295，`git grep -l "data_panel/panel"`（.py／.sh／.ipynb，排除紅線路徑）重現，正好 35 支
+（GOV-01 未存逐支清單，本清單為重現結果）。路徑相對 research/tw_stock_selection/：
+  1  agents/audit_data_2008_2026/alib.py
+  2  agents/audit_data_2008_2026/audit_misc.py
+  3  agents/audit_data_integrity/check_prices.py
+  4  agents/audit_data_integrity/common.py
+  5  agents/audit_data_integrity/manifest.py
+  6  agents/data05_pre2015_gap/gap_check.py
+  7  agents/data05_pre2015_gap/tail_check.py
+  8  agents/data_monitor/mon40/mon40_b2.py
+  9  agents/data_monitor/mon40/mon40_recompute.py
+ 10  agents/data_monitor/mon42/mon42_b2.py
+ 11  agents/data_monitor/mon42/mon42_checks.py
+ 12  agents/data_monitor/mon43/mon43_b2.py
+ 13  agents/data_monitor/mon43/mon43_panel.py
+ 14  agents/idea02_candidates/build_inventory.py
+ 15  agents/new05/talib.py
+ 16  agents/new09/pplib.py
+ 17  agents/new09/talib_orig_copy.py
+ 18  agents/o_canslim_wide_exit/cwlib.py
+ 19  agents/o_canslim_wide_exit/replicate/rw_prep.py
+ 20  agents/o_canslim_wide_exit/run.py
+ 21  agents/o_ext_canslim_xs/replicate/rep_review.py
+ 22  agents/r55_replicate_s55/build_panel_r55.py
+ 23  agents/r75_replicate_s75/audit_bcd.py
+ 24  agents/r75_replicate_s75/build_panel_r75.py
+ 25  agents/s115_earnings_season/s115lib.py
+ 26  agents/s122_dividend_surprise/data_check.py
+ 27  agents/s122_dividend_surprise/s122lib.py
+ 28  agents/s127_buyback/data_check.py
+ 29  agents/s127_buyback/s127lib.py
+ 30  agents/s22_institutional_confirm/data_check.py
+ 31  agents/s55_pre2015_oos/build_pre_panel.py
+ 32  agents/s55_pre2015_oos/inventory.py
+ 33  agents/s71_ifrs_bridge_oos/build_panel.py
+ 34  agents/s75_continuous_2008_2026/build_panel.py
+ 35  restore_env.sh
+
+GOV-01 之後新增、目前 HEAD 也引用 data_panel/panel 的 4 支（不在 35 支內）：
+  agents/data_monitor/gov01/gov01_continuity.py、gov01_gap_register.py、gov01_proposals.py（後兩支只是文字提到）、agents/data_monitor/mon46/mon46_data.py。
+另：s59_regime_attribution/env.py、s59lib.py、s60_factor_attribution/build_factors.py 以 ROOT / 'data_panel' / 'panel' 組路徑，字串搜尋 "data_panel/panel" 抓不到，
+但經查確實讀原面板（env.py、build_factors.py 註解也已提到 2024-01 缺口）→ 實際引用至少 35＋3 支（不含 GOV-01 之後新增 4 支）。
+其他寫法（變數拼接、讀 panel_a 副本等）未全面搜尋，切換時建議人工確認。
+注意：s75_continuous_2008_2026/build_panel.py 是 long_base_v3／cache_cont 的上游之一；若日後改指 panel_v2，需依 MON-34 重新驗證 long_base_v3 逐日差 0。

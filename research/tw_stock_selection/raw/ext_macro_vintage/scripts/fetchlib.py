@@ -13,11 +13,15 @@ def _stopped():
     except Exception: return {}
 
 def _wait():
-    try: last = float(open(STAMP).read())
-    except Exception: last = 0
-    d = GAP - (time.time() - last)
-    if d > 0: time.sleep(d)
-    open(STAMP, 'w').write(str(time.time()))
+    # 跨程序鎖：同一時間只有一個程序能取得請求時段，確保相鄰兩次請求開始時間 >= GAP
+    import fcntl
+    with open(STAMP + '.lock', 'w') as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try: last = float(open(STAMP).read())
+        except Exception: last = 0
+        d = GAP - (time.time() - last)
+        if d > 0: time.sleep(d)
+        open(STAMP, 'w').write(str(time.time()))
 
 def safe_name(s):
     return re.sub(r'[^0-9A-Za-z._\-一-鿿]', '_', s)[:150]
