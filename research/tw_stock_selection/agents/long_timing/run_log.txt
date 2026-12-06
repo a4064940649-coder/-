@@ -1,0 +1,94 @@
+######## 乾跑 1（06:58:38Z，CODE sha 1fc83f31…；合成基底恆開驗收的『到分』比對失敗→改寫帳戶縮放寫法後重寫 CODE.sha256）
+=== 乾跑 2026-12-06T06:58:38Z ===
+trial_ledger 最後一列： ['LONG-S10', '20', '4375'] → 本題 N＝ 4382
+TAIEX taiex_twii.csv sha256 648adb5c8c60…：6866 列 1999-01-05～2026-10-22；刪掉 2008 起不在基底日曆的 ['2026-09-20']
+K4 訊號結構： {'ma200_nan_2008': 0, 'ma120_nan_2008': 0, 'one_check_per_month': True, 'one_monthend_per_month': True, 'faber_first_valid_monthend': '1999-10-30', 'pass': True}
+== 乾跑（結構檢查）==
+  基底 v3/strict：4618 列 2008-01-02～2026-10-22，欄 ['navC', 'navO', 'stockfrac', 'e50C', 'e50O', 'exec_day', 'sig_day']；navC 缺值 0、stockfrac 缺值 1
+  基底 v3/x2：4618 列 2008-01-02～2026-10-22，欄 ['navC', 'navO', 'stockfrac', 'e50C', 'e50O', 'exec_day', 'sig_day']；navC 缺值 0、stockfrac 缺值 1
+  基底 v2/strict：4618 列 2008-01-02～2026-10-22，欄 ['navC', 'navO', 'stockfrac', 'e50C', 'e50O', 'exec_day', 'sig_day']；navC 缺值 0、stockfrac 缺值 1
+  S1：目標陣列長度 4618、dtype bool（不印狀態內容）
+  S2：目標陣列長度 4618、dtype bool（不印狀態內容）
+  S3：目標陣列長度 4618、dtype bool（不印狀態內容）
+  S4：目標陣列長度 4618、dtype bool（不印狀態內容）
+  S5：目標陣列長度 4618、dtype bool（不印狀態內容）
+  合成 CASH/close：恆開最大相對差 1.3e-14；隨機開關 切換 107（目標變化 107）、淨值全正 True
+  合成 CASH/open：恆開最大相對差 1.3e-14；隨機開關 切換 92（目標變化 92）、淨值全正 True
+  合成 E50/close：恆開最大相對差 1.3e-14；隨機開關 切換 99（目標變化 99）、淨值全正 True
+  合成 E50/open：恆開最大相對差 1.3e-14；隨機開關 切換 91（目標變化 91）、淨值全正 True
+  合成 SAT/close：恆開最大相對差 1.3e-14；隨機開關 切換 89（目標變化 89）、淨值全正 True
+  合成 SAT/open：恆開最大相對差 1.3e-14；隨機開關 切換 100（目標變化 100）、淨值全正 True
+  峰值記憶體 116MB；乾跑結束（0.3 秒）。沒有載入面板、沒有算任何真實報酬。
+  以下乾跑用「合成基底＋隨機開關」走完整個正式流程（驗證程式不當掉；輸出寫 scratchpad，不寫本資料夾）
+Traceback (most recent call last):
+  File "/home/user/-/research/tw_stock_selection/agents/long_timing/run_long_timing.py", line 375, in <module>
+    assert r < 1e-12 and K1[f'{kind}|{key}|{em}']['cent_diff_days'] == 0 and not ev, (kind, key, em)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('CASH', 'path_80萬|+1', 'close')
+
+######## 乾跑 2（CODE sha a95d0a13…；結構檢查與合成流程全過；以下『主跑／選格／驗證段』數字全部來自合成基底＋隨機開關，不是真實結果）
+=== 乾跑 2 2026-12-06T06:59:02Z ===
+trial_ledger 最後一列： ['LONG-S10', '20', '4375'] → 本題 N＝ 4382
+TAIEX taiex_twii.csv sha256 648adb5c8c60…：6866 列 1999-01-05～2026-10-22；刪掉 2008 起不在基底日曆的 ['2026-09-20']
+K4 訊號結構： {'ma200_nan_2008': 0, 'ma120_nan_2008': 0, 'one_check_per_month': True, 'one_monthend_per_month': True, 'faber_first_valid_monthend': '1999-10-30', 'pass': True}
+== 乾跑（結構檢查）==
+  基底 v3/strict：4618 列 2008-01-02～2026-10-22，欄 ['navC', 'navO', 'stockfrac', 'e50C', 'e50O', 'exec_day', 'sig_day']；navC 缺值 0、stockfrac 缺值 1
+  基底 v3/x2：4618 列 2008-01-02～2026-10-22，欄 ['navC', 'navO', 'stockfrac', 'e50C', 'e50O', 'exec_day', 'sig_day']；navC 缺值 0、stockfrac 缺值 1
+  基底 v2/strict：4618 列 2008-01-02～2026-10-22，欄 ['navC', 'navO', 'stockfrac', 'e50C', 'e50O', 'exec_day', 'sig_day']；navC 缺值 0、stockfrac 缺值 1
+  S1：目標陣列長度 4618、dtype bool（不印狀態內容）
+  S2：目標陣列長度 4618、dtype bool（不印狀態內容）
+  S3：目標陣列長度 4618、dtype bool（不印狀態內容）
+  S4：目標陣列長度 4618、dtype bool（不印狀態內容）
+  S5：目標陣列長度 4618、dtype bool（不印狀態內容）
+  合成 CASH/close：恆開最大相對差 0.0e+00；隨機開關 切換 107（目標變化 107）、淨值全正 True
+  合成 CASH/open：恆開最大相對差 0.0e+00；隨機開關 切換 92（目標變化 92）、淨值全正 True
+  合成 E50/close：恆開最大相對差 0.0e+00；隨機開關 切換 99（目標變化 99）、淨值全正 True
+  合成 E50/open：恆開最大相對差 0.0e+00；隨機開關 切換 91（目標變化 91）、淨值全正 True
+  合成 SAT/close：恆開最大相對差 0.0e+00；隨機開關 切換 89（目標變化 89）、淨值全正 True
+  合成 SAT/open：恆開最大相對差 0.0e+00；隨機開關 切換 100（目標變化 100）、淨值全正 True
+  峰值記憶體 116MB；乾跑結束（0.3 秒）。沒有載入面板、沒有算任何真實報酬。
+  以下乾跑用「合成基底＋隨機開關」走完整個正式流程（驗證程式不當掉；輸出寫 scratchpad，不寫本資料夾）
+K1 恆開＝基底： {'n_checks': 75, 'all_pass': True, 'worst_max_rel': 0.0, 'worst_daily_ret_diff': 0.0}
+驗收全過（1 秒，峰值 122MB）
+主跑 M_MA200：切換 51、off 0.460；訓練 -0.0046 驗證 0.0384
+主跑 D_MA200：切換 29、off 0.478；訓練 0.0696 驗證 0.0586
+主跑 D_MA200B：切換 33、off 0.693；訓練 0.0005 驗證 -0.0066
+主跑 M_F10：切換 38、off 0.610；訓練 0.0481 驗證 0.0471
+主跑 D_MA120：切換 55、off 0.466；訓練 0.0447 驗證 0.0271
+主跑 M_MA200_E50：切換 51、off 0.460；訓練 0.0182 驗證 0.0453
+主跑 M_MA200_SAT：切換 51、off 0.460；訓練 0.0024 驗證 0.0413
+主跑 BASE：訓練 0.1008 驗證 0.1038
+20 條路徑完成（7 秒，峰值 129MB）
+選格（訓練 Calmar 中位數）： {'M_MA200': 0.2849, 'D_MA200': 0.2139, 'D_MA200B': 0.2288, 'M_F10': 0.2463, 'D_MA120': 0.2145} → M_MA200
+驗證段： {'label': '較差', 'dC_med': -0.17210191621072693, 'dC_pos': 0, 'dCAGR_med_pp': -6.38277518121515, 'rep_bear_shallower': 20, 'clearly_better': False}
+主判定： 不通過
+敏感度完成（9 秒）
+S54 比較完成；訊號重疊： {'0050MA200_weak_vs_TAIEX_S1_off': 0.559, '0050MA200_weak_vs_TAIEX_S2_off': 0.436, '0050MA120_weak_vs_TAIEX_S1_off': 0.514, '0050MA120_weak_vs_TAIEX_S2_off': 0.464}
+完成：12 秒，峰值 157MB；寫 results.json、nav_main.csv.gz、nav_paths_v3.csv.gz
+
+######## 正式執行 2026-12-06T06:59:27Z（CODE sha a95d0a134b9f…）
+trial_ledger 最後一列： ['LONG-S10', '20', '4375'] → 本題 N＝ 4382
+TAIEX taiex_twii.csv sha256 648adb5c8c60…：6866 列 1999-01-05～2026-10-22；刪掉 2008 起不在基底日曆的 ['2026-09-20']
+K4 訊號結構： {'ma200_nan_2008': 0, 'ma120_nan_2008': 0, 'one_check_per_month': True, 'one_monthend_per_month': True, 'faber_first_valid_monthend': '1999-10-30', 'pass': True}
+K0 v3_strict {'navC_cent_diff_days': 0, 'rel': {'e50C': 0.0, 'stockfrac': 4.551914400963142e-15}, 'hook_warnings': {}}
+K0 v3_x2 {'navC_cent_diff_days': 0, 'rel': {'e50C': 0.0, 'stockfrac': 4.884981308350689e-15}, 'hook_warnings': {}}
+K0 v2_strict {'navC_cent_diff_days': 0, 'rel': {'e50C': 0.0, 'stockfrac': 4.773959005888173e-15}, 'hook_warnings': {}}
+K3 {'strict': 52939143.4248116, 'x125': 44968816.052677535, 'x2': 30960221.9069497, 'pass': True}
+K2 20 條路徑對 S54 NONE： True max 0
+K1 恆開＝基底： {'n_checks': 75, 'all_pass': True, 'worst_max_rel': 0.0, 'worst_daily_ret_diff': 0.0}
+驗收全過（17 秒，峰值 1342MB）
+主跑 M_MA200：切換 31、off 0.300；訓練 0.0749 驗證 0.3850
+主跑 D_MA200：切換 131、off 0.284；訓練 0.0372 驗證 0.4106
+主跑 D_MA200B：切換 25、off 0.279；訓練 0.0784 驗證 0.4045
+主跑 M_F10：切換 31、off 0.289；訓練 0.0464 驗證 0.3584
+主跑 D_MA120：切換 169、off 0.314；訓練 0.0502 驗證 0.3411
+主跑 M_MA200_E50：切換 31、off 0.300；訓練 0.0715 驗證 0.4207
+主跑 M_MA200_SAT：切換 31、off 0.300；訓練 0.0731 驗證 0.4122
+主跑 BASE：訓練 0.0771 驗證 0.5015
+20 條路徑完成（23 秒，峰值 1342MB）
+選格（訓練 Calmar 中位數）： {'M_MA200': 0.2389, 'D_MA200': 0.132, 'D_MA200B': 0.3597, 'M_F10': 0.2042, 'D_MA120': 0.183} → D_MA200B
+驗證段： {'label': '較好', 'dC_med': 0.4444185745246163, 'dC_pos': 20, 'dCAGR_med_pp': -8.655856976177468, 'rep_bear_shallower': 20, 'clearly_better': False}
+主判定： 不通過；屬於減回撤的風險偏好選項（年化代價超過門檻或空頭條件不足）
+敏感度完成（25 秒）
+S54 比較完成；訊號重疊： {'0050MA200_weak_vs_TAIEX_S1_off': 0.947, '0050MA200_weak_vs_TAIEX_S2_off': 0.956, '0050MA120_weak_vs_TAIEX_S1_off': 0.933, '0050MA120_weak_vs_TAIEX_S2_off': 0.942}
+完成：28 秒，峰值 1342MB；寫 results.json、nav_main.csv.gz、nav_paths_v3.csv.gz

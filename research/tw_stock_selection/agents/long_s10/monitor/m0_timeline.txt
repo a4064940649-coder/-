@@ -1,0 +1,1560 @@
+[0] 06:16:58 user TEXT: 你是研究員，負責 LONG-S10：把 S10「出場細節 11 種（MANO、移動停損、MA20、DMA60 等）」用 20 年長期資料重跑。原結論（2015-07～2026-10）：不通過；MANO 好處非結構性；各段空頭逐段比結果不一。
+
+必讀：
+- 原研究：/home/user/-/research/tw_stock_selection/agents/s10_exit_details/（11 種出場定義、判定規則、門檻）。
+- 計畫：agents/long00_rerun_inventory/PLAN.txt（通用規則；shares_full 2013 前非 PIT；最後一段試驗數通則：扣除已計格照原研究扣法、逐位等於基底的格屬驗收格不計）與 inventory.csv 的 S10 列。
+- 長期基底 agents/long_base_v3/（v3 主、v2 敏感度；README 的 in-segment bears 與 DATA-05 註記）；引擎 agents/long_tool/longtool.py 與 README（十一 rule 10：改 sat_w／slots／sizing 等一定要明傳 bench）。
+- 參考已完成長期題的 PREREG／FINDINGS／ERRATA／MONITOR：agents/long_s57/（月內出場，長期不支持、撤銷候選——和本題相關，請比對）、agents/long_s46/、agents/long_s17/、agents/long_s67/、agents/long_s72/。避免重蹈監控組抓到的錯（試驗數、A2b 揭露、讀其他檔要列清單）。
+- 切分：訓練 2008-01～2018-12、驗證 2019-01～2026-10；七段空頭 2008、2011、2015、2018、2020H1、2022、2024-07～2025-04（另報完整水下期）。2015-01-05 前 0050 用收盤執行。
+- 檢查表 agents/data_monitor/CHECKLIST.txt（監控組會逐項查；A2b：所有乾跑、探查、中斷、讀其他檔都要在 FINDINGS 揭露時間、設定、印出什麼）。
+- 試驗數：agents/data_monitor/trial_ledger.csv 最新累計 4,355。
+- DATA-05：2008～09 約 40 檔轉上市股不在上市池，列限制並評估（例如另報 2010-03～2018-12）。
+
+要求：
+1. 先寫 PREREG.txt（照原 S10 定義與判定規則，不放寬；訓練選格、驗證判定、20 路徑中位數、家族 P3 類型的過擬合檢查；成本 ×1.25、×2；v2），算 sha256；再寫程式、CODE.sha256；乾跑只用合成資料或不看帳戶報酬；正式只跑一次。
+2. 驗收：現行出場格等於 long_base_v3 逐日差 0。出場規則若需要日內／日線資料，只用訊號日當時可得的資料（無前視），停牌與除權息日不可產生假出場訊號（抽 3 個事件驗證）。
+3. 報：每種出場在訓練／驗證／全期的年化、MDD、七段空頭、相對現行配對差（20 路徑），判定；集中在少數事件的情況照實寫。
+4. 記憶體上限約 8GB（同時有其他工作），超過就分批。
+5. 輸出 agents/long_s10/：PREREG.txt、PREREG.sha256、CODE.sha256、程式、run_log.txt、results.json、必要 nav（gz）、FINDINGS.txt（白話繁體中文、研究報告風格、含不利結果與限制）。
+
+規則：只用既有資料、不連網、不 commit、不寫 .md、只能刪自己建的檔。讀資料一律 python3 -I -B。不改 SURGE 正式規則、不碰 o_g8p2a_protocol_addendum/、live_tracking/main_forward、o_forward_infra_live、audit_daily/log.csv。完成回報結論、主要數字（加粗）、試驗數、限制。
+[2] 06:16:58 user TEXT: <system-reminder>
+Your final report is delivered through SubagentHandback: when your work is complete, call SubagentHandback({message: <your full report>}). The call ends your run, so make it your last step. Only a SubagentHandback call reaches your caller as your result; plain text you write at the end is not delivered. Do not also send the report with SendMessage: your caller would get it twice.
+</system-reminder>
+[13] 06:17:01 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; ls s10_exit_details long00_rerun_inventory long_base_v3 long_tool long_s57 data_monitor; ls | head -100; free -g"}
+[14] 06:17:02 RESULT: data_monitor:
+CHECKLIST.txt
+monitor_log.csv
+trial_ledger.csv
+
+long00_rerun_inventory:
+PLAN.txt
+inventory.csv
+
+long_base_v3:
+FINDINGS.md
+MONITOR.txt
+README.txt
+_chk_v2_strict.json
+_chk_v2_strict_x2.json
+_chk_v3_strict.json
+_chk_v3_strict_x2.json
+base_check.json
+base_daily_v2.csv.gz
+base_daily_v2_x2.csv.gz
+base_daily_v3.csv.gz
+base_daily_v3_x2.csv.gz
+build_base_v3.py
+longlib.py
+longlib_check.json
+monitor
+s139_on_v3.json
+s139_on_v3.py
+verify_longlib.py
+
+long_s57:
+CODE.sha256
+ERRATA.txt
+FINDINGS.md
+FINDINGS.txt
+MONITOR.txt
+PREREG.sha256
+PREREG.txt
+longs57lib.py
+monitor
+nav_main.csv.gz
+nav_paths_v3.csv.gz
+results.json
+run_log.txt
+run_long_s57.py
+verify_orig.json
+verify_orig.py
+
+long_tool:
+FINDINGS.md
+MONITOR.txt
+README.txt
+longtool.py
+longtool_check.json
+monitor
+verify_longtool.py
+
+s10_exit_details:
+FINDINGS.md
+PREREG.json
+PREREG.sha256
+__pycache__
+code.sha256
+navs.csv.gz
+posthoc.py
+prep.py
+prereg_write.py
+replicate
+results.json
+results_posthoc.json
+run.py
+s10lib.py
+trades.csv.gz
+BACKLOG.md
+BRIEF.md
+CENTER_REPORT_r1.md
+README.md
+RESEARCH_CENTER_ORG.md
+REVIEW_r1.json
+WEB_REPORT_w1.md
+WEB_REPORT_w10.md
+WEB_REPORT_w11.md
+WEB_REPORT_w12.md
+WEB_REPORT_w13.md
+WEB_REPORT_w14.md
+WEB_REPORT_w16.md
+WEB_REPORT_w2.md
+WEB_REPORT_w3.md
+WEB_REPORT_w4.md
+WEB_REPORT_w6.md
+WEB_REPORT_w7.md
+WEB_REPORT_w8.md
+WEB_REPORT_w9.md
+WEB_w10_leftover.json
+WEB_w12_leftover.json
+WEB_w13_leftover.json
+WEB_w14_leftover.json
+WEB_w15_leftover.json
+WEB_w16_leftover.json
+WEB_w1_meta.json
+WEB_w2_meta.json
+WEB_w3_leftover.json
+WEB_w3_meta.json
+WEB_w4_leftover.json
+WEB_w4_meta.json
+WEB_w7_leftover.json
+WEB_w9_leftover.json
+attention_disposal_mechanism
+audit_2026-12-04
+audit_2026-12-04b
+audit_daily
+audit_data_2008_2026
+audit_data_integrity
+audit_live_2026-11
+audit_published_numbers
+audit_v2_recalc
+breadth_derisk
+claims_audit
+combo_search
+comp01_taifex_sweep
+concentration_equity
+data01_source_map
+data02_collect
+data05_pre2015_gap
+data_exright_fix
+data_monitor
+deadline_engine_fix
+disposal_bear_longhistory
+disposal_reconcile
+disposal_v2
+disposal_x_main
+eng_arch_safe_2026-12
+eng_audit_fixes_2026-11
+eng_dryrun_2026-12
+eng_full_report_2026-11-27
+eng_official_second_source
+eng_owner_account_2026-12
+eng_rehearsal_2026-12-05
+eng_switch_v2_2026-11-21
+eng_tsd_extra_data
+eng_v2_candidate_and_site
+eng_v3_sync_2026-11-26
+etf_rebalance
+events
+exec_rebuild
+exit_rules
+exright_engine_fix
+forum_gurus
+idea01_candidates
+idea02_candidates
+independent_audit
+industry
+industry_revenue_long
+insider_public
+institutions
+integrat
+[19] 06:17:05 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; cat long00_rerun_inventory/PLAN.txt; head -1 long00_rerun_inventory/inventory.csv; grep -i s10 long00_rerun_inventory/inventory.csv"}
+[20] 06:17:05 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/s10_exit_details; cat FINDINGS.md; cat PREREG.json; ls replicate"}
+[21] 06:17:06 RESULT: LONG-00 舊研究 2008～2026 長期重考：盤點結果與分批計畫（2026-12-06，研究規劃員）
+================================================================================
+依據：RESEARCH_CENTER_ORG.md「2026-12-06 回測以長時間為主」；長期引擎＝agents/s75_continuous_2008_2026（V_BRIDGE，v2_2026-11-21/）；
+資料以 data_catalog/DATA_MAP.md＋catalog.csv 為準，並抽查實際檔案。逐題明細在同資料夾 inventory.csv（412 列＝agents/ 下每個資料夾一列，不含本資料夾）。
+本題只讀檔：沒有跑回測、沒有連網、沒有改任何既有檔、沒有 commit。
+
+一、盤點數字（白話）
+--------------------
+- 資料夾 412 個。類型：策略研究 249、overlay 或避險 26（含進行中的 S139）、資料／稽核／工程 137（後者不必重跑，含 R 系列獨立複製、總監報告、整合測試、引擎與資料工程）。
+- 原結論：不通過 214、描述性 56、通過 7（S1～S5 的現行策略前身、S6、S51）、工程或稽核類 134、進行中 1（S139）。
+- 非工程類 274 題裡（不含 S139）：能從 2008 起重跑 216 題（另 1 題原本就 2005 起）；2011 起 7（處置名單）、2012 起 15（法人逐股、官方本益比）、2013 起 12（財報 XBRL）、
+  2014 起 5（PIT 股數、00632R）、2015 起 8（上櫃日 K、上市逐股融資券、借券）、2017／2018／2019 各 1（集保、期貨法人）、做不到 7（首次公布營收、當沖、申購、PTT 等只有近年資料）。
+- 已經有長期版（不必再做或只要補表）：S1～S5（現行規則已由 S75 涵蓋）、S52、S55、S59、S69、S71、S75～S84、S95、S97、S98、S101、S103、S105、S128、S139（進行中），
+  以及舊主策略與 w 系列（2004／2005／2006 起，但用舊 E3 面板與 exlib／lhlib 引擎，不是 V_BRIDGE）。
+- 真正還需要長期版的 127 題：可到 2008 的 80 題；優先 1 有 17 題（另 S135 由 S139 處理中、S139 本身進行中），優先 2 有 23 題，優先 3 有 87 題。
+
+二、優先 1 清單（共 19 列；S135／S139 不另派）
+--------------------------------------------
+避險／overlay（長期空頭最能檢驗）：
+  S8   帳戶回撤上限（主格 WN_70L_C12）
+  S23  市場轉弱時衛星新買改放 0050（FROZEN：BRD_STOP_Q20）
+  S30  底倉改低 β 30 檔（FROZEN：R_LOWB；原本 2022 段淺 10.85）
+  S38  風險偏好選擇表（底倉換定存等 16 格；網站風險表）
+  S53  波動調整部位（組合層波動目標 B120）
+  S54  大盤濾網家族（0050 轉弱暫停新買；MA120 現金格）
+  S57  月中出場檢查（D_MA2，原本「剛好明顯較好」）
+  S119 台指期加權指數均線趨勢濾網（收盤版四項全過、開盤版差一點）
+  S134 SURGE 大盤風險開關（FROZEN：M|PCR_q20|0.0）
+  S135 費半年線避險（→ S139 進行中）
+  S137 底倉 30% 改美債／黃金（FROZEN：G3；2008 起需代理）
+  S138 S135 訊號改 00632R（2008 起長期版＝S139 期貨代理；另補 2014-10 起原樣版）
+接近通過或已通過：
+  S51  每檔多押一點 S70_D8（唯一照協定通過的配置改動）
+  o_capmatched_pit_close  大型股選股力 PIT 重驗（待觀察，t 3.14；PIT 股數 2014 起，只能從 2014 開始）
+影響對外文件或現行策略說法：
+  S17  SURGE 定義家族（偏樂觀判定）
+  S27  期待區間與警戒線（網站）
+  S42  實盤可預期報酬（網站、README）
+  S46  動能門檻家族（網站「參數挑選後可預期 40.4%」）
+  S72  SURGE 安慰劑（「SURGE 有用」的主要證據）
+
+三、分批建議（每批 4 題、可同時跑；同批互不改同一個檔）
+------------------------------------------------------
+共同規矩：每題一律新開自己的資料夾 agents/long_<原題號>/（例如 agents/long_s23/），只讀 import 原題程式與 S75／S139 程式，不改原資料夾；
+預設樣本切法照章程（訓練 2008-01～2015-06＋2015-07～2018-12、驗證 2019-01～2026-10），原題有 FROZEN 的一律原樣套用、不重新挑格；
+另跑一次「原切法」對照，好對帳。每題報告都要附七段空頭段內跌幅（2008、2011、2015、2018、2020 上半、2022、2024-07～2025-04）。
+
+第 0 批（工程席 1 位，先開工）：共用工具 LONG-TOOL（見第四節）。第 1 批不依賴它，可以同時開。
+
+第 1 批（避險方向，接在 S139 後面；全部是「組合層」overlay，直接用 S139 已重建的帳戶基底 base_daily：每日收盤淨值、開盤淨值 navO、個股比例、換股日）
+  1. S134 大盤風險開關：凍結格 M|PCR_q20|0.0 原樣套 200
+[22] 06:17:06 RESULT: <persisted-output>
+Output too large (47.5KB). Full output saved to: /root/.claude/projects/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tool-results/b47uw7xkh.txt
+
+Preview (start and end):
+> **研究中心註記（2026-11-15，獨立複製後）**
+> - 研究員無法寫 .md，本檔由研究中心從回報原文存檔，內容未改。
+> - **獨立複製：成功，事前判定 20／20 全部一致**（年化差 ≤ 0.36、回撤差 ≤ 0.03 個百分點；22 主跑筆數相同，21／22 逐筆相同）。見 `replicate/REPLICATION_REPORT.md`。
+> - 複製員補充：(1) MANO 的好處**不是結構性**：2019～2023 0／20、2024 起 20／20（+13.06／+19.84）；「只因跌破季線被賣」的反彈 t 1.82／1.76 不顯著；2024 前續抱在季線下的部位平均是賠的；兩邊禁買 MANO 最賺 5 筆的期間後差距 ≈ 0。(2) 各段空頭逐段比：移動停損、MA20、DMA60 在 2024-07～2025-04 每條都較淺，2022 一致較深，2020-03 沒差；MANO 在 2018、2022 每條都較深。(3) 建議之後回撤判定改用「各段空頭逐段比較」。(4) E0 名次 6 或 7 不穩（和 R15 只差 0.02～0.07）。
+[… 45.2KB omitted …]
+  "MANO、MA20「差不多」；MA20 周轉較高。",
+  "RQ6「差不多」：持有滿 6 個換股月的部位很少，規則很少觸發。",
+  "家族（11 個）路徑中位數的中位數：W10_70 43%～47%、WN_70 50%～56%；所有 22 個主跑的最大回撤高低點在 2024-07 → 2025-04（WN_70 全部、W10_70 至少 9 成）。",
+  "22 個組合八項全過。"
+ ],
+ "posthoc_planned（只描述，標「事後」，不影響分類與判定）": [
+  "逐年報酬：每個出場、每年（主跑）。",
+  "大贏家（2408、3653、1325、2603，以及 E0 主跑最賺 5 筆）在各出場下的報酬、損益、進出日。",
+  "平均持有天數、年化周轉與成本、出場原因分布。",
+  "最大回撤是否仍是 2024-07 → 2025-04（主跑與 20 條路徑）。",
+  "最小買進門檻邊緣：各主跑落在目標 45%～55% 的買進／跳過筆數；min_frac 0.45／0.55 下判定有沒有改變。",
+  "移動停損與每日季線出場的股票，被賣後到下一個訊號日的報酬（有沒有賣在低點）。"
+ ],
+ "resources": "單行程、峰值記憶體 ≤ 2GB；python3 -I -B；中間檔 scratchpad/s10tmp/，結束刪除；輸出檔 gz、盡量小（navs 只存 22 個主跑）。"
+}REPLICATION_REPORT.md
+code.sha256
+compare_vs_researcher.json
+my_numbers.json
+my_numbers.sha256
+my_paths.csv.gz
+my_trades.csv.gz
+rep_s10_compare.py
+rep_s10_lib.py
+rep_s10_run.py
+</persisted-output>
+[23] 06:17:09 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/s10_exit_details; python3 -I -B -c \"\nimport json;d=json.load(open('PREREG.json'));print(json.dumps(d,ensure_ascii=False,indent=1))\" | head -400"}
+[24] 06:17:09 RESULT: {
+ "written_at": "2026-11-15T09:48:23",
+ "topic": "S10：出場細節（整個家族全部列出，不挑最好）（s10_exit_details）",
+ "question": "現行出場（E3'／F1 衛星）會不會因為「多快賣、用什麼賣」而改變結果？標準出場在出場家族裡排第幾？有沒有變體照事前判定規則穩定地比標準好？移動停損能不能把回撤壓下來？",
+ "current_exit_rule_confirmed_from_code（登記前從程式確認）": {
+  "研究程式": "s4lib.make_signal(depth=10, mom_lo=0.10, exit='top20')：每月訊號日 k（A10＝cslib.rev_avail_days）在股池內、SURGE 有值、還原收盤 > 60 日均線（P.F_MA60＝G > MA60）的股票依 SURGE 由大到小排成 L_MA；X[k, :]＝True、X[k, L_MA 前 20 名]＝False。引擎（s9lib.simulate_s9，open）每天收盤後只看 X[t, j]，而 X 只有訊號列有值，所以出場**只在每月訊號日檢查一次**：訊號日收盤不在 L_MA 前 20 名（含跌破季線、營收缺值、離開股池）→ 標記待賣 → 次一交易日開盤賣（開盤 ≤ 跌停價或無開盤價就順延到下一天）。月中不出場、沒有停損。照 E3 字面：待賣股即使在當月買進名單也賣、當天不買回。",
+  "XQ 21 號腳本": "只在 IsRebal（每月第一個日期 ≥ RebalDay＝11 的交易日）判斷：SURGE < ExitSurge（2.0，近似掉出前 20 名）或 UseMA60＝1 時收盤 ≤ MALen（60）日均線 → 隔天開盤賣。和研究程式一致：每月檢查一次、名次用固定 SURGE 門檻近似。",
+  "「跌破季線」的精確意義": "研究程式只在訊號日看「還原收盤 > 60 日均線」（L_MA 的條件），不是每天看；季線用還原收盤 60 日簡單平均。"
+ },
+ "seen_before_prereg": "看過：s9_signal_timing/FINDINGS.md 開頭註記與結論、replicate/REPLICATION_REPORT.md (a)～(d)；s9lib.py、prep.py、run.py、prereg_write.py 全文；s8_drawdown_cap/FINDINGS.md 開頭註記與結論表；s7_locked_base/replicate/REPLICATION_REPORT.md 有關審查 C 的 BACKLOG 摘要（晚 1 天損失約一半來自晚出場）；s4lib.make_signal、s3lib.make_signal／load、s2lib.load／rev_tables／block_from、stlib 統計函式、s6lib.dd_dates；xq_scripts/README.md 第 11～16 節、21 號 .xs 全文；s2、s3、s4 FINDINGS 的出場相關段落；exit_rules/FINDINGS.md 結論與第 7 節；o_canslim_wide_exit/FINDINGS.md 開頭與候選表；BACKLOG.md 最後 40 行。事前已知的數字（標準出場，嚴成本、A10 開盤）：W10_70 100 萬 2019 起 48.13%／全期 34.08%／2024 起 70.16%／最大回撤 −33.40%，20 條路徑中位數 46.23%／−34.01%（最少 43.24%）；WN_70 62.24%／44.55%／80.41%／−39.50%，20 條路徑中位數 55.33%／−41.93%；0050 28.91%／21.14%／54.48%／−33.96%；S9 每筆期望值約 +11.1%（W10_70 2019 起 300 筆、平均持有 33.7 日、中位數 21 日）。本題所有新出場變體在 F1 衛星上都沒有算過；登記前沒有算任何新變體的報酬。",
+ "already_tested（盤點，避免重複）": [
+  {
+   "where": "exit_rules（2026-10，舊 SURGE 前 10%、月換股、一般成本、挑選／驗證／保留三段）",
+   "tested": "停利 +20／30／50／100%、移動停損 10／15／20／25%（持現金或換下一名）、停利＋停損組合、時間停損 10 日、大盤保護",
+   "result": "沒有一個幫得上忙。SURGE 上移動停損 15／20／25% 對無出場版的配對 t 多在 −1 到 −3；主策略被移動停損賣掉的股票到下一換股日平均再漲 +2.5%～+8.8%（賣在短期低點）。"
+  },
+  {
+   "where": "S2（D1 家族）",
+   "tested": "D4 固定持有 20 個交易日（換股日不賣）；前 20 檔；季線過濾（含審查的 40／50／80／100／120 日均線）",
+   "result": "D4 28.95%（B0 37.03%，變差）；前 20 檔沒差；加季線 41.56%，各種均線長度都比 B0 好、60 日最低。"
+  },
+  {
+   "where": "S3",
+   "tested": "D1 出場（不在買進名單就賣，約等於前 10 名）對 E1 寬出場（掉出 L_MA 前 20 名才賣）；E2（不在已在漲的買進名單就賣）對 E3（掉出前 20 名才賣）",
+   "result": "E1 42.15% 對 D1 41.56%（沒差）；E3 59.20% 對 E2 44.10%（含 7610），E1 多留的 11～20 名 +2.07% 輸給被擠掉的新名單 +4.52%。"
+  },
+  {
+   "where": "S4",
+[26] 06:17:13 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/s10_exit_details; sed -n 1,200p FINDINGS.md | cut -c1-600"}
+[27] 06:17:13 RESULT: > **研究中心註記（2026-11-15，獨立複製後）**
+> - 研究員無法寫 .md，本檔由研究中心從回報原文存檔，內容未改。
+> - **獨立複製：成功，事前判定 20／20 全部一致**（年化差 ≤ 0.36、回撤差 ≤ 0.03 個百分點；22 主跑筆數相同，21／22 逐筆相同）。見 `replicate/REPLICATION_REPORT.md`。
+> - 複製員補充：(1) MANO 的好處**不是結構性**：2019～2023 0／20、2024 起 20／20（+13.06／+19.84）；「只因跌破季線被賣」的反彈 t 1.82／1.76 不顯著；2024 前續抱在季線下的部位平均是賠的；兩邊禁買 MANO 最賺 5 筆的期間後差距 ≈ 0。(2) 各段空頭逐段比：移動停損、MA20、DMA60 在 2024-07～2025-04 每條都較淺，2022 一致較深，2020-03 沒差；MANO 在 2018、2022 每條都較深。(3) 建議之後回撤判定改用「各段空頭逐段比較」。(4) E0 名次 6 或 7 不穩（和 R15 只差 0.02～0.07）�
+> - 標準出場在 11 個出場裡排中後段（6／11、9／11），**沒有被挑過**，報酬預期不必再因出場打折。
+> - 依事前規則只有 MANO（`UseMA60`＝0）「穩定地比較好」，但 2019～2023 是 0／20、好處集中在 2024 起與 2408；研究中心判定：**列可選、不改預設**。
+> - 移動停損只在 2025-04 單一事件壓回撤，且把大贏家切段；不採用。
+
+# FINDINGS：S10 出場細節（整個家族全部列出，不挑最好）（s10_exit_details）
+
+## 結論
+
+條件：嚴成本、只上市、排除創新板、A10 訊號日、次日開盤成交。格子是不鎖定的 W10_70、WN_70（衛星 70%）。每個出場跑 100 萬主跑＋20 條路徑（5 種資金 × 位移 0～3）。進場完全不變，只改出場。
+
+1. **標準出場在家族裡排第幾？中段偏後，不是最好的那個。**
+   - 依事前指定的主要統計量（20 條路徑 2019 起年化中位數），標準出場 E0 在 11 個出場裡：
+     - W10_70 排**第 6／11**：46.23%，剛好等於家族中位數 46.23%。
+     - WN_70 排**第 9／11**：55.33%，家族中位數 57.01%。
+   - 最大回撤（20 條路徑中位數）兩格都排**第 9／11**（偏深）：W10_70 −34.01%（家族中位數 −33.23%）、WN_70 −41.93%（家族中位數 −39.32%）。
+   - 換句話說，S5～S9 用的出場沒有被挑過。它在出場家族裡只是中等，報酬預期不必因為「出場被挑過」而打折。
+2. **有沒有變體穩定地比較好？照事前規則有一個：「不看均線」（MANO）。但事後檢查顯示，好處全部來自 2024 年以後，所以建議列為可選，先不改預設。**
+   - 事前判定：MANO 兩格 20 條路徑都是 20／20 條為正，中位數 W10_70 **+2.50**、WN_70 **+4.12** 個百分點。最小買進門檻改成 0.45、0.55 重判也都成立 → 依規則判「穩定地比較好」。
+   - MANO 的規則：換股日只看名次（SURGE ≥ 當月 L_MA 第 20 名的分數），跌破季線也不賣。等於 21 號腳本 `UseMA60`＝0。
+   - 機制有道理：標準出場裡「只因跌破季線」被賣掉的部位，W10_70 有 41 筆、WN_70 有 44 筆。這些股票之後到下一個換股日，平均比同期 0050 多漲 **+3.56%／+3.25%**，到第二個換股日多 **+5.49%／+4.35%**。相對地，因為名次掉出而賣掉的，是 −0.71%／−1.00%。
+   - **但這個好處不穩**（以下都是事後、未登記）：
+     - **只看 2019-01 → 2023-12：20 條路徑 0／20 條為正**，中位數 W10_70 −1.88、WN_70 −2.67 個百分點。好處全部出在 2024 年以後：2024 起主跑多 +9.11／+20.39 個百分點。
+     - 逐年（主跑）看：2020～2023 每年都比標準差，W10_70 是 −6.46／−1.78／−2.61／−1.54，WN_70 是 −20.47／−6.16／−4.08／−6.12；2024～2026 每年都比較好。
+     - 單一大贏家影響很大：2408（2025-09-12 進場）標準出場在 2026-04-14 因為跌破季線賣掉（+297.5%），MANO 抱到 2026-06-12（+514.4%）。W10_70 的損益差有 52% 來自這一筆，前 3 檔占 81%。
+     - 整段不准買 2408 時，MANO 還是比標準好：+1.10（19／20 條為正）、+3.20（20／20）個百分點。
+     - 但各自禁買最賺 5 筆後，MANO 反而比較差：2019 起 W10_70 −1.69、WN_70 −1.02 個百分點。
+     - 2024-06 以前的最大回撤，MANO 比較深：W10_70 −31.13% 對 −28.79%，WN_70 −33.14% 對 −29.60%。
+   - 其他變體：
+     - 「月線取代季線」（MA20）只有 WN_70「比標準好」（18／20、+2.98 個百分點），W10_70 是「差不多」（+1.14）→ 只有一格較好。
+     - 其餘 8 個變體兩格都沒有達到「比標準好」。
+3. **移動停損能不能壓回撤？「部分」：只有在 WN_70 有用，而且只在 2025-04 那一段有用。**
+   - **TS15（每日、回落 15%）**：
+     - WN_70
+[29] 06:17:16 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; cat long_base_v3/README.txt"}
+[30] 06:17:17 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; cat long_tool/README.txt; wc -l long_tool/longtool.py long_base_v3/longlib.py"}
+[31] 06:17:17 RESULT: LONG-BASE：2008～2026 長期帳戶共用基底（v3 主口徑、v2 敏感度）＋共用小工具 longlib.py
+=====================================================================================
+建立：2026-12-06（工程研究員，題號 LONG-BASE）。不改任何既有檔、不連網；一律 python3 -I -B。
+
+一、檔案
+  base_daily_v3.csv.gz       主口徑基底：S75 連續帳戶 v3（2015-06-01 前漲跌幅 7%，2008-10-13～10-24 跌幅 3.5%）V_BRIDGE，100 萬、位移 0、嚴成本
+  base_daily_v3_x2.csv.gz    同上，成本 ×2（引擎 COSTS['strict_x2']，做法同 S139 的 base_daily_x2）
+  base_daily_v2.csv.gz       敏感度基底：v2（全期 10%）。內容＝S139 的 ../s139_hedge_2008_2026/base_daily.csv.gz（由同一程式重產，
+                             各欄相對差 < 5e-10；差別只在 S139 寫檔留 10 位有效數字、這裡留 15 位，讀回四捨五入到分也和 v2 公布淨值逐日差 0）
+  base_daily_v2_x2.csv.gz    v2 成本 ×2（對 S139 base_daily_x2.csv.gz 同上）
+  build_base_v3.py           產生基底：python3 -I -B build_base_v3.py {v3|v2} {strict|strict_x2}
+  base_check.json            四次產生的核對（併自 _chk_*.json）
+  longlib.py                 共用成績單工具（用法見檔頭）
+  verify_longlib.py          longlib 對 s75 v3／v2 公布值、S139、s134lib.dsr 的核對 → longlib_check.json
+  s139_on_v3.py              S139 A／C 規則不改套到 v3（與 v2）基底 → s139_on_v3.json
+  前提：連續面板快取 scratchpad/s75/cache_cont（../s75_continuous_2008_2026/build_panel.py；本次重建後 panel_check 與倉庫逐項相同）
+
+二、基底欄位（每列＝一個交易日，2008-01-02～2026-10-22，共 4,618 列）
+  date       交易日
+  navC       帳戶收盤淨值（元，100 萬起）。v3 四捨五入到分＝../s75_continuous_2008_2026/v3_2026-11-25_limit7/nav_2008_2026_v3.csv.gz 的 V_BRIDGE
+  navO       帳戶當天開盤、交易前的市值（持股×開盤價＋現金＋0050×開盤；引擎 eq_now(t)）。第一天 NaN
+  stockfrac  收盤後個股市值 ÷ 帳戶淨值（其餘為 0050 與現金）。overlay 用「前一天」的值才不偷看
+  e50C       0050 含息收盤指數（v2 銜接檔 e50_spliced.csv；v2、v3 相同）
+  e50O       0050 含息開盤指數（2015 年前沒有開盤價，引擎以開盤＝收盤退路）
+  exec_day   True＝SURGE 換股執行日（訊號日的次一交易日，開盤成交）
+  sig_day    True＝SURGE 訊號日
+  （欄位與 S139 base_daily.csv.gz 完全相同，可直接丟給 s135lib.overlay2）
+
+三、核對結果
+  v3 strict：記憶體淨值與讀回檔四捨五入到分，和 V_BRIDGE 逐日差 0（4,618 天）；全期年化 23.5017%、最大回撤 −49.9106%（2008-05-19→2008-11-20→2009-12-31）、
+             期末 52,939,143、已出場 619 筆，與 results_v3.json 相同。
+  v2 strict：與 v2 V_BRIDGE 逐日差 0；與 S139 基底各欄相對差 < 5e-10、旗標相同。x2 兩版也對 S139 x2 相同。
+  longlib：55 項全過（全期／2008～2015H1／2019 起年化、回撤日期、期末、0050 年化、逐年 19 年、七段空頭（對公布淨值檔與 s75 results.json）、
+           S139 的 CAGR／Sharpe／DSR／vol、s134lib.dsr 同式）。
+
+四、口徑提醒
+  longlib 的主 CAGR 是「年化 245 日」（Π(1+r)^(245/天數)−1），全期 v3＝23.44%；s75 公布的 23.50% 是日曆天寫法（365.25），longlib 另給 CAGR_cal 對帳。
+  maxDD 含段前一天（基底日）；空頭段內跌幅照 s75 bear_block（段內第一天起算）。
+  2015 年前 0050 沒有開盤價：開盤成交的 overlay 在 2015 年前請照章程事先寫明替代做法。
+
+【MON-01 監控補註 2026-12-06】
+- 2015-01-05 以前沒有 0050 開盤價，navO 裡的 0050 部分用當天收盤（e50O＝e50C）。拿 navO 決定開盤下單規模會小幅偷看；2015 前開盤成交的題目照章程改收盤成
+[32] 06:17:17 RESULT: LONG-TOOL：2008～2026 長期引擎掛勾工具（longtool.py）
+=====================================================
+建立：2026-12-06（工程研究員，題號 LONG-TOOL）。不改任何既有檔、不連網、沒有 commit；一律 python3 -I -B。
+狀態：初版驗收 36 項全過後，數據監控組 MON-07 判「有錯需修正」（MONITOR.txt 錯 1～5）。
+      2026-12-06 已修正（第八節），驗收擴充為 56 項全過（longtool_check.json）。**要等監控組複查通過後才發給研究席使用。**
+
+一、檔案
+  longtool.py            工具本體（只讀 import s75lib／s10lib／s47lib／longlib；不寫任何檔）
+  verify_longtool.py     驗收程式 → longtool_check.json（只寫這一個檔）
+  longtool_check.json    驗收結果
+  MONITOR.txt、monitor/   數據監控組 MON-07 的檢查（不是本題寫的）
+  前提：連續面板快取 scratchpad/s75/cache_cont 要在。容器重置後先跑
+        python3 -I -B ../s75_continuous_2008_2026/v3_2026-11-25_limit7/rebuild_cache.py（約 1 分鐘、0.9GB）。
+
+二、做法（白話）
+  不動原引擎檔案。工具在記憶體裡把 s10lib.simulate_s10 的原始碼複製一份，做 13 處字串替換後執行（同 s47lib、S57、build_base_v3 的做法）：
+  多記開盤淨值 navO、接上 s47 的「每檔份數 div」「空位留現金 idle」，以及五種掛勾。每一處替換都先檢查「原始碼裡剛好出現一次」，原引擎改版時會直接報錯，不會默默跑錯。
+  掛勾都不給時，結果與原引擎逐位相同（見第五節）。
+  面板只載入一次；v3／v2 只差漲跌停陣列（2015-06-01 前 7%、2008-10-13～10-24 跌幅 3.5%），切換口徑不必重載。
+
+三、函式與簽名
+  import sys; sys.path.insert(0, '<repo>/research/tw_stock_selection/agents/long_tool'); import longtool as T
+
+  T.panel() -> (P, U)
+      連續面板（2008-01-02～2026-10-22，上市、不含創新板）與股池布林矩陣 U[t, j]。掛勾要自己算訊號時用（P.C 收盤、P.O 開盤、P.G 還原收盤、
+      P.E50 0050 含息、P.IDX 日期、P.COLS 代號、P.ci 代號→欄號、P.t0 第一個回測列）。
+  T.run(version='v3', cost='strict', rule='B2', shift=0, capital=1e6,
+        selector=None, entry=None, exit=None, exit_replace=False, size=None, account=None,
+        sat_w=0.7, div=None, slots=10, sizing='W10', lock=False, idle='e50', band=0.10, keep_signal=False) -> Result
+      version  'v3'（主口徑，預設）｜'v2'（敏感度：全期漲跌幅 10%）
+      cost     'strict'（嚴成本，預設）｜'x2'（成本 ×2；= 引擎 COSTS['strict_x2']）
+      rule     'B2'＝V_BRIDGE（預設）｜'MASK'＝V_MASK
+      shift、capital：位移（訊號日往後 0～3 天）、本金
+      sat_w、div、slots、sizing、lock、band：衛星比例、每檔＝衛星÷div（None＝照 sizing）、最多幾檔、'W10'|'W7'|'WN'、底倉鎖定、拉回帶寬
+      idle     'e50'（空位買 0050，原版）｜'cash'（0050 只維持在底倉簿記 B，其餘留現金、利率 0；= S54 的寫法）
+      Result 欄位：
+        .nav        逐日收盤淨值（Series）
+        .daily      DataFrame：navC（收盤淨值）、navO（當天開盤交易前市值）、stockfrac（收盤個股市值÷淨值）、B（底倉簿記）、npos（持股檔數）、
+                    e50C／e50O（0050 含息收盤／開盤指數）、exec_day、sig_day
+        .trades     交易明細（欄位同 trades_v3.csv.gz：sig_t ent_t exit_t cost proceeds why shares code ret pnl hold_days sig_date ent_date exit_date market score）
+        .trades_j   同上多一欄 j（欄號）
+        .stats      引擎計數（n_buy、blk_limup 開盤漲停不買、blk_lot 整股買不起、blk_min 不到一半不買、shrunk 現金不足縮量、sell_defer_limdn 跌停順延、e50_cost…）
+        .hook_warnings / .hook
+[34] 06:17:21 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; cat long_tool/longtool.py"}
+[35] 06:17:21 RESULT: #!/usr/bin/env python3
+"""LONG-TOOL：2008～2026 長期引擎（S75 連續帳戶 V_BRIDGE）的掛勾工具。一律 python3 -I -B。不寫任何檔（寫檔由呼叫者決定）、不連網、不改任何既有檔。
+
+做法：用 inspect 取 s10lib.simulate_s10 原始碼，在記憶體裡做字串替換後 exec（原檔不動；同 s47lib／s57／build_base_v3 的寫法），
+加上：開盤淨值 navO、s47 的 ndiv／idle（每檔份數、空位留現金）、五種掛勾。所有掛勾都不給時，與原引擎逐位相同（verify_longtool.py 驗收）。
+口徑：v3（預設，2015-06-01 前漲跌幅 7%、2008-10-13～10-24 跌幅 3.5%）／v2（全期 10%）；兩者都用 v2 的 0050 銜接檔＋REDUCE_FIX，
+      成本 'strict'（嚴）／'x2'（×2）；整股限制（2020-10-26 前只能買整張）、5% 成交值上限、開盤漲停不買、開盤跌停順延賣出全部照原引擎。
+前提：連續面板快取 scratchpad/s75/cache_cont（../s75_continuous_2008_2026/build_panel.py；容器重置後用 v3_2026-11-25_limit7/rebuild_cache.py）。
+
+主要函式（簽名與範例見 README.txt）
+  panel()                                   → (P, U)：連續面板與股池（第一次呼叫時載入，約 1.3GB；之後共用）
+  run(version='v3', cost='strict', rule='B2', shift=0, capital=1e6,
+      selector=None, entry=None, exit=None, exit_replace=False, size=None, account=None,
+      sat_w=0.7, div=None, slots=10, sizing='W10', lock=False, idle='e50', band=0.10)  → Result
+  paths20(**同 run 的參數)                    → 20 條路徑（5 種本金 × 位移 0～3）的全期年化／回撤與中位數
+  report(res_or_nav, n_trials, bench='base') → longlib.report（n_trials 必填、沒有預設）
+掛勾（全部選填；回傳值說明見 README）
+  selector(ctx) 每個訊號日呼叫一次 → None（照原版）｜[代號或欄號,...]（依序＝買進優先順序）｜dict(targets=[...], keep=[...])
+  entry(ctx)    每個執行日買進前呼叫 → ctx.order 的子集合（可刪、可重排；加股票或重複 → ValueError）
+  exit(ctx)     每個交易日收盤、每檔「還沒被標記要賣」的持股呼叫 → False／None＝不賣；True 或字串（原因）＝次一交易日開盤賣
+  size(ctx)     每一筆買進前呼叫 → 這一檔的目標金額（元，有限且 ≥ 0，否則 ValueError）；原版＝ctx.u；超過可用資金或不到一半不買會記在 Result.hook_warnings
+  account(ctx)  每個交易日開盤、任何交易前呼叫（ctx 的 v50、B、cash、pos 都是前一天收盤；navO_today 在 2015-01-05 前為 NaN）→ None｜dict(flag='all'|[欄號], why=str, block_buys=bool, idle='e50'|'cash')
+"""
+import sys, math, inspect, hashlib, time, resource, gc
+from pathlib import Path
+from types import SimpleNamespace
+import numpy as np, pandas as pd
+
+HERE = Path(__file__).resolve().parent
+AG = HERE.parent
+S75 = AG / 's75_continuous_2008_2026'
+V2 = S75 / 'v2_2026-11-21'
+V3 = S75 / 'v3_2026-11-25_limit7'
+sys.path.insert(0, str(S75))
+sys.path.insert(0, str(AG / 'long_base_v3'))
+import s75lib as K                                              # noqa: E402
+from s75lib import cslib, s10lib, L                            # noqa: E402
+import longlib as LB                                            # noqa: E402
+
+COSTS = L.COSTS
+COST_KEYS = {'strict': 'strict', 'x2': 'strict_x2', 'strict_x2': 'strict_x2'}
+CUT = '2015-06-01'
+HALF = ('2008-10-13', '2008-10-24')
+E50_OPEN_FROM = '2015-01-05'                                   # 
+[37] 06:17:25 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; wc -l s10_exit_details/s10lib.py; cat s10_exit_details/s10lib.py"}
+[38] 06:17:26 RESULT: 416 s10_exit_details/s10lib.py
+#!/usr/bin/env python3
+"""S10 共用程式庫：出場細節家族（E0 標準＋10 個新變體）。
+在 s9lib（不改）之上：資料、訊號日、創新板、統計全用 s9lib／s8lib／s4lib／s2lib／stlib；
+- make_signal_s10()：s4lib.make_signal(depth=10, mom_lo=0.10, exit='top20') 的同一套進場，另外一次算出每個出場變體的 X（訊號列的待賣矩陣）與 RQ（當月買進名單，RQ6 用）；
+- simulate_s10()：s9lib.simulate_s9 的逐行複製（只保留 exec_mode='open'），多三個出場掛鉤：trail（移動停損門檻）、trail_daily（每日或只在訊號列看）、requal（持有滿 N 個換股月要重新合格）。
+  每日季線（DMA60）直接放在 X（每日列都有值），不需要掛鉤。
+中間檔放 scratchpad/s10tmp/。規格見 PREREG.json。一律 python3 -I -B。"""
+import sys, math
+from pathlib import Path
+import numpy as np, pandas as pd
+
+HERE = Path(__file__).resolve().parent
+AG = HERE.parent
+S10 = Path('/tmp/claude-0/-home-user--/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/s10tmp')
+sys.path.insert(0, str(AG / 's9_signal_timing'))
+import s9lib                                               # noqa: E402
+from s9lib import s8lib, s7lib, s6lib, s5lib, s4lib, s3lib, s2lib, stlib, cslib, COSTS   # noqa: E402,F401
+s9lib.S9 = S10; s8lib.S8 = S10; s7lib.S7 = S10; s6lib.S6 = S10; s5lib.S5 = S10; s4lib.S4 = S10; s3lib.S3 = S10; s2lib.S2 = S10; stlib.S1 = S10; cslib.TMP = S10   # 快取改放本題 scratchpad
+FEE, TAX, MINFEE, TAX_ETF = stlib.FEE, stlib.TAX, stlib.MINFEE, stlib.TAX_ETF
+dd_dates = s8lib.dd_dates
+
+EXITS = ['E0', 'R10', 'R15', 'R30', 'MA20', 'MANO', 'DMA60', 'TS15', 'TS25', 'TS15M', 'RQ6']
+ENGINE = {   # 每個出場用哪個 X、引擎掛鉤
+    'E0': dict(X='E0'), 'R10': dict(X='R10'), 'R15': dict(X='R15'), 'R30': dict(X='R30'), 'MA20': dict(X='MA20'), 'MANO': dict(X='MANO'),
+    'DMA60': dict(X='DMA60'), 'TS15': dict(X='E0', trail=0.15, trail_daily=True), 'TS25': dict(X='E0', trail=0.25, trail_daily=True),
+    'TS15M': dict(X='E0', trail=0.15, trail_daily=False), 'RQ6': dict(X='E0', requal=6)}
+
+
+def load():
+    S10.mkdir(parents=True, exist_ok=True)
+    P = s4lib.load()
+    P.F_MA20 = P.G > stlib.rmean(P.G, 20)                 # 還原收盤 > 20 日均線
+    return P
+
+
+# ---------------------------------------------------------------- 訊號＋出場家族
+def make_signal_s10(P, univ, RT, shift=0, depth=10, mom_lo=0.10, nsel=10):
+    """進場同 s4lib.make_signal(depth=10, mom_lo=0.10, exit='top20')（逐行同邏輯）。
+    回傳 S（E0 的 sig／rank／X／info，格式同 s4lib）＋ S['XV']＝{出場 id: X 矩陣}、S['RQ']＝{訊號列: 當月買進名單 set}、S['A2_mismatch']（拆法對 L_MA 前 20 名的不同格數）。
+    MA20／MANO：續抱＝股池內、SURGE 有值、SURGE ≥ 當月 L_MA 第 20 名分數（L_MA 不到 20 檔時不設名次門檻），MA20 另要還原收盤 > 20 日均線。
+    DMA60：E0 的 X 再加上每個交易日 ~F_MA60（還原收盤 ≤ 60 日均線）。"""
+    S, av = RT['S'], RT['av']
+    sig = np.zeros((P.T, P.N), bool); rank = np.full((P.T, P.N),
+[40] 06:17:30 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/s75_continuous_2008_2026; ls; grep -n \"s10lib\\|F_MA20\\|def load_cont\\|def surge\\|SHIFTS\\|CAPS\\|def cagr\\|BEARS\\|^import\\|^from\\|sys.path\" s75lib.py | head -60"}
+[41] 06:17:31 RESULT: FINDINGS.md
+PREREG.json
+PREREG.sha256
+SPEC.json
+SPEC.sha256
+__pycache__
+accept_is.json
+accept_is.py
+accept_sig.json
+accept_sig.py
+build_panel.py
+chart_template.html
+code.sha256
+make_chart.py
+nav_2008_2026.csv.gz
+panel_check.json
+paths.csv
+prereg_write.py
+results.json
+run.py
+s75lib.py
+signals.csv
+trades.csv.gz
+v2_2026-11-21
+v3_2026-11-25_limit7
+yearly.csv
+5:- s47lib.sim（→ s10lib.simulate_s10：W10_70、E0、嚴成本、空位買 0050）、s10lib.make_signal_s10（F1、A10 換股日、位移 shift）。
+7:import sys, math
+8:from pathlib import Path
+9:import numpy as np, pandas as pd
+14:sys.path.insert(0, str(AG / 's71_ifrs_bridge_oos'))
+15:import s71lib as S71                                         # noqa: E402
+16:from s71lib import R, L, s20lib, s17lib, s10lib, s4lib, stlib, cslib   # noqa: E402
+22:CAPS = (6e5, 8e5, 1e6, 1.5e6, 2e6)
+23:SHIFTS = (0, 1, 2, 3)
+27:BEARS = {'2008 金融海嘯': ('2008-01-01', '2008-12-31'), '2011': ('2011-01-01', '2011-12-31'), '2015': ('2015-01-01', '2015-12-31'),
+32:def load_cont():
+47:def surge(P, rule):
+53:    return s10lib.make_signal_s10(P, U, RT, shift=shift)
+61:def cagr(s, a=None, b=None):
+112:    for k, (a, b) in BEARS.items():
+[42] 06:17:34 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/s75_continuous_2008_2026; sed -n 1,130p s75lib.py; python3 -I -B -c \"\nimport sys; sys.path.insert(0,'.'); import s75lib as K; print(K.s10lib.__file__)\""}
+[43] 06:17:35 RESULT: #!/usr/bin/env python3
+"""S75 共用：2008-01～2026-10 連續帳戶。共用引擎與既有研究一律不改；重用
+- agents/s71_ifrs_bridge_oos/s71lib.py：rev_rule('MASK'｜'B2')（MASK 與 s17lib.rev_family 逐格相同＝S71 驗收 A3；B2＝S71 事前登記的水準校正）；
+- agents/r55_replicate_s55/r55lib.py：快取改道 point_cache、月度統計 monthly_returns／stats_block／nw_t；
+- s47lib.sim（→ s10lib.simulate_s10：W10_70、E0、嚴成本、空位買 0050）、s10lib.make_signal_s10（F1、A10 換股日、位移 shift）。
+本檔只新增：連續面板的載入、(規則 × 位移 × 本金) 的執行包裝、成績單統計。一律 python3 -I -B；不呼叫 git（快取先由 build_panel.py 放好）。"""
+import sys, math
+from pathlib import Path
+import numpy as np, pandas as pd
+
+HERE = Path(__file__).resolve().parent
+AG = HERE.parent
+TMP = Path('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/s75')
+sys.path.insert(0, str(AG / 's71_ifrs_bridge_oos'))
+import s71lib as S71                                         # noqa: E402
+from s71lib import R, L, s20lib, s17lib, s10lib, s4lib, stlib, cslib   # noqa: E402
+S71.TMP = TMP; R.TMP = TMP
+
+START = '2008-01-02'
+FIRST_MONTH = '2008-01'
+VERSIONS = {'V_MASK': 'MASK', 'V_BRIDGE': 'B2'}
+CAPS = (6e5, 8e5, 1e6, 1.5e6, 2e6)
+SHIFTS = (0, 1, 2, 3)
+ACC = L.ACC                                                  # 正式引擎：2019 起 48.756…%、全期 34.397…%、最大回撤、381 筆
+PERIODS = {'2008～2012': ('2008-01', '2012-12'), '2013～2015': ('2013-01', '2015-12'), '2016～2018': ('2016-01', '2018-12'),
+           '2019～2023': ('2019-01', '2023-12'), '2024～2026': ('2024-01', '2026-10')}
+BEARS = {'2008 金融海嘯': ('2008-01-01', '2008-12-31'), '2011': ('2011-01-01', '2011-12-31'), '2015': ('2015-01-01', '2015-12-31'),
+         '2018': ('2018-01-01', '2018-12-31'), '2020-03': ('2020-01-01', '2020-06-30'), '2022': ('2022-01-01', '2022-12-31'),
+         '2024-07～2025-04': ('2024-07-01', '2025-04-30')}   # 後四段＝s17lib.SEGMENTS 原定義；前三段＝整個日曆年
+
+
+def load_cont():
+    """連續面板＋股池（上市 & ~創新板）＋ 0050 停牌修正。"""
+    R.point_cache(TMP / 'cache_cont')
+    stlib.START = pd.Timestamp(START)
+    assert cslib.EXRIGHT_FIX and cslib.DEADLINE_FIX and cslib.INS15_MASK
+    P = s20lib.load()
+    INNOV, _ = s4lib.innov_panel(P)
+    U = stlib.universe(P, 'twse') & ~INNOV
+    s17lib.e50_fix_suspension(P)
+    for a in ('H', 'L', 'VOL', 'HF', 'VOLF', 'adjH', 'HI240', 'IDXC', 'NEARHI', 'F_HI'):   # 現行格用不到的陣列（省記憶體；同 run_official.py 的做法）
+        if hasattr(P, a):
+            delattr(P, a)
+    return P, U
+
+
+def surge(P, rule):
+    F = S71.rev_rule(P, rule, FIRST_MONTH)
+    return F, dict(S=F['S']['STD'], av=F['av'])
+
+
+def signal(P, U, RT, shift=0):
+    return s10lib.make_signal_s10(P, U, RT, shift=shift
+[45] 06:17:40 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; grep -rn \"F_MA20\" --include=*.py s20*/ s17*/ s71*/ s4_*/ s3_*/ s2_*/ 2>/dev/null | head; ls /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/ 2>/dev/null; ls /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/s75 2>/dev/null | head"}
+[46] 06:17:40 RESULT: all_rest.txt
+all_rest2.txt
+arch1205
+arch_safe
+cands.txt
+core.sums
+d02probe
+dry1.log
+ds
+dsmeta
+etf.csv
+files.txt
+friend_x
+hist_added.txt
+hist_hits.txt
+insp.py
+insp2.py
+inst_sat.txt
+kw.out
+kw.py
+kwc.txt
+long00
+long_s138
+long_s30
+long_s30_run.log
+long_s54_run.log
+longbase
+ls23
+ls8
+mon08
+mon21
+old
+part_00
+part_01
+part_02
+part_03
+part_04
+part_05
+pl
+plotlyjs
+ppt
+prev
+probe
+q_00
+q_01
+q_02
+q_03
+qfii_backfill.log
+ref_zip
+rep138cache
+restB_0.log
+restB_0.out
+restB_1.log
+restB_1.out
+restB_2.log
+restB_2.out
+restB_3.log
+restB_3.out
+rest_0.log
+rest_0.out
+rest_1.log
+rest_1.out
+rest_2.log
+rest_2.out
+rest_3.log
+rest_3.out
+rest_4.log
+rest_4.out
+rest_5.log
+rest_5.out
+rest_done1.out
+s100
+s104
+s133
+s135_build.log
+s135_cache
+s135_valid.log
+s138_etf_raw.csv
+s138_valid.log
+s138_valid3.log
+s30pre.py
+s75
+scan.py
+script
+strip_taifex.py
+t1.out
+t1.txt
+t2.out
+t2.txt
+t2.txt.summary
+thermo_chk.json
+tl.txt
+tq.out
+tq.txt
+tv.out
+tv.txt
+v3sync
+work
+cache_cont
+cache_is
+panel_check.json
+[47] 06:17:43 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; grep -rln \"F_MA20\" --include=*.py . 2>/dev/null | head -20"}
+[48] 06:17:44 RESULT: ./s110_let_winners_run/s110core.py
+./s110_let_winners_run/step0.py
+./s10_exit_details/posthoc.py
+./s10_exit_details/s10lib.py
+./xq_recon_screener/diag.py
+./xq_recon_screener/recon.py
+./xq_recon_screener/diag_ky.py
+./s12_surge_size_tiers/run.py
+./s35_turnaround_otc/run.py
+./s43_announce_exit/s43lib.py
+./s43_announce_exit/prep.py
+./s16_surge_otc/run.py
+[50] 06:17:49 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection; grep -rn \"F_MA20\\|F_MA60 *=\" --include=*.py . 2>/dev/null | grep -v \"agents/s1[0-9]\\b\" | grep -i \"cslib\\|stlib\\|s20lib\\|s2lib\\|s4lib\\|s3lib\" | head"}
+[51] 06:17:49 RESULT: ./agents/s110_let_winners_run/s110core.py:17:    """F_MA20＝還原收盤 > 20 日簡單均線（stlib.rmean，min_periods＝20；NaN 比較為 False；同 S48 的寫法）。"""
+./agents/s110_let_winners_run/s110core.py:21:        P.F_MA20 = P.G > stlib.rmean(P.G, 20)
+./agents/s10_exit_details/s10lib.py:32:    P.F_MA20 = P.G > stlib.rmean(P.G, 20)                 # 還原收盤 > 20 日均線
+./agents/s49_trend_filter_family/run.py:54:        FMA[n] = P.G > stlib.rmean(P.G, n)                 # 同 s2lib：P.F_MA60 = P.G > rmean(P.G, 60)
+./agents/s2_surge_strict_details/s2lib.py:35:    P.F_MA60 = P.G > P.MA60                                 # D1：還原收盤 > 60 日均線
+[53] 06:17:54 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s57; cat PREREG.txt; cat ERRATA.txt"}
+[54] 06:17:54 RESULT: LONG-S57 事前登記（PREREG）：S57「月中出場檢查」規則不改，搬到 2008-01～2026-10 長期連續帳戶（LONG-TOOL exit 掛勾）重跑（研究席，2026-12-06）
+=========================================================================================================================================
+本檔寫在任何 2008 年起長期結果計算之前。寫本檔之前只做過：讀章程最後三節、trial_ledger.csv、long_tool（README 全文、MONITOR.txt、longtool.py）、
+S57 全部檔（SPEC.json、PREREG.json、FINDINGS.md、run.py、results.json）、long00 PLAN／inventory、DATA_MAP、long_s134、long_s53（含 ERRATA）；
+以及第 1 步驗證（verify_orig.py → verify_orig.json：只在 2015-07-01 重新起跑，只看 2015-07 起，沒有算任何 2015-07 以前的報酬）。
+不改既有檔、不 commit、不連網、不抓資料；一律 python3 -I -B；同一程序依序跑（面板 1.3GB）。
+
+一、問題與範圍
+--------------
+原 S57（2015-07～2026-10，正式引擎 s20lib→s10lib，20 條路徑）：月中檢查出場家族 5 格，只有 D_MA2（每日 × 連 2 日收盤 ≤ 60 日均線）
+「明顯較好」（Calmar 配對差中位數 +0.108、17/20、2019 起年化 −0.35pp；只比門檻多 0.008），事後看好處集中在 2024-07～2025-04 單一事件，
+結論「列候選但不優先，不改預設」。
+本題：五格與參考格的規則一字不改，放到 V_BRIDGE 連續帳戶 2008-01-02～2026-10-22 重跑，看長期（含 2008、2011、2015 空頭）是否改變結論。
+主要判定格＝D_MA2；其餘 W_MA、W_MA2、W_SL15、D_SL15 描述並做家族表；D_MA 為參考格（S10 已做），照原研究不判定、不計格數。
+H：D_MA2 在長期訓練段（2008-01～2018-12）與驗證段（2019-01～2026-10）都「明顯較好」。先驗：中偏低（原研究好處只在 2024-07～2025-04；
+  月中跌破均線在 2008 這種長空頭應有幫助，但 2011、2015 這類急跌反彈可能賣在低點）。
+
+二、規則（照 S57 SPEC.json，逐字對照；程式 longs57lib.py）
+------------------------------------------------------
+觸發：MA＝還原收盤 G ≤ 60 日簡單均線（rolling 60、min_periods 60），且 G 與均線都有值；MA2＝MA 在第 t 天與第 t−1 天都成立；
+      SL15＝持有期含息報酬指數 p['g'] < 0.85（相對買進開盤價跌 15%）。
+檢查日：每週＝每個 ISO 年-週的最後一個交易日（面板最後一天也算）；每日＝每個交易日。訊號列一律不檢查（訊號列照原版 E0）。
+格：CUR 現行（不掛勾）、W_MA、W_MA2、W_SL15、D_MA2、D_SL15（家族）、D_MA（參考）。
+執行（longtool exit 掛勾，exit_replace=False）：原版 E0 先判斷，原版沒要賣的才問掛勾；第 t 天收盤符合 → 標記，t+1 開盤賣
+  （開盤跌停或無開盤價順延、5% 成交值上限分批、嚴成本，引擎原樣）。月中不補買，錢當天掃進 0050，下個換股日照常買滿空位。
+  原因標記：均線類 'ma_daily'、停損類 'stop'。
+掛勾只用 ≤ 第 t 天收盤的資料（MA2[t,j] 只用 G[≤t]；SL15 只用今天收盤的 p['g']）；掛勾無狀態，仍用工廠函式 make_hooks(cell) 每次 run 重建。
+引擎：W10_70（sat_w 0.7、sizing W10、lock False、band 0.10、idle e50）、股池上市（不含上櫃、創新板）、F1 前 10、E0 換股日出場——全部是 longtool 預設＝S75 V_BRIDGE。
+第 1 步驗證已確認：掛勾語意與原 S57（把觸發寫進 X 矩陣，非訊號列標記 'ma_daily'）一致；本題 MA 與 ~F_MA60 自 2008-01-02 起 0 格不同（2007 年暖機段有差，不影響回測）。
+
+三、資料、暖機、0050 開盤價
+--------------------------
+連續面板 2007-01-02～2026-10-22（scratchpad/s75/cache_cont；回測起點 P.t0＝2008-01-02）。
+均線暖機（事前寫死）：60 日均線從面板第一列 2007-01-02 起用 2007 年還原收盤算，2008-01-02 起所有已上市股都有值；之後上市的股票上市滿 60 個交易日才有均線，
+  沒均線不觸發（與原規則「G 與均線都有值」相同）。
+2015 年前沒有 0050 開盤價（照章程寫明）：本題掛勾不讀 0050 開盤價，也不做帳戶層開盤成交；月中賣的是個股，用個股真開盤價（2008 起都有）。
+  賣出所得掃進 0050 是引擎原樣：2015-01-05 前以 0050 當天收盤當開盤（README 第七節第 4 條；公布的 23.50% 也是這樣），原版 CUR 同樣如此，比較口徑一致。
+  因此不另做「收盤成交」或台指期開盤替代（工具
+[55] 06:17:57 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s57; cat FINDINGS.txt | head -150; cat MONITOR.txt | head -80"}
+[56] 06:17:57 RESULT: LONG-S57 結果：S57 月中出場檢查（主格 D_MA2）2008-01～2026-10 長期重跑（研究席，2026-12-06）
+==========================================================================================
+PREREG.txt（sha256 4a230e8ebe87cbd459363ec70be89d8f177c930b6707d21d5e506067c498af5b，2026-12-06 02:07 UTC 寫好並鎖定）寫在任何 2008 年起長期結果之前；
+程式 sha256 見 CODE.sha256；run_long_s57.py 只跑一次（results.json 存在就拒跑；560 次回測、310 秒、峰值記憶體 1,339MB，執行紀錄 run_log.txt）。
+試驗數 N＝4,276＝4,251（trial_ledger 最後一列 LONG-S138）＋LONG-S23 預留 10＋LONG-S54 預留 10＋本題 5 格（D_MA 參考格不計），總監可依實際更正。
+狀態：**待數據監控組檢查（沒有 MONITOR.txt＝未通過，不得對外引用）**。所有數字都在 results.json（或 verify_orig.json）。
+
+一、結論（先講）
+----------------
+長期改變了原結論：**依事前規則，D_MA2 在長期「不支持」，撤銷候選**（results.json main_verdict）。
+- 訓練段 2008-01～2018-12：20 條路徑 Calmar 配對差中位數 −0.029，**0／20 條變好**，年化差中位數 −1.41 個百分點，全段回撤只有 6／20 條變淺 → 「差不多」，而且方向偏差。
+- 驗證段 2019-01～2026-10：Calmar 差中位數 +0.094、20／20 條變好、年化差 −0.43、回撤 20／20 條變淺 2.29 → 「差不多」，**只差門檻 0.006 沒到「較好」**。
+  這一段的好處和原研究一樣，幾乎全部來自 2024-07～2025-04（七段空頭表）。v2 與 rule='MASK' 敏感度裡驗證段剛好過門檻（+0.115、+0.108），成本×2 則明顯不到（+0.053）。
+- 所以不論驗證段落在門檻哪一邊，**訓練段 11 年完全沒有好處**（0／20），「長期確認」不可能成立；最寬鬆的讀法也只是「好處只在 2019 年後」。
+- 原本以為月中跌破均線會在 2008 長空頭幫忙：沒有。2008 段 20 條中位數反而深 0.64 個百分點（5／20 變淺），2011 深 0.95、2015 深 0.80、2022 深 2.22（0／20 變淺）；
+  只有 2018（+2.79，15／20）與 2024-07～2025-04（+2.53，20／20）變淺。賣掉後到下個換股日對 0050 的超額平均 +0.21%、一半是正：既沒躲過下跌，也沒賣在低點，只是多了換手。
+- 家族其他 4 格：主口徑在訓練段全部「差不多」且 Calmar 差都是負的；驗證段只有 W_MA2 剛好「明顯較好」（+0.103、20／20，第 1 步驗證時它也貼在門檻上），訓練段一樣 0／20。
+  −15% 停損兩格在任何一段都不是較好（和原研究相同）。
+- 不改預設（原研究本來就規定不改）。建議把 S57 在盤點表的狀態從「剛好明顯較好、列候選不優先」改成「長期不支持」。
+
+二、分段表（v3 主口徑、嚴成本、V_BRIDGE；年化／最大回撤／Calmar；年化＝245 日口徑；Calmar＝段年化÷|段 MDD|）
+-------------------------------------------------------------------------------------------------------------
+(A) 主跑（100 萬、位移 0；longtool.report）
+                 2008-01～2015-06        2015-07～2018-12        訓練 2008-01～2018-12   驗證 2019-01～2026-10   全期（日曆天年化）
+CUR 現行         6.65/−49.91/0.133       10.01/−22.43/0.446      7.71/−49.91/0.154       50.15/−31.52/1.591      23.44/−49.91/0.470（23.50%）
+D_MA2（主要）    5.95/−49.10/0.121       10.67/−19.60/0.544      7.43/−49.10/0.151       49.89/−29.24/1.706      23.17/−49.10/0.472（23.22%）
+W_MA             6.06/−49.55/0.122       11.23/−19.66/0.571      7.68/−49.55/0.155       48.61/−29.72/1.635      22.90/−49.55/0.462
+W_MA2            5.93/−49.46/0.120       10.53/−19.67/0.535      7.37/−49.46/0.149       50.34/−29.04/1.733      23.28/−49.46/0.471
+W_SL15           5.97/−50.63/0.118       10.26/−23.16/0.443      7.31/−50.63/0.144       49.19/−30.33/1.622      2
+[58] 06:18:01 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; cat data_monitor/CHECKLIST.txt; tail -15 data_monitor/trial_ledger.csv"}
+[59] 06:18:01 RESULT: 數據監控組 標準檢查表（2026-12-06 成立；產品擁有者：「每個回測都要加一組員工 數據監控組 負責數據回測稽核的錯與對」）
+
+每個回測（研究、重跑、overlay、資料新增）完成後，由一位沒參與該題的監控員照本表逐項檢查，寫 research/tw_stock_selection/agents/<題目資料夾>/MONITOR.txt：
+每項寫「對／錯／無法驗證」＋證據（檔名、數字、指令），最後總判定：通過／有錯需修正／無法驗證。
+
+A. 流程完整
+ A1 PREREG 的 sha256 與檔案相符；PREREG 檔案時間早於任何結果檔（git log 或檔案 mtime）。
+ A2 FROZEN（若有）sha256 相符；驗證期只跑一次，或多跑都已揭露、錯誤版保留。
+ A2b 所有乾跑、中斷的執行、結構探查都要在 FINDINGS 揭露時間、設定、印出什麼（2026-12-06 MON-12 發現後新增）。
+ A3 格數、試驗數累計正確（對照 BACKLOG 最新累計）。
+B. 輸入數據
+ B1 每個輸入檔的路徑都在 DATA_MAP／catalog.csv 登錄；起訖年份與實際檔案相符。
+ B2 抽查 ≥10 個日期×代號的價格、營收、除權息，與原始檔（或第二來源）逐筆比對。
+ B3 前視檢查：每個訊號只用訊號日當時可得的資料（營收用公告／可得日、財報用上傳日、美股用台美對齊表、期貨用前一日）。
+ B4 停牌、分割、減資、除權息日沒有算出假報酬（抽 3 個事件）。
+C. 回測計算
+ C1 基底重現：原版淨值與正式檔（navs_official.csv.gz／long_base_v3 基底）逐日差 0。
+ C2 監控員自己寫最小程式（不 import 原研究程式）重算凍結格的逐日淨值或至少主要數字：年化、MDD、七段空頭；差 ≤0.3 個百分點。
+ C3 成本常數與 PREREG 一致；成本×2 有報。
+ C4 年化口徑（245 日或日曆天）寫明，引用數字口徑一致。
+D. 結論
+ D1 FINDINGS 的每個數字都能在 results 檔找到。
+ D2 判定與 PREREG 的判定規則一致（沒有事後換格、換標準）。
+ D3 不利結果、限制、集中在少數事件等有照實寫。
+規則：監控員不連網、不 commit、不改被檢查的檔；只寫 MONITOR.txt 與自己的檢查程式（放 <題目資料夾>/monitor/）。讀資料一律 python3 -I -B。不能寫 .md。
+LONG-S137,6,4249,研究員寫 4255（用 S53 預留 10）；正確 4249
+LONG-S138,2,4251,
+LONG-S54,7,4258,研究員寫 N=4268（含 S23 預留 10）；S54 實際 7 格，累計 4258
+LONG-S23,7,4265,研究員寫 4258（未計 LONG-S54 的 7）；正確累計 4265
+LONG-S57,5,4270,研究員寫 4276（含 S23、S54 預留各 10）；實際 5 格，累計 4270
+LONG-S8,5,4275,C06/C08/C05/C04/S60；C10、C12 綁 0 次為驗收不計
+LONG-S30,2,4277,研究員寫 4292（含 S8、S38 預留）；實際 2 格（R_LOWB＋成交值版保守計），累計 4277
+LONG-S38,16,4293,
+LONG-S51,3,4296,研究員寫 4290（含 S38 預留 10）；S38 實際 16，累計 4296
+LONG-S27,0,4296,描述題不加試驗；研究員寫累計 4293（未計 LONG-S51 的 3）
+LONG-S67,3,4299,研究員寫 4344（含 S46 預留 45）；實際 3 格，累計 4299（S46 未完成）
+LONG-S46,44,4343,研究員寫 4341；總監原登 45/4344，MON-18 更正為 44（現行格即基底、屬驗收格，同原 S46「+44」與 LONG-S8 先例）
+LONG-S17,12,4355,研究員寫 4356（以 4344 起算）；ledger 最新為 4343（MON-18 更正），14 組合−2 個已計 STD 格＝+12，累計 4355
+LONG-S42,0,4355,描述性、不選格；驗收格逐位等於基底不計
+LONG-S72,0,4355,描述性安慰劑；原 S72 SPEC 寫明不計入 N
+[61] 06:18:12 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; ls long_s46 long_s17 long_s67 long_s72; cat long_s46/PREREG.txt"}
+[62] 06:18:12 RESULT: long_s17:
+CODE.sha256
+ERRATA.txt
+FINDINGS.md
+FINDINGS.txt
+MONITOR.txt
+PREREG.sha256
+PREREG.txt
+monitor
+nav_main.csv.gz
+nav_paths_v3.csv.gz
+probe_log.txt
+probe_signal.py
+results.json
+run_log.txt
+run_long_s17.py
+s17long.py
+
+long_s46:
+CODE.sha256
+ERRATA.txt
+FINDINGS.md
+FINDINGS.txt
+MONITOR.txt
+PREREG.sha256
+PREREG.txt
+monitor
+nav_main.csv.gz
+nav_paths_v3.csv.gz
+probe_log.txt
+probe_signal.py
+results.json
+run_log.txt
+run_long_s46.py
+
+long_s67:
+CODE.sha256
+ERRATA.txt
+FINDINGS.md
+FINDINGS.txt
+MONITOR.txt
+PREREG.sha256
+PREREG.txt
+monitor
+nav_main.csv.gz
+nav_paths_v3.csv.gz
+results.json
+run_long_s67.py
+
+long_s72:
+CODE.sha256
+FINDINGS.md
+FINDINGS.txt
+PREREG.sha256
+PREREG.txt
+nav_main.csv.gz
+nav_p1_v3.csv.gz
+nav_p2p6_v3.csv.gz
+results.json
+run_log.txt
+run_long_s72.py
+LONG-S46 事前登記（PREREG）：S46「進場動能門檻 × 回看期 × 深度」45 格家族，原樣搬到 2008-01～2026-10 長期引擎重跑（研究席，2026-12-06）
+=====================================================================================================================
+本檔寫在本題任何格子的報酬計算之前。不改任何既有檔、不 commit、不連網、不抓資料；一律 python3 -I -B；單一程序依序跑、一次只載一份面板。
+
+一、寫本檔之前做過的事（誠實揭露，FINDINGS 照抄）
+------------------------------------------------
+  讀檔：原 S46 全部（FINDINGS.md、PREREG.json、SPEC.json、run.py、results.json 的家族判定與現行格）、long_tool（README 全文、longtool.py）、
+        long_base_v3（README、longlib.py）、long_s23（PREREG、ERRATA、MONITOR、run 程式）、long_s57 目錄、章程長期與數據監控組章節、
+        data_monitor/CHECKLIST.txt、trial_ledger.csv 末 5 列、long00 PLAN 末尾總監追加規則、s10lib.make_signal_s10、stlib.universe、s75lib。
+  探查 1（訊號層，沒有任何帳戶模擬）：2026-12-06 02:53:48～02:53:56 UTC，python3 -I -B probe_signal.py，輸出全文存 probe_log.txt。
+        印出：面板 4,865 列 × 1,222 檔（2007-01-02 起，回測 2008-01-02～2026-10-22）、峰值 1,338MB；P.RET20 與「還原收盤 G ÷ 20 列前 G − 1」逐位相同；
+        4 個位移各 225 個訊號列，selector 重寫的現行格名單與 longtool 原版名單（含順序）0 列不同、名單內 SURGE 平手 0 列；
+        第一個訊號列 2008-02-13 回看 10／20／40 日在全股池 396 檔 0 缺值（2007 年暖機足夠）；
+        每格位移 0 的名單平均檔數與 0 檔月數（分 2008-01～2015-06／2015-07～2018-12／2019 起），以及門檻邊界 |RET_L − g| < 1e-9 的個數。
+        這些都是訊號，不是報酬。
+  乾跑 2 次（假引擎，看不到任何真實報酬）：02:57:08～03:00:42、03:01:15～03:04:37 UTC，python3 -I -B run_long_s46.py --dry。
+        longtool.run 換成「呼叫 selector 產生訊號、淨值用合成亂數」的假引擎，只為測試彙總與寫檔程式；輸出寫 scratchpad/long_s46_dry/（結束刪除）。
+        印出：驗收 False（假淨值本來就不會等於基底）、5 批進度、敏感度進度、合成淨值的「判定」字串（無意義）、執行 200 秒、峰值 1,340MB。
+        第 1 次乾跑後在程式加了「平手不通過」敏感度（第八節），再乾跑第 2 次。
+        乾跑順帶印出現行格位移 0 的邊界個案 1 筆：2008-11-11 5515（L_MA 第 3 名）RET20＝0.09999999999999942，float 判定「不通過」（訊號，不是報酬）。
+  看過的報酬數字（不可避免或誤看，全部揭露）：
+    (a) 現行格＝長期原版基底本身，其長期數字早已公布：v3 全期 23.50%（日曆天）／
+[64] 06:18:17 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; for d in long_s46 long_s17 long_s67; do echo \"=== $d ERRATA\"; cat $d/ERRATA.txt; echo \"=== $d MONITOR verdict\"; grep -n \"總判定\\|錯 *[0-9]\\|^A2b\\|A2b\" $d/MONITOR.txt | head -20; done"}
+[65] 06:18:17 RESULT: === long_s46 ERRATA
+LONG-S46 勘誤（總監，2026-12-06；依 MON-18 稽核）
+判定與所有數字不變。MON-18 用三種方法獨立驗證：45×20 摘要重算差 0；引擎重跑 11 格×20 條差 ≤1.6e-12pp；從 nav 檔重算差 ≤1e-10pp。
+現行參數訓練段第 27/45（P3 −0.145）、驗證段第 1/45（P3 +5.856）、報酬預期改用家族 900 條中位數（驗證 41.74%、P10 36.91%；全期 20.49%、P10 18.19%），全部確認。
+
+1. FINDINGS 第七節第 152 行「位移 3 有 2 筆、其中 1 筆 float 判通過」應為：位移 1 有 1 筆判通過（2021-07-14 代號 2383，RET20=0.10000000000000009，落在驗證段）；位移 3 的 2 筆（2013-03-15 代號 3164、2022-11-16 代號 2482）都不通過。
+2. 試驗數：應計 44 格（現行格即長期基底、屬驗收格；同原 S46「+44」與 LONG-S8 先例），累計 4,343，不是 4,341 或 4,344。DSR 驗證段 0.3759，不受影響。
+3. 平手敏感度補強：研究員只跑主路徑，主格在位移 0 沒有判通過的平手。MON-18 補跑 20 條（名單有變的 120 組格×位移）：訓練段 P3 −0.18（第 28 名）、驗證段 P3 +5.86（第 1 名）、900 條中位數 41.71%，結論不變。
+4. 補充：g=0 的 316 筆 float 判通過，其實是收盤價完全沒變，只是還原價浮點誤差讓 RET 成為 +2e-16。
+5. 乾跑邊界個案的來源（研究員 2026-12-06 回覆，已查明）：答案是 (b)。第 1 次乾跑結束後（03:00:42 之後、第 2 次乾跑 03:01:15 前），研究員用一行 python3 -I -B 讀了乾跑輸出檔 scratchpad/long_s46_dry/results.json，沒有存檔、沒寫 log。PREREG 第一節「乾跑順帶印出」應改為「第 1 次乾跑後，研究員讀乾跑輸出檔 results.json 看到」（CHECKLIST A2b 揭露）。
+   當時看到的內容：
+   - 主格邊界個案：2008-11-11、代號 5515、L_MA 第 3 名、RET20=0.09999999999999942、判不通過。
+   - 主格各位移邊界個數：位移 0～3 依序 1、1、0、2。
+   - results.json 欄位名稱清單。
+   - S139 核對：七段與檔案一致；S139 A v3 全期 CAGR 24.03、maxDD −36.64，另有 PREREG 沒揭露的 sharpe 1.144、calmar 0.656、dsr 0.0018（都是 s139_on_v3.json 已公布的數字，不是本題格子）。
+   - 合成亂數淨值的判定次數（無意義）。
+   研究員表示沒有看到 45 格任何一格的真實帳戶報酬。總監判斷：看到的只有訊號和已公布數字，不影響判定。FINDINGS 第八節第 2、3 點以本條為準。
+=== long_s46 MONITOR verdict
+8:總判定：有錯需修正（2 項，判定與數字都不變）
+11:  錯 1：FINDINGS 第七節（第 152 行）把主格平手個案的位移寫錯。
+12:  錯 2：試驗數 4,341 錯。正確是本題 44 格、累計 4,343。trial_ledger 上的 45／4,344 也要改。
+13:  另有 1 項無法驗證（A2b 乾跑「順帶印出邊界個案」的出處），請研究員補一句說明。
+23:A2b 部分對，1 項無法驗證。
+37:A3 錯（錯 2）。results.json 的 n_trials、PREREG 第七節、FINDINGS 第 4 與第 159 行都寫 4,341＝4,296＋45。這裡有兩個問題：
+85:D1 部分錯（錯 1）。m4 逐格比對 FINDINGS 第二節 45 列×17 欄，0 不符。第三～六節數字（主格 Sharpe、DSR、20 條 P10／最小／最大、MDD 中位數與最差、
+87:   錯 1：FINDINGS 第七節（第 152 行）寫「主格：…位移 3 有 2 筆、其中 1 筆 float 判通過」。
+116:3. A2b：補一句說明乾跑時看到的 2008-11-11 5515 邊界個案，是第 1 版乾跑程式印的，還是讀了乾跑 results.json。
+=== long_s17 ERRATA
+LONG-S17 勘誤（總監，2026-12-06；依 MON-19 稽核）
+判定與所有數字不變。MON-19 自寫七種定義分數（B2、MASK 兩口徑）與選股函式，引擎重跑 14 組合×20 條＝280 條，逐日淨值最大相對差 1.5e-12；各段年化最大差 2.7e-11pp；基底逐日差 0。
+
+1. 試驗數：FINDINGS 第 4、85、146、184 行、PREREG 第七節（第 115 行）、results.json n_trials 的 N＝4,344＋12＝4,356 應為 4,343＋12＝4,355。寫 PREREG 時 trial_ledger 最後一列為 LONG-S46 45／4,344，之後 MON-18 更正為 44／4,343（非研究員過失）。DSR 在 N＝4,355 時到小數第 4 位與原值相同（主格驗證 0.3755、WN_70 STD 驗證 0.4144、NOMU×WN_70 驗證 0.5559），判定不受影響。
+2. 補寫：第五節空頭逐段判定只列部分。另有：NOMU×WN_70 2022 較深（5/20、−2.63）、2024-07～2025-04 較淺（15/20、+2.98）；SM3、W36 兩格
+[67] 06:18:23 TOOL Bash: {"command": "date -u; cd /home/user/-/research/tw_stock_selection/agents; sed -n 1,200p long_s17/PREREG.txt"}
+[68] 06:18:23 RESULT: Sun Dec  6 06:18:23 UTC 2026
+LONG-S17 事前登記（PREREG）：S17「SURGE 定義家族」7 定義 × 2 格，搬到 2008-01～2026-10 長期引擎重跑（研究席，2026-12-06）
+=====================================================================================================================
+本檔寫在本題任何非現行格的報酬計算之前。不改任何既有檔、不 commit、不連網、不抓資料；一律 python3 -I -B；單一程序依序跑、一次只載一份面板。
+不改 SURGE 正式規則（不論結果）。
+
+一、寫本檔之前做過的事（誠實揭露，FINDINGS 照抄）
+------------------------------------------------
+  讀檔：原 S17 全部（FINDINGS.md、PREREG.json、s17lib.py、run.py 前段、results.json 的 family／pairs／verdict 結構與數字）、LONG-S46（PREREG、FINDINGS、run 程式）、
+        long_tool（README 全文、longtool.py 全文）、long_base_v3（README、longlib.py）、s75lib、s71lib、s10lib.make_signal_s10、cslib.ins15_mask_row／rev_avail_days、
+        章程長期與數據監控組章節、data_monitor/CHECKLIST.txt、trial_ledger.csv 末 5 列、long00 PLAN 末尾總監追加規則、S39 FINDINGS 開頭（營收含更正值）、
+        data05_pre2015_gap/REPORT.txt 前 60 行（總監中途通知後讀）。
+  探查 1（訊號層，沒有任何帳戶模擬）：2026-12-06 03:23:24～03:23:50 UTC，python3 -I -B probe_signal.py，輸出全文 probe_log.txt。
+        印出：面板 4,865 列 × 1,222 檔、營收檔 2005-01～2026-09；STD（B2、MASK）與 longtool 原分數逐格相同；MASK 版 7 定義 2016-01 起與原 S17 s17lib.rev_family
+        逐格相同；σ＝0 格數全 0；各定義第一個股池內有值 ≥ 50 檔的訊號月（W36 2009-01、SM3 2008-03，其餘 2008-01）、各段平均有值檔數、
+        對 STD 的截面 Spearman 中位數（W12 0.87～0.89、W36 0.94～0.96、RATE 0.97、SM3 0.82～0.84、NOMU 0.82～0.85、ROB 0.96～0.97）；
+        位移 0 的名單平均檔數、0 檔月數、與 STD 名單重疊率；STD 用 selector 重寫在位移 0～3 名單與續抱集合 0 列不同。全部是訊號，不是報酬。
+        （探查時 s17long.py 尚無「分數平手記錄」參數；之後只加了只記錄、不影響決策的 ties 參數。）
+  乾跑 1 次（假引擎，看不到任何真實報酬）：03:27:45～03:32:00 UTC，python3 -I -B run_long_s17.py --dry。
+        引擎換成「呼叫 selector 產生訊號、淨值用合成亂數」；輸出寫 scratchpad/long_s17_dry/（已刪除）。
+        印出：分數建好 13 秒、驗收 False（假淨值本來就不等於基底）、14 組合進度、八項、3 個敏感度、MASK 20 條進度、合成判定字串（無意義）、
+        254 秒、峰值 1,341MB、1,039 次（假）run；另檢查了 results.json 結構：分數層驗收 A5（STD＝longtool、MASK 2016 起＝原 S17、
+        純 Python 獨立重算 14 組 × 40 格 0 不符、最大相對差 4.8e-16）、W36 位移 0 前兩個「不換股」月 2008-01、2008-02（有值 0 檔）、L_MA 前 21 名分數平手 0 列。
+        乾跑之後程式沒有改。
+  中斷：乾跑之後工作程序因使用量限制停止（約 03:32～05:30 UTC），沒有任何正式執行啟動過（無 PREREG、無 results.json）；重啟後從寫本檔繼續。
+  看過的報酬數字（不可避免，全部揭露）：
+    (a) 現行格 W10_70 STD＝長期原版基底本身，長期數字早已公布：v3 全期 23.50%（日曆天）／−49.91%；LONG-S46 公布的現行分段（訓練 7.71%、驗證 50.15%、
+        2008-01～2015-06 6.65%、2015-07～2018-12 10.01%）與 20 條中位數（訓練 7.73%、驗證 47.28%）；S139 A v3 24.03%／−36.64% 與七段（任務給定）。
+    (b) 原 S17（2015-07 起正式引擎）已公布結果：W10_70 STD 2019 起 20 條中位數 46.23%、第 2／7、P3 +1.88；WN_70 55.33%、第 2／7、P3 +2.30（S26 修正後 3.73）；
+        NOMU「穩定地比較好」；NOMU 2015-07～2018-12 較差；w3 原題 2008～2013 NOMU 4.75% 對 5.44%。
+  其餘 13 個組
+[70] 06:19:28 TOOL Bash: {"command": "mkdir -p /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10; cat > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/actlog.txt <<'EOF'\n# LONG-S10 自己的動作紀錄（UTC），供 FINDINGS 揭露\n~06:05-06:18 讀檔：long00 PLAN.txt 全文、inventory.csv 表頭與 S10 列（grep s10 也印出 exit_rules、R108、R109、S100～S109 列）；\n  s10_exit_details/FINDINGS.md 前 200 行（含原結論表、逐年表 2016～2023）、PREREG.json 全文、replicate/ 檔名；\n  long_base_v3/README.txt 全文；long_tool/README.txt 全文、longtool.py 全文；s10lib.py 全文；s75lib.py 前 130 行；\n  long_s57/PREREG.txt、ERRATA.txt 全文、FINDINGS.txt 前 150 行（含 D_MA 參考格＝DMA60×W10_70 的長期數字）、MONITOR.txt 前 80 行；\n  data_monitor/CHECKLIST.txt 全文、trial_ledger.csv 末 15 列；long_s46/PREREG.txt 全文；long_s46、long_s17、long_s67 ERRATA 全文與 MONITOR grep（總判定／錯／A2b 行）；\n  long_s17/PREREG.txt 全文；grep F_MA20 全 repo（檔名清單）；ls scratchpad。\nEOF\ndate -u"}
+[71] 06:19:29 RESULT: Sun Dec  6 06:19:29 UTC 2026
+[73] 06:19:35 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; grep -n \"def rmean\" -A8 s1_*/stlib.py 2>/dev/null | head; find . -name stlib.py | head -3; grep -n \"COSTS\\s*=\" -A8 $(find . -name s47lib.py | head -1) $(find . -path ./node_modules -prune -o -name \"lib*.py\" -print | head -0) 2>/dev/null | head -20"}
+[74] 06:19:35 RESULT: 82:def rmean(a, n):
+83-    return pd.DataFrame(a).rolling(n, min_periods=n).mean().to_numpy()
+84-
+85-
+86-def rmax(a, n):
+87-    return pd.DataFrame(a).rolling(n, min_periods=n).max().to_numpy()
+88-
+89-
+90-def rmin(a, n):
+./s1_shortterm_leaderboard/stlib.py
+./short_term/stlib.py
+[75] 06:19:39 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; grep -rn \"strict_x2\" --include=*.py s9_signal_timing s8_* s7_* s6_* s5_* 2>/dev/null | head -5; grep -rn \"'strict'\\s*:\" --include=*.py . 2>/dev/null | head -5"}
+[76] 06:19:39 RESULT: s9_signal_timing/run.py:143:                        nx2 = sim(c, S, mode, cost='strict_x2')[0]
+s8_drawdown_cap/prereg_write.py:37:        'strict_x2（檢查用）': '嚴的全部項目 × 2。',
+s8_drawdown_cap/run.py:174:    for cn in ('strict', 'light', 'strict_x2'):
+s8_drawdown_cap/run.py:179:        R[cid]['runs'][cn] = metrics(nav, lg, st, nsd, c, full=(cn != 'strict_x2'))
+s8_drawdown_cap/run.py:180:        if cn != 'strict_x2':
+./s113_short_term_new/validate.py:33:    if nm == 'strict':
+./o_disposal_d0_exec_close/replicate_o13/r_sleeve.py:51:            if prepay == 'strict':
+./o_disposal_d0_exec_close/replicate_o13/r_sleeve.py:96:        if prepay == 'strict':
+./o_disposal_d0_exec_close/dlib.py:347:    if rule == 'strict': return True
+./long_base_v3/build_base_v3.py:98:    if COST == 'strict':
+[77] 06:19:43 TEXT: Now a structure probe (no account returns) to check panel attributes, cost dicts, suspension and ex-dividend handling.
+[78] 06:19:55 TOOL Bash: {"command": "mkdir -p /home/user/-/research/tw_stock_selection/agents/long_s10; cat > /home/user/-/research/tw_stock_selection/agents/long_s10/probe_signal.py <<'EOF'\n#!/usr/bin/env python3\n\"\"\"LONG-S10 探查（寫 PREREG 前）：只看面板結構與訊號層，不跑任何帳戶模擬、不算任何報酬。python3 -I -B probe_signal.py\n印出：面板屬性、成本字典、F_MA20 是否存在、停牌日與除權息日 G／R／F_MA60／F_MA20 的行為（抽事件）、A2 拆法不符格數。\"\"\"\nimport sys, time, resource\nfrom pathlib import Path\nimport numpy as np, pandas as pd\nHERE = Path(__file__).resolve().parent\nsys.path.insert(0, str(HERE.parent / 'long_tool'))\nimport longtool as T\nfrom longtool import s10lib, cslib, COSTS\nstlib = s10lib.stlib\nt0 = time.time()\nP, U = T.panel()\nprint('panel', P.T, P.N, str(P.IDX[0].date()), str(P.IDX[P.t0].date()), str(P.IDX[-1].date()), 'load_s', round(time.time() - t0, 1))\nprint('attrs', sorted(a for a in vars(P) if not a.startswith('_')))\nprint('has F_MA20', hasattr(P, 'F_MA20'))\nprint('COSTS keys', list(COSTS)); print('strict', COSTS['strict']); print('strict_x2', COSTS['strict_x2'])\nt0b = P.t0\nG, R, MK = P.G, P.R, P.MK\nMA60 = stlib.rmean(G, 60)\nf60_alt = (G > MA60)\nprint('F_MA60 == (G>rmean60) from t0:', int((P.F_MA60[t0b:] != f60_alt[t0b:]).sum()))\n# 交易中的股票（MK==1）G 缺值的格數\nlive = (MK[t0b:] == 1)\nprint('MK==1 & G NaN cells from t0:', int((live & ~np.isfinite(G[t0b:])).sum()), ' MK==1 & MA60 NaN:', int((live & ~np.isfinite(MA60[t0b:])).sum()))\n# 無開盤價（停牌或無成交）但 MK==1 的格\nnoopen = live & ~(np.isfinite(P.O[t0b:]) & (P.O[t0b:] > 0))\nprint('MK==1 & no open cells from t0:', int(noopen.sum()))\nprint('on those: G finite share', float(np.isfinite(G[t0b:][noopen]).mean()) if noopen.sum() else None,\n      ' R==0 share', float((R[t0b:][noopen] == 0).mean()) if noopen.sum() else None,\n      ' R NaN share', float(np.isnan(R[t0b:][noopen]).mean()) if noopen.sum() else None)\n# G 在無開盤日是否等於前一日（沿用）\ntt, jj = np.nonzero(noopen); tt = tt + t0b\nsame = np.isclose(G[tt, jj], G[tt - 1, jj], rtol=0, atol=0, equal_nan=True)\nprint('no-open days with G == G[t-1]:', float(same.mean()) if len(tt) else None, 'n', len(tt))\nfor a in ('XF', 'XFLAG', 'EXR', 'DIV', 'CF'):\n    print('has', a, hasattr(P, a))\nEOF\ncd /home/user/-/research/tw_stock_selection/agents/long_s10 && date -u && python3 -I -B probe_signal.py 2>&1 | tee /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/probe1.txt; date -u"}
+[79] 06:20:03 RESULT: Sun Dec  6 06:19:56 UTC 2026
+panel 4865 1222 2007-01-02 2008-01-02 2026-10-22 load_s 6.0
+attrs ['AMT', 'AO', 'C', 'CF', 'CHG', 'COLS', 'E50', 'E50C_raw', 'E50O', 'E50O_raw', 'F_MA20', 'F_MA60', 'G', 'IDX', 'LIMDN', 'LIMUP', 'MA60', 'MK', 'N', 'O', 'R', 'REF', 'RET20', 'T', 'V60', 'bad_ret', 'ci', 'e50_missing', 'e50_open_missing', 'e50_source', 'exright_fix', 'exright_info', 'has', 'liq', 'listed', 'nbar', 'not91', 'reduce_fix', 'reduce_info', 't0', 'twii_missing']
+has F_MA20 True
+COSTS keys ['light', 'strict', 'oddlot', 'stress05', 'strict_x2', 'zero']
+strict {'cmult': 1.0, 'xslip': 0.003, 'oddx': 0.0}
+strict_x2 {'cmult': 2.0, 'xslip': 0.003, 'oddx': 0.0}
+F_MA60 == (G>rmean60) from t0: 0
+MK==1 & G NaN cells from t0: 0  MK==1 & MA60 NaN: 0
+MK==1 & no open cells from t0: 18718
+on those: G finite share 1.0  R==0 share 1.0  R NaN share 0.0
+no-open days with G == G[t-1]: 1.0 n 18718
+has XF False
+has XFLAG False
+has EXR False
+has DIV False
+has CF True
+Sun Dec  6 06:20:03 UTC 2026
+[81] 06:20:34 TOOL Bash: {"command": "cat >> /home/user/-/research/tw_stock_selection/agents/long_s10/probe_signal.py <<'EOF'\n\n# ---- 第二部分：停牌日（MK==1、無開盤）上 F_MA60／F_MA20 由 True 翻 False 的格數（＝停牌日可能產生的假出場）\nF60, F20 = P.F_MA60, P.F_MA20\nnt = np.zeros_like(MK, dtype=bool); nt[t0b:] = noopen\nflip60 = nt & ~F60 & np.vstack([np.zeros((1, P.N), bool), F60[:-1]])\nflip20 = nt & ~F20 & np.vstack([np.zeros((1, P.N), bool), F20[:-1]])\nprint('no-open days where F_MA60 flips True->False:', int(flip60.sum()), ' F_MA20:', int(flip20.sum()))\n# 連續停牌期間（停牌第 2 天起）F_MA60 為 False 的格（續在季線下不算新訊號，只看翻轉）\nprint('exright_info type', type(P.exright_info).__name__, (list(P.exright_info)[:5] if hasattr(P.exright_info, '__iter__') else P.exright_info))\n# 除權息：原始收盤 C 相對前一日 CF 跌 > 5% 但 R 與 G 變化 > -1%（＝除權息日已還原）的格\nCr = P.C\nwith np.errstate(invalid='ignore', divide='ignore'):\n    rawchg = Cr[1:] / P.CF[:-1] - 1\n    gchg = G[1:] / G[:-1] - 1\nex = np.zeros_like(MK, dtype=bool); ex[1:] = (rawchg < -0.05) & (gchg > -0.01) & np.isfinite(rawchg)\nex[:t0b] = False\nprint('cells raw close drop >5% but G change > -1% (likely ex-right days) from t0:', int(ex.sum()))\nflipx = ex & ~F60 & np.vstack([np.zeros((1, P.N), bool), F60[:-1]])\nprint('  of which F_MA60 flips True->False on that day:', int(flipx.sum()))\ndef show(code, d0, n=3):\n    j = P.ci[code]; t = int(np.searchsorted(P.IDX.values, np.datetime64(d0)))\n    for u in range(t - n, t + n + 1):\n        print('   ', code, str(P.IDX[u].date()), 'O', P.O[u, j], 'C', Cr[u, j], 'CF', round(float(P.CF[u, j]), 4), 'R', round(float(R[u, j]), 5), 'G', round(float(G[u, j]), 5),\n              'MA60', round(float(MA60[u, j]), 5), 'F60', bool(F60[u, j]), 'F20', bool(F20[u, j]), 'MK', int(MK[u, j]))\n# 抽事件：除權息（2014 年前一個、2014 年後一個）、停牌一個\nexi = np.argwhere(ex)\npre = [x for x in exi if P.IDX[x[0]] < pd.Timestamp('2014-01-01')]\npost = [x for x in exi if P.IDX[x[0]] >= pd.Timestamp('2016-01-01')]\nrng = np.random.default_rng(10)\nfor lab, L_ in (('ex pre2014', pre), ('ex post2016', post)):\n    x = L_[int(rng.integers(len(L_)))]\n    print(lab); show(str(P.COLS[x[1]]), str(P.IDX[x[0]].date()))\n# 停牌：連續 ≥ 5 天無開盤的段，挑一段\nruns = []\nfor j in range(P.N):\n    col = nt[:, j]\n    if col.sum() < 5: continue\n    d = np.diff(np.r_[0, col.astype(int), 0]); st_, en_ = np.flatnonzero(d == 1), np.flatnonzero(d == -1)\n    for a, b in zip(st_, en_):\n        if b - a >= 5: runs.append((j, a, b))\nprint('suspension runs >=5 days:', len(runs))\nj, a, b = runs[int(rng.integers(len(runs)))]\np
+[82] 06:20:41 RESULT: Sun Dec  6 06:20:34 UTC 2026
+panel 4865 1222 2007-01-02 2008-01-02 2026-10-22 load_s 4.7
+attrs ['AMT', 'AO', 'C', 'CF', 'CHG', 'COLS', 'E50', 'E50C_raw', 'E50O', 'E50O_raw', 'F_MA20', 'F_MA60', 'G', 'IDX', 'LIMDN', 'LIMUP', 'MA60', 'MK', 'N', 'O', 'R', 'REF', 'RET20', 'T', 'V60', 'bad_ret', 'ci', 'e50_missing', 'e50_open_missing', 'e50_source', 'exright_fix', 'exright_info', 'has', 'liq', 'listed', 'nbar', 'not91', 'reduce_fix', 'reduce_info', 't0', 'twii_missing']
+has F_MA20 True
+COSTS keys ['light', 'strict', 'oddlot', 'stress05', 'strict_x2', 'zero']
+strict {'cmult': 1.0, 'xslip': 0.003, 'oddx': 0.0}
+strict_x2 {'cmult': 2.0, 'xslip': 0.003, 'oddx': 0.0}
+F_MA60 == (G>rmean60) from t0: 0
+MK==1 & G NaN cells from t0: 0  MK==1 & MA60 NaN: 0
+MK==1 & no open cells from t0: 18718
+on those: G finite share 1.0  R==0 share 1.0  R NaN share 0.0
+no-open days with G == G[t-1]: 1.0 n 18718
+has XF False
+has XFLAG False
+has EXR False
+has DIV False
+has CF True
+no-open days where F_MA60 flips True->False: 53  F_MA20: 148
+exright_info type dict ['n_twt49u', 'n_rights_issue_fallback', 'n_prev_untraded', 'n_total', 'twt49u_last']
+cells raw close drop >5% but G change > -1% (likely ex-right days) from t0: 3908
+  of which F_MA60 flips True->False on that day: 33
+ex pre2014
+    3380 2012-07-19 O 21.55 C 21.6 CF 21.6 R 0.00465 G 0.9287 MA60 0.98936 F60 False F20 False MK 1
+    3380 2012-07-20 O 21.65 C 21.65 CF 21.65 R 0.00231 G 0.93085 MA60 0.98696 F60 False F20 False MK 1
+    3380 2012-07-23 O 21.75 C 21.35 CF 21.35 R -0.01386 G 0.91795 MA60 0.9842 F60 False F20 False MK 1
+    3380 2012-07-24 O 20.0 C 19.9 CF 19.9 R 0.0 G 0.91795 MA60 0.98155 F60 False F20 False MK 1
+    3380 2012-07-25 O 19.9 C 20.25 CF 20.25 R 0.01759 G 0.9341 MA60 0.97938 F60 False F20 False MK 1
+    3380 2012-07-26 O 20.25 C 20.2 CF 20.2 R -0.00247 G 0.93179 MA60 0.97696 F60 False F20 False MK 1
+    3380 2012-07-27 O 20.3 C 20.3 CF 20.3 R 0.00495 G 0.9364 MA60 0.97469 F60 False F20 False MK 1
+ex post2016
+    2903 2026-06-26 O 23.3 C 23.15 CF 23.15 R -0.01068 G 2.76188 MA60 2.70968 F60 True F20 False MK 1
+    2903 2026-06-29 O 23.35 C 23.45 CF 23.45 R 0.01296 G 2.79767 MA60 2.71117 F60 True F20 True MK 1
+    2903 2026-06-30 O 23.45 C 23.0 CF 23.0 R -0.01919 G 2.74398 MA60 2.71127 F60 True F20 False MK 1
+    2903 2026-07-01 O 22.1 C 21.8 CF 21.8 R 0.0023 G 2.75029 MA60 2.71138 F60 True F20 False MK 1
+    2903 2026-07-02 O 21.75 C 22.05 CF 22.05 R 0.01147 G 2.78183 MA60 2.71181 F60 True F20 False MK 1
+    29
+[84] 06:21:36 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; cat long_base_v3/longlib.py; grep -n \"def block_from\" -A15 s2_surge_strict_details/s2lib.py"}
+[85] 06:21:36 RESULT: #!/usr/bin/env python3
+"""LONG-BASE 共用小工具：2008～2026 長期帳戶基底＋overlay 成績單。一律 python3 -I -B。只讀，不寫任何檔（寫檔由呼叫者決定）。
+
+基底（本資料夾，build_base_v3.py 產生；欄位說明見 README.txt）
+  load_base(version='v3', cost='strict') -> DataFrame（index＝date；navC navO stockfrac e50C e50O exec_day sig_day）
+      version：'v3'（主口徑）｜'v2'（敏感度）；cost：'strict'（嚴成本）｜'x2'（成本 ×2）
+  base_nav(version='v3', cost='strict') -> Series（原版帳戶收盤淨值 navC，100 萬起）
+  e50_nav(version='v3') -> Series（0050 含息收盤指數，可當基準）
+  nav_from_returns(r, start_value=1e6, index=None) -> Series（日報酬→淨值；index 給基底日期時，r 之前的第一天補起始值）
+
+成績單（給一條逐日淨值 nav，pd.Series、index＝交易日、任何起始金額皆可）
+  seg_table(nav, n_trials=1, sr_var_ann=0.25) -> dict  分段：2008-01～2015-06、2015-07～2018-12、2019-01～2026-10、全期
+  train_valid(nav, n_trials=1, sr_var_ann=0.25) -> dict  訓練 2008-01～2018-12／驗證 2019-01～2026-10
+  bears(nav) -> dict                                     七段空頭段內跌幅（段落＝s75 FINDINGS／s75lib.BEARS）
+  yearly(nav) -> dict{年: 報酬}                           年底÷前一年底−1（第一年以第一天為基底；同 s75lib.yearly_table）
+  dsr(sr_ann, n_obs, n_trials, skew, kurt, sr_var_ann=0.25) -> float  Deflated Sharpe（同 s134lib.dsr）
+  window(nav, a, b, n_trials=1, sr_var_ann=0.25) -> dict   任意月份區間 a、b＝'YYYY-MM'（含）
+  report(nav, n_trials, bench=None, sr_var_ann=0.25) -> dict  以上全部；bench（例如 base_nav()）有給時另附同口徑的對照與差
+  diff(rep_a, rep_b) -> dict                             兩份 report 的差（a−b，百分點）
+
+口徑（每一段）
+  區間：a 月第一個交易日～b 月最後一個交易日；基底＝a 月之前最後一個交易日收盤（資料第一天 2008-01-02 之前沒有資料，所以 2008-01 起的段以 2008-01-02 為基底）。
+  日報酬＝區間內每天 nav[t]/nav[t−1]−1（n_days 筆）。
+  CAGR（主）＝(Π(1+r))^(245/n_days)−1（年化 245 日）；CAGR_cal＝(nav 末/nav 基底)^(365.25/日曆天數)−1（s75 公布值的寫法，對帳用）。
+  maxDD：含基底那一天的淨值序列峰到谷（全期＝s75 dd_info）。Sharpe＝mean/sd(ddof=1)×√245（0 利率）。Calmar＝CAGR/|maxDD|。
+  skew、kurt（非超額，常態＝3）用於 DSR；DSR 試驗數由呼叫者給、年化 Sharpe 變異數預設 0.25。
+  空頭段內跌幅：nav.loc[段首:段尾] 峰到谷（不含段前一天；同 s75lib.bear_block）。
+
+範例
+  import sys; sys.path.insert(0, '<repo>/research/tw_stock_selection/agents/long_base_v3'); import longlib as LB
+  b = LB.load_base('v3')                      # 主口徑
+  nav = my_overlay(b)                         # 自己的 overlay：回傳逐日淨值（index 同 b.index 或其子集）
+  rep = LB.report(nav, n_trials=4191, bench=LB.base_nav('v3'))
+  rep['seg']['全期']['CAGR'], rep['bears']['2008']['mdd'], rep['vs_bench']['seg']['全期']['CAGR_pp']
+"""
+import math
+from pathlib import Path
+from statistics import NormalDist
+import numpy as np, pandas as pd
+
+HERE = Path(__file__).resolve().parent
+ANN = 245
+SRV = 0.25
+END_MONTH = '2026-10'
+SEGS = {'2008-01～2015-06': ('2008-01', '2015-06'), '2015-07～201
+[87] 06:22:28 TOOL Bash: {"command": "cat >> /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/actlog.txt <<'EOF'\n06:19:56-06:20:03 探查 1：python3 -I -B probe_signal.py（第一部分）→ 面板屬性、COSTS、F_MA60 一致性、停牌格 G/R 行為（輸出 scratchpad/long_s10/probe1.txt）\n06:20:34-06:20:41 探查 2：python3 -I -B probe_signal.py（加第二部分；第一部分重印）→ 停牌日翻轉數、推定除權息格、抽 3 事件（3380 2012-07-24、2903 2026-07-01、1475 2013-08 停牌）、A2 不符格數位移 0～3（全 0）、225 訊號列（probe2.txt）\n06:21-06:24 讀 long_base_v3/longlib.py 全文、s2lib.block_from；grep strict_x2；看 stlib.rmean\nEOF\ncd /home/user/-/research/tw_stock_selection/agents; sha256sum long_tool/longtool.py long_tool/README.txt long_base_v3/longlib.py long_base_v3/base_daily_v3.csv.gz long_base_v3/base_daily_v3_x2.csv.gz long_base_v3/base_daily_v2.csv.gz s75_continuous_2008_2026/s75lib.py s10_exit_details/s10lib.py s10_exit_details/PREREG.json s10_exit_details/results.json s10_exit_details/FINDINGS.md data_monitor/trial_ledger.csv long_s57/nav_main.csv.gz long_s57/FINDINGS.txt s2_surge_strict_details/s2lib.py"}
+[88] 06:22:28 RESULT: 0c449f85784d5621a3b4d6697cee170814edd8e1e51ab5a3461c93b84559ce03  long_tool/longtool.py
+c99ecf6b7229c81c1aec728fa294d1c97efe1d5e7b2d1b878eb88fe33be3d063  long_tool/README.txt
+f58b2860e35f8c835df4c8b309a72ac074b8012f1807a6034fd74ba071093c8d  long_base_v3/longlib.py
+b35f48f5c823dad8f774e6a2d95f8260641e94f359d8eb1d47308f22ba18f4f8  long_base_v3/base_daily_v3.csv.gz
+7492672ddf5ef406dfd275c4dae213587be5c681b7f4b48f772d1a8107a2a458  long_base_v3/base_daily_v3_x2.csv.gz
+76109193f3bfdbd3a9726c1a650f12a26e42e798aca32618b8b985db590b2e32  long_base_v3/base_daily_v2.csv.gz
+9f0ffd610242eb1bcdca2d5a261ff03eac4d424377f65494a1d06190971c505d  s75_continuous_2008_2026/s75lib.py
+bcefa250c1d154fcf21e530b195c6e3ffda3f9d8e58c7c8067b01b4b6d49696e  s10_exit_details/s10lib.py
+d919077b99a2ed80c2d47dbe37aad3ca5bbee45f25327d3d954a4fbc1b2f3b32  s10_exit_details/PREREG.json
+2275e1574c795ae2df3bf4f1ef54e4669c6321094c9a308a8edd8e67498539d6  s10_exit_details/results.json
+a5dc8d7e8a59f6fb6025eefe7bef2ff47a7156ce9b7a27b6a48c2ca729ceda26  s10_exit_details/FINDINGS.md
+b0339dc6dda662129b32b53eae8b4d4260610a56df54f12ca0a0f2002b6fea5c  data_monitor/trial_ledger.csv
+b16df1c695039bbc664144e414d50d5bbc79cffabfe906a5febe26ea5480806f  long_s57/nav_main.csv.gz
+16af30cfdc81b95c6a2c22a5d8c631b596c2dcfee7f769d1855f1d3472fb519c  long_s57/FINDINGS.txt
+c1636326d0817bab9c9480513d40b7443506c5a678bd1104d0a60e0ea6fed130  s2_surge_strict_details/s2lib.py
+[90] 06:22:33 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; python3 -I -B -c \"\nimport gzip;print(gzip.open('long_s57/nav_main.csv.gz','rt').readline()[:400])\"; date -u"}
+[91] 06:22:33 RESULT: date,v3_strict|CUR,v3_strict|W_MA,v3_strict|W_MA2,v3_strict|W_SL15,v3_strict|D_MA2,v3_strict|D_SL15,v3_strict|D_MA,v3_x2|CUR,v3_x2|W_MA,v3_x2|W_MA2,v3_x2|W_SL15,v3_x2|D_MA2,v3_x2|D_SL15,v3_x2|D_MA,v2_strict|CUR,v2_strict|W_MA,v2_strict|W_MA2,v2_strict|W_SL15,v2_strict|D_MA2,v2_strict|D_SL15,v2_strict|D_MA,v3_MASK|CUR,v3_MASK|W_MA,v3_MASK|W_MA2,v3_MASK|W_SL15,v3_MASK|D_MA2,v3_MASK|D_SL15,v3_MASK|D_
+Sun Dec  6 06:22:33 UTC 2026
+[93] 06:22:41 TOOL Bash: {"command": "cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10; sed -i 's/^06:21-06:24 讀/06:21-06:22 讀/' actlog.txt; echo \"06:22:33 讀 long_s57/nav_main.csv.gz 第一列（欄名，不含數值），為了在正式跑自動核對 DMA60 原字面版＝S57 D_MA\" >> actlog.txt; echo \"06:22 sha256sum 引用檔\" >> actlog.txt"}
+[94] 06:22:42 RESULT: (Bash completed with no output)
+[95] 06:24:36 TOOL Write: {"file_path": "/home/user/-/research/tw_stock_selection/agents/long_s10/PREREG.txt", "content": "LONG-S10 事前登記（PREREG）：S10「出場細節 11 種」× 2 格，原樣搬到 2008-01～2026-10 長期引擎重跑（研究席，2026-12-06）\n=====================================================================================================================\n本檔寫在本題任何非現行組合的報酬計算之前。不改任何既有檔、不 commit、不連網、不抓資料；一律 python3 -I -B；單一程序依序跑、一次只載一份面板。\n不改 SURGE 正式規則、不改現行出場（不論結果）。\n\n一、寫本檔之前做過的事（誠實揭露，FINDINGS 照抄）\n------------------------------------------------\n  讀檔（2026-12-06 約 06:05～06:22 UTC）：\n    long00_rerun_inventory/PLAN.txt 全文、inventory.csv 表頭與 S10 列（grep 時一併印出 exit_rules、R108、R109、S100～S109 列）；\n    原 S10：FINDINGS.md 前 200 行（含原結論、主要數字表、第 1～6 節、第 7.1 節逐年表 2016～2023）、PREREG.json 全文、replicate/ 檔名、s10lib.py 全文；\n    long_base_v3/README.txt 全文、longlib.py 全文；long_tool/README.txt 全文、longtool.py 全文；s75lib.py 前 130 行；s2lib.block_from；\n    long_s57：PREREG.txt、ERRATA.txt 全文、FINDINGS.txt 前 150 行、MONITOR.txt 前 80 行、nav_main.csv.gz 第一列（只有欄名）；\n    long_s46：PREREG.txt 全文、ERRATA.txt 全文；long_s17：PREREG.txt 全文、ERRATA.txt 全文；long_s67：ERRATA.txt 全文；\n    long_s46／long_s17／long_s67 MONITOR.txt 用 grep 印出「總判定／錯／A2b」所在行；data_monitor/CHECKLIST.txt 全文、trial_ledger.csv 末 15 列；\n    全 repo grep F_MA20 的檔名清單；ls scratchpad。long_s72 只看了檔名清單（ls），沒有讀內容。\n  探查（面板結構與訊號層，沒有任何帳戶模擬、沒有任何報酬）：python3 -I -B probe_signal.py，兩次：\n    06:19:56～06:20:03 UTC（第一部分）、06:20:34～06:20:41 UTC（加第二部分，第一部分重印）。輸出全文存 probe_log.txt。印出：\n    面板 4,865 列 × 1,222 檔（2007-01-02 起，回測 2008-01-02～2026-10-22），面板已有 F_MA20、F_MA60；COSTS 的 strict＝{cmult 1, xslip 0.003, oddx 0}、\n    strict_x2＝{cmult 2, 同}；F_MA60＝(G > 60 日均線) 自 2008-01-02 起 0 格不同；MK＝1 的格 G 與 60 日均線 0 個缺值；\n    MK＝1 但無開盤價（停牌或無成交）18,718 格，這些格 R＝0、G＝前一日 G（價格凍結）；\n    停牌日 F_MA60 由真翻假 53 格、F_MA20 由真翻假 148 格（全面板，不分是否持有）＝停牌期間價格凍結、均線移動造成的翻轉；\n    推定除權息格（原始收盤跌 > 5% 而 G 變化 > −1%）3,908 格，其中當天 F_MA60 翻轉 33 格；\n    抽 3 事件的逐日 O／C／CF／R／G／MA60／F60／F20／MK：3380 2012-07-24（2014 前除權日 R＝0、G 不變）、2903 2026-07-01（2016 後除息日 R 含息、G 不跌）、\n    1475 2013-08-23～2013-09-18 停牌（R＝0、G 凍結、F60 維持假，復牌日才翻真）；\n    A2（「SURGE ≥ L_MA 第 20 名分數 且 G > 60 日線」拆法對 L_MA 前 20 名）位移 0～3 不符格數全 0；每個位移 225 個訊號列、第一個 2008-02-13（位移 0）。\n  看過的報酬數字（不可避免或已公布，全部揭露）：\n    (a) 現行組合 E0 × W10_70＝長期原版基底本身：v3 全期 23.44%（245 日；日曆天 23.50%）／−49.91%；LONG-S57 公布的 CUR 分段\n        （2008-01～2015-06 6.65%、2015-07～2018-12 10.01%、訓練 7.71%／−49.91%、驗證 50.15%／−31.52%）、20 條中位數（訓練 7.73%、驗證 47.28%）、\n        七段空頭（主跑與 20 條中位數）、逐年差。\n    (b) LONG-S57 的參考格 D_MA（每日收盤 G ≤ 60 日線就次日開盤賣、W10_70）＝本題 DMA60 × W10_70 
+[96] 06:24:36 RESULT: File created successfully at: /home/user/-/research/tw_stock_selection/agents/long_s10/PREREG.txt (file state is current in your context — no need to Read it back)
+[98] 06:24:42 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10; S=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10; { echo \"=== 探查第 1 次 2026-12-06 06:19:56～06:20:03 UTC（probe_signal.py 第一部分）\"; cat $S/probe1.txt; echo \"=== 探查第 2 次 06:20:34～06:20:41 UTC（加第二部分）\"; cat $S/probe2.txt; } > probe_log.txt; sha256sum PREREG.txt | tee PREREG.sha256; date -u; echo \"$(date -u +%H:%M:%S) PREREG.txt 寫好、PREREG.sha256\" >> $S/actlog.txt"}
+[99] 06:24:42 RESULT: ebedddf32f271648dfb79acbeb151b0d24a64d2b85ec6a9f4d7f2dbe0e4953a3  PREREG.txt
+Sun Dec  6 06:24:42 UTC 2026
+[101] 06:26:07 TOOL Write: {"file_path": "/home/user/-/research/tw_stock_selection/agents/long_s10/s10long.py", "content": "#!/usr/bin/env python3\n\"\"\"LONG-S10 共用：S10 出場家族 11 種 × 2 格搬到 2008～2026 長期引擎（V_BRIDGE 連續帳戶）。一律 python3 -I -B。不寫任何檔（寫檔由 run_long_s10.py 決定）。\n\n做法（PREREG.txt 第三節）：不用 longtool 掛勾，直接用 longtool 內的引擎副本 T.simulate_lt（無掛勾時＝s10lib.simulate_s10 逐位）＋原函式\ns10lib.make_signal_s10／variant_S。出場定義全部照 s10lib.ENGINE；唯一修改＝DMA60 主口徑只在「當日有成交」時看每日季線（停牌日價格凍結不產生假出場），\n原字面版叫 DMA60_lit（只描述）。訊號依 (rule, shift) 快取，各出場共用（只讀）。\n\"\"\"\nimport sys, math, gc\nfrom pathlib import Path\nimport numpy as np, pandas as pd\n\nHERE = Path(__file__).resolve().parent\nAG = HERE.parent\nsys.path.insert(0, str(AG / 'long_tool'))\nimport longtool as T                                            # noqa: E402\nfrom longtool import s10lib, K, LB, COSTS                      # noqa: E402\n\nEXITS = list(s10lib.EXITS)                                      # E0 R10 R15 R30 MA20 MANO DMA60 TS15 TS25 TS15M RQ6\nNEW = [e for e in EXITS if e != 'E0']\nCELLS = {'W10_70': 'W10', 'WN_70': 'WN'}\nCOSTD = {'strict': dict(COSTS['strict']), 'x125': dict(cmult=1.25, xslip=0.003, oddx=0.0), 'x2': dict(cmult=2.0, xslip=0.003, oddx=0.0)}\nPATHS = [(s, c) for s in K.SHIFTS for c in K.CAPS]              # 20 條：位移 × 本金\nMAIN = (0, 1e6)\nSEGS = {'TR': ('2008-01', '2018-12'), 'VA': ('2019-01', '2026-10'), 'H1': ('2008-01', '2015-06'), 'H2': ('2015-07', '2018-12'),\n        'V1': ('2019-01', '2023-12'), 'V2': ('2024-01', '2026-10'), 'FULL': ('2008-01', '2026-10'), 'D5': ('2010-03', '2018-12')}\nSEG_NAME = {'TR': '訓練 2008-01～2018-12', 'VA': '驗證 2019-01～2026-10', 'H1': '2008-01～2015-06', 'H2': '2015-07～2018-12',\n            'V1': '2019-01～2023-12', 'V2': '2024-01～2026-10', 'FULL': '全期', 'D5': 'DATA-05 訓練段 2010-03～2018-12'}\nBEARS = dict(LB.BEARS)\nANN = 245\nEPS = 1e-9\n\n_C = {}\n\n\ndef setup():\n    if 'P' not in _C:\n        P, U = T.panel()\n        _C['P'], _C['U'] = P, U\n        _C['traded'] = np.isfinite(P.C) & (P.C > 0)\n    return _C['P'], _C['U']\n\n\ndef get_sig(rule, shift):\n    \"\"\"make_signal_s10（原函式）＋主口徑 DMA60（有成交才看季線）。快取。\"\"\"\n    key = ('sig', rule, shift)\n    if key not in _C:\n        P, U = setup()\n        sg = s10lib.make_signal_s10(P, U, T.surge_rt(rule), shift=shift)\n        sg['XV']['DMA60g'] = sg['XV']['E0'] | (~P.F_MA60 & _C['traded'])\n        _C[key] = sg\n    return _C[key]\n\n\ndef drop_sig(rule):\n    for k in [k for k in _C if isinstance(k, tuple) and k[0] == 'sig' and k[1] == rule]:\n       
+[102] 06:26:07 RESULT: File created successfully at: /home/user/-/research/tw_stock_selection/agents/long_s10/s10long.py (file state is current in your context — no need to Read it back)
+[104] 06:26:22 TOOL Edit: {"replace_all": false, "file_path": "/home/user/-/research/tw_stock_selection/agents/long_s10/s10long.py", "old_string": "            ok = (G[e:xt, j] <= ma60[e:xt, j]) & np.isfinite(ma60[e:xt, j])\n            if eid == 'DMA60':\n                ok &= traded[e:xt, j]\n            ok &= ~sigrows[e:xt]\n            ok[0] = False if True else ok[0]                     # 進場日收盤也會檢查（引擎在進場日收盤就看 X）；這裡保守地從進場日起算\n            ok = (G[e:xt, j] <= ma60[e:xt, j]) & np.isfinite(ma60[e:xt, j]) & ~sigrows[e:xt]", "new_string": "            # 引擎在進場日收盤就看 X（含進場日）；訊號日的標記原因會是 'rule'，所以只看非訊號日\n            ok = (G[e:xt, j] <= ma60[e:xt, j]) & np.isfinite(ma60[e:xt, j]) & ~sigrows[e:xt]"}
+[105] 06:26:22 RESULT: The file /home/user/-/research/tw_stock_selection/agents/long_s10/s10long.py has been updated successfully. (file state is current in your context — no need to Read it back)
+[106] 06:26:23 TOOL Bash: {"command": "echo \"$(date -u +%H:%M:%S) 寫 s10long.py\" >> /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/actlog.txt"}
+[107] 06:26:24 RESULT: (Bash completed with no output)
+[110] 06:29:05 TOOL Write: {"file_path": "/home/user/-/research/tw_stock_selection/agents/long_s10/run_long_s10.py", "content": "#!/usr/bin/env python3\n\"\"\"LONG-S10 正式執行（只跑一次；results.json 存在就拒跑）。python3 -I -B run_long_s10.py [--dry]\n--dry：引擎換成合成亂數淨值（看不到任何真實帳戶報酬），只測試彙總與寫檔；輸出寫 scratchpad/long_s10/dry，驗收略過。\n規格：PREREG.txt（sha256 見 PREREG.sha256）。\"\"\"\nimport sys, json, time, hashlib, resource, gc, zlib\nfrom pathlib import Path\nimport numpy as np, pandas as pd\n\nHERE = Path(__file__).resolve().parent\nsys.path.insert(0, str(HERE))\nimport s10long as SL                                            # noqa: E402\nfrom s10long import T, K, LB, s10lib, EXITS, NEW, CELLS, PATHS, MAIN, SEGS, SEG_NAME, BEARS   # noqa: E402\n\nDRY = '--dry' in sys.argv\nSCR = Path('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10')\nOUT = (SCR / 'dry') if DRY else HERE\nCK = SCR / ('ckpt_dry' if DRY else 'ckpt')\nN_TRIALS = 4375\nAG = HERE.parent\nREFS = {'../long_tool/longtool.py': '0c449f85784d5621a3b4d6697cee170814edd8e1e51ab5a3461c93b84559ce03',\n        '../long_base_v3/longlib.py': 'f58b2860e35f8c835df4c8b309a72ac074b8012f1807a6034fd74ba071093c8d',\n        '../long_base_v3/base_daily_v3.csv.gz': 'b35f48f5c823dad8f774e6a2d95f8260641e94f359d8eb1d47308f22ba18f4f8',\n        '../long_base_v3/base_daily_v3_x2.csv.gz': '7492672ddf5ef406dfd275c4dae213587be5c681b7f4b48f772d1a8107a2a458',\n        '../long_base_v3/base_daily_v2.csv.gz': '76109193f3bfdbd3a9726c1a650f12a26e42e798aca32618b8b985db590b2e32',\n        '../s75_continuous_2008_2026/s75lib.py': '9f0ffd610242eb1bcdca2d5a261ff03eac4d424377f65494a1d06190971c505d',\n        '../s10_exit_details/s10lib.py': 'bcefa250c1d154fcf21e530b195c6e3ffda3f9d8e58c7c8067b01b4b6d49696e',\n        '../s2_surge_strict_details/s2lib.py': 'c1636326d0817bab9c9480513d40b7443506c5a678bd1104d0a60e0ea6fed130',\n        '../long_s57/nav_main.csv.gz': 'b16df1c695039bbc664144e414d50d5bbc79cffabfe906a5febe26ea5480806f'}\nSETS = {'v3': dict(version='v3', cost='strict', min_frac=0.5), 'mf045': dict(version='v3', cost='strict', min_frac=0.45),\n        'mf055': dict(version='v3', cost='strict', min_frac=0.55), 'x125': dict(version='v3', cost='x125', min_frac=0.5),\n        'x2': dict(version='v3', cost='x2', min_frac=0.5), 'v2': dict(version='v2', cost='strict', min_frac=0.5)}\nT0 = time.time()\nLOG = []\nrss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)\nNRUN = [0]\n\n\ndef log(*a):\n    s = f'[{time.strftime(\"%H:%M:%S\"
+[111] 06:29:05 RESULT: File created successfully at: /home/user/-/research/tw_stock_selection/agents/long_s10/run_long_s10.py (file state is current in your context — no need to Read it back)
+[113] 06:29:23 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B - <<'EOF'\np='run_long_s10.py'; s=open(p).read()\nrep=[(\"\"\"            if setname == 'v3':\n                out['main_lg'] = lgm\n                out['main_nav'] = nav\n\"\"\",\"\"\"            out['main_nav'] = nav.copy()\n            if setname == 'v3':\n                out['main_lg'] = lgm\n\"\"\"),\n(\"\"\"        log('接續（讀 ckpt）', setname, eid, cell)\n        d['navs'] = navs\"\"\",\"\"\"        d['main_nav'] = pd.read_pickle(CK / f'{setname}__{eid}__{cell}_main.pkl')\n        log('接續（讀 ckpt）', setname, eid, cell)\n        d['navs'] = navs\"\"\"),\n(\"\"\"        out['main_lg'].to_pickle(CK / f'{setname}__{eid}__{cell}.pkl')\n\"\"\",\"\"\"        out['main_lg'].to_pickle(CK / f'{setname}__{eid}__{cell}.pkl')\n    out['main_nav'].to_pickle(CK / f'{setname}__{eid}__{cell}_main.pkl')\n\"\"\"),\n(\"\"\"        if s == 'v3':\n            LGS[(e, c)] = g['main_lg']; NAVP[(e, c)] = g['navs']\n\"\"\",\"\"\"        if s == 'v3':\n            LGS[(e, c)] = g['main_lg']; NAVP[(e, c)] = g['navs']\n        else:\n            MAINNAV[f'{s}|{e}|{c}'] = g['main_nav']\n\"\"\"),\n(\"\"\"    SL._C.setdefault('e0w', nw)\n\"\"\",\"\"),\n]\nfor a,b in rep:\n    assert s.count(a)==1,a[:50]; s=s.replace(a,b)\nopen(p,'w').write(s)\nEOF\ngrep -n \"MAINNAV\\[f'v3\" run_long_s10.py"}
+[114] 06:29:24 RESULT: 425:        MAINNAV[f'v3|{e}|{c}'] = pd.Series(nv[MAIN], index=idx) if nv is not None else None
+[117] 06:29:31 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && echo \"$(date -u +%H:%M:%S) 寫 run_long_s10.py；開始乾跑 1（--dry，假引擎）\" >> /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/actlog.txt && date -u && timeout 3000 python3 -I -B run_long_s10.py --dry > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/dry1_stdout.txt 2>&1; echo exit $?; date -u; tail -30 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/dry1_stdout.txt"}
+[118] 06:30:00 RESULT: Sun Dec  6 06:29:32 UTC 2026
+exit 0
+Sun Dec  6 06:30:00 UTC 2026
+[06:29:49    16.6s 1435MB] 組 x2 TS15M WN_70 runs 2200
+[06:29:49    16.7s 1436MB] 組 x2 RQ6 W10_70 runs 2220
+[06:29:49    16.8s 1436MB] 組 x2 RQ6 WN_70 runs 2240
+[06:29:49    16.9s 1436MB] 組 v2 E0 W10_70 runs 2260
+[06:29:50    17.0s 1436MB] 組 v2 E0 WN_70 runs 2280
+[06:29:50    17.1s 1436MB] 組 v2 R10 W10_70 runs 2300
+[06:29:50    17.2s 1436MB] 組 v2 R10 WN_70 runs 2320
+[06:29:50    17.3s 1437MB] 組 v2 R15 W10_70 runs 2340
+[06:29:50    17.4s 1437MB] 組 v2 R15 WN_70 runs 2360
+[06:29:50    17.5s 1437MB] 組 v2 R30 W10_70 runs 2380
+[06:29:50    17.6s 1437MB] 組 v2 R30 WN_70 runs 2400
+[06:29:50    17.6s 1437MB] 組 v2 MA20 W10_70 runs 2420
+[06:29:50    17.7s 1437MB] 組 v2 MA20 WN_70 runs 2440
+[06:29:50    17.8s 1438MB] 組 v2 MANO W10_70 runs 2460
+[06:29:51    17.9s 1438MB] 組 v2 MANO WN_70 runs 2480
+[06:29:51    18.0s 1438MB] 組 v2 DMA60 W10_70 runs 2500
+[06:29:51    18.1s 1438MB] 組 v2 DMA60 WN_70 runs 2520
+[06:29:51    18.2s 1438MB] 組 v2 TS15 W10_70 runs 2540
+[06:29:51    18.3s 1438MB] 組 v2 TS15 WN_70 runs 2560
+[06:29:51    18.4s 1438MB] 組 v2 TS25 W10_70 runs 2580
+[06:29:51    18.5s 1438MB] 組 v2 TS25 WN_70 runs 2600
+[06:29:51    18.5s 1438MB] 組 v2 TS15M W10_70 runs 2620
+[06:29:51    18.6s 1438MB] 組 v2 TS15M WN_70 runs 2640
+[06:29:51    18.7s 1438MB] 組 v2 RQ6 W10_70 runs 2660
+[06:29:51    18.8s 1438MB] 組 v2 RQ6 WN_70 runs 2680
+[06:29:52    19.3s 1438MB] A6 自寫統計對 longlib 最大差 1.9984014443252818e-15
+[06:29:52    19.3s 1438MB] A7 {'same_index': True, 'max_abs_cents': 22269116.28}
+[06:29:53    20.3s 1535MB] MASK、禁買完成 runs 2748
+[06:30:00    27.3s 1535MB] 完成 runs 2748 secs 27.3 maxrss 1535
+[06:30:00    27.3s 1535MB] 主判定 不通過：維持現行出場（E0） | MANO 長期不支持：建議撤銷「可選」
+[120] 06:30:08 TOOL Bash: {"command": "S=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10; head -14 $S/dry1_stdout.txt; ls -la $S/dry; python3 -I -B -c \"\nimport json;d=json.load(open('$S/dry/results.json'));print(list(d));print(d['audit_A4_A5']['events'][:1] and list(d['audit_A4_A5']['events'][0]));print(len(d['audit_A4_A5']['events']));print(d['verdicts']['main']);print(d['family_verdict']['v3']);print(d['stop_rule']['v3']);print(d['train_best']['v_star'])\n\""}
+[121] 06:30:08 RESULT: [06:29:33     0.0s 106MB] 開始 DRY N_TRIALS 4375
+[06:29:37     4.4s 1341MB] 乾跑：驗收略過
+[06:29:38     5.8s 1341MB] A4/A5 DMA60 W10_70 {'n': 12, 'cond_bad': 8, 'late': 4, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0}
+[06:29:38     5.8s 1341MB] A4/A5 DMA60 WN_70 {'n': 12, 'cond_bad': 4, 'late': 8, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0}
+[06:29:38     5.8s 1341MB] A4/A5 DMA60_lit W10_70 {'n': 10, 'cond_bad': 4, 'late': 6, 'late_cap': 0, 'on_suspend': 2, 'on_exright': 0}
+[06:29:38     5.8s 1341MB] A4/A5 DMA60_lit WN_70 {'n': 8, 'cond_bad': 2, 'late': 6, 'late_cap': 0, 'on_suspend': 3, 'on_exright': 0}
+[06:29:38     5.8s 1341MB] A4/A5 TS15 W10_70 {'n': 14, 'cond_bad': 13, 'late': 1, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0}
+[06:29:38     5.8s 1341MB] A4/A5 TS15 WN_70 {'n': 9, 'cond_bad': 9, 'late': 0, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0}
+[06:29:38     5.9s 1341MB] A4/A5 TS25 W10_70 {'n': 8, 'cond_bad': 8, 'late': 0, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0}
+[06:29:38     5.9s 1341MB] A4/A5 TS25 WN_70 {'n': 13, 'cond_bad': 13, 'late': 0, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0}
+[06:29:39     6.3s 1413MB] 組 v3 E0 W10_70 runs 20
+[06:29:39     6.4s 1413MB] 組 v3 E0 WN_70 runs 40
+[06:29:39     6.4s 1413MB] 組 v3 R10 W10_70 runs 60
+[06:29:39     6.5s 1413MB] 組 v3 R10 WN_70 runs 80
+total 14372
+drwxr-xr-x 2 root root     4096 Dec  6 06:30 .
+drwxr-xr-x 4 root root     4096 Dec  6 06:29 ..
+-rw-r--r-- 1 root root  3336173 Dec  6 06:29 nav_main.csv.gz
+-rw-r--r-- 1 root root 10362313 Dec  6 06:30 nav_paths_v3.csv.gz
+-rw-r--r-- 1 root root   992878 Dec  6 06:30 results.json
+-rw-r--r-- 1 root root     9086 Dec  6 06:30 run_log.txt
+['meta', 'acceptance', 'audit_A4_A5', 'A6_max_diff', 'A7_DMA60_lit_vs_S57_D_MA', 'verdicts', 'family', 'family_verdict', 'train_best', 'stop_rule', 'labels', 'labels_DMA60_lit', 'bears', 'concentration', 'posthoc', 'eight', 'reports', 'paths', 'main_info', 'yearly', 'mask_main', 'block5_main', 'bench_0050', 'paths_def']
+['event', 'code', 'day', 'ent', 'exit', 'why', 'marked_that_day', 'days']
+3
+{'train_seg': 'TR', 'candidates': [], 'status': {}, 'overall': '不通過：維持現行出場（E0）', 'MANO': '長期不支持：建議撤銷「可選」', 'MANO_bad_cells': {'TR': [], 'VA': []}}
+{'W10_70': '沒被挑過', 'WN_70': '兩段不一致', 'E0_is_best': {'TR': '不是', 'VA': '不是', 'FULL': '不是', 'H1': '不是', 'H2': '不是', 'V1': '不是', 'V2': '不是', 'D5': '不是'}}
+{'TR': '部分', 'VA': '不能', 'H1': '不能', 'H2': '不能', 'V1': '不能', 'V2': '不能', 'FULL': '不能', 'D5': '不能', 'long': '不能'}
+TS15M
+[123] 06:30:34 TOOL Edit: {"replace_all": false, "file_path": "/home/user/-/research/tw_stock_selection/agents/long_s10/s10long.py", "old_string": "        if trail:\n            g = (C[e, j] / O[e, j]) * G[e:xt, j] / G[e, j]\n            pk = np.maximum.accumulate(g)\n            hit = np.flatnonzero(g <= pk * (1 - trail) * (1 + 1e-6))\n            cand = (e + int(hit[0])) if len(hit) else None", "new_string": "        gmis = False\n        if trail:\n            # 主：用 G 獨立重算；另用引擎同式（CF÷O 再連乘 1+R）核對，兩者標記日不同時記 g_mismatch（不算觸發錯）\n            g = (P.CF[e, j] / O[e, j]) * G[e:xt, j] / G[e, j]\n            pk = np.maximum.accumulate(g)\n            hit = np.flatnonzero(g <= pk * (1 - trail) * (1 + 1e-6))\n            cand = (e + int(hit[0])) if len(hit) else None\n            gr = (P.CF[e, j] / O[e, j]) * np.cumprod(np.r_[1.0, 1 + P.R[e + 1:xt, j]])\n            pr = np.maximum.accumulate(gr)\n            hr = np.flatnonzero(gr <= pr * (1 - trail))\n            cr = (e + int(hr[0])) if len(hr) else None\n            if cr != cand:\n                gmis = True\n                cand = cr"}
+[124] 06:30:34 RESULT: The file /home/user/-/research/tw_stock_selection/agents/long_s10/s10long.py has been updated successfully. (file state is current in your context — no need to Read it back)
+[125] 06:30:40 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B - <<'EOF'\np='s10long.py'; s=open(p).read()\na=\"\"\"                         mark_t=cand, j=j))\"\"\"\nb=\"\"\"                         g_mismatch=bool(gmis), mark_t=cand, j=j))\"\"\"\nassert s.count(a)==1; s=s.replace(a,b)\na=\"\"\"        return dict(n=0, cond_bad=0, late=0, late_cap=0, on_suspend=0, on_exright=0, rows=[])\n    return dict(n=int(len(df)), cond_bad=int(df['cond_bad'].sum()), late=int(df['late'].sum()), late_cap=int(df['late_cap'].sum()),\"\"\"\nb=\"\"\"        return dict(n=0, cond_bad=0, late=0, late_cap=0, on_suspend=0, on_exright=0, g_mismatch=0, rows=[])\n    return dict(n=int(len(df)), cond_bad=int(df['cond_bad'].sum()), late=int(df['late'].sum()), late_cap=int(df['late_cap'].sum()), g_mismatch=int(df['g_mismatch'].sum()),\"\"\"\nassert s.count(a)==1; s=s.replace(a,b)\nopen(p,'w').write(s)\np='run_long_s10.py'; s=open(p).read()\na=\"\"\"{k: a[k] for k in ('n', 'cond_bad', 'late', 'late_cap', 'on_suspend', 'on_exright')}\"\"\"\nb=\"\"\"{k: a[k] for k in ('n', 'cond_bad', 'late', 'late_cap', 'on_suspend', 'on_exright', 'g_mismatch')}\"\"\"\nassert s.count(a)==1; s=s.replace(a,b)\nopen(p,'w').write(s)\nEOF\npython3 -I -B - <<'EOF'\n# 不讀資料：用手寫標籤測 verdict 邏輯\nimport sys; sys.path.insert(0,'/home/user/-/research/tw_stock_selection/agents/long_s10')\nimport importlib.util\nEOF\necho ok"}
+[126] 06:30:40 RESULT: ok
+[130] 06:30:46 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B - <<'EOF'\nimport sys; sys.argv=['x','--dry']; sys.path.insert(0,'.')\nimport run_long_s10 as RL\nfrom s10long import NEW, CELLS\ndef mk(goodset):\n    L={}\n    for v in NEW:\n        for c in CELLS:\n            for s in ('TR','VA','D5'):\n                L.setdefault(v,{}).setdefault(c,{})[s]=dict(ret=dict(label='好' if (v,s) in goodset else '差不多'))\n    return L\nL=mk({('MANO','VA'),('MANO','TR'),('R15','TR')}); Lm=mk({('MANO','VA'),('MANO','TR')})\nprint(RL.verdict(L,[Lm,Lm]))\nprint(RL.verdict(L,[Lm,mk(set())]))\nprint(RL.verdict(mk({('MANO','VA')}),None))\nEOF"}
+[131] 06:30:47 RESULT: {'train_seg': 'TR', 'candidates': ['R15', 'MANO'], 'status': {'R15': '只在訓練段較好，驗證不確認', 'MANO': '長期穩定地比較好'}, 'overall': '通過：MANO 列為後續候選（不改預設，須另立題並上 XQ 測）', 'MANO': '長期確認', 'MANO_bad_cells': {'TR': [], 'VA': []}}
+{'train_seg': 'TR', 'candidates': ['R15', 'MANO'], 'status': {'R15': '只在訓練段較好，驗證不確認', 'MANO': '長期較好但對最小買進門檻敏感'}, 'overall': '不通過：維持現行出場（E0）', 'MANO': '長期確認', 'MANO_bad_cells': {'TR': [], 'VA': []}}
+{'train_seg': 'TR', 'candidates': [], 'status': {}, 'overall': '不通過：維持現行出場（E0）', 'MANO': '長期不確認：好處只在 2019 年後', 'MANO_bad_cells': {'TR': [], 'VA': []}}
+[132] 06:30:50 TEXT: Logic is fine. Second dry run after the audit change.
+[133] 06:30:54 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && S=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10 && echo \"06:30-06:33 乾跑 1 結束（06:29:32～06:30:00）；讀乾跑 stdout 前 14／後 30 行與 dry/results.json 的鍵、事件鍵、合成判定；用手寫標籤（無資料）測 verdict 函式；改 audit_daily（移動停損另用 CF÷O×Π(1+R) 核對）\" >> $S/actlog.txt && echo \"$(date -u +%H:%M:%S) 乾跑 2 開始\" >> $S/actlog.txt && timeout 3000 python3 -I -B run_long_s10.py --dry > $S/dry2_stdout.txt 2>&1; echo exit $?; date -u; grep -n \"A4/A5\\|A6\\|完成\\|主判定\\|Error\\|Traceback\" $S/dry2_stdout.txt"}
+[134] 06:31:21 RESULT: exit 0
+Sun Dec  6 06:31:21 UTC 2026
+3:[06:31:01     6.2s 1341MB] A4/A5 DMA60 W10_70 {'n': 12, 'cond_bad': 8, 'late': 4, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0, 'g_mismatch': 0}
+4:[06:31:01     6.2s 1341MB] A4/A5 DMA60 WN_70 {'n': 12, 'cond_bad': 4, 'late': 8, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0, 'g_mismatch': 0}
+5:[06:31:01     6.2s 1341MB] A4/A5 DMA60_lit W10_70 {'n': 10, 'cond_bad': 4, 'late': 6, 'late_cap': 0, 'on_suspend': 2, 'on_exright': 0, 'g_mismatch': 0}
+6:[06:31:01     6.3s 1341MB] A4/A5 DMA60_lit WN_70 {'n': 8, 'cond_bad': 2, 'late': 6, 'late_cap': 0, 'on_suspend': 3, 'on_exright': 0, 'g_mismatch': 0}
+7:[06:31:01     6.3s 1341MB] A4/A5 TS15 W10_70 {'n': 14, 'cond_bad': 13, 'late': 1, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0, 'g_mismatch': 0}
+8:[06:31:01     6.3s 1341MB] A4/A5 TS15 WN_70 {'n': 9, 'cond_bad': 9, 'late': 0, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0, 'g_mismatch': 0}
+9:[06:31:01     6.3s 1341MB] A4/A5 TS25 W10_70 {'n': 8, 'cond_bad': 8, 'late': 0, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0, 'g_mismatch': 0}
+10:[06:31:01     6.3s 1341MB] A4/A5 TS25 WN_70 {'n': 13, 'cond_bad': 13, 'late': 0, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0, 'g_mismatch': 0}
+23:[06:31:03     7.7s 1416MB] 組 v3 DMA60 W10_70 runs 260
+24:[06:31:03     7.8s 1416MB] 組 v3 DMA60 WN_70 runs 280
+33:[06:31:04     8.6s 1421MB] 組 v3 DMA60_lit W10_70 runs 460
+34:[06:31:04     8.6s 1422MB] 組 v3 DMA60_lit WN_70 runs 480
+47:[06:31:05     9.7s 1424MB] 組 mf045 DMA60 W10_70 runs 740
+48:[06:31:05     9.8s 1424MB] 組 mf045 DMA60 WN_70 runs 760
+69:[06:31:07    11.6s 1427MB] 組 mf055 DMA60 W10_70 runs 1180
+70:[06:31:07    11.7s 1428MB] 組 mf055 DMA60 WN_70 runs 1200
+91:[06:31:09    13.6s 1431MB] 組 x125 DMA60 W10_70 runs 1620
+92:[06:31:09    13.7s 1431MB] 組 x125 DMA60 WN_70 runs 1640
+113:[06:31:11    15.4s 1434MB] 組 x2 DMA60 W10_70 runs 2060
+114:[06:31:11    15.5s 1434MB] 組 x2 DMA60 WN_70 runs 2080
+135:[06:31:13    17.4s 1437MB] 組 v2 DMA60 W10_70 runs 2500
+136:[06:31:13    17.5s 1437MB] 組 v2 DMA60 WN_70 runs 2520
+145:[06:31:14    18.6s 1437MB] A6 自寫統計對 longlib 最大差 1.9984014443252818e-15
+147:[06:31:15    19.6s 1535MB] MASK、禁買完成 runs 2748
+148:[06:31:21    26.2s 1535MB] 完成 runs 2748 secs 26.2 maxrss 1535
+149:[06:31:21    26.2s 1535MB] 主判定 不通過：維持現行出場（E0） | MANO 長期不支持：建議撤銷「可選」
+[136] 06:31:29 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && sha256sum probe_signal.py probe_log.txt s10long.py run_long_s10.py > CODE.sha256 && cat CODE.sha256 && S=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10 && rm -rf $S/ckpt_dry && echo \"06:31:21 乾跑 2 結束（06:30:55～06:31:21；只 grep 了 A4/A5、DMA60 組、A6、完成、主判定行）；$(date -u +%H:%M:%S) 寫 CODE.sha256，刪 ckpt_dry；正式跑開始\" >> $S/actlog.txt; ls"}
+[137] 06:31:29 RESULT: 729c58026199ba08986d19338a32c9161830ef3023ae0421cd6a4966704e2620  probe_signal.py
+490de6492f9c32211c5e4f37b4953ca220163e17ef72a3106f538c1c4edb3e1d  probe_log.txt
+051abaad2983da84d1b8b0f502313acfefede55576e2b62b7bb729e4fcfbec28  s10long.py
+681525ef54b7c3512d0b83e909d0adfa03610dd6fbb7d39d4a9b71f4152405d1  run_long_s10.py
+CODE.sha256
+PREREG.sha256
+PREREG.txt
+probe_log.txt
+probe_signal.py
+run_long_s10.py
+s10long.py
+[138] 06:31:33 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && date -u && python3 -I -B run_long_s10.py > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt 2>&1; echo exit $?; date -u", "timeout": 7000000, "run_in_background": true}
+[139] 06:31:35 RESULT: Command running in background with ID: b2y84ttnu. Output is being written to: /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tasks/b2y84ttnu.output. You will be notified when it completes. To check interim output, use Read on that file path.
+Session cwd remains /home/user/-; directory changes made by the backgrounded command do not apply to subsequent commands.
+[141] 06:31:38 TOOL ToolSearch: {"query": "select:Monitor"}
+[142] 06:31:38 RESULT: 
+[144] 06:31:43 TOOL Monitor: {"command": "F=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt; until grep -qE \"驗收|停止|Traceback|Error\" $F 2>/dev/null; do sleep 2; done; sleep 30; grep -E \"驗收|A4/A5|停止|Traceback|Error\" $F", "description": "LONG-S10 formal run acceptance lines", "timeout_ms": 600000}
+[145] 06:31:43 RESULT: Monitor started (task bq20ts4ie, expires in 10m unless the source ends first; you get one notice at expiry — re-arm if you still need the watch). You will be notified on each event. Keep working — do not poll or sleep. Events may arrive while you are waiting for the user — an event is not their reply.
+[146] 06:31:47 TOOL Bash: {"command": "sleep 60; cat /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt | cut -c1-400"}
+[147] 06:31:47 RESULT: <tool_use_error>Blocked: sleep 60 followed by: cat /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt cut -c1-400. To wait for a condition, use Monitor with an until-loop (e.g. `until <check>; do sleep 2; done`). To wait for a command you started, use run_in_background: true. Do not chain shorter sleeps to work around this block.</tool_use_error>
+[149] 06:31:52 TOOL Bash: {"command": "cat /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tasks/b2y84ttnu.output; cut -c1-600 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt | head -30"}
+[150] 06:31:52 RESULT: Sun Dec  6 06:31:35 UTC 2026
+exit 3
+Sun Dec  6 06:31:46 UTC 2026
+
+[exited with code 0]
+[06:31:35     0.0s 106MB] 開始 正式 N_TRIALS 4375
+[06:31:44     8.9s 1359MB] 驗收 A0_v3 {'same_index': True, 'max_abs_cents': 0.0, 'ok': True, 'final': 52939143.42481164, 'cagr_cal': 0.23501691470454178, 'mdd': -0.4991061968672189, 'n_trades': 627}
+[06:31:44     8.9s 1359MB] 驗收 A0_x2 {'same_index': True, 'max_abs_cents': 0.0, 'ok': True}
+[06:31:44     8.9s 1359MB] 驗收 A0_v2 {'same_index': True, 'max_abs_cents': 0.0, 'ok': True}
+[06:31:44     8.9s 1359MB] 驗收 A1_W10 {'ok': True, 'n': 627}
+[06:31:44     8.9s 1359MB] 驗收 A1_WN {'ok': True, 'n': 641}
+[06:31:44     8.9s 1359MB] 驗收 A2 {'shift0': 0, 'shift1': 0, 'shift2': 0, 'shift3': 0, 'ok': True}
+[06:31:44     8.9s 1359MB] 驗收 A3 {'trail1.0_daily': True, 'trail1.0_sig': True, 'requal1e4': True, 'DMA60_X=E0': True, 'ok': True}
+[06:31:45     9.4s 1527MB] A4/A5 DMA60 W10_70 {'n': 240, 'cond_bad': 0, 'late': 3, 'late_cap': 3, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[06:31:45     9.6s 1527MB] A4/A5 DMA60 WN_70 {'n': 259, 'cond_bad': 0, 'late': 15, 'late_cap': 15, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[06:31:45     9.8s 1527MB] A4/A5 DMA60_lit W10_70 {'n': 240, 'cond_bad': 0, 'late': 3, 'late_cap': 3, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[06:31:45    10.0s 1527MB] A4/A5 DMA60_lit WN_70 {'n': 259, 'cond_bad': 0, 'late': 15, 'late_cap': 15, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[06:31:45    10.2s 1527MB] A4/A5 TS15 W10_70 {'n': 228, 'cond_bad': 0, 'late': 4, 'late_cap': 4, 'on_suspend': 0, 'on_exright': 2, 'g_mismatch': 0}
+[06:31:46    10.4s 1527MB] A4/A5 TS15 WN_70 {'n': 242, 'cond_bad': 0, 'late': 15, 'late_cap': 15, 'on_suspend': 0, 'on_exright': 2, 'g_mismatch': 0}
+[06:31:46    10.6s 1527MB] A4/A5 TS25 W10_70 {'n': 52, 'cond_bad': 0, 'late': 0, 'late_cap': 0, 'on_suspend': 0, 'on_exright': 0, 'g_mismatch': 0}
+[06:31:46    10.8s 1527MB] A4/A5 TS25 WN_70 {'n': 57, 'cond_bad': 1, 'late': 3, 'late_cap': 3, 'on_suspend': 0, 'on_exright': 0, 'g_mismatch': 1}
+[06:31:46    10.8s 1527MB] A4/A5 不過，停止 {'DMA60|W10_70': (0, 0), 'DMA60|WN_70': (0, 0), 'DMA60_lit|W10_70': (0, 0), 'DMA60_lit|WN_70': (0, 0), 'TS15|W10_70': (0, 0), 'TS15|WN_70': (0, 0), 'TS25|W10_70': (0, 0), 'TS25|WN_70': (1, 0)}
+[152] 06:32:11 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && cat > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/diag_a4.py <<'EOF'\n# 診斷 A4 停止的那一筆（只印該筆交易的進出日與 g 計算，不印帳戶報酬）\nimport sys; sys.path.insert(0, '/home/user/-/research/tw_stock_selection/agents/long_s10')\nimport numpy as np, s10long as SL\nP, U = SL.setup()\nma60 = SL.K.stlib.rmean(P.G, 60); ex = SL.exright_mask(P); sg = SL.get_sig('B2', 0)\nnav, lg, st = SL.myrun('TS25', 'WN_70')\na = SL.audit_daily(P, lg, 'TS25', sg, ma60, ex); df = a['_df']\nr = df[df['cond_bad']].iloc[0]; print(r.drop(['mark_t']).to_dict())\nt = lg[(lg['code'] == r['code']) & (lg['why'] == 'trail')]\nrow = t[t['ent_t'] == np.searchsorted(P.IDX.values, np.datetime64(r['ent']))].iloc[0]\nj, e, xt = int(row.j), int(row.ent_t), int(row.exit_t)\ng = (P.CF[e, j] / P.O[e, j]) * P.G[e:xt, j] / P.G[e, j]\ngr = (P.CF[e, j] / P.O[e, j]) * np.cumprod(np.r_[1.0, 1 + P.R[e + 1:xt, j]])\nfor k in range(len(g)):\n    u = e + k\n    print(str(P.IDX[u].date()), 'sig' if sg['sigrows'][u] else '   ', 'X0', bool(sg['XV']['E0'][u, j]), 'gG %.6f' % g[k], 'gR %.6f' % gr[k],\n          'ratioG %.6f' % (g[k] / np.maximum.accumulate(g)[k]), 'ratioR %.6f' % (gr[k] / np.maximum.accumulate(gr)[k]), 'O', P.O[u, j], 'C', P.C[u, j], 'R', P.R[u, j])\nprint('exit', str(P.IDX[xt].date()), 'shares', row.shares)\nEOF\npython3 -I -B /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/diag_a4.py 2>&1 | tail -60; date -u"}
+[153] 06:32:19 RESULT: 2011-05-31     X0 False gG 1.684685 gR 1.684685 ratioG 0.968912 ratioR 0.968912 O 187.0 C 187.0 R 0.024657534246575352
+2011-06-01     X0 False gG 1.792793 gR 1.792793 ratioG 1.000000 ratioR 1.000000 O 189.0 C 199.0 R 0.06417112299465244
+2011-06-02     X0 False gG 1.684685 gR 1.684685 ratioG 0.939698 ratioR 0.939698 O 193.0 C 187.0 R -0.06030150753768848
+2011-06-03     X0 False gG 1.720721 gR 1.720721 ratioG 0.959799 ratioR 0.959799 O 187.0 C 191.0 R 0.021390374331550888
+2011-06-07     X0 False gG 1.743243 gR 1.743243 ratioG 0.972362 ratioR 0.972362 O 195.0 C 193.5 R 0.01308900523560208
+2011-06-08     X0 False gG 1.774775 gR 1.774775 ratioG 0.989950 ratioR 0.989950 O 194.5 C 197.0 R 0.01808785529715773
+2011-06-09     X0 False gG 1.761261 gR 1.761261 ratioG 0.982412 ratioR 0.982412 O 197.0 C 195.5 R -0.0076142131979695105
+2011-06-10     X0 False gG 1.680180 gR 1.680180 ratioG 0.937186 ratioR 0.937186 O 197.0 C 186.5 R -0.04603580562659848
+2011-06-13 sig X0 False gG 1.666667 gR 1.666667 ratioG 0.929648 ratioR 0.929648 O 185.0 C 185.0 R -0.008042895442359255
+2011-06-14     X0 False gG 1.693694 gR 1.693694 ratioG 0.944724 ratioR 0.944724 O 185.0 C 188.0 R 0.016216216216216273
+2011-06-15     X0 False gG 1.653153 gR 1.653153 ratioG 0.922111 ratioR 0.922111 O 189.0 C 183.5 R -0.02393617021276595
+2011-06-16     X0 False gG 1.549550 gR 1.549550 ratioG 0.864322 ratioR 0.864322 O 175.5 C 172.0 R -0.06267029972752047
+2011-06-17     X0 False gG 1.509009 gR 1.509009 ratioG 0.841709 ratioR 0.841709 O 172.0 C 167.5 R -0.026162790697674465
+2011-06-20     X0 False gG 1.549550 gR 1.549550 ratioG 0.864322 ratioR 0.864322 O 169.5 C 172.0 R 0.02686567164179099
+2011-06-21     X0 False gG 1.612613 gR 1.612613 ratioG 0.899497 ratioR 0.899497 O 178.0 C 179.0 R 0.04069767441860472
+2011-06-22     X0 False gG 1.693694 gR 1.693694 ratioG 0.944724 ratioR 0.944724 O 182.5 C 188.0 R 0.05027932960893855
+2011-06-23     X0 False gG 1.644144 gR 1.644144 ratioG 0.917085 ratioR 0.917085 O 189.0 C 182.5 R -0.0292553191489362
+2011-06-24     X0 False gG 1.662162 gR 1.662162 ratioG 0.927136 ratioR 0.927136 O 184.5 C 184.5 R 0.010958904109588996
+2011-06-27     X0 False gG 1.666667 gR 1.666667 ratioG 0.929648 ratioR 0.929648 O 182.0 C 185.0 R 0.0027100271002709064
+2011-06-28     X0 False gG 1.635135 gR 1.635135 ratioG 0.912060 ratioR 0.912060 O 186.0 C 181.5 R -0.018918918918918948
+2011-06-29     X0 False gG 1.644144 gR 1.644144 ratioG 0.917085 ratioR 0.917085 O 183.0 C 182.5 R 0.005509641873278293
+20
+[156] 06:32:31 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B - <<'EOF'\np='s10long.py'; s=open(p).read()\na=\"\"\"            hr = np.flatnonzero(gr <= pr * (1 - trail))\n            cr = (e + int(hr[0])) if len(hr) else None\n            if cr != cand:\n                gmis = True\n                cand = cr\"\"\"\nb=\"\"\"            hr = np.flatnonzero(gr <= pr * (1 - trail) * (1 + 1e-9))   # 1e-9：連乘順序不同的浮點誤差（正式跑第 1 次停在 1 筆恰好 0.750000 的邊界）\n            cr = (e + int(hr[0])) if len(hr) else None\n            if cr != cand:\n                gmis = True\n                cand = cr\"\"\"\nassert s.count(a)==1; s=s.replace(a,b); open(p,'w').write(s)\nEOF\nls /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/; python3 -I -B /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/diag_a4.py 2>&1 | head -2"}
+[157] 06:32:39 RESULT: actlog.txt
+diag_a4.py
+dry
+dry1_stdout.txt
+dry2_stdout.txt
+formal_stdout.txt
+probe1.txt
+probe2.txt
+Traceback (most recent call last):
+  File "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/diag_a4.py", line 8, in <module>
+[159] 06:32:51 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && S=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10 && mv $S/formal_stdout.txt $S/formal1_stopped_stdout.txt && cp CODE.sha256 $S/CODE.sha256.v1 && sha256sum probe_signal.py probe_log.txt s10long.py run_long_s10.py > CODE.sha256 && cat >> $S/actlog.txt <<'EOF'\n06:31:35-06:31:46 正式跑第 1 次：驗收 A0～A3 全過（印出 A0_v3 期末 52,939,143、日曆天 23.50%、MDD −49.91%、627 筆；WN 641 筆），A4/A5 印出 8 組計數，TS25×WN_70 1 筆 cond_bad → 依 PREREG 停止（exit 3），沒有進主迴圈、沒有任何 ckpt、沒有 results.json。\n06:32:0x-06:32:19 診斷：scratchpad/long_s10/diag_a4.py 跑 TS25×WN_70 主路徑一次，印出該筆（2011 年一檔、進場 2011-05 下旬、2011-08-22 標記、08-23 出場、1,000 股）逐日 O/C/R/G 與 g、g/最高 g；g/最高＝0.750000 恰在門檻；引擎浮點判成立、audit 用 np.cumprod 連乘順序不同判不成立 → audit 浮點問題，不是觸發錯。沒有印帳戶淨值或報酬。\n06:33 修 s10long.audit_daily：R 版核對加 1e-9 相對容忍；重算 CODE.sha256（舊版存 scratchpad CODE.sha256.v1）；diag 再跑一次確認 cond_bad＝0（因無 cond_bad 而 IndexError 結束）\nEOF\ncat CODE.sha256; date -u"}
+[160] 06:32:51 RESULT: 729c58026199ba08986d19338a32c9161830ef3023ae0421cd6a4966704e2620  probe_signal.py
+490de6492f9c32211c5e4f37b4953ca220163e17ef72a3106f538c1c4edb3e1d  probe_log.txt
+bc93a43a4aa18b56227ecfc5510f7d53b3acbbe6020239047a3129893fe73775  s10long.py
+681525ef54b7c3512d0b83e909d0adfa03610dd6fbb7d39d4a9b71f4152405d1  run_long_s10.py
+Sun Dec  6 06:32:51 UTC 2026
+[161] 06:33:00 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && echo \"$(date -u +%H:%M:%S) 正式跑第 2 次開始\" >> /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/actlog.txt && python3 -I -B run_long_s10.py > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt 2>&1; echo exit $?; date -u", "timeout": 7000000, "run_in_background": true}
+[162] 06:33:01 RESULT: Command running in background with ID: b4ffxsri0. Output is being written to: /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tasks/b4ffxsri0.output. You will be notified when it completes. To check interim output, use Read on that file path.
+Session cwd remains /home/user/-; directory changes made by the backgrounded command do not apply to subsequent commands.
+[163] 06:33:07 TOOL Monitor: {"command": "F=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt; tail -n +1 -F $F 2>/dev/null | grep --line-buffered -E \"停止|Traceback|Error|A4/A5|組 v3 E0|組 mf045 E0 W10|組 x125 E0 W10|組 v2 E0 W10|完成|A6|A7\"", "description": "LONG-S10 formal run 2 progress/failures", "timeout_ms": 1800000}
+[164] 06:33:07 RESULT: Monitor started (task bpn1e8ft1, expires in 30m unless the source ends first; you get one notice at expiry — re-arm if you still need the watch). You will be notified on each event. Keep working — do not poll or sleep. Events may arrive while you are waiting for the user — an event is not their reply.
+[165] 06:33:13 TOOL Bash: {"command": "cat /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tasks/bpn1e8ft1.output 2>/dev/null | tail -5; tail -2 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt | cut -c1-200"}
+[166] 06:33:13 RESULT: [06:33:11     9.7s 1362MB] 驗收 A3 {'trail1.0_daily': True, 'trail1.0_sig': True, 'requal1e4': True, 'DMA60_X=E0': True, 'ok': True}
+[06:33:12    10.2s 1526MB] A4/A5 DMA60 W10_70 {'n': 240, 'cond_bad': 0, 'late': 3, 'late_cap': 3, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[06:33:12    10.4s 1526MB] A4/A5 DMA60 WN_70 {'n': 259, 'cond_bad': 0, 'late': 15, 'late_cap': 15, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[06:33:12    10.6s 1526MB] A4/A5 DMA60_lit W10_70 {'n': 240, 'cond_bad': 0, 'late': 3, 'late_cap': 3, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[06:33:12    10.9s 1526MB] A4/A5 DMA60_lit WN_70 {'n': 259, 'cond_bad': 0, 'late': 15, 'late_cap': 15, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[06:33:12    10.6s 1526MB] A4/A5 DMA60_lit W10_70 {'n': 240, 'cond_bad': 0, 'late': 3, 'late_cap': 3, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[06:33:12    10.9s 1526MB] A4/A5 DMA60_lit WN_70 {'n': 259, 'cond_bad': 0, 'late': 15, 'late_cap': 15, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0}
+[171] 06:33:17 TEXT: I'll wait for the run to finish.
+[172] 06:33:19 TOOL Bash: {"command": "F=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt; until grep -qE \"主判定|停止|Traceback\" $F; do sleep 5; done; tail -4 $F | cut -c1-300", "timeout": 5400000, "run_in_background": true}
+[173] 06:33:19 RESULT: Command running in background with ID: bebek8rxw. Output is being written to: /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tasks/bebek8rxw.output. You will be notified when it completes. To check interim output, use Read on that file path.
+[181] 06:33:22 TOOL TaskStop: {"task_id": "bpn1e8ft1"}
+[182] 06:33:22 RESULT: {"message":"Successfully stopped task: bpn1e8ft1 (F=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt; tail -n +1 -F $F 2>/dev/null | grep --line-buffered -E \"停止|Traceback|Error|A4/A5|組 v3 E0|組 mf045 E0 W10|組 x125 E0 W10|組 v2 E0 W10|完成|A6|A7\")","task_id":"bpn1e8ft1","task_type":"local_bash","command":"F=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt; tail -n +1 -F $F 2>/dev/null | grep --line-buffered -E \"停止|Traceback|Error|A4/A5|組 v3 E0|組 mf045 E0 W10|組 x125 E0 W10|組 v2 E0 W10|完成|A6|A7\""}
+[183] 06:33:26 TEXT: Waiting for the completion notification.
+[184] 06:33:27 TOOL Bash: {"command": "F=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/formal_stdout.txt; until grep -qE \"主判定|停止|Traceback\" $F; do sleep 5; done; tail -6 $F | cut -c1-400", "timeout": 590000}
+[185] 06:42:43 RESULT: [06:42:20   558.5s 1526MB] 組 v2 RQ6 WN_70 runs 2680
+[06:42:25   563.2s 1526MB] A6 自寫統計對 longlib 最大差 1.7763568394002505e-15
+[06:42:25   563.3s 1526MB] A7 {'same_index': True, 'max_abs_cents': 0.0}
+[06:42:33   571.7s 1526MB] MASK、禁買完成 runs 2748
+[06:42:40   578.2s 1526MB] 完成 runs 2748 secs 578.2 maxrss 1526
+[06:42:40   578.2s 1526MB] 主判定 不通過：維持現行出場（E0） | MANO 長期不支持：建議撤銷「可選」
+[188] 06:42:57 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && echo \"06:42:40 正式跑第 2 次完成（2,748 次、578 秒、峰值 1,526MB）；之後讀 results.json 寫 FINDINGS\" >> /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10/actlog.txt; python3 -I -B - <<'EOF'\nimport json; d=json.load(open('results.json'))\nV=d['verdicts']; print(json.dumps(V,ensure_ascii=False))\nprint(d['family_verdict']); print(json.dumps(d['train_best'],ensure_ascii=False)); print(d['stop_rule'])\nL=d['labels']['v3']\nfor c in ('W10_70','WN_70'):\n  print('==',c)\n  for v in L:\n    print(v, ' | '.join(f\"{s}:{L[v][c][s]['ret']['npos']},{L[v][c][s]['ret']['med']:+.2f},{L[v][c][s]['ret']['label']}/{L[v][c][s]['dd']['nshallow']},{L[v][c][s]['dd']['med']:+.2f},{L[v][c][s]['dd']['label']}\" for s in ('TR','VA','H1','H2','V1','V2','D5')))\nEOF"}
+[189] 06:42:58 RESULT: {"main": {"train_seg": "TR", "candidates": [], "status": {}, "overall": "不通過：維持現行出場（E0）", "MANO": "長期不支持：建議撤銷「可選」", "MANO_bad_cells": {"TR": [], "VA": []}}, "DATA05_D5": {"train_seg": "D5", "candidates": [], "status": {}, "overall": "不通過：維持現行出場（E0）", "MANO": "長期不支持：建議撤銷「可選」", "MANO_bad_cells": {"D5": [], "VA": []}}, "x125": {"train_seg": "TR", "candidates": [], "status": {}, "overall": "不通過：維持現行出場（E0）", "MANO": "長期不確認：好處只在 2019 年後", "MANO_bad_cells": {"TR": [], "VA": []}}, "x2": {"train_seg": "TR", "candidates": [], "status": {}, "overall": "不通過：維持現行出場（E0）", "MANO": "長期不確認：好處只在 2019 年後", "MANO_bad_cells": {"TR": [], "VA": []}}, "v2": {"train_seg": "TR", "candidates": [], "status": {}, "overall": "不通過：維持現行出場（E0）", "MANO": "長期不確認：好處只在 2019 年後", "MANO_bad_cells": {"TR": [], "VA": []}}}
+{'v3': {'W10_70': '沒被挑過', 'WN_70': '沒被挑過', 'E0_is_best': {'TR': '前段', 'VA': '不是', 'FULL': '不是', 'H1': '前段', 'H2': '不是', 'V1': '不是', 'V2': '不是', 'D5': '不是'}}, 'x125': {'W10_70': '沒被挑過', 'WN_70': '沒被挑過', 'E0_is_best': {'TR': '前段', 'VA': '不是', 'FULL': '不是', 'H1': '前段', 'H2': '不是', 'V1': '不是', 'V2': '不是', 'D5': '不是'}}, 'x2': {'W10_70': '沒被挑過', 'WN_70': '沒被挑過', 'E0_is_best': {'TR': '前段', 'VA': '不是', 'FULL': '不是', 'H1': '前段', 'H2': '不是', 'V1': '不是', 'V2': '不是', 'D5': '不是'}}, 'v2': {'W10_70': '沒被挑過', 'WN_70': '沒被挑過', 'E0_is_best': {'TR': '前段', 'VA': '不是', 'FULL': '不是', 'H1': '是', 'H2': '不是', 'V1': '不是', 'V2': '不是', 'D5': '不是'}}}
+{"v_star": "TS15M", "train_score": {"R10": -1.1371280467042888, "R15": -0.5726167657612469, "R30": -0.8847865410224254, "MA20": -1.6115305702737726, "MANO": -0.5799725101153841, "DMA60": -2.648741975269603, "TS15": -1.8362993751149026, "TS25": -0.29537537605551223, "TS15M": 0.027171389637214993, "RQ6": -0.30015521741052487}, "VA_labels": {"W10_70": {"npos": 15, "med": 1.5278104664622427, "label": "差不多", "edge": false}, "WN_70": {"npos": 17, "med": 1.2882543655969636, "label": "差不多", "edge": false}}, "VA_rank": {"W10_70": 4, "WN_70": 5}, "spearman_TR_VA": {"W10_70": 0.5272727272727273, "WN_70": 0.39090909090909093}}
+{'v3': {'TR': '不能', 'VA': '部分', 'H1': '不能', 'H2': '部分', 'V1': '不能', 'V2': '部分', 'FULL': '不能', 'D5': '不能', 'long': '不能'}, 'x125': {'TR': '不能', 'VA': '部分', 'H1': '不能', 'H2': '部分', 'V1': '不能', 'V2': '部分', 'FULL': '不能', 'D5': '不能', 'long': '不能'}, 'x2': {'TR': '不能', 'VA': '部分', 'H1': '不能', 'H2': '部分', 'V1': '不能', 'V2': '部分', 'FULL': '不能', 'D5': '不能', 'long': '不能'}, 'v2': {'TR': '不能', 'VA': '部分', 'H1': '不能', 'H2': '部分', 'V1': '不能', 'V2': '部分', 'FULL': '不能
+[192] 06:43:09 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B - <<'EOF'\nimport json; d=json.load(open('results.json'))\nF=d['family']['v3']\nfor c in F:\n  for s in ('TR','VA','FULL','H1','H2','D5'):\n    f=F[c][s]; print(c,s,'E0 %.2f fam %.2f min %.2f(%s) max %.2f(%s) P3 %+.2f rank %d/%d mddrank %d pool %.2f p10 %.2f'%(f['median_by_exit']['E0']*100,f['family_median']*100,f['family_min']*100,f['argmin'],f['family_max']*100,f['argmax'],f['P3_pp'],f['rank_ret'],11,f['rank_mdd'],f['pool220_median']*100,f['pool220_p10']*100))\nP=d['paths']['v3']\nprint('--- paths median TR/VA/FULL cagr, mdd median TR/VA ; main TR/VA/FULL cagr/mdd')\nfor k,v in P.items():\n  print(k, 'med %.2f/%.2f/%.2f  mdd %.2f/%.2f | main %.2f/%.2f/%.2f mdd %.2f/%.2f/%.2f cal %.2f | beat0050 VA %d TR %d'%(v['TR']['cagr_median']*100,v['VA']['cagr_median']*100,v['FULL']['cagr_median']*100,v['TR']['mdd_median']*100,v['VA']['mdd_median']*100,v['TR']['main_cagr']*100,v['VA']['main_cagr']*100,v['FULL']['main_cagr']*100,v['TR']['main_mdd']*100,v['VA']['main_mdd']*100,v['FULL']['main_mdd']*100,v['full_cal_main']*100,v['n_beat_0050_VA'],v['n_beat_0050_TR']))\nb=d['bench_0050']; print('0050', {k:round(b[k]['cagr']*100,2) for k in ('TR','VA','FULL','H1','H2')}, {k:round(b[k]['mdd']*100,2) for k in ('TR','VA','FULL')}, 'half', round(b['half1']*100,2), round(b['half2']*100,2))\nEOF"}
+[193] 06:43:09 RESULT: W10_70 TR E0 7.73 fam 7.42 min 6.10(DMA60) max 7.77(TS15M) P3 +0.32 rank 2/11 mddrank 1 pool 7.37 p10 6.09
+W10_70 VA E0 47.28 fam 47.28 min 43.73(R10) max 48.81(MANO) P3 +0.00 rank 6/11 mddrank 8 pool 47.46 p10 43.83
+W10_70 FULL E0 22.64 fam 22.64 min 20.77(DMA60) max 23.28(TS15M) P3 +0.00 rank 6/11 mddrank 1 pool 22.40 p10 20.74
+W10_70 H1 E0 7.40 fam 6.79 min 5.66(DMA60) max 7.64(R30) P3 +0.62 rank 2/11 mddrank 1 pool 6.79 p10 5.63
+W10_70 H2 E0 8.84 fam 8.84 min 6.80(R30) max 10.32(MANO) P3 +0.00 rank 6/11 mddrank 8 pool 8.63 p10 6.08
+W10_70 D5 E0 9.08 fam 9.08 min 7.36(DMA60) max 9.51(TS25) P3 +0.00 rank 5/11 mddrank 3 pool 9.04 p10 7.26
+WN_70 TR E0 11.55 fam 10.60 min 8.13(DMA60) max 11.55(E0) P3 +0.95 rank 1/11 mddrank 1 pool 10.70 p10 8.21
+WN_70 VA E0 58.08 fam 58.20 min 52.90(R10) max 62.03(MANO) P3 -0.11 rank 7/11 mddrank 7 pool 57.95 p10 52.41
+WN_70 FULL E0 29.45 fam 28.78 min 25.69(TS15) max 31.12(MANO) P3 +0.67 rank 3/11 mddrank 1 pool 28.52 p10 25.21
+WN_70 H1 E0 11.58 fam 10.52 min 7.57(DMA60) max 12.22(R30) P3 +1.06 rank 2/11 mddrank 1 pool 10.35 p10 7.43
+WN_70 H2 E0 12.05 fam 12.05 min 7.72(R30) max 15.65(TS25) P3 +0.00 rank 6/11 mddrank 10 pool 12.12 p10 6.99
+WN_70 D5 E0 12.29 fam 11.60 min 9.24(DMA60) max 13.32(MANO) P3 +0.70 rank 4/11 mddrank 7 pool 11.84 p10 9.22
+--- paths median TR/VA/FULL cagr, mdd median TR/VA ; main TR/VA/FULL cagr/mdd
+E0|W10_70 med 7.73/47.28/22.64  mdd -50.00/-33.06 | main 7.71/50.15/23.44 mdd -49.91/-31.52/-49.91 cal 23.50 | beat0050 VA 20 TR 20
+E0|WN_70 med 11.55/58.08/29.45  mdd -47.20/-39.47 | main 10.70/66.35/30.84 mdd -46.90/-35.39/-46.90 cal 30.92 | beat0050 VA 20 TR 20
+R10|W10_70 med 7.36/43.73/21.22  mdd -51.59/-31.65 | main 7.05/46.52/21.77 mdd -52.13/-30.39/-52.13 cal 21.82 | beat0050 VA 20 TR 20
+R10|WN_70 med 10.05/52.90/26.47  mdd -49.55/-38.43 | main 8.75/59.63/27.31 mdd -53.02/-35.21/-53.02 cal 27.37 | beat0050 VA 20 TR 20
+R15|W10_70 med 7.42/47.21/22.64  mdd -50.06/-31.76 | main 7.24/49.04/22.75 mdd -50.36/-30.32/-50.36 cal 22.81 | beat0050 VA 20 TR 20
+R15|WN_70 med 10.60/58.20/28.51  mdd -47.95/-39.52 | main 9.62/65.63/29.85 mdd -48.23/-34.12/-48.23 cal 29.93 | beat0050 VA 20 TR 20
+R30|W10_70 med 7.38/45.37/22.02  mdd -50.52/-35.88 | main 7.50/47.86/22.53 mdd -50.43/-34.18/-50.43 cal 22.58 | beat0050 VA 20 TR 20
+R30|WN_70 med 10.36/57.14/27.73  mdd -47.54/-45.18 | main 9.66/64.16/29.41 mdd -47.26/-40.89/-47.26 cal 29.49 | beat0050 VA 20 TR 20
+MA20|W10_70 med 7.02/48.43/22.61  mdd -51.18/-31.27 | main
+[195] 06:43:25 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B - <<'EOF'\nimport json; d=json.load(open('results.json'))\nB=d['bears']\nks=list(B['W10_70']['E0'])\nprint(ks)\nfor c in B:\n  print('==',c)\n  for e,v in B[c].items():\n    s=' '.join(f\"{v[k]['median']*100:6.2f}\" for k in ks)\n    if e!='E0': s+=' | '+' '.join(f\"{v[k]['vsE0']['med']:+.2f}({v[k]['vsE0']['nshallow']}){v[k]['vsE0']['label'][:1]}\" for k in ks)\n    print(e,s)\nprint('-- underwater E0 main & median')\nfor c in B:\n  for k in ks:\n    u=B[c]['E0'][k]; print(c,k,round(u['uw_median']*100,2), u['uw_main'])\nprint('-- uw vsE0 MANO, TS15, DMA60')\nfor c in B:\n  for e in ('MANO','TS15','DMA60','MA20','TS15M'):\n    print(c,e,' '.join(f\"{B[c][e][k]['uw_vsE0']['med']:+.2f}({B[c][e][k]['uw_vsE0']['nshallow']})\" for k in ks))\nEOF"}
+[196] 06:43:25 RESULT: ['2008', '2011', '2015', '2018', '2020上半', '2022', '2024-07～2025-04']
+== W10_70
+E0 -49.90 -25.96 -19.97 -20.92 -25.89 -28.58 -33.06
+R10 -50.99 -26.26 -21.04 -19.37 -25.82 -28.09 -31.65 | -0.37(1)差 -0.27(7)差 -1.06(5)較 +0.94(18)差 +0.26(14)差 -1.19(5)較 +1.70(20)較
+R15 -50.05 -26.31 -19.86 -19.08 -25.67 -28.35 -31.76 | -0.44(4)差 -0.23(5)差 +0.00(10)差 +1.29(20)較 +0.05(12)差 +0.02(10)差 +1.22(20)較
+R30 -50.52 -26.29 -20.25 -20.86 -26.14 -29.05 -35.88 | -0.61(0)差 -0.29(6)差 -0.01(7)差 -0.60(8)差 -0.05(9)差 -0.56(5)差 -2.79(4)較
+MA20 -51.17 -25.62 -20.13 -17.77 -26.37 -29.79 -29.19 | -1.17(0)較 +0.09(11)差 +0.09(13)差 +1.05(14)差 -0.04(9)差 -2.80(5)較 +4.02(20)較
+MANO -53.58 -26.67 -20.17 -25.46 -25.18 -31.92 -30.31 | -3.89(0)較 -0.60(6)差 -0.30(9)差 -4.41(3)較 +0.38(19)差 -4.43(1)較 +2.64(20)較
+DMA60 -50.52 -28.64 -21.07 -17.41 -25.71 -31.88 -29.73 | -0.40(6)差 -1.60(1)較 -0.87(6)差 +3.17(15)較 -0.09(9)差 -4.13(0)較 +3.17(20)較
+TS15 -51.11 -26.63 -21.57 -18.02 -26.50 -29.88 -32.15 | -1.05(0)較 -0.43(7)差 -1.26(1)較 +2.45(15)較 -0.35(7)差 -2.73(3)較 +0.97(20)差
+TS25 -51.40 -26.43 -20.25 -17.01 -25.86 -28.66 -33.18 | -1.48(0)較 -0.51(5)差 -0.07(5)差 +3.90(17)較 -0.02(9)差 +0.04(10)差 +0.08(10)差
+TS15M -50.68 -26.02 -19.97 -18.67 -25.96 -30.99 -31.77 | -0.62(0)差 +0.02(13)差 +0.00(12)差 +1.07(17)較 -0.00(10)差 -2.37(0)較 +1.38(19)較
+RQ6 -49.90 -25.96 -19.95 -21.47 -25.92 -28.23 -33.13 | +0.00(0)差 +0.00(4)差 +0.00(13)差 -0.02(6)差 +0.00(11)差 -0.07(9)差 +0.00(11)差
+== WN_70
+E0 -47.01 -30.65 -21.18 -33.82 -23.52 -27.77 -39.47
+R10 -49.40 -30.51 -22.56 -28.76 -23.41 -26.11 -38.43 | -1.23(3)較 -0.69(6)差 -1.24(4)較 +2.67(18)較 +0.70(11)差 -0.07(9)差 +2.91(17)較
+R15 -47.37 -31.11 -21.07 -28.66 -23.19 -27.47 -39.52 | -0.76(4)差 -0.77(3)差 +0.07(11)差 +2.56(20)較 +0.48(15)差 -0.23(10)差 +1.11(14)差
+R30 -47.54 -30.40 -21.39 -32.34 -23.30 -28.19 -45.18 | -0.57(0)差 -0.03(9)差 -0.04(10)差 -0.17(10)差 -0.46(5)差 -0.65(7)差 -4.63(0)較
+MA20 -49.59 -29.80 -20.42 -27.62 -24.33 -28.81 -32.58 | -1.97(0)較 +0.09(10)差 +0.46(13)差 +4.95(20)較 -0.47(8)差 -2.51(5)較 +8.26(20)較
+MANO -53.47 -35.52 -19.61 -42.98 -23.97 -31.01 -36.60 | -4.70(0)較 -3.84(2)較 +1.17(18)較 -9.54(0)較 +0.24(12)差 -5.13(5)較 +5.13(19)較
+DMA60 -48.71 -34.64 -23.86 -23.13 -23.28 -29.44 -35.11 | -1.56(5)較 -3.44(1)較 -4.03(4)較 +9.22(20)較 +0.34(12)差 -3.06(5)較 +6.03(20)較
+TS15 -49.96 -32.56 -24.81 -21.99 -24.23 -28.25 -39.18 | -2.44(0)較 -0.42(9)差 -3.65(3)較 +10.67(20)較 -0.70(3)差 -1.93(4)較 +2.26(17)較
+TS25 -49.72 -32.19 -21.87 -25.58 -23.44 -27.33 -39.73 | -2.68(0)較 -1.66(1)較 -0.17(5)差 +7.84(20)較 -0.00(10)差 +0.39(12)
+[198] 06:43:34 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B - <<'EOF'\nimport json; d=json.load(open('results.json'))\nfrom collections import Counter\nprint(Counter(v['cls'] for v in d['eight'].values()))\nfor k,v in d['eight'].items():\n  print(k, v['n_pass'], v['cls'], [kk for kk,b in v['items'].items() if not b], {kk:round(x*100,2) for kk,x in v['values'].items() if kk in('half1','blk_VA','x2_FULL')})\nfor s in ('mf045','mf055','x125','x2','v2'):\n  L=d['labels'][s]\n  print(s, {v:{c:{sg:(L[v][c][sg]['ret']['npos'],round(L[v][c][sg]['ret']['med'],2),L[v][c][sg]['ret']['label']) for sg in ('TR','VA')} for c in L[v]} for v in ('MANO','MA20','TS15M')})\nprint(d['family_verdict']); \nfor s in ('x125','x2','v2'):\n  F=d['family'][s]; print(s,{c:{sg:(round(F[c][sg]['P3_pp'],2),F[c][sg]['rank_ret']) for sg in ('TR','VA')} for c in F})\nprint(json.dumps(d['labels_DMA60_lit']['W10_70']['TR'],ensure_ascii=False))\nEOF"}
+[199] 06:43:34 RESULT: Counter({'值得上 XQ 測': 22})
+E0|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 19.98, 'blk_VA': 46.11, 'half1': 6.77}
+E0|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 24.38, 'blk_VA': 54.85, 'half1': 9.45}
+R10|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 17.37, 'blk_VA': 42.61, 'half1': 5.8}
+R10|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 20.5, 'blk_VA': 52.62, 'half1': 6.3}
+R15|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 18.76, 'blk_VA': 45.28, 'half1': 5.98}
+R15|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 23.26, 'blk_VA': 54.23, 'half1': 7.52}
+R30|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 18.75, 'blk_VA': 43.81, 'half1': 6.45}
+R30|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 22.89, 'blk_VA': 54.09, 'half1': 7.97}
+MA20|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 19.49, 'blk_VA': 44.45, 'half1': 6.28}
+MA20|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 23.1, 'blk_VA': 56.22, 'half1': 7.8}
+MANO|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 20.16, 'blk_VA': 44.22, 'half1': 6.29}
+MANO|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 24.7, 'blk_VA': 54.01, 'half1': 9.11}
+DMA60|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 18.16, 'blk_VA': 42.78, 'half1': 5.9}
+DMA60|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 20.63, 'blk_VA': 51.66, 'half1': 5.91}
+TS15|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 18.49, 'blk_VA': 42.71, 'half1': 6.23}
+TS15|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 21.56, 'blk_VA': 50.74, 'half1': 7.28}
+TS25|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 20.0, 'blk_VA': 45.24, 'half1': 6.19}
+TS25|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 24.11, 'blk_VA': 54.11, 'half1': 8.56}
+TS15M|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 20.4, 'blk_VA': 45.91, 'half1': 6.75}
+TS15M|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 24.91, 'blk_VA': 56.8, 'half1': 8.72}
+RQ6|W10_70 8 值得上 XQ 測 [] {'x2_FULL': 20.47, 'blk_VA': 45.96, 'half1': 6.76}
+RQ6|WN_70 8 值得上 XQ 測 [] {'x2_FULL': 24.65, 'blk_VA': 55.32, 'half1': 8.69}
+mf045 {'MANO': {'W10_70': {'TR': (5, -0.42, '差不多'), 'VA': (20, 1.88, '差不多')}, 'WN_70': {'TR': (6, -0.68, '差不多'), 'VA': (20, 3.19, '好')}}, 'MA20': {'W10_70': {'TR': (1, -0.73, '差不多'), 'VA': (16, 0.79, '差不多')}, 'WN_70': {'TR': (0, -2.32, '差'), 'VA': (19, 2.22, '好')}}, 'TS15M': {'W10_70': {'TR': (14, 0.16, '差不多'), 'VA': (15, 1.44, '差不多')}, 'WN_70': {'TR': (10, 0.0, '差不多'), 'VA': (18, 1.09, '差不多')}}}
+mf055 {'MANO': {'W10_70': {'TR': (4, -0.28, '差不多'), 'VA': (20, 2.0, '好')}, 'WN_70': {'TR': (9, -0.14, '差不多'), 'VA': (20, 3.22, '好')}}, 'MA20': {'W10_70': {'TR': (0, -0.83, '差不多'), 'VA': (14, 0.9, '差不多')}, 'WN_70': {'TR': (0, -2.16, '差'), 'VA': (19, 2.16, '好')}}, 'TS15M': {'W10_70': {'TR': (11, 0.08, '差不多'), 'VA': (15, 1.52, '差不多')}, 'WN_70': {'TR': (12, 0.21, '差不多'), 'VA': (14, 1.17, '差不多')}}}
+x125 {'MANO'
+[201] 06:43:45 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B - <<'EOF'\nimport json; d=json.load(open('results.json'))\nC=d['concentration']\nfor c in C:\n  for v in ('MANO','MA20','TS15M','DMA60','TS15','R10'):\n    x=C[c][v]; print(c,v,'tot %.0f'%x['total_pnl_diff'],'top1 %.2f top3 %.2f'%(x['share_top1'] or 0,x['share_top3'] or 0),[(a,round(b/1e6,2)) for a,b in x['top5']])\nprint(json.dumps(d['posthoc'],ensure_ascii=False))\nfor k in ('E0|W10_70','MANO|W10_70','MANO|WN_70','E0|WN_70','MA20|WN_70','TS15M|W10_70','TS15M|WN_70'):\n  r=d['reports'][k]; tv=r['train_valid']; print(k, {s:(round(x['CAGR']*100,2),round(x['maxDD']*100,2),round(x['sharpe'],3),round(x['dsr'],3)) for s,x in tv.items()}, 'full', round(r['seg']['全期']['dsr'],3))\nfor k in ('MANO','MA20','TS15M','DMA60','R10'):\n  for c in ('W10_70','WN_70'):\n    m=d['mask_main'][f'{k}|{c}']; b=d['block5_main'][f'{k}|{c}']\n    print('MASK',k,c,{s:round(m[s]['d_cagr_pp'],2) for s in ('TR','VA','FULL')},'| block5 dTR %.2f dVA %.2f dFULL %.2f'%(b['d_TR_pp'],b['d_VA_pp'],b['d_FULL_pp']))\nprint('blocked E0 W10', d['block5_main']['E0|W10_70']['blocked']); print('blocked MANO W10', d['block5_main']['MANO|W10_70']['blocked']); print('blocked MANO WN', d['block5_main']['MANO|WN_70']['blocked'])\ny=d['yearly']\nfor c in ('W10_70','WN_70'):\n  for v in ('MANO','MA20','TS15M','DMA60','TS15'):\n    print(c,v,' '.join(f\"{yy}:{(y[f'{v}|{c}'][yy]-y[f'E0|{c}'][yy])*100:+.1f}\" for yy in y[f'E0|{c}']))\nprint('E0 W10 yearly',{k:round(v*100,1) for k,v in y['E0|W10_70'].items()})\nEOF"}
+[202] 06:43:45 RESULT: W10_70 MANO tot 6655315 top1 0.48 top3 0.77 [('2408', 3.16), ('6442', 1.03), ('7750', 0.92), ('3006', 0.85), ('2344', 0.85)]
+W10_70 MA20 tot -3661062 top1 0.72 top3 1.48 [('6213', -2.64), ('2451', -1.64), ('8996', -1.16), ('8271', -0.88), ('6191', -0.45)]
+W10_70 TS15M tot 788268 top1 3.02 top3 3.78 [('2059', 2.38), ('8021', 0.34), ('2344', 0.26), ('6442', 0.24), ('3047', 0.19)]
+W10_70 DMA60 tot -7718381 top1 0.15 top3 0.37 [('2451', -1.18), ('2408', -0.96), ('3017', -0.71), ('2482', -0.66), ('2887', -0.6)]
+W10_70 TS15 tot -13192887 top1 0.19 top3 0.53 [('6213', -2.56), ('2408', -2.29), ('2059', -2.12), ('2344', -1.77), ('2451', -1.59)]
+W10_70 R10 tot -12775547 top1 0.25 top3 0.47 [('2408', -3.17), ('3653', -1.69), ('8996', -1.2), ('2451', -0.97), ('3017', -0.96)]
+WN_70 MANO tot 34763425 top1 0.38 top3 0.61 [('2408', 13.16), ('6442', 4.44), ('3563', 3.48), ('3006', 3.15), ('3653', 2.46)]
+WN_70 MA20 tot -24792735 top1 0.47 top3 0.83 [('6213', -11.53), ('8996', -4.51), ('8271', -4.5), ('2451', -3.75), ('7750', -3.01)]
+WN_70 TS15M tot 655174 top1 9.44 top3 15.68 [('2059', 6.19), ('2408', 2.36), ('8021', 1.72), ('3653', 1.19), ('6213', 1.16)]
+WN_70 DMA60 tot -63030751 top1 0.11 top3 0.26 [('2408', -6.73), ('3653', -4.95), ('6213', -4.8), ('3017', -3.83), ('2344', -3.74)]
+WN_70 TS15 tot -59717334 top1 0.19 top3 0.50 [('6213', -11.1), ('2059', -9.92), ('2408', -9.04), ('2344', -7.63), ('8996', -4.27)]
+WN_70 R10 tot -63773471 top1 0.22 top3 0.42 [('2408', -13.79), ('3653', -8.6), ('8996', -4.65), ('6213', -4.54), ('2344', -4.49)]
+{"W10_70": {"E0_rule_sales": {"ma_only|TR": {"n": 59, "mean": 0.011953070560472678, "median": 0.02126160774320307, "pos_share": 0.576271186440678}, "ma_only|VA": {"n": 34, "mean": 0.010530264493215839, "median": -0.020956252866764558, "pos_share": 0.5}, "rank_out|TR": {"n": 246, "mean": 0.005494857539550439, "median": -0.008066585504765356, "pos_share": 0.4634146341463415}, "rank_out|VA": {"n": 277, "mean": -0.005551991346809194, "median": -0.02485806377330857, "pos_share": 0.3898916967509025}}, "DMA60_daily_sales": {"n": 240, "mean": -0.00028880492581066417, "median": -0.005180215131866672, "pos_share": 0.475}, "TS15_daily_sales": {"n": 227, "mean": -0.00045732467875536837, "median": -0.011805121627689985, "pos_share": 0.42731277533039647}, "TS25_daily_sales": {"n": 52, "mean": 0.00892899226265768, "median": 0.005603708259953821, "pos_share": 0.5192307692307693}}, "WN_70": {"E0_rule_sales": {"ma_only|TR": {"n": 69, "mean": 0.011334790236
+[204] 06:43:53 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B - <<'EOF'\nimport json; d=json.load(open('results.json'))\nfor k,v in d['main_info'].items():\n  print(k, v['n_trades'], v['why'], round(v['hold_mean'],1), 'turn %.2f cost %.2f%%'%(v['turnover_oneway'],v['cost_pct_nav']*100), v['sell_defer_limdn'], v['sell_partial_cap'])\na=d['audit_A4_A5']\nprint(a['A4_ok'],a['A5_ok'])\nfor k,v in a['audit'].items(): print(k,{kk:v[kk] for kk in ('n','cond_bad','late','late_cap','on_suspend','on_exright','g_mismatch')}, v.get('exright_rows'))\nfor e in a['events']:\n  print(e['event'],e['code'],e['day'],e['ent'],e['exit'],e.get('why'))\n  for x in e['days']: print('   ',x)\nprint(d['A7_DMA60_lit_vs_S57_D_MA'], d['A6_max_diff'], d['meta']['n_runs'], d['meta']['runtime_s'], d['meta']['maxrss_mb'], d['meta']['ckpt_reused'])\nprint(d['acceptance']['A0_v3'], d['acceptance']['A1_WN'])\nEOF"}
+[205] 06:43:53 RESULT: E0|W10_70 627 {'rule': 619, 'open_end': 8} 34.4 turn 3.12 cost 3.91% 0.0 15.0
+E0|WN_70 641 {'rule': 634, 'open_end': 7} 34.9 turn 4.78 cost 5.96% 1.0 97.0
+R10|W10_70 629 {'rule': 621, 'open_end': 8} 28.5 turn 3.13 cost 3.93% 0.0 11.0
+R10|WN_70 667 {'rule': 660, 'open_end': 7} 28.8 turn 5.15 cost 6.44% 1.0 71.0
+R15|W10_70 625 {'rule': 617, 'open_end': 8} 31.8 turn 3.15 cost 3.97% 0.0 13.0
+R15|WN_70 652 {'rule': 645, 'open_end': 7} 32.3 turn 4.84 cost 6.06% 1.0 78.0
+R30|W10_70 617 {'rule': 608, 'open_end': 9} 39.0 turn 2.92 cost 3.66% 0.0 13.0
+R30|WN_70 617 {'rule': 609, 'open_end': 8} 39.2 turn 4.49 cost 5.59% 1.0 77.0
+MA20|W10_70 631 {'rule': 623, 'open_end': 8} 28.7 turn 3.18 cost 4.05% 0.0 14.0
+MA20|WN_70 660 {'rule': 653, 'open_end': 7} 29.0 turn 4.98 cost 6.32% 1.0 79.0
+MANO|W10_70 609 {'rule': 601, 'open_end': 8} 41.4 turn 2.99 cost 3.75% 2.0 15.0
+MANO|WN_70 601 {'rule': 594, 'open_end': 7} 43.1 turn 4.34 cost 5.42% 3.0 91.0
+DMA60|W10_70 635 {'rule': 387, 'ma_daily': 240, 'open_end': 8} 28.6 turn 3.13 cost 4.06% 8.0 8.0
+DMA60|WN_70 663 {'rule': 397, 'ma_daily': 259, 'open_end': 7} 28.7 turn 5.01 cost 6.46% 9.0 50.0
+TS15|W10_70 644 {'rule': 409, 'trail': 228, 'open_end': 7} 27.8 turn 3.22 cost 4.20% 8.0 12.0
+TS15|WN_70 666 {'rule': 418, 'trail': 242, 'open_end': 6} 28.2 turn 5.30 cost 6.94% 10.0 78.0
+TS25|W10_70 626 {'rule': 566, 'trail': 52, 'open_end': 8} 33.0 turn 3.09 cost 3.93% 1.0 15.0
+TS25|WN_70 641 {'rule': 577, 'trail': 57, 'open_end': 7} 33.7 turn 4.78 cost 6.07% 2.0 102.0
+TS15M|W10_70 631 {'rule': 594, 'trail': 29, 'open_end': 8} 33.0 turn 3.06 cost 3.87% 0.0 16.0
+TS15M|WN_70 646 {'rule': 608, 'trail': 31, 'open_end': 7} 33.5 turn 4.91 cost 6.22% 1.0 95.0
+RQ6|W10_70 627 {'rule': 614, 'open_end': 8, 'requal': 5} 34.3 turn 3.13 cost 3.94% 0.0 15.0
+RQ6|WN_70 642 {'rule': 629, 'open_end': 7, 'requal': 6} 34.6 turn 4.81 cost 6.01% 1.0 99.0
+DMA60_lit|W10_70 635 {'rule': 387, 'ma_daily': 240, 'open_end': 8} 28.6 turn 3.13 cost 4.06% 8.0 8.0
+DMA60_lit|WN_70 663 {'rule': 397, 'ma_daily': 259, 'open_end': 7} 28.7 turn 5.01 cost 6.46% 9.0 50.0
+True True
+DMA60|W10_70 {'n': 240, 'cond_bad': 0, 'late': 3, 'late_cap': 3, 'on_suspend': 0, 'on_exright': 1, 'g_mismatch': 0} [{'code': '2347', 'ent': '2026-04-14', 'mark': '2026-07-13', 'exit': '2026-07-14', 'cond_bad': False, 'late': False, 'late_cap': False, 'on_suspend': False, 'on_exright': True, 'g_mismatch': False}]
+DMA60|WN_70 {'n': 259, 'cond_bad': 0, 'late': 15, 'late_cap': 15, 'on_suspend': 0, 'on_exri
+[207] 06:44:07 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && ls -la && head -c 600 run_log.txt && grep -c \"\" run_log.txt; python3 -I -B -c \"\nimport json;d=json.load(open('results.json'));F=d['family']['v3']\nfor c in F:\n  for s in ('V1','V2'):\n    f=F[c][s];print(c,s,round(f['median_by_exit']['E0']*100,2),round(f['P3_pp'],2),f['rank_ret'])\n\""}
+[208] 06:44:07 RESULT: total 14212
+drwxr-xr-x   2 root root     4096 Dec  6 06:42 .
+drwxr-xr-x 439 root root    20480 Dec  6 06:19 ..
+-rw-r--r--   1 root root      321 Dec  6 06:32 CODE.sha256
+-rw-r--r--   1 root root       77 Dec  6 06:24 PREREG.sha256
+-rw-r--r--   1 root root    25294 Dec  6 06:24 PREREG.txt
+-rw-r--r--   1 root root  3285740 Dec  6 06:42 nav_main.csv.gz
+-rw-r--r--   1 root root 10118897 Dec  6 06:42 nav_paths_v3.csv.gz
+-rw-r--r--   1 root root     5019 Dec  6 06:24 probe_log.txt
+-rw-r--r--   1 root root     5335 Dec  6 06:20 probe_signal.py
+-rw-r--r--   1 root root  1001150 Dec  6 06:42 results.json
+-rw-r--r--   1 root root    12184 Dec  6 06:42 run_log.txt
+-rw-r--r--   1 root root    32391 Dec  6 06:30 run_long_s10.py
+-rw-r--r--   1 root root    12587 Dec  6 06:32 s10long.py
+[06:31:35     0.0s 106MB] 開始 正式 N_TRIALS 4375
+[06:31:44     8.9s 1359MB] 驗收 A0_v3 {'same_index': True, 'max_abs_cents': 0.0, 'ok': True, 'final': 52939143.42481164, 'cagr_cal': 0.23501691470454178, 'mdd': -0.4991061968672189, 'n_trades': 627}
+[06:31:44     8.9s 1359MB] 驗收 A0_x2 {'same_index': True, 'max_abs_cents': 0.0, 'ok': True}
+[06:31:44     8.9s 1359MB] 驗收 A0_v2 {'same_index': True, 'max_abs_cents': 0.0, 'ok': True}
+[06:31:44     8.9s 1359MB] 驗收 A1_W10 {'ok': True, 'n': 627}
+[06:31:44     8.9s 1359MB] 驗收 A1_WN {'ok': True, 'n': 641}
+[06:31:44     8.9s 1359MB] �172
+W10_70 V1 36.77 0.76 4
+W10_70 V2 67.95 -1.73 7
+WN_70 V1 51.32 0.63 4
+WN_70 V2 68.13 -3.34 9
+[210] 06:44:14 TOOL Bash: {"command": "S=/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s10; ls $S/ckpt | wc -l; rm -rf $S/dry $S/ckpt; echo \"06:43-06:50 讀 results.json（判定、標籤、家族、路徑摘要、空頭、八項、集中度、事後、DSR、MASK、禁買、逐年、主路徑資訊、A4/A5 事件）；刪 scratchpad dry/、ckpt/（正式跑沒有接續，ckpt_reused＝[]）\" >> $S/actlog.txt; cat $S/actlog.txt"}
+[211] 06:44:14 RESULT: 316
+# LONG-S10 自己的動作紀錄（UTC），供 FINDINGS 揭露
+~06:05-06:18 讀檔：long00 PLAN.txt 全文、inventory.csv 表頭與 S10 列（grep s10 也印出 exit_rules、R108、R109、S100～S109 列）；
+  s10_exit_details/FINDINGS.md 前 200 行（含原結論表、逐年表 2016～2023）、PREREG.json 全文、replicate/ 檔名；
+  long_base_v3/README.txt 全文；long_tool/README.txt 全文、longtool.py 全文；s10lib.py 全文；s75lib.py 前 130 行；
+  long_s57/PREREG.txt、ERRATA.txt 全文、FINDINGS.txt 前 150 行（含 D_MA 參考格＝DMA60×W10_70 的長期數字）、MONITOR.txt 前 80 行；
+  data_monitor/CHECKLIST.txt 全文、trial_ledger.csv 末 15 列；long_s46/PREREG.txt 全文；long_s46、long_s17、long_s67 ERRATA 全文與 MONITOR grep（總判定／錯／A2b 行）；
+  long_s17/PREREG.txt 全文；grep F_MA20 全 repo（檔名清單）；ls scratchpad。
+06:19:56-06:20:03 探查 1：python3 -I -B probe_signal.py（第一部分）→ 面板屬性、COSTS、F_MA60 一致性、停牌格 G/R 行為（輸出 scratchpad/long_s10/probe1.txt）
+06:20:34-06:20:41 探查 2：python3 -I -B probe_signal.py（加第二部分；第一部分重印）→ 停牌日翻轉數、推定除權息格、抽 3 事件（3380 2012-07-24、2903 2026-07-01、1475 2013-08 停牌）、A2 不符格數位移 0～3（全 0）、225 訊號列（probe2.txt）
+06:21-06:22 讀 long_base_v3/longlib.py 全文、s2lib.block_from；grep strict_x2；看 stlib.rmean
+06:22:33 讀 long_s57/nav_main.csv.gz 第一列（欄名，不含數值），為了在正式跑自動核對 DMA60 原字面版＝S57 D_MA
+06:22 sha256sum 引用檔
+06:24:42 PREREG.txt 寫好、PREREG.sha256
+06:26:24 寫 s10long.py
+06:29:32 寫 run_long_s10.py；開始乾跑 1（--dry，假引擎）
+06:30-06:33 乾跑 1 結束（06:29:32～06:30:00）；讀乾跑 stdout 前 14／後 30 行與 dry/results.json 的鍵、事件鍵、合成判定；用手寫標籤（無資料）測 verdict 函式；改 audit_daily（移動停損另用 CF÷O×Π(1+R) 核對）
+06:30:55 乾跑 2 開始
+06:31:21 乾跑 2 結束（06:30:55～06:31:21；只 grep 了 A4/A5、DMA60 組、A6、完成、主判定行）；06:31:29 寫 CODE.sha256，刪 ckpt_dry；正式跑開始
+06:31:35-06:31:46 正式跑第 1 次：驗收 A0～A3 全過（印出 A0_v3 期末 52,939,143、日曆天 23.50%、MDD −49.91%、627 筆；WN 641 筆），A4/A5 印出 8 組計數，TS25×WN_70 1 筆 cond_bad → 依 PREREG 停止（exit 3），沒有進主迴圈、沒有任何 ckpt、沒有 results.json。
+06:32:0x-06:32:19 診斷：scratchpad/long_s10/diag_a4.py 跑 TS25×WN_70 主路徑一次，印出該筆（2011 年一檔、進場 2011-05 下旬、2011-08-22 標記、08-23 出場、1,000 股）逐日 O/C/R/G 與 g、g/最高 g；g/最高＝0.750000 恰在門檻；引擎浮點判成立、audit 用 np.cumprod 連乘順序不同判不成立 → audit 浮點問題，不是觸發錯。沒有印帳戶淨值或報酬。
+06:33 修 s10long.audit_daily：R 版核對加 1e-9 相對容忍；重算 CODE.sha256（舊版存 scratchpad CODE.sha256.v1）；diag 再跑一次確認 cond_bad＝0（因無 cond_bad 而 IndexError 結束）
+06:33:01 正式跑第 2 次開始
+06:42:40 正式跑第 2 次完成（2,748 次、578 秒、峰值 1,526MB）；之後讀 results.json 寫 FINDINGS
+06:43-06:50 讀 results.json（判定、標籤、家族、路徑摘要、空頭、八項、集中度、事後、DSR、MASK、禁買、逐年、主路徑資訊、A4/A5 事件）；刪 scratchpad dry/、ckpt/（正式跑沒有接續，ckpt_reused＝[]）
+[213] 06:44:39 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B -c \"\nimport json;d=json.load(open('results.json'));b=d['bench_0050'];print({k:round(v*100,2) for k,v in b['bears'].items()}, round(b['full_cal']*100,2), {k:round(b[k]['cagr']*100,2) for k in ('V1','V2','D5')})\nP=d['paths']\nfor s in ('x125','x2','v2','mf045','mf055'):\n  print(s, {k:(round(P[s][k]['TR']['cagr_median']*100,2),round(P[s][k]['VA']['cagr_median']*100,2)) for k in ('E0|W10_70','MANO|W10_70','E0|WN_70','MANO|WN_70')})\nL=d['labels']['v3']\nfor c in ('W10_70','WN_70'): print(c,'MANO FULL',L['MANO'][c]['FULL']['ret'],L['MANO'][c]['FULL']['dd'])\n\""}
+[214] 06:44:39 RESULT: {'2008': -52.38, '2011': -23.01, '2015': -20.96, '2018': -15.99, '2020上半': -28.22, '2022': -33.96, '2024-07～2025-04': -27.48} 14.54 {'V1': 16.57, 'V2': 55.22, 'D5': 7.54}
+x125 {'E0|W10_70': (7.06, 45.75), 'MANO|W10_70': (7.01, 47.87), 'E0|WN_70': (10.07, 55.44), 'MANO|WN_70': (10.01, 59.49)}
+x2 {'E0|W10_70': (5.18, 41.39), 'MANO|W10_70': (5.03, 43.67), 'E0|WN_70': (5.83, 47.15), 'MANO|WN_70': (6.32, 52.51)}
+v2 {'E0|W10_70': (7.95, 47.21), 'MANO|W10_70': (7.76, 49.59), 'E0|WN_70': (12.17, 57.89), 'MANO|WN_70': (12.61, 62.56)}
+mf045 {'E0|W10_70': (7.65, 47.18), 'MANO|W10_70': (7.42, 48.8), 'E0|WN_70': (11.63, 57.86), 'MANO|WN_70': (11.45, 62.06)}
+mf055 {'E0|W10_70': (7.75, 47.24), 'MANO|W10_70': (7.39, 48.88), 'E0|WN_70': (11.36, 57.97), 'MANO|WN_70': (11.55, 62.72)}
+W10_70 MANO FULL {'npos': 15, 'med': 0.38218171027910586, 'label': '差不多', 'edge': False} {'nshallow': 0, 'med': -3.722601112759211, 'label': '不能'}
+WN_70 MANO FULL {'npos': 16, 'med': 0.9181012270173317, 'label': '差不多', 'edge': False} {'nshallow': 0, 'med': -4.82705541345786, 'label': '不能'}
+[216] 06:44:44 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents; sha256sum long_tool/README.txt long_tool/longtool.py data_monitor/trial_ledger.csv | cut -c1-20; tail -2 data_monitor/trial_ledger.csv"}
+[217] 06:44:45 RESULT: c99ecf6b7229c81c1aec
+0c449f85784d5621a3b4
+b0339dc6dda662129b32
+LONG-S42,0,4355,描述性、不選格；驗收格逐位等於基底不計
+LONG-S72,0,4355,描述性安慰劑；原 S72 SPEC 寫明不計入 N
+[218] 06:46:39 TOOL Write: {"file_path": "/home/user/-/research/tw_stock_selection/agents/long_s10/FINDINGS.txt", "content": "LONG-S10 結果：S10「出場細節 11 種」× 2 格，2008-01～2026-10 長期重跑（研究席，2026-12-06）\n==========================================================================================\nPREREG.txt（sha256 ebedddf32f271648dfb79acbeb151b0d24a64d2b85ec6a9f4d7f2dbe0e4953a3，2026-12-06 06:24:42 UTC 寫好並鎖定）寫在任何新出場長期結果之前。\n程式 sha256 見 CODE.sha256。正式跑第 2 次是有效結果（2,748 次回測、578 秒、峰值記憶體 1,526MB，執行紀錄 run_log.txt）；\n第 1 次在驗收 A4 停下、沒有產生任何結果（第七節照實揭露）。\n試驗數 N＝4,375＝4,355（trial_ledger 最後一列 LONG-S72）＋本題 20（照原 S10：22 組合扣掉 E0 兩格；E0 × W10_70 逐位等於長期基底，屬驗收格）。\n年化一律是 245 日口徑（研究判定用），只有標「日曆天」的才是日曆天口徑。所有數字都在 results.json。\n狀態：待數據監控組檢查（沒有 MONITOR.txt＝未通過，不得對外引用）。\n\n一、結論（先講）\n----------------\n1. 依事前規則，主判定是「不通過：維持現行出場（E0）」（results.json verdicts.main）。\n   - 訓練段（2008-01～2018-12）沒有任何出場在兩格都「比標準好」。其實連一格都沒有：\n     10 個新出場、2 格、共 20 個比較，訓練段的配對年化差中位數全部 < +1 個百分點。\n     只有 TS15M（移動停損只在換股日看）在 W10_70 是正的（+0.09）。\n   - 所以第 1 步「訓練選格」沒有選出候選，驗證段不必判定。\n   - 改用 DATA-05 敏感度段 2010-03～2018-12 當訓練段，結果相同：沒有候選。成本 ×1.25、×2、v2 也都一樣是「不通過」。\n2. MANO（換股日只看名次，跌破季線不賣；原研究唯一「穩定地比較好」、研究中心列「可選」）的長期判定是**「長期不支持，建議撤銷『可選』」**。\n   但這個標籤卡在門檻邊：\n   - 訓練段兩格都沒有好處：W10_70 只有 4／20 條為正，中位數 −0.42 個百分點；WN_70 4／20、−0.74。\n   - 訓練段回撤反而更深：W10_70 0／20 條變淺，中位數深 3.72 個百分點；WN_70 0／20、深 5.17。\n   - 驗證段 WN_70 是「好」（20／20、+2.92）。\n   - 驗證段 W10_70 20／20 條為正，但中位數只有 **+1.97**，差 0.03 個百分點沒到 +2，所以判「差不多」。\n     這不算「邊界」：事前定義的邊界是距門檻 < 0.005。\n   - 成本 ×1.25（+2.15）、×2（+2.12）、v2（+2.11）、min_frac 0.55（+2.00）時，W10_70 驗證段剛好過門檻，標籤會變成「長期不確認：好處只在 2019 年後」。\n   - 不論落在門檻哪一邊，結論都一樣：訓練段 11 年完全沒有好處，「長期確認」不可能成立。\n     最寬鬆的讀法也只是「好處只在 2019 年後」，而且是集中在 2024 年後，見下一點。\n3. MANO 的好處在長期看得更清楚：不是結構性的，集中在 2024 年後與少數股票。\n   - 2019～2023：20 條路徑 0／20 條為正。W10_70 −2.35、WN_70 −3.47 個百分點，兩格都是「差」。\n   - 2024-01～2026-10：+11.23、+19.20。\n   - 損益差（MANO 減 E0，主路徑）有 48%（W10_70）、38%（WN_70）來自 2408 一檔；前 3 檔占 77%、61%。\n   - 兩邊各自禁買自己最賺 5 筆之後，驗證段 MANO 反而比 E0 少 1.89（W10_70）、0.83（WN_70）個百分點。\n   - 七段空頭裡，MANO 在 2008、2018、2022 三段都明顯較深（W10_70 −3.89／−4.41／−4.43，兩格條數 0～5／20），\n     只有 2024-07～2025-04 一段較淺（+2.64、+5.13）。\n4. 現行出場 E0 沒有被挑過（P3 家族過擬合檢查）。兩格都是「沒被挑過」：\n   - W10_70：訓練段 P3 +0.32（第 2／11 名），驗證段 P3 0.00（第 6／11 名）。\n   - WN_70：訓練段 P3 +0.95（第 1／11 名），驗證段 −0.11（第 7／11 名）。\n   - E0 在訓練段（2008～2018）反而排在前段：W10_70 第 2、WN_70 第 1，回撤名次兩格都第 1。\n     出場細節在長期幾乎都只能「差不多或更差」。報酬預期不必因為出場而打折。\n5. 移動停損「不能」壓回撤（長期）。訓練段「不能」，驗證段「部分」：\n   - 只有 TS15 在 WN_70 驗證段算「能壓回撤」（17／20、+2.26），代價是報酬「差」（−4.36）。\n   - TS15 七段空頭裡，2008、2015、2022 較深（W10_70 −1.05／−1.26／−2.73），20
+[219] 06:46:39 RESULT: File created successfully at: /home/user/-/research/tw_stock_selection/agents/long_s10/FINDINGS.txt (file state is current in your context — no need to Read it back)
+[221] 06:46:48 TOOL Bash: {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s10 && python3 -I -B -c \"\nimport json,pandas as pd;d=json.load(open('results.json'))\nfor c in ('W10_70','WN_70'):print(c,{e:d['bears'][c][e]['2008']['vsE0']['med'] for e in d['bears'][c] if e!='E0'})\nidx=pd.read_csv('nav_main.csv.gz',usecols=['date'])['date'];print(idx.iloc[(len(idx)-1)//2], len(idx))\nprint(d['eight']['E0|W10_70']['values']['half1'], d['bench_0050']['half1'])\n\""}
+[222] 06:46:53 RESULT: W10_70 {'R10': -0.37455362068484765, 'R15': -0.43859028226093666, 'R30': -0.6133805772928214, 'MA20': -1.1674892018076921, 'MANO': -3.89379811208147, 'DMA60': -0.3989015289457387, 'TS15': -1.0482980365193628, 'TS25': -1.476168376723369, 'TS15M': -0.6201744274521415, 'RQ6': 0.0}
+WN_70 {'R10': -1.2288268292070859, 'R15': -0.7611385097089529, 'R30': -0.5730301716366515, 'MA20': -1.9697202520858936, 'MANO': -4.701886485162487, 'DMA60': -1.5572835950616315, 'TS15': -2.4436738278101555, 'TS25': -2.6820834169043684, 'TS15M': -1.204029644821214, 'RQ6': 0.0}
+2017-05-05 4618
+0.06766447760177363 0.05743902767727471
+[224] 06:47:25 TOOL SubagentHandback: {"message": "## LONG-S10 結論：不通過，維持現行出場 E0\n\n**照事前規則，長期判定是「不通過：維持現行出場」。** 訓練段（2008-01～2018-12）10 個新出場裡，沒有任何一個兩格（W10_70、WN_70）都「比標準好」，所以選不出候選，驗證段不必再判。其實連單一格都沒有過：20 個比較中，最好的是 TS15M 在 W10_70 的 **+0.09** 個百分點，門檻是 +2。DATA-05 敏感度段（2010-03～2018-12）、成本 ×1.25、成本 ×2、v2 四種口徑，結論全部相同。\n\n**MANO（原研究列為「可選」）：長期不支持，建議撤銷「可選」。這個標籤卡在門檻邊，但不影響結論。**\n- **驗證段卡在門檻邊：**\n  - WN_70 是「好」：20/20 條為正，中位數 **+2.92**。\n  - W10_70 也是 20/20，但中位數 **+1.97**，差 0.03 沒到 +2。\n  - 成本 ×1.25、×2、v2、min_frac 0.55 時，W10_70 會剛好過門檻，標籤變成「長期不確認：好處只在 2019 年後」。\n- **訓練段兩格都沒有好處：**\n  - 報酬：W10_70 4/20、**−0.42**；WN_70 4/20、**−0.74**。\n  - 回撤反而更深：W10_70 0/20 條變淺、深 **3.72**；WN_70 0/20、深 **5.17** 個百分點。\n- **所以不管驗證段落在門檻哪一邊，「長期確認」都不可能成立。** 好處也不是結構性的：\n  - 2019～2023 兩格 0/20 條為正：W10_70 −2.35、WN_70 −3.47。\n  - 2024 年後是 +11.23、+19.20。\n  - 損益差有 **48%／38%** 來自 2408 一檔，前 3 檔占 77%／61%。\n  - 兩邊各自禁買自己最賺 5 筆後，驗證段 MANO 反而比 E0 少 1.89／0.83。\n  - 七段空頭裡，2008、2018、2022 都明顯較深，只有 2024-07～2025-04 較淺。\n\n**E0 沒有被挑過（家族過擬合檢查，P3）：**\n- W10_70：訓練段 P3 +0.32（第 2/11 名），驗證段 0.00（第 6/11 名）。\n- WN_70：訓練段 +0.95（第 1/11 名），驗證段 −0.11（第 7/11 名）。\n- E0 在 2008～2018 反而排在最前面，報酬預期不必因出場而打折。\n\n**移動停損長期「不能」壓回撤：** 訓練段不能，驗證段只算部分。只有 TS15 × WN_70 在驗證段能壓回撤，代價是報酬差 −4.36。比較會少跌的出場（每日季線、移動停損、月線、MANO）都只在 2018 與 2024-07～2025-04 兩段少跌，在 2008、2022 跌得更多。2008 那段（全期最大回撤 −49.9%）沒有任何出場有幫助。\n\n**其他出場：**\n- R10 驗證段兩格都「差」。\n- R30 在 2024-07～2025-04 的回撤是家族最深。\n- DMA60 訓練段 0/20 條為正。\n- MA20 只有 WN_70 驗證段「好」，同一格訓練段卻是「差」。\n- 22 個組合八項檢查全過（每個都贏 0050），但這不代表比 E0 好。\n\n主要數字（v3、嚴成本，年化 245 日口徑）：\n\n| | 訓練段 20 條中位數 | 驗證段 20 條中位數 | 主路徑全期（日曆天） |\n|---|---|---|---|\n| E0 W10_70 | **7.73%** | **47.28%** | 23.50% |\n| MANO W10_70 | 7.42% | 48.81% | 23.96% |\n| E0 WN_70 | 11.55% | 58.08% | 30.92% |\n| MANO WN_70 | 11.21% | 62.03% | 32.19% |\n| 0050 | 5.29% | 29.17% | 14.54% |\n\n驗證段 DSR：E0 0.375／0.414，MANO 0.371／0.437；訓練段全部 0.000。\n\n## 驗收\n- 現行出場等於長期基底：E0 × W10_70 對 long_base_v3 逐日差 0（到分，4,618 天）；成本 ×2 與 v2 也都差 0。E0 用工具原版重跑也逐位相同（W10_70、WN_70 兩格）。\n- 停牌與除權息沒有產生假出場訊號：\n  - DMA60、TS15、TS25 主路徑兩格，每一筆每日型出場都用還原收盤重算，觸發條件不符 0 筆。\n  - 標記日落在停牌日的 0 筆。\n  - 落在推定除權息日的 3 筆，都確認是還原收盤本身觸發。\n  - 抽了 3 個事件：1104 在 2008-07-31 除權當天沒觸發；2457 在 2010-10 停牌期間沒觸發；2375 在 2019-03-13 停牌當天沒觸發。\n- 原規則的停牌漏洞：探查發現原字面的 DMA60 會在停牌日價格凍結時產生假出場。我事前在 PREREG 改成「當天有成交才看季線」，原字面版也照跑。實際持股剛好沒遇到這種情況，兩版結果完全相同；DMA60 × W10_70 和 LONG-S57 的 D_MA 逐分相同。\n\n## 試驗數\n**+20 格，累計 4,375。** 照原 S10 的扣法：22 個組合扣掉 E0 兩格；E0 × W10_70 逐位等於基底，屬驗收格。起算值是 trial_ledger 最後一列 LONG-S72 的 4,355。\n\n## 執行經過（都寫在 FINDINGS 第七節，對應 A2b）\n- 探查 2 次，只看面板結構與訊號。\n- 乾跑 2 次，用合成淨值。第 1 次乾跑的 A
+[225] 06:47:25 RESULT: {"success":true,"message":"Report delivered to your caller."}
