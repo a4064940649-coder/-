@@ -172,3 +172,7 @@
 - innov.npz sha256 77a6aeee…：創新板旗標。
 - e50_ohlc.csv sha256 940ce4b1…：0050 開高低收（缺 2025-06-11～17 五天，原始日 K 亦缺，待補）。
 （sha 前綴依 2026-12-06 sha256sum；s75/cache_cont 三檔與 cache_is 的 e50 同為 81e8… 之說明見 MON-34 monitor/。若重建後 sha 改變，需重新驗證 long_base_v3 逐日差 0。）
+
+### 資料疑點（2026-12-06，NEW-02 發現，未證實）
+- raw/ext_cb/issue_terms ISSBD5 的轉換價欄名為 Conversion/ExchangePriceAtIssuance，388 檔掛牌債中 100 檔發行後有「轉換價格調整」主旨但值未變（例：11011 在 2025-06、2026-06 有調整主旨，ISSBD5 仍 36.5）。
+  強烈跡象顯示此欄是「發行時轉換價」而非現行值；若屬實，ext_daily_snapshot 逐日累積 ISSBD5 也得不到轉換價歷史。使用前需第二來源確認。
