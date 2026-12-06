@@ -43,3 +43,12 @@ CODE_v3.sha256 = 78f1567ea0a9266161d174e64d09e6e6d041990bbabd89ee2a7407351a14d5f
 殘餘風險 R1～R8 見 SPEC 第八節（含改寫 git 歷史、總監未 commit、同進程 monkeypatch、自寫預覽碼）。
 上線前注意：v3 須 commit 後正式模式才可執行；A13Rate 目前到 2025-11，原地延伸會使 A2 FAIL，重建 hist_ref 須總監核准；資料組須每月底晚上更新 trading_days.txt。
 待 MON-54 稽核（須於 2026-12-31 首判前完成）。
+
+==== MON-54（2026-12-06）：稽核 v3 ====
+規則 0 變更；完整性 27/27；阻斷 0、重要 8、次要 7（詳 agents/data_monitor/mon54/FINDINGS.txt）。
+措辭：PREREG 三-2「月底＝含息檔最後有列日」vs v3 停牌時用市場月底日——依 PREREG 六-2 以引擎為準，非規則變更。
+12-31 前必修：N1 停牌／缺漏區分（用 tsd 日 K 與 OHLC 判定，設停牌上限）、N2 月檢核對 ≤10-22 含息歷史、N3 月中缺列、N5 FAIL 列也核 JSON／sha、N6 執行中改檔改 rc5 不入帳、N7 --no-replace-objects、N9 repo 根寫死。
+2027-03-31 名單前：N4 前推區段驗收、N8 非 HEAD 祖先 commit 拒跑、N10 交叉日曆獨立來源（需靜態休市表——屬開新外部來源，待使用者決定）、N11 .pyc 植入。
+記錄：N12 補漏列重跑不留 mismatch；N13 符號連結／非 ASCII 檔名；N14 monthly_check 測試模式可寫 forward/；N15 若 12-31 休市之處置。
+營運風險：凍結面板快取在 scratchpad；REV_CSV 在 repo 外；上游追溯修正月營收／財報會令驗收永遠 FAIL。
+若修正未及完成：首判依 MON-54 條件人工核對並記錄於此。

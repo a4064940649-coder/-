@@ -1,0 +1,28 @@
+id,test,ok,detail
+I1:forward/CODE_v3.sha256,forward/CODE_v3.sha256 每列 sha＝現檔,True,22 列；不符 []
+I1:forward/CODE_v2.sha256,forward/CODE_v2.sha256 每列 sha＝現檔,True,15 列；不符 []
+I1:CODE.sha256,CODE.sha256 每列 sha＝現檔,True,10 列；不符 []
+I1:PREREG,PREREG.txt＝PREREG.sha256,True,57ded5cacd560ca6
+I1:common,CODE_v3 與 CODE_v2／CODE 共同列登記值相同,True,共同 8 列；不同 []
+I1:mix04lib_copy.py,mix04lib_copy.py＝agents/mix04 原檔,True,mix04lib.py
+I1:mix02_mixlib_copy.py,mix02_mixlib_copy.py＝agents/mix04 原檔,True,mix02_mixlib_copy.py
+I2:dd00b789,凍結／v2 檔在 dd00b789 與現檔相同,True,比 26 檔；不同 []
+I2:b3f82215,凍結／v2 檔在 b3f82215 與現檔相同,True,比 26 檔；不同 []
+I2:d8c83d65,凍結／v2 檔在 d8c83d65 與現檔相同,True,比 26 檔；不同 []
+I2:10862539,凍結／v2 檔在 10862539 與現檔相同,True,比 26 檔；不同 []
+I2:ffee979c,凍結／v2 檔在 ffee979c 與現檔相同,True,比 17 檔；不同 []
+I2:b3f8,b3f82215（FWD-02）相對其前一 commit 只新增（除 ERRATA、BACKLOG 追加）,True,"364 檔；非新增 ['M\tresearch/tw_stock_selection/BACKLOG.md', 'M\tresearch/tw_stock_selection/agents/mix05/ERRATA.txt']"
+I2:ERRATA.txt,ERRATA.txt 在 b3f82215 只追加,True,前 5209B → 後 7179B；前綴 True
+I2:BACKLOG.md,BACKLOG.md 在 b3f82215 只追加,True,前 125492B → 後 125707B；前綴 True
+I2:status,agents/mix05 工作樹＝HEAD（無未 commit 改動）,True,乾淨
+I2:v3commit,CODE_v3 登錄檔全部已 commit 且＝HEAD,True,HEAD dd00b789bcc9；不同 []
+R1:monthly_check_v3.py:execution,execution（monthly_check_v2.py → monthly_check_v3.py）AST 相同（不含 docstring）,True,True
+R1:monthly_check_v3.py:norm,norm（monthly_check_v2.py → monthly_check_v3.py）AST 相同（不含 docstring）,True,True
+R1:monthly_check_v3.py:month_rows,month_rows（monthly_check_v2.py → monthly_check_v3.py）AST 相同（不含 docstring）,True,True
+R1:picks_snapshot_v3.py:compute_picks,compute_picks（picks_snapshot.py → picks_snapshot_v3.py）AST 相同（不含 docstring）,True,True
+R1:forward_eval_v3.py:finalize,finalize（forward_eval_v2.py → forward_eval_v3.py）AST 相同（不含 docstring）,True,True
+R1:forward_eval_v3.py:check_window,check_window（forward_eval_v2.py → forward_eval_v3.py）AST 相同（不含 docstring）,True,True
+R1:forward_eval_v3.py:keys_for,keys_for（forward_eval_v2.py → forward_eval_v3.py）AST 相同（不含 docstring）,True,True
+R2:decide,decide 呼叫的凍結規則函式（v2 vs v3）,True,"v2 ['F.month_last_trading_day', 'M.L.regime_daily', 'M.regime_on_rows', 'M.target']；v3 ['F.month_last_trading_day', 'M.L.regime_daily', 'M.regime_on_rows', 'M.target']"
+R3:assign,v3 程式對凍結模組／numpy／pandas 的屬性指派只限載入層（CACHE、E50_SPLICED、END、np.load 截斷包裝、read_parquet 記錄器）,True,"22 處：['MX.END', 'MX.SL.END', 'SL.CACHE', 'SL.E50_SPLICED', 'SL.END', 'np.load', 'pd.read_parquet']；越界 []"
+R4:consts,v3 程式不自訂環境公式／格權重（N_PICK＝10 與 v2 picks_snapshot 相同）,True,"{'forward_eval_v3.py': [], 'monthly_check_v3.py': [], 'register_inputs_v3.py': [], 'make_hist_ref_v3.py': [], 'loader_v3.py': [], 'acceptance_check_v3.py': [], 'picks_snapshot_v3.py': ['N_PICK = 10']}"
