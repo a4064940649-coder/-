@@ -1,0 +1,214 @@
+GOV-01 資料治理稽核報告（結構、冗餘、格式、TAIFEX、交易歷史連續性）
+稽核員：數據監控組　日期：2026-12-06
+依據：產品擁有者指示「嚴格執行 GitHub 資料治理：維持目錄結構整潔、格式統一且無冗餘檔案，並確保所有交易歷史數據完整連續、零缺漏。」
+性質：只盤點與提案（唯讀）。沒有刪、搬、改任何既有檔；沒有 git commit；沒有連網；沒有改寫歷史。
+產出只在本資料夾 research/tw_stock_selection/agents/data_monitor/gov01/。讀資料一律 python3 -I -B。
+
+註：盤點期間總監提交了快照 commit 48d543dd（含本資料夾當時的半成品）。本題不 commit；本資料夾之後新增／修改的檔待總監入帳。
+任務 A 的數字以 2026-12-06 盤點當時的 git 索引為準（當時 HEAD 12fea295；之後新增的 MIX-01／MIX-02 檔未計入）。
+
+======================================================================
+零、重點數字（給總監）
+======================================================================
+1. 追蹤檔 33,834 個（已排除紅線路徑 292 個，未讀內容），blob 合計 5,622.5MB；.git 封包 2.88GiB。
+2. 位元組完全相同的重複檔：227 群，若每群只留一份，工作目錄可省 677.5MB；其中 >=1MB 的 34 群可省 655.4MB（parquet 占 612.4MB）。
+   - 重要：git 物件庫對相同內容只存一份 blob，所以刪重複檔「不會讓 .git 變小」，只會讓 checkout 少約 0.66GB。
+   - 可省 655MB 中，約 469MB 有程式以路徑引用（刪了原題無法照原路徑重現）→ 列第 3 級、建議不刪。
+   - 其餘約 186MB 自動 grep 找不到檔名引用，但人工查證後全部是同題程式「以資料夾或字尾產生／讀取」（panel_a2 由 r0c_variant.py 複製、*_compat 由 r2_panel.py 產生），
+     不是真正沒用的檔 → 最多只能列第 2 級（約 panel_a2 101MB＋_compat 97MB），而且要先寫 README 註明 sha256 相同。
+3. 垃圾檔：追蹤檔中 .DS_Store 0、__pycache__／*.pyc 0、暫存／備份檔 0；0 位元組檔 10 個（全是空 .err／.log）。
+   本機未追蹤的 __pycache__ 等 40 個（已被 .gitignore 擋住，不在 git）。
+   已被 .gitignore 涵蓋卻仍被追蹤：8,823 檔、32.5MB（8,809 檔在 agents/o_cb_board_runup/raw/nccu_mops）。
+4. >20MB 追蹤檔：54 檔、1,647.9MB（最大 agents/exit_rules/infos.pkl 55.4MB）。
+5. TAIFEX：目前追蹤檔中期交所「資料檔」0 個（路徑含期交所字樣的 18 檔都是說明、程式、SHA256SUMS、只含日期清單的 coverage.json）。
+   git 歷史中曾新增過的期交所資料檔路徑 1,318 個（raw/ext_taifex/raw 1,254、tables 44、github_secondary 12、data01 samples 5…），目前全未追蹤，但歷史仍可取回，約 336MiB。
+6. 交易歷史連續性（市場層級主日曆 2004-01-02～2026-12-04，5,639 個交易日）：
+   - 主要日資料全部零缺漏、零重複：上市／上櫃日K（tsd 2015～ 2,905 天；asoul 2007～2015H1 2,105 天；上櫃 2007-07～2014 1,870 天）、
+     三大法人逐股、融資融券逐股與全市場、借券、本益比、漲跌家數、上市三大法人全市場金額、外資持股月底快照、上櫃外資持股 2017-12-26 起。
+   - 沒有任何一天全市場成交金額為 0、收盤欄全空。
+   - 資料缺漏（市場有開、檔案沒有）：data_panel 缺 2024-01-02～02-05 共 25 天（DATA_MAP 未記，影響最大）；DATA-05 轉上市股 41 檔 16,649 股日；
+     instamt_tpex 缺 2018-01-12 一天，且 2017-01-03～2018-01-11 沒有外資與合計列；上櫃外資持股早期缺 4 個週六補班日；
+     集保 2017-07～2019-06 缺 91 週、2019-06-28 以後另缺 3 週；A13Rate 4 家銀行缺 2025-12～2026-11。
+   - 資料錯誤（多了不該有的列）：data_panel 2018-01-13（週六）、加權指數檔 2026-09-20（週日）。
+   - 市場真實無交易：0050 2025-06-11～17（分割停牌）；集保 4 個春節整週。重貼現率停在 2024-03-22 屬政策未再調整，不是缺漏。
+   - 共 21 項，逐項分類與補法見 B5_gap_register.csv。
+7. 提案 23 項：第 1 級 8 項、第 2 級 8 項、第 3 級 7 項（C_proposals.csv）。
+8. 紅線：全部遵守（見第五節）。
+
+======================================================================
+一、方法與檔案
+======================================================================
+程式（都可重跑；只讀，只寫本資料夾）：
+  gov01_inventory.py   任務 A1～A6：git ls-files -s 取 blob id（同 blob＝位元組相同），>=1MB 群組再讀工作目錄算 sha256 確認（34 群全部一致）；
+                       引用檢查：把所有追蹤的 .py/.sh/.ipynb 讀進來，搜尋檔名；同題程式提到檔名算「本題引用」，他題程式需同時提到題目資料夾名或上一層路徑才算。
+                       紅線路徑在讀任何內容前就濾掉（regex：o_g8p2a_protocol_addendum、live_tracking、o_forward_infra_live、agents/mix01/、agents/new10/）。
+  gov01_format.py      任務 A4：raw/、data_panel 內 6,081 個 csv／csv.gz 只讀前 64KB，判斷編碼、BOM、分隔、日期格式。
+  gov01_continuity.py  任務 B：主日曆、交叉核對、各資料集起訖／應有／實有／缺漏／重複／異常、已知缺口專查。
+  gov01_fieldcheck.py  任務 B：逐日逐欄「整欄空／整欄 0」檢查（12 個逐股表，約 2,900 萬列）。
+  gov01_gap_register.py、gov01_proposals.py：把人工判讀結果寫成 B5、C 兩張表。
+輸出：
+  A_summary.txt、A1_loose_files.csv、A1_topic_folders.csv（462 題資料夾逐一：命名分類、FINDINGS、PREREG、命名問題）、A1_empty_dirs.csv、
+  A2_duplicate_groups.csv（227 群）、A2_duplicate_big_refs.csv（>=1MB 每檔的引用數與例子）、
+  A3_junk_files.csv、A3_ignored_but_tracked_by_dir.csv、A3_ignored_but_tracked_files.txt、A4_raw_format_by_dir.csv、A4_csv_encoding_dateformat.csv、A4_format_summary.txt、
+  A5_taifex_tracked.csv、A5_taifex_history.csv、A6_large_files_over_20MB.csv、
+  B1_calendar_crosscheck.csv、B1_weekday_nontrading.csv（365 個平日休市日逐日列出）、B1_weekend_trading_days.csv（23 個週六補班日）、
+  B2_continuity_summary.csv、B2_missing_dates.csv（逐日缺漏清單）、B2_anomalies.csv、B2_field_allnull_days.csv、B3_event_tables.csv、
+  B4_known_gap_0050.csv、B4_data05_panel_vs_asoul.csv、B5_gap_register.csv、B_continuity_log.txt、C_proposals.csv。
+
+======================================================================
+二、任務 A：結構與冗餘盤點
+======================================================================
+A1 目錄結構
+ - 根目錄：6 個檔（.gitignore、README.md、4 份中文檔名 .md：主策略說明、交易策略規則書、台股個股選股規則實證研究報告、選股SOP）＋ 3 個資料夾 research/、xq_scripts/、舊研究_封存/（中英混用）。
+   research/ 下還有 cost_expectancy_calc.py 散落、tw_rule_edges/、smc_ict_taiwan_backtest/。
+ - research/tw_stock_selection/ 層散落 27 檔：bt_*.py 17 支、btlib.py、disposal_today.py、main_picks_today.py、build_twse_panel.py、fetch_tw_stocker_daily.py、
+   screen_monthly.py、validate_panel.py、data_sources.txt、restore_env.sh、BACKLOG.md。
+ - agents/ 根層散落 34 檔：WEB_REPORT_w*.md 14、WEB_w*_leftover.json／_meta.json 13、BACKLOG.md、BRIEF.md、CENTER_REPORT_r1.md、README.md、RESEARCH_CENTER_ORG.md、REVIEW_r1.json。
+   注意：有兩份 BACKLOG.md（research 層 116KB、agents 層 88KB），內容不同，哪份是正本不明。
+ - 題目資料夾 462 個（排除紅線）：s 題號 139、w 84、o_ 65、自由命名 50、long_s 34、職能（data/mon/comp/eng/audit/rep）26、original_o 20、r 19、integrate_o 16、new 9。
+   命名問題：long_s## 只有題號沒有描述 33 個（例 long_s10、long_s104…）；資料夾名含連字號日期 11 個（audit_2026-12-04、eng_rehearsal_2026-12-05 等）；題號後未接底線 1 個。
+   題號格式至少 10 種（s、long_s、w、WEB_w、r、new、o_、original_o、integrate_o、idea、swing…），同一題常分散成 sNN、long_sNN、rNN_replicate_sNN、WEB_REPORT_wNN.md。
+ - 標準檔：缺 FINDINGS 66 個（多數是職能資料夾、original_o*、r*_replicate*，也有 integrate_o7／o9／o11、new02、new08、long_s32／56／89 等研究題）；
+   FINDINGS 只有 .md 311、.md 與 .txt 並存 85、只有 .txt 0（CHECKLIST 註：.md 為總監入帳副本）。
+   缺 PREREG 167 個；PREREG 形式 6 種以上（prereg.py 126、PREREG.json＋sha256＋prereg_write.py 95、PREREG.txt＋sha256 48、PREREG.json＋sha256 17、其他）。
+ - 空資料夾（工作目錄）2 個：agents/long_s89/dry、raw/jb7k6295r7-bot_tw-stock-data（DATA_MAP 寫「本機部分複製」，實際為空）。
+
+A2 冗餘（位元組相同）
+ - 最大幾群（可省 MB）：o_v6_price_panel_official 的 value.parquet 4 份（104.4）、family_excess.parquet 5 份（58.5）、plans_j7.csv 3 份（44.7）、
+   navs_exec7.parquet 2 份（42.9）、o_capmatched_pit_close/replicate_o9 panel_a／panel_a2 的 value（35.4）、adj（32.1）、o_v7 value／ret（34.8／29.5）……全表見 A2_duplicate_groups.csv。
+ - 引用判斷（A2_duplicate_big_refs.csv）：有程式以路徑引用的約 469MB，主要是 integrate_o*、o_v6／o_v7、o_main_spa_breaks、o_concentration_regime 互相「複製輸入以凍結」，
+   或 replicate 資料夾刻意保留獨立副本 → 刪了會讓 PREREG／複製證據失效。
+ - 只有 data_panel/panel/src.parquet 與 capmatched 的 src 同 blob，屬共用輸入的凍結副本，同上。
+ - 小檔重複（<1MB）193 群約 22MB，多為各題複製的 json／csv 結果，不值得處理。
+
+A3 垃圾檔：見零節。另 333 個追蹤 .log／.err／.out 是執行紀錄（CHECKLIST D5 要保留），不算垃圾。
+   .gitignore 41 行，其中 20 多行是逐檔列名、檔案已不存在；沒有期交所的全域規則（只靠 raw/ext_taifex/.gitignore）。
+
+A4 格式不一致（最主要的）
+ 1. 同類交易資料四種存法：tsd_extra 逐月／逐年 parquet（長表）；twt49u 逐月 csv.gz；e50、twse_reduce 單一 csv；asoul 單一 csv.gz；data_panel 寬表 parquet（日期×代號）；
+    ext_ownership/derived 同資料夾 parquet 與 csv.gz 混放。
+ 2. 日期格式：處理後的表多為 YYYY-MM-DD，但央行／國發會／主計總處原檔有 YYYYMMDD（EG28D01）、YYYY/M/D（webF1）、民國年月 11411（A13Rate）、民國 YYY/MM/DD、YYYYMm（dgbas）、
+    每日快照 1151204（民國日期）等 8 種以上。
+ 3. 編碼：6,081 個 csv 中 big5／cp950 4,889（raw/ext_cb/daily_orig 原檔）、UTF-8 1,185、無法判定 7；UTF-8 BOM 54 個。同內容的重貼現率 webF1 為 big5、EG28D01 為 UTF-8。
+ 4. 欄位口徑隨時間變：instamt_tpex 2018-01-15 前後 investor 類別由 4 類變 8 類；per_twse close、dividend_year 2017-04-12 前整欄空；
+    inst_twse_early 無 dealer_self／dealer_hedge；tsd daily 興櫃 2026-09-03 起 open／shares／transactions 整欄空。
+ 5. 文件格式：FINDINGS .md／.txt 並存（85 題）；raw/ 各來源說明有 README.md（e50、twse_reduce、twt49u）與 SOURCE.txt／COVERAGE.txt（ext_*）兩套；PREREG 6 種形式。
+ 6. agents/ 結果檔：csv 9,542、json 2,568、parquet 642、csv.gz 586、pkl 45、npz 45；pkl 有載入安全與 pandas 版本相容問題。
+
+A5 TAIFEX
+ - 目前：期交所資料檔 0；raw/ext_taifex 本機 349MB 全被 .gitignore 擋住（git 只追蹤 10 個說明／程式檔）。coverage.json 只有日期清單（無行情數值）。
+ - 歷史：A5_taifex_history.csv 列 1,318 個曾新增的路徑（與 COMP-01 HISTORY_TAIFEX_FILES.txt 的 1,323 檔一致，差 5 檔為本題排除 .txt/.json 說明檔的口徑差）。
+   另 COMP-01 已記：s117、s123、s124、s126、s138、s139、rep138、long_s138 等結果檔的舊版含期交所衍生欄，仍在歷史中。
+ - 全部歷史中不在 HEAD 的 blob 共 3,524 個、封包約 0.65GiB，其中期交所約 336MiB、tsd_extra 舊版約 277MiB。
+
+A6 >20MB：54 檔（A6_large_files_over_20MB.csv），多為面板 parquet 與 pkl；raw 類只有 asoul（28.1MB）、tpex_qfii_daily（24.7MB）。
+
+======================================================================
+三、任務 B：交易歷史數據連續性
+======================================================================
+B0 主日曆
+ - 依指示用市場層級日曆：2015-01-05 起＝tsd 上市日K 全市場有列的日期；2007～2014＝asoul 上市日K；2004～2006＝data_panel。合計 5,639 個交易日。
+ - 本機沒有證交所官方休市日檔（只有 ext_ownership/trading_days.txt 與 tw_us_alignment，後者 2015 起用 2330 個股日期），所以休市日用 8 個來源交叉判定：
+   加權指數檔、data_panel、tw_us_alignment、breadth_twse、trading_days.txt、融資融券全市場、三大法人全市場、上櫃日K。
+   結果：8 個來源在各自涵蓋期內「主日曆有、來源沒有」全部 0 天（data_panel 除外，見 G01）；「來源有、主日曆沒有」只有 2 列（G02、G03，皆為週末假列）。
+ - 平日休市 365 天（每年 11～21 天，逐日見 B1_weekday_nontrading.csv），全部沒有任何來源有資料；連續 4 天以上的休市全是春節。週六補班交易日 23 天，各表都有。
+ - asoul 與 tsd 在 2015-01～06 重疊 116 天，日期完全一致。
+
+B1 各資料集（B2_continuity_summary.csv）
+  資料集                                   起訖                     應有   實有   缺漏  重複
+  上市日K tsd（twse）                       2015-01-05～2026-12-04   2905   2905    0    0
+  上櫃日K tsd（tpex）                       2015-01-05～2026-12-04   2905   2905    0    0
+  上櫃日K ext_tpex_hist                     2007-07-02～2014-12-31   1870   1870    0    0
+  上市日K asoul                             2007-01-02～2015-06-30   2105   2105    0    0
+  還原價面板 data_panel                     2004-01-02～2026-10-22   5610   5585   25    0（另多 1 列假日）
+  0050 日K tsd                              2015-01-05～2026-12-04   2905   2900    5    0（真實停牌）
+  0050 e50_tr_official                      2015-01-05～2026-12-04   2905   2900    5    0（同上）
+  0050 e50_spliced                          2004-01-02～2026-11-20   5629   5624    5    0（同上）
+  三大法人逐股 上市 early／2015～、上櫃       2012-05～／2015～        全部零缺漏、零重複
+  融資融券逐股 上市、上櫃、上櫃 early        2015～／2007-07～         全部零缺漏、零重複
+  融資融券全市場 marginmkt_twse              2004-02-11～2026-12-04   5617   5617    0    0
+  三大法人全市場 instamt_twse                2004-04-07～2026-12-04   5577   5577    0    0
+  三大法人全市場 instamt_tpex                2017-01-03～2026-12-04   2417   2416    1    0
+  借券、本益比（上市上櫃，含 early）、漲跌家數  全部零缺漏
+  外資持股 上櫃 early                       2012-07-09～2017-12-25   1348   1344    4    0
+  外資持股 上櫃 derived                     2017-12-26～2026-12-03   2174   2174    0    0（兩段無縫、無重疊）
+  外資持股月底快照 upstream（twse／tpex）     2004-02／2007-05～2026-11   274／235 個月 全有
+  集保 tdcc、tdcc_summary（週）              2017-07-21～2026-12-04    490 週  392 週  98 週
+ - 涵蓋限制（不是缺漏，但「零缺漏」要先講清楚範圍）：0050 在 2015 年前只有 e50_spliced（只有收盤）；asoul 不含 ETF；
+   上市逐股融資融券只從 2015 起（2004～2014 只有全市場）；上市逐股三大法人只從 2012-05 起；上市逐日外資持股沒有來源（DATA_MAP 第十二節）。
+ - 異常：沒有任何資料集出現全市場成交 0 或收盤全空的日子。逐股三大法人在 5 個週六補班日列數約為平日一半（疑似真實，交易清淡）。
+   欄位整欄空／0（B2_field_allnull_days.csv）均判為制度或格式，或真實事件（2008-10-01～11-27 禁止融券賣出），見 G16～G19。
+
+B2 已知缺口專查
+ - 0050 2025-06-11～17（B4_known_gap_0050.csv）：市場真實無交易（0050 分割停牌），不是資料缺。證據：這 5 天上市日K每天 1,292～1,294 檔有交易；
+   tsd、e50_tr_official、e50_spliced 三來源一致只缺 0050；e50 事件表 2025-06-18「分割」factor 4.0、前收 188.65→參考價 47.16。
+   附帶發現：上游 suspend_twse 停牌表沒有這筆，停牌表不完整，不能拿來判斷停牌。
+ - A13Rate：「只到 2025-11」不完全正確。第一、臺銀、合庫、華南到 11411（2025-11）；土地銀行到 11511（2026-11）；彰化 9711 後退出序列（結構，非缺）。
+   土地銀行 2025-12～2026-11 一個月機動 1.225 不變，與第一銀行 2025-11 值相同 → 研究中「2025-12 起沿用 2025-11（1.225%）」與本機第二來源一致，影響 0。
+   正式補齊需重抓央行 10359（需同意）。
+ - 定存利率 2025-12 起沿用：同上，本機證據支持沿用值正確。
+ - 重貼現率停在 2024-03-22：webF1、EG28D01 兩個央行檔都是「調整日」事件表，2026-12-05 抓取時最後一筆都是 2024-03-22（2.000%），代表抓取當時仍為現行利率，屬政策未再調整；
+   離線無法再確認，下次例行更新時順便核對即可。不需補。
+ - DATA-05：已由 agents/data05_pre2015_gap/REPORT.txt 查證（41 檔、16,649 股日，2007-05～2009-12 為 40 檔、15,656 股日）。
+   本題另以 data_panel 對 asoul 逐檔核對：asoul 對 66 檔轉上市股上市後 0 列，2010-01～2015-06 的 72,224 股日由 data_panel 補上（B4_data05_panel_vs_asoul.csv），
+   2009-12 以前兩邊都沒有 → 屬資料缺漏；本機無第二來源，需上網抓證交所每日收盤行情約 740 個請求。
+
+B3 新發現（DATA_MAP 未記）
+ - G01 data_panel 缺 2024-01-02～2024-02-05 共 25 個交易日；ret.parquet 2024-02-15 那天實為 25 日累積報酬（單日 |ret| 最大 65.6%）。
+   35 支程式引用 data_panel/panel。audit_data_integrity/results.json 曾提到，但沒寫進 DATA_MAP。本機可用 tsd 上市日K＋TWT49U 重建。
+ - G02 data_panel 2018-01-13（週六、非補班日）有 46 檔價格的假列。
+ - G08／G09 instamt_tpex 缺 2018-01-12；2017-01-03～2018-01-11 沒有外資、合計列（只有投信、自營商）。本機可由 inst_tpex 逐股加總得淨額。
+ - G10 上櫃外資持股 early 缺 2012-12-22、2013-02-23、2013-09-14、2014-12-27（全是週六補班日，同日其他上櫃表都有）→ 抓取程式疑似跳過週六。
+ - G12 集保 2019-06-28 連續後仍缺 3 週（2020-06-15、2022-10-31、2023-10-16 那週，週五都是交易日）；本機 tdcc_hist 也沒有。
+ - G14／G15 事件表記在颱風休市日：TWT49U 129 列（12 天）、otc_exright 113 列（17 天；DATA_MAP 只記 2008～2014 的 42 列）、twse_reduce 3 列、otc_reduce 2 列。
+   實際生效日是下一交易日；用「日期＝交易日」對齊的引擎會漏掉。
+
+B4 缺漏總表與補法：B5_gap_register.csv（21 項）。摘要：
+  本機已有第二來源可補：G01（tsd＋TWT49U）、G02／G03（刪假列）、G05（土地銀行列佐證沿用）、G08／G09 淨額（inst_tpex 加總）、G14／G15（主日曆順延）、G18 close（日K）。
+  需上網（需產品擁有者同意）：G07 DATA-05、G08／G09 買賣金額、G10、G11、G12、G05 正式補齊、G21 上游複製。
+  不需補（真實無交易／制度）：G04、G06、G13、G16、G17、G19、G20（待抽核）。
+
+======================================================================
+四、任務 C：提案（全文見 C_proposals.csv，欄位：級別、檔案／路徑、動作、理由、風險、回復方式）
+======================================================================
+第 1 級（零風險、可直接做）
+  L1-01 根 .gitignore 補一般暫存規則＋期交所全域防呆規則。回復：git revert。
+  L1-02 .gitignore 舊的逐檔規則整理成通用樣式並加註解。
+  L1-03 DATA_MAP 補註 8 項（G01、G02、G03、G04 真實停牌、G05、G06 措辭、G14／G15、G21 本機為空）。
+  L1-04 新增 agents/INDEX.txt 題目索引（462 題）。
+  L1-05 新增 research/tw_stock_selection/README.txt 說明 27 個散落檔用途（不搬）。
+  L1-06 刪本機空資料夾 agents/long_s89/dry（未追蹤）。
+  L1-07 命名、FINDINGS、PREREG 格式規範（只規範新題，不改舊名）。
+  L1-08 缺 FINDINGS 66／缺 PREREG 167 清單交總監標「不適用／應補」。
+第 2 級（低風險、需逐項確認無程式引用）
+  L2-01 10 個 0 位元組 .err／.log（注意 CHECKLIST D5 要保留執行紀錄，建議保留）。
+  L2-02 8,823 個「被 .gitignore 涵蓋卻追蹤」檔：加例外或 rm --cached（nccu_mops 需先確認授權）。
+  L2-03 o_capmatched_pit_close/replicate_o9/panel_a2 中與 panel_a 相同的 7 檔（約 101MB）。
+  L2-04 o_v6_price_panel_official/replicate_o6/data/*_compat 7 檔（約 97MB）。
+  L2-05 SURGE 完整報告 html 兩份相同（6.2MB）。
+  L2-06 加權指數檔刪 2026-09-20 假列（先列引用題）。
+  L2-07 新增事件表「實際生效交易日」衍生檔。
+  L2-08 新增 instamt_tpex 2017-01～2018-01 外資淨額衍生檔。
+  （提醒：L2-03／L2-04 只省工作目錄，不省 .git。）
+第 3 級（影響重現或歷史，需產品擁有者決定）
+  L3-01 搬移散落檔、合併兩份 BACKLOG。
+  L3-02 有引用的重複大檔（約 469MB）——建議不刪。
+  L3-03 git 歷史期交所檔（1,318 路徑、約 336MiB）：倉庫改私人，或 filter-repo 改寫歷史（會改所有 commit id，需完整備份）。
+  L3-04 重建 data_panel（補 2024-01～02 的 25 天、刪 2018-01-13）。
+  L3-05 補抓外部資料（DATA-05、上櫃外資持股 4 天、instamt_tpex 買賣金額、A13Rate、集保）。
+  L3-06 >20MB 檔改 Git LFS 或移出 git。
+  L3-07 中英混用的根目錄改名。
+
+與產品擁有者指示的落差（照實寫）：「零缺漏」在現有本機資料下做不到——主要日資料已零缺漏，但 G07、G10～G12 需外部來源；
+「無冗餘」在不破壞凍結／獨立複製證據的前提下也做不到——約 469MB 重複是刻意的。建議把目標改成「缺漏全部登記、分類、標註補法」與「冗餘不增加、新題引用共用路徑＋sha256」。
+
+======================================================================
+五、紅線確認
+======================================================================
+ - 未讀、未 hash、未 grep：agents/o_g8p2a_protocol_addendum/、所有 live_tracking/、o_forward_infra_live、agents/mix01/、agents/new10/（git ls-files 取得路徑後立即過濾，292 檔只計數）。
+   過程中一次 grep -r 指令被權限機制擋下（未執行），之後一律改用 git grep 加排除路徑。
+   git log --all 的歷史檔名清單同樣過濾掉紅線路徑；git status 只用來看本資料夾，輸出已過濾。
+ - 未改 audit_daily/log.csv（也沒讀）。
+ - 未刪、未搬、未改任何既有檔；未 git commit／add；未改寫歷史；未連網。
+ - 期交所：只讀檔名與 git 物件大小，沒有讀任何期交所資料內容；本報告不含期交所數值。
+ - 只寫本資料夾：.txt／.csv／.py。
