@@ -1,0 +1,214 @@
+{
+ "說明": "build_base_v3.py 四次執行的核對。v3|strict：收盤淨值四捨五入到分與 nav_2008_2026_v3.csv.gz 的 V_BRIDGE 逐日差 0（記憶體與讀回檔都比）；全期年化／回撤／筆數與 results_v3.json 相同。v2|strict：與 S139 base_daily.csv.gz 各欄相對差 <5e-10（S139 寫檔只留 10 位有效數字）、旗標相同，且與 nav_2008_2026_v2.csv.gz 的 V_BRIDGE 逐日差 0。x2：成本 ×2（引擎 COSTS[strict_x2]，同 S139）。",
+ "pass_all": true,
+ "runs": {
+  "v3|strict": {
+   "mode": "v3",
+   "cost": "strict",
+   "limit_override": {
+    "cut": "2015-06-01",
+    "half_dn_3_5pct": [
+     "2008-10-13",
+     "2008-10-24"
+    ],
+    "rows_7pct": [
+     "2007-01-02",
+     "2015-05-29"
+    ]
+   },
+   "n_days": 4618,
+   "start": "2008-01-02",
+   "end": "2026-10-22",
+   "final": 52939143.42481164,
+   "cagr": 0.23501691470454178,
+   "maxdd": {
+    "maxdd": -0.4991061968672189,
+    "peak": "2008-05-19",
+    "trough": "2008-11-20",
+    "recovered": "2009-12-31"
+   },
+   "n_exec_days": 225,
+   "n_sig_days": 225,
+   "n_closed": 619,
+   "n_all": 627,
+   "blk_limup": 11,
+   "sell_defer_limdn": 0,
+   "navO_nan": 1,
+   "mean_stockfrac": 0.3344779513533877,
+   "file": "base_daily_v3.csv.gz",
+   "file_roundtrip_max_abs_diff": {
+    "navC": 5.21540641784668e-08,
+    "navO": 5.21540641784668e-08,
+    "stockfrac": 4.996003610813204e-16,
+    "e50C": 0.0,
+    "e50O": 5.115907697472721e-13
+   },
+   "same_index_as_v3_nav": true,
+   "max_abs_diff_vs_v3_V_BRIDGE_rounded2": 0.0,
+   "n_days_diff_vs_v3_V_BRIDGE_rounded2": 0,
+   "file_navC_round2_vs_V_BRIDGE_max_abs_diff": 0.0,
+   "e50_vs_v3_0050_ret_maxdiff": 1.5155532273603e-08,
+   "vs_results_v3": {
+    "cagr": [
+     0.23501691470454178,
+     0.23501691470454178
+    ],
+    "maxdd": [
+     -0.4991061968672189,
+     -0.4991061968672189
+    ],
+    "final": [
+     52939143.42481164,
+     52939143.42481164
+    ],
+    "n_closed": [
+     619,
+     619
+    ],
+    "same": true
+   },
+   "target": {
+    "cagr_pct": 23.5017,
+    "maxdd_pct": -49.9106,
+    "hit": true
+   },
+   "pass": true,
+   "runtime_s": 5.4,
+   "maxrss_mb": 1338
+  },
+  "v3|strict_x2": {
+   "mode": "v3",
+   "cost": "strict_x2",
+   "limit_override": {
+    "cut": "2015-06-01",
+    "half_dn_3_5pct": [
+     "2008-10-13",
+     "2008-10-24"
+    ],
+    "rows_7pct": [
+     "2007-01-02",
+     "2015-05-29"
+    ]
+   },
+   "n_days": 4618,
+   "start": "2008-01-02",
+   "end": "2026-10-22",
+   "final": 30960221.90694967,
+   "cagr": 0.20028140707362385,
+   "maxdd": {
+    "maxdd": -0.5037382386768019,
+    "peak": "2008-05-19",
+    "trough": "2008-11-20",
+    "recovered": "2010-01-11"
+   },
+   "n_exec_days": 225,
+   "n_sig_days": 225,
+   "n_closed": 604,
+   "n_all": 612,
+   "blk_limup": 11,
+   "sell_defer_limdn": 0,
+   "navO_nan": 1,
+   "mean_stockfrac": 0.30459592923607354,
+   "file": "base_daily_v3_x2.csv.gz",
+   "file_roundtrip_max_abs_diff": {
+    "navC": 5.029141902923584e-08,
+    "navO": 5.029141902923584e-08,
+    "stockfrac": 5.551115123125783e-16,
+    "e50C": 0.0,
+    "e50O": 5.115907697472721e-13
+   },
+   "runtime_s": 5.5,
+   "maxrss_mb": 1338
+  },
+  "v2|strict": {
+   "mode": "v2",
+   "cost": "strict",
+   "limit_override": null,
+   "n_days": 4618,
+   "start": "2008-01-02",
+   "end": "2026-10-22",
+   "final": 53392744.32350159,
+   "cagr": 0.2355774131175732,
+   "maxdd": {
+    "maxdd": -0.4921181877742651,
+    "peak": "2008-05-19",
+    "trough": "2008-10-27",
+    "recovered": "2009-12-09"
+   },
+   "n_exec_days": 225,
+   "n_sig_days": 225,
+   "n_closed": 624,
+   "n_all": 632,
+   "blk_limup": 4,
+   "sell_defer_limdn": 0,
+   "navO_nan": 1,
+   "mean_stockfrac": 0.3372865022687934,
+   "file": "base_daily_v2.csv.gz",
+   "file_roundtrip_max_abs_diff": {
+    "navC": 5.21540641784668e-08,
+    "navO": 5.21540641784668e-08,
+    "stockfrac": 5.551115123125783e-16,
+    "e50C": 0.0,
+    "e50O": 5.115907697472721e-13
+   },
+   "vs_S139_same_index": true,
+   "vs_S139_max_rel_diff": {
+    "navC": 4.899203701148145e-10,
+    "navO": 4.912815274502251e-10,
+    "stockfrac": 4.4861000339617355e-10,
+    "e50C": 4.781733337478793e-10,
+    "e50O": 4.707777097072066e-10
+   },
+   "vs_S139_flags_same": true,
+   "pass": true,
+   "max_abs_diff_vs_v2_V_BRIDGE_rounded2": 0.0,
+   "file_navC_round2_vs_v2_V_BRIDGE_max_abs_diff": 0.0,
+   "runtime_s": 5.0,
+   "maxrss_mb": 1338
+  },
+  "v2|strict_x2": {
+   "mode": "v2",
+   "cost": "strict_x2",
+   "limit_override": null,
+   "n_days": 4618,
+   "start": "2008-01-02",
+   "end": "2026-10-22",
+   "final": 28077582.246338278,
+   "cagr": 0.19405911311009527,
+   "maxdd": {
+    "maxdd": -0.49910893476072293,
+    "peak": "2008-05-19",
+    "trough": "2008-10-27",
+    "recovered": "2010-01-15"
+   },
+   "n_exec_days": 225,
+   "n_sig_days": 225,
+   "n_closed": 607,
+   "n_all": 615,
+   "blk_limup": 4,
+   "sell_defer_limdn": 0,
+   "navO_nan": 1,
+   "mean_stockfrac": 0.3051660080027647,
+   "file": "base_daily_v2_x2.csv.gz",
+   "file_roundtrip_max_abs_diff": {
+    "navC": 5.029141902923584e-08,
+    "navO": 5.029141902923584e-08,
+    "stockfrac": 5.551115123125783e-16,
+    "e50C": 0.0,
+    "e50O": 5.115907697472721e-13
+   },
+   "vs_S139_same_index": true,
+   "vs_S139_max_rel_diff": {
+    "navC": 4.881307174170804e-10,
+    "navO": 4.891319071509106e-10,
+    "stockfrac": 4.672353745857601e-10,
+    "e50C": 4.781733337478793e-10,
+    "e50O": 4.707777097072066e-10
+   },
+   "vs_S139_flags_same": true,
+   "pass": true,
+   "runtime_s": 5.1,
+   "maxrss_mb": 1338
+  }
+ }
+}
