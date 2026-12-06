@@ -438,12 +438,19 @@ for ver, cst in VCS:
     J['spearman_TR_VA'] = spearman(key)
     J['orig_split'] = judge(key, 'OTR', 'OVA')
     J['data05_select'] = judge(key, 'D05', 'VA')
+    # 原凍結格 C2 重判（PLAN：原題 FROZEN 原樣套用、不重新挑格）：不論是否被選格選中，直接套原第十節三條件＋20 條配對加嚴；另列它在訓練段四條件的結果
+    C2 = 'rerank|PLEDGE|1'
+    J['C2'] = dict(cell=C2, TR_conditions=[r for r in J['select']['rows'] if r['cell'] == C2][0], VA=verdict(key, C2, 'VA'),
+                   OTR_conditions=[r for r in J['orig_split']['select']['rows'] if r['cell'] == C2][0], OVA=verdict(key, C2, 'OVA'),
+                   picked_by_selection=(C2 in J['select']['picked']))
     JUD[key] = J
     log(key, 'qualified', J['select']['n_qualified'], 'picked', J['select']['picked'], '->', [(v['cell'], v['verdict']) for v in J['valid']], '|', J['overall'],
-        '| orig split picked', J['orig_split']['select']['picked'], [(v['cell'], v['verdict']) for v in J['orig_split']['valid']], '| P3', J['P3_label'])
+        '| orig split picked', J['orig_split']['select']['picked'], [(v['cell'], v['verdict']) for v in J['orig_split']['valid']], '| P3', J['P3_label'],
+        '| C2', J['C2']['VA']['verdict'], 'orig', J['C2']['OVA']['verdict'])
 RES['judge'] = JUD
 RES['verdict'] = dict(main=JUD['v3_strict']['overall'], picked=JUD['v3_strict']['select']['picked'],
-                      valid=[(v['cell'], v['verdict']) for v in JUD['v3_strict']['valid']])
+                      valid=[(v['cell'], v['verdict']) for v in JUD['v3_strict']['valid']],
+                      C2_rejudge=JUD['v3_strict']['C2']['VA']['verdict'], C2_orig_split=JUD['v3_strict']['C2']['OVA']['verdict'])
 
 # ---------------------------------------------------------------- 主路徑集中度、逐年
 CONC = {}
@@ -468,7 +475,7 @@ RES['hook_warnings_main_v3_strict'] = {c: HW[c]['v3_strict'].get(MAIN, {}) for c
 
 # 凍結候選：拿掉 VA 好處最大的一年
 DROP = {}
-for c in JUD['v3_strict']['select']['picked']:
+for c in list(dict.fromkeys(JUD['v3_strict']['select']['picked'] + ['rerank|PLEDGE|1'])):
     rc = NAVM[f'{c}|v3_strict'].pct_change(); rb_ = nbm.pct_change()
     i0, i1 = WI['VA']; dates = NAV_IDX[i0 + 1:i1 + 1]
     dif = (rc - rb_).loc[dates]
