@@ -20,3 +20,15 @@ DATA-03 上櫃 2015 年以前歷史資料補抓 —— 來源紀錄（資料部�
   本次新增 55 個交易日 2017-10-06～2017-12-25（上次 522 的 2017-12-25 先試 1 次即成功）。因交回時間到而手動停止（非被擋）。
   fetch_qfii_dates.py：補 fetch_tpex_qfii.py 日曆漏掉的週六補班日用（同端點、同檢查），本次尚未執行到。
 四、其他程式：parse_lib.py（解析）、build_tables.py（面板）、build_exright.py、build_qfii_early.py、check_all.py（核對）、fetch_once.py（單發探測）、make_sums.py。
+
+DATA-04 續抓（2026-12-06 UTC 02:54～05:39；同上共同規則：只打櫃買官網公開 JSON、不登入不帶 cookie、同一 UA、每發 ≥3.5 秒（外資持股 4 秒＋回應時間）、
+  同一時間只有一支程式發請求、非 200 立刻停）
+五、除權除息計算結果表 2008～2014：同第二節端點，逐年 1 發共 7 發（fetch_once.py），全部 200：raw_dl/exright/exDailyQ_<年>.json.gz；log logs/exright_2008_2014.log。
+六、三大法人逐股：端點 https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=YYYY/MM/DD&response=json
+  探測 4 發（logs/inst_probe.log；raw_dl/inst_probe/ 存 3 個 200 回應）：2010-06-01 HTTP 520；2015-01-05、2014-12-01 有資料；2014-11-28 0 列。
+  正式抓 2014-12-01～2014-12-31（fetch_tpex_hist.py --kind inst，含 2014-12-27 週六補班日），23 發＋探測檔複製 1 檔：raw_dl/inst/2014/；log logs/inst_run1.log。
+  程式 build_inst.py → tables/inst_tpex/。
+七、外資持股逐日：../ext_ownership/fetch_tpex_qfii.py 原樣執行兩輪（logs/qfii_run2.log 1,262 發；logs/qfii_run3.log 62 發），原檔寫入 ../ext_ownership/tpex_qfii_daily/<年>/。
+  第 2 輪在 2012-07-06 收到 HTTP 520 → 依規則停止全部抓取（未重試、未換端點）。build_qfii_early.py → tables/tpex_qfii_daily_early.parquet。
+八、程式異動（DATA-04）：build_exright.py（加權值息值、valid 旗標、2007 無字樣斷點表）、check_all.py（加 (e)(f)(g)）、新增 build_inst.py。
+  程式與資料分開：程式在本資料夾根目錄，下載原檔在 raw_dl/ 與 ../ext_ownership/tpex_qfii_daily/，整理表在 tables/。

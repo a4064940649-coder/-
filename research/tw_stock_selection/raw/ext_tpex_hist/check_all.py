@@ -167,6 +167,13 @@ if qf.exists():
                            'dup_date_code': int(Q.duplicated(['date', 'code']).sum()),
                            'days_2007_07_2014_in_daily_not_qfii': sorted(str(x.date()) for x in pdays - qd if x >= Q.date.min()),
                            'days_in_qfii_not_daily_2007_07_2014': sorted(str(x.date()) for x in qd - pdays if x >= pd.Timestamp('2007-07-02')),
+                           'days_2015_2017_10_05_in_tsd_daily_not_qfii': (lambda td: sorted(str(x.date()) for x in td - set(Q.date)))(
+                               set(pd.to_datetime(pd.concat([pd.read_parquet(f, columns=['date']) for y in (2015, 2016, 2017)
+                                                             for f in glob.glob(str(RAW / f'tsd_extra/daily/{y}/*.parquet'))]).date.unique()))
+                               .intersection(set(pd.date_range(max(Q.date.min(), pd.Timestamp('2015-01-01')), '2017-10-05')))),
+                           'dtypes_same_as_derived': bool((lambda dv: list(dv.columns) == list(pd.read_parquet(qf).columns) and
+                                                          dv.dtypes.astype(str).tolist() == pd.read_parquet(qf).iloc[:0].dtypes.astype(str).tolist())(
+                               pd.read_parquet(RAW / 'ext_ownership/derived/tpex_qfii_daily.parquet').iloc[:0])),
                            'qfii_codes_not_in_daily_pct_2007_07_2014': round(float(mq[mq.date >= '2007-07-02'].x.isna().mean()) * 100, 3)}
 
 (HERE / 'tables/check_result.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
