@@ -3,3 +3,152 @@
 驗收 {"A0": {"same_index": true, "n_days": 4618, "max_abs_diff_cents": 0.0, "final": 52939143.42481164, "n_trades": 627, "pass": true}, "A1": {"per_shift": {"0": {"n": 225, "bad": 0}, "1": {"n": 225, "bad": 0}, "2": {"n": 225, "bad": 0}, "3": {"n": 225, "bad": 0}}, "pass_": true}, "A2": {"bitwise_vs_A0": true, "max_abs_diff_cents_vs_file": 0.0, "n_trades": 627, "n_trades_base": 627, "pass": true}, "A3": {"v3x2": {"bitwise_vs_nohook": true, "max_abs_diff_cents_vs_file": 0.0, "pass": true}, "v2s": {"bitwise_vs_nohook": true, "max_abs_diff_cents_vs_file": 0.0, "pass": true}, "v3x125": {"bitwise_vs_nohook": true, "pass": true}}, "A4": {"final_bitwise": true, "pass": true}, "all_pass": true} 26s 1340 MB
 工作 1805 已完成 0 待跑 1805
 0 P1|0|v3s|1 34s 1340 MB
+50 P1|50|v3s|0 255s 1340 MB
+100 P1|100|v3s|0 275s 1340 MB
+150 P1|150|v3s|0 294s 1340 MB
+200 P1|200|v3s|0 313s 1340 MB
+250 P1|250|v3s|0 332s 1340 MB
+300 P1|0|v3x125|0 350s 1340 MB
+350 P1|50|v3x125|0 370s 1340 MB
+400 P1|100|v3x125|0 390s 1340 MB
+450 P1|150|v3x125|0 409s 1340 MB
+500 P1|200|v3x125|0 428s 1340 MB
+550 P1|250|v3x125|0 447s 1340 MB
+600 P1|0|v3x2|0 466s 1340 MB
+650 P1|50|v3x2|0 486s 1340 MB
+700 P1|100|v3x2|0 505s 1340 MB
+750 P1|150|v3x2|0 526s 1340 MB
+800 P1|200|v3x2|0 546s 1340 MB
+850 P1|250|v3x2|0 567s 1340 MB
+900 P1|0|v2s|0 585s 1340 MB
+950 P1|50|v2s|0 603s 1340 MB
+1000 P1|100|v2s|0 620s 1340 MB
+1050 P1|150|v2s|0 639s 1340 MB
+1100 P1|200|v2s|0 658s 1340 MB
+1150 P1|250|v2s|0 676s 1340 MB
+1200 P2|0|v3s|0 695s 1340 MB
+1250 P2|50|v3s|0 716s 1340 MB
+1300 P2|100|v3s|0 735s 1340 MB
+1350 P2|150|v3s|0 756s 1340 MB
+1400 P2|200|v3s|0 777s 1340 MB
+1450 P2|250|v3s|0 797s 1340 MB
+1500 P6|0|v3s|0 817s 1340 MB
+1550 P6|50|v3s|0 837s 1340 MB
+1600 P6|100|v3s|0 858s 1340 MB
+1650 P6|150|v3s|0 878s 1340 MB
+1700 P6|200|v3s|0 900s 1340 MB
+1750 P6|250|v3s|0 922s 1340 MB
+1800 P3_RET20|0|v3s|1 953s 1340 MB
+1804 P5_YOY|0|v3s|1 984s 1340 MB
+完成 994s run 次數 2498 峰值 1340 MB hook 警告 {}
+{
+ "verdict": {
+  "headline": "只在 2019 後成立（2008～2018 訓練段：有貢獻但小）",
+  "by_period_v3s": {
+   "train": "有貢獻但小",
+   "valid": "SURGE 有明確貢獻",
+   "full": "SURGE 有明確貢獻"
+  },
+  "full": "SURGE 有明確貢獻",
+  "sensitivity": {
+   "v3s": {
+    "train": "有貢獻但小",
+    "valid": "SURGE 有明確貢獻",
+    "full": "SURGE 有明確貢獻",
+    "d05_1003_1812": "有貢獻但小"
+   },
+   "v3x125": {
+    "train": "有貢獻但小",
+    "valid": "SURGE 有明確貢獻",
+    "full": "SURGE 有明確貢獻",
+    "d05_1003_1812": "有貢獻但小"
+   },
+   "v3x2": {
+    "train": "有貢獻但小",
+    "valid": "SURGE 有明確貢獻",
+    "full": "SURGE 有明確貢獻",
+    "d05_1003_1812": "有貢獻但小"
+   },
+   "v2s": {
+    "train": "有貢獻但小",
+    "valid": "SURGE 有明確貢獻",
+    "full": "SURGE 有明確貢獻",
+    "d05_1003_1812": "有貢獻但小"
+   }
+  },
+  "unstable_vs": {
+   "train": [],
+   "valid": [],
+   "full": [],
+   "d05_1003_1812": []
+  },
+  "data05_window": "有貢獻但小",
+  "P2_v3s": {
+   "train": "有貢獻但小",
+   "valid": "SURGE 有明確貢獻",
+   "full": "SURGE 有明確貢獻"
+  },
+  "P6_v3s": {
+   "train": "有貢獻但小",
+   "valid": "SURGE 有明確貢獻",
+   "full": "SURGE 有明確貢獻"
+  }
+ },
+ "decomposition": {
+  "train": {
+   "CAGR": {
+    "e0050": 5.293745153124219,
+    "shell_P1_median": 3.756314820698725,
+    "current": 7.709059350205649,
+    "shell_minus_0050_pp": -1.5374303324254934,
+    "surge_minus_shell_pp": 3.952744529506924,
+    "current_minus_0050_pp": 2.4153141970814307
+   },
+   "CAGR_cal": {
+    "e0050": 5.354671457355908,
+    "shell_P1_median": 3.799228672637478,
+    "current": 7.798796363981708,
+    "shell_minus_0050_pp": -1.5554427847184304,
+    "surge_minus_shell_pp": 3.99956769134423,
+    "current_minus_0050_pp": 2.4441249066257997
+   }
+  },
+  "valid": {
+   "CAGR": {
+    "e0050": 29.166443612561643,
+    "shell_P1_median": 26.861858937557226,
+    "current": 50.15351241533506,
+    "shell_minus_0050_pp": -2.3045846750044174,
+    "surge_minus_shell_pp": 23.291653477777828,
+    "current_minus_0050_pp": 20.98706880277341
+   },
+   "CAGR_cal": {
+    "e0050": 28.820662494164218,
+    "shell_P1_median": 26.546106871940488,
+    "current": 49.515588944226494,
+    "shell_minus_0050_pp": -2.2745556222237284,
+    "surge_minus_shell_pp": 22.969482072286006,
+    "current_minus_0050_pp": 20.69492645006228
+   }
+  },
+  "full": {
+   "CAGR": {
+    "e0050": 14.505913651207948,
+    "shell_P1_median": 12.77504587858893,
+    "current": 23.44451825333913,
+    "shell_minus_0050_pp": -1.7308677726190158,
+    "surge_minus_shell_pp": 10.6694723747502,
+    "current_minus_0050_pp": 8.938604602131184
+   },
+   "CAGR_cal": {
+    "e0050": 14.540017944133666,
+    "shell_P1_median": 12.804857264349945,
+    "current": 23.501691470454176,
+    "shell_minus_0050_pp": -1.7351606797837205,
+    "surge_minus_shell_pp": 10.696834206104233,
+    "current_minus_0050_pp": 8.961673526320514
+   }
+  }
+ }
+}
+== 結束 2026-12-06 06:12:35 UTC rc=0

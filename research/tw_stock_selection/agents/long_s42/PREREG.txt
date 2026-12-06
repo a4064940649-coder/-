@@ -1,0 +1,128 @@
+LONG-S42 事前登記（PREREG）：S42「實盤可預期報酬（四項打折疊加）」用 2008～2026 長期引擎重做
+==========================================================================================
+寫於 2026-12-06（UTC 約 06:05），寫在本題任何回測（含乾跑）之前。研究席。描述性題目：不改策略、不選參數、不做規則判定。
+一律 python3 -I -B；不連網、不 commit、不寫 .md、不改任何既有檔；暫存放 scratchpad/long_s42/，結束刪除。
+
+一、原研究（agents/s42_realistic_expectation/）要點
+  期間 2015-07～2026-10（主看 2019 起），引擎 s20lib→s17lib→s10lib，W10_70、E0、嚴成本（每邊滑價 0.3%）。
+  四項打折：
+   (1) 首次公布營收（S39 FPM）：訊號月 2024-07～2026-10（營收月 2024-06～2026-09）當月 D 用首次公布值，μ、σ 用目前值。2024-06 前沒資料。
+   (2) 期限前視（S40 ALL）：期限例外月（2019-01→2019-02-15、2023-03→2023-04-12）訊號延後＋2024-06～2026-09 訊號日看不到的股月
+       （visibility_cells.csv 的 LATE_SURE／LATE_GAP／UNSEEN_LATE／LATE_LEGAL）SURGE＝缺值。
+   (3) 滑價：每邊 0.3%（現行）→ 0.4%、0.5%。
+   (4) 晚下單：S9 A10～A15 家族（訊號日＝次月第 D 日（含）起第一個交易日的下一個交易日，D∈{10,11,12,13,15}）。
+  另有 α 打折：HALF＝每日報酬減 0.5×d̄（d̄＝月底口徑平均月超額 r策略−r0050），ZERO＝減 1.0×d̄（下限）。
+  原結論（2019 起，路徑中位數）：中性（四項＋晚 0～4 天＋0.4%）41.8%，中性＋HALF 36.1%，保守 34.0%；最大回撤約 −35%。
+
+二、長期基底與引擎
+  基底＝agents/long_base_v3/base_daily_v3.csv.gz（v3 主口徑：2015-06-01 前漲跌幅 7%；V_BRIDGE；100 萬、位移 0、嚴成本）；v2 為敏感度。
+  引擎＝agents/long_tool/longtool.py 的 simulate_lt（sha256 0c449f85…ce03），面板 T.panel()，SURGE 表 s75lib.surge(P,'B2')（＝s71lib.rev_rule）。
+  longlib.py sha256 f58b2860…3c8d。我不改 longtool；因為要換「訊號日 av（A_D）」與「SURGE 表（FPM、缺值遮罩）」，而 T.run() 只接受固定的 RT，
+  本題寫一個薄包裝 run_rt(RT, shift, capital, cost, version)：逐行同 T.run() 的核心
+  （T.panel()、T._set_version、s10lib.make_signal_s10(P,U,RT,shift)、s10lib.variant_S(sg,'E0')、T.simulate_lt(P,S2,U,cost=…,capital=…,cap_pct=0.05,
+  sat_w=0.7,sizing='W10',lock=False,band=0.10,slots=10,ndiv=None,idle='e50',H=None)），不用任何掛勾。驗收 A0b 要求與 T.run() 逐位相同。
+  成本 dict 照引擎（s2lib.COSTS 格式）：dict(cmult, xslip, oddx)；注意引擎內 xslip 也乘 cmult。嚴成本＝(1.0, 0.003, 0)，×2＝(2.0, 0.003, 0)＝引擎 strict_x2。
+  基準（README 十一 rule 10）：本題沒有改 sat_w／slots／sizing，但所有「對照」一律明傳——對現行＝本題 CUR 同路徑淨值（自己相減），對 0050＝T.bench_nav()。
+  不用 longtool.report(bench='base')。
+  長期基底已含 S40 建議的兩項引擎修正（cslib.DEADLINE_FIX：2019-01、2023-03 期限例外；cslib.INS15_MASK：2026-01 起 15 日期限的保險金控股）。
+  所以原 S42 的第 (2) 項，長期版只剩「2024-06～2026-09 訊號日看不到的股月缺值」（本題稱 VIS）；已含在基底的部分另跑一個參考格 NOFIX
+  （例外月不延後＋INS15_MASK 暫時關閉，只在本程序記憶體內切換、跑完恢復）量出它的大小，只當說明，不進瀑布。
+  0050 開盤價 2015-01-05 起才有；之前引擎以收盤當開盤（0050 收盤執行），照原引擎，不另處理。
+
+三、四項打折的長期化
+  (1) FPM（首次公布營收）——只能 2024 起：
+      SURGE 表照 S39 surge_variant('FPM') 的寫法在長期面板上重做（不 import s39lib，因為它會改共用模組的快取路徑；本題自寫同邏輯）：
+      營收月 m∈2024-06～2026-09，F['Rv'] 第 m 列在「首次值與目前值都 > 0」的格子換成首次值（first_print.csv.gz 的 FP 欄），
+      只換 D 的第 m 列（D＝Rv−Rv.shift(12)），s17lib.zscore(D,24,'mean') 取第 m 列；其他列＝長期 B2 表原值。
+  (2) VIS（看不到就缺值）——只能 2024 起：
+      照 S42 s42lib.Late.cells 的規則（同 S40 run.py late_cells），類別 LATE_SURE、UNSEEN_LATE、LATE_LEGAL、LATE_GAP；
+      看不到的判斷用「該情境實際訊號列 av[m]＋位移」：有公布時間 T 且 T ≤ 訊號日 23:59:59（台北）＝看得到；
+      沒有 T 但為 15 日期限股且 deadline_ins15 ≤ 訊號日＝看得到；其餘＝看不到 → 該股該月 SURGE 設 NaN。
+      COMB＝FPM 表再套 VIS 遮罩。
+  (1)(2) 的「全期化」假設（主假設，事前寫定）：
+      只在可得窗 W＝2024-07～2026-10（longlib.window 口徑，基底 2024-06-28）估效果：
+        δ＝20 條準時路徑（A10、0.3%）上 [ln(1+年化_COMB,W) − ln(1+年化_CUR,W)] 的中位數（245 日口徑，每年對數報酬差）。
+      假設「營收修正與晚公布」在 2008-01～2024-06 的發生頻率與傷害和 2024-07 以後相同（每年同樣的對數拖累），
+      於是在所有以 COMB 為底的情境，把 2024-06-28（含）以前每一天的日報酬改成 (1+r)·exp(min(δ,0)/245)−1（稱 COMB_X）。
+      δ > 0（修正反而有利）時不外推（取 0，不把運氣當紅利）。2024-07 以後用實際 COMB 淨值（不再加拖累）。
+      敏感度：外推倍數 k＝0（只算看得到的）、k＝2（舊年代拖累加倍），只報在中性與中性＋HALF。
+      這個假設的弱點（2024-07 起是大多頭、名單集中在大型股、舊年代公司申報習慣可能不同）寫進 FINDINGS 限制。
+  (3) 滑價：每邊 0.3%／0.4%／0.5%，全期可算（cmult＝1）。
+  (4) 晚下單：A_D，D∈{10,11,12,13,15}，全期可算。訊號列 av_D[m]＝max(A_D[m], 基底 av[m])（基底 av 已含期限例外，同原 S42 av_combine）。
+      A_D[m]＝營收月 m 的次月第 D 日（含）起第一個交易日的列號＋1（同 s42lib.av_family）。
+  α 打折：HALF／ZERO 同 s42lib.haircut 的式子：每條路徑自己的 d̄（月底口徑 mean(r策略−r0050)），每日報酬減 h×d̄×(月數÷交易日數)，套全期每一天。
+      主口徑 d̄ 窗＝2008-02～2026-10（長期全期）；敏感度 d̄ 窗＝2016-02～2026-10（原 S42 窗）與 2019-01～2026-10（驗證段）。
+      0050＝T.bench_nav()（v2 銜接檔含息收盤）。
+
+四、路徑與格子（全部依序在同一程序跑；峰值記憶體目標 ≤ 3GB）
+  路徑：本金 {60,80,100,150,200} 萬 × 位移 {0,1,2,3} ＝ 20 條（準時 ON＝A10）；晚下單 LATE＝再乘 D 5 種＝100 條。
+  v3（主口徑）：
+    CUR  ON  0.3%（20）；CUR LATE 0.3%（100，配對用）
+    FPM  ON  0.3%（20）；VIS ON 0.3%（20）
+    COMB ON  0.3%／0.4%／0.5%（60）；COMB LATE 0.3%／0.4%／0.5%（300）
+    NOFIX ON 0.3%（20，參考）
+    成本敏感度：COMB LATE 0.4% 底 cmult 1.25、2.0（200）；CUR ON 底 cmult 1.25、2.0（40）
+  v2（敏感度）：CUR ON 0.3%（20）、COMB ON 0.3%（20，算 v2 自己的 δ）、COMB LATE 0.4%（100）
+  合計約 1,060 次帳戶模擬。所有 COMB 情境再做外推（COMB_X，純事後淨值運算，不重跑引擎）。
+
+五、要報的數字（年化一律「245 日口徑」＝longlib.window 的 CAGR；全期與驗證另附日曆天口徑 CAGR_cal）
+  分段：全期 2008-01～2026-10、訓練 2008-01～2018-12、驗證 2019-01～2026-10、2019-01～2023-12、2024-01～2026-10；參考窗 2024-07～2026-10。
+  瀑布（每段、路徑中位數；每步差＝百分點）：
+    S0 基底標準路徑（A10、100 萬、位移 0、0.3%）＝long_base_v3（驗收）
+    S1 現行 20 條中位數（CUR ON 0.3%）
+    S2 ＋FPM（只可得窗）　S3 ＋VIS＝COMB（只可得窗）　S4 ＋外推到 2024-06 前＝COMB_X
+    S5 ＋滑價 0.4%（COMB_X ON 0.4%）　S6 ＋有時晚 0～4 天（COMB_X LATE 0.4%）＝「中性」　S7 ＋HALF＝「中性打一半」
+  另列：樂觀（COMB_X ON 0.3%）、0.5% 滑價（ON／LATE）、保守（COMB_X LATE 0.5%＋HALF，報 P10）、下限 ZERO（COMB_X LATE 0.4%）。
+  每個情境×每段：中位數、P10、P90；全期最大回撤中位數與 P10（最深 10%）。0050 同段年化與回撤。
+  成本 ×1.25、×2：中性與中性＋HALF（中位數、P10），及 CUR ON 的 ×1.25、×2（參考）。
+  七段空頭（longlib.BEARS，段內口徑）：中性、中性＋HALF、保守的段內跌幅中位數與 P10；另報「完整水下期」深度
+    （段內前高那天起，到淨值回到該前高為止的最低點；沒回到就到資料尾），因 2011、2018 真谷底在段外（long_base_v3 README MON-16 註）。0050 同表。
+  配對效果：滑價每多 0.1%、A_D 對 A10、LATE−ON 的中位數（驗證與全期）。
+  交叉核對（只描述）：LONG-S46 勘誤的家族中位數（驗證 41.74%、P10 36.91%；全期 20.49%、P10 18.19%，現行 20 條 47.28%／22.64%）
+    加上本題「中性 − 現行 20 條中位數」的打折（百分點相加），當作「參數挑選打折版」的另一個估計；與中性＋HALF 並列，不另判定。
+  v2 敏感度：中性與中性＋HALF 的全期／訓練／驗證中位數。
+  DATA-05：2008～2009 約 40 檔轉上市股不在股池，訓練段另報 2010-01～2018-12 的中性與中性＋HALF 中位數（描述）。
+
+六、驗收（任一項不過就停，不寫結果）
+  A0 包裝跑的基底標準路徑與 long_base_v3 base_daily_v3 的 navC：四捨五入到分逐日差 0（4,618 天）；longlib 全期年化 23.44%（245 日，容差 0.005 個百分點）、最大回撤 −49.91%。
+  A0b 同一路徑與 T.run() 的淨值逐位相同；另抽 150 萬、位移 2 也逐位相同。
+  A0c 嚴成本 ×2 標準路徑＝base_daily_v3_x2；v2 標準路徑＝base_daily_v2（四捨五入到分逐日差 0）。
+  A1 CUR ON 0.3% 20 條中位數：驗證 47.28%、全期 22.64%（245 日，容差 0.01 個百分點；＝LONG-S17／S46 公布值）。
+  A2 av_D（D＝10）與基底 av 只在 2019-01、2023-03 不同（基底較晚），其餘月份相同。
+  A3 自寫 MASK 型 z 值與長期 B2 表在營收月 2016-01 以後逐格相同（含 NaN 位置，數值差 ≤1e-12）；FPM 表 2024-06 前各列與基底表逐位相同；
+     COMB 標準路徑淨值在 2024-07-01 前與 CUR 逐位相同。
+
+七、乾跑
+  只做結構檢查：DRY 模式只跑驗收 A0／A0b／A2／A3 的布林結果、COMB（A12、位移 1、100 萬、0.4%）跑一次看會不會出錯，
+  印「通過與否、遮罩格數、執行秒數、記憶體」，不印任何報酬或回撤數字。乾跑輸出只在 scratchpad，跑完揭露於 FINDINGS。正式只跑一次。
+
+八、試驗數
+  描述性題目，不選格、不判定、不改規則：本題 +0。依據：PLAN 試驗數通則（逐位等於長期基底的格屬驗收格不計）與原 S42「描述性綜合研究，N 不增加」。
+  起算值＝寫 PREREG 當下 trial_ledger.csv 最後一列 LONG-S17 累計 4,355 → 本題後仍 4,355。
+
+九、寫 PREREG 前讀過的檔與做過的探查（CHECKLIST A2b）
+  讀文件／程式（只讀）：s42_realistic_expectation/{FINDINGS.md, SPEC.json, run.py, s42lib.py, results.json 前約 6,000 字元（含原 grid 數字）}；
+    long00_rerun_inventory/{PLAN.txt, inventory.csv 的表頭與 S42 列}；long_base_v3/{README.txt, longlib.py}；long_tool/{README.txt, longtool.py}；
+    s75_continuous_2008_2026/s75lib.py（前 60 行與函式列表）；s71_ifrs_bridge_oos/s71lib.py（rev_rule）；o_ext_canslim_xs/cslib.py（期限修正相關段）；
+    s39_first_print_revenue/s39lib.py；s40_revenue_deadline_pit/s40lib.py（前 80 行）；s2_surge_strict_details/s2lib.py（COSTS）；s10 的 make_signal_s10；
+    long_s46/ERRATA.txt、long_s46/FINDINGS.txt（grep 數字行）；long_s17/ERRATA.txt、long_s17/FINDINGS.txt（前 40 行）；long_s27/ERRATA.txt；long_s51/ERRATA.txt、
+    long_s51/monitor/cost_curve.py；raw/rev_deadline_exceptions/{deadline_exceptions.csv, ins15_list.csv 前 5 行}；data_monitor/{CHECKLIST.txt, trial_ledger.csv 末 5 列}。
+  資料探查（python3 -I -B 一行程式，沒有跑回測）：
+    06:01:33 UTC 讀 first_print.csv.gz（印欄名、49,136 列、2024-06～2026-09）、visibility_cells.csv（欄名、1,082 列、2024-06～2026-09、各類別筆數：
+      OK 542、UNKNOWN 255、LATE_GAP_DL 182、UNSEEN_LATE 71、LATE_LEGAL 13、LATE_SURE 12、LATE_GAP 7）、deadline_calendar.csv（欄名、141 列、2015-01～2026-09）。
+    06:01:41 UTC 印 deadline_calendar 有特例的列（2019-01、2020-01、2023-03）與 case 計數（安全 138、問題 3）。
+    ls 確認 scratchpad/s75/cache_cont 在；sha256sum 上述程式與資料檔。沒有看到任何本題格子的報酬。
+
+十、程式讀的檔（正式）
+  程式：agents/long_tool/longtool.py（→ s75lib、s71lib、s10lib、cslib、longlib 等，皆只讀 import）；面板快取 scratchpad/s75/cache_cont。
+  資料：agents/s39_first_print_revenue/data/first_print.csv.gz（sha 0b9f96f2…7e43）；agents/s40_revenue_deadline_pit/data/visibility_cells.csv（sha 25e0dcb9…b1ac）、
+        deadline_calendar.csv（5a900a4e…aa1e）；agents/long_base_v3/base_daily_v3.csv.gz、base_daily_v3_x2.csv.gz、base_daily_v2.csv.gz（驗收）；
+        引擎自己讀的營收表與 raw/rev_deadline_exceptions/*.csv。
+  輸出：agents/long_s42/{run_long_s42.py, CODE.sha256, run_log.txt, results.json, nav_paths_v3.csv.gz（中性 100 條＋現行 20 條日淨值）, FINDINGS.txt}。
+
+十一、要寫進 FINDINGS 的限制
+  FPM／VIS 只有 2024-07 以後真的量到，2024-06 前全靠第三節的外推假設；2008～2014 期限例外沒有資料（S40 只查 2015 起）；
+  visibility_cells 只涵蓋 S40 當時 CUR 前 20 名／F1 與 15 日期限股，晚下單情境新進名單的股月不在表內時當作看得到；
+  滑價是每邊固定加碼，沒有衝擊成本；HALF 是把歷史平均超額打一半，不是預測模型；路徑高度相關，P10 不是機率保證；未計稅；
+  DATA-05（2008～2009 約 40 檔轉上市股不在股池，年報酬 ±1～2 個百分點雜訊）；股池只有上市；2014 前除權息日報酬記 0；2013 起營收只有存活公司；
+  2020-10 前只能買整張；0050 2015-01-05 前收盤執行；longlib.bears 段內口徑。
