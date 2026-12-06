@@ -156,7 +156,7 @@ for s in range(4):
             for r_ in rng.choice(srows, 3, replace=False):
                 r_ = int(r_)
                 for M in (20, 40, 60, 120):
-                    mt = my_ma(G[r_ - M - 5:r_ + 1], M)[-1]
+                    mt = my_ma(G[max(0, r_ - M - 5):r_ + 1], M)[-1]
                     with np.errstate(invalid='ignore'):
                         LA['ma_trunc_mismatch'] += int(((G[r_] > mt) != FM[M][r_]).sum())
                 LA['rows_checked'] += 1
