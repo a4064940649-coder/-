@@ -18,7 +18,7 @@ t_0 = time.time()
 
 # ---------------- 讀資料（自己寫）
 fs = sorted(glob.glob(str(RS / 'raw/ext_cb/cb_daily/cb_daily_*.csv.gz')))
-raw = pd.concat([pd.read_csv(f, dtype={'cb_id': str}, usecols=['date', 'cb_id', 'trade_type', 'close', 'open', 'units', 'next_limit_up', 'next_limit_down'])
+raw = pd.concat([pd.read_csv(f, dtype={'cb_id': str}, usecols=['date', 'cb_id', 'trade_type', 'close', 'open', 'units', 'next_ref', 'next_limit_up', 'next_limit_down'])
                  for f in fs], ignore_index=True)
 raw = raw[raw.trade_type == '等價'].drop(columns='trade_type')
 raw['date'] = pd.to_datetime(raw['date'])
@@ -39,11 +39,17 @@ tt = r['ti'].to_numpy(); jj = col[r['seg'].to_numpy()]
 def dense(v, fill=np.nan):
     A = np.full((T, M), fill); A[tt, jj] = v; return A
 C = dense(r['close'].to_numpy(float)); O = dense(r['open'].to_numpy(float)); UN = dense(r['units'].to_numpy(float))
+NREF = dense(r['next_ref'].to_numpy(float))
 LU = dense(r['next_limit_up'].to_numpy(float)); LD = dense(r['next_limit_down'].to_numpy(float))
 ROW = np.zeros((T, M), bool); ROW[tt, jj] = True
 TRD = ROW & (np.nan_to_num(C) > 0) & (np.nan_to_num(O) > 0)
 UN = np.where(TRD, np.nan_to_num(UN), 0.0)
 FIRST = seg_first[segs]; LASTR = seg_last[segs].astype(float); LASTR[LASTR >= T] = np.inf
+# 生命段最後一列的 next_ref（期間內）
+LASTREF = np.full(M, np.nan)
+for j in range(M):
+    rr_ = np.flatnonzero(ROW[:, j])
+    if len(rr_): LASTREF[j] = NREF[rr_[-1], j]
 # 列數年齡（PREREG 字面）
 ROWAGE = np.cumsum(ROW, axis=0)
 DAYAGE = np.arange(T)[:, None] - FIRST[None, :] + 1
@@ -77,11 +83,14 @@ RATE = daily_rate(0)
 
 def tick(p): return 0.05 if p < 150 else (1.0 if p < 1000 else 5.0)
 
-def run(U, TP, cost=1.0, start='2007-12-28', age='day', rate=None, cap=1e7, settle_mult=1.0, idle=True):
+def run(U, TP, cost=1.0, start='2007-12-28', age='day', rate=None, cap=1e7, settle_mult=1.0, idle=True, settle='last', mark='last', ban=None):
+    # settle='ref'：下櫃結清改用生命段最後一列的 next_ref（官方參考價）；mark='ref'：沒成交的日子以當日列的 next_ref 估值（只影響淨值，不影響交易）
     rate = RATE if rate is None else rate
     AGE = DAYAGE if age == 'day' else ROWAGE
     with np.errstate(invalid='ignore'):
         SIG = TRD & (AGE >= 20) & (NTR >= 8) & (USUM >= 100) & (C >= 95 - 1e-9) & (C <= U + 1e-9)
+    if ban is not None:
+        SIG = SIG & ~ban
     t0 = int(np.searchsorted(CAL.values, np.datetime64(start)))
     cash = cap; hold = {}; nav = np.full(T, np.nan); nav[t0] = cap; trades = []; inv = np.zeros(T)
     fee, mfee, tax, xs = FEE * cost, MINFEE * cost, TAX * cost, XS * cost
@@ -95,6 +104,8 @@ def run(U, TP, cost=1.0, start='2007-12-28', age='day', rate=None, cap=1e7, sett
         for j in list(hold):
             h = hold[j]
             if t > LASTR[j]:
+                if settle == 'ref':
+                    h['lp'] = LASTREF[j]
                 v = max(sell_net(h['q'], h['lp']), 0) * settle_mult
                 cash += v; h['proc'] += v
                 trades.append(dict(j=j, sig=h['sig'], ent=h['ent'], ex=t, why='settle', q0=h['q0'], cost=h['cost'], proc=h['proc'], epx=h['epx'], xpx=h['lp']))
@@ -137,6 +148,8 @@ def run(U, TP, cost=1.0, start='2007-12-28', age='day', rate=None, cap=1e7, sett
         mv = 0.0
         for j, h in hold.items():
             if TRD[t, j]: h['lp'] = C[t, j]
+            if mark == 'ref' and not TRD[t, j] and ROW[t, j] and np.isfinite(NREF[t, j]):
+                h['lp'] = NREF[t, j]
             mv += h['q'] * h['lp'] * 1000
         nav[t] = cash + mv; inv[t] = mv / nav[t]
         for j, h in hold.items():

@@ -1,0 +1,22 @@
+==== MON-37 執行紀錄（追加） 2026-12-06 11:54:52 UTC
+11:42:09 m01_data_calendar.py（twse_dates_from_bot_repo.txt 由 git -c gc.auto=0 ls-tree 產生）→ m01_out.txt；m01b_oddrows.py → m01_out.txt
+11:43:52 m02_engine.py P101_TP120 P105_HOLD → m02_out.txt（第一次嘗試 /usr/bin/time 不存在，未執行任何計算）
+11:45:09 m03_compare.py → m03_out.txt、m03_summary.json
+11:46:14 m04_trade_audit.py → m04_out.txt、m04_trade_checks.csv、m04_settles.csv
+11:47:39 m05_settle_sensitivity.py → m05_out.txt（m02 加 settle/mark 選項後）
+11:52:43 m06_dsr_d4.py → m06_out.txt（m02 加 ban 選項後）
+m07_findings_numbers.py → m07_out.txt；11:53:49 m08_orig_check.py → m08_out.txt；11:54:02 0050 查核 shell → m09_e50_out.txt
+揭露：約 11:40 第一次對 raw/jb7k6295r7-bot_tw-stock-data 執行 git show（未加 -c gc.auto=0）時 git 自動在背景執行 auto gc（打包物件）；HEAD 仍為 3223a61、檔案內容不變；之後一律加 -c gc.auto=0。
+==== 稽核結束 sha 核對 2026-12-06 11:56:49 UTC
+PREREG.txt: OK
+cblib.py: OK
+run.py: OK
+dryrun_checks.py: OK
+60756521a81bc6f3696e6130c170007285133ee56fd22cb86519ec83005e6dc2  results.json
+95b49461cd51d5cac8b34801d1d75b6a92af808804d5496590db2d6681e5ae65  nav_main.csv.gz
+9f4ce6248549669b3d881ab2680f5f01d15ae862c5af147f8e4aec23ab13c165  trades_main.csv.gz
+0c77307b7200dd4bcd61dea415bbe644f8fc6d3fe8d518a50cc2114a532c614b  run_log.txt
+2150738bb7fc695accea7acf0a33d56844c62a3a8dccaa37432a47e55d4ed42f  FINDINGS.txt
+2026-12-06 11:34:53.934219625 +0000 results.json
+2026-12-06 11:37:45.877595199 +0000 FINDINGS.txt
+2026-12-06 11:34:53.934219625 +0000 run_log.txt
