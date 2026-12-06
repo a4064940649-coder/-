@@ -38,9 +38,9 @@ H = pd.Series([held(d) for d in cal], index=cal)  # H[t]＝t 日報酬所用契�
 def cost_side(p, slip, mult=1.0):
     return mult * (TAX + FEE / (MULT * p) + slip / p)
 
-def simulate(mode, slip=2.0, cmult=1.0, bh=False):
+def simulate(mode, slip=2.0, cmult=1.0, bh=False, start='2008-01-02'):
     """回傳 2008-01-03 起的日報酬（×1）。mode: close / open_tx / open_chart"""
-    i0 = cal.get_loc(pd.Timestamp('2008-01-02'))
+    i0 = cal.get_loc(pd.Timestamp(start))
     r = pd.Series(0.0, index=cal[i0 + 1:])
     if bh:
         s = pd.Series(1.0, index=cal)
@@ -109,46 +109,47 @@ def bear_dd_ex(r, a, b):  # longlib 口徑：段內淨值峰到谷，不含段�
     return round(((nav / nav.cummax()) - 1).min() * 100, 2)
 
 # ---- 跑 ----
-mine = {}
-mine['close'] = simulate('close'); mine['open_chart'] = simulate('open_chart'); mine['open_tx'] = simulate('open_tx')
-mine['TXBH'] = simulate('close', bh=True)
-mine['close_x2'] = simulate('close', cmult=2.0); mine['open_chart_x2'] = simulate('open_chart', cmult=2.0); mine['TXBH_x2'] = simulate('close', bh=True, cmult=2.0)
-for k in ['close', 'open_chart', 'open_tx']:
-    mine[k + '_x1.5'] = 1.5 * mine[k]
+if __name__ == '__main__':
+    mine = {}
+    mine['close'] = simulate('close'); mine['open_chart'] = simulate('open_chart'); mine['open_tx'] = simulate('open_tx')
+    mine['TXBH'] = simulate('close', bh=True)
+    mine['close_x2'] = simulate('close', cmult=2.0); mine['open_chart_x2'] = simulate('open_chart', cmult=2.0); mine['TXBH_x2'] = simulate('close', bh=True, cmult=2.0)
+    for k in ['close', 'open_chart', 'open_tx']:
+        mine[k + '_x1.5'] = 1.5 * mine[k]
 
-nav = pd.read_csv(AG / 'long_s119/nav_long_s119.csv.gz', parse_dates=['date']).set_index('date')
-colmap = {'close': 'S119_close_strict', 'open_chart': 'S119_open_chart_strict', 'open_tx': 'S119_open_tx_strict', 'TXBH': 'TXBH_strict',
-          'close_x2': 'S119_close_x2', 'open_chart_x2': 'S119_open_chart_x2', 'TXBH_x2': 'TXBH_x2',
-          'close_x1.5': 'S119_close_x1.5_strict', 'open_chart_x1.5': 'S119_open_chart_x1.5_strict', 'open_tx_x1.5': 'S119_open_tx_x1.5_strict'}
-out = {'note': '只含百分比指標與日報酬差統計；無價格', 'series': {}}
-for k, col in colmap.items():
-    theirs = nav[col].pct_change().dropna()
-    m = mine[k]
-    idx = m.index.intersection(theirs.index)
-    d = (m.loc[idx] - theirs.loc[idx]).abs()
-    e = {'n_days': len(idx), 'max_abs_daily_ret_diff': float(d.max()), 'days_diff_gt_1e-6': int((d > 1e-6).sum()),
-         'periods': {}, 'bears': {}}
-    for p, (a, b) in PER.items():
-        mm, tt = metrics(m, a, b), metrics(theirs, a, b)
-        e['periods'][p] = {'mine': mm, 'theirs': tt, 'diff_pp': {x: round(mm[x] - tt[x], 3) for x in mm}}
-    for p, (a, b) in BEARS.items():
-        e['bears'][p] = {'mine_incl_day1': bear_dd(m, a, b), 'mine_longlib': bear_dd_ex(m, a, b), 'theirs_nav_longlib': bear_dd_ex(theirs, a, b)}
-    out['series'][k] = e
-# 位置欄比對（部位不是價格，可寫）
-pos_cmp = {}
-for k, col in [('close', 'pos_overnight_close')]:
-    pass
-out['position_check'] = {
-    # 研究員 pos_overnight_close 在 t 列＝t-1 收盤到 t 的部位，所以和 sig.shift(1) 比
-    'close_sig_lag1_vs_pos_overnight_close_mismatch_days_after_2008-01-02': int((sig.shift(1).reindex(nav.index).iloc[1:] != nav['pos_overnight_close'].iloc[1:]).sum()),
-    'in_market_frac_P1_close': round(float(sig.reindex(nav.index)[(nav.index >= '2008-01-01') & (nav.index <= '2018-12-31')].mean()), 4)}
-# 換月次數
-rolls = (H != H.shift(1)).loc['2008-01-03':].sum()
-out['rolls_since_2008'] = int(rolls)
-out['calendar_days_2008_on'] = int(((cal >= '2008-01-02')).sum())
-OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1))
-for k, e in out['series'].items():
-    print(k, 'maxdiff', e['max_abs_daily_ret_diff'], 'n>1e-6', e['days_diff_gt_1e-6'])
-    for p, v in e['periods'].items():
-        print('   ', p, v['mine'], v['diff_pp'])
-print(out['position_check'], out['rolls_since_2008'], out['calendar_days_2008_on'])
+    nav = pd.read_csv(AG / 'long_s119/nav_long_s119.csv.gz', parse_dates=['date']).set_index('date')
+    colmap = {'close': 'S119_close_strict', 'open_chart': 'S119_open_chart_strict', 'open_tx': 'S119_open_tx_strict', 'TXBH': 'TXBH_strict',
+              'close_x2': 'S119_close_x2', 'open_chart_x2': 'S119_open_chart_x2', 'TXBH_x2': 'TXBH_x2',
+              'close_x1.5': 'S119_close_x1.5_strict', 'open_chart_x1.5': 'S119_open_chart_x1.5_strict', 'open_tx_x1.5': 'S119_open_tx_x1.5_strict'}
+    out = {'note': '只含百分比指標與日報酬差統計；無價格', 'series': {}}
+    for k, col in colmap.items():
+        theirs = nav[col].pct_change().dropna()
+        m = mine[k]
+        idx = m.index.intersection(theirs.index)
+        d = (m.loc[idx] - theirs.loc[idx]).abs()
+        e = {'n_days': len(idx), 'max_abs_daily_ret_diff': float(d.max()), 'days_diff_gt_1e-6': int((d > 1e-6).sum()),
+             'periods': {}, 'bears': {}}
+        for p, (a, b) in PER.items():
+            mm, tt = metrics(m, a, b), metrics(theirs, a, b)
+            e['periods'][p] = {'mine': mm, 'theirs': tt, 'diff_pp': {x: round(mm[x] - tt[x], 3) for x in mm}}
+        for p, (a, b) in BEARS.items():
+            e['bears'][p] = {'mine_incl_day1': bear_dd(m, a, b), 'mine_longlib': bear_dd_ex(m, a, b), 'theirs_nav_longlib': bear_dd_ex(theirs, a, b)}
+        out['series'][k] = e
+    # 位置欄比對（部位不是價格，可寫）
+    pos_cmp = {}
+    for k, col in [('close', 'pos_overnight_close')]:
+        pass
+    out['position_check'] = {
+        # 研究員 pos_overnight_close 在 t 列＝t-1 收盤到 t 的部位，所以和 sig.shift(1) 比
+        'close_sig_lag1_vs_pos_overnight_close_mismatch_days_after_2008-01-02': int((sig.shift(1).reindex(nav.index).iloc[1:] != nav['pos_overnight_close'].iloc[1:]).sum()),
+        'in_market_frac_P1_close': round(float(sig.reindex(nav.index)[(nav.index >= '2008-01-01') & (nav.index <= '2018-12-31')].mean()), 4)}
+    # 換月次數
+    rolls = (H != H.shift(1)).loc['2008-01-03':].sum()
+    out['rolls_since_2008'] = int(rolls)
+    out['calendar_days_2008_on'] = int(((cal >= '2008-01-02')).sum())
+    OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1))
+    for k, e in out['series'].items():
+        print(k, 'maxdiff', e['max_abs_daily_ret_diff'], 'n>1e-6', e['days_diff_gt_1e-6'])
+        for p, v in e['periods'].items():
+            print('   ', p, v['mine'], v['diff_pp'])
+    print(out['position_check'], out['rolls_since_2008'], out['calendar_days_2008_on'])
