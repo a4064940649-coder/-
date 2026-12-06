@@ -1,0 +1,160 @@
+LONG-S50 事前登記（PREREG）：S50「S48 事後出場候選 C2（不用排名＋20 日均線）能否取代現行 E0」原格原判定，搬到長期帳戶（long_base_v3 口徑，2008-01～2026-10）重跑（研究席，2026-12-06）
+=================================================================================================================================================================
+本檔寫在本題任何帳戶模擬之前（到寫本檔為止，本題沒有跑過任何帳戶模擬、沒有載入面板、沒有寫過任何程式）。
+不改任何既有檔、不 commit、不連網、不抓資料、不用任何 TAIFEX 資料；一律 python3 -I -B；單一程序依序跑、一次只載一份面板（約 1.34GB，上限約 2.5GB）。
+不改 SURGE 正式規則；不碰 o_g8p2a_protocol_addendum/、live_tracking/、o_forward_infra_live、audit_daily/log.csv。本題產出只寫在 agents/long_s50/（含 dry/）；只刪自己的檔。
+
+一、寫本檔之前做過的事（CHECKLIST A2b；FINDINGS 照抄）
+------------------------------------------------------
+  時間：任務派下後第一個工具呼叫在 2026-12-06 11:01:59 UTC（該次呼叫本身印出 date），讀檔到約 11:04:45 UTC；本檔約 11:05～11:12 UTC 寫成。
+  可查時間點（date 輸出）：11:01:59、11:02:35、11:02:42、11:02:54、11:03:06、11:03:34、11:04:17、11:04:39、11:04:45。
+  讀檔（依序）：
+    ls agents/；long00_rerun_inventory/PLAN.txt 全文；inventory.csv 表頭與 grep S50／S56 兩列。
+    data_monitor/CHECKLIST.txt 全文；ls long_s48、long_s47、long_s45、long_tool、long_base_v3、s50_exit_candidate_validation、s56_industry_cap_family 的檔名。
+    原 S50（s50_exit_candidate_validation/）：FINDINGS.md、PREREG.json、SPEC.json、FROZEN.json 全文；s50lib.py 全文（111 行）；validate.py 全文；train.py grep（score／T0／選法那幾行）。
+    long_s48：PREREG.txt 全文、FINDINGS.txt 全文、run_long_s48.py 全文（範本）、ls -la；results.json 只印了最上層 key 與 cells.Nnone_M20 的 key 名稱（沒有印任何數字）。
+    long_s45／long_s47：ERRATA.txt 全文；MONITOR.txt grep「錯／帳戶規模／讀檔／排序／重複／模擬次數」的行。
+    long_s11：ls；grep「逐日相同／只計一次／先例」（ERRATA 第 32 行、long_s47/MONITOR 第 33、131、132、147 行）。
+    data_monitor/trial_ledger.csv：11:02:42 看表頭與末 6 列、11:04:17 grep S50／S56／S48／LONG-S11／LONG-S14、11:04:45 再看末 2 列（最新＝LONG-S49，累計 4,503）。
+    long_tool/README.txt 全文、longtool.py 全文（444 行）；long_base_v3/longlib.py 函式清單、BEARS、_bounds、window 原始碼。
+    D4 寫法查找：grep 全庫「禁買／遞補」；long_s30/longs30lib.py 第 195～240 行（ban_windows、make_ban_selector）；surge_diag/MONITOR.txt 第 140～180 行與 ERRATA.txt 第 15～40 行（MON-33「B 法：原持有期間全程禁買、名單遞補」引擎實跑）；
+      surge_diag/monitor/m1_main.py grep 與第 55～75、225～250 行（T._signal＋T.simulate_lt 的 block 參數用法）；s10lib.py grep block；s2lib.block_from 原始碼。
+    long_s49：ls、PREREG grep D4（無相關）。free -m；ls scratchpad/s75/cache_cont（快取在）。
+  結構探查：沒有做。沒有寫過、也沒有跑過任何乾跑或帳戶模擬程式。
+  看過的報酬數字（已公布，不是盲測；全部揭露）：
+    (a) 原 S50 FINDINGS／FROZEN 全部數字（訓練 C2 +6.53pp、19/20；驗證 V1 10/20、V2 −0.10、V3 −1.03、V4 +1.54／+3.31；事後分段等）。
+    (b) LONG-S48 FINDINGS 全部數字，**包含本題凍結格 C2＝LONG-S48 的 Nnone_M20 長期結果**：訓練 20 條中位數 8.00%（現行 7.73%）、12/20 為正、+0.62pp；
+        驗證 51.45%（47.28%）、20/20、+3.68pp；子段 08-15H1 +1.37、15H2-18 −1.96、19-23 +4.99、24-26 −0.58；MDD 中位數差 訓練 −2.45、驗證 −0.23；
+        七段空頭、成本×2（訓練 11/20 +0.69、驗證 20/20 +4.00）、v2／MASK 主路徑等；C1＝N20_M120（訓練 20/20 +0.28、驗證 19/20 +1.75）、C3＝N20_Mnone（訓練 4/20 −0.42、驗證 20/20 +1.97）。
+        所以 T0（訓練段）幾乎可以預知不過（+0.62 < +1），V1、V2 在驗證段幾乎可以預知會過；V3、V4 與 D4 是新資訊。
+    (c) 現行長期基底數字（LONG-S48 PREREG 轉引：v3 全期 23.44%（245 日）、MDD −49.91%、627 筆；現行 20 條中位數 訓練 7.73%、驗證 47.28%）。
+    (d) SURGE-DIAG／MON-33 的禁買前 N 大引擎實跑數字（現行全期扣前 10 大 17.81% 等，與本題規則無關，是現行基底的 D4 參考）。
+  沒有看過：本題 V3（雙方各自最賺 5 筆聯集禁買）、D4（禁買前 5／10 大贏家）在長期引擎的任何數字。
+
+二、問題與原題
+--------------
+  原 S50：S48 事後看到 C1（前 20 名＋120 日線）、C2（不用排名＋20 日線）、C3（前 20 名＋不用均線）比現行 E0 好，照協定訓練期挑一個、凍結、驗證期只跑一次；
+    訓練（2016-02～2021-12）凍結 C2（T0 通過 +6.53pp），驗證（2022-01～2026-10）V1、V2、V3 不過、V4 過 →「不改」。
+  本題：凍結格照原題＝C2，判定規則照原題 T0、V1～V4，搬到 2008-01～2026-10 長期引擎；訓練段 2008-01～2018-12、驗證段 2019-01～2026-10 分別判，全期只描述。
+
+三、格子
+--------
+  CUR＝現行 E0（排名門檻 N＝20、出場均線 M＝60）＝驗收格（逐位等於 long_base_v3）。
+  C2＝凍結格（N＝不用、M＝20）：每個換股訊號列 k，續抱＝股池內且當月 SURGE 有值（15 日期限遮罩後缺值＝不在）且 還原收盤 > 20 日簡單均線；否則次一交易日開盤賣。
+  C1（N20、M120）、C3（N20、不用均線）：只用於「長期訓練段若重新照原選法挑，會挑誰」的描述（原選法：三候選中訓練分數最高且 ≥ +1pp 才凍結，否則「不改」），不影響判定。
+  出場格定義、M 日均線（stlib.rmean(P.G, M)，P.G＝還原收盤，NaN 比較為 False）、selector 掛勾寫法逐字照 LONG-S48 第三節（longtool.run(selector=…) 回傳 dict(targets＝原名單, keep＝自建續抱欄號)，
+    longtool 在記憶體內設 X[k,:]＝True、X[k,keep]＝False；不改任何檔）。其餘（SURGE V_BRIDGE B2、F1 進場、換股日、股池、W10_70、嚴成本、5% 成交值上限、空位買 0050 等）全不動。
+  與原題的差異：原題驗證窗是「重新起跑」（起始資金縮放）；長期版照 long_base_v3 慣例，兩段都從同一條 2008-01-02 起跑的連續淨值切（同 LONG-S48）。原題訓練窗也是從全期連續模擬切出。
+  資料：只用價格（上市日 K 2007-01 起）、月營收 SURGE（V_BRIDGE 原樣）、0050 含息序列；不用股本、市值、產業別、法人、TAIFEX。
+
+四、期間、口徑、路徑
+--------------------
+  引擎：longtool（S75 V_BRIDGE 連續帳戶，2008-01-02～2026-10-22）；v3、嚴成本、rule＝'B2' 為主。每條路徑連續跑全期，分段從同一條淨值切。
+  年化＝245 日口徑（longlib.window 的 CAGR；判定用）；另附日曆天 CAGR_cal。段基底日＝段首月前最後一個交易日；段 MDD 含基底日。
+  判定段：訓練 2008-01～2018-12；驗證 2019-01～2026-10。描述段：全期；2008-01～2015-06；2015-07～2018-12；2010-01～2018-12（DATA-05）；2019-01～2023-12；2024-01～2026-10。
+  七段空頭段內最大跌幅（longlib.bears）：2008、2011、2015、2018、2020 上半、2022、2024-07～2025-04。
+  20 條路徑＝位移 0～3 × 本金 60／80／100／150／200 萬；主路徑＝100 萬、位移 0。判定一律用 20 條；主路徑只描述，分開報。
+
+五、驗收（正式跑開頭自動做；任一不過就停、不報結果）
+----------------------------------------------------
+  A0 無掛勾 T.run() v3 嚴、v3×2、v2 嚴：逐日淨值到分與 long_base_v3 的 base_daily_v3／_v3_x2／_v2（navC）差 0（同日期、4,618 天）。A0b rmean(P.G,60)、rmean(P.G,20) 重建與 P.F_MA60、P.F_MA20 逐格相同（無此欄則記）。
+  A1 CUR 用 selector 掛勾（自建出場矩陣）跑 v3 嚴、v3×2、v2 嚴、v3 MASK：逐日淨值與無掛勾版 np.array_equal、交易明細與每月名單相同、前三種對 base_daily 到分差 0；
+     掛勾內自建 keep 與 ctx.default_keep 逐列比對不同格數＝0（全程計）。→ 現行 W10_70 三口徑逐日差 0，否則停。
+  A1b 禁買用的引擎呼叫（T._signal＋T.simulate_lt，block＝空）與 T.run() 同設定逐位相同（CUR 與 C2 主路徑各一次）；否則停。
+  A2 主迴圈後：CUR 20 條期末淨值與 T.paths20()（無掛勾）逐條相同；CUR ×2 主路徑與 base_daily_v3_x2 逐位相同。
+  A3 換回後：全部跑完再跑一次無掛勾 T.run()，與 A0 逐位相同（無狀態殘留）。
+  A4（重複計數檢查）：C2、C1、C3 的 20 條 v3 嚴逐日淨值與 C2 ×2 主路徑，和 long_s48/navs_family.csv.gz 對應欄（Nnone_M20、N20_M120、N20_Mnone）到分比較；記錄每格是否 20 條逐日相同（不過不停，只影響試驗數，第九節）。
+
+六、判定（照原 S50 PREREG verdict／selection；20 條路徑中位數、245 日年化、百分點；兩段各判一次）
+-----------------------------------------------------------------------------------------------
+  記號：對每條路徑 p，d_p＝C2 該段年化 − CUR 該段年化（pp）。
+  T0（原：訓練分數 ≥ +1pp 且 d_p ≥ +0.25 的路徑 ≥ 14／20）。
+  V1 d_p > 0 的路徑 ≥ 15／20。V2 d_p 中位數 ≥ +2pp。
+  V3 禁買 CUR 與 C2 各自主路徑（100 萬、位移 0）已出場交易中、進場日在該段內、損益金額最大 5 筆的持有期（兩邊聯集，〔進場列, 出場列〕整段禁買；引擎原生 block：被禁股票不買、名單下一檔依序遞補，同 s2lib.block_from／原 S50），
+     兩格各重跑 20 條（連續全期），該段 d_p 中位數仍 > 0。訓練段與驗證段各自選各自的禁買名單、各自重跑。
+  V4（原：兩段空頭段內最大回撤的配對差中位數都不深於 −2pp，即 C2 − CUR ≥ −2）。驗證段＝原題的 2022、2024-07～2025-04；訓練段＝段內的 2008、2011、2015、2018 四段（全部都要 ≥ −2）。
+  主判定（原題結構對映）：T0 用訓練段、V1～V4 用驗證段；T0 且 V1～V4 全過＝「建議改出場」，任一不過＝「不改」。
+  兩段分別判（任務要求）：訓練段判定＝T0、V1～V4 全部用訓練段；驗證段判定＝T0、V1～V4 全部用驗證段；各段全過＝「該段通過」。
+  兩段合併：兩段都通過＝「長期通過（兩段一致）」；都不通過＝「長期不通過（兩段一致）」；不同＝「兩段不一致」。
+  最終建議：主判定與兩段合併都要「建議改／通過」才建議改出場；否則維持 E0（照原題「不通過時不換候選、不換參數重跑」）。
+  描述（不影響判定）：長期訓練段照原選法重選（C1、C2、C3 訓練分數、排序、是否 ≥ +1pp）；C1、C3 的兩段 d_p 統計；兩子段（訓練 08-15H1／15H2-18、驗證 19-23／24-26）配對差；全期。
+
+七、敏感度與其他檢查（描述，不改判定）
+------------------------------------
+  成本 ×2：CUR、C2 各 20 條重跑，重算 T0、V1、V2、V4 兩段（V3 不重跑，寫明）。
+  v2（全期漲跌幅 10%）、v3 rule＝'MASK'：CUR、C2 主路徑各 1 條，報兩段年化差與 MDD 差。
+  DATA-05：2010-01～2018-12 段的 d_p 統計（20 條）。
+  D4 集中度（CHECKLIST，C2 與 CUR 都做；主路徑、v3 嚴）：
+    規模中性貢獻 c_i＝交易損益 ÷ 進場前一交易日收盤帳戶淨值；報每段（訓練、驗證、全期；依進場日歸段，已出場交易）前 10 筆 c_i 之和占該段全部 c_i 淨和的比例。
+    引擎實跑：依 c_i 由大到小取該段前 5、前 10 筆，原持有期間〔進場列, 出場列〕全程禁買（引擎原生 block、名單遞補、空位照常買 0050），重跑主路徑，報該段年化與 C2 − CUR 差；
+    三個範圍（訓練、驗證、全期）× 前 5／10 × 兩格＝12 次。
+  主路徑 DSR（N＝第九節的累計值）、逐年、各段段首淨值（帳戶規模，照 long_s45 ERRATA 寫實）。
+
+八、預測（寫在結果之前）
+----------------------
+  1. A4：C2、C1、C3 與 LONG-S48 對應格 20 條逐日相同（同一引擎、同一定義）→ 試驗數 +0。
+  2. 主判定「不改」：T0 在訓練段不過（約 +0.6pp，< +1）。
+  3. 驗證段：V1、V2 過（LONG-S48 20/20、+3.68）；V3 約 55% 不過（優勢集中在少數大贏家，原題 V3 −1.03）；V4 過（LONG-S48 驗證 MDD 差 −0.23）。
+  4. 訓練段：T0、V1、V2 不過；V4 在 2008 段約 −2 附近（LONG-S48 2008 段 C2 −52.32 對現行 −49.90，差約 −2.4 → 預計不過）。
+  5. 兩段合併「長期不通過（兩段一致）」約 70%、「兩段不一致」約 30%；最終「維持 E0」約 99%。
+  6. D4：C2 驗證段扣前 10 大後對 CUR 的差比不扣時縮小（C2 優勢依賴大贏家）。
+
+九、試驗數
+----------
+  起算＝寫本檔時（11:04:45 UTC 讀）trial_ledger.csv 最新列 LONG-S49 累計 4,503。
+  原 S50 扣法：+3（三個候選 C1／C2／C3；現行不計；原題已註明「S48 已計 23 格，是同一批格子的再檢定，是否重複計由研究中心決定」）。
+  長期版照通則與 LONG-S11（MON-28）先例：C1、C2、C3 都是 LONG-S48 已入帳（+23）的格子（N20_M120、Nnone_M20、N20_Mnone），若 A4 證實 20 條逐日相同 → 不重計，本題 +0、累計 4,503；
+    任何一格不相同 → 那一格照原扣法計 +1（最多 +3）。現行 CUR 逐位等於長期基底，屬驗收格不計。DSR 用本節最後的 N（預計 4,503）。
+  成本 ×2、v2、MASK、20 條路徑、V3、D4 禁買、DATA-05 段屬同格穩健性，不另計。事後更正由總監在 ledger 與 ERRATA 調整。
+
+十、限制（FINDINGS 照抄）
+------------------------
+  只含上市股（不含上櫃、創新板）；存活者偏誤（2013 起營收檔只有存活公司，偏樂觀）；2014 年前除權息日報酬記 0（偏保守）；2020-10-26 前只能買整張；
+  0050 真開盤價 2015-01-05 起，之前引擎以當天收盤代替；2015-06-01 前漲跌幅 7%（v3；v2 敏感度）；2013 IFRS 斷點 B2 校正（另報 MASK）；只在開盤成交；出場只在換股訊號日檢查；
+  DATA-05：2007-05～2009-12 約 40 檔上櫃轉上市股票在 2008～2009 不在股池（另報 2010-01～2018-12）；20 條路徑不獨立；
+  驗證段與訓練段的 C2 對 CUR 主要統計已由 LONG-S48 公布（第一節 b），本題只有 V3、V4 的判定組合與 D4 是新資訊；候選本身是 S48 看過 2019～2026 後挑的，不是盲測；
+  長期版驗證段不是「重新起跑」（與原題不同，第三節）；長期帳戶複利，帳戶規模隨時間放大（報段首淨值，不做容量判斷）；七段空頭為段內口徑，只做格間相對比較。
+
+十一、產出與程序
+----------------
+  agents/long_s50/：PREREG.txt、PREREG.sha256（結果前）、run_long_s50.py＋CODE.sha256（正式跑前）、results.json、nav_main.csv.gz（基底 v3、×2、0050、CUR、C2 主路徑、C2 ×2 主路徑）、
+    navs_family.csv.gz（CUR、C2、C1、C3 各 20 條 v3 嚴，到分；CUR、C2 ×2 各 20 條）、run_log.txt（一律追加，不覆蓋）、FINDINGS.txt。不寫 .md。
+  乾跑（A2c）：python3 -I -B run_long_s50.py --dry；不載入真實面板、不讀任何淨值檔、base_daily、0050、long_s48 檔；面板、引擎、禁買引擎、0050、基底、long_s48 對照全部合成；
+    selector 掛勾在合成 ctx 上實際呼叫。輸出寫 agents/long_s50/dry/（保留不刪；多次乾跑改名 runN_ 保留）。誤碰真實報酬就停、保留、逐字揭露。
+  正式跑只跑一次（results.json 存在就拒跑；啟動時核對 PREREG 與程式 sha256）。驗收失敗而修程式重跑，FINDINGS 揭露、錯誤版程式與 log 保留（*_v1）。
+  預估：4 格 × 20 條＋CUR／C2 ×2 各 20 條＋V3 2 段 × 2 格 × 20 條＋D4 12 次＋驗收約 15 次 ≈ 227 次 run，每次約 0.4～1.5 秒；峰值約 1.5GB。
+
+十二、引用檔 sha256（寫本檔時）
+------------------------------
+code ../long_tool/longtool.py 0c449f85784d5621a3b4d6697cee170814edd8e1e51ab5a3461c93b84559ce03
+ref  ../long_tool/README.txt c99ecf6b7229c81c1aec728fa294d1c97efe1d5e7b2d1b878eb88fe33be3d063
+code ../long_base_v3/longlib.py f58b2860e35f8c835df4c8b309a72ac074b8012f1807a6034fd74ba071093c8d
+data ../long_base_v3/base_daily_v3.csv.gz b35f48f5c823dad8f774e6a2d95f8260641e94f359d8eb1d47308f22ba18f4f8
+data ../long_base_v3/base_daily_v3_x2.csv.gz 7492672ddf5ef406dfd275c4dae213587be5c681b7f4b48f772d1a8107a2a458
+data ../long_base_v3/base_daily_v2.csv.gz 76109193f3bfdbd3a9726c1a650f12a26e42e798aca32618b8b985db590b2e32
+code ../s75_continuous_2008_2026/s75lib.py 9f0ffd610242eb1bcdca2d5a261ff03eac4d424377f65494a1d06190971c505d
+code ../s10_exit_details/s10lib.py bcefa250c1d154fcf21e530b195c6e3ffda3f9d8e58c7c8067b01b4b6d49696e
+ref  ../s50_exit_candidate_validation/FINDINGS.md 9aedf54ded39b03019576dc039e3101d233530cb26e64b421b8806435dac8295
+ref  ../s50_exit_candidate_validation/PREREG.json 1fb4cc5ec7c65c96ae09bc22072c267dc0804f853173e343f2aead87bf28b98f
+ref  ../s50_exit_candidate_validation/SPEC.json 71167cd2fda26009d04c1317216040e30ed21c9374ad6cba5952f5d7752012b0
+ref  ../s50_exit_candidate_validation/FROZEN.json 976fc35f1052a07791429a42e98e292cd9144ea983479cd8931dd0ecba8f94f3
+ref  ../s50_exit_candidate_validation/s50lib.py 4ea2a453944cb416199d1247a863f303276731e4512b011d49a772675b63e2c6
+ref  ../s50_exit_candidate_validation/train.py 4e37be1f85bcd8aa03da12e5ac3bb9039a8e93dd6a793c38c6b015a8cbd70af2
+ref  ../s50_exit_candidate_validation/validate.py 9ac27cf0955be89029f2470e933c0879132e28a523fb2da2dc059467d406564c
+ref  ../long_s48/PREREG.txt dfccdca795f56de0b458addeb32870cc3fb90d5c3836ed0e849742b19428894d
+ref  ../long_s48/FINDINGS.txt 38db02dbd90dbca3dbb88169f7cd5b181893a9c2c92d1b11104870d21e8fa508
+ref  ../long_s48/run_long_s48.py 4d1c8a5ef1fa9bc764eefa477ccdc8da3185367ce4c2610a75f2225708f9a52e
+data ../long_s48/navs_family.csv.gz 9dbcfe5315fd2bb244e1980194d7e4910e9d20ad21d6860a5c94cb441d1bfb33（沒有開；正式跑 A4 讀）
+ref  ../long_s48/results.json be745d08ad94eb27d02852262c0f994e3edaa4d3b65b65ecd96060822bcd9ed6（只看 key 名稱）
+ref  ../data_monitor/trial_ledger.csv 2d1e62eb3496dc5c0ea792e4cae712297582808e2110f4059e3fa96ebd90209a（末列 LONG-S49，4,503）
+ref  ../long00_rerun_inventory/PLAN.txt 7bd7b6a49153c79c3e296edd5b87bca1f07d9d48a507365b91bcec6e3634d158
+ref  ../data_monitor/CHECKLIST.txt 9a9d8357c3f0a209092a00fdf1408df30b914a4b614b7c527636d40760300784
+ref  ../long_s45/ERRATA.txt 89253ae4e65add2525a93a0e26231ea46e4b212ed83b68cf379c64a5db80e6df
+ref  ../long_s47/ERRATA.txt 199fe81b7eaca7ec1db2127a397cc295c8ca8d421e3072c47b77962cb8e162be
+ref  ../long_s30/longs30lib.py 9a64e86a5aad2709780693c9615ed93c4dbc78feca829f3d3ddb5c51cc4c7d23
+ref  ../surge_diag/MONITOR.txt e54870c7fa615e355014a79dce155e0018d2c846dca005fde0234aaec94780de
+ref  ../s2_surge_strict_details/s2lib.py c1636326d0817bab9c9480513d40b7443506c5a678bd1104d0a60e0ea6fed130
+
+十三、修正紀錄
+--------------
+（無）

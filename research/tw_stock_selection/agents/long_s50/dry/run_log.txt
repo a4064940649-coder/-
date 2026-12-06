@@ -1,0 +1,16 @@
+==================== start 2026-12-06T11:08:47Z DRY 0s 117 MB
+acceptance A0／A0b／A1／A1b ok = True 0s 119 MB
+{"A0b": {"F_MA60_equal": true, "F_MA20_equal": true}, "A0_v3_strict": {"n_days": 4907, "same_index": true, "equal_cents": true, "max_abs_diff": 0.0, "final": 2534546.79727295, "n_trades": 80}, "A0_v3_x2": {"n_days": 4907, "same_index": true, "equal_cents": true, "max_abs_diff": 0.0, "final": 41516352.73950676, "n_trades": 80}, "A0_v2_strict": {"n_days": 4907, "same_index": true, "equal_cents": true, "max_abs_diff": 0.0, "final": 22503397.32925097, "n_trades": 80}, "A1_v3_strict_B2": {"bitwise_vs_nohook": true, "trades_equal": true, "signals_equal": true, "equal_cents_vs_base_file": true, "max_abs_diff_vs_base_file": 0.0}, "A1_v3_x2_B2": {"bitwise_vs_nohook": true, "trades_equal": true, "signals_equal": true, "equal_cents_vs_base_file": true, "max_abs_diff_vs_base_file": 0.0}, "A1_v2_strict_B2": {"bitwise_vs_nohook": true, "trades_equal": true, "signals_equal": true, "equal_cents_vs_base_file": true, "max_abs_diff_vs_base_file": 0.0}, "A1_v3_strict_MASK": {"bitwise_vs_nohook": true, "trades_equal": true, "signals_equal": true}, "A1_keep_check_before_loop": {"rows": 924, "mismatch": 0, "mismatch_rows": 0}, "A1b_block_path_eq_run": {"CUR": {"bitwise": true, "n_trades": [80, 80]}, "C2": {"bitwise": true, "n_trades": [80, 80]}}, "ok_A0_A1": true}
+CUR done 3s 122 MB keep_check {"rows": 10626, "mismatch": 0, "mismatch_rows": 0}
+C2 done 5s 124 MB keep_check {"rows": 10626, "mismatch": 0, "mismatch_rows": 0}
+C1 done 6s 125 MB keep_check {"rows": 10626, "mismatch": 0, "mismatch_rows": 0}
+C3 done 6s 126 MB keep_check {"rows": 10626, "mismatch": 0, "mismatch_rows": 0}
+sens done 7s 126 MB
+V3 train done 8s 126 MB
+V3 valid done 10s 126 MB
+D4 done 11s 127 MB
+acceptance A2／A3 ok = True {"A2_paths20_current_vs_nohook": {"n": 20, "all_final_equal": true}, "A2b_current_x2_main_eq_base_x2": true, "A2c_current_main_eq_base": true, "A3_restore_bitwise": true, "keep_check_all": {"rows": 21714, "mismatch": 0, "mismatch_rows": 0}}
+A4 {"C2": {"s48_cell": "Nnone_M20", "max_abs_diff_20paths": 0.004999993368983269, "n_paths_equal_cents": 20, "identical": true}, "C1": {"s48_cell": "N20_M120", "max_abs_diff_20paths": 0.004999770782887936, "n_paths_equal_cents": 20, "identical": true}, "C3": {"s48_cell": "N20_Mnone", "max_abs_diff_20paths": 0.5049999570474029, "n_paths_equal_cents": 0, "identical": false}, "C2_x2_main": {"max_abs_diff": 0.004998776130378246, "identical": true}} n_new_trials 1 N 4504
+（乾跑：以下判定字串來自合成亂數，無意義）
+verdict: {"main_mapped": {"rule": "T0 用訓練段、V1～V4 用驗證段", "T0_train": false, "V1_valid": false, "V2_valid": false, "V3_valid": true, "V4_valid": true, "overall": "不改"}, "train_seg": {"T0": false, "V1": false, "V2": true, "V3": false, "V4": false, "passed": false}, "valid_seg": {"T0": false, "V1": false, "V2": false, "V3": true, "V4": true, "passed": false}, "combined": "長期不通過（兩段一致）", "final": "維持 E0（不改）"}
+done {"runtime_s": 12.4, "maxrss_mb": 152, "n_runs": 229, "n_runs_note": "程式 run() 計數；另 A2 的 T.paths20() 內部 20 次未計入", "nav_main_cols": ["base_v3_nohook", "base_x2_nohook", "e0050", "CUR_v3_main", "C2_v3_main", "C2_x2_main"], "navs_family_cols_n": 120, "finished": "2026-12-06T11:08:59Z"}

@@ -1,0 +1,5267 @@
+{
+ "method": "MON-36 第二套跑法（LONG-S49 C1／C2／B3／D4）。python3 -I -B indep_rerun.py   → indep_rerun.json（log 追加到 indep_rerun.log）\n不 import run_long_s49.py；不用研究員的 selector，也不用 longtool.run()／simulate_lt／longtool._signal；統計不用 longlib。\n  資料：longtool.panel()（只為載入同一份連續面板）、longtool._set_version（v3／v2 漲跌停陣列）、longtool.surge_rt（SURGE 排名表，與均線無關）。\n  均線：本監控員自己用 numpy 累積和寫的簡單均線（不用 stlib.rmean），F_MA_n＝G > MA_n（NaN→False）；另與 pandas rolling 版逐格比對（浮點邊界）。\n  訊號：本監控員依 PREREG 第三節文字自寫 sig_mon()：每個營收月 m，k0＝av[m]（k0<61 或 ≥T 跳過；股池內有值 <50 檔跳過）、k＝k0＋位移、\n        INS15 遮罩（cslib.ins15_mask_row）、fin＝股池&分數有值；o_en＝fin&F_MA_n 依分數由高到低（stable）；買進＝o_en 前 10 名中 RET20>10%；\n        E0 的 X＝訊號列不在 o_ex（fin&P.F_MA60，依分數）前 20 名 ——「只改進場」。rank＝分數（同原 make_signal_s10）。\n  引擎：s10lib.simulate_s10 原檔（W10、sat_w 0.7、5% 成交值上限、嚴成本／×2），與 MON-32 第二套跑法同一條路。\n  統計：自寫 245 日年化、日曆天年化、段 MDD（含基底日）、七段空頭（段內）、家族 P1～P4、名次、判定字串、配對標籤。\n  前視檢查：(a) 均線截斷測試：任一列 k 的 F_MA_n 只用 G[:k+1]（隨機 40 列 × 5 種 n 截斷重算逐格相同）；(b) 訊號列 k 的名單只讀第 k 列；引擎 k+1 開盤成交。\n  D4：每格主路徑「規模中性前 10 筆占淨貢獻」＋引擎實跑禁買前 5／10 大贏家（原持有期間全程、名單遞補）。",
+ "ma_check": {
+  "MA20": {
+   "cells_diff_cumsum_vs_rolling": 192565,
+   "max_abs_ma_diff": 5.6417093219351955e-12
+  },
+  "MA40": {
+   "cells_diff_cumsum_vs_rolling": 188587,
+   "max_abs_ma_diff": 4.192202140984591e-12
+  },
+  "MA60": {
+   "cells_diff_cumsum_vs_rolling": 186365,
+   "max_abs_ma_diff": 3.154809746774845e-12
+  },
+  "MA120": {
+   "cells_diff_cumsum_vs_rolling": 180985,
+   "max_abs_ma_diff": 2.3447910280083306e-12
+  },
+  "MA240": {
+   "cells_diff_cumsum_vs_rolling": 171758,
+   "max_abs_ma_diff": 1.6040502259784262e-12
+  },
+  "F_MA60_eq_panel": true,
+  "truncation_test_rows": 40,
+  "truncation_test_cells_diff": {
+   "MA20": 5,
+   "MA40": 1,
+   "MA60": 2,
+   "MA120": 0,
+   "MA240": 0
+  }
+ },
+ "compare_paths": {
+  "MA20": {
+   "60萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004996825475245714,
+    "same_index": true,
+    "n_trades_mine": 617,
+    "n_trades_results": 617,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998443648219109,
+    "same_index": true,
+    "n_trades_mine": 644,
+    "n_trades_results": 644,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998665535822511,
+    "same_index": true,
+    "n_trades_mine": 665,
+    "n_trades_results": 665,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0,
+    "main_vs_nav_main_max_abs": 5.00120222568512e-07,
+    "D4_n_trades": 665,
+    "D4_ret_sum": 43.268535327822896,
+    "D4_top10_ret_share_of_net": 0.4005096664298756,
+    "D4_top10_pnl_share_of_net": 0.643380767490072
+   },
+   "150萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998486023396254,
+    "same_index": true,
+    "n_trades_mine": 692,
+    "n_trades_results": 692,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999816417694092,
+    "same_index": true,
+    "n_trades_mine": 700,
+    "n_trades_results": 700,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998858785256743,
+    "same_index": true,
+    "n_trades_mine": 603,
+    "n_trades_results": 603,
+    "max_cagr_maxdd_diff_pp": 2.4424906541753444e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049985002260655165,
+    "same_index": true,
+    "n_trades_mine": 653,
+    "n_trades_results": 653,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998071119189262,
+    "same_index": true,
+    "n_trades_mine": 677,
+    "n_trades_results": 677,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999227821826935,
+    "same_index": true,
+    "n_trades_mine": 713,
+    "n_trades_results": 713,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998072981834412,
+    "same_index": true,
+    "n_trades_mine": 718,
+    "n_trades_results": 718,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049999653128907084,
+    "same_index": true,
+    "n_trades_mine": 621,
+    "n_trades_results": 621,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999479744583368,
+    "same_index": true,
+    "n_trades_mine": 672,
+    "n_trades_results": 672,
+    "max_cagr_maxdd_diff_pp": 4.440892098500626e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999894183129072,
+    "same_index": true,
+    "n_trades_mine": 700,
+    "n_trades_results": 700,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998840391635895,
+    "same_index": true,
+    "n_trades_mine": 726,
+    "n_trades_results": 726,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004997581942006946,
+    "same_index": true,
+    "n_trades_mine": 734,
+    "n_trades_results": 734,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049997675232589245,
+    "same_index": true,
+    "n_trades_mine": 670,
+    "n_trades_results": 670,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999067750759423,
+    "same_index": true,
+    "n_trades_mine": 712,
+    "n_trades_results": 712,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998595919460058,
+    "same_index": true,
+    "n_trades_mine": 730,
+    "n_trades_results": 730,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998788237571716,
+    "same_index": true,
+    "n_trades_mine": 758,
+    "n_trades_results": 758,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998022690415382,
+    "same_index": true,
+    "n_trades_mine": 763,
+    "n_trades_results": 763,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   }
+  },
+  "MA40": {
+   "60萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998983407858759,
+    "same_index": true,
+    "n_trades_mine": 599,
+    "n_trades_results": 599,
+    "max_cagr_maxdd_diff_pp": 4.440892098500626e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998153541237116,
+    "same_index": true,
+    "n_trades_mine": 625,
+    "n_trades_results": 625,
+    "max_cagr_maxdd_diff_pp": 2.4424906541753444e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998214542865753,
+    "same_index": true,
+    "n_trades_mine": 639,
+    "n_trades_results": 639,
+    "max_cagr_maxdd_diff_pp": 4.440892098500626e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0,
+    "main_vs_nav_main_max_abs": 4.998873919248581e-07,
+    "D4_n_trades": 639,
+    "D4_ret_sum": 46.769195112170095,
+    "D4_top10_ret_share_of_net": 0.37721255267735804,
+    "D4_top10_pnl_share_of_net": 0.6160328823142608
+   },
+   "150萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049998522736132145,
+    "same_index": true,
+    "n_trades_mine": 672,
+    "n_trades_results": 672,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999767057597637,
+    "same_index": true,
+    "n_trades_mine": 676,
+    "n_trades_results": 676,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.00499967485666275,
+    "same_index": true,
+    "n_trades_mine": 615,
+    "n_trades_results": 615,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999440163373947,
+    "same_index": true,
+    "n_trades_mine": 655,
+    "n_trades_results": 655,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999446216970682,
+    "same_index": true,
+    "n_trades_mine": 684,
+    "n_trades_results": 684,
+    "max_cagr_maxdd_diff_pp": 3.552713678800501e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004997454583644867,
+    "same_index": true,
+    "n_trades_mine": 710,
+    "n_trades_results": 710,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999926313757896,
+    "same_index": true,
+    "n_trades_mine": 713,
+    "n_trades_results": 713,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999155877158046,
+    "same_index": true,
+    "n_trades_mine": 625,
+    "n_trades_results": 625,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004997182637453079,
+    "same_index": true,
+    "n_trades_mine": 678,
+    "n_trades_results": 678,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004996940493583679,
+    "same_index": true,
+    "n_trades_mine": 689,
+    "n_trades_results": 689,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004994392395019531,
+    "same_index": true,
+    "n_trades_mine": 710,
+    "n_trades_results": 710,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999881610274315,
+    "same_index": true,
+    "n_trades_mine": 715,
+    "n_trades_results": 715,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999106167815626,
+    "same_index": true,
+    "n_trades_mine": 664,
+    "n_trades_results": 664,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998914897441864,
+    "same_index": true,
+    "n_trades_mine": 698,
+    "n_trades_results": 698,
+    "max_cagr_maxdd_diff_pp": 4.440892098500626e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.00499955378472805,
+    "same_index": true,
+    "n_trades_mine": 712,
+    "n_trades_results": 712,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049998341128230095,
+    "same_index": true,
+    "n_trades_mine": 734,
+    "n_trades_results": 734,
+    "max_cagr_maxdd_diff_pp": 4.440892098500626e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999835975468159,
+    "same_index": true,
+    "n_trades_mine": 740,
+    "n_trades_results": 740,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   }
+  },
+  "MA60": {
+   "60萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999689757823944,
+    "same_index": true,
+    "n_trades_mine": 578,
+    "n_trades_results": 578,
+    "max_cagr_maxdd_diff_pp": 1.9984014443252818e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999752156436443,
+    "same_index": true,
+    "n_trades_mine": 612,
+    "n_trades_results": 612,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998374031856656,
+    "same_index": true,
+    "n_trades_mine": 627,
+    "n_trades_results": 627,
+    "max_cagr_maxdd_diff_pp": 2.886579864025407e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0,
+    "main_vs_nav_main_max_abs": 4.998873919248581e-07,
+    "vs_base_v3_n_diff_cents": 0,
+    "vs_base_v3_max_abs": 5.21540641784668e-08,
+    "D4_n_trades": 627,
+    "D4_ret_sum": 43.881849967304234,
+    "D4_top10_ret_share_of_net": 0.3835427988593231,
+    "D4_top10_pnl_share_of_net": 0.5795289749329747
+   },
+   "150萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998166114091873,
+    "same_index": true,
+    "n_trades_mine": 656,
+    "n_trades_results": 656,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049983058124780655,
+    "same_index": true,
+    "n_trades_mine": 659,
+    "n_trades_results": 659,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.00499718077480793,
+    "same_index": true,
+    "n_trades_mine": 597,
+    "n_trades_results": 597,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999701050110161,
+    "same_index": true,
+    "n_trades_mine": 636,
+    "n_trades_results": 636,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998408257961273,
+    "same_index": true,
+    "n_trades_mine": 654,
+    "n_trades_results": 654,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998832941055298,
+    "same_index": true,
+    "n_trades_mine": 684,
+    "n_trades_results": 684,
+    "max_cagr_maxdd_diff_pp": 1.9984014443252818e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999375902116299,
+    "same_index": true,
+    "n_trades_mine": 689,
+    "n_trades_results": 689,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999823868274689,
+    "same_index": true,
+    "n_trades_mine": 604,
+    "n_trades_results": 604,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004996927455067635,
+    "same_index": true,
+    "n_trades_mine": 652,
+    "n_trades_results": 652,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999703145585954,
+    "same_index": true,
+    "n_trades_mine": 668,
+    "n_trades_results": 668,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999649245291948,
+    "same_index": true,
+    "n_trades_mine": 684,
+    "n_trades_results": 684,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004995577037334442,
+    "same_index": true,
+    "n_trades_mine": 693,
+    "n_trades_results": 693,
+    "max_cagr_maxdd_diff_pp": 1.7763568394002505e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004995768773369491,
+    "same_index": true,
+    "n_trades_mine": 605,
+    "n_trades_results": 605,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998431075364351,
+    "same_index": true,
+    "n_trades_mine": 653,
+    "n_trades_results": 653,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999595694243908,
+    "same_index": true,
+    "n_trades_mine": 673,
+    "n_trades_results": 673,
+    "max_cagr_maxdd_diff_pp": 1.9984014443252818e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998656455427408,
+    "same_index": true,
+    "n_trades_mine": 701,
+    "n_trades_results": 701,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999835975468159,
+    "same_index": true,
+    "n_trades_mine": 709,
+    "n_trades_results": 709,
+    "max_cagr_maxdd_diff_pp": 2.4424906541753444e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   }
+  },
+  "MA120": {
+   "60萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998784512281418,
+    "same_index": true,
+    "n_trades_mine": 540,
+    "n_trades_results": 540,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998726537451148,
+    "same_index": true,
+    "n_trades_mine": 573,
+    "n_trades_results": 573,
+    "max_cagr_maxdd_diff_pp": 1.7763568394002505e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999188240617514,
+    "same_index": true,
+    "n_trades_mine": 584,
+    "n_trades_results": 584,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0,
+    "main_vs_nav_main_max_abs": 5.00120222568512e-07,
+    "D4_n_trades": 584,
+    "D4_ret_sum": 42.103458755691975,
+    "D4_top10_ret_share_of_net": 0.4115924278568071,
+    "D4_top10_pnl_share_of_net": 0.5966268697142607
+   },
+   "150萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999843658879399,
+    "same_index": true,
+    "n_trades_mine": 614,
+    "n_trades_results": 614,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999261349439621,
+    "same_index": true,
+    "n_trades_mine": 618,
+    "n_trades_results": 618,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004996122792363167,
+    "same_index": true,
+    "n_trades_mine": 540,
+    "n_trades_results": 540,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999670200049877,
+    "same_index": true,
+    "n_trades_mine": 577,
+    "n_trades_results": 577,
+    "max_cagr_maxdd_diff_pp": 2.220446049250313e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999716067686677,
+    "same_index": true,
+    "n_trades_mine": 597,
+    "n_trades_results": 597,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999326076358557,
+    "same_index": true,
+    "n_trades_mine": 627,
+    "n_trades_results": 627,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998799413442612,
+    "same_index": true,
+    "n_trades_mine": 640,
+    "n_trades_results": 640,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999689408577979,
+    "same_index": true,
+    "n_trades_mine": 545,
+    "n_trades_results": 545,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049997849855571985,
+    "same_index": true,
+    "n_trades_mine": 580,
+    "n_trades_results": 580,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999842494726181,
+    "same_index": true,
+    "n_trades_mine": 605,
+    "n_trades_results": 605,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999920725822449,
+    "same_index": true,
+    "n_trades_mine": 636,
+    "n_trades_results": 636,
+    "max_cagr_maxdd_diff_pp": 1.7763568394002505e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999591037631035,
+    "same_index": true,
+    "n_trades_mine": 641,
+    "n_trades_results": 641,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999600583687425,
+    "same_index": true,
+    "n_trades_mine": 563,
+    "n_trades_results": 563,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049997190944850445,
+    "same_index": true,
+    "n_trades_mine": 606,
+    "n_trades_results": 606,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999667406082153,
+    "same_index": true,
+    "n_trades_mine": 630,
+    "n_trades_results": 630,
+    "max_cagr_maxdd_diff_pp": 2.6645352591003757e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004997802199795842,
+    "same_index": true,
+    "n_trades_mine": 651,
+    "n_trades_results": 651,
+    "max_cagr_maxdd_diff_pp": 4.440892098500626e-14,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999866243451834,
+    "same_index": true,
+    "n_trades_mine": 660,
+    "n_trades_results": 660,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   }
+  },
+  "MA240": {
+   "60萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998824326321483,
+    "same_index": true,
+    "n_trades_mine": 500,
+    "n_trades_results": 500,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998164251446724,
+    "same_index": true,
+    "n_trades_mine": 520,
+    "n_trades_results": 520,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999962635338306,
+    "same_index": true,
+    "n_trades_mine": 540,
+    "n_trades_results": 540,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0,
+    "main_vs_nav_main_max_abs": 4.998873919248581e-07,
+    "D4_n_trades": 540,
+    "D4_ret_sum": 42.81409897233396,
+    "D4_top10_ret_share_of_net": 0.4088342419074439,
+    "D4_top10_pnl_share_of_net": 0.6190108675924088
+   },
+   "150萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999963566660881,
+    "same_index": true,
+    "n_trades_mine": 567,
+    "n_trades_results": 567,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004997872281819582,
+    "same_index": true,
+    "n_trades_mine": 573,
+    "n_trades_results": 573,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.00499986344948411,
+    "same_index": true,
+    "n_trades_mine": 492,
+    "n_trades_results": 492,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998573218472302,
+    "same_index": true,
+    "n_trades_mine": 539,
+    "n_trades_results": 539,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004997527925297618,
+    "same_index": true,
+    "n_trades_mine": 556,
+    "n_trades_results": 556,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999815719202161,
+    "same_index": true,
+    "n_trades_mine": 583,
+    "n_trades_results": 583,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998945631086826,
+    "same_index": true,
+    "n_trades_mine": 593,
+    "n_trades_results": 593,
+    "max_cagr_maxdd_diff_pp": 1.9984014443252818e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998844233341515,
+    "same_index": true,
+    "n_trades_mine": 505,
+    "n_trades_results": 505,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998825956135988,
+    "same_index": true,
+    "n_trades_mine": 537,
+    "n_trades_results": 537,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999397322535515,
+    "same_index": true,
+    "n_trades_mine": 563,
+    "n_trades_results": 563,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049997062887996435,
+    "same_index": true,
+    "n_trades_mine": 589,
+    "n_trades_results": 589,
+    "max_cagr_maxdd_diff_pp": 2.220446049250313e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999369382858276,
+    "same_index": true,
+    "n_trades_mine": 596,
+    "n_trades_results": 596,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999631084501743,
+    "same_index": true,
+    "n_trades_mine": 517,
+    "n_trades_results": 517,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999551922082901,
+    "same_index": true,
+    "n_trades_mine": 561,
+    "n_trades_results": 561,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999777302145958,
+    "same_index": true,
+    "n_trades_mine": 583,
+    "n_trades_results": 583,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999913275241852,
+    "same_index": true,
+    "n_trades_mine": 608,
+    "n_trades_results": 608,
+    "max_cagr_maxdd_diff_pp": 1.7763568394002505e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999718628823757,
+    "same_index": true,
+    "n_trades_mine": 618,
+    "n_trades_results": 618,
+    "max_cagr_maxdd_diff_pp": 3.1086244689504383e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   }
+  },
+  "NONE": {
+   "60萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998115822672844,
+    "same_index": true,
+    "n_trades_mine": 473,
+    "n_trades_results": 473,
+    "max_cagr_maxdd_diff_pp": 1.7763568394002505e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999181488528848,
+    "same_index": true,
+    "n_trades_mine": 500,
+    "n_trades_results": 500,
+    "max_cagr_maxdd_diff_pp": 2.6645352591003757e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999762400984764,
+    "same_index": true,
+    "n_trades_mine": 509,
+    "n_trades_results": 509,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0,
+    "main_vs_nav_main_max_abs": 5.00120222568512e-07,
+    "D4_n_trades": 509,
+    "D4_ret_sum": 40.66441727131068,
+    "D4_top10_ret_share_of_net": 0.4041119018714251,
+    "D4_top10_pnl_share_of_net": 0.6169000730200079
+   },
+   "150萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004997360985726118,
+    "same_index": true,
+    "n_trades_mine": 538,
+    "n_trades_results": 538,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+0": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998351447284222,
+    "same_index": true,
+    "n_trades_mine": 541,
+    "n_trades_results": 541,
+    "max_cagr_maxdd_diff_pp": 2.6645352591003757e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.0049996154848486185,
+    "same_index": true,
+    "n_trades_mine": 469,
+    "n_trades_results": 469,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004997125826776028,
+    "same_index": true,
+    "n_trades_mine": 503,
+    "n_trades_results": 503,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998430493287742,
+    "same_index": true,
+    "n_trades_mine": 522,
+    "n_trades_results": 522,
+    "max_cagr_maxdd_diff_pp": 1.7763568394002505e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999375669285655,
+    "same_index": true,
+    "n_trades_mine": 549,
+    "n_trades_results": 549,
+    "max_cagr_maxdd_diff_pp": 1.9984014443252818e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+1": {
+    "n_diff_cents": 0,
+    "max_abs": 0.00499894842505455,
+    "same_index": true,
+    "n_trades_mine": 555,
+    "n_trades_results": 555,
+    "max_cagr_maxdd_diff_pp": 6.661338147750939e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999734461307526,
+    "same_index": true,
+    "n_trades_mine": 480,
+    "n_trades_results": 480,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999633878469467,
+    "same_index": true,
+    "n_trades_mine": 516,
+    "n_trades_results": 516,
+    "max_cagr_maxdd_diff_pp": 8.881784197001252e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.00499822199344635,
+    "same_index": true,
+    "n_trades_mine": 531,
+    "n_trades_results": 531,
+    "max_cagr_maxdd_diff_pp": 4.440892098500626e-14,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998137941583991,
+    "same_index": true,
+    "n_trades_mine": 556,
+    "n_trades_results": 556,
+    "max_cagr_maxdd_diff_pp": 1.9984014443252818e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+2": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004996973089873791,
+    "same_index": true,
+    "n_trades_mine": 557,
+    "n_trades_results": 557,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 2.220446049250313e-14,
+    "max_bear_diff_pp": 0.0
+   },
+   "60萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999897908419371,
+    "same_index": true,
+    "n_trades_mine": 486,
+    "n_trades_results": 486,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "80萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004997794283553958,
+    "same_index": true,
+    "n_trades_mine": 521,
+    "n_trades_results": 521,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "100萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004998587071895599,
+    "same_index": true,
+    "n_trades_mine": 542,
+    "n_trades_results": 542,
+    "max_cagr_maxdd_diff_pp": 1.5543122344752192e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "150萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999983590096235,
+    "same_index": true,
+    "n_trades_mine": 573,
+    "n_trades_results": 573,
+    "max_cagr_maxdd_diff_pp": 1.1102230246251565e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   },
+   "200萬|+3": {
+    "n_diff_cents": 0,
+    "max_abs": 0.004999982193112373,
+    "same_index": true,
+    "n_trades_mine": 578,
+    "n_trades_results": 578,
+    "max_cagr_maxdd_diff_pp": 1.3322676295501878e-13,
+    "max_cagr_cal_diff_pp": 0.0,
+    "max_bear_diff_pp": 0.0
+   }
+  }
+ },
+ "lists": {
+  "MA20": {
+   "list_mean": 3.8666666666666667,
+   "zero_months": 9,
+   "n_signal_months": 225,
+   "below60_frac": 0.021839080459770115,
+   "first_month": "2008-01",
+   "results": {
+    "n_signal_months": 225,
+    "list_mean": 3.8666666666666667,
+    "list_zero_months": 9,
+    "first_nonempty_month": "2008-01",
+    "lma_entry_mean": 230.1911111111111,
+    "buys_below_ma60_frac": 0.021839080459770115,
+    "list_total": 870
+   }
+  },
+  "MA40": {
+   "list_mean": 3.7644444444444445,
+   "zero_months": 6,
+   "n_signal_months": 225,
+   "below60_frac": 0.021251475796930343,
+   "first_month": "2008-01",
+   "results": {
+    "n_signal_months": 225,
+    "list_mean": 3.7644444444444445,
+    "list_zero_months": 6,
+    "first_nonempty_month": "2008-01",
+    "lma_entry_mean": 238.92888888888888,
+    "buys_below_ma60_frac": 0.021251475796930343,
+    "list_total": 847
+   }
+  },
+  "MA60": {
+   "list_mean": 3.68,
+   "zero_months": 12,
+   "n_signal_months": 225,
+   "below60_frac": 0.0,
+   "first_month": "2008-01",
+   "results": {
+    "n_signal_months": 225,
+    "list_mean": 3.68,
+    "list_zero_months": 12,
+    "first_nonempty_month": "2008-01",
+    "lma_entry_mean": 247.72444444444446,
+    "buys_below_ma60_frac": 0.0,
+    "list_total": 828
+   }
+  },
+  "MA120": {
+   "list_mean": 3.453333333333333,
+   "zero_months": 16,
+   "n_signal_months": 225,
+   "below60_frac": 0.006435006435006435,
+   "first_month": "2008-01",
+   "results": {
+    "n_signal_months": 225,
+    "list_mean": 3.453333333333333,
+    "list_zero_months": 16,
+    "first_nonempty_month": "2008-01",
+    "lma_entry_mean": 265.28,
+    "buys_below_ma60_frac": 0.006435006435006435,
+    "list_total": 777
+   }
+  },
+  "MA240": {
+   "list_mean": 3.2044444444444444,
+   "zero_months": 20,
+   "n_signal_months": 225,
+   "below60_frac": 0.013869625520110958,
+   "first_month": "2008-01",
+   "results": {
+    "n_signal_months": 225,
+    "list_mean": 3.2044444444444444,
+    "list_zero_months": 20,
+    "first_nonempty_month": "2008-01",
+    "lma_entry_mean": 283.12444444444446,
+    "buys_below_ma60_frac": 0.013869625520110958,
+    "list_total": 721
+   }
+  },
+  "NONE": {
+   "list_mean": 3.017777777777778,
+   "zero_months": 25,
+   "n_signal_months": 225,
+   "below60_frac": 0.01914580265095729,
+   "first_month": "2008-02",
+   "results": {
+    "n_signal_months": 225,
+    "list_mean": 3.017777777777778,
+    "list_zero_months": 25,
+    "first_nonempty_month": "2008-02",
+    "lma_entry_mean": 463.44,
+    "buys_below_ma60_frac": 0.01914580265095729,
+    "list_total": 679
+   }
+  }
+ },
+ "x2_main": {
+  "MA20": {
+   "n_diff_cents": 0,
+   "max_abs": 0.004999269265681505,
+   "max_diff_pp": 4.440892098500626e-14
+  },
+  "MA40": {
+   "n_diff_cents": 0,
+   "max_abs": 0.004997866461053491,
+   "max_diff_pp": 6.661338147750939e-14
+  },
+  "MA60": {
+   "n_diff_cents": 0,
+   "max_abs": 0.004999984987080097,
+   "max_diff_pp": 2.220446049250313e-14,
+   "vs_base_x2_n_diff_cents": 0
+  },
+  "MA120": {
+   "n_diff_cents": 0,
+   "max_abs": 0.00499971117824316,
+   "max_diff_pp": 2.220446049250313e-14
+  },
+  "MA240": {
+   "n_diff_cents": 0,
+   "max_abs": 0.004999750759452581,
+   "max_diff_pp": 6.661338147750939e-14
+  },
+  "NONE": {
+   "n_diff_cents": 0,
+   "max_abs": 0.00499905738979578,
+   "max_diff_pp": 4.440892098500626e-14
+  }
+ },
+ "sens_main": {
+  "MA20": {
+   "v2|B2": {
+    "CAGR": {
+     "train": 0.0767871394796682,
+     "valid": 0.47658151026865303,
+     "full": 0.2257797829368502,
+     "A_0801_1506": 0.077676577914086,
+     "B_1507_1812": 0.07488015335511888,
+     "C_1001_1812": 0.07441831983408953
+    },
+    "max_diff_pp_vs_results": 8.881784197001252e-14
+   },
+   "v3|MASK": {
+    "CAGR": {
+     "train": 0.05150247998006874,
+     "valid": 0.47453167505587457,
+     "full": 0.20803863946533552,
+     "A_0801_1506": 0.04411154713097942,
+     "B_1507_1812": 0.06754668826742805,
+     "C_1001_1812": 0.044928552844827774
+    },
+    "max_diff_pp_vs_results": 1.1102230246251565e-13
+   }
+  },
+  "MA40": {
+   "v2|B2": {
+    "CAGR": {
+     "train": 0.08644610594009361,
+     "valid": 0.5101909227240238,
+     "full": 0.2436860873084441,
+     "A_0801_1506": 0.0857377105949404,
+     "B_1507_1812": 0.0879684654183055,
+     "C_1001_1812": 0.08681923530539692
+    },
+    "max_diff_pp_vs_results": 8.881784197001252e-14
+   },
+   "v3|MASK": {
+    "CAGR": {
+     "train": 0.05376599269765836,
+     "valid": 0.5166954143211788,
+     "full": 0.22364921486769407,
+     "A_0801_1506": 0.04279565439410837,
+     "B_1507_1812": 0.07770874463354627,
+     "C_1001_1812": 0.05013766337956982
+    },
+    "max_diff_pp_vs_results": 6.661338147750939e-14
+   }
+  },
+  "MA60": {
+   "v2|B2": {
+    "CAGR": {
+     "train": 0.0783166470815484,
+     "valid": 0.5007379045634703,
+     "full": 0.23500419223651625,
+     "A_0801_1506": 0.07229901110718084,
+     "B_1507_1812": 0.09134974857966749,
+     "C_1001_1812": 0.07754677006002986
+    },
+    "max_diff_pp_vs_results": 4.440892098500626e-14
+   },
+   "v2_vs_base_v2_n_diff_cents": 0,
+   "v3|MASK": {
+    "CAGR": {
+     "train": 0.04864524462256581,
+     "valid": 0.5005835395180152,
+     "full": 0.21480332014908576,
+     "A_0801_1506": 0.0406756598796334,
+     "B_1507_1812": 0.06596127364162774,
+     "C_1001_1812": 0.043980651676103655
+    },
+    "max_diff_pp_vs_results": 4.440892098500626e-14
+   }
+  },
+  "MA120": {
+   "v2|B2": {
+    "CAGR": {
+     "train": 0.07623343038262353,
+     "valid": 0.5212464765118601,
+     "full": 0.24048847257908434,
+     "A_0801_1506": 0.0730899316161362,
+     "B_1507_1812": 0.08301309864647521,
+     "C_1001_1812": 0.07715313871821228
+    },
+    "max_diff_pp_vs_results": 6.661338147750939e-14
+   },
+   "v3|MASK": {
+    "CAGR": {
+     "train": 0.04785443586448568,
+     "valid": 0.5117464878086591,
+     "full": 0.21796253230391138,
+     "A_0801_1506": 0.041511801743247645,
+     "B_1507_1812": 0.061601709266293936,
+     "C_1001_1812": 0.04532405236161141
+    },
+    "max_diff_pp_vs_results": 1.1102230246251565e-13
+   }
+  },
+  "MA240": {
+   "v2|B2": {
+    "CAGR": {
+     "train": 0.07678485862011453,
+     "valid": 0.5330067701790653,
+     "full": 0.24479145372356115,
+     "A_0801_1506": 0.07144158068530526,
+     "B_1507_1812": 0.08834609927832049,
+     "C_1001_1812": 0.07847289123773282
+    },
+    "max_diff_pp_vs_results": 1.1102230246251565e-13
+   },
+   "v3|MASK": {
+    "CAGR": {
+     "train": 0.052474814258328006,
+     "valid": 0.52686812089239,
+     "full": 0.2261245386106403,
+     "A_0801_1506": 0.03984507076557109,
+     "B_1507_1812": 0.0801091705309056,
+     "C_1001_1812": 0.05122051727050847
+    },
+    "max_diff_pp_vs_results": 8.881784197001252e-14
+   }
+  },
+  "NONE": {
+   "v2|B2": {
+    "CAGR": {
+     "train": 0.06912686712420557,
+     "valid": 0.5099962240565323,
+     "full": 0.2318938447183294,
+     "A_0801_1506": 0.07052967685022105,
+     "B_1507_1812": 0.0661214921169293,
+     "C_1001_1812": 0.068800873245499
+    },
+    "max_diff_pp_vs_results": 4.440892098500626e-14
+   },
+   "v3|MASK": {
+    "CAGR": {
+     "train": 0.04512089366345484,
+     "valid": 0.5106213403018978,
+     "full": 0.215716746257822,
+     "A_0801_1506": 0.04069266493823043,
+     "B_1507_1812": 0.05469125741242831,
+     "C_1001_1812": 0.040813843872629985
+    },
+    "max_diff_pp_vs_results": 6.661338147750939e-14
+   }
+  }
+ },
+ "sens_main_family": {
+  "v2|B2": {
+   "train": {
+    "current": 0.0783166470815484,
+    "family_median": 0.07678599904989136,
+    "p3_pp": 0.15306480316570337,
+    "rank": 2
+   },
+   "valid": {
+    "current": 0.5007379045634703,
+    "family_median": 0.510093573390278,
+    "p3_pp": -0.9355668826807717,
+    "rank": 5
+   },
+   "full": {
+    "current": 0.23500419223651625,
+    "family_median": 0.2377463324078003,
+    "p3_pp": -0.27421401712840465,
+    "rank": 4
+   }
+  },
+  "v3|MASK": {
+   "train": {
+    "current": 0.04864524462256581,
+    "family_median": 0.05007386230131727,
+    "p3_pp": -0.14286176787514648,
+    "rank": 4
+   },
+   "valid": {
+    "current": 0.5005835395180152,
+    "family_median": 0.5111839140552784,
+    "p3_pp": -1.0600374537263257,
+    "rank": 5
+   },
+   "full": {
+    "current": 0.21480332014908576,
+    "family_median": 0.2168396392808667,
+    "p3_pp": -0.20363191317809282,
+    "rank": 5
+   }
+  }
+ },
+ "my_families": {
+  "train": {
+   "current": 0.0773124636639132,
+   "family_median": 0.07550792083071356,
+   "P3_pp": 0.18045428331996405,
+   "rank": 3,
+   "rank_dd": 3,
+   "min": 0.06802391638130778,
+   "max": 0.0833224367724168,
+   "all120_median": 0.07494356466287033,
+   "all120_p10": 0.06198122961750643,
+   "medians": {
+    "MA20": 0.07789021933685447,
+    "MA40": 0.0833224367724168,
+    "MA60": 0.0773124636639132,
+    "MA120": 0.07237950093928658,
+    "MA240": 0.07370337799751392,
+    "NONE": 0.06802391638130778
+   }
+  },
+  "valid": {
+   "current": 0.47284140312198597,
+   "family_median": 0.4628826179263399,
+   "P3_pp": 0.995878519564608,
+   "rank": 1,
+   "rank_dd": 3,
+   "min": 0.4554448399744486,
+   "max": 0.47284140312198597,
+   "all120_median": 0.46869316653201976,
+   "all120_p10": 0.4153352673602946,
+   "medians": {
+    "MA20": 0.4554448399744486,
+    "MA40": 0.4582586150376945,
+    "MA60": 0.47284140312198597,
+    "MA120": 0.4628737467730585,
+    "MA240": 0.4633873812905108,
+    "NONE": 0.4628914890796213
+   }
+  },
+  "full": {
+   "current": 0.22635430623614938,
+   "family_median": 0.21820798284250453,
+   "P3_pp": 0.814632339364485,
+   "rank": 1,
+   "rank_dd": 3,
+   "min": 0.21391938154980283,
+   "max": 0.22635430623614938,
+   "all120_median": 0.21971273850065298,
+   "all120_p10": 0.20185808820267578,
+   "medians": {
+    "MA20": 0.2163733749993375,
+    "MA40": 0.22612444337804016,
+    "MA60": 0.22635430623614938,
+    "MA120": 0.21391938154980283,
+    "MA240": 0.22004259068567156,
+    "NONE": 0.21439597284499468
+   }
+  },
+  "A_0801_1506": {
+   "current": 0.07404930714248936,
+   "family_median": 0.07313088499902637,
+   "P3_pp": 0.09184221434629936,
+   "rank": 3,
+   "rank_dd": 3,
+   "min": 0.06852215066101175,
+   "max": 0.0857415863712716,
+   "all120_median": 0.0739899083860921,
+   "all120_p10": 0.06056696983839902,
+   "medians": {
+    "MA20": 0.08029430149338479,
+    "MA40": 0.0857415863712716,
+    "MA60": 0.07404930714248936,
+    "MA120": 0.06852215066101175,
+    "MA240": 0.07221246285556338,
+    "NONE": 0.0709833695924148
+   }
+  },
+  "B_1507_1812": {
+   "current": 0.08839323329775428,
+   "family_median": 0.07844369223567549,
+   "P3_pp": 0.9949541062078793,
+   "rank": 1,
+   "rank_dd": 5,
+   "min": 0.06435698943379509,
+   "max": 0.08839323329775428,
+   "all120_median": 0.07591035302995008,
+   "all120_p10": 0.05355453256888325,
+   "medians": {
+    "MA20": 0.07715998721088635,
+    "MA40": 0.08658171979335516,
+    "MA60": 0.08839323329775428,
+    "MA120": 0.07074331592297811,
+    "MA240": 0.07972739726046463,
+    "NONE": 0.06435698943379509
+   }
+  },
+  "C_1001_1812": {
+   "current": 0.07811079059859061,
+   "family_median": 0.07566853218305997,
+   "P3_pp": 0.24422584155306404,
+   "rank": 2,
+   "rank_dd": 5,
+   "min": 0.06469052597143643,
+   "max": 0.08124175078980223,
+   "all120_median": 0.07586975814802277,
+   "all120_p10": 0.058620229238469476,
+   "medians": {
+    "MA20": 0.07195836558455493,
+    "MA40": 0.08124175078980223,
+    "MA60": 0.07811079059859061,
+    "MA120": 0.07368636321985877,
+    "MA240": 0.07765070114626116,
+    "NONE": 0.06469052597143643
+   }
+  },
+  "V1_1901_2312": {
+   "current": 0.36766451627578767,
+   "family_median": 0.3560653875376154,
+   "P3_pp": 1.159912873817226,
+   "rank": 1,
+   "rank_dd": 4,
+   "min": 0.34720850548787585,
+   "max": 0.36766451627578767,
+   "all120_median": 0.36187902212355905,
+   "all120_p10": 0.31536873004498345,
+   "medians": {
+    "MA20": 0.3573706347578459,
+    "MA40": 0.36392934175168623,
+    "MA60": 0.36766451627578767,
+    "MA120": 0.3547601403173849,
+    "MA240": 0.35183457052680056,
+    "NONE": 0.34720850548787585
+   }
+  },
+  "V2_2401_2610": {
+   "current": 0.6795100947589106,
+   "family_median": 0.6741154912622772,
+   "P3_pp": 0.5394603496633343,
+   "rank": 2,
+   "rank_dd": 3,
+   "min": 0.6444129641442915,
+   "max": 0.6948350873911107,
+   "all120_median": 0.6688050366932217,
+   "all120_p10": 0.6164748758513116,
+   "medians": {
+    "MA20": 0.6562528460841014,
+    "MA40": 0.6444129641442915,
+    "MA60": 0.6795100947589106,
+    "MA120": 0.6757380653685061,
+    "MA240": 0.6724929171560483,
+    "NONE": 0.6948350873911107
+   }
+  },
+  "P_1603_1812": {
+   "current": 0.12640038002919385,
+   "family_median": 0.11897757500692835,
+   "P3_pp": 0.74228050222655,
+   "rank": 2,
+   "rank_dd": 4,
+   "min": 0.10248149283572872,
+   "max": 0.12682101400045964,
+   "all120_median": 0.11497342439854263,
+   "all120_p10": 0.09070474553050856,
+   "medians": {
+    "MA20": 0.11379437242146095,
+    "MA40": 0.12682101400045964,
+    "MA60": 0.12640038002919385,
+    "MA120": 0.10944888040282763,
+    "MA240": 0.12416077759239574,
+    "NONE": 0.10248149283572872
+   }
+  },
+  "valid_cal": {
+   "current": 0.4668804835726582,
+   "family_median": 0.4570649899325168,
+   "P3_pp": 0.9815493640141393,
+   "rank": 1,
+   "rank_dd": 3,
+   "min": 0.4497340964675042,
+   "max": 0.4668804835726582,
+   "all120_median": 0.4627922486612377,
+   "all120_p10": 0.41019522188885904,
+   "medians": {
+    "MA20": 0.4497340964675042,
+    "MA40": 0.45250664438347465,
+    "MA60": 0.4668804835726582,
+    "MA120": 0.4570562836238914,
+    "MA240": 0.4575630182996683,
+    "NONE": 0.45707369624114225
+   }
+  },
+  "full_cal": {
+   "current": 0.22690455414731703,
+   "family_median": 0.21873672224885765,
+   "P3_pp": 0.8167831898459377,
+   "rank": 1,
+   "rank_dd": 3,
+   "min": 0.2144368395647569,
+   "max": 0.22690455414731703,
+   "all120_median": 0.2202454383195479,
+   "all120_p10": 0.20234400988664797,
+   "medians": {
+    "MA20": 0.21689728383796036,
+    "MA40": 0.22667408257344412,
+    "MA60": 0.22690455414731703,
+    "MA120": 0.2144368395647569,
+    "MA240": 0.22057616065975494,
+    "NONE": 0.2149146826856777
+   }
+  }
+ },
+ "my_families_ma5": {
+  "train": {
+   "current": 0.0773124636639132,
+   "family_median": 0.0773124636639132,
+   "P3_pp": 0.0,
+   "rank": 3,
+   "rank_dd": 3,
+   "min": 0.07237950093928658,
+   "max": 0.0833224367724168,
+   "all120_median": 0.07703734905298909,
+   "all120_p10": 0.0638161624767067,
+   "medians": {
+    "MA20": 0.07789021933685447,
+    "MA40": 0.0833224367724168,
+    "MA60": 0.0773124636639132,
+    "MA120": 0.07237950093928658,
+    "MA240": 0.07370337799751392
+   }
+  },
+  "valid": {
+   "current": 0.47284140312198597,
+   "family_median": 0.4628737467730585,
+   "P3_pp": 0.9967656348927489,
+   "rank": 1,
+   "rank_dd": 3,
+   "min": 0.4554448399744486,
+   "max": 0.47284140312198597,
+   "all120_median": 0.46869316653201976,
+   "all120_p10": 0.4153352673602946,
+   "medians": {
+    "MA20": 0.4554448399744486,
+    "MA40": 0.4582586150376945,
+    "MA60": 0.47284140312198597,
+    "MA120": 0.4628737467730585,
+    "MA240": 0.4633873812905108
+   }
+  },
+  "full": {
+   "current": 0.22635430623614938,
+   "family_median": 0.22004259068567156,
+   "P3_pp": 0.6311715550477826,
+   "rank": 1,
+   "rank_dd": 3,
+   "min": 0.21391938154980283,
+   "max": 0.22635430623614938,
+   "all120_median": 0.22036137812190193,
+   "all120_p10": 0.20396934944560552,
+   "medians": {
+    "MA20": 0.2163733749993375,
+    "MA40": 0.22612444337804016,
+    "MA60": 0.22635430623614938,
+    "MA120": 0.21391938154980283,
+    "MA240": 0.22004259068567156
+   }
+  }
+ },
+ "my_verdict": "沒被挑過（不必因進場均線打折）（訓練段與驗證段一致）",
+ "results_verdict": "沒被挑過（不必因進場均線打折）（訓練段與驗證段一致）",
+ "verdict_same": true,
+ "cmp_families": {
+  "train": {
+   "P3_diff_pp": 1.1102230246251565e-14,
+   "rank_same": true,
+   "current_diff_pp": 0.0,
+   "family_median_diff_pp": 1.1102230246251565e-14,
+   "p10_diff_pp": 1.5959455978986625e-14
+  },
+  "valid": {
+   "P3_diff_pp": 7.771561172376096e-14,
+   "rank_same": true,
+   "current_diff_pp": 2.220446049250313e-14,
+   "family_median_diff_pp": 5.551115123125783e-14,
+   "p10_diff_pp": 4.440892098500626e-14
+  },
+  "full": {
+   "P3_diff_pp": 2.7755575615628914e-14,
+   "rank_same": true,
+   "current_diff_pp": 4.440892098500626e-14,
+   "family_median_diff_pp": 1.6653345369377348e-14,
+   "p10_diff_pp": 5.551115123125783e-14
+  },
+  "A_0801_1506": {
+   "P3_diff_pp": 1.6653345369377348e-14,
+   "rank_same": true,
+   "current_diff_pp": 2.220446049250313e-14,
+   "family_median_diff_pp": 3.885780586188048e-14,
+   "p10_diff_pp": 4.232725281383409e-14
+  },
+  "B_1507_1812": {
+   "P3_diff_pp": 1.6653345369377348e-14,
+   "rank_same": true,
+   "current_diff_pp": 3.3306690738754696e-14,
+   "family_median_diff_pp": 1.6653345369377348e-14,
+   "p10_diff_pp": 7.771561172376096e-14
+  },
+  "C_1001_1812": {
+   "P3_diff_pp": 0.0,
+   "rank_same": true,
+   "current_diff_pp": 1.1102230246251565e-14,
+   "family_median_diff_pp": 1.1102230246251565e-14,
+   "p10_diff_pp": 1.734723475976807e-14
+  },
+  "V1_1901_2312": {
+   "P3_diff_pp": 3.3306690738754696e-14,
+   "rank_same": true,
+   "current_diff_pp": 1.1102230246251565e-14,
+   "family_median_diff_pp": 2.220446049250313e-14,
+   "p10_diff_pp": 2.220446049250313e-14
+  },
+  "V2_2401_2610": {
+   "P3_diff_pp": 6.661338147750939e-14,
+   "rank_same": true,
+   "current_diff_pp": 0.0,
+   "family_median_diff_pp": 6.661338147750939e-14,
+   "p10_diff_pp": 1.9984014443252818e-13
+  },
+  "P_1603_1812": {
+   "P3_diff_pp": 0.0,
+   "rank_same": true,
+   "current_diff_pp": 3.3306690738754696e-14,
+   "family_median_diff_pp": 3.3306690738754696e-14,
+   "p10_diff_pp": 5.828670879282072e-14
+  },
+  "valid_cal": {
+   "P3_diff_pp": 0.0,
+   "rank_same": true,
+   "current_diff_pp": 0.0,
+   "family_median_diff_pp": 0.0,
+   "p10_diff_pp": 0.0
+  },
+  "full_cal": {
+   "P3_diff_pp": 1.6653345369377348e-14,
+   "rank_same": true,
+   "current_diff_pp": 2.220446049250313e-14,
+   "family_median_diff_pp": 5.551115123125783e-15,
+   "p10_diff_pp": 0.0
+  }
+ },
+ "cmp_families_ma5": {
+  "train": {
+   "P3_diff_pp": 0.0,
+   "rank_same": true,
+   "current_diff_pp": 0.0,
+   "family_median_diff_pp": 0.0,
+   "p10_diff_pp": 4.440892098500626e-14
+  },
+  "valid": {
+   "P3_diff_pp": 5.551115123125783e-14,
+   "rank_same": true,
+   "current_diff_pp": 2.220446049250313e-14,
+   "family_median_diff_pp": 3.3306690738754696e-14,
+   "p10_diff_pp": 4.440892098500626e-14
+  },
+  "full": {
+   "P3_diff_pp": 3.3306690738754696e-14,
+   "rank_same": true,
+   "current_diff_pp": 4.440892098500626e-14,
+   "family_median_diff_pp": 1.1102230246251565e-14,
+   "p10_diff_pp": 4.440892098500626e-14
+  }
+ },
+ "my_pairs": {
+  "MA20": {
+   "train": {
+    "n_pos": 7,
+    "median_pp": -0.2585647071431607,
+    "dd_median_pp": -0.24117328956516082,
+    "n_dd_shallower": 9,
+    "label": "差不多"
+   },
+   "valid": {
+    "n_pos": 2,
+    "median_pp": -2.964800555426872,
+    "dd_median_pp": -1.849469545084248,
+    "n_dd_shallower": 0,
+    "label": "差"
+   },
+   "full": {
+    "n_pos": 0,
+    "median_pp": -0.8496366935762278,
+    "dd_median_pp": -0.24117328956516082,
+    "n_dd_shallower": 9,
+    "label": "差不多"
+   },
+   "A_0801_1506": {
+    "n_pos": 10,
+    "median_pp": 0.10990826256581654,
+    "dd_median_pp": -0.24117328956516082,
+    "n_dd_shallower": 9,
+    "label": "差不多"
+   },
+   "B_1507_1812": {
+    "n_pos": 2,
+    "median_pp": -1.7624004822577533,
+    "dd_median_pp": -1.5494248872280403,
+    "n_dd_shallower": 3,
+    "label": "差不多"
+   },
+   "C_1001_1812": {
+    "n_pos": 3,
+    "median_pp": -0.7393135471023382,
+    "dd_median_pp": 0.351739102184101,
+    "n_dd_shallower": 11,
+    "label": "差不多"
+   },
+   "V1_1901_2312": {
+    "n_pos": 2,
+    "median_pp": -1.4766699375647452,
+    "dd_median_pp": -0.028601879926420937,
+    "n_dd_shallower": 10,
+    "label": "差不多"
+   },
+   "V2_2401_2610": {
+    "n_pos": 2,
+    "median_pp": -4.885052739564976,
+    "dd_median_pp": -1.849469545084248,
+    "n_dd_shallower": 0,
+    "label": "差"
+   },
+   "P_1603_1812": {
+    "n_pos": 3,
+    "median_pp": -1.6820897756996467,
+    "dd_median_pp": -1.8011528221043793,
+    "n_dd_shallower": 2,
+    "label": "差不多"
+   }
+  },
+  "MA40": {
+   "train": {
+    "n_pos": 19,
+    "median_pp": 0.5388301412491914,
+    "dd_median_pp": 0.2876000028400105,
+    "n_dd_shallower": 12,
+    "label": "差不多"
+   },
+   "valid": {
+    "n_pos": 10,
+    "median_pp": -1.3757329761512227,
+    "dd_median_pp": -1.6605001158615018,
+    "n_dd_shallower": 5,
+    "label": "差不多"
+   },
+   "full": {
+    "n_pos": 11,
+    "median_pp": 0.11033041149034473,
+    "dd_median_pp": 0.2876000028400105,
+    "n_dd_shallower": 12,
+    "label": "差不多"
+   },
+   "A_0801_1506": {
+    "n_pos": 19,
+    "median_pp": 1.009661404092277,
+    "dd_median_pp": 0.2876000028400105,
+    "n_dd_shallower": 12,
+    "label": "差不多"
+   },
+   "B_1507_1812": {
+    "n_pos": 7,
+    "median_pp": -0.7638226858903474,
+    "dd_median_pp": -0.08651458733063833,
+    "n_dd_shallower": 10,
+    "label": "差不多"
+   },
+   "C_1001_1812": {
+    "n_pos": 14,
+    "median_pp": 0.362366041767348,
+    "dd_median_pp": 1.3369766187420085,
+    "n_dd_shallower": 17,
+    "label": "差不多"
+   },
+   "V1_1901_2312": {
+    "n_pos": 10,
+    "median_pp": -0.448742324112994,
+    "dd_median_pp": 0.10104892663440057,
+    "n_dd_shallower": 11,
+    "label": "差不多"
+   },
+   "V2_2401_2610": {
+    "n_pos": 1,
+    "median_pp": -2.4431820456402575,
+    "dd_median_pp": -1.6605001158615018,
+    "n_dd_shallower": 5,
+    "label": "差"
+   },
+   "P_1603_1812": {
+    "n_pos": 10,
+    "median_pp": 0.08486093762938296,
+    "dd_median_pp": -0.5194943749621039,
+    "n_dd_shallower": 5,
+    "label": "差不多"
+   }
+  },
+  "MA120": {
+   "train": {
+    "n_pos": 1,
+    "median_pp": -0.9679440046813537,
+    "dd_median_pp": 0.18156972962425355,
+    "n_dd_shallower": 14,
+    "label": "差不多"
+   },
+   "valid": {
+    "n_pos": 6,
+    "median_pp": -1.3938914800422975,
+    "dd_median_pp": 1.981816604632397,
+    "n_dd_shallower": 19,
+    "label": "差不多"
+   },
+   "full": {
+    "n_pos": 3,
+    "median_pp": -0.9558355712853794,
+    "dd_median_pp": 0.18156972962425355,
+    "n_dd_shallower": 14,
+    "label": "差不多"
+   },
+   "A_0801_1506": {
+    "n_pos": 6,
+    "median_pp": -0.47529874327428834,
+    "dd_median_pp": 0.18156972962425355,
+    "n_dd_shallower": 14,
+    "label": "差不多"
+   },
+   "B_1507_1812": {
+    "n_pos": 2,
+    "median_pp": -1.1508208520299656,
+    "dd_median_pp": 0.590548517962014,
+    "n_dd_shallower": 16,
+    "label": "差不多"
+   },
+   "C_1001_1812": {
+    "n_pos": 3,
+    "median_pp": -0.7653763656925272,
+    "dd_median_pp": -0.16687981028167265,
+    "n_dd_shallower": 10,
+    "label": "差不多"
+   },
+   "V1_1901_2312": {
+    "n_pos": 6,
+    "median_pp": -1.733236194790111,
+    "dd_median_pp": -0.12869165467967458,
+    "n_dd_shallower": 6,
+    "label": "差不多"
+   },
+   "V2_2401_2610": {
+    "n_pos": 10,
+    "median_pp": -0.3354962670833683,
+    "dd_median_pp": 1.981816604632397,
+    "n_dd_shallower": 19,
+    "label": "差不多"
+   },
+   "P_1603_1812": {
+    "n_pos": 3,
+    "median_pp": -1.0782792289819931,
+    "dd_median_pp": 0.8916717935309626,
+    "n_dd_shallower": 15,
+    "label": "差不多"
+   }
+  },
+  "MA240": {
+   "train": {
+    "n_pos": 6,
+    "median_pp": -0.35571874879394283,
+    "dd_median_pp": 0.29563956067338304,
+    "n_dd_shallower": 13,
+    "label": "差不多"
+   },
+   "valid": {
+    "n_pos": 5,
+    "median_pp": -1.174349908644401,
+    "dd_median_pp": 2.180226995503326,
+    "n_dd_shallower": 15,
+    "label": "差不多"
+   },
+   "full": {
+    "n_pos": 5,
+    "median_pp": -0.4523350116319991,
+    "dd_median_pp": 0.29563956067338304,
+    "n_dd_shallower": 13,
+    "label": "差不多"
+   },
+   "A_0801_1506": {
+    "n_pos": 7,
+    "median_pp": -0.22738963135243706,
+    "dd_median_pp": 0.29563956067338304,
+    "n_dd_shallower": 13,
+    "label": "差不多"
+   },
+   "B_1507_1812": {
+    "n_pos": 6,
+    "median_pp": -0.6210991674110988,
+    "dd_median_pp": 0.506043360275138,
+    "n_dd_shallower": 16,
+    "label": "差不多"
+   },
+   "C_1001_1812": {
+    "n_pos": 12,
+    "median_pp": 0.09165327389147881,
+    "dd_median_pp": 1.0808701141649002,
+    "n_dd_shallower": 16,
+    "label": "差不多"
+   },
+   "V1_1901_2312": {
+    "n_pos": 5,
+    "median_pp": -1.3357254379162464,
+    "dd_median_pp": -0.2724491998611578,
+    "n_dd_shallower": 10,
+    "label": "差不多"
+   },
+   "V2_2401_2610": {
+    "n_pos": 9,
+    "median_pp": -0.11804572705638172,
+    "dd_median_pp": 2.180226995503326,
+    "n_dd_shallower": 15,
+    "label": "差不多"
+   },
+   "P_1603_1812": {
+    "n_pos": 12,
+    "median_pp": 0.2579746101887159,
+    "dd_median_pp": 0.5492606102825148,
+    "n_dd_shallower": 13,
+    "label": "差不多"
+   }
+  },
+  "NONE": {
+   "train": {
+    "n_pos": 0,
+    "median_pp": -1.0387980027383281,
+    "dd_median_pp": 0.2910073023703219,
+    "n_dd_shallower": 12,
+    "label": "差不多"
+   },
+   "valid": {
+    "n_pos": 6,
+    "median_pp": -0.7547564502115023,
+    "dd_median_pp": -0.5299772592274155,
+    "n_dd_shallower": 9,
+    "label": "差不多"
+   },
+   "full": {
+    "n_pos": 2,
+    "median_pp": -0.9754757023097249,
+    "dd_median_pp": 0.2910073023703219,
+    "n_dd_shallower": 12,
+    "label": "差不多"
+   },
+   "A_0801_1506": {
+    "n_pos": 3,
+    "median_pp": -0.39302464252797265,
+    "dd_median_pp": 0.2910073023703219,
+    "n_dd_shallower": 12,
+    "label": "差不多"
+   },
+   "B_1507_1812": {
+    "n_pos": 0,
+    "median_pp": -2.3767412632080154,
+    "dd_median_pp": -0.028753641810280728,
+    "n_dd_shallower": 10,
+    "label": "差"
+   },
+   "C_1001_1812": {
+    "n_pos": 0,
+    "median_pp": -1.1506837456996877,
+    "dd_median_pp": 0.6717174203216603,
+    "n_dd_shallower": 15,
+    "label": "差不多"
+   },
+   "V1_1901_2312": {
+    "n_pos": 5,
+    "median_pp": -2.1419738674045896,
+    "dd_median_pp": 0.06377857693160571,
+    "n_dd_shallower": 10,
+    "label": "差"
+   },
+   "V2_2401_2610": {
+    "n_pos": 7,
+    "median_pp": -0.6178567840968818,
+    "dd_median_pp": -0.5299772592274155,
+    "n_dd_shallower": 9,
+    "label": "差不多"
+   },
+   "P_1603_1812": {
+    "n_pos": 0,
+    "median_pp": -1.8012597785919793,
+    "dd_median_pp": -0.8112141228522163,
+    "n_dd_shallower": 5,
+    "label": "差不多"
+   }
+  }
+ },
+ "cmp_labels": {
+  "MA20": [
+   "差不多／不一致（訓練差不多、驗證差）",
+   "差不多／不一致（訓練差不多、驗證差）",
+   true
+  ],
+  "MA40": [
+   "差不多／不一致（訓練差不多、驗證差不多）",
+   "差不多／不一致（訓練差不多、驗證差不多）",
+   true
+  ],
+  "MA120": [
+   "差不多／不一致（訓練差不多、驗證差不多）",
+   "差不多／不一致（訓練差不多、驗證差不多）",
+   true
+  ],
+  "MA240": [
+   "差不多／不一致（訓練差不多、驗證差不多）",
+   "差不多／不一致（訓練差不多、驗證差不多）",
+   true
+  ],
+  "NONE": [
+   "差不多／不一致（訓練差不多、驗證差不多）",
+   "差不多／不一致（訓練差不多、驗證差不多）",
+   true
+  ]
+ },
+ "cmp_pairs_max_diff_pp": {
+  "MA20": 7.771561172376096e-14,
+  "MA40": 1.3322676295501878e-13,
+  "MA120": 3.1086244689504383e-13,
+  "MA240": 1.4432899320127035e-13,
+  "NONE": 8.881784197001252e-14
+ },
+ "cmp_pairs_counts_equal": {
+  "MA20": true,
+  "MA40": true,
+  "MA120": true,
+  "MA240": true,
+  "NONE": true
+ },
+ "cmp_bears_cell_median_max_diff_pp": 0.0,
+ "my_neighbours": {
+  "train": {
+   "MA40": -0.6009973108503597,
+   "MA120": 0.49329627246266217
+  },
+  "valid": {
+   "MA40": 1.4582788084291476,
+   "MA120": 0.9967656348927489
+  },
+  "full": {
+   "MA40": 0.02298628581092199,
+   "MA120": 1.243492468634655
+  }
+ },
+ "main_path_cagr": {
+  "train": {
+   "MA20": 0.074431083698282,
+   "MA40": 0.07719084316584013,
+   "MA60": 0.07709059350205649,
+   "MA120": 0.07245664895448334,
+   "MA240": 0.0735474248823178,
+   "NONE": 0.06790671222594158
+  },
+  "valid": {
+   "MA20": 0.47942097508602743,
+   "MA40": 0.5179453325180019,
+   "MA60": 0.5015351241533501,
+   "MA120": 0.5095921622121486,
+   "MA240": 0.5343195612381466,
+   "NONE": 0.5104117181108221
+  },
+  "full": {
+   "MA20": 0.22516351893725606,
+   "MA40": 0.24003280679880246,
+   "MA60": 0.2344451825333913,
+   "MA120": 0.23401881949313208,
+   "MA240": 0.2430202600148681,
+   "NONE": 0.2312038010331141
+  }
+ },
+ "D4": {
+  "MA20": {
+   "top10_ret_share": 0.4005096664298756,
+   "top10_pnl_share": 0.643380767490072,
+   "base": {
+    "train": 0.074431083698282,
+    "valid": 0.47942097508602743,
+    "full": 0.22516351893725606
+   },
+   "ban_top5": {
+    "train": 0.074431083698282,
+    "valid": 0.38149466172445634,
+    "full": 0.1912050598270778,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2603@2021-03-12",
+     "3047@2024-05-14"
+    ]
+   },
+   "ban_top10": {
+    "train": 0.07277479293976041,
+    "valid": 0.334904721945269,
+    "full": 0.1734819258447844,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2603@2021-03-12",
+     "3047@2024-05-14",
+     "2482@2022-12-14",
+     "3035@2021-09-14",
+     "3017@2025-05-14",
+     "6442@2024-05-14",
+     "2492@2018-04-12"
+    ]
+   }
+  },
+  "MA40": {
+   "top10_ret_share": 0.37721255267735804,
+   "top10_pnl_share": 0.6160328823142608,
+   "base": {
+    "train": 0.07719084316584013,
+    "valid": 0.5179453325180019,
+    "full": 0.24003280679880246
+   },
+   "ban_top5": {
+    "train": 0.07719084316584013,
+    "valid": 0.4122355680396197,
+    "full": 0.2038331753626037,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2482@2022-11-14",
+     "2603@2021-03-12"
+    ]
+   },
+   "ban_top10": {
+    "train": 0.07427077789602965,
+    "valid": 0.36111607457825756,
+    "full": 0.18385722085505196,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2482@2022-11-14",
+     "2603@2021-03-12",
+     "3047@2024-05-14",
+     "3035@2021-09-14",
+     "3017@2025-05-14",
+     "6442@2024-05-14",
+     "2492@2018-04-12"
+    ]
+   }
+  },
+  "MA60": {
+   "top10_ret_share": 0.3835427988593231,
+   "top10_pnl_share": 0.5795289749329747,
+   "base": {
+    "train": 0.07709059350205649,
+    "valid": 0.5015351241533501,
+    "full": 0.2344451825333913
+   },
+   "ban_top5": {
+    "train": 0.07709059350205649,
+    "valid": 0.3981514923181906,
+    "full": 0.19882521417951926,
+    "banned": [
+     "1325@2020-03-12",
+     "2408@2025-09-12",
+     "1598@2020-06-12",
+     "2482@2022-11-14",
+     "2603@2021-01-13"
+    ]
+   },
+   "ban_top10": {
+    "train": 0.07340015545569711,
+    "valid": 0.34931467225393953,
+    "full": 0.17906972518020203,
+    "banned": [
+     "1325@2020-03-12",
+     "2408@2025-09-12",
+     "1598@2020-06-12",
+     "2482@2022-11-14",
+     "2603@2021-01-13",
+     "3047@2024-05-14",
+     "3035@2021-09-14",
+     "3017@2025-05-14",
+     "6442@2024-05-14",
+     "2492@2018-04-12"
+    ]
+   }
+  },
+  "MA120": {
+   "top10_ret_share": 0.4115924278568071,
+   "top10_pnl_share": 0.5966268697142607,
+   "base": {
+    "train": 0.07245664895448334,
+    "valid": 0.5095921622121486,
+    "full": 0.23401881949313208
+   },
+   "ban_top5": {
+    "train": 0.07245664895448334,
+    "valid": 0.4119568859152756,
+    "full": 0.20061386638788092,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2603@2021-03-12",
+     "3047@2024-05-14"
+    ]
+   },
+   "ban_top10": {
+    "train": 0.0695175872381204,
+    "valid": 0.36215773040603905,
+    "full": 0.1811370602439204,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2603@2021-03-12",
+     "3047@2024-05-14",
+     "2482@2022-12-14",
+     "3035@2021-09-14",
+     "3017@2025-05-14",
+     "6442@2024-05-14",
+     "2492@2018-04-12"
+    ]
+   }
+  },
+  "MA240": {
+   "top10_ret_share": 0.4088342419074439,
+   "top10_pnl_share": 0.6190108675924088,
+   "base": {
+    "train": 0.0735474248823178,
+    "valid": 0.5343195612381466,
+    "full": 0.2430202600148681
+   },
+   "ban_top5": {
+    "train": 0.0735474248823178,
+    "valid": 0.4372793904540193,
+    "full": 0.21013030157699863,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2482@2022-11-14",
+     "2451@2025-10-15"
+    ]
+   },
+   "ban_top10": {
+    "train": 0.06546336428544142,
+    "valid": 0.3926392118728599,
+    "full": 0.18924872956645133,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2482@2022-11-14",
+     "2451@2025-10-15",
+     "2603@2021-03-12",
+     "3035@2021-09-14",
+     "6442@2024-05-14",
+     "2492@2018-04-12",
+     "2439@2016-05-12"
+    ]
+   }
+  },
+  "NONE": {
+   "top10_ret_share": 0.4041119018714251,
+   "top10_pnl_share": 0.6169000730200079,
+   "base": {
+    "train": 0.06790671222594158,
+    "valid": 0.5104117181108221,
+    "full": 0.2312038010331141
+   },
+   "ban_top5": {
+    "train": 0.06790671222594158,
+    "valid": 0.40309580283913893,
+    "full": 0.19451769014924802,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2603@2021-03-12",
+     "2482@2022-12-14"
+    ]
+   },
+   "ban_top10": {
+    "train": 0.06208134893813999,
+    "valid": 0.3763792208603933,
+    "full": 0.181313630014047,
+    "banned": [
+     "2408@2025-08-13",
+     "1325@2020-03-12",
+     "1598@2020-06-12",
+     "2603@2021-03-12",
+     "2482@2022-12-14",
+     "3017@2025-05-14",
+     "6442@2024-05-14",
+     "2492@2018-04-12",
+     "3035@2021-10-14",
+     "6191@2025-05-14"
+    ]
+   }
+  }
+ },
+ "D4_main_path_family": {
+  "ban_top5": {
+   "train": {
+    "current": 0.07709059350205649,
+    "family_median": 0.0739892542902999,
+    "p3_pp": 0.3101339211756593,
+    "rank": 2
+   },
+   "valid": {
+    "current": 0.3981514923181906,
+    "family_median": 0.40752634437720725,
+    "p3_pp": -0.937485205901667,
+    "rank": 5
+   },
+   "full": {
+    "current": 0.19882521417951926,
+    "family_median": 0.1997195402837001,
+    "p3_pp": -0.08943261041808315,
+    "rank": 4
+   }
+  },
+  "ban_top10": {
+   "train": {
+    "current": 0.07340015545569711,
+    "family_median": 0.07114619008894041,
+    "p3_pp": 0.2253965366756705,
+    "rank": 2
+   },
+   "valid": {
+    "current": 0.34931467225393953,
+    "family_median": 0.3616369024921483,
+    "p3_pp": -1.2322230238208776,
+    "rank": 5
+   },
+   "full": {
+    "current": 0.17906972518020203,
+    "family_median": 0.1812253451289837,
+    "p3_pp": -0.21556199487816619,
+    "rank": 5
+   }
+  },
+  "no_ban": {
+   "train": {
+    "current": 0.07709059350205649,
+    "family_median": 0.0739892542902999,
+    "p3_pp": 0.3101339211756593,
+    "rank": 2
+   },
+   "valid": {
+    "current": 0.5015351241533501,
+    "family_median": 0.5100019401614854,
+    "p3_pp": -0.8466816008135258,
+    "rank": 5
+   },
+   "full": {
+    "current": 0.2344451825333913,
+    "family_median": 0.2342320010132617,
+    "p3_pp": 0.021318152012961278,
+    "rank": 3
+   }
+  }
+ },
+ "my_main_stats": {
+  "MA20": {
+   "train": {
+    "CAGR": 0.074431083698282,
+    "CAGR_cal": 0.07529642661719804,
+    "maxDD": -0.5030839741047488
+   },
+   "valid": {
+    "CAGR": 0.47942097508602743,
+    "CAGR_cal": 0.47336464073560247,
+    "maxDD": -0.3336030651080405
+   },
+   "full": {
+    "CAGR": 0.22516351893725606,
+    "CAGR_cal": 0.22571061466650466,
+    "maxDD": -0.5030839741047488
+   },
+   "A_0801_1506": {
+    "CAGR": 0.07264017025883551,
+    "CAGR_cal": 0.07353252897806462,
+    "maxDD": -0.5030839741047488
+   },
+   "B_1507_1812": {
+    "CAGR": 0.07828596065377091,
+    "CAGR_cal": 0.07908537814624683,
+    "maxDD": -0.23360464175953077
+   },
+   "C_1001_1812": {
+    "CAGR": 0.0728963473405626,
+    "CAGR_cal": 0.07358814245791523,
+    "maxDD": -0.26183988019642745
+   },
+   "V1_1901_2312": {
+    "CAGR": 0.38616388863978135,
+    "CAGR_cal": 0.3826583770526566,
+    "maxDD": -0.2712849470123173
+   },
+   "V2_2401_2610": {
+    "CAGR": 0.662388456676009,
+    "CAGR_cal": 0.6495053807261619,
+    "maxDD": -0.3336030651080405
+   },
+   "P_1603_1812": {
+    "CAGR": 0.12251334727296892,
+    "CAGR_cal": 0.1240225092402063,
+    "maxDD": -0.23360464175953077
+   },
+   "bears": {
+    "2008": -0.5030839741047488,
+    "2011": -0.25794411416358454,
+    "2015": -0.21612286760142763,
+    "2018": -0.23360464175953077,
+    "2020上半": -0.26988368601254176,
+    "2022": -0.26986026917504957,
+    "2024-07～2025-04": -0.3336030651080405
+   }
+  },
+  "MA40": {
+   "train": {
+    "CAGR": 0.07719084316584013,
+    "CAGR_cal": 0.07808942202163993,
+    "maxDD": -0.4970139508809658
+   },
+   "valid": {
+    "CAGR": 0.5179453325180019,
+    "CAGR_cal": 0.5113243082900065,
+    "maxDD": -0.33587831233480847
+   },
+   "full": {
+    "CAGR": 0.24003280679880246,
+    "CAGR_cal": 0.24061944452912787,
+    "maxDD": -0.4970139508809658
+   },
+   "A_0801_1506": {
+    "CAGR": 0.07105899913687441,
+    "CAGR_cal": 0.07193128990808018,
+    "maxDD": -0.4970139508809658
+   },
+   "B_1507_1812": {
+    "CAGR": 0.09047365177537814,
+    "CAGR_cal": 0.0914027113294058,
+    "maxDD": -0.23820200301317218
+   },
+   "C_1001_1812": {
+    "CAGR": 0.07879287294656079,
+    "CAGR_cal": 0.07954267256834324,
+    "maxDD": -0.2660392430050508
+   },
+   "V1_1901_2312": {
+    "CAGR": 0.4119849213542066,
+    "CAGR_cal": 0.40821255479962737,
+    "maxDD": -0.2716018779612406
+   },
+   "V2_2401_2610": {
+    "CAGR": 0.7279696379859855,
+    "CAGR_cal": 0.7135631523729342,
+    "maxDD": -0.33587831233480847
+   },
+   "P_1603_1812": {
+    "CAGR": 0.1426801121848722,
+    "CAGR_cal": 0.14445326935925684,
+    "maxDD": -0.23820200301317218
+   },
+   "bears": {
+    "2008": -0.4970139508809658,
+    "2011": -0.24899885421029166,
+    "2015": -0.2023474102463687,
+    "2018": -0.23820200301317218,
+    "2020上半": -0.2701977620178855,
+    "2022": -0.25811266481984496,
+    "2024-07～2025-04": -0.33587831233480847
+   }
+  },
+  "MA60": {
+   "train": {
+    "CAGR": 0.07709059350205649,
+    "CAGR_cal": 0.07798796363981708,
+    "maxDD": -0.4991061968672189
+   },
+   "valid": {
+    "CAGR": 0.5015351241533501,
+    "CAGR_cal": 0.49515588944226496,
+    "maxDD": -0.31519443075773557
+   },
+   "full": {
+    "CAGR": 0.2344451825333913,
+    "CAGR_cal": 0.23501691470454178,
+    "maxDD": -0.4991061968672189
+   },
+   "A_0801_1506": {
+    "CAGR": 0.06654924391601158,
+    "CAGR_cal": 0.06736445179612405,
+    "maxDD": -0.4991061968672189
+   },
+   "B_1507_1812": {
+    "CAGR": 0.10007423665130832,
+    "CAGR_cal": 0.10110637278826373,
+    "maxDD": -0.22430432291228042
+   },
+   "C_1001_1812": {
+    "CAGR": 0.07876107320236336,
+    "CAGR_cal": 0.07951055920688166,
+    "maxDD": -0.2682187680411825
+   },
+   "V1_1901_2312": {
+    "CAGR": 0.3879069256674399,
+    "CAGR_cal": 0.38438351557412553,
+    "maxDD": -0.27553955780443284
+   },
+   "V2_2401_2610": {
+    "CAGR": 0.7287759610123361,
+    "CAGR_cal": 0.7143505105075441,
+    "maxDD": -0.31519443075773557
+   },
+   "P_1603_1812": {
+    "CAGR": 0.1427589649540706,
+    "CAGR_cal": 0.14453316263517202,
+    "maxDD": -0.22430432291228042
+   },
+   "bears": {
+    "2008": -0.4991061968672189,
+    "2011": -0.24678330468957832,
+    "2015": -0.20702254598190184,
+    "2018": -0.22430432291228042,
+    "2020上半": -0.26966120999092713,
+    "2022": -0.27553955780443284,
+    "2024-07～2025-04": -0.31519443075773557
+   }
+  },
+  "MA120": {
+   "train": {
+    "CAGR": 0.07245664895448334,
+    "CAGR_cal": 0.07329826300095288,
+    "maxDD": -0.493570160345837
+   },
+   "valid": {
+    "CAGR": 0.5095921622121486,
+    "CAGR_cal": 0.5030944443869272,
+    "maxDD": -0.29651836001768195
+   },
+   "full": {
+    "CAGR": 0.23401881949313208,
+    "CAGR_cal": 0.23458941658344323,
+    "maxDD": -0.493570160345837
+   },
+   "A_0801_1506": {
+    "CAGR": 0.06454639512738969,
+    "CAGR_cal": 0.0653363250295993,
+    "maxDD": -0.493570160345837
+   },
+   "B_1507_1812": {
+    "CAGR": 0.08963765336029628,
+    "CAGR_cal": 0.09055777687673117,
+    "maxDD": -0.2245793522789995
+   },
+   "C_1001_1812": {
+    "CAGR": 0.07545472921195784,
+    "CAGR_cal": 0.07617165457462582,
+    "maxDD": -0.264333406132243
+   },
+   "V1_1901_2312": {
+    "CAGR": 0.39195401122438334,
+    "CAGR_cal": 0.38838897857659216,
+    "maxDD": -0.2810540086710226
+   },
+   "V2_2401_2610": {
+    "CAGR": 0.7456631449117055,
+    "CAGR_cal": 0.7308392165528563,
+    "maxDD": -0.29651836001768195
+   },
+   "P_1603_1812": {
+    "CAGR": 0.14287624930095144,
+    "CAGR_cal": 0.14465199473364265,
+    "maxDD": -0.2245793522789995
+   },
+   "bears": {
+    "2008": -0.493570160345837,
+    "2011": -0.2520319527832505,
+    "2015": -0.20441597593162675,
+    "2018": -0.2245793522789995,
+    "2020上半": -0.2684004241110963,
+    "2022": -0.2810540086710226,
+    "2024-07～2025-04": -0.29651836001768195
+   }
+  },
+  "MA240": {
+   "train": {
+    "CAGR": 0.0735474248823178,
+    "CAGR_cal": 0.07440214284275481,
+    "maxDD": -0.4961850481573342
+   },
+   "valid": {
+    "CAGR": 0.5343195612381466,
+    "CAGR_cal": 0.527455452914986,
+    "maxDD": -0.29246919841731045
+   },
+   "full": {
+    "CAGR": 0.2430202600148681,
+    "CAGR_cal": 0.2436148898675572,
+    "maxDD": -0.4961850481573342
+   },
+   "A_0801_1506": {
+    "CAGR": 0.06400283130686968,
+    "CAGR_cal": 0.06478590868700396,
+    "maxDD": -0.4961850481573342
+   },
+   "B_1507_1812": {
+    "CAGR": 0.09432815679367468,
+    "CAGR_cal": 0.09529849969065385,
+    "maxDD": -0.21920336930895123
+   },
+   "C_1001_1812": {
+    "CAGR": 0.0770501936074175,
+    "CAGR_cal": 0.07778281926805675,
+    "maxDD": -0.2749102582608026
+   },
+   "V1_1901_2312": {
+    "CAGR": 0.4289928135138612,
+    "CAGR_cal": 0.4250426903109499,
+    "maxDD": -0.26687365147435993
+   },
+   "V2_2401_2610": {
+    "CAGR": 0.742722348760442,
+    "CAGR_cal": 0.7279679890355297,
+    "maxDD": -0.29246919841731045
+   },
+   "P_1603_1812": {
+    "CAGR": 0.1497351588249476,
+    "CAGR_cal": 0.1516016644612359,
+    "maxDD": -0.21920336930895123
+   },
+   "bears": {
+    "2008": -0.4961850481573342,
+    "2011": -0.26762608931494525,
+    "2015": -0.20440201704981387,
+    "2018": -0.21920336930895123,
+    "2020上半": -0.26687365147435993,
+    "2022": -0.25766590683551127,
+    "2024-07～2025-04": -0.29246919841731045
+   }
+  },
+  "NONE": {
+   "train": {
+    "CAGR": 0.06790671222594158,
+    "CAGR_cal": 0.06869380205648468,
+    "maxDD": -0.4945368817663647
+   },
+   "valid": {
+    "CAGR": 0.5104117181108221,
+    "CAGR_cal": 0.5039019233657993,
+    "maxDD": -0.33186062402266625
+   },
+   "full": {
+    "CAGR": 0.2312038010331141,
+    "CAGR_cal": 0.2317669120227872,
+    "maxDD": -0.4945368817663647
+   },
+   "A_0801_1506": {
+    "CAGR": 0.06518895508973976,
+    "CAGR_cal": 0.06598698982287488,
+    "maxDD": -0.4945368817663647
+   },
+   "B_1507_1812": {
+    "CAGR": 0.07376469510446615,
+    "CAGR_cal": 0.07451636657553884,
+    "maxDD": -0.23387735784536767
+   },
+   "C_1001_1812": {
+    "CAGR": 0.06866705776140503,
+    "CAGR_cal": 0.06931743361496445,
+    "maxDD": -0.2648309868946537
+   },
+   "V1_1901_2312": {
+    "CAGR": 0.405210927905824,
+    "CAGR_cal": 0.4015089225069124,
+    "maxDD": -0.2696545692230625
+   },
+   "V2_2401_2610": {
+    "CAGR": 0.7188815191574907,
+    "CAGR_cal": 0.704688398512352,
+    "maxDD": -0.33186062402266625
+   },
+   "P_1603_1812": {
+    "CAGR": 0.1268274245608909,
+    "CAGR_cal": 0.1283927042358477,
+    "maxDD": -0.23387735784536767
+   },
+   "bears": {
+    "2008": -0.4945368817663647,
+    "2011": -0.2648309868946537,
+    "2015": -0.20125539375595258,
+    "2018": -0.23387735784536767,
+    "2020上半": -0.267575399505496,
+    "2022": -0.2696545692230625,
+    "2024-07～2025-04": -0.33186062402266625
+   }
+  }
+ },
+ "my_path_stats_MA20_MA240": {
+  "MA20": {
+   "60萬|+0": {
+    "train": {
+     "CAGR": 0.07879633406978725,
+     "CAGR_cal": 0.07971428487505938,
+     "maxDD": -0.49135726031032767
+    },
+    "valid": {
+     "CAGR": 0.4804972864651491,
+     "CAGR_cal": 0.47442531490041406,
+     "maxDD": -0.3354881165429896
+    },
+    "full": {
+     "CAGR": 0.22846233926450443,
+     "CAGR_cal": 0.22901817340192476,
+     "maxDD": -0.49135726031032767
+    },
+    "A_0801_1506": {
+     "CAGR": 0.08247989551568402,
+     "CAGR_cal": 0.08349776582977642,
+     "maxDD": -0.49135726031032767
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07093067292317579,
+     "CAGR_cal": 0.07165251260224648,
+     "maxDD": -0.18365527665647696
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07030072097366391,
+     "CAGR_cal": 0.07096707767881227,
+     "maxDD": -0.25846925798209686
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3881022985609657,
+     "CAGR_cal": 0.3845768812189856,
+     "maxDD": -0.2702064035025228
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6616024672910985,
+     "CAGR_cal": 0.6487374177651446,
+     "maxDD": -0.3354881165429896
+    },
+    "P_1603_1812": {
+     "CAGR": 0.1098674268901978,
+     "CAGR_cal": 0.11121321796752692,
+     "maxDD": -0.16860330097707277
+    },
+    "bears": {
+     "2008": -0.49135726031032767,
+     "2011": -0.2572224151134307,
+     "2015": -0.19497424476860392,
+     "2018": -0.16860330097707277,
+     "2020上半": -0.2686728582373915,
+     "2022": -0.2698881268227268,
+     "2024-07～2025-04": -0.3354881165429896
+    }
+   },
+   "80萬|+0": {
+    "train": {
+     "CAGR": 0.08222162690183521,
+     "CAGR_cal": 0.08318099808950685,
+     "maxDD": -0.4990915128092306
+    },
+    "valid": {
+     "CAGR": 0.46888434843309024,
+     "CAGR_cal": 0.4629806679276476,
+     "maxDD": -0.3352343240818455
+    },
+    "full": {
+     "CAGR": 0.2267888306116348,
+     "CAGR_cal": 0.2273402292657163,
+     "maxDD": -0.4990915128092306
+    },
+    "A_0801_1506": {
+     "CAGR": 0.07822923845006868,
+     "CAGR_cal": 0.07919275671618786,
+     "maxDD": -0.4990915128092306
+    },
+    "B_1507_1812": {
+     "CAGR": 0.09084257372945381,
+     "CAGR_cal": 0.09177557873833209,
+     "maxDD": -0.23771053199303427
+    },
+    "C_1001_1812": {
+     "CAGR": 0.08018719064983548,
+     "CAGR_cal": 0.08095074991438089,
+     "maxDD": -0.258991153957586
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.37142259795618426,
+     "CAGR_cal": 0.368067783569477,
+     "maxDD": -0.27253735822915226
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6610575967735441,
+     "CAGR_cal": 0.6482050404213329,
+     "maxDD": -0.3352343240818455
+    },
+    "P_1603_1812": {
+     "CAGR": 0.13365647674181025,
+     "CAGR_cal": 0.13531098639595096,
+     "maxDD": -0.23771053199303427
+    },
+    "bears": {
+     "2008": -0.4990915128092306,
+     "2011": -0.2500636222204834,
+     "2015": -0.20508543197543272,
+     "2018": -0.23771053199303427,
+     "2020上半": -0.2717851264620633,
+     "2022": -0.26987796957367893,
+     "2024-07～2025-04": -0.3352343240818455
+    }
+   },
+   "100萬|+0": {
+    "train": {
+     "CAGR": 0.074431083698282,
+     "CAGR_cal": 0.07529642661719804,
+     "maxDD": -0.5030839741047488
+    },
+    "valid": {
+     "CAGR": 0.47942097508602743,
+     "CAGR_cal": 0.47336464073560247,
+     "maxDD": -0.3336030651080405
+    },
+    "full": {
+     "CAGR": 0.22516351893725606,
+     "CAGR_cal": 0.22571061466650466,
+     "maxDD": -0.5030839741047488
+    },
+    "A_0801_1506": {
+     "CAGR": 0.07264017025883551,
+     "CAGR_cal": 0.07353252897806462,
+     "maxDD": -0.5030839741047488
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07828596065377091,
+     "CAGR_cal": 0.07908537814624683,
+     "maxDD": -0.23360464175953077
+    },
+    "C_1001_1812": {
+     "CAGR": 0.0728963473405626,
+     "CAGR_cal": 0.07358814245791523,
+     "maxDD": -0.26183988019642745
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.38616388863978135,
+     "CAGR_cal": 0.3826583770526566,
+     "maxDD": -0.2712849470123173
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.662388456676009,
+     "CAGR_cal": 0.6495053807261619,
+     "maxDD": -0.3336030651080405
+    },
+    "P_1603_1812": {
+     "CAGR": 0.12251334727296892,
+     "CAGR_cal": 0.1240225092402063,
+     "maxDD": -0.23360464175953077
+    },
+    "bears": {
+     "2008": -0.5030839741047488,
+     "2011": -0.25794411416358454,
+     "2015": -0.21612286760142763,
+     "2018": -0.23360464175953077,
+     "2020上半": -0.26988368601254176,
+     "2022": -0.26986026917504957,
+     "2024-07～2025-04": -0.3336030651080405
+    }
+   },
+   "150萬|+0": {
+    "train": {
+     "CAGR": 0.08468448465045997,
+     "CAGR_cal": 0.08567371403223323,
+     "maxDD": -0.49496433426726083
+    },
+    "valid": {
+     "CAGR": 0.47293697252927935,
+     "CAGR_cal": 0.4669746699381776,
+     "maxDD": -0.3332077343065052
+    },
+    "full": {
+     "CAGR": 0.2298239731567191,
+     "CAGR_cal": 0.23038341988973343,
+     "maxDD": -0.49496433426726083
+    },
+    "A_0801_1506": {
+     "CAGR": 0.08804548552596358,
+     "CAGR_cal": 0.08913482456903288,
+     "maxDD": -0.49496433426726083
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07750404599796257,
+     "CAGR_cal": 0.07829519272588947,
+     "maxDD": -0.2607552644922343
+    },
+    "C_1001_1812": {
+     "CAGR": 0.08539534089110545,
+     "CAGR_cal": 0.08621044319229743,
+     "maxDD": -0.2607552644922343
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3772530174169524,
+     "CAGR_cal": 0.37383874450258037,
+     "maxDD": -0.2718540137452572
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.661210173773032,
+     "CAGR_cal": 0.6483541192976916,
+     "maxDD": -0.3332077343065052
+    },
+    "P_1603_1812": {
+     "CAGR": 0.12218872915840762,
+     "CAGR_cal": 0.12369367636837914,
+     "maxDD": -0.2607552644922343
+    },
+    "bears": {
+     "2008": -0.49496433426726083,
+     "2011": -0.24881425906840504,
+     "2015": -0.20670868515000784,
+     "2018": -0.2607552644922343,
+     "2020上半": -0.2710728228815201,
+     "2022": -0.269833768647907,
+     "2024-07～2025-04": -0.3332077343065052
+    }
+   },
+   "200萬|+0": {
+    "train": {
+     "CAGR": 0.08768643269022003,
+     "CAGR_cal": 0.08871214168742836,
+     "maxDD": -0.498206586777882
+    },
+    "valid": {
+     "CAGR": 0.4762612292060371,
+     "CAGR_cal": 0.47025075458066246,
+     "maxDD": -0.3295432490342822
+    },
+    "full": {
+     "CAGR": 0.23296978837188176,
+     "CAGR_cal": 0.23353759407191377,
+     "maxDD": -0.498206586777882
+    },
+    "A_0801_1506": {
+     "CAGR": 0.09198078086337969,
+     "CAGR_cal": 0.09312086021253552,
+     "maxDD": -0.498206586777882
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07852419589037307,
+     "CAGR_cal": 0.07932613445502912,
+     "maxDD": -0.25896128539577146
+    },
+    "C_1001_1812": {
+     "CAGR": 0.08670950378236886,
+     "CAGR_cal": 0.08753764841682599,
+     "maxDD": -0.25896128539577146
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3800077390109591,
+     "CAGR_cal": 0.3765653075406521,
+     "maxDD": -0.2702656740488576
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6657233999612098,
+     "CAGR_cal": 0.6527637763276082,
+     "maxDD": -0.3295432490342822
+    },
+    "P_1603_1812": {
+     "CAGR": 0.12602503356513517,
+     "CAGR_cal": 0.12757986095594354,
+     "maxDD": -0.25896128539577146
+    },
+    "bears": {
+     "2008": -0.498206586777882,
+     "2011": -0.2522375116220461,
+     "2015": -0.21513454539855492,
+     "2018": -0.25896128539577146,
+     "2020上半": -0.26960239506364203,
+     "2022": -0.2694699018481287,
+     "2024-07～2025-04": -0.3295432490342822
+    }
+   },
+   "60萬|+1": {
+    "train": {
+     "CAGR": 0.055109222175500516,
+     "CAGR_cal": 0.05574413573711201,
+     "maxDD": -0.5128415741939618
+    },
+    "valid": {
+     "CAGR": 0.47847895958736686,
+     "CAGR_cal": 0.4724363046981177,
+     "maxDD": -0.4013775266153945
+    },
+    "full": {
+     "CAGR": 0.2118088193359562,
+     "CAGR_cal": 0.21232073976050536,
+     "maxDD": -0.5128415741939618
+    },
+    "A_0801_1506": {
+     "CAGR": 0.05239775059622409,
+     "CAGR_cal": 0.05303532504082664,
+     "maxDD": -0.5128415741939618
+    },
+    "B_1507_1812": {
+     "CAGR": 0.06095388663928758,
+     "CAGR_cal": 0.06157130180066561,
+     "maxDD": -0.18106605843195733
+    },
+    "C_1001_1812": {
+     "CAGR": 0.053842658043040226,
+     "CAGR_cal": 0.05434907867224337,
+     "maxDD": -0.25066441349645396
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.37830060838736346,
+     "CAGR_cal": 0.3748756320558242,
+     "maxDD": -0.29618101206635117
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6764286512189364,
+     "CAGR_cal": 0.6632226338707012,
+     "maxDD": -0.4013775266153945
+    },
+    "P_1603_1812": {
+     "CAGR": 0.10046484040241488,
+     "CAGR_cal": 0.10169025943983567,
+     "maxDD": -0.18106605843195733
+    },
+    "bears": {
+     "2008": -0.5128415741939618,
+     "2011": -0.25066441349645396,
+     "2015": -0.21417865720041962,
+     "2018": -0.18106605843195733,
+     "2020上半": -0.27644919578579796,
+     "2022": -0.29618101206635117,
+     "2024-07～2025-04": -0.4013775266153945
+    }
+   },
+   "80萬|+1": {
+    "train": {
+     "CAGR": 0.0599195024694954,
+     "CAGR_cal": 0.06061141010888571,
+     "maxDD": -0.5009764011339701
+    },
+    "valid": {
+     "CAGR": 0.47793762305166876,
+     "CAGR_cal": 0.47190282636846415,
+     "maxDD": -0.4007430884280112
+    },
+    "full": {
+     "CAGR": 0.21488029065339043,
+     "CAGR_cal": 0.21540027251271976,
+     "maxDD": -0.5009764011339701
+    },
+    "A_0801_1506": {
+     "CAGR": 0.057920661813103846,
+     "CAGR_cal": 0.05862729117262555,
+     "maxDD": -0.5009764011339701
+    },
+    "B_1507_1812": {
+     "CAGR": 0.06422342117941637,
+     "CAGR_cal": 0.06487495548269062,
+     "maxDD": -0.17883246527861008
+    },
+    "C_1001_1812": {
+     "CAGR": 0.05536632598876601,
+     "CAGR_cal": 0.055887454010371984,
+     "maxDD": -0.24748517102368794
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3774837315953554,
+     "CAGR_cal": 0.37406710195951187,
+     "maxDD": -0.29609148157766185
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6764951404604964,
+     "CAGR_cal": 0.6632875895843924,
+     "maxDD": -0.4007430884280112
+    },
+    "P_1603_1812": {
+     "CAGR": 0.09799520837434339,
+     "CAGR_cal": 0.09918916766884567,
+     "maxDD": -0.17883246527861008
+    },
+    "bears": {
+     "2008": -0.5009764011339701,
+     "2011": -0.2405675836689819,
+     "2015": -0.18749715534886968,
+     "2018": -0.17883246527861008,
+     "2020上半": -0.26448493966286657,
+     "2022": -0.29609148157766185,
+     "2024-07～2025-04": -0.4007430884280112
+    }
+   },
+   "100萬|+1": {
+    "train": {
+     "CAGR": 0.0690201521328464,
+     "CAGR_cal": 0.06982056458761443,
+     "maxDD": -0.5177833660633853
+    },
+    "valid": {
+     "CAGR": 0.46940096497741335,
+     "CAGR_cal": 0.4634898179137703,
+     "maxDD": -0.4007805588349431
+    },
+    "full": {
+     "CAGR": 0.2181196570327093,
+     "CAGR_cal": 0.21864815953174555,
+     "maxDD": -0.5177833660633853
+    },
+    "A_0801_1506": {
+     "CAGR": 0.05983345679867269,
+     "CAGR_cal": 0.060564083318673356,
+     "maxDD": -0.5177833660633853
+    },
+    "B_1507_1812": {
+     "CAGR": 0.08901221168252627,
+     "CAGR_cal": 0.0899256539828781,
+     "maxDD": -0.22436321728242092
+    },
+    "C_1001_1812": {
+     "CAGR": 0.06915603548374638,
+     "CAGR_cal": 0.06981119220360754,
+     "maxDD": -0.24130503961334016
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3735299691313625,
+     "CAGR_cal": 0.3701536857188783,
+     "maxDD": -0.2960579355179823
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6581227806171976,
+     "CAGR_cal": 0.6453374697921819,
+     "maxDD": -0.4007805588349431
+    },
+    "P_1603_1812": {
+     "CAGR": 0.12964192926175544,
+     "CAGR_cal": 0.1312439250290076,
+     "maxDD": -0.22436321728242092
+    },
+    "bears": {
+     "2008": -0.5177833660633853,
+     "2011": -0.23699623803106284,
+     "2015": -0.196520007458589,
+     "2018": -0.22436321728242092,
+     "2020上半": -0.2631796096950926,
+     "2022": -0.2960579355179823,
+     "2024-07～2025-04": -0.4007805588349431
+    }
+   },
+   "150萬|+1": {
+    "train": {
+     "CAGR": 0.07140120077860801,
+     "CAGR_cal": 0.0722301473022624,
+     "maxDD": -0.5069944367665765
+    },
+    "valid": {
+     "CAGR": 0.47646290187484497,
+     "CAGR_cal": 0.4704495023091031,
+     "maxDD": -0.3993312547588992
+    },
+    "full": {
+     "CAGR": 0.2221210693295994,
+     "CAGR_cal": 0.22266012311819017,
+     "maxDD": -0.5069944367665765
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06888829684535502,
+     "CAGR_cal": 0.06973308310868154,
+     "maxDD": -0.5069944367665765
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07681592842381013,
+     "CAGR_cal": 0.07759980119731535,
+     "maxDD": -0.22028846479509434
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07008450729998206,
+     "CAGR_cal": 0.0707487476304034,
+     "maxDD": -0.2501915590834183
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3855881296010011,
+     "CAGR_cal": 0.3820885265437399,
+     "maxDD": -0.296023128171362
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6543588567956544,
+     "CAGR_cal": 0.6416596751308297,
+     "maxDD": -0.3993312547588992
+    },
+    "P_1603_1812": {
+     "CAGR": 0.11474795191301546,
+     "CAGR_cal": 0.11615659381542454,
+     "maxDD": -0.22028846479509434
+    },
+    "bears": {
+     "2008": -0.5069944367665765,
+     "2011": -0.2501915590834183,
+     "2015": -0.1981493349992116,
+     "2018": -0.22028846479509434,
+     "2020上半": -0.26495347998187224,
+     "2022": -0.296023128171362,
+     "2024-07～2025-04": -0.3993312547588992
+    }
+   },
+   "200萬|+1": {
+    "train": {
+     "CAGR": 0.07093588818260588,
+     "CAGR_cal": 0.07175925375660519,
+     "maxDD": -0.5132882996622448
+    },
+    "valid": {
+     "CAGR": 0.48024218773127614,
+     "CAGR_cal": 0.4741739231047708,
+     "maxDD": -0.3994791442503909
+    },
+    "full": {
+     "CAGR": 0.22309078195331744,
+     "CAGR_cal": 0.2236323971196148,
+     "maxDD": -0.5132882996622448
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06427993284061873,
+     "CAGR_cal": 0.0650665031278963,
+     "maxDD": -0.5132882996622448
+    },
+    "B_1507_1812": {
+     "CAGR": 0.08536597348137076,
+     "CAGR_cal": 0.08624053634970408,
+     "maxDD": -0.24931556217118
+    },
+    "C_1001_1812": {
+     "CAGR": 0.06988909128511134,
+     "CAGR_cal": 0.07055141916321928,
+     "maxDD": -0.24931556217118
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3885214976979614,
+     "CAGR_cal": 0.38499177281857566,
+     "maxDD": -0.29607535292571274
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6599057148876637,
+     "CAGR_cal": 0.6470795608919184,
+     "maxDD": -0.3994791442503909
+    },
+    "P_1603_1812": {
+     "CAGR": 0.12556791883199647,
+     "CAGR_cal": 0.12711679466357806,
+     "maxDD": -0.24931556217118
+    },
+    "bears": {
+     "2008": -0.5132882996622448,
+     "2011": -0.24577409498339842,
+     "2015": -0.19521080781779765,
+     "2018": -0.24931556217118,
+     "2020上半": -0.26270942084744286,
+     "2022": -0.29607535292571274,
+     "2024-07～2025-04": -0.3994791442503909
+    }
+   },
+   "60萬|+2": {
+    "train": {
+     "CAGR": 0.06615307494729117,
+     "CAGR_cal": 0.06691920872999035,
+     "maxDD": -0.520831034158411
+    },
+    "valid": {
+     "CAGR": 0.4033289675897276,
+     "CAGR_cal": 0.3983572946679297,
+     "maxDD": -0.3620527636332398
+    },
+    "full": {
+     "CAGR": 0.19344223981697728,
+     "CAGR_cal": 0.19390631462585084,
+     "maxDD": -0.520831034158411
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06124251571485151,
+     "CAGR_cal": 0.061990846244171616,
+     "maxDD": -0.520831034158411
+    },
+    "B_1507_1812": {
+     "CAGR": 0.0767720526603839,
+     "CAGR_cal": 0.07755546178004558,
+     "maxDD": -0.17946839099620115
+    },
+    "C_1001_1812": {
+     "CAGR": 0.06883933871275905,
+     "CAGR_cal": 0.06949139876727894,
+     "maxDD": -0.2639062712949962
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3038389228779257,
+     "CAGR_cal": 0.3011592260096263,
+     "maxDD": -0.2985592881650486
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6008545369746832,
+     "CAGR_cal": 0.5893656899880666,
+     "maxDD": -0.3620527636332398
+    },
+    "P_1603_1812": {
+     "CAGR": 0.11553957093330247,
+     "CAGR_cal": 0.1169584309561833,
+     "maxDD": -0.17223048599891355
+    },
+    "bears": {
+     "2008": -0.520831034158411,
+     "2011": -0.2639062712949962,
+     "2015": -0.20814798377941346,
+     "2018": -0.17223048599891355,
+     "2020上半": -0.29614242452664274,
+     "2022": -0.2985592881650486,
+     "2024-07～2025-04": -0.3620527636332398
+    }
+   },
+   "80萬|+2": {
+    "train": {
+     "CAGR": 0.07920294483545742,
+     "CAGR_cal": 0.08012580613580544,
+     "maxDD": -0.4984147716050583
+    },
+    "valid": {
+     "CAGR": 0.3999188920336203,
+     "CAGR_cal": 0.39499484774904414,
+     "maxDD": -0.35582439751291506
+    },
+    "full": {
+     "CAGR": 0.20083324826795512,
+     "CAGR_cal": 0.2013165025491379,
+     "maxDD": -0.4984147716050583
+    },
+    "A_0801_1506": {
+     "CAGR": 0.0710880497551234,
+     "CAGR_cal": 0.07196070897904572,
+     "maxDD": -0.4984147716050583
+    },
+    "B_1507_1812": {
+     "CAGR": 0.09683244433628957,
+     "CAGR_cal": 0.09782968152514737,
+     "maxDD": -0.2336422885324415
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07714774067004315,
+     "CAGR_cal": 0.07788132696012395,
+     "maxDD": -0.2559246312852427
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.29745421577633446,
+     "CAGR_cal": 0.29483692877865453,
+     "maxDD": -0.2947261448180464
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6040612564023962,
+     "CAGR_cal": 0.5925006143834475,
+     "maxDD": -0.35582439751291506
+    },
+    "P_1603_1812": {
+     "CAGR": 0.13438170203405764,
+     "CAGR_cal": 0.13604571615928807,
+     "maxDD": -0.2336422885324415
+    },
+    "bears": {
+     "2008": -0.4984147716050583,
+     "2011": -0.24487513111328418,
+     "2015": -0.18432002994647612,
+     "2018": -0.2336422885324415,
+     "2020上半": -0.2861748500737751,
+     "2022": -0.2947261448180464,
+     "2024-07～2025-04": -0.35582439751291506
+    }
+   },
+   "100萬|+2": {
+    "train": {
+     "CAGR": 0.07698410460392169,
+     "CAGR_cal": 0.07788019091269427,
+     "maxDD": -0.5217584212165116
+    },
+    "valid": {
+     "CAGR": 0.40518777765094094,
+     "CAGR_cal": 0.40019010661663845,
+     "maxDD": -0.35606634449784846
+    },
+    "full": {
+     "CAGR": 0.20122777717927742,
+     "CAGR_cal": 0.20171205807711146,
+     "maxDD": -0.5217584212165116
+    },
+    "A_0801_1506": {
+     "CAGR": 0.07568890347015,
+     "CAGR_cal": 0.07662003516304328,
+     "maxDD": -0.5217584212165116
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07976993952969913,
+     "CAGR_cal": 0.08058506941673249,
+     "maxDD": -0.23069879526779158
+    },
+    "C_1001_1812": {
+     "CAGR": 0.0792789604663311,
+     "CAGR_cal": 0.08003355508763543,
+     "maxDD": -0.2519158780930808
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3027179615431703,
+     "CAGR_cal": 0.3000492393673053,
+     "maxDD": -0.30050901440800537
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6092563452562172,
+     "CAGR_cal": 0.5975791872213081,
+     "maxDD": -0.35606634449784846
+    },
+    "P_1603_1812": {
+     "CAGR": 0.11284079292990645,
+     "CAGR_cal": 0.11422484465340177,
+     "maxDD": -0.23069879526779158
+    },
+    "bears": {
+     "2008": -0.5217584212165116,
+     "2011": -0.24533978173760462,
+     "2015": -0.20361564621185435,
+     "2018": -0.23069879526779158,
+     "2020上半": -0.30050901440800537,
+     "2022": -0.29445030631291624,
+     "2024-07～2025-04": -0.35606634449784846
+    }
+   },
+   "150萬|+2": {
+    "train": {
+     "CAGR": 0.08673766569535135,
+     "CAGR_cal": 0.08775183511781992,
+     "maxDD": -0.527327536206613
+    },
+    "valid": {
+     "CAGR": 0.4131005854723988,
+     "CAGR_cal": 0.40799195880146333,
+     "maxDD": -0.3559910472102046
+    },
+    "full": {
+     "CAGR": 0.21041609707122055,
+     "CAGR_cal": 0.2109243677856627,
+     "maxDD": -0.527327536206613
+    },
+    "A_0801_1506": {
+     "CAGR": 0.0850006480454657,
+     "CAGR_cal": 0.08605084531351359,
+     "maxDD": -0.527327536206613
+    },
+    "B_1507_1812": {
+     "CAGR": 0.09047613033973922,
+     "CAGR_cal": 0.09140521639676313,
+     "maxDD": -0.24964879714248112
+    },
+    "C_1001_1812": {
+     "CAGR": 0.09197519541800103,
+     "CAGR_cal": 0.09285574641630556,
+     "maxDD": -0.24964879714248112
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.30347588750222454,
+     "CAGR_cal": 0.3007997457165392,
+     "maxDD": -0.2969289616683175
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6329729212614297,
+     "CAGR_cal": 0.6207606697351087,
+     "maxDD": -0.3559910472102046
+    },
+    "P_1603_1812": {
+     "CAGR": 0.12578136639117354,
+     "CAGR_cal": 0.12733302100310717,
+     "maxDD": -0.24964879714248112
+    },
+    "bears": {
+     "2008": -0.527327536206613,
+     "2011": -0.23940850346073816,
+     "2015": -0.193617679523176,
+     "2018": -0.24964879714248112,
+     "2020上半": -0.2909245862200147,
+     "2022": -0.2969289616683175,
+     "2024-07～2025-04": -0.3559910472102046
+    }
+   },
+   "200萬|+2": {
+    "train": {
+     "CAGR": 0.08462472106066166,
+     "CAGR_cal": 0.08561322515292225,
+     "maxDD": -0.5214903548306457
+    },
+    "valid": {
+     "CAGR": 0.4161617007385501,
+     "CAGR_cal": 0.41101002735367453,
+     "maxDD": -0.3623452672733658
+    },
+    "full": {
+     "CAGR": 0.21010233863203687,
+     "CAGR_cal": 0.21060978761151605,
+     "maxDD": -0.5214903548306457
+    },
+    "A_0801_1506": {
+     "CAGR": 0.08793800332808654,
+     "CAGR_cal": 0.08902595892943066,
+     "maxDD": -0.5214903548306457
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07754574206439302,
+     "CAGR_cal": 0.07833732969350837,
+     "maxDD": -0.2319987491420541
+    },
+    "C_1001_1812": {
+     "CAGR": 0.08875069325906826,
+     "CAGR_cal": 0.08959912470838227,
+     "maxDD": -0.23867713146880032
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.2972262406426811,
+     "CAGR_cal": 0.29461117762509614,
+     "maxDD": -0.3003918819689442
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.657065948789689,
+     "CAGR_cal": 0.6443048341642466,
+     "maxDD": -0.3623452672733658
+    },
+    "P_1603_1812": {
+     "CAGR": 0.10860312286473794,
+     "CAGR_cal": 0.10993267355091674,
+     "maxDD": -0.2319987491420541
+    },
+    "bears": {
+     "2008": -0.5214903548306457,
+     "2011": -0.23867713146880032,
+     "2015": -0.2008102317514765,
+     "2018": -0.2319987491420541,
+     "2020上半": -0.29184618128958517,
+     "2022": -0.3003918819689442,
+     "2024-07～2025-04": -0.3623452672733658
+    }
+   },
+   "60萬|+3": {
+    "train": {
+     "CAGR": 0.06757768285421673,
+     "CAGR_cal": 0.06836083827617578,
+     "maxDD": -0.48760306491776273
+    },
+    "valid": {
+     "CAGR": 0.4309928813451218,
+     "CAGR_cal": 0.42563168073544677,
+     "maxDD": -0.34361522890304086
+    },
+    "full": {
+     "CAGR": 0.20399034714397013,
+     "CAGR_cal": 0.20448182461257725,
+     "maxDD": -0.48760306491776273
+    },
+    "A_0801_1506": {
+     "CAGR": 0.0827890394235904,
+     "CAGR_cal": 0.08381087051034197,
+     "maxDD": -0.48760306491776273
+    },
+    "B_1507_1812": {
+     "CAGR": 0.03563957321194611,
+     "CAGR_cal": 0.0359962329110326,
+     "maxDD": -0.1855870807380784
+    },
+    "C_1001_1812": {
+     "CAGR": 0.05195810944090673,
+     "CAGR_cal": 0.05244636742239406,
+     "maxDD": -0.3066499684157248
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3345536614107145,
+     "CAGR_cal": 0.33157039649650755,
+     "maxDD": -0.29052954618226634
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6214492739436179,
+     "CAGR_cal": 0.6094976673497285,
+     "maxDD": -0.34361522890304086
+    },
+    "P_1603_1812": {
+     "CAGR": 0.05985215011833889,
+     "CAGR_cal": 0.06056861446315143,
+     "maxDD": -0.1855870807380784
+    },
+    "bears": {
+     "2008": -0.48760306491776273,
+     "2011": -0.3066499684157248,
+     "2015": -0.17395545061959972,
+     "2018": -0.1855870807380784,
+     "2020上半": -0.29052954618226634,
+     "2022": -0.24381712979722647,
+     "2024-07～2025-04": -0.34361522890304086
+    }
+   },
+   "80萬|+3": {
+    "train": {
+     "CAGR": 0.06817756838223499,
+     "CAGR_cal": 0.06896789787142099,
+     "maxDD": -0.4832422670982339
+    },
+    "valid": {
+     "CAGR": 0.43761459842755834,
+     "CAGR_cal": 0.4321593361348588,
+     "maxDD": -0.34352919008359895
+    },
+    "full": {
+     "CAGR": 0.2066734862641777,
+     "CAGR_cal": 0.20717196675930016,
+     "maxDD": -0.4832422670982339
+    },
+    "A_0801_1506": {
+     "CAGR": 0.0823593645367009,
+     "CAGR_cal": 0.08337569088703756,
+     "maxDD": -0.4832422670982339
+    },
+    "B_1507_1812": {
+     "CAGR": 0.03835631724401223,
+     "CAGR_cal": 0.0387406695418433,
+     "maxDD": -0.19285077609586876
+    },
+    "C_1001_1812": {
+     "CAGR": 0.052609947029084836,
+     "CAGR_cal": 0.053104483673102276,
+     "maxDD": -0.3051336649089005
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.34331867155950757,
+     "CAGR_cal": 0.3402477770936063,
+     "maxDD": -0.28194908670888785
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6233329455172396,
+     "CAGR_cal": 0.61133881708086,
+     "maxDD": -0.34352919008359895
+    },
+    "P_1603_1812": {
+     "CAGR": 0.06440326818770492,
+     "CAGR_cal": 0.06517586811230314,
+     "maxDD": -0.19285077609586876
+    },
+    "bears": {
+     "2008": -0.4832422670982339,
+     "2011": -0.3051336649089005,
+     "2015": -0.17143995496491082,
+     "2018": -0.19285077609586876,
+     "2020上半": -0.28194908670888785,
+     "2022": -0.24376141288206576,
+     "2024-07～2025-04": -0.34352919008359895
+    }
+   },
+   "100萬|+3": {
+    "train": {
+     "CAGR": 0.07923123497542184,
+     "CAGR_cal": 0.08015443799053346,
+     "maxDD": -0.49731365062780863
+    },
+    "valid": {
+     "CAGR": 0.43089337499176783,
+     "CAGR_cal": 0.42553358546352693,
+     "maxDD": -0.33907393282762177
+    },
+    "full": {
+     "CAGR": 0.21168685947014976,
+     "CAGR_cal": 0.21219846015073052,
+     "maxDD": -0.49731365062780863
+    },
+    "A_0801_1506": {
+     "CAGR": 0.09133557964492578,
+     "CAGR_cal": 0.09246732830612703,
+     "maxDD": -0.49731365062780863
+    },
+    "B_1507_1812": {
+     "CAGR": 0.05369693810479048,
+     "CAGR_cal": 0.05423898168177854,
+     "maxDD": -0.23185478582796426
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07102038382854725,
+     "CAGR_cal": 0.07169378775448254,
+     "maxDD": -0.28509380003365203
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.33040167144090415,
+     "CAGR_cal": 0.32745976261170195,
+     "maxDD": -0.2845078095767082
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6302063904062305,
+     "CAGR_cal": 0.6180568243176137,
+     "maxDD": -0.33907393282762177
+    },
+    "P_1603_1812": {
+     "CAGR": 0.0788660282123832,
+     "CAGR_cal": 0.07981853412328133,
+     "maxDD": -0.23185478582796426
+    },
+    "bears": {
+     "2008": -0.49731365062780863,
+     "2011": -0.28509380003365203,
+     "2015": -0.17823122929432256,
+     "2018": -0.23185478582796426,
+     "2020上半": -0.2845078095767082,
+     "2022": -0.2411753728929028,
+     "2024-07～2025-04": -0.33907393282762177
+    }
+   },
+   "150萬|+3": {
+    "train": {
+     "CAGR": 0.08273692553189993,
+     "CAGR_cal": 0.08370253862997412,
+     "maxDD": -0.49742782735526636
+    },
+    "valid": {
+     "CAGR": 0.442005331515807,
+     "CAGR_cal": 0.43648752500736077,
+     "maxDD": -0.34071100883179184
+    },
+    "full": {
+     "CAGR": 0.2178664593452846,
+     "CAGR_cal": 0.21839429516320097,
+     "maxDD": -0.49742782735526636
+    },
+    "A_0801_1506": {
+     "CAGR": 0.10240065268602483,
+     "CAGR_cal": 0.10367590327926934,
+     "maxDD": -0.49742782735526636
+    },
+    "B_1507_1812": {
+     "CAGR": 0.04169911273595317,
+     "CAGR_cal": 0.04211763602949237,
+     "maxDD": -0.23409318987886985
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07305673378187705,
+     "CAGR_cal": 0.07375010267214854,
+     "maxDD": -0.2856242969942061
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.33632389241945626,
+     "CAGR_cal": 0.3333229648665712,
+     "maxDD": -0.2841094204103489
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6525867873893598,
+     "CAGR_cal": 0.6399281113261934,
+     "maxDD": -0.34071100883179184
+    },
+    "P_1603_1812": {
+     "CAGR": 0.06609165924393912,
+     "CAGR_cal": 0.06688514285172276,
+     "maxDD": -0.23409318987886985
+    },
+    "bears": {
+     "2008": -0.49742782735526636,
+     "2011": -0.2851716001304456,
+     "2015": -0.1776871814898594,
+     "2018": -0.23409318987886985,
+     "2020上半": -0.2841094204103489,
+     "2022": -0.24277643568049267,
+     "2024-07～2025-04": -0.34071100883179184
+    }
+   },
+   "200萬|+3": {
+    "train": {
+     "CAGR": 0.08536669965784927,
+     "CAGR_cal": 0.08636421103270853,
+     "maxDD": -0.4913233787632836
+    },
+    "valid": {
+     "CAGR": 0.4397445960515247,
+     "CAGR_cal": 0.43425901007026435,
+     "maxDD": -0.339897297653059
+    },
+    "full": {
+     "CAGR": 0.21882434628951053,
+     "CAGR_cal": 0.21935470487832665,
+     "maxDD": -0.4913233787632836
+    },
+    "A_0801_1506": {
+     "CAGR": 0.10423545997851424,
+     "CAGR_cal": 0.10553463534444152,
+     "maxDD": -0.4913233787632836
+    },
+    "B_1507_1812": {
+     "CAGR": 0.045940830468222504,
+     "CAGR_cal": 0.04640286713606967,
+     "maxDD": -0.24121434605760284
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07407092683369054,
+     "CAGR_cal": 0.07477425250647873,
+     "maxDD": -0.2843611202286238
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3317771045721216,
+     "CAGR_cal": 0.3288215066822531,
+     "maxDD": -0.28562602426122485
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6554397433785137,
+     "CAGR_cal": 0.6427158410862874,
+     "maxDD": -0.339897297653059
+    },
+    "P_1603_1812": {
+     "CAGR": 0.07226351485037275,
+     "CAGR_cal": 0.07313360545521075,
+     "maxDD": -0.24121434605760284
+    },
+    "bears": {
+     "2008": -0.4913233787632836,
+     "2011": -0.2843611202286238,
+     "2015": -0.17747878363275393,
+     "2018": -0.24121434605760284,
+     "2020上半": -0.28562602426122485,
+     "2022": -0.23572935127744776,
+     "2024-07～2025-04": -0.339897297653059
+    }
+   }
+  },
+  "MA240": {
+   "60萬|+0": {
+    "train": {
+     "CAGR": 0.0773104396027482,
+     "CAGR_cal": 0.07821046058065373,
+     "maxDD": -0.48703332764658425
+    },
+    "valid": {
+     "CAGR": 0.5282561626337652,
+     "CAGR_cal": 0.5214822799249403,
+     "maxDD": -0.2939538767904072
+    },
+    "full": {
+     "CAGR": 0.2435644658762417,
+     "CAGR_cal": 0.244160553309678,
+     "maxDD": -0.48703332764658425
+    },
+    "A_0801_1506": {
+     "CAGR": 0.07513955555135121,
+     "CAGR_cal": 0.07606369311101657,
+     "maxDD": -0.48703332764658425
+    },
+    "B_1507_1812": {
+     "CAGR": 0.0819857563774482,
+     "CAGR_cal": 0.08282438508577017,
+     "maxDD": -0.18643597110041332
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07976113838024812,
+     "CAGR_cal": 0.08052049143584483,
+     "maxDD": -0.2511296463974718
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.4216417133175554,
+     "CAGR_cal": 0.41776861124591846,
+     "maxDD": -0.26570522043816713
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.739563078315026,
+     "CAGR_cal": 0.7248833728994439,
+     "maxDD": -0.2939538767904072
+    },
+    "P_1603_1812": {
+     "CAGR": 0.1300805507494076,
+     "CAGR_cal": 0.13168827591412646,
+     "maxDD": -0.1676072910131715
+    },
+    "bears": {
+     "2008": -0.48703332764658425,
+     "2011": -0.2511296463974718,
+     "2015": -0.19329848691848206,
+     "2018": -0.1676072910131715,
+     "2020上半": -0.26570522043816713,
+     "2022": -0.2580304730379579,
+     "2024-07～2025-04": -0.2939538767904072
+    }
+   },
+   "80萬|+0": {
+    "train": {
+     "CAGR": 0.06854747152211016,
+     "CAGR_cal": 0.0693422266109458,
+     "maxDD": -0.4930895403313873
+    },
+    "valid": {
+     "CAGR": 0.5258528616854543,
+     "CAGR_cal": 0.5191146723474869,
+     "maxDD": -0.28880048322727436
+    },
+    "full": {
+     "CAGR": 0.23679172329683795,
+     "CAGR_cal": 0.23736970832964,
+     "maxDD": -0.4930895403313873
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06303348218844018,
+     "CAGR_cal": 0.06380434759453046,
+     "maxDD": -0.4930895403313873
+    },
+    "B_1507_1812": {
+     "CAGR": 0.08048182030747641,
+     "CAGR_cal": 0.08130449479516821,
+     "maxDD": -0.1867415840512382
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07030668539367824,
+     "CAGR_cal": 0.07097310048637384,
+     "maxDD": -0.27716274412777586
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.41460376333944393,
+     "CAGR_cal": 0.41080412808580347,
+     "maxDD": -0.2674535682976569
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.7474009672206683,
+     "CAGR_cal": 0.7325358934400494,
+     "maxDD": -0.28880048322727436
+    },
+    "P_1603_1812": {
+     "CAGR": 0.13313369082068816,
+     "CAGR_cal": 0.13478135247052592,
+     "maxDD": -0.17407612856084242
+    },
+    "bears": {
+     "2008": -0.4930895403313873,
+     "2011": -0.26657369614539694,
+     "2015": -0.1969341508788529,
+     "2018": -0.17407612856084242,
+     "2020上半": -0.2674535682976569,
+     "2022": -0.25927215569485607,
+     "2024-07～2025-04": -0.28880048322727436
+    }
+   },
+   "100萬|+0": {
+    "train": {
+     "CAGR": 0.0735474248823178,
+     "CAGR_cal": 0.07440214284275481,
+     "maxDD": -0.4961850481573342
+    },
+    "valid": {
+     "CAGR": 0.5343195612381466,
+     "CAGR_cal": 0.527455452914986,
+     "maxDD": -0.29246919841731045
+    },
+    "full": {
+     "CAGR": 0.2430202600148681,
+     "CAGR_cal": 0.2436148898675572,
+     "maxDD": -0.4961850481573342
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06400283130686968,
+     "CAGR_cal": 0.06478590868700396,
+     "maxDD": -0.4961850481573342
+    },
+    "B_1507_1812": {
+     "CAGR": 0.09432815679367468,
+     "CAGR_cal": 0.09529849969065385,
+     "maxDD": -0.21920336930895123
+    },
+    "C_1001_1812": {
+     "CAGR": 0.0770501936074175,
+     "CAGR_cal": 0.07778281926805675,
+     "maxDD": -0.2749102582608026
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.4289928135138612,
+     "CAGR_cal": 0.4250426903109499,
+     "maxDD": -0.26687365147435993
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.742722348760442,
+     "CAGR_cal": 0.7279679890355297,
+     "maxDD": -0.29246919841731045
+    },
+    "P_1603_1812": {
+     "CAGR": 0.1497351588249476,
+     "CAGR_cal": 0.1516016644612359,
+     "maxDD": -0.21920336930895123
+    },
+    "bears": {
+     "2008": -0.4961850481573342,
+     "2011": -0.26762608931494525,
+     "2015": -0.20440201704981387,
+     "2018": -0.21920336930895123,
+     "2020上半": -0.26687365147435993,
+     "2022": -0.25766590683551127,
+     "2024-07～2025-04": -0.29246919841731045
+    }
+   },
+   "150萬|+0": {
+    "train": {
+     "CAGR": 0.0827324068545019,
+     "CAGR_cal": 0.08369796520487749,
+     "maxDD": -0.48778059148291375
+    },
+    "valid": {
+     "CAGR": 0.5285187352434142,
+     "CAGR_cal": 0.5217409504917312,
+     "maxDD": -0.2895237260406611
+    },
+    "full": {
+     "CAGR": 0.24733849627661075,
+     "CAGR_cal": 0.2479447063644793,
+     "maxDD": -0.48778059148291375
+    },
+    "A_0801_1506": {
+     "CAGR": 0.07876697626682216,
+     "CAGR_cal": 0.07973735934318715,
+     "maxDD": -0.48778059148291375
+    },
+    "B_1507_1812": {
+     "CAGR": 0.0912947818743357,
+     "CAGR_cal": 0.09223262473787108,
+     "maxDD": -0.2387206633322
+    },
+    "C_1001_1812": {
+     "CAGR": 0.08804012318614451,
+     "CAGR_cal": 0.08888148845626498,
+     "maxDD": -0.2387206633322
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.4199365556039343,
+     "CAGR_cal": 0.41608127769762215,
+     "maxDD": -0.2680715366141372
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.7441420087815058,
+     "CAGR_cal": 0.7293540742709053,
+     "maxDD": -0.2895237260406611
+    },
+    "P_1603_1812": {
+     "CAGR": 0.14948614202492472,
+     "CAGR_cal": 0.15134934410876788,
+     "maxDD": -0.2387206633322
+    },
+    "bears": {
+     "2008": -0.48778059148291375,
+     "2011": -0.23362793773283208,
+     "2015": -0.21248142731818787,
+     "2018": -0.2387206633322,
+     "2020上半": -0.2680715366141372,
+     "2022": -0.25739276602996053,
+     "2024-07～2025-04": -0.2895237260406611
+    }
+   },
+   "200萬|+0": {
+    "train": {
+     "CAGR": 0.0807261401577759,
+     "CAGR_cal": 0.08166741200313155,
+     "maxDD": -0.4920021251324721
+    },
+    "valid": {
+     "CAGR": 0.5274378401205797,
+     "CAGR_cal": 0.520676115364503,
+     "maxDD": -0.28733531349111197
+    },
+    "full": {
+     "CAGR": 0.2456136295538336,
+     "CAGR_cal": 0.24621521009919967,
+     "maxDD": -0.4920021251324721
+    },
+    "A_0801_1506": {
+     "CAGR": 0.0759952447652128,
+     "CAGR_cal": 0.07693027816720344,
+     "maxDD": -0.4920021251324721
+    },
+    "B_1507_1812": {
+     "CAGR": 0.09095290391603439,
+     "CAGR_cal": 0.09188708909765042,
+     "maxDD": -0.22845958991255022
+    },
+    "C_1001_1812": {
+     "CAGR": 0.08522669680562767,
+     "CAGR_cal": 0.08604012647379755,
+     "maxDD": -0.25558852080545
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.4126315890589485,
+     "CAGR_cal": 0.40885249253806477,
+     "maxDD": -0.26558616983632466
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.7568554206613223,
+     "CAGR_cal": 0.7417660473878653,
+     "maxDD": -0.28733531349111197
+    },
+    "P_1603_1812": {
+     "CAGR": 0.1500357710946303,
+     "CAGR_cal": 0.15190626561506182,
+     "maxDD": -0.22845958991255022
+    },
+    "bears": {
+     "2008": -0.4920021251324721,
+     "2011": -0.25558852080545,
+     "2015": -0.21394044811613022,
+     "2018": -0.22845958991255022,
+     "2020上半": -0.26558616983632466,
+     "2022": -0.2556000569514775,
+     "2024-07～2025-04": -0.28733531349111197
+    }
+   },
+   "60萬|+1": {
+    "train": {
+     "CAGR": 0.057311917077210284,
+     "CAGR_cal": 0.057972898210985724,
+     "maxDD": -0.5041817526440691
+    },
+    "valid": {
+     "CAGR": 0.4652920173051518,
+     "CAGR_cal": 0.45944020415921916,
+     "maxDD": -0.3484256573890414
+    },
+    "full": {
+     "CAGR": 0.20884626278873797,
+     "CAGR_cal": 0.2093504238954529,
+     "maxDD": -0.5041817526440691
+    },
+    "A_0801_1506": {
+     "CAGR": 0.05769206462964371,
+     "CAGR_cal": 0.0583958288769566,
+     "maxDD": -0.5041817526440691
+    },
+    "B_1507_1812": {
+     "CAGR": 0.05649626984961853,
+     "CAGR_cal": 0.05706732900118272,
+     "maxDD": -0.17875650224312756
+    },
+    "C_1001_1812": {
+     "CAGR": 0.060101710765377625,
+     "CAGR_cal": 0.06066867742293036,
+     "maxDD": -0.23240724059554196
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3646176231357239,
+     "CAGR_cal": 0.3613319651056617,
+     "maxDD": -0.2929314611365803
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.664507235267072,
+     "CAGR_cal": 0.6515755381065107,
+     "maxDD": -0.3484256573890414
+    },
+    "P_1603_1812": {
+     "CAGR": 0.10696957622035108,
+     "CAGR_cal": 0.10827816861716477,
+     "maxDD": -0.1650218373945892
+    },
+    "bears": {
+     "2008": -0.5041817526440691,
+     "2011": -0.23240724059554196,
+     "2015": -0.2139664631302508,
+     "2018": -0.1650218373945892,
+     "2020上半": -0.2780351323268281,
+     "2022": -0.2929314611365803,
+     "2024-07～2025-04": -0.3484256573890414
+    }
+   },
+   "80萬|+1": {
+    "train": {
+     "CAGR": 0.06978510858304543,
+     "CAGR_cal": 0.07059468158622506,
+     "maxDD": -0.4879447217316848
+    },
+    "valid": {
+     "CAGR": 0.4684407094250649,
+     "CAGR_cal": 0.4625434392508634,
+     "maxDD": -0.3542170187792787
+    },
+    "full": {
+     "CAGR": 0.21830654184693143,
+     "CAGR_cal": 0.21883553649666587,
+     "maxDD": -0.4879447217316848
+    },
+    "A_0801_1506": {
+     "CAGR": 0.0734040666168041,
+     "CAGR_cal": 0.0743061306062367,
+     "maxDD": -0.4879447217316848
+    },
+    "B_1507_1812": {
+     "CAGR": 0.062057014763893914,
+     "CAGR_cal": 0.06268593041568371,
+     "maxDD": -0.16927939555279525
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07117580034708482,
+     "CAGR_cal": 0.07185072675993998,
+     "maxDD": -0.22128983058814844
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.366806050700915,
+     "CAGR_cal": 0.3634981808695936,
+     "maxDD": -0.2923108320646792
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6697103107195268,
+     "CAGR_cal": 0.6566590436202957,
+     "maxDD": -0.3542170187792787
+    },
+    "P_1603_1812": {
+     "CAGR": 0.10541355944196229,
+     "CAGR_cal": 0.10670221464642826,
+     "maxDD": -0.16745735139802942
+    },
+    "bears": {
+     "2008": -0.4879447217316848,
+     "2011": -0.22128983058814844,
+     "2015": -0.18256546346038527,
+     "2018": -0.16745735139802942,
+     "2020上半": -0.27093031004975776,
+     "2022": -0.2923108320646792,
+     "2024-07～2025-04": -0.3542170187792787
+    }
+   },
+   "100萬|+1": {
+    "train": {
+     "CAGR": 0.07080387613945116,
+     "CAGR_cal": 0.07162565878149363,
+     "maxDD": -0.5057626664926568
+    },
+    "valid": {
+     "CAGR": 0.4737574840767689,
+     "CAGR_cal": 0.4677832985874564,
+     "maxDD": -0.3554590907999263
+    },
+    "full": {
+     "CAGR": 0.22080000300977964,
+     "CAGR_cal": 0.22133557009210203,
+     "maxDD": -0.5057626664926568
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06874302107239694,
+     "CAGR_cal": 0.06958596846611509,
+     "maxDD": -0.5057626664926568
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07524159588168122,
+     "CAGR_cal": 0.07600884313619471,
+     "maxDD": -0.21070747803634882
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07292006139760776,
+     "CAGR_cal": 0.07361208919235862,
+     "maxDD": -0.22019699541595428
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.37397233733285695,
+     "CAGR_cal": 0.3705915441033856,
+     "maxDD": -0.29337323235799195
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6709154028180233,
+     "CAGR_cal": 0.657836407334623,
+     "maxDD": -0.3554590907999263
+    },
+    "P_1603_1812": {
+     "CAGR": 0.13312036683650308,
+     "CAGR_cal": 0.13476785399178537,
+     "maxDD": -0.21070747803634882
+    },
+    "bears": {
+     "2008": -0.5057626664926568,
+     "2011": -0.22019699541595428,
+     "2015": -0.19584071649649082,
+     "2018": -0.21070747803634882,
+     "2020上半": -0.2725437268407923,
+     "2022": -0.29337323235799195,
+     "2024-07～2025-04": -0.3554590907999263
+    }
+   },
+   "150萬|+1": {
+    "train": {
+     "CAGR": 0.06765448958504927,
+     "CAGR_cal": 0.06843856332985032,
+     "maxDD": -0.5126231249442443
+    },
+    "valid": {
+     "CAGR": 0.4835383395969266,
+     "CAGR_cal": 0.47742214239487524,
+     "maxDD": -0.3570466193919202
+    },
+    "full": {
+     "CAGR": 0.22199504450367424,
+     "CAGR_cal": 0.22253376553755078,
+     "maxDD": -0.5126231249442443
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06682879051162005,
+     "CAGR_cal": 0.0676475301464341,
+     "maxDD": -0.5126231249442443
+    },
+    "B_1507_1812": {
+     "CAGR": 0.06942927684888245,
+     "CAGR_cal": 0.07013534255265252,
+     "maxDD": -0.19820427129295626
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07617699842038395,
+     "CAGR_cal": 0.07690102862167603,
+     "maxDD": -0.2368761081707309
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3867474726600162,
+     "CAGR_cal": 0.3832359703688295,
+     "maxDD": -0.2935949768694093
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6740704314940733,
+     "CAGR_cal": 0.6609187793203444,
+     "maxDD": -0.3570466193919202
+    },
+    "P_1603_1812": {
+     "CAGR": 0.1252764965512141,
+     "CAGR_cal": 0.12682157925339244,
+     "maxDD": -0.19820427129295626
+    },
+    "bears": {
+     "2008": -0.5126231249442443,
+     "2011": -0.2368761081707309,
+     "2015": -0.19728531526798243,
+     "2018": -0.19820427129295626,
+     "2020上半": -0.2667542877873005,
+     "2022": -0.2935949768694093,
+     "2024-07～2025-04": -0.3570466193919202
+    }
+   },
+   "200萬|+1": {
+    "train": {
+     "CAGR": 0.07160761990742937,
+     "CAGR_cal": 0.07243904295225967,
+     "maxDD": -0.5061743177327434
+    },
+    "valid": {
+     "CAGR": 0.4821037384966169,
+     "CAGR_cal": 0.47600841253560655,
+     "maxDD": -0.3473074297829588
+    },
+    "full": {
+     "CAGR": 0.22417433650647745,
+     "CAGR_cal": 0.22471881575480035,
+     "maxDD": -0.5061743177327434
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06880036640820553,
+     "CAGR_cal": 0.06964403963857024,
+     "maxDD": -0.5061743177327434
+    },
+    "B_1507_1812": {
+     "CAGR": 0.0776592211746081,
+     "CAGR_cal": 0.07845200883202552,
+     "maxDD": -0.2288941040260032
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07832141086693767,
+     "CAGR_cal": 0.07906656169724768,
+     "maxDD": -0.2337075511623491
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3890664221729878,
+     "CAGR_cal": 0.3855310963965872,
+     "maxDD": -0.2928840290617468
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6645681211943812,
+     "CAGR_cal": 0.6516350262420567,
+     "maxDD": -0.3473074297829588
+    },
+    "P_1603_1812": {
+     "CAGR": 0.13632867089133716,
+     "CAGR_cal": 0.13801822809915,
+     "maxDD": -0.2288941040260032
+    },
+    "bears": {
+     "2008": -0.5037093685435745,
+     "2011": -0.2337075511623491,
+     "2015": -0.19186712781031645,
+     "2018": -0.2288941040260032,
+     "2020上半": -0.26676138344647005,
+     "2022": -0.2928840290617468,
+     "2024-07～2025-04": -0.3473074297829588
+    }
+   },
+   "60萬|+2": {
+    "train": {
+     "CAGR": 0.06478844623651714,
+     "CAGR_cal": 0.06553829528556032,
+     "maxDD": -0.5127554979389914
+    },
+    "valid": {
+     "CAGR": 0.4154569579400176,
+     "CAGR_cal": 0.4103152010102482,
+     "maxDD": -0.32960285185354465
+    },
+    "full": {
+     "CAGR": 0.19676080578191724,
+     "CAGR_cal": 0.19723347973922234,
+     "maxDD": -0.5127554979389914
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06143775473037194,
+     "CAGR_cal": 0.06218854009758523,
+     "maxDD": -0.5127554979389914
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07201755189226366,
+     "CAGR_cal": 0.07275082359641472,
+     "maxDD": -0.18262913538625847
+    },
+    "C_1001_1812": {
+     "CAGR": 0.06795304414922043,
+     "CAGR_cal": 0.0685964426181116,
+     "maxDD": -0.24733217046162437
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3185665635978756,
+     "CAGR_cal": 0.31574199190429386,
+     "maxDD": -0.3089166541187539
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6071106381298961,
+     "CAGR_cal": 0.5954816347139968,
+     "maxDD": -0.32960285185354465
+    },
+    "P_1603_1812": {
+     "CAGR": 0.12117281360042376,
+     "CAGR_cal": 0.12266457757391813,
+     "maxDD": -0.1663115796822554
+    },
+    "bears": {
+     "2008": -0.5127554979389914,
+     "2011": -0.2453651908419463,
+     "2015": -0.2126027150584665,
+     "2018": -0.1663115796822554,
+     "2020上半": -0.2823840506918721,
+     "2022": -0.3089166541187539,
+     "2024-07～2025-04": -0.32960285185354465
+    }
+   },
+   "80萬|+2": {
+    "train": {
+     "CAGR": 0.06595862434977362,
+     "CAGR_cal": 0.06672243645370934,
+     "maxDD": -0.5060996288689866
+    },
+    "valid": {
+     "CAGR": 0.41424005214278736,
+     "CAGR_cal": 0.4091154097963563,
+     "maxDD": -0.32276769345889855
+    },
+    "full": {
+     "CAGR": 0.19711335151283782,
+     "CAGR_cal": 0.19758694018799638,
+     "maxDD": -0.5060996288689866
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06474297651912786,
+     "CAGR_cal": 0.06553538547603499,
+     "maxDD": -0.5060996288689866
+    },
+    "B_1507_1812": {
+     "CAGR": 0.06857309268213485,
+     "CAGR_cal": 0.06927017251420997,
+     "maxDD": -0.17636580574114036
+    },
+    "C_1001_1812": {
+     "CAGR": 0.0672253000642995,
+     "CAGR_cal": 0.06786159151767945,
+     "maxDD": -0.23477403629115567
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3182061022646929,
+     "CAGR_cal": 0.3153850915413601,
+     "maxDD": -0.3096991286911017
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6040427471475662,
+     "CAGR_cal": 0.592482519806562,
+     "maxDD": -0.32276769345889855
+    },
+    "P_1603_1812": {
+     "CAGR": 0.11189548939498462,
+     "CAGR_cal": 0.11326736699772644,
+     "maxDD": -0.16888264611005144
+    },
+    "bears": {
+     "2008": -0.5060996288689866,
+     "2011": -0.21668413235093065,
+     "2015": -0.1853124475077811,
+     "2018": -0.16888264611005144,
+     "2020上半": -0.27217573982621246,
+     "2022": -0.3096991286911017,
+     "2024-07～2025-04": -0.32276769345889855
+    }
+   },
+   "100萬|+2": {
+    "train": {
+     "CAGR": 0.07470830306217113,
+     "CAGR_cal": 0.0755769809180118,
+     "maxDD": -0.5169643199276764
+    },
+    "valid": {
+     "CAGR": 0.41677239123816845,
+     "CAGR_cal": 0.4116121218817026,
+     "maxDD": -0.3230063861391891
+    },
+    "full": {
+     "CAGR": 0.20378037016032402,
+     "CAGR_cal": 0.20427130014208394,
+     "maxDD": -0.5169643199276764
+    },
+    "A_0801_1506": {
+     "CAGR": 0.0727275562532177,
+     "CAGR_cal": 0.07362102487686784,
+     "maxDD": -0.5169643199276764
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07897297421345284,
+     "CAGR_cal": 0.07977966329654795,
+     "maxDD": -0.2187110918276668
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07825120868510482,
+     "CAGR_cal": 0.07899566745888831,
+     "maxDD": -0.2395930196740349
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3199542312177286,
+     "CAGR_cal": 0.31711594379992425,
+     "maxDD": -0.3097221940148953
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6082500275918401,
+     "CAGR_cal": 0.5965954589815652,
+     "maxDD": -0.3230063861391891
+    },
+    "P_1603_1812": {
+     "CAGR": 0.14025248125825662,
+     "CAGR_cal": 0.14199363585724134,
+     "maxDD": -0.2187110918276668
+    },
+    "bears": {
+     "2008": -0.5169643199276764,
+     "2011": -0.22481359581451998,
+     "2015": -0.20630347879737787,
+     "2018": -0.2187110918276668,
+     "2020上半": -0.2765734981823541,
+     "2022": -0.3097221940148953,
+     "2024-07～2025-04": -0.3230063861391891
+    }
+   },
+   "150萬|+2": {
+    "train": {
+     "CAGR": 0.07385933111271004,
+     "CAGR_cal": 0.07471779843664117,
+     "maxDD": -0.5226157251939869
+    },
+    "valid": {
+     "CAGR": 0.4315869612554297,
+     "CAGR_cal": 0.4262173346205911,
+     "maxDD": -0.3311144691266672
+    },
+    "full": {
+     "CAGR": 0.20836778120650057,
+     "CAGR_cal": 0.2088706906082789,
+     "maxDD": -0.5226157251939869
+    },
+    "A_0801_1506": {
+     "CAGR": 0.07428812192605805,
+     "CAGR_cal": 0.0752014259497098,
+     "maxDD": -0.5226157251939869
+    },
+    "B_1507_1812": {
+     "CAGR": 0.07293937209026913,
+     "CAGR_cal": 0.07368234827758302,
+     "maxDD": -0.21948729621708352
+    },
+    "C_1001_1812": {
+     "CAGR": 0.0828300762890668,
+     "CAGR_cal": 0.08361976220107858,
+     "maxDD": -0.23659718493356385
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3373398297712329,
+     "CAGR_cal": 0.33432875748009705,
+     "maxDD": -0.30908973878140367
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6172769348063221,
+     "CAGR_cal": 0.6054193976094837,
+     "maxDD": -0.3311144691266672
+    },
+    "P_1603_1812": {
+     "CAGR": 0.12206538687111745,
+     "CAGR_cal": 0.12356873292676762,
+     "maxDD": -0.21948729621708352
+    },
+    "bears": {
+     "2008": -0.5226157251939869,
+     "2011": -0.23048896077809766,
+     "2015": -0.19632671751952468,
+     "2018": -0.21948729621708352,
+     "2020上半": -0.2709996520504002,
+     "2022": -0.30908973878140367,
+     "2024-07～2025-04": -0.3311144691266672
+    }
+   },
+   "200萬|+2": {
+    "train": {
+     "CAGR": 0.0819043079060151,
+     "CAGR_cal": 0.08285983673363528,
+     "maxDD": -0.5185322722096823
+    },
+    "valid": {
+     "CAGR": 0.4311776624150374,
+     "CAGR_cal": 0.4258138412692225,
+     "maxDD": -0.3293670464110028
+    },
+    "full": {
+     "CAGR": 0.21355426199451832,
+     "CAGR_cal": 0.2140707614347368,
+     "maxDD": -0.5185322722096823
+    },
+    "A_0801_1506": {
+     "CAGR": 0.08205805777754538,
+     "CAGR_cal": 0.08307052518876246,
+     "maxDD": -0.5185322722096823
+    },
+    "B_1507_1812": {
+     "CAGR": 0.08157430827165957,
+     "CAGR_cal": 0.08240857014546132,
+     "maxDD": -0.22888056078359809
+    },
+    "C_1001_1812": {
+     "CAGR": 0.09019548829448243,
+     "CAGR_cal": 0.09105830056398512,
+     "maxDD": -0.23457524878144387
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3240060819141253,
+     "CAGR_cal": 0.3211276818962283,
+     "maxDD": -0.30980257960384394
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6452477697228798,
+     "CAGR_cal": 0.6327565444856076,
+     "maxDD": -0.3293670464110028
+    },
+    "P_1603_1812": {
+     "CAGR": 0.1332043304461894,
+     "CAGR_cal": 0.13485291724278303,
+     "maxDD": -0.22888056078359809
+    },
+    "bears": {
+     "2008": -0.5185322722096823,
+     "2011": -0.22812636861047297,
+     "2015": -0.20422079497585832,
+     "2018": -0.22888056078359809,
+     "2020上半": -0.2700415758248026,
+     "2022": -0.30980257960384394,
+     "2024-07～2025-04": -0.3293670464110028
+    }
+   },
+   "60萬|+3": {
+    "train": {
+     "CAGR": 0.0662415923149069,
+     "CAGR_cal": 0.06700878310034386,
+     "maxDD": -0.4930094824484995
+    },
+    "valid": {
+     "CAGR": 0.438234493467762,
+     "CAGR_cal": 0.43277040940527556,
+     "maxDD": -0.3105986274404048
+    },
+    "full": {
+     "CAGR": 0.20559694733355838,
+     "CAGR_cal": 0.20609261646735066,
+     "maxDD": -0.4930094824484995
+    },
+    "A_0801_1506": {
+     "CAGR": 0.06120857086381215,
+     "CAGR_cal": 0.061956474631536196,
+     "maxDD": -0.4930094824484995
+    },
+    "B_1507_1812": {
+     "CAGR": 0.077127363330735,
+     "CAGR_cal": 0.07791452767979457,
+     "maxDD": -0.17357198389522033
+    },
+    "C_1001_1812": {
+     "CAGR": 0.06778811413345553,
+     "CAGR_cal": 0.06842990152387474,
+     "maxDD": -0.2663436753245749
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.32280390637691525,
+     "CAGR_cal": 0.3199374176286396,
+     "maxDD": -0.27711046535617434
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6707041312412105,
+     "CAGR_cal": 0.6576299979190428,
+     "maxDD": -0.3105986274404048
+    },
+    "P_1603_1812": {
+     "CAGR": 0.11514877839768323,
+     "CAGR_cal": 0.11656259329179197,
+     "maxDD": -0.1417220607261137
+    },
+    "bears": {
+     "2008": -0.4930094824484995,
+     "2011": -0.2663436753245749,
+     "2015": -0.20993253051762661,
+     "2018": -0.1417220607261137,
+     "2020上半": -0.27711046535617434,
+     "2022": -0.25404159120655345,
+     "2024-07～2025-04": -0.3105986274404048
+    }
+   },
+   "80萬|+3": {
+    "train": {
+     "CAGR": 0.07712631774542134,
+     "CAGR_cal": 0.07802411860103486,
+     "maxDD": -0.4771417233120864
+    },
+    "valid": {
+     "CAGR": 0.43864378166878093,
+     "CAGR_cal": 0.4331738714851505,
+     "maxDD": -0.30844690978118683
+    },
+    "full": {
+     "CAGR": 0.21297938430165053,
+     "CAGR_cal": 0.2134943749891569,
+     "maxDD": -0.4771417233120864
+    },
+    "A_0801_1506": {
+     "CAGR": 0.07473892180083186,
+     "CAGR_cal": 0.07565796073715303,
+     "maxDD": -0.4771417233120864
+    },
+    "B_1507_1812": {
+     "CAGR": 0.08226955788798551,
+     "CAGR_cal": 0.08311119958148039,
+     "maxDD": -0.1670569981556972
+    },
+    "C_1001_1812": {
+     "CAGR": 0.07593052439960646,
+     "CAGR_cal": 0.07665212957392886,
+     "maxDD": -0.239171881375839
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.321859722462533,
+     "CAGR_cal": 0.31900258289758643,
+     "maxDD": -0.2696611782847662
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6741708201224874,
+     "CAGR_cal": 0.6610168546532542,
+     "maxDD": -0.30844690978118683
+    },
+    "P_1603_1812": {
+     "CAGR": 0.11066752994156714,
+     "CAGR_cal": 0.11202360736248518,
+     "maxDD": -0.14214407437672194
+    },
+    "bears": {
+     "2008": -0.4771417233120864,
+     "2011": -0.239171881375839,
+     "2015": -0.1840375161798644,
+     "2018": -0.14214407437672194,
+     "2020上半": -0.2696611782847662,
+     "2022": -0.25105871810498104,
+     "2024-07～2025-04": -0.30844690978118683
+    }
+   },
+   "100萬|+3": {
+    "train": {
+     "CAGR": 0.0791372117533462,
+     "CAGR_cal": 0.08005927910056276,
+     "maxDD": -0.49255629689839653
+    },
+    "valid": {
+     "CAGR": 0.4530355122709808,
+     "CAGR_cal": 0.4473599773114063,
+     "maxDD": -0.30819047050938253
+    },
+    "full": {
+     "CAGR": 0.21928517836156347,
+     "CAGR_cal": 0.21981675122740785,
+     "maxDD": -0.49255629689839653
+    },
+    "A_0801_1506": {
+     "CAGR": 0.07169736945790905,
+     "CAGR_cal": 0.07257775894199026,
+     "maxDD": -0.49255629689839653
+    },
+    "B_1507_1812": {
+     "CAGR": 0.09528414199665991,
+     "CAGR_cal": 0.0962647447903513,
+     "maxDD": -0.1891378244096168
+    },
+    "C_1001_1812": {
+     "CAGR": 0.08187756268167279,
+     "CAGR_cal": 0.08265782548984446,
+     "maxDD": -0.2673359130018501
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.33905151791787724,
+     "CAGR_cal": 0.33602334000493284,
+     "maxDD": -0.2724568806012666
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.6819549687189532,
+     "CAGR_cal": 0.6686213562997598,
+     "maxDD": -0.30819047050938253
+    },
+    "P_1603_1812": {
+     "CAGR": 0.1230450586335774,
+     "CAGR_cal": 0.12456112659123031,
+     "maxDD": -0.1891378244096168
+    },
+    "bears": {
+     "2008": -0.49255629689839653,
+     "2011": -0.2673359130018501,
+     "2015": -0.18232866397623027,
+     "2018": -0.1891378244096168,
+     "2020上半": -0.2724568806012666,
+     "2022": -0.25101626942741384,
+     "2024-07～2025-04": -0.30819047050938253
+    }
+   },
+   "150萬|+3": {
+    "train": {
+     "CAGR": 0.08014094322587906,
+     "CAGR_cal": 0.08107513903347252,
+     "maxDD": -0.5021593970657375
+    },
+    "valid": {
+     "CAGR": 0.46148274527586985,
+     "CAGR_cal": 0.4556858324401174,
+     "maxDD": -0.3073993823847886
+    },
+    "full": {
+     "CAGR": 0.22285961437004165,
+     "CAGR_cal": 0.223400618781449,
+     "maxDD": -0.5021593970657375
+    },
+    "A_0801_1506": {
+     "CAGR": 0.07930417710720827,
+     "CAGR_cal": 0.08028142135325766,
+     "maxDD": -0.5021593970657375
+    },
+    "B_1507_1812": {
+     "CAGR": 0.08193952209284072,
+     "CAGR_cal": 0.0827776600238952,
+     "maxDD": -0.19074923793201404
+    },
+    "C_1001_1812": {
+     "CAGR": 0.08654365662731145,
+     "CAGR_cal": 0.08737015451024965,
+     "maxDD": -0.25896507505155997
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.3388653934773467,
+     "CAGR_cal": 0.33583907639878974,
+     "maxDD": -0.2721160758330997
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.7098121150431662,
+     "CAGR_cal": 0.6958312039279362,
+     "maxDD": -0.3073993823847886
+    },
+    "P_1603_1812": {
+     "CAGR": 0.10524943159112055,
+     "CAGR_cal": 0.10653598533372488,
+     "maxDD": -0.19074923793201404
+    },
+    "bears": {
+     "2008": -0.5002112480540253,
+     "2011": -0.25896507505155997,
+     "2015": -0.17955758893198914,
+     "2018": -0.19074923793201404,
+     "2020上半": -0.2721160758330997,
+     "2022": -0.2509744450374769,
+     "2024-07～2025-04": -0.3073993823847886
+    }
+   },
+   "200萬|+3": {
+    "train": {
+     "CAGR": 0.09228416807765649,
+     "CAGR_cal": 0.09336593089455003,
+     "maxDD": -0.5068073720422044
+    },
+    "valid": {
+     "CAGR": 0.45768759008693216,
+     "CAGR_cal": 0.4519452721801043,
+     "maxDD": -0.3036678351455687
+    },
+    "full": {
+     "CAGR": 0.22963313781260797,
+     "CAGR_cal": 0.2301920780337865,
+     "maxDD": -0.5068073720422044
+    },
+    "A_0801_1506": {
+     "CAGR": 0.09259993968620761,
+     "CAGR_cal": 0.09374801777571329,
+     "maxDD": -0.5068073720422044
+    },
+    "B_1507_1812": {
+     "CAGR": 0.09160657124738614,
+     "CAGR_cal": 0.09254775080923561,
+     "maxDD": -0.19746517308726586
+    },
+    "C_1001_1812": {
+     "CAGR": 0.10113385104734984,
+     "CAGR_cal": 0.10210611183784613,
+     "maxDD": -0.27472232750953485
+    },
+    "V1_1901_2312": {
+     "CAGR": 0.33384270449039066,
+     "CAGR_cal": 0.3308665281401708,
+     "maxDD": -0.27232022686036794
+    },
+    "V2_2401_2610": {
+     "CAGR": 0.7089134715916976,
+     "CAGR_cal": 0.6949535481966127,
+     "maxDD": -0.3036678351455687
+    },
+    "P_1603_1812": {
+     "CAGR": 0.11401337569949299,
+     "CAGR_cal": 0.11541254170410209,
+     "maxDD": -0.19746517308726586
+    },
+    "bears": {
+     "2008": -0.500202592859555,
+     "2011": -0.27472232750953485,
+     "2015": -0.1724047740599156,
+     "2018": -0.19746517308726586,
+     "2020上半": -0.27232022686036794,
+     "2022": -0.25121391282969596,
+     "2024-07～2025-04": -0.3036678351455687
+    }
+   }
+  }
+ },
+ "summary": {
+  "max_n_diff_cents_all_120": 0,
+  "max_abs_all_120": 0.004999983590096235,
+  "max_metric_diff_pp_all_120": 3.552713678800501e-13,
+  "max_bear_diff_pp_all_120": 0.0,
+  "max_cal_diff_pp_all_120": 2.220446049250313e-14
+ },
+ "runtime_s": 51.4,
+ "maxrss_mb": 1340,
+ "finished": "2026-12-06T11:08:24Z"
+}
