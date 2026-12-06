@@ -132,3 +132,6 @@ results_train.json、FROZEN.txt／FROZEN.sha256、FROZEN_FIX.txt／FROZEN_FIX.sh
 valid_daily_G3_BG30.csv.gz（凍結格驗證期日報酬）、valid_run_log.txt、valid_run_log_attempt1_crash.txt、FINDINGS.txt。
 重跑：python3 -I -B prep.py；python3 -I -B run_s137.py train（會覆寫 FROZEN）；valid（results_valid.json 存在即拒跑）。
 ```
+
+## 數據監控（MON-04，2026-12-06）：有錯需修正 → 已更正（見 ERRATA.txt）
+數字重算對上；錯誤為描述文字與（S138）一項資料合規，判定不變。
