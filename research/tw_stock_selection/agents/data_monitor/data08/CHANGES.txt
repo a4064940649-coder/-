@@ -1,0 +1,82 @@
+DATA-08：修正 raw/ext_macro_vintage/scripts/ 的 MON-50 勘誤五～九＋fetchlib 跨程序互斥（資料席，2026-12-06 UTC）
+================================================================================================================
+全程不連網（未發任何網路請求；測試以本機已下載檔模擬網站，並把 https_proxy 指向不存在的埠、攔截 curl）。不 commit。
+未碰 o_g8p2a_protocol_addendum/、live_tracking/、o_forward_infra_live、audit_daily/log.csv。未改任何下載原始檔與 .sha256；
+raw/ext_macro_vintage/ 的整理表（csv／json）全部未改（見三）。只改 scripts/ 4 支程式與 SOURCE.txt、COVERAGE.txt。
+
+一、各項修正
+------------
+5. monthly_snapshot.py 口徑註解：改為 EF15M01＝日平均、EF17M01＝月底數（檔頭、第 2 節註解），附依據（金融統計月報頁 EF15＝A.日平均數、
+   EF17＝B.月底數；年資料結構；新聞稿初值）。抓取順序、檔名不變。
+6. 解析優先序統一：cbc_parse.py 新增 choose()／note_parts()（只新增函式，parse() 本體一字未改），build_cbc_table.py 與 monthly_snapshot.py 共用：
+   文字句＞表；文字與表都有時互核，不一致 → 取文字、note 寫「新聞稿文字與表不一致（文字 a/b；表 c/d），取文字」，monthly 另加「⚠待人工確認」並在 log 標出；
+   「貨幣總計數」段未見「日平均」字樣 → 口徑 欄填「未確認」、note 加「⚠貨幣總計數段未見「日平均」字樣，口徑待人工確認」；不靜默取值。
+   monthly 也補了：同資料月多則新聞稿時取最早公布者並在 note 列其他則（與重建規則相同）；追加後加入已完成集合，不會同月重複追加。
+7. build_cbc_table.py：輸入改為 cbc/news/*.html ＋ cbc/snapshots/<日期>/cp-*.html（快照列的標題／清單日期取自同一快照目錄的清單頁，
+   note 以「monthly_snapshot <日期>」開頭，與 monthly 追加列逐字相同；快照與 news/ 同 sha 只算一次）。
+   防呆：寫回前與現表逐列比對，任何現有列會消失或改變 → 拒絕覆寫（exit 2、不寫任何檔、列出差異）；完全相同 → 不改寫；只新增列才寫。
+   另加 --out <路徑>（另存，不動現表）、--check（只比對）。目前只有 news/ 來源，重建結果與現表逐位元組相同（csv a29a0076…、problems 5c0f491b…）。
+8. 主機白名單（fetchlib.py，所有下載程式共用）：只允許 https://www.cbc.gov.tw、https://ws.ndc.gov.tw。
+   依據：DATA-06 四個抓取紀錄 557 筆請求的主機只有這兩個；國發會清單 CSV 的下載點本身在 ws.ndc.gov.tw，程式從未請求 data.gov.tw → 不列入。
+   其他主機、非 https、非預設埠、URL 含帳密 → 拒絕、不發請求，寫入該來源抓取紀錄（result=rejected_host、reason）與 scripts/request_lock_log.jsonl，
+   丟 HostRejected（monthly 捕捉後略過該筆繼續）；www.ndc.gov.tw、index.ndc.gov.tw 標「已知被擋（Cloudflare 403）」。
+   重導改為自己逐跳跟（不用 curl -L，最多 3 跳），每跳先過白名單、每跳各自持鎖計間隔；curl 加 --proto =https。拒絕不寫 .stopped_hosts.json（拒絕≠被擋）。
+9. 國發會同期兩份 PDF：monthly 改為逐列處理 31564 清單，以網址比對 ndc/monthly_pdf/*.fetched_at 判斷是否已抓，未抓的每一列都抓
+   （檔名 <期號>_<序號>.pdf，與 ndc_monthly_fetch.py 同規則），每份各自解析、資料月不在表上才追加；一次最多 6 份（清單大變動時停下）。
+   解析改用與 parse_ndc.py 相同規則（燈號取文字、上月值與修正標記也填），燈號文字與分數區間不一致時在 log 標記。
+另：fetchlib 跨程序互斥。每次請求在 scripts/.fetch.lock 取 fcntl 排他鎖，「等候間隔→發請求→收完」整段持鎖（DATA-06 版只鎖等候），
+   相鄰請求開始 ≥3.2 秒；每筆抓取紀錄加 pid、start_ts（毫秒）、lock_wait_s、gap_prev_start_s，另寫 scripts/request_lock_log.jsonl。
+   SOURCE.txt 改寫「抓取規則」：如實記載 17:16:48～17:17:52 三程序並行（60 秒窗合計 40 次、www.cbc.gov.tw 21 次、兩對約 1 秒）、
+   檔案鎖 17:21:02 才加入、平均約 3.5 秒、無 403／429、未繞過；並記白名單與程序鎖。COVERAGE.txt 第五節間隔敘述同步更正、
+   重建指令加兩條警告（build_cbc_table 新行為；parse_ndc.py 在 monthly 追加國發會列後不要直接重跑）、第六節更新 monthly 說明。
+   勘誤一～四的其他揭露文字（燈號 M+2 月 7→10、文字 114→29 列、〇.1 改寫）不在本單範圍，未改。
+
+二、測試（agents/data_monitor/data08/data08_test.py → test_stdout.txt；40 項全 PASS）
+---------------------------------------------------------------------------------
+執行：python3 -I -B data08_test.py <raw/ext_macro_vintage> <scratchpad 工作目錄>（環境變數 DATA08_ORIG_BUILD 指向 DATA-06 原版 build 做對照）
+所有寫入都在 scratchpad 的工作複本（cbc 複製、月刊 PDF 用只讀連結）；fetchlib._curl_once 換成讀本機檔的假網站。
+T0 新版 build 在只有 news/ 的複本：--out 與預設路徑重建，csv／problems sha 都等於現表；預設路徑判定相同、不改寫。
+T1 正常月：把 2026-10 從表與 news/ 拿掉，假網站供真實清單頁與新聞稿 → monthly 追加 2026-10，除 note（monthly_snapshot 20261223）外逐欄等於原表；
+   其餘 231 列不變；只抓 2026-10 一則。國發會：拿掉 202502_1／_2 兩份與對應兩列 → 兩份都抓、兩個資料月（2024-12、2025-01）都追加，
+   9 個欄位逐欄等於原表；其他 20 份未重抓。之後新版 build 讀 snapshots/ 重建 → 與追加後的表逐位元組相同。紀錄含 pid／鎖欄位。
+T2 防呆：表上多一列來源不明 → exit 2、檔案不變；刪掉快照目錄（模擬只讀 news/）→ exit 2、不刪 2026-10；
+   對照：DATA-06 原版 build 在同情境確實刪掉 2026-10（重現勘誤七）。
+T3 2011-01（文字 5.59／表 5.5）→ 取 5.59，note 寫兩組數字＋⚠待人工確認；2026-09 新聞稿去掉「日平均」字樣 → 口徑「未確認」＋標記、數值不變；
+   清單內 evil.example.com、www.ndc.gov.tw、http://、:8443 四個連結與一個站外重導 → 5 筆 rejected_host、0 次送出；站內重導逐跳跟隨並記 hops；
+   拒絕不寫停站檔；重建結果＝追加後表依資料月排序（無列消失或改變），problems 列出這兩筆。
+T4 monthly 的國發會解析對 22 份本機 PDF：分數、燈號、上月值、修正標記逐欄等於 ndc_signal_vintage.csv。
+T5 3 個程序同時各發 4 次請求（假 curl 每次 0.4 秒、正式 GAP 3.2）：12 筆、3 個 pid；相鄰開始間隔最小 3.200、最大 3.201 秒；請求期間無重疊；
+   等鎖最長 6.4 秒並記錄。
+另確認：真實資料夾沒有因測試產生任何檔（無 .fetch.lock、request_lock_log.jsonl、新快照）。
+
+三、sha256（改動前 → 改動後）
+----------------------------
+改動的檔：
+  scripts/fetchlib.py          813b031d41462c04aed8f6e31f043bc4c770bfc92de18ef31b481ac95755e67c → e477ed94729c15d18d77a9b806c3deec47faddb7bc078debcbf329750c943ee4
+  scripts/monthly_snapshot.py  fd41c87cae22840d117c251bbfdc7bcc8ed12d60a7b0275af9ae03b7c90781bd → bf008c27ede7fe2fb1def3ac6c7144818a7ff4a00ceee5d4748768ab3023dd6d
+  scripts/build_cbc_table.py   a4de480360d97d54f978a9501663d27e75fb15420cbc046dc1d221b2e4fe74b7 → 66ef4d9338de587ab4e570ca469bfb8cdaf341ce7721ba1bd91f733e6c79696d
+  scripts/cbc_parse.py         7923a4735d8c05493cb31548e6d5ce85fdefb31dba3a65ea1ad6c98cb193fe23 → c14ff6364b253439671f50f1d055d19f709a5f23784209631b653588f0ff18cb
+  SOURCE.txt                   43b24c4de889c6f6fbb7f94fdea31e384224a0b84c800af75c27c702bdeb4247 → 10c3592cd46abcc8f4454b472a70d829b97c66f7161eb906fceea72de33278f1
+  COVERAGE.txt                 3556fe0673e467ecca3683b09f66d2b3c89e9c6ceecde49f2ca9e1810c4260f2 → 7549f52667345fe799cd77eaea81e60742ad431f488eb8728ee04627d3169762
+未改的程式（前後相同）：cbc_fetch_releases.py c36ca5d4…、cbc_list.py 1a885572…、compare_ndc.py 646f839b…、compare_vintage.py 09d84aa5…、
+  ndc_monthly_fetch.py 96e1f865…、ndc_probe.py 88cd0ec3…、parse_ndc.py ed2553dc…
+整理表與其他（前後相同）：
+  cbc_m1b_m2_vintage.csv        a29a0076eb627139f9a4800ed4813502d2c5904202b124ee5060657610d75b4e
+  cbc_parse_problems.json       5c0f491bda9002075ca3e8f755f4fb3c2c525b5c828dec729cd7bfc691e302ea
+  cbc_init_vs_revised.csv       259d6f47cb1a984ee6fa3f479b015c3ad8a6c54bcd0ad6503e510dbce8644d04
+  gapup_signal_init_vs_revised.csv 9961b2f2d54d8c1d3c70cba93f16ce6c7b179ccdd9ed3e67719bc01c6e8cfb81
+  ndc_signal_vintage.csv        ec290f5105409a6b2fadd94445f169934b45c0d163b4200f6dc3ec92a6e80314
+  ndc_init_vs_revised.csv       cdfa6873813a68cd1e1727168c88596a3c43262868c1184429ea211692967d8c
+  ndc_release_dates.csv         e834da32ee51f69f7e280718e5c8ea295524265cf7eb76ef18006397eaec3e15
+  compare_vintage_out.json      a57f168a2ce18963a4fb269d36213890fe728bc96ea964dc281cddf95a30f183
+  compare_ndc_out.json          1769fdca46f8ad5a87dd6fabe63876ef192d1f88067952d47a709129523c61c9
+  ERRATA.txt                    e42dd60e3c422fff5c40e5d8806c12f3e7d002f58eb6c457602b6de4750f29f6
+  snapshots/monthly_snapshot_log.txt 4b038243d01f6c6a9bbf457279fb37380de2ba794b08622453ac616cb331b862
+全檔清單（scripts/ 以外 1,689 個檔，含全部下載原始檔與 .sha256）：sha_before_data.txt → sha_after_data.txt，diff 只有 SOURCE.txt、COVERAGE.txt 兩行；
+  557 個 .sha256 逐一重算全部吻合。scripts/：sha_before_scripts.txt → sha_after_scripts.txt。
+
+四、留給總監
+------------
+- 修訂後的 monthly_snapshot.py 尚未對官方網站實跑；首次實跑（2026-12-23 央行發布後）請看 snapshots/monthly_snapshot_log.txt 與 scripts/request_lock_log.jsonl。
+- parse_ndc.py 未改：monthly 追加國發會列後若整檔重跑，追加列的 source 文字與 source_url 會被改寫（已在 COVERAGE 警告）；若要一併防呆可另開單。
+- 重建時若 monthly 曾補追加較早的資料月（追加在檔尾），build 會依資料月排序 → 列序改變、內容不變；防呆只擋「列消失或內容改變」。

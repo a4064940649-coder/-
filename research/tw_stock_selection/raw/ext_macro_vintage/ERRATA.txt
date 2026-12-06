@@ -7,3 +7,5 @@ DATA-06 勘誤（依 MON-50 稽核，2026-12-06；總監寫入）
 三、「只有文字 114 列」→ 真正只有文字 29 列；文字與表能互核 180 列。
 四、COVERAGE〇.1 改為「2012 起 178 個月，M1B、M2 各自差 ≤0.005（缺口差 ≤0.009）」。
 五～九、monthly_snapshot.py：EF15／EF17 口徑註解寫反；解析優先序與 build_cbc_table.py 相反且不互核；build_cbc_table.py 重建會刪掉每月追加列（不要再跑）；無主機白名單；國發會同期兩份 PDF 漏抓第二份。→ 交資料席修正（DATA-08）。
+
+【DATA-08 修正完成，2026-12-06】勘誤五～九已修：口徑註解改正；文字優先＋互核＋「日平均」字樣檢查（不一致標「⚠待人工確認」）；build_cbc_table.py 讀 news/＋snapshots/，現有列會消失或改變即拒絕覆寫（exit 2）；fetchlib 主機白名單（只 www.cbc.gov.tw、ws.ndc.gov.tw，https、逐跳檢查重導）；國發會同期多份 PDF 都抓；程序鎖全程持有、相鄰請求間隔 ≥3.2 秒。不連網測試 40/40 通過；整理表、原始檔、557 個 .sha256 未變。修訂版尚未對官方網站實跑。殘留：整檔重跑 parse_ndc.py 會改寫追加列 source 文字（COVERAGE 已警告）。詳見 agents/data_monitor/data08/CHANGES.txt。
