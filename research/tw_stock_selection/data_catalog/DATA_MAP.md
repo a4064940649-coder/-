@@ -31,6 +31,10 @@
 | 上市除權除息計算結果表 TWT49U | `raw/twt49u/twse-exright/` | 2014～ |
 | 上市減資恢復買賣 | `raw/twse_reduce/` | 2015-08～ |
 | 上櫃除權息、減資、面額變更 | `raw/tsd_extra/otc_exright/`、`otc_reduce/`、`otc_parvalue/` | 2008／2013／2019～ |
+| 上櫃日 K 2007-07～2014（DATA-03；欄位口徑同 tsd_extra/daily；舊式 5 碼權證另放 daily_old_warrants/）⚠ 待 MON 稽核 | `raw/ext_tpex_hist/tables/daily/` | 2007-07-02～2014-12-31 |
+| 上櫃除權息日標記（從日 K 字樣抽出；補 otc_exright 漏的 165 筆，只有日期與種類）⚠ 待稽核 | `raw/ext_tpex_hist/tables/exmark_from_daily.parquet` | 2007-07～2014 |
+| 上櫃除權息計算結果表（官方，2007 年僅 3 筆） | `raw/ext_tpex_hist/tables/otc_exright_official_2007_2014.parquet` | 2007-12～2014 |
+| ⚠ otc_exright 已知問題：2008～2014 漏 165 筆（多為後來下市／轉上市）；42 筆日期記在颱風休市日（2008-07-28、2009-08-07、2012-08-02、2013-08-21、2014-07-23），實際順延下一交易日 | `raw/tsd_extra/otc_exright/` | — |
 
 ## 三、基本面
 
@@ -57,7 +61,7 @@
 | 內部人持股轉讓事前申報 | `raw/ext_ownership/upstream_tsd/data/meta/insider_predeclare/` | 2003-05～ |
 | 董監經理人大股東持股與質押（月） | `raw/ext_ownership/upstream_tsd/data/meta/insider_holding/`、`insider_monthly/` | 2006～ |
 | 融資融券（上游另一份） | `raw/ext_ownership/upstream_tsd/data/stocks_margin/` | — |
-| 上櫃外資持股逐日（官方） | `raw/ext_ownership/derived/tpex_qfii_daily.parquet`（原檔 `tpex_qfii_daily/`） | 2017-12-26～（2,174 天、175 萬列；更早的 2007-05～2017-12 補抓時官方回 522 暫停，可再用 fetch_tpex_qfii.py 續補） |
+| 上櫃外資持股逐日（官方） | `raw/ext_ownership/derived/tpex_qfii_daily.parquet`（原檔 `tpex_qfii_daily/`） | 2017-12-26～（另 DATA-03 補 2017-10-06～12-25 於 raw/ext_tpex_hist/tables/tpex_qfii_daily_early.parquet，尚未併入 derived；2,174 天、175 萬列；更早的 2007-05～2017-12 補抓時官方回 522 暫停，可再用 fetch_tpex_qfii.py 續補） |
 | 注意股、處置股 | `raw/ext_ownership/upstream_tsd/data/meta/attention.csv`、`disposal.csv` | 2010-12～ |
 | 庫藏股彙總 | `raw/ext_ownership/upstream_tsd/data/meta/treasury_buyback.csv` | 2000-08～ |
 | 重訊主旨含「買回」「現金增資」 | `raw/ext_ownership/derived/news_buyback.csv.gz`、`news_seo.csv.gz` | 1998～ |
@@ -141,4 +145,4 @@
 - 集保股權分散 2019-06 以前
 - 景氣燈號當時公布值、主計總處 CPI／GDP／失業率
 - 可轉債歷史轉換價、期貨保證金歷史
-- 上櫃 2015 年以前日 K（DATA-03 從櫃買官網補抓中；舊題 tpex_main／o_tpex_pool_extension 用過的上櫃來源未登錄，待查）
+- 上櫃 2015 年以前日 K：DATA-03 已補 2007-07-02～2014-12-31（待數據監控組稽核，稽核通過前不得用於研究）；2007-01～06 官方無資料。上櫃三大法人 2007～2014、外資持股 2007-05～2017-10-05 仍缺（DATA-04 續抓）。
