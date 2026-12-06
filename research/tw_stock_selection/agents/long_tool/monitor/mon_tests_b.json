@@ -1,0 +1,121 @@
+{
+ "base": {
+  "final": 52939143.42481164,
+  "cagr_cal": 0.23501691470454178,
+  "vs_published_maxabs_rounded2": 0.0,
+  "engine_sha": "2f38af73726095209b1b68cf76c295967a27f05daccbf20c3e9e9881daca224a",
+  "hook_warnings_attr": true
+ },
+ "err2_entry": {
+  "add_held": {
+   "error": "ValueError: entry 掛勾回傳了不在 ctx.order 裡的股票 ['5608', '2031', '9919']（2008-04-14）：entry 只能刪或重排候選，不能加股票（已持有的股票會被覆蓋）；要換選股請用 selector"
+  },
+  "duplicate_first": {
+   "error": "ValueError: entry 掛勾回傳了重複的股票（2008-02-14）"
+  },
+  "reverse_ok": {
+   "error": null,
+   "n_buy": 626,
+   "final": 54698978.36632689
+  },
+  "tuple_ok": {
+   "error": null,
+   "n_buy": 627,
+   "final": 52939143.42481164
+  },
+  "numpy_ok": {
+   "error": null,
+   "n_buy": 627,
+   "final": 52939143.42481164
+  }
+ },
+ "err3_size": {
+  "nan": {
+   "error": "ValueError: size 掛勾回傳 nan（2008-02-14 2707）：必須是有限、非負的金額"
+  },
+  "negative": {
+   "error": "ValueError: size 掛勾回傳 -1000000.0（2008-02-14 2707）：必須是有限、非負的金額"
+  },
+  "inf": {
+   "error": "ValueError: size 掛勾回傳 inf（2008-02-14 2707）：必須是有限、非負的金額"
+  },
+  "none": {
+   "error": "ValueError: size 掛勾要回傳數字（2008-02-14 2707），收到 NoneType"
+  },
+  "numpy_float_ok": {
+   "error": null,
+   "n_buy": 627,
+   "final": 52939143.42481164
+  },
+  "huge": {
+   "n_buy": 0,
+   "warning_counts": {
+    "size_over_avail": 816,
+    "size_min_frac_skip": 815
+   },
+   "blk_min": 815,
+   "first_warning": {
+    "kind": "size_over_avail",
+    "t": 272,
+    "date": "2008-02-14",
+    "code": "2707",
+    "target": 1000000000000.0,
+    "avail": 975737.5286692816
+   }
+  },
+  "identity": {
+   "same_as_base": true,
+   "warning_counts": {
+    "size_min_frac_skip": 2
+   },
+   "engine_blk_min": 2,
+   "engine_shrunk": 0,
+   "base_shrunk": 0
+  }
+ },
+ "err1_lookahead": {
+  "result_same_as_base": true,
+  "pre_n": 1639,
+  "pre_v50_ratio_max_abs_dev_from_1": 2.220446049250313e-16,
+  "pre_B_ratio_max_abs_dev_from_1": 2.220446049250313e-16,
+  "pre_days_ratio_equals_today_close_ret_and_ret_nonzero": 0,
+  "post_v50_ratio_max_abs_dev_from_1": 3.3306690738754696e-16,
+  "navO_nan_pre_share": 1.0,
+  "navO_nan_post_share": 0.0,
+  "buy_pre_n": 240,
+  "buy_pre_all_nan": true,
+  "buy_pre_u_finite": true,
+  "buy_post_finite": true
+ },
+ "err1_peek_exploit": {
+  "n_peek_sells": 0,
+  "same_as_base": true
+ },
+ "u_eval": {
+  "n_exec_days_pre": 72,
+  "n_size_calls_pre": 240,
+  "note": "2015-01-05 前每月執行日一次；u＝(eq−B)/div，eq 含 0050 部位×今天收盤／前收。研究員若拿 u 跨日比較可間接得到今天 0050 收盤資訊。",
+  "rel_effect_on_u_median": 0.003444897251379075,
+  "rel_effect_on_u_max": 0.02451797877924586
+ },
+ "err4_report": {
+  "MASK": 0.0,
+  "shift2": 0.0,
+  "div8": 0.0,
+  "v2_x2": 0.0,
+  "series_base": "ValueError: bench='base' 要傳 run() 的結果（才知道口徑）；只有淨值 Series 時請自己傳 bench"
+ },
+ "err5_state": {
+  "reused_instance_run_twice_same": false,
+  "reused_first_final": 2299005.853632399,
+  "reused_second_final": 2609151.2209695317,
+  "factory_twice_same": true,
+  "paths20_factory_path_80萬_shift1_matches_fresh": true,
+  "factory_dup_key": "AssertionError: factory 回傳的掛勾和直接給的參數重複"
+ },
+ "residue": {
+  "base_after_all_same": true,
+  "maxrss_mb": 1339
+ },
+ "runtime_s": 22.5
+}

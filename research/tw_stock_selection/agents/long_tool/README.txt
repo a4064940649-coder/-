@@ -114,7 +114,7 @@ LONG-TOOL：2008～2026 長期引擎掛勾工具（longtool.py）
             之後仍照原引擎：可用資金不足就把預算縮到可用資金、整股進位、5% 成交值上限、**實買 < 目標一半整筆不買**。
             所以目標遠大於可用資金（例如 5×eq）時，幾乎每筆都會「不到一半不買」——工具會把這些記在 Result.hook_warnings，請一定要看。
       例（S51 S70_D8，每檔多押）：直接用參數 T.run(div=8)（已驗證＝s47lib.simulate_s47(ndiv=8)）；或 T.run(size=lambda c: c.u * 10 / 8)。
-      例（單檔上限 12%）：T.run(size=lambda c: min(c.u, 0.12 * c.eq))   ← 2015-01-05 前 c.eq 是 NaN，min 會出 NaN 而報錯；
+      例（單檔上限 12%）：T.run(size=lambda c: min(c.u, 0.12 * c.eq))   ← **錯誤示範（MON-07b R1 更正）**：2015-01-05 前 c.eq 是 NaN，Python 的 min(u, nan) 會默默回傳 u、不報錯，上限被跳過；c.cash > x 這類比較也會默默得到 False。
             2015 前請改用 nav_hist：T.run(size=lambda c: min(c.u, 0.12 * c.nav_hist[-1]))
   (5) account(ctx) —— 帳戶層規則。每個交易日開盤、任何交易之前呼叫。
       ctx 的 v50、B、cash、pos、nav_hist 全部是前一天收盤（見上表）；另有 navO_today（今天開盤估值，2015-01-05 前 NaN；
@@ -209,3 +209,10 @@ LONG-TOOL：2008～2026 長期引擎掛勾工具（longtool.py）
      如果想比的是別組參數的原版，就自己跑那組原版、把淨值當 bench 傳進去。
   7. 報告要照抄本 README 第七節的相關限制；DSR 的 n_trials 用 trial_ledger.csv 最後一列加上本題格數。
   8. 同一程序依序跑沒問題（1.34GB）；不要同時開兩份面板。
+
+十、MON-07b 複查追加規則（2026-12-06，總監依監控報告）
+  6.（改寫）2015-01-05 前，entry 與 size 掛勾不得讀 cash、v50、B、eq、sv（值為 NaN，比較與 min/max 會默默出錯而不報錯）；
+     上限與比例一律用 c.nav_hist[-1]，例如 min(c.u, 0.12*c.nav_hist[-1])。u 只能當金額基準：只能乘常數或與 nav_hist 算出的上限取小，
+     不得跨日比較或當門檻。帳戶掛勾不得用 navO_today 做判斷。
+  9.（新增）每次 run 完必須看 res.hook_warning_counts，有警告就在 FINDINGS 寫出次數與原因。
+  監控員檢查長期重跑題目時，必須逐一檢查掛勾是否違反第 1～9 條。
