@@ -1,7 +1,7 @@
 # DATA-06 每月保存腳本：只抓「當月最新發布」，同 DATA-06 規則（間隔 ≥3 秒、通用 UA、遇 403/429/挑戰頁即停該站、不重試）。
 # 追加不覆蓋：原始檔存 snapshots/<抓取日 YYYYMMDD>/...（已存在就不再抓）；整理表只追加「表上沒有的資料月」，既有列一律不改。
 # 內容：
-#   1. 央行新聞稿清單第 1 頁 → 最新「N年N月金融情況」新聞稿 → 解析日平均 M1B／M2 年增率初值 → 追加 cbc_m1b_m2_vintage.csv
+#   1. 央行新聞稿清單第 1～3 頁 → 最新「N年N月金融情況」新聞稿 → 解析日平均 M1B／M2 年增率初值 → 追加 cbc_m1b_m2_vintage.csv
 #   2. 央行開放資料 EF17M01（日平均）、EF15M01（期底）全歷史 CSV 當月版本（之後可比對逐月修正、也是期底初值的唯一保存管道）
 #   3. 國發會（ws.ndc.gov.tw，data.gov.tw 31564／27543 清單）：新一期「臺灣景氣指標月刊」PDF → 初值分數 → 追加 ndc_signal_vintage.csv
 #      （www.ndc.gov.tw、index.ndc.gov.tw 為 Cloudflare 403，不抓）
@@ -37,13 +37,16 @@ def append(path, row):
 
 # ---------------- 1. 央行新聞稿
 try:
-    p, b = get('https://www.cbc.gov.tw/tw/lp-302-1.html', 'cbc', SNAP + '/lp-302-1.html')
+    L = set(); b = b''
+    for pg in (1, 2, 3):   # 新聞稿每頁 20 則；金融情況約每月 23 日發布，跑腳本時可能已被擠到第 2～3 頁
+        p, bp = get('https://www.cbc.gov.tw/tw/lp-302-1-%d-20.html' % pg, 'cbc', SNAP + '/lp-302-1-%d-20.html' % pg)
+        if bp:
+            b = bp
+            L |= set(re.findall(r'<time>([\d-]+)</time><a href="([^"]*)" title="([^"]*)"', bp.decode('utf-8', 'replace')))
     if b:
-        L = re.findall(r'<time>([\d-]+)</time><a href="([^"]*)" title="([^"]*)"', b.decode('utf-8', 'replace'))
-        L += [(m[1], m[0], m[2]) for m in re.findall(r'<li><span class="num">\d+</span><time>([\d-]+)</time><a href="([^"]*)" title="([^"]*)"', b.decode('utf-8', 'replace'))]
         cand = [(d, h, t) for d, h, t in L if re.search(r'\d{2,3}年\d{1,2}月(份)?金融情況', t) and h]
         done = have(CBC_CSV)
-        for d, h, t in sorted(set(cand)):
+        for d, h, t in sorted(cand):
             m = re.search(r'(\d{2,3})年(\d{1,2})月', t); dm = P.roc2iso(m.group(1), m.group(2))
             if dm in done: say('央行', dm, '已在表上，略過'); continue
             url = h if h.startswith('http') else 'https://www.cbc.gov.tw' + h
