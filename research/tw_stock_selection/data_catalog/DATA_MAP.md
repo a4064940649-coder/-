@@ -19,6 +19,8 @@
 | 上游官方日 K 倉庫（本機部分複製） | `raw/jb7k6295r7-bot_tw-stock-data/`；最新一份在 scratchpad `tsd/` | 2015～ |
 | 上市每日漲跌家數、漲跌停家數 | `raw/tsd_extra/breadth_twse/` | 2015～ |
 | 0050 官方含息累積報酬（基準） | `raw/e50_tr_official/` | 2015～ |
+| 加權指數日 K（開高低收；舊題 integrate_o6 產生，TWMA 類訊號用） | `agents/integrate_o6/data/taiex_twii.csv` | 1999-01～2026-10-22 |
+| **2008～2026 長期回測共用基底（v3 主、v2 敏感度；逐日淨值、開盤淨值、個股比例）＋工具 longlib.py** | `agents/long_base_v3/` | 2008-01～2026-10-22 |
 
 ## 二、除權息、減資、面額變更（還原價必用）
 
