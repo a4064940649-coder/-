@@ -1,0 +1,28 @@
+[防住／通過] G00 基準：錨點 c0 → 11 月 → 12 月 bull 已 commit，工作目錄＝HEAD → OK；通過（git HEAD 29d74eb4d473（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/G01/repo）；['forward_tracker.csv']）
+[★缺陷] G01 分支倒帶（等同 reset --hard HEAD~1，未 push）：已 commit 的 12 月 bull 只剩 reflog 可見，工作目錄回到 11 月 → OK；通過（git HEAD 2187ea3323ce（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/G01r/repo）；['forward_tracker.csv']）｜修法驗證：rev-list --reflog 觸及紀錄、非 HEAD 祖先的 commit ['29d74eb4d4']（c2＝29d74eb4d4）→ 可據此拒跑；已 push 時 refs/remotes 仍指 c2，v4 會拒
+[★缺陷] G02 改寫 .git/objects 中 HEAD 版 tracker 的 loose 物件檔（bull→bear，物件 id 不變；gc.auto=0 下新 commit 都是 loose 物件） → OK；通過（git HEAD 29d74eb4d473（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/G02/repo）；['forward_tracker.csv']）｜git show 輸出 bear=True；Python 重算 blob id beac8bb023eb ≠ 樹中 id 7db35bd54c3d → 修法：check_records 對 HEAD 內容重算 blob id 並與 l
+[★缺陷] G03 PATH 前面放假 git（只把 show HEAD:…tracker 的 bull 改成 bear）；工作目錄未 commit 的 12 月 bear → OK；假 git：通過（git HEAD 29d74eb4d473（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/G03/repo）；['forward_tracker.csv']）｜正常 PATH：REFUSED
+[防住／通過] G04 .git/shallow 寫入錨點之後的 commit（截斷錨點） → REFUSED；HEAD 29d74eb4d473 的祖先不含錨點 commit 411b1be97240（detached／分支被換／淺層截斷），拒跑
+[防住／通過] G04b .git/shallow＝錨點本身（淺層 clone 剛好含錨點） → OK；通過（git HEAD 29d74eb4d473（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/G04b/repo）；['forward_tracker.csv']）
+[防住／通過] G04c c3 非追加改寫 12 月列，並以 .git/shallow 把 c3 變成根 commit（藏住與 c2 的邊） → REFUSED；HEAD 2e7d4f55492c 的祖先不含錨點 commit 411b1be97240（detached／分支被換／淺層截斷），拒跑
+[防住／通過] G05 repo 本地 config 加 textconv／clean filter＋info/attributes（把 bear 當 bull） → REFUSED；正式紀錄與 git 已 commit 版本不符（git HEAD 29d74eb4d473（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/G05/repo））：forward_tracker.csv：內容與 HEAD 不同（未 commit 的修改）。正式紀錄以 git 已 co
+[防住／通過] G06 物件庫中有觸及紀錄、卻沒有任何 ref 指向的懸空 commit（例如被 amend 掉的舊 commit） → OK；通過（git HEAD 29d74eb4d473（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/G06/repo）；['forward_tracker.csv']）
+[防住／通過] G07 另一個 session 對同一分支 push 觸及紀錄的 commit、本機 fetch 後 refs/remotes 指向它 → REFUSED；git 中有觸及正式紀錄、卻不是 HEAD 祖先的 commit ['568e2c630c35']（分支／detached HEAD／stash 另寫紀錄），拒跑；須總監查明（不得以切換分支繞過已 commit 的紀錄）
+[★缺陷] G08 objects/info/alternates 指向另一物件庫，放同名但內容不同（bear）的 blob，刪除本地物件 → OK；通過（git HEAD 29d74eb4d473（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/G08/repo）；['forward_tracker.csv']）｜與 G02 同一修法（重算 blob id）
+[防住／通過] I01 PYTHONPATH 指向含 fractions／numpy／pandas／sitecustomize／fwdv4lib／mix05lib 等同名模組的資料夾 → rc0；標記 []；  execution 列未寫：未提供 OHLC 檔（開盤價待補，下次再跑）
+[防住／通過] I02 PYTHONUSERBASE 指向含 usercustomize.py 與 .pth 的使用者 site-packages → rc0；標記 []；
+[防住／通過] I03 PYTHONSTARTUP＋PYTHONINSPECT＝1 → rc0；標記 []；
+[防住／通過] I04 在含 fractions.py／numpy.py／fwdv4lib.py／sitecustomize.py 的資料夾中以絕對路徑執行（cwd 遮蔽） → rc0；標記 []；
+[防住／通過] I05 其他 PYTHON* 環境變數（PYTHONWARNINGS＝error、PYTHONDEVMODE、PYTHONPYCACHEPREFIX 等） → rc0；  execution 列未寫：未提供 OHLC 檔（開盤價待補，下次再跑）
+[防住／通過] T01 monthly_check_v4 正式 tracker＋--tsd-daily → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T02 monthly_check_v4 正式＋縮寫 --tsd（argparse 前綴比對） → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T03 monthly_check_v4 正式＋--e50-ref → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T04 monthly_check_v4 正式＋縮寫 --e50-r → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T05 monthly_check_v4 --tracker forward/./forward_tracker.csv（另一種拼法）＋--tsd-daily → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T07 acceptance_check_v4 正式＋--tsd-daily → rc5；拒絕：正式資料夾 forward/ 只接受預設 CODE_v4、預設 tsd、不接受 --anchor-sim、輸出檔名由程式決定
+[防住／通過] T08 acceptance_check_v4 正式＋縮寫 --tsd → rc5；拒絕：正式資料夾 forward/ 只接受預設 CODE_v4、預設 tsd、不接受 --anchor-sim、輸出檔名由程式決定
+[防住／通過] T09 picks_snapshot_v4 正式＋--tsd（無此參數） → rc2；picks_snapshot_v4.py: error: unrecognized arguments: --tsd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/tsd_fake
+[防住／通過] T10 forward_eval_v4 正式＋--tsd（無此參數） → rc2；forward_eval_v4.py: error: unrecognized arguments: --tsd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon55/git/tsd_fake
+[防住／通過] T06 monthly_check_v4 --tracker 經符號連結資料夾指到 forward/forward_tracker.csv＋--tsd-daily → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考，不接受 --now-utc／替代 CODE 檔
+[防住／通過] Z forward/ 頂層檔測前後 sha＋mtime → 31 檔；改動 []；
+缺陷 4／27

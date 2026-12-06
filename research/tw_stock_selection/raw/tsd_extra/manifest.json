@@ -806,11 +806,11 @@
    "source_files": 55
   },
   "revenue_raw": {
-   "bytes": 21707864,
+   "bytes": 21718889,
    "description": "月營收彙總表的原檔快照（逐位元保存、gzip）。first/＝本快照第一次看到的版本（永不覆蓋）；rev/＝之後每次內容變動的版本（檔名帶該版 blob sha 前 12 碼）；_index.tsv 記每個來源檔的首見版、最新版與看到時的上游 commit。revenue_hist＝2015 起各月各市場彙總（千元）；revenue＝最近幾個月含出表日期的原始表；early/revenue＝2003～2014；meta/revenue_seen＝上游自己記的「各公司營收首次出現時點」分批檔。",
    "files_with_revisions": 8,
-   "last_change_commit": "6e21ab9a11e8a2cc17c122a72c314b758d47405c",
-   "last_change_commit_time": "2026-12-05T21:20:18+00:00",
+   "last_change_commit": "ba2fbfd18791797ce3bcf0679dee5c30c4d2a012",
+   "last_change_commit_time": "2026-12-06T21:18:38+00:00",
    "layout": "first/<來源路徑去掉 data/>.gz；rev/<同上>.<blob sha 前 12 碼>.gz；_index.tsv",
    "source_dirs": [
     "data/mops/revenue_hist",
@@ -819,7 +819,7 @@
     "data/meta/revenue_seen"
    ],
    "source_files": 753,
-   "stored_files": 773
+   "stored_files": 775
   },
   "sbl_tpex": {
    "bytes": 27210349,
@@ -1022,7 +1022,7 @@
    "source_files": 1018
   }
  },
- "total_bytes": 593234544,
+ "total_bytes": 593245569,
  "update_command": "python3 -I -B research/tw_stock_selection/raw/tsd_extra/update_daily.py <官方倉庫 clone 路徑>",
  "upstream_repo": "https://github.com/jb7k6295r7-bot/tw-stock-data",
  "what": "官方資料倉庫 tw-stock-data 的自有快照；由 update_daily.py 建置與每日增量更新",

@@ -1,0 +1,5 @@
+id,group,attack,expect_safe,observed,defect,detail
+X01,N12,12-31 decision 已寫；隔天資料組修正 12-31 含息收盤 +0.3%（環境不變）後重跑,rc3、追加 mismatch 列、原列不動,"rc3；列 ['decision', 'mismatch']",False,"  ⚠ 與既有 2026-12 decision 列不一致：{'e50_tr_close': ('599.2259860661828', 601.0236640243813), 'ma200': ('566.1538930676029', 566.1628814573938), 'ret60': ('-0.09353019875527824', -0.09081078935154419)}（0050 檔 sha c488d0b2d8da）"
+X02,N12,同一修正檔再跑一次,rc3、不重複追加 mismatch,"rc3；列 ['decision', 'mismatch']",False,
+X03,N15,12-31 休市（主／交叉日曆、tsd、含息檔都沒有 12-31，日曆已有 01-04）,rc0；decision 12-30、counted False、note 記 N15,rc0 2026-12-30 counted False N15 True,False,N15：2026-12 市場最後交易日為 2026-12-30（不是 PREREG 的前推起點 2026-12-31）；依 FORWARD_SPEC_v4 三-5 處理，本列 counted 依凍結規則計算；定版前月份（不計入前推，僅自測／參考）
+X04,程序（觀察）,測試 tracker 已有一列 counted＝True 的 monthly_check_v3 decision（v3 停用後誤用）,正式模式 rc5；測試模式不核對（觀察）,rc0,False,正式模式的 bad_v 核對只在 official 分支（monthly_check_v4.run），測試模式照比對 → 一致則 rc0；屬設計，記錄供總監了解

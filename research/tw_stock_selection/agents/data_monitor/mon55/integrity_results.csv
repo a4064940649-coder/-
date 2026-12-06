@@ -1,0 +1,12 @@
+id,check,ok,detail
+I01,CODE_v4.sha256 本身 sha＝7f3b360c…,True,7f3b360cf3b11143e8ae6bb94b2ad072a3f8bf458bb5bec2c01e3a02cbeb84a9
+I02,CODE_v4 列出 51 檔（含註解列 10 檔）現檔 sha 相符,True,all ok
+I03,CODE_v4 列出檔＋CODE_v4 本身：現檔＝HEAD（662a55650f76）blob，blob id 以 Python 重算相符,True,all equal
+I04,forward/ 工作樹乾淨（含未追蹤檔）,True,clean
+I05,v4 程式、CODE_v4、SPEC_v4：662a5565 版本＝現檔，且之後（所有 ref）未再被任何 commit 觸及,True,9 檔
+I06,凍結／PREREG／v1～v3 檔 459 檔：可見歷史中每一個觸及的 commit 內容都＝現檔（共 460 個 檔×commit）,True,"MIX-05 凍結後全部相同；凍結前差異（預期）：[('../o_ext_canslim_xs/cslib.py', '6c0c633fbe', 'content differs（凍結 commit 0f594630 之前）')]"
+I07,repo 為淺層 clone：可見歷史下限,True,shallow 邊界 ['6c0c633fbe']（2026-11-21 07:07）；錨點 b3f82215 與 MIX-05 凍結 0f594630 都在可見歷史內；凍結檔在邊界之前的歷史無法由本 repo 驗證（cslib.py 在 6c0c633f／7a77739a 各出現一次，都早於凍結 commit 0f594630，現檔＝7a77739a 版）
+I08,凍結依賴登記值：CODE_v4＝CODE_v3＝CODE_v2＝CODE.sha256,True,consistent
+I09,CODE_v3／CODE_v2 列出的每一檔現檔 sha 仍相符（v1～v3 原樣保留）,True,v3 17 列、v2 14 列
+I10,PREREG.txt＝PREREG.sha256＝57ded5ca…,True,57ded5cacd560ca64f2fdbd6712470f5fdf1c894c43a1625407a6fa5b615a5e4
+I11,ref 一覽（觸及 forward/ 紀錄的其他 ref 會使正式執行拒跑）,True,"['refs/heads/claude/trusting-thompson-f9wa47 662a55650f763974d335d456271e8cab73355', 'refs/remotes/origin/claude/trusting-thompson-f9wa47 662a55650f763974d335d456271e']"
