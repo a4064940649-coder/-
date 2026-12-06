@@ -82,3 +82,16 @@ for cell in RC.CELLS:
         x2 = RC.run(D2, E, cm=2.0)[0]; P(f'  S2 FIRST_H20 成本×2 驗證 {RC.win(x2, *RC.W["valid"])["CAGR"]*100:.2f}%')
 P('S2 選格：' + max(res, key=lambda c: res[c]['train']['sharpe']))
 (HERE / 'exright_check.txt').write_text('\n'.join(out) + '\n', encoding='utf-8')
+
+# 附：進場日／出場日落在官方除權息／減資日（漲跌停判斷、賣出估值用到的參考價受影響）
+out2 = []
+for cell in RC.CELLS:
+    E, lg = logs[cell]
+    ne = sum(1 for e in E if (e['t'], e['j']) in key)
+    nt = sum(1 for r in lg.itertuples() if (int(r.ent_t), int(r.j)) in key)
+    nx = sum(1 for r in lg.itertuples() if (int(r.exit_t), int(r.j)) in key)
+    out2.append(f'{cell}：可進場事件進場日在除權息／減資日 {ne}，實際交易進場 {nt}、出場 {nx}')
+for s in out2:
+    print(s)
+with open(HERE / 'exright_check.txt', 'a', encoding='utf-8') as fh:
+    fh.write('\n'.join(out2) + '\n')

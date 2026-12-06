@@ -2,8 +2,8 @@
 """MON-43 獨立重算 NEW-09（PP-01）。不 import 研究員任何程式（pplib／run／talib_orig_copy／longlib）；資料層 mon43_panel.py 自寫。
 用法：cd agents/data_monitor/mon43 && python3 -I -B mon43_recompute.py
 做：6 主格嚴成本、FIRST_H20 成本×2／零成本／閒置定存、ALL_H60 成本×2；逐日淨值與交易對正式檔；選格、K1～K5、DSR（自寫，N＝4570）、
-    D4 四組、容量 2 組、同池對照、SURGE 相關、七段空頭、逐年。輸出 recompute_stdout.txt（tee）、recompute_nav.csv.gz、recompute_trades_FIRST_H20.csv、
-    recompute_summary.json。"""
+    D4 四組、容量 2 組、同池對照、SURGE 相關、七段空頭、逐年。輸出 recompute_stdout.txt（tee）、recompute_nav.csv、recompute_trades_FIRST_H20.csv、
+    recompute_summary_json.txt。"""
 import sys, json, math, time
 from pathlib import Path
 from statistics import NormalDist
@@ -284,8 +284,8 @@ def main():
     P(f'閒置定存版 vs SURGE 全期 {x.iloc[:, 0].corr(x.iloc[:, 1]):.4f}；6 格 vs SURGE 全期：' +
       '、'.join(f'{c} {pd.concat([navs[(c, 1.0)].pct_change(), sr], axis=1).dropna().corr().iloc[0, 1]:.4f}' for c in CELLS))
     nv = pd.DataFrame({f'{c}_{m}': s for (c, m), s in navs.items()})
-    nv.to_csv(HERE / 'recompute_nav.csv.gz', float_format='%.4f')
-    json.dump({c: dict(win=v['win'], trades=v['trades'], n_eligible=v['n_eligible']) for c, v in summ.items()}, open(HERE / 'recompute_summary.json', 'w'),
+    nv.to_csv(HERE / 'recompute_nav.csv', float_format='%.4f')
+    json.dump({c: dict(win=v['win'], trades=v['trades'], n_eligible=v['n_eligible']) for c, v in summ.items()}, open(HERE / 'recompute_summary_json.txt', 'w'),
               ensure_ascii=False, indent=1, default=float)
     P(f'完成 {time.time() - t1:.0f}s')
     (HERE / 'recompute_stdout.txt').write_text('\n'.join(out) + '\n', encoding='utf-8')
