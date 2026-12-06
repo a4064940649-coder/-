@@ -18,7 +18,7 @@ R = pd.DataFrame(rows)
 y, m_, d_ = zip(*[s.split('/') for s in R['除權息日期']])
 R['date'] = [dt.date(int(a)+1911, int(b), int(c)) for a, b, c in zip(y, m_, d_)]
 R['code'] = R['代號'].str.strip()
-for k, c in [('prev','除權息前收盤價'),('ref','除權息參考價'),('rv','權值'),('dv','息值'),('val','權值+息值'),('lu','漲停價'),('ld','跌停價'),('ob','開始交易基準價'),('cash','現金股利'),('sd','每仟股無償配股'),('seo_sh','現金增資股數'),('seo_px','現金增資認購價'),('orig_sh','原股東認購股數'),('k_per1000','按持股比例仟股認購')]:
+for k, c in [('prev','除權息前收盤價'),('ref','除權息參考價'),('rv','權值'),('dv','息值'),('val','權值+息值'),('lu','漲停價'),('ld','跌停價'),('ob','開始交易基準價'),('cash','現金股利'),('sd','每仟股無償配股'),('seo_sh','現金增資股數'),('seo_px','現金增資認購價'),('orig_sh','原股東認購股數'),('emp','員工紅利轉增資'),('k_per1000','按持股比例仟股認購')]:
     R[k] = R[c].map(n)
 R['kind'] = R['權/息'].str.strip()
 out['raw_rows'] = len(R); out['raw_dup_date_code'] = int(R.duplicated(['date','code']).sum()); out['raw_dup_full'] = int(R.duplicated(subset=[c for c in R.columns if c not in ('date',)]).sum())
@@ -52,6 +52,22 @@ out['formula_abs_err_le_0.01'] = int((r.err[ok] <= 0.01).sum())
 out['formula_rel_err_le_0.5pct'] = int((r.rel[ok] <= 0.005).sum())
 worst = r[ok].sort_values('rel', ascending=False).head(8)
 out['formula_worst'] = worst[['date','code','kind','prev','ref','ref_hat','cash','sd','r_seo']].round(4).astype(str).values.tolist()
+
+# 精緻版公式：加入員工紅利轉增資（股數÷日K前一日發行股數）
+SH = pd.concat([pd.read_parquet(f, columns=['date','code','shares']) for f in sorted(glob.glob(str(H/'tables/daily/*/*.parquet')))], ignore_index=True)
+SH['date'] = pd.to_datetime(SH.date); SH = SH.sort_values('date')
+r['dts'] = pd.to_datetime(r.date)
+r2 = pd.merge_asof(r.sort_values('dts'), SH.rename(columns={'date':'dts'}).assign(dts=lambda z: z.dts + pd.Timedelta(hours=1)), on='dts', by='code', allow_exact_matches=False, direction='backward')
+r2['r_emp'] = np.where(r2.shares>0, r2.emp.fillna(0)/r2.shares, np.nan)
+r2['ref_hat2'] = (r2.prev - r2.cash + r2.seo_px.fillna(0)*r2.r_seo)/(1 + r2.sd/1000 + r2.r_emp + r2.r_seo)
+r2['rel2'] = (r2.ref_hat2 - r2.ref).abs()/r2.ref
+ok2 = (r2.prev>0) & r2.ref_hat2.notna()
+out['formula2_rows'] = int(ok2.sum())
+out['formula2_rel_le_0.5pct'] = int((r2.rel2[ok2] <= 0.005).sum())
+out['formula2_rel_le_1pct'] = int((r2.rel2[ok2] <= 0.01).sum())
+out['formula2_worst'] = r2[ok2].sort_values('rel2', ascending=False).head(10)[['date','code','kind','prev','ref','ref_hat2','cash','sd','r_emp','r_seo']].round(4).astype(str).values.tolist()
+r = r2.set_index(['date','code']).rename(columns={'ref_hat':'ref_hat1','ref_hat2':'ref_hat'})
+
 # 日K：前一有成交日收盤、前一交易日 next_limit_up/down
 P = pd.concat([pd.read_parquet(f, columns=['date','code','close']) for f in sorted(glob.glob(str(H/'tables/daily/*/*.parquet')))], ignore_index=True)
 X = pd.concat([pd.read_parquet(f, columns=['date','code','change_raw','next_limit_up','next_limit_down']) for f in sorted(glob.glob(str(H/'tables/daily_extra/*.parquet')))], ignore_index=True)
@@ -72,6 +88,10 @@ rr = pd.DataFrame([z for z in res if len(z)==5], columns=['date','code','prev_ok
 out['all_valid_vs_dailyK'] = dict(n=len(rr), no_prior=sum(1 for z in res if len(z)==3), prev_ok=int(rr.prev_ok.sum()), next_limit_up_ok=int(rr.lu_ok.sum()), next_limit_down_ok=int(rr.ld_ok.sum()))
 out['prev_mismatch'] = rr[~rr.prev_ok][['date','code']].values.tolist()[:20]
 out['limit_mismatch_n'] = int((~(rr.lu_ok & rr.ld_ok)).sum())
+rr2 = rr[~(rr.lu_ok & rr.ld_ok)].merge(O[['date','code','open_base','prev_close','ref_price']].astype({'date':str}), on=['date','code'])
+rr2['seo_basis'] = np.isclose(rr2.open_base, rr2.prev_close)
+rr2['dow_after_holiday'] = rr2.date.isin(['2008-07-29','2009-08-10','2012-08-03','2013-08-22','2014-07-24'])
+out['limit_mismatch_class'] = dict(n=len(rr2), seo_open_base_eq_prev=int(rr2.seo_basis.sum()), day_after_typhoon=int((~rr2.seo_basis & rr2.dow_after_holiday).sum()), other=rr2[~rr2.seo_basis & ~rr2.dow_after_holiday][['date','code']].values.tolist())
 out['limit_mismatch_sample'] = rr[~(rr.lu_ok & rr.ld_ok)][['date','code']].values.tolist()[:15]
 # 抽樣 ≥10 筆：每年 2 筆（含除息、除權、權息、現增）＋ 2 筆補回的 gap 事件
 rng = np.random.default_rng(20261206)
@@ -82,10 +102,10 @@ for yy, g in Ov.groupby('y'):
 gapi = Ov[~Ov.in_otc_exright].index
 samp += list(rng.choice(gapi, 4, replace=False))
 S = []
-rr_idx = r.set_index(['date','code'])
+rr_idx = r
 for i in samp:
     x = O.loc[i]; p = prior(x.code, x.date); q = rr_idx.loc[(x.date, x.code)]
-    S.append(dict(date=str(x.date), code=x.code, name=x.name, kind=x.kind_raw, off_prev=x.prev_close, dailyK_prev_trade_close=p['last_trade_close'], prev_day=p['prev_day'],
+    S.append(dict(date=str(x.date), code=x.code, name=x['name'], kind=x.kind_raw, off_prev=x.prev_close, dailyK_prev_trade_close=p['last_trade_close'], prev_day=p['prev_day'],
                   off_ref=x.ref_price, ref_formula=round(float(q.ref_hat), 4), cash=x.cash_div, stock_per1000=x.stock_div_per1000, seo_ratio=round(float(q.r_seo), 5),
                   right_value=x.right_value, div_value=x.div_value, prev_minus_ref=round(x.prev_close-x.ref_price, 4), off_limit_up=x.limit_up, dailyK_next_limit_up=p['nlu'], in_otc_exright=bool(x.in_otc_exright)))
 Sd = pd.DataFrame(S); Sd.to_csv(Path(__file__).with_name('exright_sample_d03.csv'), index=False)

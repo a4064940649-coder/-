@@ -1,0 +1,38 @@
+Traceback (most recent call last):
+  File "/home/user/-/research/tw_stock_selection/raw/ext_tpex_hist/monitor_d04/d03_exright.py", line 60, in <module>
+    r2 = pd.merge_asof(r.sort_values('dts'), SH.rename(columns={'date':'dts'}).assign(dts=lambda z: z.dts + pd.Timedelta(hours=1)), on='dts', by='code', allow_exact_matches=False, direction='backward')
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/reshape/merge.py", line 917, in merge_asof
+    op = _AsOfMerge(
+        left,
+    ...<13 lines>...
+        direction=direction,
+    )
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/reshape/merge.py", line 2353, in __init__
+    _OrderedMerge.__init__(
+    ~~~~~~~~~~~~~~~~~~~~~~^
+        self,
+        ^^^^^
+    ...<9 lines>...
+        fill_method=None,
+        ^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/reshape/merge.py", line 2265, in __init__
+    _MergeOperation.__init__(
+    ~~~~~~~~~~~~~~~~~~~~~~~~^
+        self,
+        ^^^^^
+    ...<9 lines>...
+        sort=True,  # factorize sorts
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/reshape/merge.py", line 1026, in __init__
+    self._maybe_require_matching_dtypes(self.left_join_keys, self.right_join_keys)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/reshape/merge.py", line 2478, in _maybe_require_matching_dtypes
+    _check_dtype_match(lk, rk, i)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/reshape/merge.py", line 2474, in _check_dtype_match
+    raise MergeError(msg)
+pandas.errors.MergeError: incompatible merge keys [1] dtype('<M8[s]') and dtype('<M8[us]'), must be the same type
