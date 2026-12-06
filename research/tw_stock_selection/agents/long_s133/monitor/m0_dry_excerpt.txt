@@ -1,0 +1,90 @@
+===== 111 2026-12-06T08:02:13.913Z
+USE {
+"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s133; python3 - <<'EOF'\np='run_long_s133.py'; s=open(p,encoding='utf-8').read()\na=\"\"\"                if not DRY or True:\n                    NFLAG0 = dict(fl) if c == 'excl|FH|FH<=-0.5' else None\n\"\"\"\nassert s.count(a)==1; s=s.replace(a,'')\nb=\"\"\"for c in CIDS[1:]:\n    DESC[c].pop('_nflag', None) if c not in [x for x in JUD['v3_strict']['select']['picked'] if x.startswith('excl')] else None\n\"\"\"\nassert s.count(b)==1; s=s.replace(b,'')\nopen(p,'w',encoding='utf-8').write(s)\nEOF\npython3 -I -B -c \"import ast;ast.parse(open('run_long_s133.py').read())\" && sha256sum s133long.py run_long_s133.py probe_signal.py probe_log.txt | awk '{print $1, $2}' > CODE.sha256; cat CODE.sha256; date -u +%H:%M:%S"
+}
+===== 112 2026-12-06T08:02:14.208Z
+RES 7a2b07802c45589e0d8c906094f1bb0d8d3aadfca1ed4d2e927447196722f67f s133long.py
+83e39226acaf7f2f2991fecebe6f1863784c25bf48780549fa4fba866594ed63 run_long_s133.py
+5654f61583a4b7df4d2246c69e22a7cd45b21b20aa5ba4753e3c4a39d3f954fe probe_signal.py
+158ae07c22c70dee92a36f10e8952df871846287a12726be4de95aa7eccc77ad probe_log.txt
+08:02:14
+===== 115 2026-12-06T08:02:24.705Z
+USE {
+"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s133; date -u +%H:%M:%S; DRY=1 timeout 1800 python3 -I -B run_long_s133.py > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s133/dry1_stdout.txt 2>&1; echo rc $?; date -u +%H:%M:%S; tail -40 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s133/dry1_stdout.txt | cut -c1-400"
+}
+===== 116 2026-12-06T08:03:48.556Z
+RES 08:02:26
+rc 1
+08:03:48
+[    0.0s 100MB] LONG-S133 start DRY(合成資料) 2026-12-06T08:02:26Z
+[    0.2s 124MB] copy check {'trial_id': True, 'nscore': True, 'chip_score': True, 'bad_mask': True, 'xs_z': True, 'GRID_FH_DSNET': True, 'ok': True}
+[    6.9s 1360MB] panel 4865 x 1222 2008-01-02 -> 2026-10-22
+[   11.4s 1360MB] A2 PIT {'rows': 900, 'violations': 0, 'ok': True}
+[   11.7s 1360MB] A0 {'v3_strict': 'dry：假引擎，不比對', 'v3_x2': 'dry：假引擎，不比對', 'v2_strict': 'dry：假引擎，不比對', 'ok': 'dry'}
+[   13.3s 1360MB] A1 {'FH|excl_none': {'bitwise': True, 'n_trades': 400, 'n_trades_base': 400, 'nflag_total': 0, 'hook_warnings': None}, 'FH|rerank_0': {'bitwise': True, 'n_trades': 400, 'n_trades_base': 400, 'nflag_total': 0, 'hook_warnings': None}, 'FH|tilt_0': {'bitwise': True, 'n_trades': 400, 'n_trades_base': 400, 'nflag_total': 0, 'hook_warnings': []}, 'FH|surge': {'bitwise': True, 'n_trades
+[   16.8s 1360MB] [1/17] base TR 13.81 0.784 VA 9.58 0.575 3s
+[   20.6s 1360MB] [2/17] excl|FH|FH<=-0.5 TR 2.08 0.203 VA 8.06 0.504 7s
+[   24.3s 1360MB] [3/17] excl|FH|FH<=-1 TR 1.92 0.195 VA 3.6 0.282 11s
+[   28.1s 1360MB] [4/17] excl|FH|FH<=-2 TR 8.08 0.51 VA 12.54 0.712 15s
+[   32.3s 1360MB] [5/17] rerank|FH|0.25 TR 5.1 0.36 VA -6.38 -0.258 19s
+[   36.3s 1360MB] [6/17] rerank|FH|0.5 TR 10.79 0.638 VA 11.15 0.648 23s
+[   40.5s 1360MB] [7/17] rerank|FH|1 TR -1.51 0.012 VA 9.2 0.564 27s
+[   44.7s 1360MB] [8/17] tilt|FH|0.25 TR 13.81 0.784 VA 9.58 0.575 31s
+[   48.8s 1360MB] [9/17] tilt|FH|0.5 TR 13.81 0.784 VA 9.58 0.575 35s
+[   52.7s 1360MB] [10/17] excl|DSNET|DSNET<=-0.1 TR 5.32 0.371 VA 11.05 0.646 39s
+[   56.5s 1360MB] [11/17] excl|DSNET|DSNET<=-0.5 TR 5.32 0.371 VA 11.05 0.646 43s
+[   60.5s 1360MB] [12/17] excl|DSNET|DSNET<=-1 TR 27.46 1.366 VA 14.77 0.828 47s
+[   64.5s 1360MB] [13/17] rerank|DSNET|0.25 TR 2.08 0.203 VA 8.06 0.504 51s
+[   68.8s 1360MB] [14/17] rerank|DSNET|0.5 TR 9.67 0.575 VA 9.1 0.556 55s
+[   73.1s 1360MB] [15/17] rerank|DSNET|1 TR 8.08 0.507 VA -2.25 -0.029 60s
+[   77.4s 1360MB] [16/17] tilt|DSNET|0.25 TR 13.81 0.784 VA 9.58 0.575 64s
+[   81.5s 1360MB] [17/17] tilt|DSNET|0.5 TR 13.81 0.784 VA 9.58 0.575 68s
+[   81.5s 1360MB] cells identical to base (20 paths, v3 strict): ['tilt|FH|0.25', 'tilt|FH|0.5', 'tilt|DSNET|0.25', 'tilt|DSNET|0.5']
+Traceback (most recent call last):
+  File "/home/user/-/research/tw_stock_selection/agents/long_s133/run_long_s133.py", line 418, in <module>
+    J['orig_split'] = judge(key, 'OTR', 'OVA')
+                      ~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/home/user/-/research/tw_stock_selection/agents/long_s133/run_long_s133.py", line 373, in judge
+    sl = select(key, trw)
+  File "/home/user/-/research/tw_stock_selection/agents/long_s133/run_long_s133.py", line 345, in select
+    if r['signal'] in {p_['signal'] for p_ in picked}:
+                       ~~^^^^^^^^^^
+TypeError: string indices must be integers, not 'str'
+===== 118 2026-12-06T08:03:56.015Z
+USE {
+"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s133; python3 - <<'EOF'\np='run_long_s133.py'; s=open(p,encoding='utf-8').read()\na=\"\"\"        if r['signal'] in {p_['signal'] for p_ in picked}:\"\"\"\nb=\"\"\"        if r['signal'] in {p_.split('|')[1] for p_ in picked}:\"\"\"\nassert s.count(a)==1; s=s.replace(a,b); open(p,'w',encoding='utf-8').write(s)\nEOF\nsha256sum s133long.py run_long_s133.py probe_signal.py probe_log.txt | awk '{print $1, $2}' > CODE.sha256; date -u +%H:%M:%S; DRY=1 timeout 1800 python3 -I -B run_long_s133.py > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s133/dry2_stdout.txt 2>&1; echo rc $?; date -u +%H:%M:%S; tail -12 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s133/dry2_stdout.txt | cut -c1-600"
+}
+===== 119 2026-12-06T08:05:27.553Z
+RES 08:03:56
+rc 0
+08:05:27
+[   67.9s 1360MB] [14/17] rerank|DSNET|0.5 TR 9.67 0.575 VA 9.1 0.556 55s
+[   72.5s 1360MB] [15/17] rerank|DSNET|1 TR 8.08 0.507 VA -2.25 -0.029 59s
+[   76.7s 1360MB] [16/17] tilt|DSNET|0.25 TR 13.81 0.784 VA 9.58 0.575 64s
+[   81.1s 1360MB] [17/17] tilt|DSNET|0.5 TR 13.81 0.784 VA 9.58 0.575 68s
+[   81.1s 1360MB] cells identical to base (20 paths, v3 strict): ['tilt|FH|0.25', 'tilt|FH|0.5', 'tilt|DSNET|0.25', 'tilt|DSNET|0.5']
+[   81.2s 1360MB] v3_strict qualified 1 picked ['excl|DSNET|DSNET<=-1'] -> [('excl|DSNET|DSNET<=-1', '未通過')] | 未通過 | orig split picked ['excl|DSNET|DSNET<=-1', 'excl|FH|FH<=-2'] [('excl|DSNET|DSNET<=-1', '未通過'), ('excl|FH|FH<=-2', '未通過')] | P3 沒被挑過
+[   81.2s 1360MB] v3_x125 qualified 0 picked [] -> [] | 未通過（訓練段即無候選） | orig split picked [] [] | P3 沒被挑過
+[   81.2s 1360MB] v3_x2 qualified 0 picked [] -> [] | 未通過（訓練段即無候選） | orig split picked [] [] | P3 沒被挑過
+[   81.3s 1360MB] v2_strict qualified 0 picked [] -> [] | 未通過（訓練段即無候選） | orig split picked [] [] | P3 沒被挑過
+[   82.2s 1360MB] placebo excl|DSNET|DSNET<=-1 {'n': 5, 'cand_VA_CAGR': 0.14771882029412509, 'pct_rank': 0.0, 'placebo_med': 0.14771882029412509, 'placebo_p5': 0.14771882029412509, 'placebo_p95': 0.26890370422168286}
+[   86.8s 1360MB] MASK done {'excl|FH|FH<=-0.5': (0.268, 4.58), 'excl|FH|FH<=-1': (-0.097, 8.49), 'excl|FH|FH<=-2': (-0.082, 9.6), 'rerank|FH|0.25': (0.368, 35.0), 'rerank|FH|0.5': (0.325, 17.09), 'rerank|FH|1': (0.355, 1.87), 'tilt|FH|0.25': (0.0, 0.0), 'tilt|FH|0.5': (0.0, 0.0), 'excl|DSNET|DSNET<=-0.1': (-0.238, 1.46), 'excl|DSNET|DSNET<=-0.5': (0.366, -1.17), 'excl|DSNET|DSNET<=-1': (-0.074, 3.52), 'rerank|DSNET|0.25': (-0.082, 9.6), 'rerank|DSNET|0.5': (0.193, 16.35), 'rerank|DSNET|1': (0.137, 10.81), 'tilt|DSNET|0.25': (0.0, 0.0), 'tilt|DSNET|0.5': (0.0, 0.0)}
+[   90.2s 1360MB] done 86.8 s 1360 MB
+===== 121 2026-12-06T08:05:35.778Z
+USE {
+"command": "cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s133/dry; date -u +%H:%M:%S; ls -la; python3 -I -B -c \"\nimport json;d=json.load(open('results.json'))\nprint(list(d)); print(d['desc']['excl|FH|FH<=-0.5']); print(d['concentration_main']['rerank|DSNET|0.5']['top1_share'], d['judge']['v3_strict']['P3']['TR']['P3']); print(d['judge']['v3_strict']['bears_paired']['rerank|DSNET|0.5']['2008']); print(d['drop_best_year'])\n\""
+}
+===== 122 2026-12-06T08:05:36.831Z
+RES 08:05:36
+total 11252
+drwxr-xr-x 2 root root    4096 Dec  6 08:05 .
+drwxr-xr-x 3 root root    4096 Dec  6 08:03 ..
+-rw-r--r-- 1 root root 1499554 Dec  6 08:05 nav_main.csv.gz
+-rw-r--r-- 1 root root 4847178 Dec  6 08:05 nav_paths_v3.csv.gz
+-rw-r--r-- 1 root root 5150157 Dec  6 08:05 results.json
+-rw-r--r-- 1 root root    4367 Dec  6 08:05 run_log_dry.txt
+['task', 'dry', 'n_trials', 'prereg_sha256', 'code_sha256', 'ref_sha256', 'cells', 'engine_sha', 'chip_coverage_in_universe_shift0', 'raw_files', 'cells_identical_to_base', 'bench_0050', 'judge', 'verdict', 'concentration_main', 'desc', 'hook_warnings', 'hook_warnings_main_v3_strict', 'drop_best_year', 'placebo', 'mask_main', 'acceptance', 'paths', 'meta']
+{'avg_targets': 3.5955555555555554, 'overlap_vs_base': 0.8384790222818393, 'months_identical': 109, 'n_months': 225, 'nflag_top20_avg': 3.24, 'nflag_top20_avg_TR': 2.50381679389313, 'nflag_top20_avg_VA': 4.26595744680851, 'months_with_flag': 211}
+0.20715412857294443 0.0
+{'med': 2.159461042314803, 'npos': 12, 'label': '差不多'}
+{'excl|DSNET|DSNET<=-1': {'best_year': 2026, 'VA_CAGR_diff_pp': 5.194473388237797, 'VA_CAGR_diff_drop_best_pp': -0.8298462290018849}}
