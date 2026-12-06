@@ -15,7 +15,7 @@ DATA-07 DATA_MAP 補登草稿（資料席，2026-12-06）
 - 位置：research/tw_stock_selection/data_panel/panel_v2/（檔名同原檔：close_raw、open、high、value、adj、ret、flag、src .parquet、meta.json、delisted_unknown.json；
   另 BUILD_v2.txt、panel_v2.sha256）。程式：data_panel/scripts_v2/build_panel_v2.py、verify_panel_v2.py（CODE.sha256）。紀錄：agents/data_monitor/data07/。
 - 使用規則：**新研究一律用 panel_v2；舊研究維持 data_panel/panel 以便重現**（原檔一個位元組未改，sha256 見 BUILD_v2.txt 第六節）。
-- sha256：adj b94ad876…4805、close_raw e3ac089c…6ecc、flag 7292df35…3abe、high 156459c4…7fede、open 098f7def…acfa、ret e1e6e41b…cfa、
+- sha256：adj b94ad876…4805、close_raw e3ac089c…6ecc、flag 7292df35…3abe、high 156459c4…7fede、open 098f7def…acfa、ret e1e6e41b…2acfa、
   src 328681b7…7975、value 49460519…75ab2、meta a00881d8…19ec、delisted_unknown 8912b162…c585（與原檔同）。
 - 與原檔差異：
   1. 補 2024-01-02～02-05 共 25 交易日、24,901 格（1,003 檔；來源 raw/tsd_extra/daily 上市官方日 K，src＝5 新代碼）；收盤／開盤／最高／成交值（元）對 tsd 與 s75 panel_cs 逐格差 0。
