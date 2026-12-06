@@ -256,4 +256,8 @@ pickle.dump({k: v for k, v in SIG.items()}, open('/tmp/claude-0/-home-user/4a4e2
 # 存 SUE 矩陣供 m3 用
 np.savez_compressed('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon28/sue.npz', Se_h=Se_h, Sr_h=Sr_h, Se_x=Se_x, Sr_x=Sr_x, De=De, De_x=De_x,
                     codes=np.array(codes), K0=K0)
+EL = {}
+for ds, (Se, Sr, ks) in DS.items():
+    EL[ds] = [(x['kq'], x['k']) + scores(Se, Sr, x['kq'], x['k'], 'perp') for x in SIG[(ds, 0, 'Q')]['info']]
+pickle.dump(EL, open('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon28/elig.pkl', 'wb'))
 say('done')
