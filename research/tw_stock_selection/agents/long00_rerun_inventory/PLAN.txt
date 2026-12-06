@@ -120,3 +120,8 @@ F. prereg_template.txt：預設切法、七段空頭、v2／v3 選擇、代理�
 【2026-12-06 總監追加】PREREG 引用檔的 sha 以 longtool.py、longlib.py 為準；README 可能因新增規則而變動，變動要在 FINDINGS 註明，不算違規。
 
 試驗數通則（總監，2026-12-06，依 MON-18／MON-19）：長期重跑同一家族時，扣除「已計入」的格照原研究的扣法（原研究扣幾格就扣幾格，例如原 S17 扣兩個 STD 格＝+12）；逐位等於長期基底的格一律屬驗收格、不計。PREREG 起算值以寫 PREREG 當下 ledger 最新列為準，事後更正由總監在 ledger 與 ERRATA 調整。
+
+試驗數通則補充（2026-12-06 總監裁定，依 MON-28／MON-32／MON-35 意見）：
+  自本日起新寫 PREREG 的題目：長期版某格若與 ledger 上已計入的長期格「逐日淨值完全相同」（20 條路徑、到分），只在最早入帳的題目計一次，後題不重計，
+  並在 PREREG／FINDINGS 寫明對應的已計格。寫 PREREG 時研究員須先查重複（讀既有 long_* 的 navs／nav_paths）。
+  已入帳的 LONG-S38、LONG-S47、LONG-S48 不回溯改動（屬保守高估，DSR 差 ≤0.0002，不影響任何判定），以免既有 DSR 與 ERRATA 全數連動。
