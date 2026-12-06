@@ -2,9 +2,9 @@ MON-55 稽核報告：MIX-05 前推工具 v4（FWD-03；commit 662a5565；CODE_v
 ==========================================================================================================
 數據監控組，2026-12-06（UTC）。監控員未參與 MIX-05／FWD-01～03。只用唯讀 git（--no-optional-locks）；未寫 forward/ 頂層任何檔；未碰 o_g8p2a_protocol_addendum、
 live_tracking、o_forward_infra_live、audit_daily/log.csv；不連網、未用 TAIFEX；一律 python3 -I -B。
-紀律核對：forward/ 頂層 31 檔在每支攻擊腳本前後 sha＋mtime_ns 完全相同（各 *_results.csv 的 Z 列）；snapshot_before.csv／snapshot_after.csv（forward/ 遞迴 840 餘檔）相同。
+紀律核對：forward/ 頂層 31 檔在每支攻擊腳本前後 sha＋mtime_ns 完全相同（各 *_results.csv 的 Z 列）；snapshot_before.csv／snapshot_after.csv（forward/ 遞迴 844 檔）相同。
   註：稽核期間 HEAD 由 662a5565 前進到 4fab8bb2（每日例行）→ 4b3d29e5、59ae3944（總監的「MON-55 稽核進行中快照」，只含本資料夾檔案與每日例行資料）；
-  已在 59ae3944 重跑完整性（11/11 OK），v4 程式、CODE_v4、凍結檔、PREREG 均未被觸及。.git 的 HEAD／refs 變動為上述 commit 所致，非本監控員所為。
+  已在 59ae3944 重跑完整性（11/11 OK），v4 程式、CODE_v4、凍結檔、PREREG 均未被觸及；收尾時 HEAD 再前進到 7356839b（MIX-06-SEL 選題盤點），mix05／swing02／long_base_v3／o_ext_canslim_xs／s75 無任何變動，CODE_v4 列出檔 sha 仍全符。.git 的 HEAD／refs 變動為上述 commit 所致，非本監控員所為。
 git 攻擊用的暫存 repo 以 Python 直接寫 git 物件（blob／tree／commit／refs／reflog／shallow）建在 scratchpad，未執行任何寫入型 git 指令。
 
 總判定
@@ -125,7 +125,7 @@ D16 名單階段的 TOCTOU：loader_v4.load 讀檔與 manifest_of 算 sha 是兩
 - 會誤擋（依可能性排序）：
   1. 他組在 swing02／long_base_v3／o_ext_canslim_xs 新增或修改 .py → rc5（D14、U04）。
   2. 新 session 的淺層 clone 不含 b3f82215 → rc5（R13）：本 repo 15 天 425 個 commit，錨點之後已有 8 個；create_session 預設 clone_depth＝50，
-     以目前速度約一週後新 clone 就不含錨點。12-31 若在新 session 執行，須先 git fetch --deepen（或 --shallow-since=2026-12-01）並確認 merge-base --is-ancestor。
+     以目前速度（約每天 28 個）兩天內新 clone 就不含錨點。12-31 若在新 session 執行，須先 git fetch --deepen（或 --shallow-since=2026-12-01）並確認 merge-base --is-ancestor。
   3. 資料組重新產生延伸含息檔時改了 ≤10-22 的數字格式 → rc4（D13、P04）。
   4. 另一 session 對同一分支 push 觸及 forward/ 紀錄的 commit 後 fetch → rc5（G07，依設計）。
   5. 0050 真停牌而 tsd 以無成交列列出 → rc4（D7）；停牌 >5 日 → rc4（R9 設計）。
@@ -135,7 +135,7 @@ D16 名單階段的 TOCTOU：loader_v4.load 讀檔與 manifest_of 算 sha 是兩
 六、12-31 首判全流程（任務 4；合成延伸資料＋測試 tracker／模擬提交；mon55_data_e2e.py E01～E07）
 12-31 16:00 只有含息檔 → rc2；19:00 tsd 到 12-31、trading_days 未更新 → rc2；20:00 tsd 與 trading_days 都到但含息檔只到 12-30 → rc2；
 21:00 三者齊 → --dry rc0、正式 rc0（decision 12-31，last_calendar_day，counted True）；01-04 晚 --ohlc → rc0，decision 一致不重寫、execution 01-04。
-登錄組 #1 → 驗收 PASS（A5 53 日）→ 選組 #1 → 名單 10 檔（E07；與 FWD-03 E4 相同名單）。tsd 在 12-31 晚上更新這個現實情境沒有問題：
+登錄組 #1 → 驗收 PASS（A5 53 日）→ 選組 #1（E07）；同組名單 10 檔與 FWD-03 E4 完全相同（A00）。tsd 在 12-31 晚上更新這個現實情境沒有問題：
 程式只要求「跑的當下」tsd 涵蓋所需日期，未涵蓋一律 rc2，不會寫錯。
 
 七、SPEC 十「總監 12-31 收盤前必做」是否足夠：大致正確，但缺下列 5 項（建議總監直接照做，不必改程式）
