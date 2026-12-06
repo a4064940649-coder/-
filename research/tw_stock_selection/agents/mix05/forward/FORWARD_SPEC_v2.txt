@@ -1,0 +1,91 @@
+MIX-05 前推操作程序 v2（FWD-01，2026-12-06 UTC；研究席）
+==========================================================================================================
+依據：agents/mix05/PREREG.txt（sha256 57ded5ca…a5e4，2026-12-06T17:54:00Z 定版）第六～十節；ERRATA.txt 第六項；MON-51 報告第五節 B～E。
+本檔只補「程序」，不改任何規則：環境定義、判斷時點、格（M3／M4）、引擎、成本、可評估條件 E1～E3、判定 K1～K4、兩格擇一，全部以 PREREG 為準。
+本檔與 PREREG 不一致時以 PREREG 為準。舊檔 FORWARD_SPEC.txt、monthly_check.py、forward_eval.py 原樣保留（不改），前推一律改用 v2 程式。
+
+一、v2 程式（全部在 agents/mix05/forward/；sha 見 forward/CODE_v2.sha256，所有 v2 程式執行前核對，不符即拒寫）
+| 程式 | 做什麼 | 寫什麼 |
+| fwdv2lib.py | 共用：證交所市場層級日曆、CODE_v2 核對、嚴格讀檔、只追加 | 不寫檔 |
+| loader_v2.py | 載入層：只把凍結 load_real() 的面板快取資料夾、0050 含息檔、資料結束日換成延伸版，再原樣呼叫 | 不寫檔 |
+| monthly_check_v2.py | 每月判斷紀錄（取代 monthly_check.py） | forward/forward_tracker.csv（只追加） |
+| picks_snapshot.py | 每季選股名單當期留存（PREREG 八-4） | forward/picks_<訊號日>.csv、forward/picks_ledger.csv（只追加） |
+| acceptance_check.py | 延伸資料接上後的載入層驗收（歷史 2007-12-31～2026-10-22 與 nav_hist.csv.gz 逐日差 0） | forward/acceptance_<UTC>.json（只新建） |
+| forward_eval_v2.py | 評估（import 凍結 forward_eval.evaluate 原樣計算，加延期鎖定、窗末鎖定、驗收閘門） | forward/forward_eval_v2_<評估日>.json（只新建）、forward/forward_eval_v2_ledger.csv（只追加） |
+凍結依賴（sha 與 CODE.sha256 相同、不改）：mix05lib.py、mix04lib_copy.py、mix02_mixlib_copy.py、forward_eval.py、PREREG.txt、swinglib／cslib／longlib。
+一律在 agents/mix05/ 下以 python3 -I -B（-W ignore）執行；不連網、不下單、不寫 forward/ 以外任何地方。
+
+二、交易日曆（不可用 0050 日期當日曆；DATA_MAP MON-40：0050 分割停牌 2025-06-11～17 市場照常交易）
+- 主來源：raw/tsd_extra/daily/*/*.parquet 中 market=twse 且有收盤價的股票數 ≥300 的日期（＝GOV-01 市場層級主日曆 2015 起的定義；GOV-01 以 8 個來源交叉核對 0 缺 0 多）。
+  資料組每日更新；目前 2015-01-05～2026-12-04 共 2,905 日。
+- 交叉核對：raw/ext_ownership/trading_days.txt（目前到 2026-12-03）；涵蓋到下月時兩者該月交易日必須完全相同，否則報錯拒寫。
+- 參考不用：agents/data02_collect/trading_days_twse_2004_2026.txt（2015 起與主來源逐日相同，但為一次性快照）。
+- 本機沒有證交所官方「未來」休市日檔：日曆只能確認已發生的交易日。「該月最後交易日」的確認方式：
+  calendar_next_month（日曆已有下月日期）／calendar_last_calendar_day（日曆最後一日就是該月最後一個日曆日，例 12-31）／manual_assume_last（人工，限制見四）。
+  年底窗末（forward_eval_v2）只接受前兩種：須日曆已有下一年第一個交易日，或日曆含 12-31。
+
+三、角色與時程（每月）
+| 時點（台北） | 誰 | 做什麼 | 輸出 |
+| 每月最後交易日 13:30 收盤後 | 資料組 | 更新 0050 含息收盤檔（date, adj；含當日）與 tsd 上市日 K（＝日曆，含當日）；交新檔路徑給研究席 | 資料檔（各自原位） |
+| 同上，資料到後 | 研究席 | monthly_check_v2 --month YYYY-MM --e50 <新含息檔> 2>&1 \| tee -a forward/monthly_check_v2_log.txt | forward_tracker.csv：decision 列 |
+| 下月第一個交易日收盤後 | 資料組 | 更新 0050 官方 OHLC（date, open, high, low, close）與日 K | 資料檔 |
+| 同上 | 研究席 | 同一月份再跑一次並加 --ohlc <OHLC 檔>（tee -a 同上） | execution 列（＋若上月用 --assume-last，自動複核 → confirm 或 mismatch） |
+| 同上，rc＝0 且列已寫齊 | 總監 | git commit forward/forward_tracker.csv、forward/monthly_check_v2_log.txt（commit 訊息寫月份與 rc） | git 證據 |
+| 季底月（3、6、9、12）之後，延伸面板涵蓋訊號日時 | 資料組 | 交延伸面板快取（panel_cs.npz、innov.npz、e50_ohlc.csv，結構同歷史）到「非暫存」位置 | 面板快取 |
+| 同上 | 研究席 | acceptance_check（PASS 才可續）→ picks_snapshot --real --signal-date <季底最後交易日> | acceptance_<UTC>.json；picks_<訊號日>.csv、picks_ledger.csv |
+| 同上 | 總監 | git commit 驗收 JSON、picks 檔與 ledger | git 證據 |
+回傳碼處理（monthly_check_v2）：0＝已寫或已存在一致；2＝資料不足（補資料後重跑，不得改用其他檔「湊」）；3＝與既有紀錄不一致（mismatch 已記，
+總監查原因並寫 ERRATA；不覆寫、不刪列）；4＝輸入資料錯誤（空白值、同日重複、非交易日列、無法解析；退回資料組修正後重跑）；5＝程式 sha 不符或程序拒絕（不得改程式繞過）。
+0050 在月底最後交易日停牌（含息檔沒有該日）：rc 2 拒寫；由總監決定並寫 ERRATA，前推淨值一律以 forward_eval 引擎（含息收盤向前帶到市場日曆）為準（PREREG 六-2）。
+
+四、--assume-last 的使用限制（程式強制 (a)～(c)；(d)、(e) 為操作規範）
+(a) 只在日曆「已含」該日、還沒有下月日期、且該日不是該月最後一個日曆日時才需要（例：月底落在週末，最後交易日為週五）。12-31 這類月底當天日曆已更新者不需要。
+(b) 該日之後到月底只剩週六、週日；有任何平日就拒絕（等日曆更新）。週六補班日：使用前先查證交所當年度「休市及補行交易日」公告，有補班就不得使用。
+(c) 執行時間須在該日台北 13:30 收盤後（UTC 05:30 後）。
+(d) 使用時在 monthly_check_v2_log.txt 寫明查證的公告與查證人；正式 tracker 不接受 --now-utc、--calendar、--code-file（只限測試）。
+(e) 下月第一個交易日資料到時一定要再跑一次：日曆複核一致 → 追加 confirm 列；不一致（例如漏看補班日）→ mismatch 列、rc 3，總監寫 ERRATA，前推以 forward_eval 引擎為準。
+
+五、第一次前推判斷（2026-12-31，週四）
+1. 2026-12-31 收盤後：資料組把含息檔、日 K 更新到 12-31（日曆最後一日＝12-31＝月底最後日曆日 → 不需 --assume-last）。
+   python3 -I -B forward/monthly_check_v2.py --month 2026-12 --e50 <含息檔到 12-31> 2>&1 | tee -a forward/monthly_check_v2_log.txt
+   → forward_tracker.csv 第一列（decision，counted True，quarter_end True）。
+2. 2027-01-04（預計第一個交易日）收盤後：加 --ohlc 再跑 → execution 列（0050 官方開盤價、含息開盤指數）。總監 commit。
+3. 2026-Q4 名單：延伸面板涵蓋 2026-12-31 後 → acceptance_check（PASS）→ picks_snapshot --real --signal-date 2026-12-31 → picks_2026-12-31.csv（記產生時間；晚於 2027-01-04 執行日須在 FINDINGS 揭露，PREREG 六-2）。
+   名單只用 ≤ 訊號日資料（載入層 END＝12-31 所在月最後日曆日＋1 日）。
+
+六、評估日程序（forward_eval_v2）
+| 評估 | 窗末（證交所該年最後交易日；以日曆確認） | 何時可跑 | 性質 |
+| 2027-12-31 中期 | 2027 年最後交易日 | 日曆出現 2028 第一個交易日、延伸面板涵蓋窗末且驗收 PASS 後 | 只描述，不判定、不對外發布（只存 forward/） |
+| 2028-12-31 主評估 | 2028 年最後交易日（12-31 為週日，預計 12-29） | 日曆出現 2029 第一個交易日後 | 判定；可評估的格即為最終 |
+| 2029-12-31、2030-12-31 | 各該年最後交易日 | 同上 | 只重算前一評估日「無法評估」的格；2030 仍無法評估＝未能驗證（結案） |
+指令：python3 -I -B -W ignore forward/forward_eval_v2.py --real --eval-date 2028-12-31 --panel-cache <延伸面板> --e50 <延伸含息檔> --acceptance forward/acceptance_<UTC>.json 2>&1 | tee -a forward/forward_eval_v2_log.txt
+程式強制：
+- 依序：前一評估日的 v2 JSON 必須存在且 sha 與 ledger 登記相同，否則拒跑（中期也要先跑；中期窗末固定，晚跑結果相同）。
+- 每個評估日只跑一次：ledger 已有 written 或 JSON 已存在即拒跑（刪 JSON 也不能重跑）；被拒的執行也記入 ledger。
+- 已定案格（通過／不通過）沿用原判定、不重算、不寫新數字；兩格都定案後拒跑之後的評估日。整體在延期期間寫「暫定」，最後一格定案時合併。
+- 窗末＝該年證交所最後交易日；載入層 END＝窗末（資料結束日無操作彈性）；面板在 [2026-12-31, 窗末] 的日期須與市場日曆逐日相同。
+- 須有 acceptance_check 對同一組輸入檔（panel_cs.npz、innov.npz、e50_ohlc.csv、含息檔 sha）的 PASS 紀錄。
+- 名單核對：評估 JSON 的季名單與 picks_<訊號日>.csv 第 1 版逐檔比對（picks_audit），不同須揭露。
+- 每個評估 JSON 產生後，總監立即 commit（JSON＋ledger＋log），留 git 證據；JSON sha 另記在 ledger。
+
+七、載入層驗收（acceptance_check；事前寫死的標準）
+- A（門檻）：以延伸版路徑載入、END＝2026-10-22，凍結引擎重跑 M3、M4、C_SEL、B3／B4 日判、0050、三個成本×2、比例與環境欄，
+  與 agents/mix05/nav_hist.csv.gz 4,619 日 × 15 欄四捨五入 4 位的 CSV 逐位元組相同（＝逐日差 0）→ PASS；否則 FAIL，不得用於 picks_snapshot、forward_eval_v2。
+- B（診斷）：END＝延伸面板最後一日，只比 ≤2026-10-22；不為 0 時列出最大差與第一個差異日，總監在 ERRATA 揭露原因（歷史資料修正，或舊面板截在 10-22 的期末效應）。
+- 任何輸入檔換版（sha 改變）都要重跑驗收。延伸面板若結構不同而必須改 loader_v2.py：另存新版、新 sha 入 CODE_v2（新版檔）與 ERRATA，重跑驗收。
+- 自測（2026-12-06，現有輸入、面板到 2026-10-22）：PASS，逐位元組相同（test_v2/ac/acceptance_current_inputs.json）。
+
+八、判定條件的註記（MON-51；不改規則，只改寫法）
+- E2 後半條「F 內至少 1 個月底判斷為非多頭」：2026-11 起 0050 日判已轉空頭，若 2026-12-31 首判即為非多頭，這一條第一個月就成立，實質失效；
+  可評估實際只靠「切換 ≥3 次」與 E1、E3。forward_eval_v2 的 JSON 分列 E2 兩半（E2_parts），判定仍用 PREREG 原式。
+- E3「0050 在 F 內 MDD 深於 −15%」是事前寫明的條件化評估：結論必須寫成「在 0050 出現 ≥15% 回撤的前推期內」，不得寫成無條件有效。
+- 對外摘要先寫「未驗證、待前推」，再列數字（ERRATA 對外摘要原則）。中期檢視結果不對外發布。
+
+九、首判前還需要的資料（資料組；本題不自行抓資料）
+1. 0050 含息收盤檔延伸版（目前 v2_2026-11-21 只到 2026-11-20）：至少涵蓋 2026-12-31，之後每月底更新；格式 date, adj，無空白、無重複、無非交易日列。
+2. tsd 上市日 K（＝交易日曆主來源）更新到 2026-12-31（目前到 2026-12-04）；ext_ownership/trading_days.txt 同步（交叉核對）。
+3. 0050 官方 OHLC 延伸到 2027-01-04（目前快取 e50_ohlc.csv 只到 2026-10-30）。
+4. 延伸面板快取（panel_cs.npz＋innov.npz＋e50_ohlc.csv，結構同 S75 連續面板；目前 panel_cs 到 2026-10-30、innov 到 2026-10-22，
+   且位於 scratchpad 暫存區，重開機可能消失）：至少涵蓋 2026-12-31（Q4 名單）並放在非暫存位置；其他輸入（本益比、處置／全額交割、
+   月營收 tw_revenue.csv、財報 fin_long.parquet＋filing_dates、定存利率 A13Rate）原地延伸到同期。接上後先跑 acceptance_check。
+5. 證交所 2027 年「休市及補行交易日」公告（人工查證用；--assume-last 情境）。

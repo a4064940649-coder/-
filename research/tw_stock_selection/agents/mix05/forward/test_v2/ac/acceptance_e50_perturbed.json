@@ -1,0 +1,63 @@
+{
+ "run_utc": "2026-12-06T18:44:06Z",
+ "tool": "acceptance_check",
+ "panel_cache": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/s75/cache_cont",
+ "e50": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd01_test_scratch/e50_perturbed.csv",
+ "inputs_sha256": {
+  "panel_cs.npz": "77a6aeee7c54fcc5ea55667a51416be9a762d7b1336e3f35abdaf4dca0f37a5a",
+  "innov.npz": "940ce4b1268077ca46acb8ac74ebaf5c8edde77c8050ecf2f623e3aeaa9771e0",
+  "e50_ohlc.csv": "81e8f9819c2a36d610c0540f7d745470e807fcd86d207180eebf8b01292cfdc8",
+  "e50_spliced": "2cff971d3fa6942eff21d0157f6f2e80226973da45c901ab5c092ddaa7e8d66b"
+ },
+ "nav_hist_sha256": "33370507efaebca1fac4ebcf09e02857683f1fe345cbcadc6a3623362a5dc7e3",
+ "panel_last_date": "2026-10-22",
+ "code": {
+  "code_v2_sha256": "c75f6b0f6699b632d2be7c340c7dbee24c26be77ab04673fd422b23b79a59a74",
+  "script_sha256": "3f8a93f71d1d1662c18da09ac2757f6ab3294d94a0815927dd687e90e6024223",
+  "prereg_sha256": "57ded5cacd560ca64f2fdbd6712470f5fdf1c894c43a1625407a6fa5b615a5e4"
+ },
+ "rule": "A（END＝2026-10-22）nav_hist 15 欄逐日差 0（CSV 逐位元組相同）＝PASS；B 為診斷",
+ "A_meta": {
+  "panel_cache": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/s75/cache_cont",
+  "e50": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd01_test_scratch/e50_perturbed.csv",
+  "end": "2026-10-22",
+  "idx_first": "2007-01-02",
+  "idx_last": "2026-10-22",
+  "n_days": 4865
+ },
+ "A": {
+  "bytes_identical": false,
+  "n_ref": 4619,
+  "n_new": 4619,
+  "cols_equal": true,
+  "dates_equal": true,
+  "max_abs_diff": {
+   "M3": 0.0,
+   "M4": 220332.66569999978,
+   "C_SEL": 0.0,
+   "B3_daily": 0.0,
+   "B4_daily": 0.0,
+   "E50": 133993.69940000027,
+   "M3__x2": 0.0,
+   "M4__x2": 163545.77529999986,
+   "C_SEL__x2": 0.0,
+   "M3__stockfrac": 0.0,
+   "M3__e50frac": 0.0,
+   "M4__stockfrac": 0.0,
+   "M4__e50frac": 0.0,
+   "regime_daily_close": 0.0,
+   "regime_monthend_held": 0.0
+  },
+  "n_days_diff": 1,
+  "first_diff_date": "2016-03-15",
+  "max_abs_diff_all": 220332.66569999978,
+  "zero": false
+ },
+ "B": {
+  "skipped": true,
+  "reason": "面板最後一日＝2026-10-22，B 與 A 相同"
+ },
+ "status": "FAIL",
+ "B_needs_disclosure": false,
+ "runtime_sec": 15.6
+}
