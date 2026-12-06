@@ -1,0 +1,165 @@
+MON-53 稽核報告：FWD-01 為 MIX-05 前推所做的工具 v2（agents/mix05/forward/：fwdv2lib、loader_v2、monthly_check_v2、forward_eval_v2、picks_snapshot、acceptance_check、CODE_v2.sha256、FORWARD_SPEC_v2、test_v2/）
+==========================================================================================================
+數據監控組，2026-12-06（UTC）。監控員未參與 MIX-05／FWD-01。不連網、不 commit；未改任何被檢查的檔；未建立或寫入 agents/mix05/forward/ 下任何檔（測試前後 forward/ 81 檔 sha 與 mtime_ns 全同，
+forward_snapshot_before.csv／after.csv；forward_tracker.csv、評估 ledger、picks、評估 JSON、驗收 JSON 都不存在）；未碰 o_g8p2a_protocol_addendum／live_tracking／o_forward_infra_live／audit_daily/log.csv。
+讀資料一律 python3 -I -B。mon53/ 只有 .txt／.csv／.py；會產生 JSON 的評估、名單、驗收輸出與測試面板快取都放 scratchpad（mon53／mon53_ac／mon53_ext1030／mon53_endcache）。
+v2 程式一律當黑盒子以子程序呼叫（不 import test_v2 的任何測試邏輯）；只有 mon53_endeffect／endcheck2／accept_test 的「歷史描述計算」直接 import 凍結的 mix05lib（同 MON-51 做法）。
+
+總判定
+------
+有錯需修正（規則未被改；程序漏洞 9 項＋文字 3 項；其中 1 項是「延伸面板一接上就無法執行」的阻斷錯誤）。
+- 凍結規則：v2 沒有改任何規則。判斷公式、格權重、切換定義、引擎、E1～E3、K1～K4 全部呼叫凍結 mix05lib／mix04lib_copy／forward_eval.evaluate；凍結檔 sha 與 CODE.sha256、PREREG.sha256、CODE_v2.sha256 32 列全部相符；
+  forward/ 原三檔與 git 0f594630 逐位元組相同、mtime 18:00:09～18:00:51 未變。
+- 可否在 2026-12-31 首判使用：
+  * monthly_check_v2：可以（有條件）。對抗性測試中非月底、日曆不完整、重複寫入、sha 不符、正式 tracker 加替代日曆／--now-utc 等全部被拒；條件是 12-31 收盤後 tsd 日K 與 0050 含息檔都已更新到 12-31、
+    以預設日曆寫正式 tracker、跑完由總監 commit。
+  * acceptance_check、picks_snapshot、forward_eval_v2：還不能用。凍結的 swinglib.load_prices 只把 panel_cs 截到 END，不截 innov.npz（會 assert 兩者形狀相同），loader_v2 也沒有截。
+    延伸面板只要照 FORWARD_SPEC_v2 九-4 的規格交付（innov 與 panel 同長、超過 END），驗收 A（END＝10-22）、名單（END＝月底＋1 日）、評估（END＝窗末）三者都會 AssertionError。
+    我用 innov 補到 10-30 的副本以黑盒子跑 acceptance_check：rc 1、traceback、沒有 JSON。FWD-01 自測 PASS 只因為現有 innov 剛好截在 10-22。
+    2026-Q4 名單必須等 loader_v2 修好（另存 sha、重跑測試）才產生得出來；名單晚於 2027-01-04 執行日依 PREREG 六-2 揭露即可，不影響首判的 decision 列。
+  * forward_eval_v2 到 2028-01 才需要用，但延期鎖定可以被繞過（改 ledger／改 JSON），驗收 JSON 也可以手寫偽造，2027-12-31 中期檢視前必須補上。
+
+一、凍結規則是否被改（任務 1）
+------------------------------
+1. sha（mon53_integrity.py；integrity_sha.csv、integrity_stdout.txt）：
+   - CODE.sha256 共 7 列＋註解 3 列（swinglib、cslib、longlib）、CODE_v2.sha256 共 14 列（含 test_v2.py 註解列），全部與現檔相同。PREREG.sha256 57ded5ca… 與 PREREG.txt 相同。
+   - CODE 與 CODE_v2 共同的 4 列（mix05lib 211eabf5、mix04lib_copy fa53e800、mix02_mixlib_copy e6b3687d、forward_eval 7ef5f0b0）登記值相同。
+   - mix04lib_copy／mix02_mixlib_copy 與 agents/mix04 原檔逐位元組相同。
+   - forward/ 原三檔（FORWARD_SPEC.txt 17ebf0ac、monthly_check_log.txt f726d815、selftest_pre_forward.csv e5ca2629）與 git 0f594630（MIX-05 入帳）版本 sha 相同；
+     mtime 18:00:09.40／18:00:10.39／18:00:51.24，與 MON-51 記錄的時序相同。
+   - 時序：v2 程式 18:30:04～18:39:21 ＜ test_v2.py 18:39:26 ＜ FORWARD_SPEC_v2 18:40:27 ＜ CODE_v2 18:42:45.8 ＜ test_v2 輸出 18:43～18:44:52 ＜ git 10862539（18:45:56）。
+     工作樹與 10862539 沒有差異（git status 為空）。
+2. 邏輯（逐行閱讀＋AST 靜態檢查）：
+   - monthly_check_v2.decide：環境用 M.regime_on_rows（同 v1）、權重用 M.target、切換用 M.CELLS[c][g]≠M.CELLS[c][gp]（同 v1）、不足 261 列拒（同 v1）；D8 對照欄用 L.regime_daily。程式內沒有自訂規則數字。
+   - forward_eval_v2：結果一律由凍結 FE0.evaluate(D, tE, start, interim) 算出；v2 只加鎖定、窗末、閘門，再把 final／overall 依 PREREG 六-3 合併（已定案格沿用、未定案格延期重算、最後一年仍無法評估就結案為未能驗證）。
+     「逐格延期」是 MON-51 建議的解讀，PREREG 原文寫的是「主評估為無法評估就延期」；兩格分別判定的前提下，這個解讀合理，而且已經寫死在程式裡。
+   - 對凍結模組屬性的指派只有 loader_v2 的 SL.CACHE／SL.E50_SPLICED／SL.END／MX.END，以及 forward_eval_v2／picks_snapshot 的 MX.END（合成截斷與名單 END），都屬載入層；
+     沒有任何程式指派規則常數。
+   - acceptance_check.nav_frame 與 run.py 產生 nav_hist 的程式一致（PASS 時逐位元組相同可證）。
+   ⇒ v2 只換了載入路徑與程序，判斷邏輯仍走凍結程式。成立。
+
+二、對抗性測試（任務 2；mon53_adv_test.py、adv_results.csv、adv_stdout.txt；合成輸入在 mon53/adv/in/，測試 tracker 在 mon53/adv/mc/）
+--------------------------------------------------------------------------------------------------------------------------------
+共 40 項：29 項被拒或正確處理；11 項沒有防住，其中 2 項（MC04、FE09）是設計上本來就不管的程序風險，9 項是漏洞。
+A. 被拒或正確處理（29）：
+   MC02／MC03 同月份重跑、或換 0050 檔名但內容相同 → 不寫，位元組不變。MC05 非月底（資料到 12-15）寫 12 月 → rc2，加 --assume-last 也 rc2。MC06 日曆到 12-30、12-31 是平日 → --assume-last 拒。
+   MC07 --assume-last 在 01-29 收盤前（05:29Z）或用系統時鐘（今天 12-06）→ rc2。
+   MC08 改系統時間的環境變數 TZ＝Kiritimati／GMT-14、FAKETIME、SOURCE_DATE_EPOCH，以及用 PYTHONPATH 注入假 fwdv2lib／time → 都 rc2，沒有載入假模組（程式只取 UTC，-I 忽略 PYTHONPATH）；
+   MC08b 不帶 -I 也沒載入（程式自己把 forward/ 插在 sys.path 最前面）。
+   MC10 日曆缺 12-31、但 0050 檔有 12-31 → rc4。MC13 正式 tracker 加 --calendar／--now-utc／--code-file、路徑寫成 ../ 或 ./ 變體、經符號連結資料夾 → 全部 rc5，正式 tracker 沒被建立。
+   MC15 資料修正讓環境改變 → mismatch 只寫 1 列，原列不動。MC16 execution 列寫一次、開盤價被改 → mismatch_exec 只 1 列。
+   MC17 CODE_v2 中 fwdv2lib／PREREG 的登記值被改、程式複本改一行註解、CODE 檔不存在 → 全部 rc5。
+   MC19 非數值、負值、日期格式錯（2026/12/31）、缺 adj 欄、週日假列 → rc4。MC20 0050 檔偽造日曆之後的「下月」列，想讓月底被確認 → rc2（只認日曆）。
+   MC21 無效月份 → rc1，未涵蓋的未來月份 → rc2，副檔名 .CSV → rc5。MC22 --dry 不寫。MC23 測試 tracker 可用替代日曆偽造未來月份（設計允許），但列內 calendar_src 會寫出替代日曆路徑，可追查。
+   FE01 跳過中期 → 拒。FE02／FE03 重跑、或只刪 JSON 後重跑 → 拒。FE06 兩格都已定案後跑下一評估日 → 拒。FE08 把 JSON 改名 → 拒。FE10 評估日寫成 12-29、或資料不足 → 拒。
+   FE12 正式資料夾跑 --synthetic、或 --real 加 --calendar／--code-file → rc5，forward/ 沒有產生任何檔。
+   PK01 重跑不寫。PK02 非季底、非月底最後交易日、正式資料夾跑合成、真實訊號日早於 2026-12-31 → 全部 rc5。
+B. 沒有防住（9 項漏洞＋2 項設計外）：
+   FE04 改 ledger：刪 JSON，再把 ledger 裡的 written 列刪掉 → 同一評估日可以重跑（rc0）。
+   FE05 刪 JSON 和整個 ledger → 可以重跑。程式註解和 SPEC 說「刪檔也不得重跑」，與實際不符。
+   FE07 改 JSON＋改 ledger：把已定案的 2023 JSON 中 final 改成 pending，同時改 ledger 的 sha → 2024 照跑。合成例中，原本 2023 兩格都「不通過」，竄改後 2024 變成 M3「通過」、整體「部分成立」。
+        ⇒ 「第一個可評估日即最終」實際只靠 git commit 保護，程式本身的鎖定防不住改檔。
+   FE13／PK03 驗收閘門可以偽造：手寫一個 {"status":"PASS","inputs_sha256":{4 檔 sha}} 的 JSON（沒跑 acceptance_check），forward_eval_v2 與 picks_snapshot 真實模式都放行；
+        這次只是因為面板還沒涵蓋 2027 年底或 12-31 才被拒。閘門不核對驗收 JSON 本身的 sha、它的程式 sha、nav_hist sha，也沒有登錄。
+   FE09（設計外）＋FE13 真實模式可以在非正式資料夾執行，也可以加替代日曆。等於可以私下用不同版本的延伸輸入預覽前推結果，再挑一組拿去正式執行。
+   FE11 forward_eval_v2 決定年底窗末只看主日曆一個來源，不做交叉核對。用替代日曆拿掉 2023-12-29，窗末就提前到 12-28 照跑。正式路徑雖然禁止替代日曆，但如果 tsd 漏抓年底最後一日，同樣會發生。
+   MC11 日曆與 0050 檔同時缺 12-31（同一來源漏列），且已有 1 月日期 → 以 12-30 當月底寫入。
+        MC12a（函式層）：預設路徑的交叉核對只有在交叉來源「已有下月日期」時才比；交叉來源落後就只註記「未核對」照寫。
+        12 月是靠「日曆最後一日＝12-31」確認，也就是當晚就寫，此時 trading_days.txt（比主來源晚 1 日）一定還沒有 1 月日期，所以首判當晚交叉核對實際上不會執行。
+   MC14 same_path 用 resolve()，不認得硬連結（same_path False、samefile True）。正式 tracker 建立後，只要對它做一個硬連結，就能用 --calendar／--now-utc 寫進正式 tracker。
+   MC18 verify_code 核對的是 agents/mix05/forward/ 下「正式路徑」的檔，不是實際被 import 的模組檔。把未改的 monthly_check_v2 複本放進另一個叫 forward/ 的資料夾，旁邊放一個改過的 fwdv2lib
+        （任何月份都當成已確認月底），就能用只到 12-15 的資料寫入 2026-12 decision，而列內 script_sha256 a32c9f66…、code_v2 c75f6b0f… 看起來完全正常。
+        （程式自我核對有其固有限制；至少應核對各模組的 __file__ 是正式路徑。）
+   MC04（設計外）換 tracker 檔名就是新紀錄；正式紀錄只能靠固定路徑＋git 認定。
+C. 小缺：MC15 第二個修正檔（×0.55）的判定差異與第一個相同，所以不再寫 mismatch，該檔 sha 沒有留痕。
+
+三、交易日曆（任務 3；mon53_calendar.py、calendar_compare.csv、calendar_monthend.csv、calendar_stdout.txt）
+------------------------------------------------------------------------------------------------
+1. tsd 上市日K（market=twse）2015-01-05～2026-12-04：「收盤>0 的檔數 ≥300」與「有列」（GOV-01 B0 的定義）都是 2,905 日，完全相同。每日檔數最少 898（2015-01-19），2024 起最少 1,199。
+   300 門檻離實際值很遠，正常日不會被誤刪；但它也擋不住「當日只抓到部分個股」的情況（部分資料仍會 ≥300，好在這種情況下日期本身仍是真的交易日）。
+   SPEC 寫「≥300＝GOV-01 定義」措辭不精確：GOV-01 是「有列」，兩者結果相同。
+2. 交叉來源比對：與 ext_ownership/trading_days.txt（到 12-03）2,904 日 0 缺、0 多；近 3 年（2024 起）707 日 0 差；與 data02 快照 2,905 日 0 差。
+   2023-01～2026-11 共 47 個月底最後交易日，兩來源 0 個不同。
+3. 週六補班：2015 起 8 日（2016-01-30～2018-12-22），主日曆全含，與 GOV-01 B1 相同；2019 年起沒有週六交易。
+   颱風／臨時休市：2015-09-28／29、2016-07-08、09-27／28、2019-08-09、2023-08-03、2024-07-24／25、10-02／03、10-31 等全部是休市，兩來源一致。2015 起平日休市 213 日，與 GOV-01 0 差。
+4. 「未來休市日沒有檔」的處理，程式邏輯正確：只接受「日曆已有下月日期」或「日曆最後一日就是月底最後日曆日」；--assume-last 只在剩下週末時可用，而且要過 13:30。
+   47 個月中有 29 個月最後交易日就是最後日曆日，其餘 18 個月要等下月資料或用 --assume-last。
+   年底注意：2018-12-31、2021-12-31 是平日休市（2021 年因 2022-01-01 適逢週六而補假）。2027-12-31 是週五、2028-01-01 是週六，同樣情形可能讓 2027 年最後交易日落在 12-30，
+   程式會等 2028 年第一個交易日才確認，處理正確。2026-12-31（週四）預期是交易日。
+   漏洞見二-B 的 MC11、MC12a、FE11：交叉核對實務上幾乎不會執行，forward_eval_v2 完全沒有交叉核對。
+
+四、acceptance_check（任務 4；mon53_accept_test.py、accept_results.csv、accept_stdout.txt；mon53_endcheck2.py）
+--------------------------------------------------------------------------------------------------
+1. 阻斷：見總判定。延伸快取（innov 補到 10-30）→ acceptance_check rc1、AssertionError、沒有 JSON（endcheck2_stdout.txt (a)）。
+   同一組 inputs_sha256 不可能同時滿足驗收（END 10-22）、名單（END 月底＋1 日）、評估（END 窗末）三種 END，所以 SPEC 七「驗收 PASS 後用同一組輸入跑名單與評估」在現行程式下做不到。
+2. PASS 是否足以保證歷史一致——不足：
+   AC1 面板中一檔歷史上 8 條模擬都沒持有的股票（1216），把 2026-10-01～10-22 的價格 ×1.20，也就是改了 10-22 以前的歷史資料 → PASS（差異 0）。
+       但同一修改讓該股在 10-30 訊號的凍結分數排名從 172 變成 96；前 10 名成員相同但順序改變（2607／2636 對調）。
+       換句話說，PASS 只保證 8 條淨值與 15 欄相同，不保證 10-22 以前的面板資料相同；而前推期季訊號會回看 250 日，這段資料的差異會帶進前推名單。
+   AC2 0050 含息檔 10-23 以後全部 ×0.90 → PASS（驗收本來就不涵蓋前推區段；前推區段只能靠月檢 tracker 與引擎核對）。
+   AC4 2005-03-01 ×1.5 → PASS（T0 以前、在均線窗之外，無影響）。
+   輸入覆蓋不足：inputs_sha256 只有 panel_cs、innov、e50_ohlc、含息檔 4 檔。凍結 load_real 另讀固定路徑的本益比／淨值比／殖利率、處置／全額交割、月營收、財報＋filing_dates、定存利率，
+   還有 load_prices 內的 TWT49U 除權息表與減資表（cslib）——這些都由資料組「原地延伸」，卻不在 sha 內。驗收之後這些檔被改，驗收也不會失效。
+3. FAIL 測試有效：AC3 對持有中的 3055 在 2016-06-15 只改收盤 ×1.0001 → FAIL，2,526 日有差異，第一個差異日 2016-06-15，最大差 43.72 元；
+   FWD-01 的兩個 FAIL 例（含息檔 ±1%、全面板 ×1.03）也有效。4 位小數四捨五入對千萬級淨值的解析度約 1e-11，足夠。
+4. B 診斷：在可載入的條件下，END＝10-30（innov 以 False 補齊）重跑 M3／M4／C_SEL，與 nav_hist 在 10-22 以前逐日差 0（endcheck2 (b)）。
+   10-22 當天停牌的 9 檔都不在持股中，所以舊面板截在 10-22 沒有造成差異。
+
+五、期末停牌被當下市結清的效應（任務 5，只描述；mon53_endeffect.py、endeffect_windows.csv、endeffect_stdout.txt；endcheck2_halted.csv）
+------------------------------------------------------------------------------------------------------------------------
+做法：2009～2025 每個年底 tE，載入層 END＝tE（等同 forward_eval_v2），與完整資料（END＝2026-10-22）同起點比較；1 年窗與 2 年窗，M3、M4、C_SEL、M3×2、M4×2，共 170 個比較。
+結果：170 個比較在 tE 的淨值差全部為 0（窗報酬、年化、MDD、Sharpe 差都是 0；K1～K3 翻轉 0 次）。
+原因：各年底「tE 無價、前 20 日內有價、之後復牌」的上市股只有 0～7 檔（2023、2024 為 0），沒有任何一檔在 tE 被 M3／M4／C_SEL 持有。
+機制上限：凍結引擎在停牌次日開盤以停牌前價格賣掉該部位，扣手續費 0.0399%＋證交稅 0.3%；完整資料版在停牌期間以前一收盤估值、繼續持有。所以 tE 時的差額約等於「該部位 ×0.34%」
+（再加上復牌跳空在窗內沒反映，兩版都一樣）。一檔約占 10% 時，影響淨值約 0.03～0.04 個百分點／檔。
+⇒ ERRATA 註記 (1) 的效應存在，但歷史 17 個年底實際為 0，上限很小。不影響判定，揭露即可。
+（注意：endeffect_stdout.txt 每年一行的「停牌上市股數」（29～489）把當時尚未上市的股票也算進去了，是我程式的計數錯誤；正確數字以 endcheck2_halted.csv 為準，淨值比較不受影響。）
+
+六、FORWARD_SPEC_v2 操作程序（任務 6）
+------------------------------------
+清楚的部分：角色、時點、回傳碼處理、--assume-last 的 (a)～(e)、評估日順序、窗末定義、驗收標準、首判步驟，都寫得具體，可直接照做。
+留下的人為空間（建議寫死）：
+ (1) 輸入版本選擇：真實模式可在非正式資料夾、加替代日曆執行，驗收 JSON 也可以手寫（二-B）。資料組可能交多個延伸版本，研究席可以先預覽再挑。
+     → 改成 --real 只能輸出到 forward/、禁止 --calendar；資料組交付的每組輸入 sha 一交付就 commit 登錄，評估只接受「最早登錄、且通過驗收」的那一組（之後的修正版另跑、只揭露）。
+ (2) 名單產生時點沒有期限（「延伸面板涵蓋訊號日時」）。名單是當期第 1 版，產生得越晚，越可能用到事後修正過的資料。→ 訂期限（例如訊號日後 15 個交易日內），逾期照樣產生，但要揭露。
+ (3) 中期／主評估在「日曆出現下一年第一個交易日後」何時跑沒有期限；SPEC 說「中期晚跑結果相同」，這只在輸入不變時成立。→ 訂期限，並固定用 (1) 的登錄輸入。
+ (4) 0050 在月底最後交易日停牌時寫「由總監決定」。前推淨值反正以引擎為準，影響小，但應事先寫明 tracker 的處理（例如寫 halted 列）。
+ (5) 「刪檔也不能重跑」「延期鎖定」實際只靠 git（二-B FE04／05／07）。SPEC 應寫明：正式紀錄以 git 已 commit 的版本為準；每次評估前先確認 forward/ 工作樹與 HEAD 一致；
+     每個評估 JSON、驗收 JSON 的 sha 也要寫進 monitor_log 或 ERRATA。
+ (6) SPEC 九-4 要求的面板結構（innov 與 panel 同長）恰好觸發四-1 的阻斷；SPEC 七「結構不同才改 loader」的前提不成立——結構相同也必須改。
+
+七、勘誤清單（給總監寫 agents/mix05/ERRATA.txt；都不改規則、不改歷史數字與判定）
+--------------------------------------------------------------------------------
+1. 【阻斷】loader_v2 沒有把 innov.npz 截到 END（凍結 swinglib.load_prices 會 assert innov 與截斷後的 panel 同形狀）。延伸面板接上後，acceptance_check、picks_snapshot、forward_eval_v2
+   全部 AssertionError；三者需要的 END 不同，同一組輸入 sha 無法同時滿足。FWD-01 自測 PASS 只因為現有 innov 剛好截在 10-22。
+   → 修 loader_v2：依 END 截 innov（例如在暫存資料夾寫出截斷的 innov，或包一層 load_prices，不改 swinglib），另存新 sha 寫入 CODE_v2 與 ERRATA，
+     再用「innov 超過 END」的延伸快取重跑驗收、名單、評估的測試。2026-Q4 名單要等這項修好。
+2. 延期鎖定與「只跑一次」可被繞過：刪 JSON＋刪 ledger 的 written 列、或刪整個 ledger → 可重跑；改 JSON 的 final＋同步改 ledger 的 sha → 可對已定案格重算
+   （合成例中「兩格不通過」被改成「部分成立」）。程式註解與 SPEC 寫的「刪檔也不得重跑」是過度宣稱。
+   → chain_check 要求前一 JSON 與 ledger 已 commit、工作樹與 HEAD 相同（git ls-files／git diff --quiet），或核對總監在 ERRATA 登錄的 sha；SPEC 寫明以 git 版本為準。
+3. 驗收閘門可偽造：forward_eval_v2／picks_snapshot 只看驗收 JSON 的 status 與 4 檔 sha，手寫 JSON 就能過。
+   → acceptance_check 追加 forward/acceptance_ledger.csv；閘門要核對 JSON sha 已登錄（且已 commit）、JSON 內 code sha＝CODE_v2、nav_hist sha 正確。
+4. 真實模式可在非正式資料夾、加替代日曆執行，能私下預覽不同輸入的前推結果。→ --real 只能輸出到 forward/、禁止 --calendar；輸入組 sha 一交付就登錄（六-(1)）。
+5. 驗收涵蓋不足：(a) inputs_sha256 只含 4 檔；本益比、處置／全額交割、月營收、財報＋filing_dates、利率、TWT49U、減資表都未入 sha。
+   (b) PASS 只保證 8 條淨值相同，不保證 10-22 以前資料相同（AC1：1216 十月價格 ×1.2 仍 PASS，10-30 訊號排名 172→96、前 10 名順序改變）。
+   → 所有 load_real 讀到的檔都納入 sha；另加 10-22 以前面板陣列（O、C、AMT、CHG、MK、innov）逐位元組比對，或全部訊號日分數矩陣比對。
+6. 交易日曆交叉核對幾乎不會執行：monthly_check 只在交叉來源已有下月日期時才比；用最後日曆日或 --assume-last 確認時一定是「未核對」照寫，首判 12-31 當晚就是這種情形。
+   forward_eval_v2 決定年底窗末時沒有任何交叉核對（FE11：主日曆少一天，窗末就提前）。
+   → 改比「判斷日以前」的該月日期集合，交叉來源未涵蓋判斷日就拒寫；次月資料到時一律複核，寫 confirm 或 mismatch（不只限 --assume-last）；forward_eval_v2 也做同樣核對。
+7. 正式 tracker 只用 resolve() 辨識，硬連結可繞過「正式 tracker 不接受 --calendar／--now-utc」。→ 改用 os.path.samefile／inode 比對，或拒絕所有不在 forward/ 但檔名叫 forward_tracker.csv 的路徑。
+8. verify_code 核對的是正式路徑的檔，不是實際 import 的模組（MC18：複本＋改過的 fwdv2lib 能寫入「非月底」decision，sha 欄位仍顯示正常）。
+   → 核對 F、M、L、MX、SL、FE0、LD 的 __file__ 都是正式路徑；並寫明程式自我核對的限制（最終防線是 git＋稽核）。
+9. mismatch 去重以判定差異內容為鍵：第二個不同的修正檔若判定差異相同就不留痕。→ mismatch 的 payload 加 e50_sha256，或每次執行都 tee 到 monthly_check_v2_log.txt（SPEC 已規定 tee，要確實執行）。
+10. 文字：(a) SPEC 二「≥300 檔＝GOV-01 定義」→ GOV-01 的定義是「有列」，2015-01-05～2026-12-04 兩者 2,905 日完全相同；
+    (b) SPEC 六「中期窗末固定，晚跑結果相同」→ 只在輸入不變時成立；
+    (c) ERRATA 註記 (1) 期末停牌效應補數字：2009～2025 年 17 個年底、1 年／2 年窗共 170 個比較，差 0；年底停牌股 0～7 檔，持有中 0 檔；上限約每檔 0.03～0.04 個百分點。
+另：FWD-01 已做、經本稽核確認的部分：月份去重、--assume-last 三項程式限制、空白／重複／非交易日列報錯、sha 不符拒寫、mismatch 去重、依序執行、窗末＝年底最後交易日、
+JSON 只新建、picks 只追加有版本號、正式資料夾拒合成與替代參數。
+
+八、建議 monitor_log 列
+--------------------
+FWD-01,agents/mix05/forward,2026-12-06,有錯需修正（規則未改；monthly_check_v2 可用於 2026-12-31 首判；驗收／名單／評估須先修）,10,MON-53；凍結 sha 32 列全符、原三檔與 git 0f594630 同；v2 只換載入路徑與程序；對抗 40 項 29 防住；【阻斷】loader_v2 未截 innov.npz→延伸面板下 acceptance／picks／forward_eval 全部 AssertionError（自測 PASS 因 innov 恰截 10-22）；延期鎖定可經改 ledger＋JSON 繞過（合成例兩格不通過→部分成立）、驗收 JSON 可手寫偽造、real 模式可在非正式資料夾＋替代日曆預覽；驗收只 sha 4 檔且 PASS 不保證 ≤10-22 資料同（1216 十月 ×1.2 仍 PASS、10-30 排名 172→96）；交叉日曆實務上不執行；硬連結繞過正式路徑；日曆 tsd≥300＝有列＝trading_days.txt 近 3 年 0 差、補班／颱風正確；期末停牌效應 17 年底 170 比較差 0
+
+檔案（agents/data_monitor/mon53/）：MON53_REPORT.txt；mon53_integrity.py（integrity_sha.csv、integrity_stdout.txt、integrity_after_stdout.txt、forward_snapshot_before.csv、forward_snapshot_after.csv）；
+mon53_adv_test.py（adv_results.csv、adv_stdout.txt、adv/in 合成輸入、adv/mc 測試 tracker、adv/evil 注入用假模組）；mon53_calendar.py（calendar_compare.csv、calendar_monthend.csv、calendar_stdout.txt）；
+mon53_accept_test.py（accept_results.csv、accept_stdout.txt）；mon53_endcheck2.py（endcheck2_halted.csv、endcheck2_stdout.txt）；mon53_endeffect.py（endeffect_windows.csv、endeffect_liquidations.csv、endeffect_stdout.txt）。
