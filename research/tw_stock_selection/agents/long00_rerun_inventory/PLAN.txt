@@ -118,3 +118,5 @@ F. prereg_template.txt：預設切法、七段空頭、v2／v3 選擇、代理�
 
 【2026-12-06 總監追加，MON-13 發現】用到市值或股本的題目（S12、S24、S25、S29、S60、S82、S104 等，凡讀 o_lc_sector_rotation_pit/data/shares_full.parquet 者）：2013 年前股本是回填的、不是 PIT。長期重跑時 2013 年前必須改用 raw/ext_ownership/upstream_tsd/data/meta/foreign_holding/ 的 issued_shares 月底快照（延遲照原題），並在 PREREG 寫明。
 【2026-12-06 總監追加】PREREG 引用檔的 sha 以 longtool.py、longlib.py 為準；README 可能因新增規則而變動，變動要在 FINDINGS 註明，不算違規。
+
+試驗數通則（總監，2026-12-06，依 MON-18／MON-19）：長期重跑同一家族時，扣除「已計入」的格照原研究的扣法（原研究扣幾格就扣幾格，例如原 S17 扣兩個 STD 格＝+12）；逐位等於長期基底的格一律屬驗收格、不計。PREREG 起算值以寫 PREREG 當下 ledger 最新列為準，事後更正由總監在 ledger 與 ERRATA 調整。
