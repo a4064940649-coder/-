@@ -32,7 +32,7 @@
 | 上市減資恢復買賣 | `raw/twse_reduce/` | 2015-08～ |
 | 上櫃除權息、減資、面額變更 | `raw/tsd_extra/otc_exright/`、`otc_reduce/`、`otc_parvalue/` | 2008／2013／2019～ |
 | 上櫃日 K 2007-07～2014（DATA-03；欄位口徑同 tsd_extra/daily；舊式 5 碼權證另放 daily_old_warrants/）✅ MON-D03 通過（2026-12-06），以 SHA256SUMS sha b2a1f497…abe3 版本為準；使用前必讀 raw/ext_tpex_hist/MONITOR.txt 第四節 12 條注意事項（2007 上半年無資料、2007 無權息值、2013 前減資靠參考價斷點、與 pre2015／data_panel 合併要去重等） | `raw/ext_tpex_hist/tables/daily/` | 2007-07-02～2014-12-31 |
-| 上櫃除權息日標記（從日 K 字樣抽出；補 otc_exright 漏的 165 筆，只有日期與種類）⛔ 暫不開放（MON-D03：2007 字樣不完整、檔案改寫後 sha 不符，待複核） | `raw/ext_tpex_hist/tables/exmark_from_daily.parquet` | 2007-07～2014 |
+| 上櫃除權息日標記（從日 K 字樣抽出；補 otc_exright 漏的 165 筆，只有日期與種類）⏳ MON-D04 數值 0 錯；待雜湊複核後開放（2007 不完整，另見 exmark_2007_unmarked.parquet） | `raw/ext_tpex_hist/tables/exmark_from_daily.parquet` | 2007-07～2014 |
 | 上櫃除權息計算結果表（官方，2007 年僅 3 筆）⛔ 暫不開放（2011-07-27 3454 無效列待刪，待複核） | `raw/ext_tpex_hist/tables/otc_exright_official_2007_2014.parquet` | 2007-12～2014 |
 | ⚠ 上市日 K 2007～2015H1（asoul）已知缺口：2007-05～2009-12 轉上市的約 40 檔，轉上市後的交易全缺（2010 起由 data_panel 補齊）；另有 19 檔共 44 列是轉換前的上櫃行情誤放在上市檔（DATA-05） | `raw/pre2015/asoul_twse_2007_2015H1.csv.gz` | — |
 | ⚠ otc_exright 已知問題：2008～2014 漏 165 筆（多為後來下市／轉上市）；42 筆日期記在颱風休市日（2008-07-28、2009-08-07、2012-08-02、2013-08-21、2014-07-23），實際順延下一交易日 | `raw/tsd_extra/otc_exright/` | — |
@@ -62,7 +62,7 @@
 | 內部人持股轉讓事前申報 | `raw/ext_ownership/upstream_tsd/data/meta/insider_predeclare/` | 2003-05～ |
 | 董監經理人大股東持股與質押（月） | `raw/ext_ownership/upstream_tsd/data/meta/insider_holding/`、`insider_monthly/` | 2006～ |
 | 融資融券（上游另一份） | `raw/ext_ownership/upstream_tsd/data/stocks_margin/` | — |
-| 上櫃外資持股逐日（官方） | `raw/ext_ownership/derived/tpex_qfii_daily.parquet`（原檔 `tpex_qfii_daily/`） | 2017-12-26～（另 DATA-03 補 2017-10-06～12-25 於 raw/ext_tpex_hist/tables/tpex_qfii_daily_early.parquet，尚未併入 derived；2,174 天、175 萬列；更早的 2007-05～2017-12 補抓時官方回 522 暫停，可再用 fetch_tpex_qfii.py 續補） |
+| 上櫃外資持股逐日（官方） | `raw/ext_ownership/derived/tpex_qfii_daily.parquet`（原檔 `tpex_qfii_daily/`） | 2017-12-26～（另 DATA-03 補 2017-10-06～12-25 於 raw/ext_tpex_hist/tables/tpex_qfii_daily_early.parquet，尚未併入 derived；2,174 天、175 萬列；DATA-04 已補到 2012-07-09；2007-05～2012-07-06 官方回 520，暫停抓取，見 COVERAGE 第九節；勿自行續抓） |
 | 注意股、處置股 | `raw/ext_ownership/upstream_tsd/data/meta/attention.csv`、`disposal.csv` | 2010-12～ |
 | 庫藏股彙總 | `raw/ext_ownership/upstream_tsd/data/meta/treasury_buyback.csv` | 2000-08～ |
 | 重訊主旨含「買回」「現金增資」 | `raw/ext_ownership/derived/news_buyback.csv.gz`、`news_seo.csv.gz` | 1998～ |
@@ -146,9 +146,9 @@
 - 集保股權分散 2019-06 以前
 - 景氣燈號當時公布值、主計總處 CPI／GDP／失業率
 - 可轉債歷史轉換價、期貨保證金歷史
-- 上櫃 2015 年以前日 K：DATA-03 已補 2007-07-02～2014-12-31（MON-D03 通過，日 K 主表可用）；2007-01～06 官方無資料。上櫃三大法人 2007～2014、外資持股 2007-05～2017-10-05 仍缺（DATA-04 續抓）。
+- 上櫃 2015 年以前日 K：DATA-03 已補 2007-07-02～2014-12-31（MON-D03 通過，日 K 主表可用）；2007-01～06 官方無資料。上櫃三大法人 2007-07～2014-11 端點不提供（只有 2014-12）；外資持股 2007-05～2012-07-06 因 HTTP 520 暫停（DATA-04）。
 
-- ⏳ DATA-04 新表（2026-12-06，待 MON-D04 稽核，稽核前禁用）：
+- ⏳ DATA-04 新表（2026-12-06；MON-D04 數值 0 錯，待雜湊複核後開放；使用注意見 raw/ext_tpex_hist/MONITOR_D04.txt 最後一節）：
   - `raw/ext_tpex_hist/tables/otc_exright_official_2007_2014.parquet`（加 right_value／div_value／valid；研究須濾 valid=True，2,872 列）
   - `raw/ext_tpex_hist/tables/inst_tpex/2014/2014-12.parquet`（上櫃三大法人僅 2014-12；2007-07～2014-11 端點不提供）
   - `raw/ext_tpex_hist/tables/tpex_qfii_daily_early.parquet`（上櫃外資持股 2012-07-09～2017-12-25；2007-05～2012-07-06 因 HTTP 520 暫停）

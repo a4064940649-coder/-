@@ -1,0 +1,33 @@
+== min_frac labels (train/valid) and NOMU sub-results
+0.45 W10_70 NOMU [(17, 0.75), (20, 4.94), (19, 2.22), (20, 8.72)] ('差不多', '好') 
+0.45 WN_70 NOMU [(12, 0.29), (20, 12.8), (20, 6.03), (20, 25.05)] ('差不多', '好') 
+0.45 WN_70 ROB [(2, -2.09), (3, -6.13), (10, 0.61), (5, -19.59)] ('差', '差')   <-- differs from main
+0.55 W10_70 NOMU [(18, 0.5), (20, 4.93), (20, 2.17), (20, 9.03)] ('差不多', '好') 
+0.55 WN_70 NOMU [(14, 0.55), (20, 13.19), (20, 6.4), (20, 24.79)] ('差不多', '好') 
+e0050 keys ['seg', 'tv', 'segs'] {'訓練_2008-01～2018-12': {'CAGR': 0.052937451531242186, 'CAGR_cal': 0.053546714573559084, 'maxDD': -0.5238283034613551}, '驗證_2019-01～2026-10': {'CAGR': 0.29166443612561643, 'CAGR_cal': 0.2882066249416422, 'maxDD': -0.3395700541457731}}
+0050 train 0.052937451531254176
+W10_70 n paths train > 0050: {'STD': np.int64(20), 'W12': np.int64(9), 'W36': np.int64(16), 'RATE': np.int64(7), 'SM3': np.int64(20), 'NOMU': np.int64(20), 'ROB': np.int64(20)} results n_above: {'STD': 20, 'W12': 9, 'W36': 16, 'RATE': 7, 'SM3': 20, 'NOMU': 20, 'ROB': 20}
+WN_70 n paths train > 0050: {'STD': np.int64(20), 'W12': np.int64(9), 'W36': np.int64(15), 'RATE': np.int64(15), 'SM3': np.int64(20), 'NOMU': np.int64(20), 'ROB': np.int64(20)} results n_above: {'STD': 20, 'W12': 9, 'W36': 15, 'RATE': 15, 'SM3': 20, 'NOMU': 20, 'ROB': 20}
+eight STD|W10_70 值得上 XQ 測 [] top5 22.8
+eight STD|WN_70 值得上 XQ 測 [] top5 33.5
+eight W12|W10_70 有條件 ['half1'] top5 22.9
+eight W12|WN_70 有條件 ['half1'] top5 33.0
+eight W36|W10_70 有條件 ['half1'] top5 21.8
+eight W36|WN_70 值得上 XQ 測 [] top5 30.2
+eight RATE|W10_70 有條件 ['half1'] top5 23.4
+eight RATE|WN_70 有條件 ['half1'] top5 39.2
+eight SM3|W10_70 值得上 XQ 測 [] top5 24.9
+eight SM3|WN_70 值得上 XQ 測 [] top5 37.6
+eight NOMU|W10_70 值得上 XQ 測 [] top5 30.0
+eight NOMU|WN_70 值得上 XQ 測 [] top5 38.2
+eight ROB|W10_70 值得上 XQ 測 [] top5 28.2
+eight ROB|WN_70 值得上 XQ 測 [] top5 43.0
+== sensitivity main-path P3 (rank)
+v2|strict|B2 W10 train +0.82(3) | W10 valid +4.84(2) | W10 full +1.76(3) | WN_ train +0.00(4) | WN_ valid +10.92(2) | WN_ full +1.79(2)  STD==base: [True, True]
+v3|x2|B2 W10 train +0.93(3) | W10 valid +3.74(2) | W10 full +1.91(2) | WN_ train +0.36(3) | WN_ valid +10.45(2) | WN_ full +3.05(2)  STD==base: [True, True]
+v3|strict|MASK W10 train +0.31(3) | W10 valid +5.76(2) | W10 full +1.56(2) | WN_ train +0.80(1) | WN_ valid +13.05(2) | WN_ full +4.79(2)  STD==base: [True, True]
+Traceback (most recent call last):
+  File "/home/user/-/research/tw_stock_selection/agents/long_s17/monitor/m4_results.py", line 39, in <module>
+    med={d:sv['cells'][f'{d}|{cell}'][seg]['CAGR']*100 for d in DEFS}
+           ~~^^^^^^^^^
+KeyError: 'cells'

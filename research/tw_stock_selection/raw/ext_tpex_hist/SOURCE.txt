@@ -28,7 +28,7 @@ DATA-04 續抓（2026-12-06 UTC 02:54～05:39；同上共同規則：只打櫃�
   探測 4 發（logs/inst_probe.log；raw_dl/inst_probe/ 存 3 個 200 回應）：2010-06-01 HTTP 520；2015-01-05、2014-12-01 有資料；2014-11-28 0 列。
   正式抓 2014-12-01～2014-12-31（fetch_tpex_hist.py --kind inst，含 2014-12-27 週六補班日），23 發＋探測檔複製 1 檔：raw_dl/inst/2014/；log logs/inst_run1.log。
   程式 build_inst.py → tables/inst_tpex/。
-七、外資持股逐日：../ext_ownership/fetch_tpex_qfii.py 原樣執行兩輪（logs/qfii_run2.log 1,262 發；logs/qfii_run3.log 62 發），原檔寫入 ../ext_ownership/tpex_qfii_daily/<年>/。
+七、外資持股逐日：../ext_ownership/fetch_tpex_qfii.py 原樣執行兩輪（logs/qfii_run2.log 1,262 發；logs/qfii_run3.log 63 發 200＋1 發 520），原檔寫入 ../ext_ownership/tpex_qfii_daily/<年>/。
   第 2 輪在 2012-07-06 收到 HTTP 520 → 依規則停止全部抓取（未重試、未換端點）。build_qfii_early.py → tables/tpex_qfii_daily_early.parquet。
 八、程式異動（DATA-04）：build_exright.py（加權值息值、valid 旗標、2007 無字樣斷點表）、check_all.py（加 (e)(f)(g)）、新增 build_inst.py。
   程式與資料分開：程式在本資料夾根目錄，下載原檔在 raw_dl/ 與 ../ext_ownership/tpex_qfii_daily/，整理表在 tables/。

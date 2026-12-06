@@ -55,8 +55,8 @@ out['formula_worst'] = worst[['date','code','kind','prev','ref','ref_hat','cash'
 
 # 精緻版公式：加入員工紅利轉增資（股數÷日K前一日發行股數）
 SH = pd.concat([pd.read_parquet(f, columns=['date','code','shares']) for f in sorted(glob.glob(str(H/'tables/daily/*/*.parquet')))], ignore_index=True)
-SH['date'] = pd.to_datetime(SH.date); SH = SH.sort_values('date')
-r['dts'] = pd.to_datetime(r.date)
+SH['date'] = pd.to_datetime(SH.date).astype('datetime64[ns]'); SH = SH.sort_values('date')
+r['dts'] = pd.to_datetime(r.date).astype('datetime64[ns]')
 r2 = pd.merge_asof(r.sort_values('dts'), SH.rename(columns={'date':'dts'}).assign(dts=lambda z: z.dts + pd.Timedelta(hours=1)), on='dts', by='code', allow_exact_matches=False, direction='backward')
 r2['r_emp'] = np.where(r2.shares>0, r2.emp.fillna(0)/r2.shares, np.nan)
 r2['ref_hat2'] = (r2.prev - r2.cash + r2.seo_px.fillna(0)*r2.r_seo)/(1 + r2.sd/1000 + r2.r_emp + r2.r_seo)
