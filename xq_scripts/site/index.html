@@ -373,12 +373,13 @@
   <section class="card" id="risk">
     <h2>風險提示：回測裡最難熬的地方</h2>
     <ul class="risks" data-source="risk">
+      <li><b>長期回測（2008～2026）</b>：扣除實盤損耗後年化約 20%（0050 約 14.5%），最大回撤約 −50%。近幾年表現特別好，早期年份則只小贏大盤，報酬並不平均。</li>
       <li><b>最大回撤</b>：回測最多從高點跌 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_單一路徑">—</b>（2024-07 到 2025-04 關稅衝擊），和 0050 的 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=0050_回撤">—</b> 差不多。換 20 個起始日的中位數 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_20條中位數">—</b>，差的時候 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_壞的時候">—</b>。</li>
       <li><b>最差年份</b>：<b class="n" data-draw="worst-year" data-source="worst_year" data-field="年" data-row="0">—</b> 年策略 <b class="n" data-draw="worst-ret" data-source="worst_year" data-field="現行策略" data-row="0">—</b>（0050 同年 <b class="n" data-draw="worst-etf" data-source="worst_year" data-field="0050" data-row="0">—</b>）。也會長時間輸 0050：2025 年滾動 12 個月最多落後 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=落後0050最多">—</b>，約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=落後時間比例">—</b> 的時間是落後的。</li>
       <li><b>報酬集中在少數大贏家</b>：最賺 5 筆占已平倉損益 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=最賺5筆占比">—</b>；完全不買這 5 檔，2019 年起每年從 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_全部">—</b> 降到 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_不買最賺5檔">—</b>。只有 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=勝率">—</b> 的交易賺錢，靠賺的平均 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=賺的平均">—</b> 抵掉賠的平均 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=賠的平均">—</b>。不要自己加條件，可能剛好篩掉下一個大贏家。</li>
       <li><b>晚下單的代價</b>：晚 1 天下單每年少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚1天少">—</b>，晚 2 天少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天少">—</b>、最大回撤變 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天回撤">—</b>。每月都準時開盤下單，可預期每年約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=準時可預期">—</b>；有時晚 0～4 天約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=有時晚可預期">—</b>。損失一半來自晚賣，賣出和買進都要在換股隔天開盤做。</li>
     </ul>
-    <p class="note">出處：研究中心回測（xq_scripts/README.md 第 12、14、15、16 節，底倉衛星操作說明第 1、5 節；嚴成本、只上市、排除創新板）。最差年份由逐年報酬算出。回測不保證未來。</p>
+    <p class="note">長期回測出處：research/tw_stock_selection/agents/long_s42/（20 年版實盤可預期，MON-20 稽核通過）與 long_base_v3/（2008 起連續帳戶，最大回撤發生在 2008 年）。其餘出處：研究中心回測（xq_scripts/README.md 第 12、14、15、16 節，底倉衛星操作說明第 1、5 節；嚴成本、只上市、排除創新板）。最差年份由逐年報酬算出。回測不保證未來。</p>
   </section>
 
   <section class="card" id="rules">
