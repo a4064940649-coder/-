@@ -1,0 +1,83 @@
+[0] 340 paths vs nav_paths_v3: paths with any cent diff 0 [] max rel diff 0
+
+[2] TR base {'sh': np.float64(0.4687), 'mdd': -0.4991, 'm4': np.float64(0.4577), 'nt': 305}
+  excl|FH|FH<=-0.5         sh 0.4795 d +0.0108 mdd -48.81 m4 0.4569 nt 313 ok (np.False_, True, np.False_, True) 
+  excl|FH|FH<=-1           sh 0.4780 d +0.0094 mdd -49.12 m4 0.4765 nt 307 ok (np.False_, True, np.True_, True) 
+  excl|FH|FH<=-2           sh 0.4929 d +0.0242 mdd -49.76 m4 0.4960 nt 310 ok (np.False_, True, np.True_, True) 
+  rerank|FH|0.25           sh 0.5138 d +0.0452 mdd -47.65 m4 0.4409 nt 318 ok (np.False_, True, np.False_, True) 
+  rerank|FH|0.5            sh 0.4425 d -0.0261 mdd -48.63 m4 0.4422 nt 320 ok (np.False_, True, np.False_, True) 
+  rerank|FH|1              sh 0.4390 d -0.0297 mdd -49.13 m4 0.4370 nt 316 ok (np.False_, True, np.False_, True) 
+  tilt|FH|0.25             sh 0.5221 d +0.0534 mdd -47.86 m4 0.5139 nt 312 ok (np.True_, True, np.True_, True) Q
+  tilt|FH|0.5              sh 0.5237 d +0.0550 mdd -48.42 m4 0.5085 nt 309 ok (np.True_, True, np.True_, True) Q
+  excl|DSNET|DSNET<=-0.1   sh 0.4669 d -0.0017 mdd -50.44 m4 0.4747 nt 307 ok (np.False_, True, np.True_, True) 
+  excl|DSNET|DSNET<=-0.5   sh 0.4739 d +0.0052 mdd -50.28 m4 0.4845 nt 307 ok (np.False_, True, np.True_, True) 
+  excl|DSNET|DSNET<=-1     sh 0.4727 d +0.0040 mdd -50.15 m4 0.4876 nt 308 ok (np.False_, True, np.True_, True) 
+  rerank|DSNET|0.25        sh 0.5297 d +0.0610 mdd -49.70 m4 0.5194 nt 304 ok (np.True_, True, np.True_, True) Q
+  rerank|DSNET|0.5         sh 0.5849 d +0.1162 mdd -49.65 m4 0.5495 nt 313 ok (np.True_, True, np.True_, True) Q
+  rerank|DSNET|1           sh 0.5956 d +0.1269 mdd -49.78 m4 0.5181 nt 311 ok (np.True_, True, np.True_, True) Q
+  tilt|DSNET|0.25          sh 0.4619 d -0.0068 mdd -49.98 m4 0.4745 nt 305 ok (np.False_, True, np.True_, True) 
+  tilt|DSNET|0.5           sh 0.4684 d -0.0003 mdd -49.90 m4 0.4753 nt 304 ok (np.False_, True, np.True_, True) 
+  qualified ['rerank|DSNET|1', 'rerank|DSNET|0.5', 'rerank|DSNET|0.25', 'tilt|FH|0.5', 'tilt|FH|0.25'] picked ['rerank|DSNET|1', 'tilt|FH|0.5'] | results: ['rerank|DSNET|1', 'tilt|FH|0.5'] ['tilt|FH|0.25', 'tilt|FH|0.5', 'rerank|DSNET|0.25', 'rerank|DSNET|0.5', 'rerank|DSNET|1']
+
+[3] VA base: CAGR 50.1535 sharpe 1.7095 mdd -31.5194 DSR N4414 0.3737/0.9961 N4420 0.3735/0.9961 N4419 0.3736
+  rerank|DSNET|1 N4414: CAGR 46.67 Sh 1.665 MDD -35.31 DSR 0.3285 (0.9944) ok (np.False_, False, False) paired med -5.54 npos 0 diff-of-med -5.46
+  rerank|DSNET|1 N4420: CAGR 46.67 Sh 1.665 MDD -35.31 DSR 0.3283 (0.9944) ok (np.False_, False, False) paired med -5.54 npos 0 diff-of-med -5.46
+  tilt|FH|0.5 N4414: CAGR 49.22 Sh 1.675 MDD -33.23 DSR 0.3386 (0.9948) ok (np.False_, False, False) paired med -0.49 npos 6 diff-of-med -0.33
+  tilt|FH|0.5 N4420: CAGR 49.22 Sh 1.675 MDD -33.23 DSR 0.3385 (0.9948) ok (np.False_, False, False) paired med -0.49 npos 6 diff-of-med -0.33
+  VA paired npos>=15 cells: []  VA paired med max: (-0.08553448451208423, 'tilt|DSNET|0.25')
+
+[4] P3
+  TR: base 7.73 fam 7.93 P3 -0.20 rank 13 all340 med 8.01 p10 6.57 | results P3 -0.20 rank 13
+  VA: base 47.28 fam 44.73 P3 +2.55 rank 1 all340 med 44.95 p10 40.03 | results P3 +2.55 rank 1
+  OTR: base 29.47 fam 27.91 P3 +1.56 rank 3 all340 med 28.02 p10 25.29 | results P3 +1.56 rank 3
+  OVA: base 40.97 fam 39.17 P3 +1.80 rank 2 all340 med 38.37 p10 32.79 | results P3 +1.80 rank 2
+  spearman 0.1794 0.17941176470588235
+
+[5] bears (main path, %) and paired labels
+  base {'2008': -49.91, '2011': -24.68, '2015': -20.7, '2018': -22.43, '2020上半': -26.97, '2022': -27.55, '2024-07～2025-04': -31.52}
+  rerank|DSNET|1 {'2008': (-49.78, -0.16, 7, '差不多'), '2011': (-24.89, 1.24, 13, '差不多'), '2015': (-23.04, -2.97, 0, '較深'), '2018': (-24.73, -4.81, 0, '較深'), '2020上半': (-25.71, -0.89, 6, '差不多'), '2022': (-24.43, 1.24, 16, '較淺'), '2024-07～2025-04': (-35.31, -3.72, 0, '較深')}
+  tilt|FH|0.5 {'2008': (-48.42, -0.08, 9, '差不多'), '2011': (-23.86, 0.37, 14, '差不多'), '2015': (-22.55, 0.03, 10, '差不多'), '2018': (-23.0, -0.11, 9, '差不多'), '2020上半': (-26.85, 0.15, 16, '差不多'), '2022': (-27.69, -0.19, 9, '差不多'), '2024-07～2025-04': (-33.23, -1.13, 4, '較深')}
+  0050 {'2008': -52.38, '2011': -23.01, '2015': -20.96, '2018': -15.99, '2020上半': -28.22, '2022': -33.96, '2024-07～2025-04': -27.48}
+
+[6] concentration (main path)
+  excl|FH|FH<=-0.5: pnl diff -1356萬 navdiff -1523萬 top1 0.201 top3 0.493 top3 codes ['3653', '6213', '2408'] [-273, -267, -128]
+  tilt|FH|0.5: pnl diff 408萬 navdiff 486萬 top1 0.461 top3 0.863 top3 codes ['2344', '3017', '6442'] [188, 91, 73]
+  rerank|DSNET|0.5: pnl diff 610萬 navdiff 1185萬 top1 0.335 top3 0.814 top3 codes ['2059', '2451', '2855'] [204, 190, 102]
+  rerank|DSNET|1: pnl diff 52萬 navdiff 626萬 top1 3.257 top3 8.128 top3 codes ['2059', '2451', '2855'] [169, 161, 92]
+  drop best year rerank|DSNET|1: year 2023 VA diff -3.48 -> -4.26
+  drop best year tilt|FH|0.5: year 2023 VA diff -0.93 -> -1.92
+
+[7] orig split: qualified [] picked [] | results []
+  base OTR {'sh': np.float64(1.4019), 'mdd': -0.271, 'm4': np.float64(1.4061), 'nt': 220} OTR CAGR 29.94 MDD -27.10
+  rerank|DSNET|0.5 OTR sh 1.5010 d +0.0991 mdd -25.84 m4 1.3879 ok (np.True_, True, np.False_, True); OVA CAGR 42.58 MDD -35.76; base OVA 45.29
+  DATA-05 select: qualified ['rerank|DSNET|1', 'rerank|DSNET|0.5', 'rerank|DSNET|0.25', 'tilt|FH|0.5'] picked ['rerank|DSNET|1', 'tilt|FH|0.5']
+
+[8] desc
+  tilt|FH|0.25: main warn {'size_min_frac_skip': 2, 'blk_min': 2, 'hit': 709, 'miss': 0}  20-path size_min_frac_skip total 65; results main {'size_min_frac_skip': 2}
+  tilt|FH|0.5: main warn {'size_min_frac_skip': 3, 'blk_min': 3, 'hit': 710, 'miss': 0}  20-path size_min_frac_skip total 69; results main {'size_min_frac_skip': 3}
+  tilt|DSNET|0.25: main warn {'size_min_frac_skip': 2, 'blk_min': 2, 'hit': 715, 'miss': 0}  20-path size_min_frac_skip total 63; results main {'size_min_frac_skip': 2}
+  tilt|DSNET|0.5: main warn {'size_min_frac_skip': 2, 'blk_min': 2, 'hit': 715, 'miss': 0}  20-path size_min_frac_skip total 63; results main {'size_min_frac_skip': 2}
+  base main blk_min 2  tilt main blk_min {'tilt|FH|0.25': 2, 'tilt|FH|0.5': 3, 'tilt|DSNET|0.25': 2, 'tilt|DSNET|0.5': 2}
+
+[9] FH vs FH_adj rank corr (shift0 rows): median 0.9865 min 0.7539
+    DSNET vs DSNET(FH issued) rank corr: median 1.0000 min 0.9996
+  excl|FH|FH<=-0.5|FH_adj: TR 7.47 (orig 8.00) Sh 0.457 (0.479); VA 43.53 (43.17) Sh 1.536 (1.537)
+  tilt|FH|0.5|FH_adj: TR 8.60 (orig 9.04) Sh 0.504 (0.524); VA 49.19 (49.22) Sh 1.698 (1.675)
+  rerank|DSNET|1|DSNET_fhiss: TR 10.59 (orig 10.59) Sh 0.596 (0.596); VA 46.66 (46.67) Sh 1.664 (1.665)
+
+[10] PIT rows 900 FH e1<k 900 pub<k 900
+  fh gap days min/max 11 27  ds months back counts {2: 893, 1: 7}
+        k       date         e1       ym        pub  fh_ok  ds_ok  fh_gap  ds_age    sh
+98    778 2010-02-24 2010-01-29  2010-01 2010-02-23   True   True      26       1  None
+99    779 2010-02-25 2010-01-29  2010-01 2010-02-23   True   True      27       1  None
+243  1525 2013-02-22 2013-01-31  2013-01 2013-02-21   True   True      22       1  None
+770  4214 2024-02-20 2024-01-31  2024-01 2024-02-19   True   True      20       1  None
+771  4215 2024-02-21 2024-01-31  2024-01 2024-02-19   True   True      21       1  None
+866  4701 2026-02-24 2026-01-30  2026-01 2026-02-23   True   True      25       1  None
+867  4702 2026-02-25 2026-01-30  2026-01 2026-02-23   True   True      26       1  None
+
+[SUMMARY] items 1516 not ok 2
+                     item      mine    theirs       absdiff     ok
+1492  drop rerank|DSNET|1 -4.256568 -4.256568  1.378893e-08  False
+1493     drop tilt|FH|0.5 -1.924917 -1.924917  4.875773e-08  False
+max abs diff (numeric): 4.875773118584448e-08

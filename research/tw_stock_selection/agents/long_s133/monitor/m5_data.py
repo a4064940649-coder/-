@@ -31,7 +31,8 @@ print('\n[2] FH vs FinMind common month-end rows', len(m),
       'shares mismatch', int((m.foreign_shares != m.ForeignInvestmentShares).sum()),
       'issued mismatch', int((m.issued_shares != m.NumberOfSharesIssued).sum()))
 samp = [('2330', '2008-06-30'), ('2330', '2015-07-31'), ('2317', '2009-03-31'), ('2317', '2020-12-31'), ('2454', '2011-08-31'), ('2454', '2024-01-31'),
-        ('3008', '2012-10-31'), ('3008', '2018-05-31'), ('3661', '2016-02-26'), ('3661', '2025-09-30'), ('7769', '2025-06-30'), ('2330', '2026-10-30')]
+        ('3008', '2012-10-31'), ('3008', '2018-05-31'), ('3661', '2016-02-26'), ('3661', '2025-09-30'), ('7769', '2025-06-30'), ('2330', '2026-10-30'),
+        ('2330', '2010-03-31'), ('2317', '2013-11-29'), ('2454', '2017-06-30'), ('3008', '2021-04-30'), ('3661', '2019-08-30'), ('2317', '2008-01-31')]
 rows = []
 for s, d in samp:
     d = pd.Timestamp(d)
@@ -159,3 +160,14 @@ Q = pd.DataFrame(rows)
 print('[5c] FinMind daily issued (5 stocks, %d IRB rows): IRB==month-end %d, IRB==day-before-published %d, neither %d, only equals a value AFTER published %d' %
       (len(Q), Q.eq_me.sum(), Q.eq_pub.sum(), (~Q.eq_me & ~Q.eq_pub).sum(), Q.eq_later_only.sum()))
 print(Q[~Q.eq_me | ~Q.eq_pub].head(15).to_string())
+
+# ---- 8. 歷史年份第二份報表：內部人轉讓 ≥100 萬股事件月報（insider_transfer）對 IRB110 ds_decrease（董監角色）
+it = pd.read_csv(META / 'insider_monthly/insider_transfer.csv.gz', dtype={'stock_id': str})
+it = it[(it.market == 'sii') & it.role.astype(str).str.contains('董事|監察')]
+g2 = it.groupby(['data_ym', 'stock_id'])['shares'].sum().reset_index()
+mg = g2.merge(i110[['data_ym', 'stock_id', 'ds_decrease', 'ds_increase']], on=['data_ym', 'stock_id'], how='left')
+mg['y'] = mg.data_ym.str[:4].astype(int)
+mg['ok'] = mg.ds_decrease >= mg.shares
+print('\n[8] insider_transfer (董監, sii) months', len(mg), ' IRB row missing', int(mg.ds_decrease.isna().sum()), ' ds_decrease >= transfer shares', round(float(mg.ok.mean()), 4))
+print(mg.groupby(mg.y // 5 * 5)['ok'].agg(['size', 'mean']).round(3).to_string())
+print(mg[mg.y.between(2008, 2018)].sample(10, random_state=3)[['data_ym', 'stock_id', 'shares', 'ds_decrease', 'ds_increase', 'ok']].to_string())

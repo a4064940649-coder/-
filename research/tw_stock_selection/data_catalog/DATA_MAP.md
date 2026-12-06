@@ -160,3 +160,7 @@
   - `agents/s40_revenue_deadline_pit/data/deadline_calendar.csv`：營收申報期限日曆（sha 5a900a4e…aa1e）
 
 - 補登（MON-27，2026-12-06）：處置名單 o19 衍生檔 DISP_OFFICIAL_v2（證交所處置年檔封存，2003 起；2011 起與 upstream_tsd 來源逐筆核對，去掉 DR／ETF 後 1,496／1,496 一致；2010 以前列數偏低、未驗證）。路徑見 agents/long_s14/PREREG.txt。另：本檔處置來源的 disposal 檔實際副檔名為 .csv.gz。
+
+### 補登（2026-12-06，MON-28 發現）：o_pead 衍生季報檔
+- `agents/o_pead_margin_surprise_low_attention/data/fin_long.parquet`（sha256 前綴 a30e5a14）：季報長表（單季營收、EPS 等），由 fs_xbrl 衍生；單季營收可由 fs_xbrl 累計值相減核對（MON-28 抽 12 筆全同），EPS 無第二來源。使用者：S11、LONG-S11、o_pead。
+- `agents/o_pead_margin_surprise_low_attention/data/avail_dates.parquet`（sha256 前綴 098f38e3）：財報上傳／可得日，用於 PIT 篩選。

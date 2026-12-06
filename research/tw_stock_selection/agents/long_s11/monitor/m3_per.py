@@ -108,4 +108,8 @@ for s in range(1):
     px = {x['fq']: x['targets'] for x in SIG[('PX', s, 'Q')]['info']}; xb = {x['fq']: x['targets'] for x in SIG[('XB', s, 'Q')]['info']}
     for q in ('2015Q3', '2015Q4'):
         say(f'(5) Q targets {q} PX vs XB identical: {px.get(q) == xb.get(q)}  PX {px.get(q)}  XB {xb.get(q)}')
+# (5b) 各腿 2015Q3、2015Q4 名單 PX 對 XB 差幾檔（位移 0）
+for leg in ('Q', 'QF', 'QR'):
+    px = {x['fq']: set(x['keep']) for x in SIG[('PX', 0, leg)]['info']}; xb = {x['fq']: set(x['keep']) for x in SIG[('XB', 0, leg)]['info']}
+    say('(5b)', leg, 'keep-list names in PX not in XB', {q: len(px[q] - xb[q]) for q in ('2015Q3', '2015Q4', '2016Q1')})
 OUT.close()
