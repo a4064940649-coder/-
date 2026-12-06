@@ -326,7 +326,7 @@ def simulate(R, F, cols, wtab, cost_rate, avail_start, overlay=None, gap_w=None,
     n6 = n6w.fillna(0.0).to_numpy(dtype=float) if n6w is not None else np.zeros(T)
     nav = np.full(T, np.nan); nav[0] = capital
     A = np.zeros((T, K)); a = np.zeros(K)
-    contrib = np.zeros((T, K)); reb_cost = np.zeros(T); ov_cost = np.zeros(T); H = np.zeros(T)
+    contrib = np.zeros((T, K)); reb_cost = np.zeros(T); ov_cost = np.zeros(T); H = np.zeros(T); turn = np.zeros(T)
     def target(t):
         d = IDX[t]
         k = [s for s in keys if s <= d][-1]
@@ -352,12 +352,12 @@ def simulate(R, F, cols, wtab, cost_rate, avail_start, overlay=None, gap_w=None,
             tg = target(t)
             ce = np.where(is6, C_E50 * n6[t], cr * (1 - Fv[t]))
             c_rb = cmult * float(np.abs(tg - a) @ ce)
-            reb_cost[t] = c_rb; nav[t] *= (1 - c_rb); a = tg
+            reb_cost[t] = c_rb; turn[t] = float(np.abs(tg - a).sum()); nav[t] *= (1 - c_rb); a = tg
             H[t] = g[t] * float(a @ Fv[t])
         A[t] = a
     assert np.all(A >= -1e-12) and np.all(A.sum(1) <= 1 + 1e-9), '權重違反不槓桿、不放空'
     return dict(nav=pd.Series(nav, IDX), A=pd.DataFrame(A, IDX, cols), contrib=pd.DataFrame(contrib, IDX, cols),
-                reb_cost=pd.Series(reb_cost, IDX), ov_cost=pd.Series(ov_cost, IDX), H=pd.Series(H, IDX))
+                reb_cost=pd.Series(reb_cost, IDX), turn=pd.Series(turn, IDX), ov_cost=pd.Series(ov_cost, IDX), H=pd.Series(H, IDX))
 
 
 # ================================================================ 成績單

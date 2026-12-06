@@ -119,7 +119,7 @@ def main():
                           yearly=M.yearly(s1['nav']), bears=M.bears(s1['nav']),
                           judge=M.judge(st1['valid'], bench['valid'], st2['valid']),
                           cost=dict(rebalance_per_year=float(s1['reb_cost'].sum() / yrs), overlay_per_year=float(s1['ov_cost'].sum() / yrs),
-                                    rebalance_turnover_per_year=None),
+                                    rebalance_turnover_per_year=float(s1['turn'].sum() / yrs)),
                           avg_idle_overlay_0050=float(s1['H'].mean()),
                           surge_corr={lab: float(s1['nav'].pct_change().loc[M.period_mask(IDX, a, b)].corr(Rall['SURGE'].loc[M.period_mask(IDX, a, b)]))
                                       for lab, (a, b) in (('train', M.TRAIN), ('valid', M.VALID), ('full', M.FULL))})
