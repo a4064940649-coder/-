@@ -1,0 +1,15 @@
+開始 2026-12-06T21:12:28Z；輸出 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg；CODE 檔 /home/user/-/research/tw_stock_selection/agents/mix05/forward/CODE_v4.sha256
+[通過] 一 monthly_check_v4 M1（T1/T2）預期：12-31 日曆已更新到 12-31 → 寫 1 列 decision（calendar_last_calendar_day）、環境＝自寫公式、counted True、季底 True｜rc=0；列 1；confirm calendar_last_calendar_day；regime bull／自寫 bull
+[通過] 一 monthly_check_v4 M2（T3）預期：下月資料到但無 OHLC：不重寫 decision、不寫無價格的 execution 佔位列｜rc=0；  execution 列未寫：未提供 OHLC 檔（開盤價待補，下次再跑）
+[通過] 一 monthly_check_v4 M3（T3）預期：補 execution 一列、執行日＝2027-01-04（01-01 休市）、含息開盤正確、舊內容為前綴｜rc=0；列 ['decision', 'execution']；執行日 2027-01-04（市場次一交易日 2027-01-04）
+[通過] 一 monthly_check_v4 M4（T4）預期：第三次跑：不寫任何列｜rc=0
+[通過] 一 monthly_check_v4 M5（新增）預期：執行價被修正：寫 mismatch_exec 一次、再跑不重複、rc 3｜rc 3/3；列 ['decision', 'execution', 'mismatch_exec']
+[通過] 一 monthly_check_v4 M6（T5/T5b）預期：資料修正致環境不同：mismatch 只寫 1 列（重跑 3 次）、每次 rc 3、原 decision 不動｜新環境 bear（原 bull）；rc 3/3/3；mismatch 列數 1（v1 為每跑一次多一列）
+[通過] 一 monthly_check_v4 M7a（T6）預期：12-30 誤用 --assume-last（月底還有平日 12-31）→ 拒絕、不寫｜rc=2；[2026-12] 資料不足，未寫列：--assume-last 拒絕：日曆最後一日 2026-12-30 之後本月仍有平日 ['2026-12-31']（可能是交易日）；請等日曆更新
+[通過] 一 monthly_check_v4 M7b（T6）預期：同月先寫 12-30、後正確資料判 12-31：以月份去重 → 只有 1 列 decision＋1 列 mismatch（含 decision_date 差異）、rc 3｜rc 0/3；decision [('2026-12-30', 'calendar_next_month')]；mismatch 1（v1：兩列 decision、無 mismatch）
+[通過] 一 monthly_check_v4 M8（T7）預期：0050 檔只到 12-30、日曆有 12-31（資料未更新或停牌，尚無其後的列）→ rc 2、不寫（v1 默默用 12-30）｜rc=2；[2026-12] 資料不足，未寫列：0050 含息檔沒有 2026-12 最後交易日 2026-12-31 的資料；檔案最後一日 2026-12-30（資料未更新 → 等資料；若 0050 該日停牌：含息檔有 2026-12-31 之後的列時重跑，依 FORWARD_SPEC_v3 三-4 自動以向前帶計算，不需任何人決定）
+[通過] 一 monthly_check_v4 M8b（T7／三-4）預期：0050 檔缺 12-31、有 2027-01 的列（＝12-31 停牌）→ rc 0、decision 12-31、以 12-30 含息收盤向前帶（＝引擎口徑）、note halted_ffill｜rc=0；[('2026-12-31', 'bull', 'bull', '156.06528675427026', 'halted_ffill：0050 於 2026-12-31 無列而含息檔有其後的列（停牌），依 FORWARD_SPEC_v3 三-4 以 2026-12-3')]
+[通過] 一 monthly_check_v4 M9（T8）預期：月底當日 adj 空白、或任一列空白 → rc 4 報錯、不寫（v1 dropna 默默改用前一日）｜rc 4/4；[2026-12] 輸入資料錯誤，未寫任何列：e_T8_blank_1231.csv 欄 adj 有空白值：第 [407] 行（日期 ['2026-12-31']）
+[通過] 一 monthly_check_v4 M10（T9）預期：同日兩列（不同值／相同值）→ rc 4 報錯、不寫（v1 默默取後一列）｜rc 4/4；[2026-12] 輸入資料錯誤，未寫任何列：e_T9_dup_diff.csv 有同日重複列：['2026-12-31']（共 2 列）
+[通過] 一 monthly_check_v4 M11（新增（GOV-01 G02/G03 類））預期：0050 檔有週六假列 → rc 4、不寫｜rc=4；[2026-12] 輸入資料錯誤，未寫任何列：0050 含息檔有 1 列落在非交易日（日曆 2025-06-02～2027-03-31）：['2026-12-05']
+[通過] 一 monthly_check_v4 M12（sha 只記不比）預期：程式被改（複本）或依賴檔 sha 與 CODE_v2 不符 → rc 5、不寫｜rc 5/5；[2026-12] 拒寫：程式或依賴檔核對不符（CODE_v4.sha256／實際 import 的模組／N11），拒寫：執行檔 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/mc/tamper/monthly_che

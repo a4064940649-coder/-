@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""MIX-05 前推每月檢查 v4（FWD-03；monthly_check_v3.py 原檔不改，v4 取代 v3 用於前推）。規則（環境公式、格權重、判斷時點）完全不變：
+decide、execution、norm、month_rows 與 v3 逐行相同（AST 比對見 test_v4/test_v4_rules_ast.py）。v3 的程序全部保留，另修 MON-54：
+  N2  寫入前核對：含息檔 ≤2026-10-22 的列（日期集合與數值）必須等於 git HEAD 的凍結 e50_spliced.csv（fwdv4lib.e50_hist_check），否則 rc 4。
+  N1  停牌與缺漏區分：含息檔缺的市場交易日，若 tsd 上市日 K（任一市場）或 OHLC 檔（--ohlc）有 0050 當日列 → 缺漏 → rc 4；
+      連續停牌超過 5 個市場交易日 → rc 4（FORWARD_SPEC_v4 三-4）。真實停牌 2025-06-11～17（5 日）照常通過。
+  N3  月中缺列：上月判斷日往回 261 個市場交易日～本月判斷日（及判斷日後到含息檔下一列）每個市場交易日都必須有列，或屬 N1 認定的停牌，否則 rc 4。
+  N12 decision 比對鍵加入 e50_tr_close、ma200、ret60：halted_ffill 後補上該日列重跑 → 收盤／均線不同 → 寫 mismatch 列（rc 3）留痕。
+  N14 測試模式（非正式 tracker）不得寫入 forward/ 頂層（任何檔名），rc 5。
+  N15 2026-12 的判斷日若不是 2026-12-31（證交所宣布 12-31 休市）→ note 記 N15，counted 依凍結規則為 False；後續依 FORWARD_SPEC_v4 三-5。
+  N7～N9、N13 git 錨點；N11 依明確路徑載入模組、登錄目錄掃描；既有列 tool_version 只接受 monthly_check_v4（及 counted≠True 的 monthly_check_v3 列）。
+用法（在 agents/mix05/ 下）：
+  python3 -I -B -W ignore forward/monthly_check_v4.py --month 2026-12 --e50 <0050 含息檔 date,adj> [--ohlc <0050 OHLC date,open,high,low,close>] [--assume-last]
+      2>&1 | tee -a forward/monthly_check_v4_log.txt
+  測試：另加 --tracker <測試 tracker（不得在 forward/）> 與 --calendar／--cross-calendar／--now-utc／--code-file／--tsd-daily／--e50-ref（正式 tracker 一律不接受）。
+回傳碼：0＝已寫或已存在且一致；2＝資料不足（未寫）；3＝與既有紀錄不一致（mismatch 已記）；4＝輸入資料錯誤（未寫）；5＝程式 sha 不符／程序拒絕（未寫）。"""
+import sys
+sys.pycache_prefix = '/nonexistent/fwd_v4_no_pyc'          # 不讀任何舊 .pyc（只從原始碼編譯）
+import json, argparse, importlib.util
+from pathlib import Path
+import numpy as np, pandas as pd
+
+FWD = Path('/home/user/-/research/tw_stock_selection/agents/mix05/forward')   # 寫死正式路徑
+
+
+def _lib():
+    p = FWD / 'fwdv4lib.py'
+    m = sys.modules.get('fwdv4lib')
+    if m is None:
+        s = importlib.util.spec_from_file_location('fwdv4lib', str(p))
+        m = importlib.util.module_from_spec(s); sys.modules['fwdv4lib'] = m; s.loader.exec_module(m)
+    if Path(m.__file__).resolve() != p:
+        print(f'拒絕：fwdv4lib 載入自 {m.__file__}，不是正式路徑'); sys.exit(5)
+    return m
+
+
+F = _lib()
+try:
+    F.import_guard()
+except F.Refused as _e:
+    print(f'拒絕：{_e}'); sys.exit(5)
+M = F.load_frozen('mix05lib')
+
+RN = ('bull', 'range', 'bear')
+COLS_V1 = ['run_utc', 'row_type', 'decision_date', 'e50_file', 'e50_sha256', 'e50_last_date', 'confirm', 'e50_tr_close', 'ma200', 'ret60', 'regime',
+           'prev_decision_date', 'prev_regime', 'M3_ws', 'M3_we', 'M3_cash', 'M3_switch', 'M4_ws', 'M4_we', 'M4_cash', 'M4_switch', 'quarter_end', 'counted',
+           'exec_date', 'e50_open_raw', 'e50_close_raw', 'e50_tr_open', 'script_sha256', 'prereg_sha256', 'note']
+COLS = COLS_V1 + ['decision_month', 'regime_engine_basis', 'exec_date_market', 'calendar_src', 'calendar_sha256', 'calendar_last_date',
+                  'calendar_check', 'ohlc_file', 'ohlc_sha256', 'code_v2_sha256', 'tool_version']       # 欄位與 v2／v3 相同（code_v2_sha256 欄寫 CODE_v4 的 sha）
+KEYS = ['decision_date', 'regime', 'M3_ws', 'M3_we', 'M4_ws', 'M4_we', 'e50_tr_close', 'ma200', 'ret60']     # N12：加入收盤、均線、60 日報酬
+EXKEYS = ['exec_date', 'e50_open_raw', 'e50_close_raw']
+FWD0 = M.FWD_START
+TOOL_VERSION = 'monthly_check_v4'
+OLD_OK = 'monthly_check_v3'                 # 只接受 counted≠True 的 v3 列（定版前月份）
+N15_DATE = pd.Timestamp('2026-12-31')
+
+
+def norm(v):
+    try:
+        return f'{float(v):.6f}'
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def decide(e50, cal, per, assume_last, now_utc):
+    """同 v2：回傳 (dict, '') 或 (None, 原因)。"""
+    d, confirm, why = F.month_last_trading_day(cal, per, assume_last, now_utc)
+    if d is None:
+        return None, why
+    s = e50['adj']
+    halted = d not in e50.index
+    if halted and not (e50.index > d).any():
+        return None, (f'0050 含息檔沒有 {per} 最後交易日 {d.date()} 的資料；檔案最後一日 {e50.index[-1].date()}（資料未更新 → 等資料；'
+                      f'若 0050 該日停牌：含息檔有 {d.date()} 之後的列時重跑，依 FORWARD_SPEC_v3 三-4 自動以向前帶計算，不需任何人決定）')
+    if halted:
+        # FORWARD_SPEC_v3 三-4（機械規則）：含息檔有 d 之後的列、卻沒有 d → 視為 0050 於 d 停牌；
+        # 以 ≤ d 最後一筆含息收盤向前帶到市場日曆（＝凍結引擎 swinglib.load_e50 的作法），環境即引擎口徑。
+        cdh = cal['dates'][cal['dates'] <= d]
+        x = s.reindex(cdh.union(s.index[s.index <= d])).ffill().reindex(cdh).dropna()
+    else:
+        x = s[s.index <= d]
+    if len(x) < 261:
+        return None, f'資料只有 {len(x)} 列，不足 200 日均線＋60 日報酬'
+    g, m, r = M.regime_on_rows(x.to_numpy())
+    out = dict(decision_date=str(d.date()), decision_month=str(per), confirm=confirm, e50_tr_close=float(x.iloc[-1]), ma200=float(m[-1]),
+               ret60=float(r[-1]), regime=RN[int(g[-1])], g=int(g[-1]), cal_note=why)
+    if halted:
+        out['cal_note'] = (why + '；' if why else '') + (f'halted_ffill：0050 於 {d.date()} 無列而含息檔有其後的列（停牌），依 FORWARD_SPEC_v3 三-4 '
+                                                        f'以 {s.index[s.index < d][-1].date()} 含息收盤向前帶到市場日曆計算（＝引擎口徑）')
+    cd = cal['dates'][cal['dates'] <= d]
+    xe = s.reindex(cd.union(s.index[s.index <= d])).ffill().reindex(cd).dropna()
+    out['regime_engine_basis'] = RN[int(M.L.regime_daily(xe.to_numpy())[-1])] if len(xe) >= 261 else ''
+    pd_, _, _ = F.month_last_trading_day(cal, per - 1, False)
+    if pd_ is not None and (s.index <= pd_).sum() >= 261:
+        if pd_ in s.index:
+            gp, _, _ = M.regime_on_rows(s[s.index <= pd_].to_numpy())
+        else:                                   # 上月最後交易日 0050 停牌：同三-4，向前帶到市場日曆（與該月 decision 列的算法一致）
+            cdp = cal['dates'][cal['dates'] <= pd_]
+            gp, _, _ = M.regime_on_rows(s.reindex(cdp.union(s.index[s.index <= pd_])).ffill().reindex(cdp).dropna().to_numpy())
+            out['cal_note'] = (out['cal_note'] + '；' if out['cal_note'] else '') + f'上月最後交易日 {pd_.date()} 0050 無列（三-4：向前帶計算）'
+        out.update(prev_decision_date=str(pd_.date()), prev_regime=RN[int(gp[-1])], gp=int(gp[-1]))
+    else:
+        out.update(prev_decision_date='', prev_regime='', gp=None)
+    for c in ('M3', 'M4'):
+        ws, we, cash = M.target(c, out['g'])
+        out.update({f'{c}_ws': ws, f'{c}_we': we, f'{c}_cash': cash})
+        out[f'{c}_switch'] = '' if out['gp'] is None else bool(M.CELLS[c][out['g']] != M.CELLS[c][out['gp']])
+    out['quarter_end'] = per.month in (3, 6, 9, 12)
+    out['counted'] = pd.Timestamp(out['decision_date']) >= FWD0
+    return out, ''
+
+
+def execution(e50, ohlc, cal, ddate):
+    """同 v2。"""
+    d = pd.Timestamp(ddate)
+    after = e50[e50.index > d]
+    nxt = cal['dates'][cal['dates'] > d]
+    exm = str(nxt[0].date()) if len(nxt) else ''
+    if not len(after):
+        return None, '執行日 0050 含息資料尚未到'
+    ed = after.index[0]
+    note = '' if (exm and str(ed.date()) == exm) else f'0050 執行日 {ed.date()} ≠ 市場次一交易日 {exm or "（日曆未到）"}（停牌順延或日曆未更新）'
+    if ohlc is None:
+        return None, '未提供 OHLC 檔（開盤價待補，下次再跑）'
+    if ed not in ohlc.index:
+        return None, f'OHLC 檔沒有 {ed.date()}（開盤價待補，下次再跑）'
+    o, c = float(ohlc.loc[ed, 'open']), float(ohlc.loc[ed, 'close'])
+    return dict(exec_date=str(ed.date()), exec_date_market=exm, e50_open_raw=o, e50_close_raw=c,
+                e50_tr_open=o / c * float(after['adj'].iloc[0]), note=note), ''
+
+
+def month_rows(rows, per, types):
+    return [r for r in rows if r['row_type'] in types and (r.get('decision_month') or r['decision_date'][:7]) == str(per)]
+
+
+def run(month, e50_path, ohlc_path, tracker, calendar=None, assume_last=False, dry=False, now_utc=None, code_file=None, cross_calendar=None,
+        tsd_daily=None, e50_ref=None):
+    per = pd.Period(month, 'M')
+    official = F.is_official_tracker(tracker)
+    if official and (calendar is not None or now_utc is not None or code_file is not None or cross_calendar is not None
+                     or tsd_daily is not None or e50_ref is not None):
+        print('[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考，不接受 --now-utc／替代 CODE 檔'); return 5
+    if not str(tracker).endswith('.csv'):
+        print('[拒絕] tracker 必須是 .csv'); return 5
+    if not official and Path(tracker).name == F.OFFICIAL_TRACKER.name:
+        print('[拒絕] 檔名 forward_tracker.csv 保留給正式 tracker（forward/）；測試 tracker 請用其他檔名'); return 5
+    if not official and F.is_same_file(Path(tracker).parent if str(Path(tracker).parent) else '.', F.FWD):
+        print('[拒絕] 測試模式不得寫入 forward/ 頂層（N14；只有正式 tracker forward/forward_tracker.csv 可在此）'); return 5
+    if F.is_symlink(tracker):
+        print(f'[拒絕] tracker {tracker} 是符號連結（N13），拒寫'); return 5
+    if Path(tracker).exists() and F.nlink(tracker) > 1:
+        print(f'[拒絕] tracker {tracker} 有硬連結（st_nlink={F.nlink(tracker)}），拒寫'); return 5
+    try:
+        anchor = F.GitAnchor(F.FWD) if official else None
+        shas = F.verify_code(__file__, code_file, official=official, anchor=anchor)
+        if official:
+            F.check_records(F.FWD, anchor)
+            bad_v = sorted({r.get('tool_version', '') for r in F.read_rows(tracker)
+                            if not (r.get('tool_version') == TOOL_VERSION or (r.get('tool_version') == OLD_OK and r.get('counted') != 'True'))})
+            if bad_v:
+                raise F.Refused(f'正式 tracker 有非 {TOOL_VERSION} 寫入的列（{bad_v}；v3 只接受 counted≠True 的定版前列）；須總監查明')
+        ref, ref_src = F.load_e50_ref(anchor, e50_ref)
+    except F.Refused as e:
+        print(f'[{month}] 拒寫：{e}'); return 5
+    try:
+        e50 = F.read_strict(e50_path, ['adj'])
+        ohlc = F.read_strict(ohlc_path, ['open', 'close']) if ohlc_path and Path(ohlc_path).exists() else None
+        cal = F.load_calendar(calendar)
+        cal2 = F.load_calendar_file(cross_calendar or F.SECONDARY_CAL)
+        bad = F.rows_not_in_calendar(e50.index, cal)
+        if bad:
+            raise F.DataError(f'0050 含息檔有 {len(bad)} 列落在非交易日（日曆 {cal["first"]}～{cal["last"]}）：{bad[:5]}')
+        if ohlc is not None:
+            bad = F.rows_not_in_calendar(ohlc.index, cal)
+            if bad:
+                raise F.DataError(f'OHLC 檔有 {len(bad)} 列落在非交易日：{bad[:5]}')
+        hist = F.e50_hist_check(e50, ref)                                   # N2
+        dec, why = decide(e50, cal, per, assume_last, now_utc)
+        if dec is None:
+            print(f'[{month}] 資料不足，未寫列：{why}'); return 2
+        d = pd.Timestamp(dec['decision_date'])
+        pdd = pd.Timestamp(dec['prev_decision_date']) if dec['prev_decision_date'] else None
+        rows_chk = F.e50_rows_check(e50, cal, d, pdd, ohlc, **({'root': tsd_daily} if tsd_daily else {}))     # N1＋N3
+        sec = F.cross_check(cal, cal2, (per - 1).start_time, d, per.end_time.normalize(), per=per,
+                            assume_last=(dec['confirm'] == 'manual_assume_last'), now_utc=now_utc)
+    except F.NotReady as e:
+        print(f'[{month}] 資料不足，未寫列：{e}'); return 2
+    except F.DataError as e:
+        print(f'[{month}] 輸入資料錯誤，未寫任何列：{e}'); return 4
+    print(f'[{month}] N2 {hist}（{ref_src}）；N1/N3 {rows_chk}')
+    if per == N15_DATE.to_period('M') and d != N15_DATE:
+        dec['cal_note'] = (dec['cal_note'] + '；' if dec['cal_note'] else '') + (f'N15：2026-12 市場最後交易日為 {d.date()}（不是 PREREG 的前推起點 2026-12-31）；'
+                                                                                 '依 FORWARD_SPEC_v4 三-5 處理，本列 counted 依凍結規則計算')
+    base = dict(run_utc=now_utc or F.utc_now(), e50_file=str(e50_path), e50_sha256=F.sha(e50_path), e50_last_date=str(e50.index[-1].date()),
+                script_sha256=shas['script_sha256'], prereg_sha256=shas['prereg_sha256'], code_v2_sha256=shas['code_v4_sha256'],
+                calendar_src=cal['src'], calendar_sha256=cal['sha'], calendar_last_date=cal['last'], calendar_check=sec,
+                ohlc_file=str(ohlc_path or ''), ohlc_sha256=F.sha(ohlc_path) if ohlc is not None else '', tool_version=TOOL_VERSION)
+    try:
+        rc = write_rows(month, per, dec, base, sec, e50, ohlc, cal, tracker, dry)
+    except F.Refused as e:
+        print(f'[{month}] 拒寫：{e}'); return 5
+    if official and not dry:
+        print('  正式 tracker 已更動：請總監立即 commit forward/forward_tracker.csv 與 log（下次執行前必須已 commit，否則拒跑）')
+    return rc
+
+
+def _mis_key(payload, *shas):
+    return payload + ' |src ' + '|'.join(shas)
+
+
+def write_rows(month, per, dec, base, sec, e50, ohlc, cal, tracker, dry):
+    row = dict(base, row_type='decision', **{k: v for k, v in dec.items() if k not in ('g', 'gp', 'cal_note')})
+    row['note'] = '；'.join(x for x in (dec['cal_note'], '' if dec['counted'] else '定版前月份（不計入前推，僅自測／參考）',
+                                       '' if dec['regime_engine_basis'] in ('', dec['regime']) else f'D8 差異：引擎口徑 {dec["regime_engine_basis"]}（以 forward_eval 為準）') if x)
+    print(f"[{month}] 判斷日 {dec['decision_date']}（{dec['confirm']}；{sec}）：0050 含息 {dec['e50_tr_close']:.4f}、200 日均 {dec['ma200']:.4f}、"
+          f"60 日報酬 {dec['ret60']*100:+.2f}% → {dec['regime']}（引擎口徑 {dec['regime_engine_basis']}；上月 {dec['prev_decision_date']} {dec['prev_regime']}）；"
+          f"M3＝{dec['M3_ws']}/{dec['M3_we']}/{dec['M3_cash']} 切換 {dec['M3_switch']}；M4＝{dec['M4_ws']}/{dec['M4_we']}/{dec['M4_cash']} 切換 {dec['M4_switch']}；"
+          f"季底 {dec['quarter_end']}；計入前推 {dec['counted']}")
+    rows = F.read_rows(tracker)
+    rc = 0
+    olds = month_rows(rows, per, ('decision',))
+    if len(olds) > 1:
+        print(f'  ⚠ tracker 已有 {len(olds)} 列 {per} decision（舊版殘留）；以第一列為準比對')
+    if olds:
+        old = olds[0]
+        diff = {k: (old[k], row[k]) for k in KEYS if norm(old[k]) != norm(row[k])}
+        if diff:
+            payload = json.dumps(diff, ensure_ascii=False, sort_keys=True)
+            key = _mis_key(payload, row['e50_sha256'])
+            seen = [r for r in month_rows(rows, per, ('mismatch',)) if r['note'].endswith(key)]
+            print(f'  ⚠ 與既有 {per} decision 列不一致：{diff}（0050 檔 sha {row["e50_sha256"][:12]}）')
+            if seen:
+                print('  同內容、同來源檔的 mismatch 已記過，不重複追加')
+            elif not dry:
+                F.append_row(tracker, COLS, dict(row, row_type='mismatch', note=f'與既有 {per} decision 列不一致：{key}')); rows = F.read_rows(tracker)
+                print('  已寫 mismatch 列（原列不動；去重鍵含 0050 檔 sha）')
+            rc = 3
+        else:
+            print('  既有 decision 列一致，不重寫')
+            if old['confirm'] == 'manual_assume_last' and dec['confirm'] != 'manual_assume_last' and not month_rows(rows, per, ('confirm',)) and not dry:
+                F.append_row(tracker, COLS, dict(row, row_type='confirm', note=f'人工 --assume-last 經日曆複核（{dec["confirm"]}）：判斷日與環境相同'))
+                rows = F.read_rows(tracker)
+                print('  已寫 confirm 列（--assume-last 經日曆複核）')
+    elif not dry:
+        F.append_row(tracker, COLS, row); rows = F.read_rows(tracker)
+        print(f'  已寫 decision 列 → {tracker}')
+    ex, why = execution(e50, ohlc, cal, dec['decision_date'])
+    if ex is None:
+        print(f'  execution 列未寫：{why}')
+        return rc
+    erow = dict(base, row_type='execution', decision_date=dec['decision_date'], decision_month=str(per), regime=dec['regime'], counted=dec['counted'],
+                **{k: dec[k] for k in ('M3_ws', 'M3_we', 'M3_cash', 'M4_ws', 'M4_we', 'M4_cash', 'quarter_end')}, **ex)
+    print(f"  執行日 {ex['exec_date']}（市場次一交易日 {ex['exec_date_market']}）：0050 官方開盤 {ex['e50_open_raw']}、收盤 {ex['e50_close_raw']}、含息開盤指數 {ex['e50_tr_open']:.4f} {ex['note']}")
+    olde = month_rows(rows, per, ('execution',))
+    if olde:
+        diff = {k: (olde[0][k], erow[k]) for k in EXKEYS if norm(olde[0][k]) != norm(erow[k])}
+        if not diff:
+            print('  既有 execution 列一致，不重寫')
+        else:
+            payload = json.dumps(diff, ensure_ascii=False, sort_keys=True)
+            key = _mis_key(payload, erow['e50_sha256'], erow['ohlc_sha256'])
+            print(f'  ⚠ 與既有 execution 列不一致：{diff}')
+            if not any(r['note'].endswith(key) for r in month_rows(rows, per, ('mismatch_exec',))) and not dry:
+                F.append_row(tracker, COLS, dict(erow, row_type='mismatch_exec', note=f'與既有 {per} execution 列不一致：{key}'))
+                print('  已寫 mismatch_exec 列')
+            else:
+                print('  同內容、同來源檔的 mismatch_exec 已記過，不重複追加')
+            rc = 3
+    elif not dry:
+        F.append_row(tracker, COLS, erow)
+        print('  已寫 execution 列')
+    return rc
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--month', required=True)
+    ap.add_argument('--e50', required=True, help='0050 含息收盤檔（date, adj）；必填')
+    ap.add_argument('--ohlc', default=None)
+    ap.add_argument('--tracker', default=str(F.OFFICIAL_TRACKER))
+    ap.add_argument('--calendar', default=None, help='替代主日曆（只限測試；正式 tracker 不接受）')
+    ap.add_argument('--cross-calendar', default=None, help='替代交叉日曆（只限測試；正式 tracker 不接受）')
+    ap.add_argument('--assume-last', action='store_true')
+    ap.add_argument('--dry', action='store_true')
+    ap.add_argument('--now-utc', default=None, help='只限測試（正式 tracker 不接受）')
+    ap.add_argument('--code-file', default=None, help='只限測試（正式 tracker 不接受）')
+    ap.add_argument('--tsd-daily', default=None, help='只限測試：替代 tsd 上市日 K 資料夾（N1）')
+    ap.add_argument('--e50-ref', default=None, help='只限測試：替代凍結含息參考檔（N2；預設＝git HEAD 的 e50_spliced.csv）')
+    a = ap.parse_args()
+    sys.exit(run(a.month, a.e50, a.ohlc, a.tracker, a.calendar, a.assume_last, a.dry, a.now_utc, a.code_file, a.cross_calendar, a.tsd_daily, a.e50_ref))
+
+
+if __name__ == '__main__':
+    main()
