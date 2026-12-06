@@ -168,9 +168,9 @@
 ### 補登（2026-12-06，MON-34 發現）：長期帳戶共用快取 s75/cache_cont（scratchpad，不進 git）
 位置：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/s75/cache_cont/（暫存區，重開機可能消失；由 agents/long_base_v3/build_base_v3.py 等建置程式由已登錄的上市日 K、TWT49U、減資檔重建）
 使用者：long_tool/longtool.py、long_base_v3、所有 long_* 題、swing01。
-- panel_cs.npz（約 91MB）sha256 81e8f981…（以 build 當日為準）：價格主面板（還原價、成交值等）。
-- innov.npz sha256 77a6aeee…：創新板旗標。
-- e50_ohlc.csv sha256 940ce4b1…：0050 開高低收（缺 2025-06-11～17 五天，原始日 K 亦缺，待補）。
+- panel_cs.npz（約 91MB）sha256 77a6aeee…（以 build 當日為準）：價格主面板（還原價、成交值等）。
+- innov.npz sha256 940ce4b1…：創新板旗標。
+- e50_ohlc.csv sha256 81e8f981…：0050 開高低收（缺 2025-06-11～17 五天，原始日 K 亦缺，待補）。
 （sha 前綴依 2026-12-06 sha256sum；s75/cache_cont 三檔與 cache_is 的 e50 同為 81e8… 之說明見 MON-34 monitor/。若重建後 sha 改變，需重新驗證 long_base_v3 逐日差 0。）
 
 ### 資料疑點（2026-12-06，NEW-02 發現，未證實）
@@ -182,3 +182,7 @@
 - 下櫃前最後成交可能早於下櫃數月（最長 514 交易日），結清／估值不可用最後成交價，應用官方參考價（next_ref／avg_price）或面額＋賣回價。
 - 定存利率 A13Rate 只到 2025-11，待更新。轉換公司債證交稅率法源未記載，待資料席補。
 - 0050 e50_spliced 2026-11-20 −6.375% 經核對為真實市場下跌，非資料錯。
+
+### 資料註記（2026-12-06，MON-39）：共用面板減資恢復日
+- cslib.exright_fix_chg 規則(b) 在 2015-08 前（無官方減資表）把 28 個上市現金減資恢復日的機械跳升記成報酬（mon39/panel_rule_b_cases.csv）。SURGE 基底影響 0；其他題年化 ≤0.04pp。修正方案（改用重建參考價）待工程席另案，修後需重產基底並確認 SURGE 逐日差 0。
+- 上面 cache_cont 三檔 sha 原本對調，已依 MON-39 更正。
