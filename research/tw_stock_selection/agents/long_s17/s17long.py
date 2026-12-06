@@ -77,7 +77,7 @@ def family(P, rule, defs=DEFS, Rv=None):
     return dict(S=out, n_sigma0=n0, Rv=Rv, k=ks)
 
 
-def make_selector(Z, P, U, depth=10, mom_lo=0.10, nsel=10, keep_n=20, log=None):
+def make_selector(Z, P, U, depth=10, mom_lo=0.10, nsel=10, keep_n=20, log=None, ties=None):
     """工廠：每次 run 重建（閉包不存決策狀態；log 只記錄）。訊號列 k、營收月 m：
        s＝該定義 Z[m] 經 cslib.ins15_mask_row（15 日期限公司在期限前看不到當月營收）；
        若 U[k0]（k0＝未位移的訊號列）內 s 有值 < 50 檔 →「該月不換股」：targets＝[]、keep＝全部（持股不因 E0 出場；引擎照樣做底倉拉回）；
@@ -98,6 +98,10 @@ def make_selector(Z, P, U, depth=10, mom_lo=0.10, nsel=10, keep_n=20, log=None):
         fin = U[k] & np.isfinite(s)
         ok_ma = fin & P.F_MA60[k]
         o_ma = np.flatnonzero(ok_ma)[np.argsort(-s[ok_ma], kind='stable')]
+        if ties is not None:                                    # 只記錄：L_MA 前 21 名內分數完全相同（stable 排序＝欄號小者在前，同引擎）
+            top = s[o_ma[:keep_n + 1]]
+            if len(np.unique(top)) < len(top):
+                ties.append(dict(month=str(m), sig_date=str(c.date.date()), shift=int(c.shift)))
         pool = o_ma[:depth]
         tgt = pool[P.RET20[k, pool] > mom_lo][:nsel]
         return dict(targets=[int(j) for j in tgt], keep=[int(j) for j in o_ma[:keep_n]])

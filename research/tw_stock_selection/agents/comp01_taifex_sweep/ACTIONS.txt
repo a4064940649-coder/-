@@ -1,0 +1,22 @@
+COMP-01 處理紀錄（總監，2026-12-06）
+從嚴處理全部 8 項確定違規與 3 項可能違規：
+- 移出追蹤並加 .gitignore：
+  - data01_source_map/samples/github_jap963852741_Cast_Data_1998_fut.csv
+  - s135_hedge_switch/valid_nav_M_SOXMA_200_fut_1.0.csv.gz
+- 刪欄位重存（JSON 檔內加 _COMP01_note，記錄刪了哪些欄與原檔 sha256）：
+  - s117、s123、s126：results*.json 的 p_entry、p_exit
+  - s123：data_check.json 的 monthly_table、spot_checks 內所有數值
+  - s124：results*.json 的 fut_sig、fut、basis、excess、excess_pct
+  - s138、s138/v2_bug：results_valid.json 的 tmf_notional、contracts_exact、hedge_ratio_after_round、tx_open
+  - s139_hedge_2008_2026/nav_s139.csv.gz：刪 A_fut、A_short_notional_frac
+  - rep138_independent/nav_train、nav_valid：刪 A_fut
+  - long_s138/nav_long_s138.csv.gz：刪全部 *_A_* 與 *_splice 欄
+- 原檔 sha256：
+  s117/results.json 4b8b8b16…；s123/results.json 39485db1…；s123/data_check.json 760a59a8…；
+  s124/results.json 8631e12a…；results_train c5146a24…；results_posthoc 202c81d0…；
+  s126/results.json 4a761719…；results_posthoc b9cfdb15…；
+  s138/results_valid 2825980f…；v2_bug 3da49fe1…；
+  s139 nav d0b54b53…；rep138 train b9ca0e1f…／valid d1287589…；long_s138 nav 434832cf…
+- 尚未處理（待辦）：
+  - 各研究的 run 程式（例如 s138 的 tmf_estimate、s117／s123／s124／s126 的 trades 輸出、s139 nav 輸出）重跑時會把欄位寫回去。重跑後提交前必須再刪欄位；之後若要重跑這些研究，先改程式。
+  - git 歷史仍含 1,323 個期交所檔與上述欄位的舊版本（清單見 HISTORY_TAIFEX_FILES.txt），需產品擁有者決定：改 repo 為私人，或改寫歷史。
