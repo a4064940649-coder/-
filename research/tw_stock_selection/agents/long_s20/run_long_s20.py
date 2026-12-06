@@ -383,7 +383,11 @@ for x in sgB['info']:
     for c in x['targets']:
         rows.append(dict(month=str(m), k=int(x['k']), j=int(P.ci[c]), code=c, keepFZ=SL.keep_value(FB, SL.RULE[FZ], m, c), MS=float(FB['MS'].at[m, c])))
 cand = pd.DataFrame(rows)
-oc = SL.outcomes(P, sgB['X'], [x['k'] for x in sgB['info']], cand, P.T - 1)
+if DRY:                                                         # 乾跑不算真實報酬（第 1 次乾跑曾算到真實值，已在 PREREG 揭露）
+    _r = np.random.default_rng(2).normal(0.05, 0.3, len(cand))
+    oc = pd.DataFrame(dict(ret=_r, r50=0.0, exit_t=0, how='dry', limup_open=False, excess=_r), index=cand.index)
+else:
+    oc = SL.outcomes(P, sgB['X'], [x['k'] for x in sgB['info']], cand, P.T - 1)
 cand = cand.join(oc)
 cand['period'] = np.where(cand['month'] <= str(SL.TRAIN_LAST_MONTH), 'train', 'valid')
 
