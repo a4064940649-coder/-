@@ -3,7 +3,10 @@
 (a) 2015 接縫：官網 2015 抽樣日原檔 vs raw/tsd_extra/daily 上櫃列，逐筆比對全部欄位；2014-12-31→2015-01-05 前收接續
 (b) 交易日曆：本資料交易日 vs 上市日 K（raw/pre2015）交易日，2007-07-02～2014-12-31
 (c) 除權息：5 檔知名上櫃股，除權息日 收盤−漲跌＝官方參考價、前一交易日收盤＝官方前收
-(d) 內部一致：收盤−漲跌＝前一交易日收盤 的比例（排除除權息／減資日）"""
+(d) 內部一致：收盤−漲跌＝前一交易日收盤 的比例（排除除權息／減資日）
+(e) DATA-04 除權息計算結果表 2008～2014 vs otc_exright；補回 otc_exright 漏的事件
+(f) DATA-04 三大法人逐股 tables/inst_tpex：與 tsd_extra 同口徑（2015-01-05 原檔逐筆）、內部加總、交易日與代號 vs 日 K
+(g) DATA-04 外資持股早年段 tables/tpex_qfii_daily_early：交易日 vs 日 K、代號 vs 日 K"""
 import glob, json, sys
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -103,6 +106,66 @@ okd = np.isclose(q.close - q.change, q.prev_close, atol=0.006)
 res['d_internal'] = {'rows_checked': int(len(q)), 'ok': int(okd.sum()), 'ok_pct': round(float(okd.mean()) * 100, 3),
                      'bad_by_year': q[~okd].date.dt.year.value_counts().sort_index().to_dict(),
                      'bad_sample': q[~okd][['date', 'code', 'prev_close', 'close', 'change']].head(15).astype(str).values.tolist()}
+
+# (e)
+o = pd.read_parquet(HERE / 'tables/otc_exright_official_2007_2014.parquet'); o['date'] = pd.to_datetime(o['date'])
+o8 = o[o.date >= '2008-01-01']
+mo_ = o8.merge(ex, on=['date', 'code'], suffixes=('_o', '_x'))
+em = pd.read_parquet(HERE / 'tables/exmark_from_daily.parquet'); em['date'] = pd.to_datetime(em['date'])
+g = em[(em.date >= '2008-01-01') & ~em.in_otc_exright]
+res['e_official_exright'] = {
+    'official_rows_by_year': o.date.dt.year.value_counts().sort_index().to_dict(), 'official_2008_2014': len(o8),
+    'otc_exright_2008_2014': len(ex), 'matched_same_date_code': len(mo_),
+    'otc_exright_not_in_official': int(len(ex) - len(mo_)),
+    'field_diff': {c: int((~np.isclose(mo_[c + '_o'], mo_[c + '_x'], atol=0.006)).sum()) for c in ['prev_close', 'ref_price', 'value', 'open_base']},
+    'type_diff': int((mo_.type_o != mo_.type_x).sum()),
+    'right_plus_div_eq_value_pct': round(float(np.isclose(o.right_value + o.div_value, o.value, atol=0.006).mean()) * 100, 3),
+    'gap_marks_not_in_otc_exright': len(g), 'gap_filled_from_official': int(g.in_official.sum()),
+    'gap_type_same': int((g.type == g.off_type).sum()),
+    'gap_prev_close_eq_official': int(np.isclose(g.prev_close, g.off_prev_close, atol=0.006).sum()),
+    'gap_unfilled': g[~g.in_official][['date', 'code', 'name', 'mark']].astype(str).values.tolist(),
+    'official_not_marked_in_daily': o8[[(d, c) not in A for d, c in zip(o8.date, o8.code)]][['date', 'code']].astype(str).values.tolist()}
+
+# (f)
+NUMI = ['foreign', 'trust', 'dealer', 'total', 'dealer_self', 'dealer_hedge']
+I = pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(str(HERE / 'tables/inst_tpex/*/*.parquet')))], ignore_index=True)
+I['date'] = pd.to_datetime(I['date'])
+TI = pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(str(RAW / 'tsd_extra/inst_tpex/2015/2015-01.parquet')))], ignore_index=True)
+TI['date'] = pd.to_datetime(TI['date'])
+sys.path.insert(0, str(HERE)); import build_inst as BI
+seam_i = []
+for f in sorted(glob.glob(str(HERE / 'raw_dl/inst_probe/2015*.json.gz'))):
+    oi = BI.read_one(f); oi['date'] = pd.to_datetime(oi['date'])
+    t = TI[TI.date == oi.date.iloc[0]]
+    mi = t.merge(oi, on='code', how='outer', suffixes=('_t', '_o'), indicator=True); bi = mi[mi._merge == 'both']
+    seam_i.append({'date': str(oi.date.iloc[0].date()), 'official': len(oi), 'tsd': len(t), 'matched': len(bi),
+                   'diff': {c: int((bi[c + '_t'] != bi[c + '_o']).sum()) for c in NUMI}})
+Pd = P[P.date >= I.date.min()]
+mI = I.merge(Pd[['date', 'code', 'volume']], on=['date', 'code'], how='left')
+res['f_inst'] = {'rows': len(I), 'days': int(I.date.nunique()), 'first': str(I.date.min().date()), 'last': str(I.date.max().date()),
+                 'seam_vs_tsd_extra': seam_i,
+                 'sum_total_ok_pct': round(float((I.foreign + I.trust + I.dealer == I.total).mean()) * 100, 3),
+                 'sum_dealer_ok_pct': round(float((I.dealer_self + I.dealer_hedge == I.dealer).mean()) * 100, 3),
+                 'daily_days_same_period': int(Pd.date.nunique()),
+                 'days_in_daily_not_inst': sorted(str(x.date()) for x in set(Pd.date) - set(I.date)),
+                 'days_in_inst_not_daily': sorted(str(x.date()) for x in set(I.date) - set(Pd.date)),
+                 'codes_not_in_daily': int(mI.volume.isna().sum()),
+                 'dup_date_code': int(I.duplicated(['date', 'code']).sum())}
+
+# (g)
+qf = HERE / 'tables/tpex_qfii_daily_early.parquet'
+if qf.exists():
+    Q = pd.read_parquet(qf, columns=['date', 'code']); Q['date'] = pd.to_datetime(Q['date'])
+    q14 = Q[Q.date <= '2014-12-31']
+    qd, pdays = set(q14.date), set(P.date)
+    mq = q14.merge(P[['date', 'code']].assign(x=1), on=['date', 'code'], how='left')
+    res['g_qfii_early'] = {'rows': len(Q), 'days': int(Q.date.nunique()), 'first': str(Q.date.min().date()), 'last': str(Q.date.max().date()),
+                           'rows_by_year': Q.date.dt.year.value_counts().sort_index().to_dict(),
+                           'dup_date_code': int(Q.duplicated(['date', 'code']).sum()),
+                           'days_2007_07_2014_in_daily_not_qfii': sorted(str(x.date()) for x in pdays - qd if x >= Q.date.min()),
+                           'days_in_qfii_not_daily_2007_07_2014': sorted(str(x.date()) for x in qd - pdays if x >= pd.Timestamp('2007-07-02')),
+                           'qfii_codes_not_in_daily_pct_2007_07_2014': round(float(mq[mq.date >= '2007-07-02'].x.isna().mean()) * 100, 3)}
+
 (HERE / 'tables/check_result.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
 for k, v in res.items():
     s = json.dumps(v, ensure_ascii=False, default=str)

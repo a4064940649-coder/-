@@ -46,3 +46,16 @@ DATA-03 上櫃 2015 年以前歷史資料 —— 涵蓋範圍與核對（2026-12
       otc_exright 漏的 165 筆：163 筆補到權值息值（種類 163/163 相同、官方前收＝日 K 前一有成交日收盤 163/163）。
       仍缺 2 筆：2011-01-04 8111 立碁「除權」、2012-04-26 3303 岱稜「除權」——官方計算結果表該年完全沒有這兩筆（前後 ±15 日也無），
             推測是現金增資除權（計算結果表未列），只有日 K 字樣、沒有權值。
+      官方表有、otc_exright 沒有、日 K 也無字樣 2 筆：2008-07-28 6278 台表科（颱風休市日，同 (c) 的順延問題）；
+            2011-07-27 3454 晶睿——該股 2011-07-21 後已不在上櫃日 K（轉上市），官方列前收 0、參考價 −2.3、跌停 −2.14 為異常值，研究勿用。
+      check_all.py 新增 (e)(f)(g) 三段核對（結果在 tables/check_result.json 的 e_official_exright、f_inst、g_qfii_early）。
+  [2] 02:56～03:02 上櫃三大法人逐股：端點 insti/dailyTrade?type=Daily&sect=EW&date=YYYY/MM/DD&response=json（fetch_tpex_hist.py --kind inst）
+      探測（logs/inst_probe.log，原檔 raw_dl/inst_probe/）：2010-06-01 → HTTP 520（伺服器錯誤、無內容）；隔 60 秒試 2015-01-05 → 200 正常；
+            2014-12-01 → 200 有資料；2014-11-28 → 200、stat ok、但 0 列。
+      結論：此端點（16 欄、自營商分自行買賣／避險的新格式）官方最早只到 2014-12-01（自營商拆欄制度開始日）；2014-11-28 以前回 0 列，更早年份回 HTTP 520。
+            2007-07～2014-11 這個端點拿不到 → 未大量抓（避免連續 520 錯誤）、也沒有改試其他端點；要補須總監另定來源。
+      已抓 2014-12-01～2014-12-31 共 24 個交易日（含週六補班 2014-12-27），每日 1 發，全部 200：raw_dl/inst/2014/<YYYYMMDD>.json.gz；log logs/inst_run1.log。
+      整理：build_inst.py → tables/inst_tpex/2014/2014-12.parquet，8,983 列、540 檔；欄位／型別／單位與 tsd_extra/inst_tpex 完全相同（可 load('inst_tpex', root=…/tables)）。
+      核對：2015-01-05 官方原檔 vs tsd_extra/inst_tpex 同日 372/372 檔、6 個數字欄 0 差異（證明同口徑）；
+            foreign＋trust＋dealer＝total、dealer_self＋dealer_hedge＝dealer 皆 100%；交易日與日 K 一致（24 日）；代號全在當日日 K 內。
+  [3] 03:01 上櫃外資持股逐日 第 1 輪開始（背景）：fetch_tpex_qfii.py --start 2007-05-02 --end 2017-10-05 --order desc --max-seconds 7000；log logs/qfii_run2.log

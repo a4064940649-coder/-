@@ -56,7 +56,7 @@ RET20_BITWISE = bool(np.array_equal(_r20, P.RET20, equal_nan=True)); del _r20
 assert RET20_BITWISE
 
 
-def make_selector(g, L, D, ties=None):
+def make_selector(g, L, D, ties=None, tie_excluded=False):
     """工廠：每次 run 重建。L_MA（股池＋SURGE 有值＋還原收盤 > 60 日線，SURGE 由高到低）前 D 名中 RET_L > g（float64 嚴格大於，同引擎）者，
     依 SURGE 由高到低最多 10 檔、不往下遞補。續抱集合不動（原版 E0＝L_MA 前 20 名）。ties：記錄 |RET_L − g| < 1e-9 的邊界個案（只記錄，不改決策）。"""
     R_ = RET[L]
@@ -67,7 +67,10 @@ def make_selector(g, L, D, ties=None):
         if ties is not None:
             for i in np.flatnonzero(np.abs(x - g) < 1e-9):
                 ties.append(dict(sig_date=str(c.date.date()), code=str(P.COLS[pool[i]]), rank_in_LMA=int(i) + 1, ret=repr(float(x[i])), passed=bool(x[i] > g)))
-        return [int(j) for j in pool[x > g][:10]]
+        ok = x > g
+        if tie_excluded:                                        # 敏感度：|RET_L − g| < 1e-9 一律當平手、不通過
+            ok = ok & ~(np.abs(x - g) < 1e-9)
+        return [int(j) for j in pool[ok][:10]]
     return sel
 
 
@@ -307,12 +310,12 @@ for k in dict.fromkeys(top_train + top_valid + top_full):
 
 # ---------------------------------------------------------------- 敏感度（主路徑 100 萬、位移 0；45 格各 1 次）
 SENS = {}
-for ver, cost, rule in (('v2', 'strict', 'B2'), ('v3', 'x2', 'B2'), ('v3', 'strict', 'MASK')):
-    key = f'{ver}|{cost}|{rule}'
+for ver, cost, rule, tx in (('v2', 'strict', 'B2', False), ('v3', 'x2', 'B2', False), ('v3', 'strict', 'MASK', False), ('v3', 'strict', 'B2', True)):
+    key = f'{ver}|{cost}|{rule}' + ('|平手不通過' if tx else '')
     b = run(version=ver, cost=cost, rule=rule)
     cells = {}
     for k, c in zip(ALLK, CELLS):
-        r = run(version=ver, cost=cost, rule=rule, selector=make_selector(*c))
+        r = run(version=ver, cost=cost, rule=rule, selector=make_selector(*c, tie_excluded=tx))
         st = pstats(r)
         if k == CK:
             st['equals_nohook_base'] = bool(np.array_equal(r.nav.to_numpy(), b.nav.to_numpy()))
