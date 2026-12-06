@@ -1,0 +1,353 @@
+#1 2026-12-06T07:38:26.552Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; ls s11_pead_second_signal long00_rerun_inventory long_base_v3 long_tool long_s14 long_s20 long_s10 long_timing data_monitor; ls -la long_s11 2>&1; tail -3 data_monitor/trial_ledger.csv; grep -i "S11" long00_rerun_inventory/inventory.csv
+  OUT(4821): data_monitor: | CHECKLIST.txt | monitor_log.csv | trial_ledger.csv |  | long00_rerun_inventory: | PLAN.txt | inventory.csv |  | long_base_v3: | FINDINGS.md | MONITOR.txt | README.txt | _chk_v2_strict.json | _chk_v2_strict_x2.json | _chk_v3_strict.json | _chk_v3_strict_x2.json | base_check.json | base_daily_v2.csv.gz | base_daily_v2_x2.csv.gz | base_daily_v3.csv.gz | base_daily_v3_x2.csv.gz | build_base_v3.py | longlib.py | longlib_check.json | mo
+#2 2026-12-06T07:38:30.048Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; cat long00_rerun_inventory/PLAN.txt; head -1 long00_rerun_inventory/inventory.csv
+  OUT(7733): LONG-00 舊研究 2008～2026 長期重考：盤點結果與分批計畫（2026-12-06，研究規劃員） | ================================================================================ | 依據：RESEARCH_CENTER_ORG.md「2026-12-06 回測以長時間為主」；長期引擎＝agents/s75_continuous_2008_2026（V_BRIDGE，v2_2026-11-21/）； | 資料以 data_catalog/DATA_MAP.md＋catalog.csv 為準，並抽查實際檔案。逐題明細在同資料夾 inventory.csv（412 列＝agents/ 下每個資料夾一列，不含本資料夾）。 | 本題只讀檔：沒有跑回測、沒有連網、沒有改任何既有檔、沒有 commit。 |  | 一、盤點數字（白
+#3 2026-12-06T07:38:30.599Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/s11_pead_second_signal; cat FINDINGS.md; cat PREREG.json; ls xs replicate
+  OUT(1321): <persisted-output> | Output too large (47.5KB). Full output saved to: /root/.claude/projects/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tool-results/bxbvi4lnq.txt |  | Preview (start and end): | > **研究中心註記（2026-11-15，獨立複製後）** | > - 研究員無法寫 .md，本檔由研究中心從回報原文存檔（含文末 XS 草稿），內容未改。 | > - **獨立複製：事前判定全部一致**。6 格在門檻內；Q 主跑 2024 起差 1.23、回撤差 1.52 個百分點，原因已驗證（2207、2514 在 2015～2016 的金融股分類：研究員用「最後一季格式」有輕微前視；改用同寫法後逐筆相同）。20 
+#4 2026-12-06T07:38:34.174Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/s11_pead_second_signal; head -c 25000 FINDINGS.md
+  OUT(14379): > **研究中心註記（2026-11-15，獨立複製後）** | > - 研究員無法寫 .md，本檔由研究中心從回報原文存檔（含文末 XS 草稿），內容未改。 | > - **獨立複製：事前判定全部一致**。6 格在門檻內；Q 主跑 2024 起差 1.23、回撤差 1.52 個百分點，原因已驗證（2207、2514 在 2015～2016 的金融股分類：研究員用「最後一季格式」有輕微前視；改用同寫法後逐筆相同）。20 條路徑中位數很穩（23.10 對 23.12）。見 `replicate/REPLICATION_REPORT.md`。 | > - 複製員補充（重要）：(1) **選股本身有效**：前 10 名勝過同池等權 9／11 年（扣成本前每年多約 9 個百分點），前 1/5 勝 11／11 年；2019～2023 Q 贏 0050 7.4 個百分點。(2) 輸 0050 主因是**上市中小型
+#5 2026-12-06T07:38:39.083Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/s11_pead_second_signal; python3 -I -B -c "
+import json;d=json.load(open('PREREG.json'))
+for k,v in d.items(): print('==',k); print(json.dumps(v,ensure_ascii=False,indent=0)[:3000])
+"
+  OUT(8229): == written_at | "2026-11-15T10:28:59" | == topic | "S11：第二個獨立訊號——季報驚喜（PEAD），單獨與和月營收 SURGE 合併（s11_pead_second_signal）" | == question | "現行策略（SURGE 衛星 W10_70）報酬集中在少數大贏家與 2024 起的大行情。季報驚喜能不能當第二個、和 SURGE 低相關的訊號？(1) 季報驚喜單獨做衛星能不能贏 0050；(2) 和 SURGE 衛星的月超額相關多少；(3) 兩者各半合併後，能不能分散大贏家集中、壓低各段回撤。" | == provenance_of_FM_t_5_1（查證 BACKLOG 的數字） | "BACKLOG「o_pead 的 SUE⊥，橫斷面證據最強：FM t 5.1」出自 o_pead_margin_surprise_low_attention/resu
+#6 2026-12-06T07:38:45.763Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; cat long_base_v3/README.txt; echo ======; cat long_tool/README.txt
+  OUT(1416): <persisted-output> | Output too large (32.4KB). Full output saved to: /root/.claude/projects/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tool-results/b1k940q57.txt |  | Preview (start and end): | LONG-BASE：2008～2026 長期帳戶共用基底（v3 主口徑、v2 敏感度）＋共用小工具 longlib.py | ===================================================================================== | 建立：2026-12-06（工程研究員，題號 LONG-BASE）。不改任何既有檔、不連網；一律 python3 -I -
+#7 2026-12-06T07:38:49.123Z Bash
+  IN: cat /root/.claude/projects/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tool-results/b1k940q57.txt | head -c 32000 | tail -c 30500
+  OUT(2092): <persisted-output> | Output too large (29.8KB). Full output saved to: /root/.claude/projects/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tool-results/b4f3j8yl2.txt |  | Preview (first 2KB): | on_v3.json |   前提：連續面板快取 scratchpad/s75/cache_cont（../s75_continuous_2008_2026/build_panel.py；本次重建後 panel_check 與倉庫逐項相同） |  | 二、基底欄位（每列＝一個交易日，2008-01-02～2026-10-22，共 4,618 列） |   date       交易日 |   navC       帳戶收盤淨值（元，100 
+#8 2026-12-06T07:38:52.867Z Bash
+  IN: cat /root/.claude/projects/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tool-results/b4f3j8yl2.txt | head -c 31000 | tail -c 28500
+  OUT(15957): cal 對帳。 |   maxDD 含段前一天（基底日）；空頭段內跌幅照 s75 bear_block（段內第一天起算）。 |   2015 年前 0050 沒有開盤價：開盤成交的 overlay 在 2015 年前請照章程事先寫明替代做法。 |  | 【MON-01 監控補註 2026-12-06】 | - 2015-01-05 以前沒有 0050 開盤價，navO 裡的 0050 部分用當天收盤（e50O＝e50C）。拿 navO 決定開盤下單規模會小幅偷看；2015 前開盤成交的題目照章程改收盤成交。 | - longlib 的 seg_table／train_valid／window 預設 n_trials＝1，DSR 不扣多重試驗；一律明確傳入研究中心累計試驗數，不得引用預設值算出的 DSR（longlib_check 的 0.869／1.0 只是工具驗證用）。 | - 年化有兩種口徑：245 日（研究判定
+#9 2026-12-06T07:39:01.940Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; cat long_s20/PREREG.txt; ls -la long_s20
+  OUT(13614): LONG-S20 事前登記（PREREG）：S20「持續成長篩選（μ÷σ）」7 條候選＋安慰劑，原格原門檻搬到 2008-01～2026-10 長期引擎重跑（研究席，2026-12-06） | ========================================================================================================================== | 本檔寫在本題任何非現行格（7 條規則、安慰劑 LOW）的真實帳戶報酬計算之前。不改任何既有檔、不 commit、不連網、不抓資料；一律 python3 -I -B； | 單一程序依序跑、一次只載一份面板。不改 SURGE 正式規則、不改 XQ 20／21 號（不論結果）。 |  | 一、寫本檔之前做過的事（誠實揭露，FINDINGS 照抄） | ----------------
+#10 2026-12-06T07:39:07.745Z Bash
+  IN: date -u; cd /home/user/-/research/tw_stock_selection/agents; cat data_monitor/CHECKLIST.txt; tail -4 data_monitor/trial_ledger.csv; head -1 data_monitor/trial_ledger.csv
+  OUT(1463): Sun Dec  6 07:39:08 UTC 2026 | 數據監控組 標準檢查表（2026-12-06 成立；產品擁有者：「每個回測都要加一組員工 數據監控組 負責數據回測稽核的錯與對」） |  | 每個回測（研究、重跑、overlay、資料新增）完成後，由一位沒參與該題的監控員照本表逐項檢查，寫 research/tw_stock_selection/agents/<題目資料夾>/MONITOR.txt： | 每項寫「對／錯／無法驗證」＋證據（檔名、數字、指令），最後總判定：通過／有錯需修正／無法驗證。 |  | A. 流程完整 |  A1 PREREG 的 sha256 與檔案相符；PREREG 檔案時間早於任何結果檔（git log 或檔案 mtime）。 |  A2 FROZEN（若有）sha256 相符；驗證期只跑一次，或多跑都已揭露、錯誤版保留。 |  A2b 所有乾跑、中斷的執行、結構探查都要在 FINDI
+#11 2026-12-06T07:39:13.376Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; cat long_s14/PREREG.txt | head -c 30000
+  OUT(15370): LONG-S14 事前登記（PREREG）：S14「處置股（第一次處置）當補充腿」原格原判定，搬到長期帳戶（long_base_v3 口徑）用最長可得資料重跑（研究席，2026-12-06） | =================================================================================================================================== | 本檔寫在本題任何「處置事件腿」帳戶模擬之前。不改任何既有檔、不 commit、不連網、不抓資料；一律 python3 -I -B；單一程序依序跑、一次只載一份面板（約 1.3GB，上限約 4GB）。 | 不改 SURGE 正式規則、不碰 o_g8p2a_protocol_addendum/、live_tracking/main_forward、o
+#12 2026-12-06T07:39:18.453Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/s11_pead_second_signal; wc -l *.py; cat s11lib.py
+  OUT(8449):    93 posthoc.py |    11 prep.py |   128 prereg_write.py |   326 run.py |    75 s0_datacheck.py |   178 s11lib.py |   811 total | #!/usr/bin/env python3 | """S11 共用程式庫：第二個獨立訊號——季報驚喜（SUE⊥），單獨衛星 Q 與和 SURGE 合併的衛星 C。 | 在 s10lib（不改）之上：面板、創新板、SURGE 訊號、引擎全部沿用（s10lib.simulate_s10，不開任何出場掛鉤＝s9lib.simulate_s9 open）； | 本檔只新增季報資料讀取、季換股訊號（make_signal_q），以及回撤分段統計。 | 季報資料只讀 o_pead_margin_surprise_low_attention/data/ 的 fin_long.parquet
+#13 2026-12-06T07:39:30.923Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection; grep -n -i -E "本益比|EPS|財報|XBRL|BWIBBU|上傳|fin_long|avail" data_catalog/DATA_MAP.md | head -60; grep -i -E "pe|fin|xbrl|eps|upload" data_catalog/catalog.csv | head -30
+  OUT(16833): 48:| 財報 XBRL 細項、研發費用 | `raw/tsd_extra/fs_xbrl/`、`rd_hist/` | 2013～ | | 49:| 財報實際上傳時間 | `raw/tsd_extra/filing_dates/` | 2013～ | | 50:| 本益比、殖利率、淨值比（官方） | `raw/tsd_extra/per_twse/`、`per_tpex/`（含 `_early` 2012～2014） | 2012～ | | 87:| 全部事件長表（含可得日 avail_date，17 萬列） | `raw/ext_events/events/events_all` | 1998～ | | raw/ext_cb/cb_daily,cb_daily_N.csv.gz,櫃買可轉(交)換公司債每日行情（等價／議價／合計列）：收開高低、筆數、單位、金額、均價、次日參考價與漲跌停 2007 起,d
+#14 2026-12-06T07:39:37.351Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection; sed -n 35,60p data_catalog/DATA_MAP.md; ls ../../raw 2>/dev/null | head; ls raw 2>/dev/null|head; 
+  OUT(1832): | 上櫃除權息日標記（從日 K 字樣抽出；補 otc_exright 漏的 165 筆；2,827 列帶官方權息值）✅ MON-D04 通過（sha b6ccf296…c903；2007 不完整，另見 exmark_2007_unmarked.parquet） | `raw/ext_tpex_hist/tables/exmark_from_daily.parquet` | 2007-07～2014 | | | 上櫃除權息計算結果表（官方，2007 年僅 3 筆）✅ MON-D04 通過（sha 5a9b14cb…a516；須濾 valid=True，3454 為 False） | `raw/ext_tpex_hist/tables/otc_exright_official_2007_2014.parquet` | 2007-12～2014 | | | ⚠ 上市日 K 2007～2015H1（aso
+#15 2026-12-06T07:39:41.974Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection; R=../../raw; ls $R/tsd_extra/ | head -50; ls $R/tsd_extra/filing_dates | head; ls $R/tsd_extra/per_twse | head -3; ls $R/tsd_extra/per_twse | wc -l; ls -d $R/tsd_extra/per_twse*; ls $R/tsd_extra/fs_xbrl | head
+  OUT(453): ls: cannot access '../../raw/tsd_extra/': No such file or directory | ls: cannot access '../../raw/tsd_extra/filing_dates': No such file or directory | ls: cannot access '../../raw/tsd_extra/per_twse': No such file or directory | ls: cannot access '../../raw/tsd_extra/per_twse': No such file or directory | 0 | ls: cannot access '../../raw/tsd_extra/per_twse*': No such file or directory | ls: cannot access '..
+#16 2026-12-06T07:39:45.720Z Bash
+  IN: cd /home/user/-; ls; ls raw | head -40; find / -maxdepth 6 -type d -name tsd_extra 2>/dev/null | head
+  OUT(134): README.md | research | xq_scripts | 主策略說明.md | 交易策略規則書.md | 台股個股選股規則實證研究報告.md | 舊研究_封存 | 選股SOP.md | ls: cannot access 'raw': No such file or directory
+#17 2026-12-06T07:39:50.017Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection; ls; ls raw | head -40; ls raw/tsd_extra | head -60
+  OUT(1280): BACKLOG.md | agents | bt_52w_oos.py | bt_aggressive.py | bt_cash_execution.py | bt_disposal_proxy_history.py | bt_disposal_robust.py | bt_disposal_strategy.py | bt_disposal_tpex.py | bt_factor_search.py | bt_final_rule.py | bt_flows.py | bt_institution_horizons.py | bt_more_methods.py | bt_revenue.py | bt_revenue_robust.py | bt_rule_events.py | bt_rule_events2.py | bt_value_avoid.py | btlib.py | build_twse_panel.py | course_notes | data_cat
+#18 2026-12-06T07:39:54.567Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/raw/tsd_extra; for d in filing_dates fs_xbrl per_twse per_twse_early; do echo "== $d"; ls $d | head -4; ls $d | wc -l; done; grep -n -E "filing|per_twse|fs_xbrl" ../../data_catalog/catalog.csv | cut -c1-600
+  OUT(2360): == filing_dates | 2013 | 2014 | 2015 | 2016 | 15 | == fs_xbrl | 2013 | 2014 | 2015 | 2016 | 14 | == per_twse | 2015 | 2016 | 2017 | 2018 | 12 | == per_twse_early | 2012 | 2013 | 2014 | 3 | 311:raw/tsd_extra/bs_hist,<年>/<分檔>.parquet,資產負債表（MOPS 簡明表）長表：period 季別、code 代號、market twse／tpex、template 業別表（ci 一般業、basi 銀行、bd 證券、fh 金控、ins 保險、other 其他）、account 官方原始科目名、item 標準化代稱（對不到的是空值）、value 數值（金額＝新台幣千元；每股參考淨值＝元；股數欄＝股）。空白格不產生列。注意：一般業（ci）簡明表沒有現金、應收、存貨、借款
+#19 2026-12-06T07:40:18.440Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/raw/tsd_extra; date -u; ls fs_xbrl/2013 per_twse_early/2012 filing_dates/2013 | head; python3 -I -B -c "
+import pandas as pd,glob
+f=sorted(glob.glob('fs_xbrl/2013/*.parquet'))[0]; d=pd.read_parquet(f); print(f,d.shape); print(list(d.columns)); print(d.head(3).T)
+f=sorted(glob.glob('per_twse_early/2012/*.parquet'))[0]; d=pd.read_parquet(f); print(f,d.shape); print(d.head(3)); print(d.fs_quarter.value_counts(dropna=False).head())
+"
+  OUT(3848): Sun Dec  6 07:40:18 UTC 2026 | filing_dates/2013: | 2013.parquet | SHA256SUMS | _parts.tsv |  | fs_xbrl/2013: | 2013.parquet | SHA256SUMS | _parts.tsv | _sources.tsv | fs_xbrl/2013/2013.parquet (7006, 24) | ['period', 'code', 'industry_template', 'report', 'period_end', 'inventories', 'accounts_receivable', 'accounts_receivable_related', 'notes_receivable', 'contract_liabilities_current', 'contract_liabilities_noncurrent
+#20 2026-12-06T07:40:43.807Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/o_pead_margin_surprise_low_attention; ls; ls data; python3 -I -B -c "
+import pandas as pd
+f=pd.read_parquet('data/fin_long.parquet'); print(f.shape, list(f.columns)); print(f.groupby('y').size())
+a=pd.read_parquet('data/avail_dates.parquet'); print(a.shape, list(a.columns)); print(a.groupby(['y'])['A_method'].value_counts().unstack().head(8))
+"
+  OUT(1736): FINDINGS.md | data | explore.json | frozen_spec.txt | iterations.json | live_signal.py | pcore.py | pengine.py | replicate_o10 | results.json | review_exec_o10.py | review_stat_o10.py | s0a_ingest.py | s0b_panel.py | s0c_dates.py | s0d_quality.py | s1_events.py | s2_explore.py | s2b_main_overlap.py | s3_iterate.py | s3b_neighbors.py | s4_prereg.py | s5_oos.py | s5b_event_oos.py | s6_spa.py | avail_dates.parquet | avail_dates_summary.json | event_path
+#21 2026-12-06T07:40:49.516Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; python3 -I -B -c "
+import pandas as pd
+p=pd.read_parquet('o_pead_margin_surprise_low_attention/data/per_long.parquet'); print(p.shape, list(p.columns)); print(p.date.min(), p.date.max()); print(p.head())
+"; ls w3_pead_ttm_eps_proxy; head -c 3000 w3_pead_ttm_eps_proxy/FINDINGS.md
+  OUT(2224): (6071770, 7) ['date', 'code', 'mkt', 'close', 'per', 'pbr', 'fs_quarter'] | 2012-01-02 00:00:00 2026-10-30 00:00:00 |         date  code   mkt  close    per   pbr fs_quarter | 0 2012-01-02  1101  twse    NaN  13.82  1.37        NaN | 1 2012-01-02  1102  twse    NaN   9.79  1.31        NaN | 2 2012-01-02  1103  twse    NaN  28.54  0.55        NaN | 3 2012-01-02  1104  twse    NaN  16.92  0.64        NaN | 4 2012
+#22 2026-12-06T07:41:25.397Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; sed -n 1,140p s71_ifrs_bridge_oos/s71lib.py
+  OUT(4904): #!/usr/bin/env python3 | """S71 共用：跨 IFRS 斷點的 SURGE 規則（MASK＝現行凍結、B1＝不遮罩、B2＝水準校正）。 | 共用引擎一律不改：重用 agents/r55_replicate_s55/r55lib.py（快取改道、月度統計）與其下的 s47lib → … → cslib。 | 本檔只新增 | - rev_table()：月營收矩陣，讀法逐行同 s17lib.rev_family（同代碼優先上市、營收 ≤ 0 缺值、千元）； | - jump_n()／abnormal_jump()／scope_ratio()：B2 的每家公司口徑比例 k_n（n＝1、2、3 個月累計）； | - rev_rule()：依規則算標準定義 SURGE（24 個月 σ，s17lib.zscore 原函式），回傳格式同 s17lib.rev_family； | - run()：現行格（
+#23 2026-12-06T07:41:57.999Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s14; wc -l run_long_s14.py; sed -n 1,200p run_long_s14.py
+  OUT(10520): 709 run_long_s14.py | #!/usr/bin/env python3 | """LONG-S14：S14 處置股（第一次處置）事件腿 D 與「SURGE 半＋處置半」C，原格原判定搬到 2008～2026 長期帳戶（long_base_v3 口徑），延長／不延長兩版。 | 規格見 PREREG.txt（sha256 在 PREREG.sha256）。一律 python3 -I -B；不連網、不改任何既有檔。 | 正式：python3 -I -B run_long_s14.py        （results.json 已存在就拒跑；啟動時核對 PREREG.txt 與本檔 sha256） | 乾跑：DRY=1 python3 -I -B run_long_s14.py  （只做結構檢查：載入、ast 副本比對、建鏈、A0、A0c、A1 訊號結構、鏈數；不跑事件腿帳戶、不印報酬） | """ | i
+#24 2026-12-06T07:42:01.719Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s14; sed -n 200,709p run_long_s14.py
+  OUT(2070): <persisted-output> | Output too large (31KB). Full output saved to: /root/.claude/projects/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tool-results/bbjz7alca.txt |  | Preview (start and end): | def signals(ev, s): |     out = {} |     bad = 0 |     for x in XS: |         ch = EV[(ev, x)] |         S = make_signal_disp(P, U, ch, shift=s, adv20=ADV20) |         kk = set(zip((ch['k'] + s).tolist(), ch['j'].tolist())
+#25 2026-12-06T07:42:06.310Z Bash
+  IN: sed -n 1,400p /root/.claude/projects/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tool-results/bbjz7alca.txt | head -c 29500
+  OUT(23998): def signals(ev, s): |     out = {} |     bad = 0 |     for x in XS: |         ch = EV[(ev, x)] |         S = make_signal_disp(P, U, ch, shift=s, adv20=ADV20) |         kk = set(zip((ch['k'] + s).tolist(), ch['j'].tolist())) |         r_, c_ = np.nonzero(S['sig']) |         for t, j in zip(r_, c_): |             if (int(t), int(j)) not in kk or not U[t, j]: |                 bad += 1 |         out[x] = S |     return out,
+#26 2026-12-06T07:43:14.720Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_tool; grep -n "^def \|^    def \|^[A-Z_]* = \|import " longtool.py | head -60; sed -n 1,40p longtool.py
+  OUT(3969): 24:import sys, math, inspect, hashlib, time, resource, gc | 25:from pathlib import Path | 26:from types import SimpleNamespace | 27:import numpy as np, pandas as pd | 29:HERE = Path(__file__).resolve().parent | 30:AG = HERE.parent | 36:import s75lib as K                                              # noqa: E402 | 37:from s75lib import cslib, s10lib, L                            # noqa: E402 | 38:import longlib as
+#27 2026-12-06T07:43:20.453Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_tool; sed -n 160,345p longtool.py; ls /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/ 2>&1; ls /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/s75 2>&1
+  OUT(9944): # ---------------------------------------------------------------- 面板（一次載入，v2／v3 只差漲跌停陣列） | _STATE = {} |  |  | def _limits(ref, up_pct, dn_pct): |     """與 cslib.Panel 漲跌停寫法相同（同 run_v3.py limits()）。""" |     u = ref * (1 + up_pct); t = cslib.tick(u); u = np.floor(u / t + 1e-9) * t |     d = ref * (1 - dn_pct); t = cslib.tick(d); d = np.ceil(d / t - 1e-9) * t |     return u, d |  |  | def panel(): |     """載入連續面板（v2 口徑：0
+#28 2026-12-06T07:43:26.819Z Bash
+  IN: mkdir -p /home/user/-/research/tw_stock_selection/agents/long_s11 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11; cd /home/user/-/research/tw_stock_selection/agents; grep -n "BEARS\|^def " long_base_v3/longlib.py | head -40; date -u
+  OUT(944): 14:  bears(nav) -> dict                                     七段空頭段內跌幅（段落＝s75 FINDINGS／s75lib.BEARS） | 48:BEARS = {'2008': ('2008-01-01', '2008-12-31'), '2011': ('2011-01-01', '2011-12-31'), '2015': ('2015-01-01', '2015-12-31'), | 57:def load_base(version='v3', cost='strict'): | 67:def base_nav(version='v3', cost='strict'): | 71:def e50_nav(version='v3'): | 76:def nav_from_returns(r, start_value=1e6, index=No
+#29 2026-12-06T07:43:31.293Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; sed -n 44,160p long_base_v3/longlib.py
+  OUT(4791): END_MONTH = '2026-10' | SEGS = {'2008-01～2015-06': ('2008-01', '2015-06'), '2015-07～2018-12': ('2015-07', '2018-12'), |         '2019-01～2026-10': ('2019-01', END_MONTH), '全期': ('2008-01', END_MONTH)} | TV = {'訓練_2008-01～2018-12': ('2008-01', '2018-12'), '驗證_2019-01～2026-10': ('2019-01', END_MONTH)} | BEARS = {'2008': ('2008-01-01', '2008-12-31'), '2011': ('2011-01-01', '2011-12-31'), '2015': ('2015-01-01
+#30 2026-12-06T07:43:41.132Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/raw/tsd_extra; python3 -I -B -c "
+import pandas as pd,glob
+d=pd.read_parquet('filing_dates/2013/2013.parquet'); print(d.shape); print(d.head(5).T); print(d.doc_type.value_counts().head(10))
+f=sorted(glob.glob('per_twse/2018/*.parquet')); print(f[:2]); x=pd.read_parquet(f[4]); print(x.head()); print(x.fs_quarter.value_counts().head())
+print(pd.read_parquet(sorted(glob.glob('per_twse/2015/*.parquet'))[0]).fs_quarter.value_counts(dropna=False).head())
+"
+  OUT(1445): (7507, 9) |                                0  ...                    4 | code                        1101  ...                 1101 | year                        2013  ...                 2013 | season                         1  ...                    4 | doc_code                     AI1  ...                  AI3 | doc_type               IFRSs合併財報  ...            IFRSs個體財報 | file         201301_1101_AI1.pdf  ..
+#31 2026-12-06T07:44:12.661Z Write
+  IN: WRITE /home/user/-/research/tw_stock_selection/agents/long_s11/probe_signal.py len=6039
+  OUT(168): File created successfully at: /home/user/-/research/tw_stock_selection/agents/long_s11/probe_signal.py (file state is current in your context — no need to Read it back)
+#32 2026-12-06T07:44:16.995Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; date -u; python3 -I -B probe_signal.py 2>&1 | tee /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/probe1.txt | tail -80
+  OUT(5923): Sun Dec  6 07:44:18 UTC 2026 | probe start 2026-12-06T07:44:18Z | panel 4865 1222 2008-01-02 2026-10-22 | attrs ['C', 'O', 'G', 'RET20', 'F_MA60', 'AMT', 'E50', 'E50O'] | fin_long kq range 2013 1 -> 2026 2 | per rows 1479433 2012-01-02 2018-12-28 | TTM snapshot 2011Q3 row date 2012-01-02 n>0 647 | TTM snapshot 2011Q4 row date 2012-04-03 n>0 639 | TTM snapshot 2012Q1 row date 2012-05-16 n>0 598 | TTM snapshot 2012Q2
+#33 2026-12-06T07:44:37.172Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; grep -n "s71\|def surge\|REV_CSV\|SHIFTS\|CAPS" s75_continuous_2008_2026/s75lib.py | head; grep -n "REV_CSV" -r s75_continuous_2008_2026/s75lib.py s10_exit_details/*.py 2>/dev/null | head -3
+  OUT(426): 3:- agents/s71_ifrs_bridge_oos/s71lib.py：rev_rule('MASK'｜'B2')（MASK 與 s17lib.rev_family 逐格相同＝S71 驗收 A3；B2＝S71 事前登記的水準校正）； | 14:sys.path.insert(0, str(AG / 's71_ifrs_bridge_oos')) | 15:import s71lib as S71                                         # noqa: E402 | 16:from s71lib import R, L, s20lib, s17lib, s10lib, s4lib, stlib, cslib   # noqa: E402 | 22:CAPS = (6e5, 8e5, 1e6, 1.5e6, 2e6) | 23:SHIFTS = (0, 1, 2,
+#34 2026-12-06T07:44:37.724Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; sed -n 1,140p s75_continuous_2008_2026/s75lib.py
+  OUT(6473): #!/usr/bin/env python3 | """S75 共用：2008-01～2026-10 連續帳戶。共用引擎與既有研究一律不改；重用 | - agents/s71_ifrs_bridge_oos/s71lib.py：rev_rule('MASK'｜'B2')（MASK 與 s17lib.rev_family 逐格相同＝S71 驗收 A3；B2＝S71 事前登記的水準校正）； | - agents/r55_replicate_s55/r55lib.py：快取改道 point_cache、月度統計 monthly_returns／stats_block／nw_t； | - s47lib.sim（→ s10lib.simulate_s10：W10_70、E0、嚴成本、空位買 0050）、s10lib.make_signal_s10（F1、A10 換股日、位移 shift）。 | 本檔只新增：連續面板的載
+#35 2026-12-06T07:45:14.320Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; cat >> probe_signal.py <<'EOF'
+
+
+# (8) 探查 2：快照是否已更新（同一檔 TTM 與上一季快照完全相同的比例；快照後 25 個交易日內 TTM 再變動的比例）。只看 EPS 水準，不是報酬。
+print('probe2 start', time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+for kq in range(2011 * 4 + 3, 2016 * 4):
+    if kq not in TTM or kq - 1 not in TTM:
+        continue
+    a0, a1 = TTM[kq - 1], TTM[kq]
+    z = pd.concat([a0, a1], axis=1).dropna()
+    same = float((np.abs(z.iloc[:, 1] / z.iloc[:, 0] - 1) < 2e-3).mean())
+    r = sigrow(kq) if not (kq == 2011 * 4 + 2) else None
+    later = ttm_at(min(r + 25, P.T - 1)
+  OUT(1211): Sun Dec  6 07:45:14 UTC 2026 | probe2 start 2026-12-06T07:45:23Z | snapshot 2011Q4 same_as_prev 0.026 changes_within_25d 0.947 n 611 | snapshot 2012Q1 same_as_prev 0.049 changes_within_25d 0.055 n 588 | snapshot 2012Q2 same_as_prev 0.718 changes_within_25d 0.948 n 595 | snapshot 2012Q3 same_as_prev 0.011 changes_within_25d 0.048 n 553 | snapshot 2012Q4 same_as_prev 0.073 changes_within_25d 0.409 n 579 | snapsho
+#36 2026-12-06T07:45:56.282Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; cat >> probe_signal.py <<'EOF'
+
+
+# (9) 探查 3：每季 PER 隱含 TTM 的「變動日」分布（法定期限列前後 −40～+40 個交易日內，相對上一季快照第一次變動的日子）。只看 EPS 水準。
+print('probe3 start', time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+PE = per.pivot_table(index='date', columns='code', values='per', aggfunc='first').reindex(index=P.IDX, columns=P.COLS)
+TT = (C / PE).where(PE > 0)
+for kq in range(2011 * 4 + 3, 2016 * 4):
+    r = sigrow(kq) - 1
+    lo, hi = r - 40, min(r + 40, P.T - 1)
+    blk = TT.iloc[lo:hi + 1]
+    base = blk.iloc[0]
+    chg = (np.abs(blk / base - 1) >= 2e-3)
+
+  OUT(1980): Sun Dec  6 07:45:56 UTC 2026 | probe3 start 2026-12-06T07:46:05Z | change day vs deadline row 2011Q4 n 617 p10/p50/p90 [-12, -1, 1] share changed by deadline+1 0.969 by +12 0.979 | change day vs deadline row 2012Q1 n 617 p10/p50/p90 [-35, -30, -28] share changed by deadline+1 1.0 by +12 1.0 | change day vs deadline row 2012Q2 n 569 p10/p50/p90 [-12, 12, 15] share changed by deadline+1 0.274 by +12 0.554 | c
+#37 2026-12-06T07:47:21.256Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; date -u; tail -2 data_monitor/trial_ledger.csv; sha256sum long_tool/longtool.py long_tool/README.txt long_base_v3/longlib.py long_base_v3/README.txt long_base_v3/base_daily_v3.csv.gz long_base_v3/base_daily_v3_x2.csv.gz long_base_v3/base_daily_v2.csv.gz s75_continuous_2008_2026/s75lib.py s71_ifrs_bridge_oos/s71lib.py s11_pead_second_signal/s11lib.py s11_pead_second_signal/PREREG.json s11_pead_second_signal/FINDINGS.md s11_pead_second_signal/run.py s2_surge_strict_details/s2lib.py o_pead_margin_surprise_low_attention/data/fin_long.parquet o_pe
+  OUT(2643): Sun Dec  6 07:47:21 UTC 2026 | LONG-S20,8,4390,照原 S20 計法 7 候選＋安慰劑；現行逐位等於基底屬驗收格 | LONG-S14,8,4398,8 格（D、DA、C、CA＋不延長 4 格）；同 S46／S17／S10 先例長期重跑整組重計；E0 驗收格、C0 照原題不計；研究員起算 4382（與 LONG-S20 同時起算），總監排序後累計 4398 | 0c449f85784d5621a3b4d6697cee170814edd8e1e51ab5a3461c93b84559ce03  long_tool/longtool.py | c99ecf6b7229c81c1aec728fa294d1c97efe1d5e7b2d1b878eb88fe33be3d063  long_tool/README.txt | f58b2860e35f8c835df4c8b309a
+#38 2026-12-06T07:47:34.941Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; cp /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/probe3.txt long_s11/probe_log.txt; grep -n "half\|block_from\|def \|C0\|0050" s11_pead_second_signal/run.py | head -60
+  OUT(2528): 3:格子 E0、Q、QF、QR、C、CF、C0；每格 100 萬主跑、20 條路徑（5 種資金 × 位移 0～3）、成本加倍、禁買最賺 5 筆；事件層級 f。 | 30:def event_level(): | 68:WIN = {'since2019': (D19, DE), 'full': (D0, DE), 'since2024': (D24, DE), 'y2019_2023': (D19, D24), 'half1': (D0, DM), 'half2': (DM, DE)} | 76:CELLS = ['E0', 'Q', 'QF', 'QR', 'C', 'CF', 'C0'] | 79:def sim(S, cap, cost='strict', block=None): | 83:def same_trades(l1, l2): | 88:def slim(w, keys=('since2019
+#39 2026-12-06T07:47:40.494Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents; sed -n 28,75p s11_pead_second_signal/run.py; sed -n 92,104p s11_pead_second_signal/run.py; sed -n 186,215p s11_pead_second_signal/run.py; sed -n 280,300p s11_pead_second_signal/run.py
+  OUT(5857): # ---------------------------------------------------------------- f 事件層級（位移 0；先算，之後刪掉 AO） | def event_level(): |     S = s11lib.make_signal_q(P, U, FT, shift=0, kind='perp') |     rows = [x['k'] for x in S['info']] |     out = [] |     for i, x in enumerate(S['info']): |         k = x['k']; kq = x['kq'] |         e0 = k + 1; e1 = min(rows[i + 1] + 1, P.T - 1) if i + 1 < len(rows) else P.T - 1 |         if e0 >= 
+#40 2026-12-06T07:47:47.233Z Bash
+  IN: date -u
+  OUT(28): Sun Dec  6 07:47:47 UTC 2026
+#41 2026-12-06T07:50:01.311Z Write
+  IN: WRITE /home/user/-/research/tw_stock_selection/agents/long_s11/PREREG.txt len=16926
+  OUT(163): File created successfully at: /home/user/-/research/tw_stock_selection/agents/long_s11/PREREG.txt (file state is current in your context — no need to Read it back)
+#42 2026-12-06T07:50:16.755Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; h=$(sha256sum probe_log.txt | cut -d' ' -f1); sed -i "s|ref  probe_log.txt（＝scratchpad/long_s11/probe3.txt）|ref  probe_log.txt $h（＝scratchpad/long_s11/probe3.txt）|" PREREG.txt; grep -n "probe_log.txt " PREREG.txt | tail -1; sha256sum PREREG.txt | awk '{print $1"  PREREG.txt"}' > PREREG.sha256; cat PREREG.sha256; date -u
+  OUT(363): 216:ref  probe_log.txt f324233ae25353f400058449432286e1a22abc43732da62cbe211dc9385c50e5（＝scratchpad/long_s11/probe3.txt） | d4717c219a12fc2f4f92bd435fd04abac6e8dfa018f6e69977cba12c6359e279  PREREG.txt | Sun Dec  6 07:50:16 UTC 2026 | [This command modified 1 file you've previously read: research/tw_stock_selection/agents/long_s11/PREREG.txt. Call Read before editing.]
+#43 2026-12-06T07:51:17.482Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_tool; grep -n "def simulate_lt\|simulate_lt\b" longtool.py | head -5; sed -n 344,420p longtool.py; cat ../../raw/tsd_extra/filing_dates/2013/SHA256SUMS; cat ../../raw/tsd_extra/per_twse_early/2014/SHA256SUMS | head -2
+  OUT(5566): 51:    ("def simulate_s10(", "def simulate_lt("), | 156:exec(compile(_SRC, '<longtool simulate_lt>', 'exec'), _G) | 157:simulate_lt = _G['simulate_lt'] | 158:SRC_SHA = dict(simulate_s10=hashlib.sha256(_SRC0.encode()).hexdigest(), simulate_lt=hashlib.sha256(_SRC.encode()).hexdigest()) | 359:    nav, lg, st = simulate_lt(P, S2, U, **kw) | def run(version='v3', cost='strict', rule='B2', shift=0, capital=1e6, |  
+#44 2026-12-06T07:54:47.402Z Write
+  IN: WRITE /home/user/-/research/tw_stock_selection/agents/long_s11/run_long_s11.py len=53735
+  OUT(168): File created successfully at: /home/user/-/research/tw_stock_selection/agents/long_s11/run_long_s11.py (file state is current in your context — no need to Read it back)
+#45 2026-12-06T07:55:23.221Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; python3 - <<'EOF'
+p='run_long_s11.py'; s=open(p,encoding='utf-8').read()
+old="""ACC['A1_copy']['ok'] = all(ACC['A1_copy'][n] for n in NAMES11 + ('block_from',)) and len(ml) + 7 == len(mo) + 0 or True
+okc"""
+new="""okc"""
+assert old in s; s=s.replace(old,new)
+old="""and np.array_equal(A_['sigrows'], B_['sigrows']) and A_['info'] == B_['info'])"""
+new="""and np.array_equal(A_['sigrows'], B_['sigrows']) and json.dumps(A_['info']) == json.dumps(B_['info']))"""
+assert old in s; s=s.replace(old,new)
+old="""def ttm_at(row):
+    d = IDX[row]
+  OUT(26): 333:    t = CS.loc[d] / pe
+#46 2026-12-06T07:55:34.446Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; python3 - <<'EOF'
+p='run_long_s11.py'; s=open(p,encoding='utf-8').read()
+old="""        pe = pmap[d2].reindex(P.COLS)
+    else:"""
+new="""        pe = pmap[d2].reindex(P.COLS); d = d2
+    else:"""
+assert old in s; s=s.replace(old,new); open(p,'w',encoding='utf-8').write(s)
+EOF
+date -u; cd /home/user/-/research/tw_stock_selection/agents/long_s11 && DRY=1 timeout 3000 python3 -I -B run_long_s11.py > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/dry1_stdout.txt 2>&1; echo exit $?; date -u; tail -5 /tm
+  OUT(830): Sun Dec  6 07:55:35 UTC 2026 | exit 3 | Sun Dec  6 07:55:46 UTC 2026 | [    9.6s 1343MB] PER fallback (snapshot day missing in PER file -> previous PER day) [] | [    9.6s 1343MB] PER snapshots {'2011Q3': '2012-01-02', '2011Q4': '2012-04-18', '2012Q1': '2012-05-30', '2012Q2': '2012-09-05', '2012Q3': '2012-11-29', '2012Q4': '2013-04-18', '2013Q1': '2013-05-30', '2013Q2': '2013-08-30', '2013Q3': '2013-11-29
+#47 2026-12-06T07:56:08.817Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; cp run_long_s11.py /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/run_long_s11_dry1.py; python3 - <<'EOF'
+p='run_long_s11.py'; s=open(p,encoding='utf-8').read()
+old="""    A_ = HY[col]['S'].reindex(index=ref.index, columns=k16).to_numpy(float); B_ = ref[k16].to_numpy(float)
+    a1z[f'{col}_SUE_same_2016Q1+'] = bool(np.allclose(A_, B_, rtol=1e-12, atol=1e-12, equal_nan=True))"""
+new="""    A_ = HY[col]['S'].reindex(index=ref.index, columns=k16).to_numpy(float); B_ = ref[k16].to_numpy(float)
+    same_
+  OUT(1121): Sun Dec  6 07:56:08 UTC 2026 | exit 0 | Sun Dec  6 07:57:36 UTC 2026 | [   10.5s 1344MB] A1z {'eps_s_D_same_2014Q1+': True, 'eps_s_SUE_2016Q1+_maxrel': 9.93842181072308e-13, 'eps_s_SUE_close_2016Q1+': True, 'eps_s_SUE_same_2016Q1+': True, 'rev_s_D_same_2014Q1+': True, 'rev_s_SUE_2016Q1+_maxrel': 7.573220402735233e-10, 'rev_s_SUE_close_2016Q1+': True, 'rev_s_SUE_same_2016Q1+': True, 'snap_max_date': '201
+#48 2026-12-06T07:57:57.549Z Bash
+  IN: grep -E "A1 copy|fin_tables|upload|A1x|A1y|quarters|DRY" /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/dry2_stdout.txt | cut -c1-900
+  OUT(1479): [    0.0s 102MB] LONG-S11 start DRY 2026-12-06T07:56:09Z | [    7.4s 1344MB] A1 copy {'deadline': True, 'fin_tables': True, 'quarter_rows': True, 'q_scores': True, 'make_signal_q': True, 'block_from': True, 'ok': True} | [    8.0s 1344MB] fin_tables (3057, 54) kq 8052 -> 8105 | [    8.9s 1344MB] upload dates 93513 A changed by upload rule 12721 | [   20.4s 1344MB] A1x {'Q|+0': True, 'QF|+0': True, 'QR|+0'
+#49 2026-12-06T07:58:13.386Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; cp run_long_s11.py /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/run_long_s11_dry2.py; python3 - <<'EOF'
+p='run_long_s11.py'; s=open(p,encoding='utf-8').read()
+old="""A1Y = {}
+for ds in ('PX', 'XB', 'PX13'):
+    for s in SHIFTS:
+        bad, n, first = a1y(ds, s)
+        A1Y[f'{ds}|+{s}'] = dict(bad=bad, n_rows=n, first_sig=first)
+same16 = {}
+for s in SHIFTS:
+    r16 = QROW[2016 * 4] + s
+    for x in LEGS:
+        a, b_ = qsig('PX', s)[x], qsig('XB', s)[x]
+        same16[f'{x}|+{s}'] = bool(np.arra
+  OUT(663): Sun Dec  6 07:58:13 UTC 2026 | Command did not complete within its 120s timeout and was moved to the background (ID: bcgp1p4tl). Output is being written to: /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tasks/bcgp1p4tl.output. You will be notified when it completes. If it is still running after 30m in the background, it will be stopped and you will be notified. It is running now: do 
+#50 2026-12-06T08:00:18.185Z ToolSearch
+  IN: {"query": "select:Monitor", "max_results": 1}
+  OUT(0): 
+#51 2026-12-06T08:00:23.079Z Bash
+  IN: cat /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tasks/bcgp1p4tl.output; grep -E "A1y|STOP|Traceback" /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/dry3_stdout.txt | cut -c1-200
+  OUT(389): Sun Dec  6 07:58:13 UTC 2026 | exit 0 | Sun Dec  6 08:00:13 UTC 2026 | [  119.5s 2511MB] done {'runtime_s': 117.9, 'maxrss_mb': 2511, 'finished': '2026-12-06T08:00:11Z'} | 49 |  | [exited with code 0] | [   46.4s 2132MB] A1y {'PX|+0': (0, '2014-05-16'), 'XB|+0': (0, '2015-11-17'), 'PX13|+0': (0, '2013-08-15'), 'PX|+1': (0, '2014-05-19'), 'XB|+1': (0, '2015-11-18'), 'PX13|+1': (0, '2013-08-16'), 'PX|+
+#52 2026-12-06T08:00:27.600Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; sha256sum run_long_s11.py probe_signal.py > CODE.sha256; cat CODE.sha256; date -u
+  OUT(192): 844deb425e283c43e8e5a8801919aa43b51cf8106fff893a7fb62bb0ffdca9e2  run_long_s11.py | 068796484e68f481e23d695a9ad642411fa80c747a2ce8bb3fc18732c14bbc7a  probe_signal.py | Sun Dec  6 08:00:28 UTC 2026
+#53 2026-12-06T08:00:34.421Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11 && python3 -I -B run_long_s11.py > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt 2>&1; echo exit $?
+  OUT(378): Command running in background with ID: bx5dspmsj. Output is being written to: /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tasks/bx5dspmsj.output. You will be notified when it completes. To check interim output, use Read on that file path. | Session cwd remains /home/user/-; directory changes made by the backgrounded command do not apply to subsequent commands.
+#54 2026-12-06T08:00:41.610Z Monitor
+  IN: tail -n +1 -f /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt | grep -E --line-buffered "A0|A1b|STOP|Traceback|Error|_strict |_x125 |_x2 |VERDICT|done \{|shift 3"
+  OUT(302): Monitor started (task bnqs2ewk2, expires in 30m unless the source ends first; you get one notice at expiry — re-arm if you still need the watch). You will be notified on each event. Keep working — do not poll or sleep. Events may arrive while you are waiting for the user — an event is not their reply.
+#55 2026-12-06T08:00:46.917Z Bash
+  IN: sleep 100; cut -c1-300 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt | tail -5
+  OUT(402): <tool_use_error>Blocked: sleep 100 followed by: cut -c1-300 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt tail -5. To wait for a condition, use Monitor with an until-loop (e.g. `until <check>; do sleep 2; done`). To wait for a command you started, use run_in_background: true. Do not chain shorter sleeps to work around this block.</tool_use_erro
+#56 2026-12-06T08:00:52.584Z Bash
+  IN: until grep -qE "A0b|STOP|Traceback" /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt; do sleep 5; done; grep -E "A0|A1b|STOP|Traceback" /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt | cut -c1-400
+  OUT(256): Command running in background with ID: bk1f2i0r7. Output is being written to: /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/tasks/bk1f2i0r7.output. You will be notified when it completes. To check interim output, use Read on that file path.
+#57 2026-12-06T08:00:57.173Z Bash
+  IN: until grep -qE "A0b|STOP|Traceback" /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt; do sleep 5; done; tail -3 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt | cut -c1-600
+  OUT(382): [   77.0s 2232MB] PX v3 strict shift 3 done | [   77.0s 2232MB] A0b {'max_rel': 0.0, 'ok': True} | [   77.1s 2232MB] PX_v3_strict beat {'Q': ('輸 0050', 22.79, 0), 'QF': ('輸 0050', 27.41, 0), 'QR': ('不確定', 30.23, 15)} corr {'Q': 0.458, 'QF': 0.534, 'QR': 0.359} div {'C': ('沒有分散效果', False, 2, -8.75, 0), 'CF': ('沒有分散效果', False, 2, -8.42, 0)} sel CF 沒有分散效果 QF 輸 0050 | 不通過：長期維持原結論，不加進現行策略
+#58 2026-12-06T08:02:02.342Z Bash
+  IN: until grep -qE "done \{|STOP|Traceback" /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt; do sleep 5; done; grep -vE "shift [0-3] done" /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/formal_stdout.txt | tail -14 | cut -c1-1500
+  OUT(4643): [   49.5s 2148MB] A0c {'TR': {'dCAGR': 0.0, 'dMDD': 0.0}, 'VA': {'dCAGR': 0.0, 'dMDD': 0.0}, 'FULL': {'dCAGR': 0.0, 'dMDD': 0.0}, 'ok': True} | [   49.5s 2148MB] A1b {'n_trades': 0, 'max_abs_ret_diff_from_day3': 5.551115123125783e-16, 'ok': True} | [   77.0s 2232MB] A0b {'max_rel': 0.0, 'ok': True} | [   77.1s 2232MB] PX_v3_strict beat {'Q': ('輸 0050', 22.79, 0), 'QF': ('輸 0050', 27.41, 0), 'QR': ('不確定'
+#59 2026-12-06T08:04:23.579Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; ls -la; python3 -I -B - <<'EOF'
+import json
+R=json.load(open('results.json'))
+B=R['bench_0050']; J=R['judge']['PX_v3_strict']; O=R['paths']['PX_v3_strict']; M=R['main']
+f=lambda x:round(x*100,2)
+print('0050', {w:(f(B[w]['CAGR']),f(B[w]['maxDD'])) for w in ('TR','VA','FULL','VA1','VA2','EXT','O1526','H1','H2')})
+print('0050 bears',{k:f(v) for k,v in B['bears'].items()}); print('0050 uw',B['uw'])
+for c in ['E0','Q','QF','QR','C','CF','C0']:
+    m=O[c]['100萬|+0']
+    print(c,'main',{w:(f(m[w]['CAGR']),f(m[w]['maxDD'])) for w in ('TR','V
+  OUT(17077): total 5640 | drwxr-xr-x   2 root root    4096 Dec  6 08:04 . | drwxr-xr-x 446 root root   20480 Dec  6 07:55 .. | -rw-r--r--   1 root root     164 Dec  6 08:00 CODE.sha256 | -rw-r--r--   1 root root      77 Dec  6 07:50 PREREG.sha256 | -rw-r--r--   1 root root   29293 Dec  6 07:50 PREREG.txt | -rw-r--r--   1 root root  233381 Dec  6 08:04 nav_main.csv.gz | -rw-r--r--   1 root root 2781616 Dec  6 08:04 nav_paths
+#60 2026-12-06T08:04:44.162Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; python3 -I -B - <<'EOF'
+import json
+R=json.load(open('results.json')); M=R['main']
+f=lambda x:round(x*100,2)
+for c,m in M.items():
+    print(c,m['cls'],m['fails'],'x2',{w:f(v['CAGR']) for w,v in m['costx2'].items()},'blk5',{w:f(v['CAGR']) for w,v in m['block5'].items()},'loss',round(m['block5_loss_VA_pp'],2),round(m['block5_loss_FULL_pp'],2),'top5sh',round(m['top5_share_FULL_gain'],3),'top10sh',round(m['top10_share_FULL_gain'],3))
+    print('   H',f(m['metrics']['H1']['CAGR']),f(m['metrics']['H2']['CAGR']),'dsr',{w:(round(v['sharpe']
+  OUT(14112): E0 值得上XQ測 [] x2 {'VA': 44.44, 'FULL': 29.39} blk5 {'VA': 46.11, 'FULL': 31.73} loss 4.04 2.25 top5sh 0.243 top10sh 0.369 |    H 17.55 52.71 dsr {'TR': (0.72, 0.009), 'VA': (1.71, 0.374), 'FULL': (1.4, 0.07)} cal {'TR': None, 'VA': None, 'FULL': None} |    top5 [('2408', 'E0', '2025-09-12', 2.98), ('3653', 'E0', '2026-08-12', 0.71), ('3017', 'E0', '2025-05-14', 1.21), ('2344', 'E0', '2026-05-13', 0.48)
+#61 2026-12-06T08:04:58.797Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11; head -30 run_log.txt | cut -c1-250; ls -la /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/ /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/dry; sha256sum -c CODE.sha256 PREREG.sha256
+  OUT(4683): [    0.0s 102MB] LONG-S11 start FORMAL 2026-12-06T08:00:36Z | [    7.5s 1343MB] panel 4865 rows x 1222 cols; t0 247 2008-01-02 -> 2026-10-22 | [    7.5s 1343MB] A1 copy {'deadline': True, 'fin_tables': True, 'quarter_rows': True, 'q_scores': True, 'make_signal_q': True, 'block_from': True, 'ok': True} | [    8.1s 1343MB] fin_tables (3057, 54) kq 8052 -> 8105 | [    9.0s 1343MB] upload dates 93513 A change
+#62 2026-12-06T08:06:39.837Z Write
+  IN: WRITE /home/user/-/research/tw_stock_selection/agents/long_s11/FINDINGS.txt len=15175
+  OUT(165): File created successfully at: /home/user/-/research/tw_stock_selection/agents/long_s11/FINDINGS.txt (file state is current in your context — no need to Read it back)
+#63 2026-12-06T08:07:57.018Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11 && ls -la && python3 -I -B -c "
+import json;r=json.load(open('results.json'))
+def walk(o,p=''):
+    if isinstance(o,dict):
+        for k,v in o.items(): walk(v,p+'/'+str(k))
+    elif isinstance(o,list) and len(o)<30 and all(not isinstance(x,(dict,list)) for x in o): print(p,o)
+    elif isinstance(o,list):
+        for i,v in enumerate(o[:60]): walk(v,p+'/'+str(i))
+    else: print(p,o)
+walk(r)" > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11/flat.txt; wc -l /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-
+  OUT(932): total 5664 | drwxr-xr-x   2 root root    4096 Dec  6 08:06 . | drwxr-xr-x 446 root root   20480 Dec  6 07:55 .. | -rw-r--r--   1 root root     164 Dec  6 08:00 CODE.sha256 | -rw-r--r--   1 root root   24406 Dec  6 08:06 FINDINGS.txt | -rw-r--r--   1 root root      77 Dec  6 07:50 PREREG.sha256 | -rw-r--r--   1 root root   29293 Dec  6 07:50 PREREG.txt | -rw-r--r--   1 root root  233381 Dec  6 08:04 nav_main.csv
+#64 2026-12-06T08:08:01.208Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && cut -d' ' -f1 flat.txt | sed -E 's#/[0-9]+#/N#g' | sort -u | head -300
+  OUT(10385): /acceptance/A0/ok | /acceptance/A0/v2_strict/final | /acceptance/A0/v2_strict/max_abs_cents | /acceptance/A0/v2_strict/max_abs_cents_from_2014_05 | /acceptance/A0/v2_strict/n | /acceptance/A0/v2_strict/n_from_2014_05 | /acceptance/A0/v2_strict/same_dates | /acceptance/A0/v3_strict/bitwise_vs_longtool_run | /acceptance/A0/v3_strict/final | /acceptance/A0/v3_strict/final_rounded | /acceptance/A0/v3_strict/max_abs_cents
+#65 2026-12-06T08:08:07.629Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && cut -d' ' -f1 flat.txt | sed -E 's#/[0-9]+#/N#g' | sort -u | sed -n '300,2000p' | grep -v '^/concentration/trade_stats' | sed -E 's#/(E0|Q|QF|QR|C|CF|C0)(/|$)#/X\2#g' | sort -u | head -250
+  OUT(11279): /dry | /hook_warnings | /judge/PX13_v3_strict/bears/C-C0/N-07～2025-04/med | /judge/PX13_v3_strict/bears/C-C0/N-07～2025-04/medA | /judge/PX13_v3_strict/bears/C-C0/N-07～2025-04/medB | /judge/PX13_v3_strict/bears/C-C0/N-07～2025-04/n_shallower | /judge/PX13_v3_strict/bears/C-C0/N-07～2025-04/pass_ | /judge/PX13_v3_strict/bears/C-C0/N/med | /judge/PX13_v3_strict/bears/C-C0/N/medA | /judge/PX13_v3_strict/bears/C-C0/N/medB
+#66 2026-12-06T08:08:09.627Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && grep -E '^/acceptance/(A0/v3_strict/n |A1z/snap|upload_rule)' flat.txt | head -80; grep -E '^/acceptance/upload_rule' flat.txt | awk '$2>0' | wc -l
+  OUT(3175): /acceptance/A1z/snap_dates/2011Q3 2012-01-02 | /acceptance/A1z/snap_dates/2011Q4 2012-04-18 | /acceptance/A1z/snap_dates/2012Q1 2012-05-30 | /acceptance/A1z/snap_dates/2012Q2 2012-09-05 | /acceptance/A1z/snap_dates/2012Q3 2012-11-29 | /acceptance/A1z/snap_dates/2012Q4 2013-04-18 | /acceptance/A1z/snap_dates/2013Q1 2013-05-30 | /acceptance/A1z/snap_dates/2013Q2 2013-08-30 | /acceptance/A1z/snap_dates/2013Q3 2013-1
+#67 2026-12-06T08:08:16.187Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && grep -oE '^/judge/[^/]+' flat.txt | sort -u; J=$(grep -oE '^/judge/PX_v3_strict' flat.txt | head -1); echo J=$J; grep -E "^/judge/PX_v3_strict/(beat|corr)/" flat.txt; grep -E "^/judge/PX_v3_strict/pairs/[^/]+/(TR|VA|VA1|VA2|FULL|EXT)/(npos|med|med_minus_med) " flat.txt | head -150
+  OUT(10724): /judge/PX13_v3_strict | /judge/PX_v2_strict | /judge/PX_v3_strict | /judge/PX_v3_x125 | /judge/PX_v3_x2 | /judge/XB_v3_strict | J=/judge/PX_v3_strict | /judge/PX_v3_strict/beat/Q/verdict 輸 0050 | /judge/PX_v3_strict/beat/Q/VA_median 0.22788819406991823 | /judge/PX_v3_strict/beat/Q/VA_min 0.20044423578267345 | /judge/PX_v3_strict/beat/Q/VA_max 0.24689511398129782 | /judge/PX_v3_strict/beat/Q/n_above 0 | /judge/PX_v3_stric
+#68 2026-12-06T08:08:23.023Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && grep -E "^/judge/PX_v3_strict/pairs/[^/]+/mdd/FULL/(n_shallower|med) " flat.txt; grep -E "^/judge/PX_v3_strict/div/(C|CF)/(FULL_mdd_vs_E0/(n_shallower|med)|VA_vs_E0/(npos|med)|VA_vs_C0/(npos|med)|d_segments_passed|orig4_segments_passed|verdict) " flat.txt; grep -E "^/judge/PX_v3_strict/bears/(C-E0|Q-0050)/[^/]+/(n_shallower|med) " flat.txt
+  OUT(3774): /judge/PX_v3_strict/pairs/C-E0/mdd/FULL/n_shallower 6 | /judge/PX_v3_strict/pairs/C-E0/mdd/FULL/med -0.7480882038573389 | /judge/PX_v3_strict/pairs/CF-E0/mdd/FULL/n_shallower 15 | /judge/PX_v3_strict/pairs/CF-E0/mdd/FULL/med 1.011328214006335 | /judge/PX_v3_strict/pairs/C0-E0/mdd/FULL/n_shallower 20 | /judge/PX_v3_strict/pairs/C0-E0/mdd/FULL/med 1.6928695025460128 | /judge/PX_v3_strict/pairs/C-C0/mdd/FULL/n_s
+#69 2026-12-06T08:08:28.822Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && cut -d' ' -f1 flat.txt | grep -vE '^/(judge|acceptance|bench_0050|concentration/trade_stats)' | sed -E 's#/[0-9]+#/N#g' | sed -E 's#/(E0|Q|QF|QR|C|CF|C0)(/|$)#/X\2#g' | sort -u | grep -v 'by_year_pp' | head -150
+  OUT(4522): /bears_def/N | /bears_def/N-07～2025-04 | /bears_def/N上半 | /concentration/C_surge_half_weight/N-01-02 | /concentration/C_surge_half_weight/N-05-16 | /concentration/C_surge_half_weight/N-10-22 | /concentration/logdiff/C-C0/best_year | /concentration/logdiff/C-C0/best_year_pp | /concentration/logdiff/C-C0/drop_best_FULL_diff_pp | /concentration/logdiff/C-C0/drop_best_VA_diff_pp | /concentration/logdiff/C-C0/n_years_neg | 
+#70 2026-12-06T08:08:34.639Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && cut -d' ' -f1 flat.txt | grep -vE '^/(judge|acceptance|bench_0050|concentration|main/[A-Z0-9]+/(metrics|dsr|block5|checks|costx2))' | sed -E 's#/[0-9]+#/N#g' | sed -E 's#/(E0|Q|QF|QR|C|CF|C0)(/|$)#/X\2#g' | sort -u | grep -v by_year | head -120; grep -E "^/main/(E0|Q|C|C0)/metrics/(EXT|O1526)/CAGR |^/main/C0/metrics/bears|^/main/Q/block5_loss|^/main/(Q|C|E0|C0)/(top5|share)" flat.txt
+  OUT(9438): /bears_def/N | /bears_def/N-07～2025-04 | /bears_def/N上半 | /dry | /hook_warnings | /main/X/cls | /main/X/fails | /main/X/top10_share_FULL_gain | /main/X/top5_FULL/N/code | /main/X/top5_FULL/N/ent | /main/X/top5_FULL/N/exit | /main/X/top5_FULL/N/pnl | /main/X/top5_FULL/N/ret | /main/X/top5_FULL/N/sleeve | /main/X/top5_share_FULL_gain | /main/X/yearly/N | /main_bench/dsr_sharpe/FULL/CAGR | /main_bench/dsr_sharpe/FULL/CAGR_cal | /main_b
+#71 2026-12-06T08:08:42.991Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11 && python3 -I -B -c "
+import json,statistics as s
+r=json.load(open('results.json'))
+P=r['paths']['PX_v3_strict']
+for c in ['E0','Q','QF','QR','C','CF','C0']:
+    ps=P[c]; m=lambda w,k='CAGR':s.median([ps[p][w][k] for p in ps])
+    print(c,len(ps),'TR',round(m('TR')*100,2),'VA',round(m('VA')*100,2),round(min(ps[p]['VA']['CAGR'] for p in ps)*100,2),round(max(ps[p]['VA']['CAGR'] for p in ps)*100,2),'FULL',round(m('FULL')*100,2),'MDD',round(m('FULL','maxDD')*100,2))
+M=r['main']
+for c in ['E0','Q','QF','QR','C','CF','C0']:
+    print(c,{w:r
+  OUT(2037): E0 20 TR 9.99 VA 47.28 43.84 50.15 FULL 31.53 MDD -33.06 | Q 20 TR 7.32 VA 22.79 20.04 24.69 FULL 16.6 MDD -36.1 | QF 20 TR 11.92 VA 27.41 25.07 28.48 FULL 21.31 MDD -30.64 | QR 20 TR 5.45 VA 30.23 26.67 32.38 FULL 20.33 MDD -39.71 | C 20 TR 7.86 VA 38.64 35.17 42.57 FULL 25.99 MDD -33.98 | CF 20 TR 9.2 VA 38.7 35.52 42.6 FULL 27.06 MDD -31.98 | C0 20 TR 8.48 VA 40.05 36.7 43.36 FULL 27.22 MDD -31.17 | E0 {'TR'
+#72 2026-12-06T08:08:48.979Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && grep -E "^/stock_selection" flat.txt | grep -vE '/(by_q|quarters|rows)/' | head -120; grep -E "^/main/(Q|C|E0)/metrics/uw|^/main/(Q|C|E0)/uw" flat.txt | head -60; grep -E "^/bench_0050/uw/2022" flat.txt
+  OUT(11112): /stock_selection/PX/summary/all/top10_minus_all/mean 0.015815128021122737 | /stock_selection/PX/summary/all/top10_minus_all/t 1.6245042579687154 | /stock_selection/PX/summary/all/top10_minus_all/n 50 | /stock_selection/PX/summary/all/top20pct_minus_all/mean 0.020044121474569385 | /stock_selection/PX/summary/all/top20pct_minus_all/t 4.728187364967962 | /stock_selection/PX/summary/all/top20pct_minus_all/n 50 | 
+#73 2026-12-06T08:08:59.313Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && grep -E "^/q_info" flat.txt | grep -E "2014Q1|min|median" | head; grep -E "^/stock_selection/XB/summary/all/(top20pct_minus_all|ic)/(mean|t|n) " flat.txt; grep -E "^/verdict|^/judge/(PX|XB)_v3_strict/train" flat.txt | head -40; grep -E "^/main/(E0|C|C0|Q)/(cls|fails)|^/main/(Q|C|E0)/dsr_sharpe/(VA|FULL)/(sharpe|dsr) |^/main_bench/dsr_sharpe/VA/(sharpe|dsr) |^/main/(C|E0|C0)/block5_loss_VA" flat.txt
+  OUT(3100): /q_info/PX/0/fq 2014Q1 | /q_info/PX13/3/fq 2014Q1 | /stock_selection/XB/summary/all/top20pct_minus_all/mean 0.021087595654146515 | /stock_selection/XB/summary/all/top20pct_minus_all/t 4.619749044793456 | /stock_selection/XB/summary/all/top20pct_minus_all/n 44 | /stock_selection/XB/summary/all/ic/mean 0.06697310657565447 | /stock_selection/XB/summary/all/ic/t 6.383181126320297 | /stock_selection/XB/summary/all/i
+#74 2026-12-06T08:09:05.508Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && grep -E "^/q_info/PX/0/" flat.txt; grep -E "^/q_info/PX/[0-9]+/n_elig" flat.txt | awk '{print $2}' | sort -n | head -3; grep -E "^/judge/XB_v3_strict/.*(select|train)" flat.txt | head; grep -E "^/verdict/sensitivities/XB" flat.txt; grep -E "^/main/C/metrics/O1526|^/bench_0050/O1526/CAGR " flat.txt; grep -E "^/concentration/overlap_C_main" flat.txt
+  OUT(1667): /q_info/PX/0/kq 8056 | /q_info/PX/0/fq 2014Q1 | /q_info/PX/0/k 1828 | /q_info/PX/0/sig_date 2014-05-16 | /q_info/PX/0/n_tgt 10 | /q_info/PX/0/n_univ 588 | /q_info/PX/0/n_nonfin 563 | /q_info/PX/0/n_sue 394 | /q_info/PX/0/n_late_excluded 0 | /q_info/PX/0/n_elig 343 | /q_info/PX/0/ols_a 0.23263236332039136 | /q_info/PX/0/ols_b 0.5360877870994525 | /q_info/PX/0/corr_pct_sue_rsue 0.5360900189712208 | /q_info/PX/0/targets 1215 
+#75 2026-12-06T08:09:10.883Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11 && grep -nE "23\.12|10\.03|2\.07|28\.91|4\.63|2\.13" PREREG.txt | head; grep -rnE "23\.12|28\.91|10\.03" ../s11*/FINDINGS.txt 2>/dev/null | head -5; ls -d ../*s11* 2>/dev/null
+  OUT(699): 29:    (a) 原 S11 全部公布結果（FINDINGS.md，2015-07～2026-10）：Q 2019 起 23.35%（20 條中位數 23.12%，0／20 贏 0050 28.91%）、全期 18.48%、−35.77%； | 30:        QF 26.20%、QR 30.80%（16／20）、C 37.24%（中位數 35.49%）、C − E0 0／20、−10.03pp；C − C0 0／20、−2.07pp；四段空頭只有 2022 C 較淺（20／20、3.65pp）； | 31:        相關 0.458；事件層前 1/5 每季 +2.13%（t 4.63）、前 10 名 +2.07%（t 1.94）、2024 起轉弱；逐年表；E0 48.13%／34.08%／−33.40%。複製員註記（選股本身有效、輸在中小型股落後 0050）。 | ../long_s
+#76 2026-12-06T08:09:17.571Z Bash
+  IN: cd /home/user/-/research/tw_stock_selection/agents/long_s11 && python3 -I -B - <<'EOF'
+p='FINDINGS.txt'; s=open(p,encoding='utf-8').read()
+old='PX 位移 0 共多排除 1～4 家的有 31 季'
+assert s.count(old)==1
+s=s.replace(old,'PX 位移 0 的 50 季中有 26 季多排除 1～4 家')
+open(p,'w',encoding='utf-8').write(s)
+EOF
+grep -n "26 季多排除" FINDINGS.txt; grep -nE "07:39|07:47:21|讀檔清單" PREREG.txt | head
+  OUT(399): 45:  PX 位移 0 的 50 季中有 26 季多排除 1～4 家（逐季見 results.json acceptance.upload_rule_extra_exclusions_PX），2014 年各季為 0。 | 8:  讀檔（2026-12-06 約 07:39～07:48 UTC；07:39:08 第一次 date，之前沒有逐筆記時間）： | 10:    data_monitor/CHECKLIST.txt 全文、trial_ledger.csv 末 4 列（07:39）與末 2 列（07:47:21 重讀：最新 LONG-S14 累計 4,398）； | 172:  E0 逐位等於基底屬驗收格不計。起算＝寫本檔時 trial_ledger.csv 最新列 LONG-S14 累計 4,398（07:47:21 UTC 重讀）→ 4,404。最終排序與累計由總監在 ledger 調整。
+#77 2026-12-06T08:09:22.687Z Bash
+  IN: cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s11 && grep -E "^/yearly_Q_vs_0050|^/concentration/logdiff/[^/]+/(n_years|years_pos|total_pp|best_year|drop)" flat.txt | grep -v by_year
+  OUT(1528): /yearly_Q_vs_0050/years_win [2017, 2020, 2021, 2022, 2023] | /yearly_Q_vs_0050/years_lose [2014, 2015, 2016, 2018, 2019, 2024, 2025, 2026] | /concentration/logdiff/C-C0/n_years_pos 5 | /concentration/logdiff/C-C0/n_years_neg 8 | /concentration/logdiff/C-C0/years_pos [2017, 2020, 2021, 2022, 2023] | /concentration/logdiff/C-C0/best_year 2021 | /concentration/logdiff/C-C0/best_year_pp 4.69233046971631 | /concentr
+#78 2026-12-06T08:09:46.954Z SubagentHandback
+  IN: {"message": "LONG-S11 is done, and the verdict is **不通過：長期維持原結論，不加進現行策略**. Over the longer period, the SUE leg alone still loses to 0050, and the half-SURGE / half-SUE combination (C) still has no diversification benefit.\n\n**Start date: 2014-05-16, not 2008 or 2012.**\n- SUE needs at least 10 quarters of single-quarter EPS. The original quarterly reports (XBRL) start in 2013Q1, so on that data alone the first SUE would be 2015-11, which adds nothing.\n- I rebuilt EPS for 2012–2013 by reversing the official P/E (trailing EPS = close ÷ P/E). That moves the first signal to 2014Q1.\n- **Is the P
+  OUT(61): {"success":true,"message":"Report delivered to your caller."}

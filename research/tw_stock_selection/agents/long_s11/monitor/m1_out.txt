@@ -1,0 +1,18 @@
+PER rows 608588 2012-01-02 2014-12-31
+PER snapshots {'2011Q3': '2012-01-02', '2011Q4': '2012-04-18', '2012Q1': '2012-05-30', '2012Q2': '2012-09-05', '2012Q3': '2012-11-29', '2012Q4': '2013-04-18', '2013Q1': '2013-05-30', '2013Q2': '2013-08-30', '2013Q3': '2013-11-29', '2013Q4': '2014-04-16'}
+rev unit XBRL/monthly (quarter, n, median, share within 1% of 1000): [('2014Q1', 746, 1000.0, 0.9302949061662198), ('2014Q2', 747, 1000.0, 0.9143239625167336), ('2014Q3', 752, 1000.0, 0.9175531914893617), ('2014Q4', 752, 1000.0, 0.851063829787234), ('2015Q1', 763, 1000.0, 0.9410222804718218), ('2015Q2', 762, 1000.0, 0.9186351706036745), ('2015Q3', 768, 1000.0, 0.8984375), ('2015Q4', 767, 1000.0, 0.848761408083442)]
+mine eps SUE 2016Q1+ hybrid vs XBRL: nan same True max rel 0.0
+mine rev SUE 2016Q1+ hybrid vs XBRL: nan same True max rel 0.0
+mine D eps 2014Q1+ hybrid==XBRL True rev True
+signals built 13.1 s
+PX Q shift0: researcher quarters 50 mine 50; targets & n_elig & dates identical: True; first 2014-05-16
+XB Q shift0: researcher quarters 44 mine 44; targets & n_elig & dates identical: True; first 2015-11-17
+PX n_elig min/median 287 498 2014Q1 343
+PX==XB from 2016Q1 shift 0 True
+PX==XB from 2016Q1 shift 1 True
+PX==XB from 2016Q1 shift 2 True
+PX==XB from 2016Q1 shift 3 True
+upload rule extra exclusions PX shift0: 26 quarters {'2015Q1': 1, '2015Q3': 1, '2016Q3': 1, '2017Q1': 1, '2018Q1': 1, '2018Q4': 2, '2019Q1': 1, '2019Q3': 1, '2019Q4': 1, '2020Q4': 1, '2022Q1': 2, '2022Q2': 1, '2022Q3': 1, '2022Q4': 4, '2023Q1': 1, '2023Q2': 1, '2024Q1': 2, '2024Q2': 1, '2024Q3': 2, '2024Q4': 1, '2025Q1': 1, '2025Q2': 2, '2025Q3': 2, '2025Q4': 1, '2026Q1': 1, '2026Q2': 2}
+  researcher nonzero quarters 26 same as mine: True
+PIT check (upload ≤ signal date, A ≤ signal date, signal date > deadline) on all targets: 8866 bad 0
+done
