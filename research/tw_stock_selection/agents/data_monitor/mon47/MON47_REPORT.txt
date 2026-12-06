@@ -1,0 +1,146 @@
+MON-47 稽核報告：MIX-03（多因子選股 MIX-02 凍結格 × NEW-06 GAPUP 貨幣擇時；5 可選格＋3 對照格；選中 H_CASH；研究員判定不通過、過 K1、K2）
+==========================================================================================================
+數據監控組，2026-12-06（UTC）。監控員未參與 MIX-03。不連網、不 commit、未改任何被檢查的檔（agents/mix03/ 全部只讀）；未碰 o_g8p2a_protocol_addendum／
+live_tracking／o_forward_infra_live；未改 audit_daily/log.csv。讀資料一律 python3 -I -B。產出全部在 agents/data_monitor/mon47/（只有 .txt／.csv／.py）。
+自寫程式 mon47_lib.py（資料層與 MIX-02 子帳戶規則抄自監控組 MON-46 自寫的 mon46_lib.py〔監控員程式，複製不 import〕；GAPUP 訊號、NEW-06 兩資產引擎、
+MIX-03 單一帳戶組合引擎依 PREREG 文字自寫）與 mon47_recompute／perturb／extra／check.py，都不 import mix03lib／run／posthoc／mix02_mixlib_copy／
+new06_mlib_copy／swinglib／longlib 或任何研究員程式。唯一執行研究員程式的地方：在 scratchpad/mon47/dry/ 重跑 run.py --synthetic（只用合成資料），
+驗證乾跑輸出（見 A2c）。（依任務指示，報告寫在 mon47/，不寫 agents/mix03/MONITOR.txt。）
+
+總判定
+------
+有錯需修正（文字／揭露 8 項，皆小）；所有回測數字、選格（H_CASH）、K1～K5、判定「不通過（過 K1、K2；K3、K4、K5 不過）」不變。
+- 自寫引擎獨立重算 7 格＋H_CASH 成本×2＋D_GAP_ENG＋C_GAP＋0050 共 11 條逐日淨值，與 nav_main.csv.gz 逐日差 0（四位小數），
+  7 格股票／0050 比例欄與 GAP_state 欄差 0；H_CASH 488 筆交易代號、進出日、cost、proceeds 逐筆相同；40 列×年化／MDD／Sharpe 與 results.json 差 0。
+- K5 擾動 σ0.1、σ0.2 各 200 次（種子同 PREREG）×（5 可選格＋C_GAP）全部 400 次逐次逐欄與 perturb.csv.gz 差 0。
+- 流程：PREREG／CODE sha256 相符；git 快照（15:53:10）證實定版檔在正式執行中已存在且未改；正式執行只一次；乾跑只用合成資料（現行程式重跑合成乾跑逐位相同）。
+- 單一帳戶實作、成交值上限、成本實扣、GAPUP 時點：全部正確、無前視。
+
+一、逐項結果（CHECKLIST A1～D5）
+------------------------------
+A1 對。sha256sum：PREREG.txt a581d562…13bcb＝PREREG.sha256；mix03lib 513ac63d…、run.py 185fa528…、mix02_mixlib_copy e6b3687d…（＝mix02/mixlib.py）、
+   new06_mlib_copy d4704d16…（＝new06/mlib.py）、dryrun_checks 7c0e4749…＝CODE.sha256；PREREG_N.json 63d8efd7…＝CODE.sha256 註解列。
+   mtime（UTC）：probe_log 15:37:44 ＜ 兩份程式複製 15:37:48 ＜ SELECTION 15:38:26 ＜ mix03lib 15:40:52 ＜ run.py 15:42:18 ＜ dryrun_checks 15:42:49 ＜
+   dry/ 輸出 15:51:10 ＜ PREREG.txt 15:52:24 ＜ PREREG_N.json／PREREG.sha256／CODE.sha256 15:52:34 ＜ dryrun_log 第 2 次 15:52:37 ＜ 正式執行 15:52:44～16:01:39
+   ＜ posthoc 執行 16:01:52（posthoc.json 16:02:07）＜ FINDINGS.txt 16:04:02（FINDINGS.md 16:04:47 總監轉存，位元組相同）。
+   git：c7cbb541（15:53:10「研究進行中快照」）已含 PREREG.txt a581d562、run.py 185fa528、mix03lib 513ac63d 等與現行相同，run_log 只到 15:53:00 的判定列；
+   f7754634（15:54:33）同樣，不含 posthoc.py；9fc4189f（16:04:47）入帳。程式在乾跑後未改（run.py／mix03lib mtime 早於乾跑），定版早於任何真實組合計算，成立。
+   研究員自述的兩處時間誤記屬實且方向無害：SELECTION 寫「約 15:45」實為 15:38:26；PREREG 寫「15:39 複製程式」實為 15:37:48。
+A2 對（無 FROZEN；只跑一次）。run_log（tee -a）只有一個「正式執行」檔頭、exit 0，無 traceback；15:53:10 快照的 run_log 是同一次執行的前段。
+   產出 sha（results 8250abbf…、nav_main 2b3dec97…、trades ee827e18…、perturb 66079329…、posthoc.py a412c9ab…、posthoc.json f884ab0f…）與 FINDINGS 開頭一致。
+A2b 對（1 項無法驗證）。乾跑三段（dryrun_checks 15:42:51、run.py --synthetic 第 1 次 15:42:59 未啟動、第 2 次 15:43:02～15:51:10）、定版後 dryrun_checks 15:52:37、
+   結構探查 15:37:36／43（probe_log.txt 內容只有日期、列數、檔數、欄名，無報酬）都已在 PREREG 一-2、一-4 與 FINDINGS 十一-2、3 揭露。
+   「run.py --synthetic 第 1 次未啟動」有證據：dry/run_log_dry.txt 留有 15:42:59 檔頭與「/bin/bash: line 1: /usr/bin/time: No such file or directory」，之後無任何輸出。
+   15:41:11「讀 mix02／new06 nav_main 欄位名（nrows=0）」沒有輸出檔，只能依自述（無法驗證）；所述不含數值。
+A2c 對。dryrun_checks.py 只呼叫 make_synth；run.py --synthetic 不呼叫 load_real、不讀 mix02／new06 nav_main（只在 --real 分支）。
+   dry/ 內容：合成日曆（pd.bdate_range，執行日 2026-05-04 等，真實日曆是 05-05）、定存「synthetic」、合成凍結格 H_HALF、合成 0050 5.00%、判定「通過」——全是合成值。
+   我在 scratchpad/mon47/dry/ 以現行 run.py 重跑 --synthetic（dry_repro_stdout.txt）：results.json（去掉執行時間、記憶體兩欄）相同；nav_main、trades_main、
+   perturb 解壓後逐位相同 → 乾跑與定版程式是同一份，沒有誤算真實報酬。
+A3 對。PREREG_N.json：ledger 讀取 15:51:19、末列 MIX-02 4,733、ledger sha c7853a89…——與 git c9dc0c28（MIX-02 入帳）版本 ledger 的 sha256 逐位相同。
+   14:23:18（MIX-02）之後到 15:52:34 之間全 agents/ 沒有其他 PREREG.sha256（find 全掃）→ 起算 4,733、累計 4,739 正確。
+   但 ledger MIX-03 備註「PREREG 約 15:51 UTC 定版」不精確（勘誤 1）。
+   純選股 C_SEL 與純 GAPUP C_GAP 不另計：合理——兩者是已入帳凍結格的原規則重跑（C_SEL 與 MIX-02 正式淨值逐日差 0.00 元；C_GAP 與 NEW-06 正式 GAPUP 差 ≤5.0e-5 元，
+   本稽核自寫引擎同樣重現），沒有新增任何可選規格。C_5050 不參加選格仍計入（保守）。D_GAP_ENG（本引擎跑 GAPUP，0050 晚一天）是引擎一致性描述，不計可接受；
+   即使計入（N 4,740）DSR 0.07803→0.07802，不影響。擾動 2,400 次、WF、×2、D4、容量、posthoc 不計，符合先例（MON-41）。
+B1 對。輸入：panel_cs.npz／innov.npz（s75/cache_cont，DATA_MAP 第 168～174 行登錄）、e50_spliced、tw_revenue、per_twse(_early)、disposal、fulldelivery_twse、
+   A13Rate（第一銀行一年期與一個月期都只到 2025-11，往前帶）、EF17M01（1987M05～2026M10，474 列）。全部已登錄；面板截到 2026-10-22，2007-12-31 起 4,619 日。
+B2 對（引用）。價格、營收抽樣比對 MON-46（同一 panel_cs、同一凍結格）24／24 與 24／24 相符；貨幣資料 MON-41 已核。本題未新增資料源，不重抽。
+B3 對（無前視）。
+   - GAPUP：執行日 x 收盤用資料月 L＝月(x)−2 的缺口與 L−3 比較；把貨幣資料截到「≤ 執行月−2」逐執行日重算 227 個訊號全部相同。
+   - 竄改 2020-06 起的資料月（+N(0,5pp)）：第一個改變的執行日 2020-11-03（資料月 2020-09），該日收盤（含）以前 H_CASH 淨值差 0.000000 元，
+     次一日才不同（股票在 x+1 開盤調整）＝第 t 日報酬只受 t−1 收盤以前的 GAPUP 狀態影響（g(t−1)）。
+   - 選股分數、股池、成交值上限：與 MIX-02 相同程式碼（MON-46 已做截斷 PIT 5 個訊號日全同）；再進場用最近季訊號排序、上限用 x+1 前最近月底訊號日 20 日均值，
+     都是過去資料（PREREG L3 已揭露排序可能落後 2 個多月）。
+B4 對（引用 MON-46）。共用面板的除權息、減資、停牌處理與 MIX-02 相同；0050 分割停牌 2025-06-11～17 五日 E50_OK＝False，我的引擎同樣不在這 5 日交易（H_E50 等格逐日差 0）。
+C1 不適用（新題）；改以 C_SEL＝MIX-02 正式淨值（差 0.00 元）、C_GAP＝NEW-06 正式淨值（差 5.0e-5 元）作基底重現，成立。
+C2 對。mon47_recompute.py（recompute_stdout.txt、recompute_nav_compare.csv、recompute_table.csv、recompute_trades_hcash.csv）：
+   H_CASH 最終樣本外 18.3955%／−22.2481%／1.30921；×2 16.6658%／−22.6916%／1.14999；0050 28.8003%／−33.9570%／1.27152——與 results.json 完全相同。
+C3 對。股票：手續費 0.1425%×0.28（最低 20 元）、證交稅 0.3%、滑價半跳動點＋0.3%；0050：手續費＋滑價 0.1%、賣出加稅 0.1%；×2 全部（含最低手續費）×2。
+   ×2 有報並入 K4（H_CASH ×2 Sharpe 1.150 ＜ 1.272、年化 16.67% ＜ 23.80% → K4 不過）。
+C4 對。245 日口徑、窗口以前一交易日為基期、Sharpe ddof=1×√245、不扣無風險；全文一致。
+D1 大致對；數字小錯 3 處（勘誤 3、4、6 之數字部分），其餘全部在 results.json／run_log／posthoc.json 或我自算找到（第五節）。
+D2 對。訓練 Sharpe 前 3（H_CASH 1.144、H_MIX 1.101、H_HALF 0.993）→ 調校最高 H_CASH 1.759；K1～K5 規則、WF 規則與 PREREG 第六、七節一致；沒有換格換標準。
+D3 大致對。不利結果（組合不如兩成分、K3 少 5.4 點、擾動 K3 0%）照實寫；但兩處措辭需收緊（勘誤 5、7）。
+D4 對（數字），口徑要補（勘誤 8）：H_CASH 禁前 5（2855、2603、6139、2636、2885）14.21%／1.105、禁前 10（再加 5469、1598、8271、6669、2887）11.69%／0.968；
+   C_SEL 15.20%／11.86%（＝MIX-02）。引擎實跑重現差 0。規模中性前 10 占比 FINDINGS 未報：H_CASH 樣本外進場 198 段（無未平倉）報酬率口徑 55.7%（元口徑 57.9%）。
+D5 對。run_log 以 tee -a 追加：正式執行一次＋16:01:52 posthoc 一次，各有 exit 0；乾跑另在 dry/。
+
+二、流程重點（任務 1）
+--------------------
+- PREREG／CODE sha256 相符；定版 15:52:24～15:52:34 早於正式執行 15:52:44～16:01:39；只跑一次；乾跑只用合成資料（現行程式重跑逐位相同）；
+  run.py --synthetic 第 1 次未啟動有 run_log_dry.txt 留證。
+- posthoc：posthoc.py 檔案時間 15:54:42——是在正式執行進行中（15:53:00 已印出判定、MON-46 報告 15:53:27 之後）寫成，16:01:52 正式執行結束後才執行一次。
+  與 FINDINGS「總監轉達 MON-46 後才寫、正式執行後才加跑」一致；只寫 posthoc.json，不動 results.json；我重算 3 版本×4 格全部與 posthoc.json 差 0；判定不變。
+  第五節 GAPUP 狀態分日是 16:02 另算未存檔，本稽核重算並存檔（第四節）。
+- 試驗數 4,733＋6＝4,739 正確；DSR（N 4,739）0.07803（N 4,733 0.07810）。
+
+三、單一帳戶實作（任務 3）
+------------------------
+- 切換賣光／買回：全期離場 22 次、進場 22 次（2007-12-31 起始決策為離場）。每次離場 x+1 開盤後收盤 H_CASH 股票比例全部 0（沒有賣不掉的部位）；
+  GAPUP(t−1)＝0 的所有日子股票比例最大 0.0000、H_CASH 從不持有 0050。H_CASH 488 筆交易進場日全部是「進場 x+1」或季換股日；出場日 220 筆在離場 x+1、268 筆在季換股日。
+- 成交值上限（逐筆加記錄）：H_CASH 505 筆、C_SEL 614 筆、H_MIX 538 筆買進，成交後市值÷上限最大 0.9965、超過 0 筆、上限缺值 0；
+  H_CASH 受上限綁住 123 筆（樣本外 90）——再進場時每檔受 5% 上限、買不滿的錢留子帳戶現金，是 H_CASH 樣本外在場日股票比例只有 75.7% 的原因。
+- 成本實扣：H_CASH 全期成本 3,193 萬元，其中切換日（x、x+1）1,506 萬；H_MIX 0050 交易 61 筆、成本 260 萬；H_E50 45 筆、409 萬。×2 版本終值 1.40 億＜嚴 2.06 億。
+- GAPUP 時點：見 B3（g(t−1)、資料落後 2 個月，無前視）。D_GAP_ENG 與 C_GAP 樣本外 25.53% 對 25.74%（差 0.22 點）。
+
+四、獨立重算結果（任務 4、5）
+---------------------------
+1) 全格（嚴；年化／MDD／Sharpe）與 FINDINGS 第四節全部一致（recompute_table.csv）。H_MIX 嚴 24.07%／−16.8%／1.888；C_5050 29.64%／−29.4%／1.436。
+2) 50/50 靜態 C_5050：逐日差 0；×2 27.61%／−31.45%／1.344（＝results）。
+3) K1～K5：K1 真（1.309＞1.272）、K2 真（−22.2% ≥ −24.0%）、K3 假（18.40% ＜ 23.80%）、K4 假（×2 K1、K3 不過）、K5 假（σ0.2 H_CASH K1～K3 0/200）。
+4) 擾動（perturb_mine.csv；200 次×2 σ×6 格，逐次逐欄與研究員差 0）：
+   H_CASH σ0.1 0%（K1 59%、K2 100%、K3 0%）、σ0.2 0%（K1 43%、K2 96.5%、K3 0%）；H_MIX 66%／50%；H_E50H 0.5%／6.5%；H_E50、H_HALF 0%；
+   C_GAP 93.5%／77.0%；翻轉執行月中位 σ0.1 全期 6、樣本外 2；σ0.2 13、5。FINDINGS 第七節全表一致。
+5) walk-forward（wf_mine.csv）：15 年逐年選格與年報酬與 results.json 差 0；串接 2012-01～2026-10 17.76%／−18.2%／1.339；0050 19.14%／−34.0%／1.047；
+   H_CASH 16.30%／−22.2%／1.222；C_SEL 23.55%／−30.2%／1.233；C_GAP 16.40%／−14.9%／1.325。換格 6 次（另 2012 首年進場扣 1 次，共扣 1.2% 7 次）。
+6) 三環境（regime_mine.csv）：與 results.json 差 0；FINDINGS 第六節 3 段×3 環境及 C_SEL／C_GAP／H_MIX／C_5050 樣本外列全部一致；C_SEL 全期空頭 −9.09%→H_CASH +8.26%。
+7) D4：見 D4 列。容量 1 億：H_CASH 11.55%／−16.2%／1.232、股票比例 20.3%；C_SEL 16.69%／−18.3%／1.233、44.9%（＝results）。
+8) posthoc 回撤拆解：H_CASH 比 0050 淺 11.71 點；全曝險下 GAPUP 擇時貢獻 14.28 點；容量閒置只 0.63 點；無上限 H_CASH 仍淺 11.08 點；容量壓低年化 4.28 點。
+   ⇒ FINDINGS 第十節「MIX-03 的回撤改善幾乎全部來自 GAPUP 擇時，不是容量閒置」成立（與 MIX-02 相反）。
+9) 互補反轉分日（gap_state_split.csv，已存檔；第 t 日報酬歸屬 t−1 收盤後狀態）：
+   | 期間 | 在場日數 | 在場：選股／0050 | 離場日數 | 離場：選股／0050 |
+   | 訓練 | 1,055 | 42.80%／23.50% | 1,175 | −3.94%／−9.41% |
+   | 樣本外 | 865 | 41.70%／62.65% | 976 | 10.58%／4.74% |
+   | 全期 | 2,138 | 42.68%／37.37% | 2,480 | 1.35%／−2.35% |
+   FINDINGS 第五節 12 個數字與日數全部重現。口徑敏感度：若改用「當日狀態 state(t)」，樣本外在場 0050 64.2%、選股 41.7%，離場選股 10.6%、0050 3.9%，結論不變。
+   「在場時 0050 62.6% vs 選股 41.7%；離場時選股 +10.6%」屬實。
+10) 其他：逐年 H_CASH／0050（2019～2026）與樣本外只贏 2021、2022 兩年；七段空頭 H_CASH 全優於 0050、除 2015（+1.6 對 +2.3）外全優於 C_SEL；
+    樣本外日報酬相關 C_SEL–C_GAP 0.28、C_SEL–0050 0.52、C_GAP–0050 0.61、H_CASH–0050 0.25；年化波動 6 個；交易統計訓練／樣本外 12 項；
+    紙上追蹤最近 6 個執行日與 2026-11／12 皆離場——全部一致（extra_stdout.txt、findings_check.csv）。
+
+五、FINDINGS 數字與 H_MIX 措辭（任務 6）
+--------------------------------------
+- findings_check.csv 38 項逐項比對，只有「C_5050 MDD 只淺 4.6 點」不符（實 4.53 點）。其餘第一～十四節關鍵數字（開頭 sha 與時間、判定表、關鍵數字表 9 列、
+  波動、重現核對 0.00／5.0e-5、D_GAP_ENG、分日表、三環境、七段空頭、擾動表、WF、交易／成本／曝險／D4／逐年／容量、posthoc 表與拆解、紙上追蹤）全部找得到且一致。
+- H_MIX 事後觀察：FINDINGS 有寫「非選格、不改判定」「看過結果才注意到、不能當結論、只能列為紙上追蹤候選」「K5 一樣不過」，整體誠實、沒有暗示通過。
+  但「K1～K3 都成立」單獨寫出，容易被讀成接近通過。監控員補算（描述，不是新格、不改判定）：H_MIX 成本×2 樣本外 22.37%／−16.7%／1.756 → K3 不過、K4 不過；
+  嚴成本 K3 餘裕只有 0.27 點；DSR（N 4,739）0.55。即 H_MIX 依 PREREG 規則也是 K4、K5 兩項不過。
+  另：FINDINGS 十一-10 說 H_MIX「成本×2 與 D4 沒有算（避免再挖）」，但 posthoc.py 把 H_MIX 放進容量三版本（並印出 K1～K3 全 True），應一併揭露（勘誤 7）。
+
+六、勘誤清單（給總監寫 agents/mix03/ERRATA.txt；都不改數字結果、選格、判定）
+--------------------------------------------------------------------------
+1. trial_ledger MIX-03 備註「PREREG 約 15:51 UTC 定版」→「PREREG.txt 15:52:24、PREREG.sha256 15:52:34 定版（15:51:19 是讀 ledger 時間）」；起算 4,733、累計 4,739 不變
+   （14:23:18 後到 15:52:34 無其他題定版）。
+2. FINDINGS 第十節括號「posthoc.py 印出的『回撤拆解』一行前 5 個值的倍率印錯」→ 印錯的是 4 個（sel_capped、sel_uncapped、hcash_capped、hcash_uncapped；
+   鍵名含 "pp" 子字串〔ca-pp-ed〕被當成百分點未 ×100）；e50_mdd −33.96 印對。posthoc.json 正確。
+3. FINDINGS 第四節「C_5050 … MDD −29.4%（只淺 4.6 點）」→ 淺 4.5 點（−29.43% 對 −33.96%，4.53 點）。
+4. FINDINGS 第八節「換格 7 次」→ 首年（2012）之後換格 6 次；連 2012 首次進場共扣 1.2% 7 次。
+5. FINDINGS 第一節「兩個成分『各自在樣本外都比組合好』」→ 只在年化成立（24.25%、25.74% 對 18.40%）；Sharpe H_CASH 1.309 高於純選股 1.202、MDD −22.2% 淺於純選股 −27.5%。
+   應改為「兩個成分的樣本外年化都高於組合；組合只在風險面勝過純選股，仍不如純 GAPUP」。
+6. FINDINGS 第五節與十一-7「依 GAPUP 狀態分日年化…未存檔」→ MON-47 已重算並存 agents/data_monitor/mon47/gap_state_split.csv；口徑＝第 t 日報酬歸屬 t−1 收盤後狀態；
+   12 個數字與在場／離場日數全部重現。
+7. H_MIX 措辭補註（第四節「重要的事後觀察」、十一-10）：補「監控員描述：H_MIX 成本×2 樣本外 22.37%／−16.7%／1.756，K3、K4 不過；嚴成本 K3 餘裕僅 0.27 點；
+   K5 σ0.2 50%；依 PREREG 規則 H_MIX 也不通過」；並揭露 posthoc.py 有把 H_MIX 納入容量三版本（與「避免再挖」的說法不一致）。
+8. 揭露補註：(a) 第九節前 10 筆 57.9% 是元口徑；CHECKLIST D4 規模中性口徑（報酬率）為 55.7%（樣本外進場 198 段、無未平倉）。
+   (b) SELECTION 第一、四節沿用 MIX-02「樣本外盤整＝空頭後反彈初段」的說法，MON-46 勘誤 5 已更正為「多為多頭後盤整」；FINDINGS 第六節已用更正後說法，
+   SELECTION 屬凍結檔不改，在 ERRATA 註明經濟理由的這一句依據已被更正即可。
+   (c) posthoc.py 是在正式執行進行中（15:54:42，已印出判定之後）寫成、正式執行結束後 16:01:52 執行；FINDINGS 可補寫檔時間。
+   (d) PREREG 一-2「15:41:11 讀 nav_main 欄位名」無輸出檔，只能依自述。
+
+七、建議 monitor_log 列
+--------------------
+MIX-03,agents/mix03,2026-12-06,有錯需修正（判定不變）,8,MON-47；自寫引擎 11 條淨值逐日差 0、488 筆逐筆同、擾動 400 次×6 格逐次差 0、WF／環境／D4／容量／posthoc 全重現；無前視（g(t−1)、截斷貨幣資料訊號全同）；乾跑合成重跑逐位相同；ledger 定版 15:52:24／34、N 4739、DSR 0.0780；互補反轉分日重現並存檔；C_5050 淺 4.5 點、換格 6 次、成分「都比組合好」限年化、H_MIX ×2 K3／K4 不過補註、posthoc 印錯 4 值、D4 規模中性 55.7%
+
+檔案（agents/data_monitor/mon47/）：MON47_REPORT.txt、mon47_lib.py、mon47_recompute.py（recompute_stdout.txt、recompute_nav_compare.csv、recompute_table.csv、
+recompute_trades_hcash.csv）、mon47_perturb.py（perturb_stdout.txt、perturb_mine.csv）、mon47_extra.py（extra_stdout.txt、wf_mine.csv、regime_mine.csv、gap_state_split.csv）、
+mon47_check.py（check_stdout.txt、findings_check.csv）、dry_repro_stdout.txt。

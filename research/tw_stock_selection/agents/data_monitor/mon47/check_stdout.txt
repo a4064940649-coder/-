@@ -1,0 +1,48 @@
+== (a) 成交值上限逐筆
+  H_CASH: 買進 505 筆；成交後市值÷上限 最大 0.9965（>1 的筆數 0）；上限缺值 0；受上限綁住（≥0.99）123 筆（樣本外 90）
+  C_SEL: 買進 614 筆；成交後市值÷上限 最大 0.9965（>1 的筆數 0）；上限缺值 0；受上限綁住（≥0.99）163 筆（樣本外 134）
+  H_MIX: 買進 538 筆；成交後市值÷上限 最大 0.9965（>1 的筆數 0）；上限缺值 0；受上限綁住（≥0.99）50 筆（樣本外 47）
+== (b) 數字核對
+                           item       mine  findings     ok
+0                樣本外年化波動 H_CASH    13.6098     13.60   True
+1                 樣本外年化波動 H_MIX    11.7982     11.80   True
+2                 樣本外年化波動 C_SEL    19.6881     19.70   True
+3                 樣本外年化波動 C_GAP    13.2228     13.20   True
+4                樣本外年化波動 C_5050    19.3976     19.40   True
+5                   樣本外年化波動 E50    21.7773     21.80   True
+6              C_SEL ×2 樣本外 MDD   -31.4524    -31.50   True
+7             C_5050 ×2 樣本外 MDD   -31.4478    -31.40   True
+8               C_5050 ×2 樣本外年化    27.6149     27.61   True
+9                C_GAP ×2 樣本外年化    25.2579     25.26   True
+10    H_CASH 樣本外 MDD 淺於 0050（點）    11.7089     11.70   True
+11           H_CASH 年化少 0050（點）    10.4048     10.40   True
+12        C_5050 MDD 淺於 0050（點）     4.5271      4.60  False
+13  D_GAP_ENG 與 C_GAP 樣本外年化差（點）     0.2160      0.20   True
+14              H_CASH train 年化    17.3912     17.39   True
+15             H_CASH train MDD   -23.3945    -23.40   True
+16               H_CASH tune 年化    14.2343     14.23   True
+17              H_CASH tune MDD    -6.2137     -6.20   True
+18               H_CASH full 年化    17.4108     17.41   True
+19              H_CASH full MDD   -23.3945    -23.40   True
+20                 C_SEL 全期空頭年化    -9.0926     -9.10   True
+21                H_CASH 全期空頭年化     8.2611      8.30   True
+22     GAPUP 分日 train 狀態1 C_SEL    42.8022     42.80   True
+23       GAPUP 分日 train 狀態1 E50    23.4993     23.50   True
+24     GAPUP 分日 train 狀態0 C_SEL    -3.9351     -3.90   True
+25       GAPUP 分日 train 狀態0 E50    -9.4112     -9.40   True
+26       GAPUP 分日 oos 狀態1 C_SEL    41.7017     41.70   True
+27         GAPUP 分日 oos 狀態1 E50    62.6498     62.60   True
+28       GAPUP 分日 oos 狀態0 C_SEL    10.5822     10.60   True
+29         GAPUP 分日 oos 狀態0 E50     4.7383      4.70   True
+30      GAPUP 分日 full 狀態1 C_SEL    42.6826     42.70   True
+31        GAPUP 分日 full 狀態1 E50    37.3745     37.40   True
+32      GAPUP 分日 full 狀態0 C_SEL     1.3498      1.30   True
+33        GAPUP 分日 full 狀態0 E50    -2.3487     -2.30   True
+34          GAPUP 分日 train 在場日數  1055.0000   1055.00   True
+35          GAPUP 分日 train 離場日數  1175.0000   1175.00   True
+36            GAPUP 分日 oos 在場日數   865.0000    865.00   True
+37            GAPUP 分日 oos 離場日數   976.0000    976.00   True
+不符： ['C_5050 MDD 淺於 0050（點）']
+== (c) H_MIX 成本×2（監控員描述）
+  H_MIX ×2 樣本外 0.2237／-0.1669／1.756；K1～K3 {'K1': True, 'K2': True, 'K3': False}；（嚴 0.2407／-0.1681／1.888；門檻 年化 ≥0.2380、MDD ≥-0.2396、Sharpe >1.272）
+  H_MIX 嚴 樣本外 DSR（N 4739）0.5545；K3 餘裕 0.27 點
