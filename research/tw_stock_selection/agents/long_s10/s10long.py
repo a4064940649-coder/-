@@ -216,11 +216,20 @@ def audit_daily(P, lg, eid, sg, ma60, ex_day):
     for r in x.itertuples():
         j, e, xt = int(r.j), int(r.ent_t), int(r.exit_t)
         cand = None
+        gmis = False
         if trail:
-            g = (C[e, j] / O[e, j]) * G[e:xt, j] / G[e, j]
+            # 主：用 G 獨立重算；另用引擎同式（CF÷O 再連乘 1+R）核對，兩者標記日不同時記 g_mismatch（不算觸發錯）
+            g = (P.CF[e, j] / O[e, j]) * G[e:xt, j] / G[e, j]
             pk = np.maximum.accumulate(g)
             hit = np.flatnonzero(g <= pk * (1 - trail) * (1 + 1e-6))
             cand = (e + int(hit[0])) if len(hit) else None
+            gr = (P.CF[e, j] / O[e, j]) * np.cumprod(np.r_[1.0, 1 + P.R[e + 1:xt, j]])
+            pr = np.maximum.accumulate(gr)
+            hr = np.flatnonzero(gr <= pr * (1 - trail) * (1 + 1e-9))   # 1e-9：連乘順序不同的浮點誤差（正式跑第 1 次停在 1 筆恰好 0.750000 的邊界）
+            cr = (e + int(hr[0])) if len(hr) else None
+            if cr != cand:
+                gmis = True
+                cand = cr
         else:
             # 引擎在進場日收盤就看 X（含進場日）；訊號日的標記原因會是 'rule'，所以只看非訊號日
             ok = (G[e:xt, j] <= ma60[e:xt, j]) & np.isfinite(ma60[e:xt, j]) & ~sigrows[e:xt]
@@ -240,11 +249,11 @@ def audit_daily(P, lg, eid, sg, ma60, ex_day):
                          exit=str(P.IDX[xt].date()), cond_bad=bool(bad), late=bool(late),
                          late_cap=bool(late and su is not None and np.isfinite(P.AMT[su, j]) and r.shares * O[su, j] > 0.05 * P.AMT[su, j]),
                          on_suspend=bool(cand is not None and not traded[cand, j]), on_exright=bool(cand is not None and ex_day[cand, j]),
-                         mark_t=cand, j=j))
+                         g_mismatch=bool(gmis), mark_t=cand, j=j))
     df = pd.DataFrame(rows)
     if not len(df):
-        return dict(n=0, cond_bad=0, late=0, late_cap=0, on_suspend=0, on_exright=0, rows=[])
-    return dict(n=int(len(df)), cond_bad=int(df['cond_bad'].sum()), late=int(df['late'].sum()), late_cap=int(df['late_cap'].sum()),
+        return dict(n=0, cond_bad=0, late=0, late_cap=0, on_suspend=0, on_exright=0, g_mismatch=0, rows=[])
+    return dict(n=int(len(df)), cond_bad=int(df['cond_bad'].sum()), late=int(df['late'].sum()), late_cap=int(df['late_cap'].sum()), g_mismatch=int(df['g_mismatch'].sum()),
                 on_suspend=int(df['on_suspend'].sum()), on_exright=int(df['on_exright'].sum()),
                 exright_rows=df[df['on_exright']].drop(columns=['mark_t', 'j']).to_dict('records'),
                 late_rows=df[df['late']].drop(columns=['mark_t', 'j']).to_dict('records')[:30], _df=df)

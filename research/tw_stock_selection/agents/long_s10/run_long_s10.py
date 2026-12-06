@@ -90,6 +90,7 @@ def run_group(setname, eid, cell):
         if setname == 'v3':
             z = np.load(CK / f'{setname}__{eid}__{cell}.npz'); navs = {tuple(map(float, k.split('_'))): z[k] for k in z.files}
             d['main_lg'] = pd.read_pickle(CK / f'{setname}__{eid}__{cell}.pkl')
+        d['main_nav'] = pd.read_pickle(CK / f'{setname}__{eid}__{cell}_main.pkl')
         log('接續（讀 ckpt）', setname, eid, cell)
         d['navs'] = navs
         return d
@@ -109,14 +110,15 @@ def run_group(setname, eid, cell):
                                n_trades=int(len(lg)), n_closed=int((lg['why'] != 'open_end').sum()),
                                why=lg['why'].value_counts().to_dict(), hold_mean=float(lg.loc[lg['why'] != 'open_end', 'hold_days'].mean()),
                                nav_mean=float(nav.mean()), years=float((nav.index[-1] - nav.index[0]).days / 365.25))
+            out['main_nav'] = nav.copy()
             if setname == 'v3':
                 out['main_lg'] = lgm
-                out['main_nav'] = nav
         del nav, lg, st
     CK.mkdir(parents=True, exist_ok=True)
     if setname == 'v3':
         np.savez(CK / f'{setname}__{eid}__{cell}.npz', **{f'{s}_{c}': v for (s, c), v in navs.items()})
         out['main_lg'].to_pickle(CK / f'{setname}__{eid}__{cell}.pkl')
+    out['main_nav'].to_pickle(CK / f'{setname}__{eid}__{cell}_main.pkl')
     fn.write_text(json.dumps({k: v for k, v in out.items() if k in ('stats', 'main')}, ensure_ascii=False))
     out['navs'] = navs if setname == 'v3' else None
     gc.collect()
@@ -143,7 +145,6 @@ def accept(P):
     nw, lgw, _ = SL.myrun('E0', 'WN_70'); rw = T.run(sizing='WN')
     A['A1_WN'] = dict(ok=bool(np.array_equal(nw.to_numpy(), rw.nav.to_numpy()) and len(lgw) == len(rw.trades)), n=int(len(rw.trades)))
     del r, rw
-    SL._C.setdefault('e0w', nw)
     A['A2'] = {f'shift{s}': int(SL.get_sig('B2', s)['A2_mismatch']) for s in K.SHIFTS}
     A['A2']['ok'] = all(v == 0 for v in A['A2'].values())
     a3 = {}
@@ -169,7 +170,7 @@ def audits(P):
             a = SL.audit_daily(P, lg, eid, sg, ma60, ex)
             dfs[(eid, cell)] = (a.pop('_df', None), lg)
             out[f'{eid}|{cell}'] = a
-            log('A4/A5', eid, cell, {k: a[k] for k in ('n', 'cond_bad', 'late', 'late_cap', 'on_suspend', 'on_exright')})
+            log('A4/A5', eid, cell, {k: a[k] for k in ('n', 'cond_bad', 'late', 'late_cap', 'on_suspend', 'on_exright', 'g_mismatch')})
     ok4 = all(v['cond_bad'] == 0 for v in out.values())
     ok5 = all(out[f'{e}|{c}']['on_suspend'] == 0 for e in ('DMA60', 'TS15', 'TS25') for c in CELLS)
     # 三個事件
@@ -414,6 +415,8 @@ def main():
         SS[s][(e, c)] = g['stats']; MAINS[s][(e, c)] = g['main']
         if s == 'v3':
             LGS[(e, c)] = g['main_lg']; NAVP[(e, c)] = g['navs']
+        else:
+            MAINNAV[f'{s}|{e}|{c}'] = g['main_nav']
         log('組', s, e, c, 'runs', NRUN[0])
         if rss() > 6500:
             log('記憶體超過 6.5GB，停止'); raise SystemExit(4)
