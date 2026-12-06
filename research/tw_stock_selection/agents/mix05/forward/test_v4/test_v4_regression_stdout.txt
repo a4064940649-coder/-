@@ -13,3 +13,6 @@
 [通過] 一 monthly_check_v4 M10（T9）預期：同日兩列（不同值／相同值）→ rc 4 報錯、不寫（v1 默默取後一列）｜rc 4/4；[2026-12] 輸入資料錯誤，未寫任何列：e_T9_dup_diff.csv 有同日重複列：['2026-12-31']（共 2 列）
 [通過] 一 monthly_check_v4 M11（新增（GOV-01 G02/G03 類））預期：0050 檔有週六假列 → rc 4、不寫｜rc=4；[2026-12] 輸入資料錯誤，未寫任何列：0050 含息檔有 1 列落在非交易日（日曆 2025-06-02～2027-03-31）：['2026-12-05']
 [通過] 一 monthly_check_v4 M12（sha 只記不比）預期：程式被改（複本）或依賴檔 sha 與 CODE_v2 不符 → rc 5、不寫｜rc 5/5；[2026-12] 拒寫：程式或依賴檔核對不符（CODE_v4.sha256／實際 import 的模組／N11），拒寫：執行檔 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/mc/tamper/monthly_che
+[通過] 一 monthly_check_v4 M13（--assume-last 限制）預期：01-29（週五，月底 01-31 週日）：無 --assume-last → 2；01-28 用 → 拒（還有平日）；01-29 收盤前用 → 拒；收盤後用 → 寫 manual_assume_last；2 月日曆到 → 追加 1 列 confirm（再跑不重複）｜rc 2/2/2/0/0/0；列 ['decision', 'confirm']；拒絕訊息 [2027-01] 資料不足，未寫列：--assume-last 拒絕：執行時間 2027-01-29 04:00:00（UTC）早於 2027-01-29 台北 13:30 收盤
+[通過] 一 monthly_check_v4 M14（--assume-last 限制）預期：人工假設錯誤（實際有週六補班）→ 日曆複核寫 mismatch（decision_date 02-26→02-27）、rc 3｜rc 0/3；列 [('decision', '2027-02-26'), ('mismatch', '2027-02-27')]
+[通過] 一 monthly_check_v4 M15（D8）預期：0050 月中停牌 3 日（市場照常）：仍以 0050 檔列判斷、另記引擎口徑（向前帶到市場日曆）環境｜rc=0；regime bull；引擎口徑 bull
