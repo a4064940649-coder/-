@@ -124,6 +124,9 @@ res['e_official_exright'] = {
     'gap_type_same': int((g.type == g.off_type).sum()),
     'gap_prev_close_eq_official': int(np.isclose(g.prev_close, g.off_prev_close, atol=0.006).sum()),
     'gap_unfilled': g[~g.in_official][['date', 'code', 'name', 'mark']].astype(str).values.tolist(),
+    'official_invalid_rows': o[~o.valid][['date', 'code', 'name']].astype(str).values.tolist(),
+    'unmarked_2007': (lambda u: {'rows': len(u), 'by_cls': u.cls.value_counts().to_dict(), 'in_official': int(u.in_official.sum())})(
+        pd.read_parquet(HERE / 'tables/exmark_2007_unmarked.parquet')),
     'official_not_marked_in_daily': o8[[(d, c) not in A for d, c in zip(o8.date, o8.code)]][['date', 'code']].astype(str).values.tolist()}
 
 # (f)

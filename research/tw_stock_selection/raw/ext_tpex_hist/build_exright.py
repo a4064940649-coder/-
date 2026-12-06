@@ -7,9 +7,16 @@
    欄位比照 otc_exright（date, code, prev_close, ref_price, value, type, open_base, source, kind_raw）再加 name、limit_up、limit_down、
    cash_div、stock_div_per1000、in_otc_exright；DATA-04 加 right_value（權值）、div_value（息值）。官方最早一筆 2007-12-17（2007 全年只有 3 筆）。
 3. DATA-04：exmark_from_daily.parquet 另加 in_official（官方 exDailyQ 有無同日同代號）、off_prev_close、off_ref_price、
-   right_value、div_value、value、off_type（取自 2.，只對同日同代號完全相符的列填值）——補回 otc_exright 漏的事件的權值息值。"""
+   right_value、div_value、value、off_type（取自 2.，只對同日同代號完全相符的列填值）——補回 otc_exright 漏的事件的權值息值。
+4. DATA-04（MON-D03 E4）：otc_exright_official_2007_2014.parquet 加 valid 欄；前收或參考價 ≤0 的列 valid=False（2011-07-27 3454 晶睿，已轉上市，官方列數值無效），研究請先濾 valid。
+5. DATA-04（MON-D03 E3）：tables/exmark_2007_unmarked.parquet——2007 年日 K「沒有除權息字樣」但參考價斷點的列
+   （條件與監控組 m06 相同：前一列有成交、收盤−漲跌≠前一列收盤，atol 0.006）。欄位 date, code, name, prev_date, prev_close, ref（收盤−漲跌）,
+   ref_over_prev, close, change_raw, gap_days（與前一有成交日之間隔的市場交易日數）, in_official（官方 2007 計算結果表有無）, value, off_type, cls：
+   cls＝exright_likely（前一列就是前一個市場交易日，參考價下調＝除權息；其中 in_official 者已由官方表確認）／after_gap（停牌後恢復交易的斷點，多為減資）。
+   2007 字樣不完整：日 K 在這些除權息日沒有寫「除X」，所以 exmark_from_daily 的 2007 部分不是完整事件清單。"""
 import glob, gzip, json, sys
 from pathlib import Path
+import numpy as np
 import pandas as pd
 HERE = Path(__file__).resolve().parent
 RAW = HERE.parent
@@ -50,6 +57,7 @@ if rows:
     o['limit_up'] = L.num(d['漲停價']); o['limit_down'] = L.num(d['跌停價'])
     o['cash_div'] = L.num(d['現金股利']); o['stock_div_per1000'] = L.num(d['每仟股無償配股'])
     o['in_otc_exright'] = [(a, b) in B for a, b in zip(o.date, o.code)]
+    o['valid'] = (o.prev_close > 0) & (o.ref_price > 0)
     o = o.drop_duplicates().sort_values(['date', 'code']).reset_index(drop=True); o['date'] = o.date.dt.date
     o.to_parquet(HERE / 'tables/otc_exright_official_2007_2014.parquet', index=False)
     print('official exright', len(o), o.date.min(), o.date.max(), 'new vs otc_exright', int((~o.in_otc_exright).sum()),
@@ -65,3 +73,22 @@ if rows:
     g = m[~m.in_otc_exright & (pd.to_datetime(m.date) >= '2008-01-01')]
     print('exmark not in otc_exright (2008-2014)', len(g), 'filled from official', int(g.in_official.sum()),
           'type same', int((g.type == g.off_type).sum()), 'unfilled', g[~g.in_official][['date', 'code', 'name', 'mark']].astype(str).values.tolist())
+
+    # 5. 2007 無字樣的參考價斷點
+    days = sorted(P.date.unique()); dpos = {d: i for i, d in enumerate(days)}
+    P['prev_close1'] = P.groupby('code')['close'].shift(); P['prev_date'] = P.groupby('code')['date'].shift()
+    P['chg'] = L.change_value(P['change_raw'].fillna(''))
+    q = P[(P.date < '2008-01-01') & P.chg.notna() & P.close.notna() & P.prev_close1.notna() & ~P.change_raw.str.contains('除', na=False)].copy()
+    q['ref'] = (q.close - q.chg).round(4)
+    b = q[~np.isclose(q.ref, q.prev_close1, atol=0.006)].copy()
+    b['prev_close'] = b.prev_close1; b['ref_over_prev'] = (b.ref / b.prev_close).round(4)
+    b['gap_days'] = [dpos[d] - dpos[pd_] for d, pd_ in zip(b.date, b.prev_date)]
+    b['cls'] = np.where(b.gap_days == 1, 'exright_likely', 'after_gap')
+    oo7 = o[['date', 'code', 'value', 'type']].rename(columns={'type': 'off_type'}).copy(); oo7['date'] = pd.to_datetime(oo7['date'])
+    b = b.merge(oo7, on=['date', 'code'], how='left'); b.insert(len(b.columns), 'in_official', b.off_type.notna())
+    b['date'] = b.date.dt.date; b['prev_date'] = b.prev_date.dt.date
+    b = b[['date', 'code', 'name', 'prev_date', 'prev_close', 'ref', 'ref_over_prev', 'close', 'change_raw', 'gap_days', 'in_official', 'value', 'off_type', 'cls']]
+    b = b.sort_values(['date', 'code']).reset_index(drop=True)
+    b.to_parquet(HERE / 'tables/exmark_2007_unmarked.parquet', index=False)
+    print('2007 unmarked ref breaks', len(b), b.cls.value_counts().to_dict(), 'in_official', int(b.in_official.sum()))
+    print(b.astype(str).to_string())
