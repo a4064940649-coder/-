@@ -1,0 +1,22 @@
+{
+ "src_sha256": "2a45bdb3c4ac9e2652f1b627af224c0c090e56681c559237b57b3d841bbc4118",
+ "stdout": "start 2026-12-06T10:39:02Z DRY 0s 110 MB\nacceptance A0～A2 ok = True 0s 118 MB\n{\"A0_v3_strict\": {\"n_days\": 4907, \"same_index\": true, \"equal_cents\": true, \"max_abs_diff\": 0.0, \"final\": 3584354.0700778197, \"n_trades\": 40}, \"A0_v3_x2\": {\"n_days\": 4907, \"same_index\": true, \"equal_cents\": true, \"max_abs_diff\": 0.0, \"final\": 9005707.208836732, \"n_trades\": 40}, \"A0_v2_strict\": {\"n_days\": 4907, \"same_index\": true, \"equal_cents\": true, \"max_abs_diff\": 0.0, \"final\": 31758316.790547132, \"n_trades\": 40}, \"A1_v3_strict\": {\"bitwise_vs_A0\": true, \"equal_cents_vs_base_file\": true, \"max_abs_diff_vs_base_file\": 0.0, \"trades_equal\": true, \"signals_equal\": true}, \"A1_v3_x2\": {\"bitwise_vs_A0\": true, \"equal_cents_vs_base_file\": true, \"max_abs_diff_vs_base_file\": 0.0, \"trades_equal\": true, \"signals_equal\": true}, \"A1_v2_strict\": {\"bitwise_vs_A0\": true, \"equal_cents_vs_base_file\": true, \"max_abs_diff_vs_base_file\": 0.0, \"trades_equal\": true, \"signals_equal\": true}, \"A2_S50_D10_div10_eq_None\": true, \"ok_A0_A2\": true}\nS50_D8 done 2s 120 MB\nS50_D10 done 3s 120 MB\nS50_D12 done 5s 122 MB\nS60_D8 done 6s 123 MB\nS60_D10 done 8s 124 MB\nS60_D12 done 9s 125 MB\nS70_D8 done 11s 126 MB\nS70_D10 done 12s 127 MB\nS70_D12 done 14s 128 MB\nS80_D8 done 15s 129 MB\nS80_D10 done 17s 130 MB\nS80_D12 done 18s 131 MB\nS100_D8 done 20s 132 MB\nS100_D10 done 21s 133 MB\nS100_D12 done 22s 134 MB\nS70_D10_CASH done 24s 135 MB\nacceptance A3／A4 ok = True {\"A3_paths20_current_vs_nohook\": {\"n\": 20, \"all_final_equal\": true}, \"A4_restore_bitwise\": true, \"A4b_main_loop_current_eq_base\": true}\n（乾跑：以下判定字串來自合成亂數，無意義）\nverdict: 沒被挑過（不必因配置打折）（訓練段與驗證段一致） | idle: 空位買 0050 沒有吃虧 | cands_long: []\ndone {\"runtime_s\": 27.7, \"maxrss_mb\": 166, \"n_runs\": 681, \"nav_main_cols\": [\"base_v3_nohook\", \"S70_D10_v3_main\", \"S70_D10_x2_main\", \"base_x2_nohook\", \"e0050\", \"S70_D8_v3_main\", \"S80_D10_v3_main\", \"S100_D12_v3_main\", \"S70_D10_CASH_v3_main\"], \"navs_family_cols_n\": 336, \"finished\": \"2026-12-06T10:39:29Z\"}\n",
+ "longtool_STATE_keys": [],
+ "suspicious_opens": [],
+ "n_opens": 827,
+ "train_family": {
+  "current_rank_return": 15,
+  "best": "S70_D12",
+  "P3_pp": -3.0500811616389734
+ },
+ "s70d8_stock": {
+  "avg_npos": 4.553087426125942,
+  "stockfrac_mean": 0.3984261643177508,
+  "sat_idle_frac_mean": 0.30157383568224916,
+  "win_rate": 0.47368421052631576
+ },
+ "cash_label": "差不多／不一致（訓練差不多、驗證差不多）",
+ "costx2_verdict": "兩段不一致（訓練：現行配置偏樂觀；驗證：沒被挑過（不必因配置打折））",
+ "spearman_train": -0.06071428571428571,
+ "n_runs": 681
+}

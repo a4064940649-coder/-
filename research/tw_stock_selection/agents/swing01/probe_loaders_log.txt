@@ -1,0 +1,22 @@
+inst first 2012-05-02 nonzero share after 2014-05 (foreign) 0.7148758377347363 trust 0.1664237905116621
+per first 2012-01-02 non-null share after 2014-05 0.7737145334118988
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/site-packages/numpy/_core/fromnumeric.py", line 54, in _wrapfunc
+    return bound(*args, **kwds)
+TypeError: '<' not supported between instances of 'Timestamp' and 'int'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/user/-/research/tw_stock_selection/agents/swing01/probe_loaders.py", line 15, in <module>
+    SH = S.load_shares(IDX, ci); print('shares non-null share after 2014-05', float(np.isfinite(SH[a:]).mean()))
+  File "/home/user/-/research/tw_stock_selection/agents/swing01/swinglib.py", line 186, in load_shares
+    k = np.searchsorted(sd, IDX.values, side='left') - 1
+        ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/numpy/_core/fromnumeric.py", line 1539, in searchsorted
+    return _wrapfunc(a, 'searchsorted', v, side=side, sorter=sorter)
+  File "/usr/local/lib/python3.13/site-packages/numpy/_core/fromnumeric.py", line 63, in _wrapfunc
+    return _wrapit(obj, method, *args, **kwds)
+  File "/usr/local/lib/python3.13/site-packages/numpy/_core/fromnumeric.py", line 43, in _wrapit
+    result = getattr(arr, method)(*args, **kwds)
+TypeError: '<' not supported between instances of 'Timestamp' and 'int'
