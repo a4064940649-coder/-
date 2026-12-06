@@ -1,0 +1,94 @@
+### 正式乾跑 2026-12-06 14:10:34 UTC（PREREG／CODE 定版後；python3 -I -B dryrun_checks.py；只用合成資料）
+[OK] 拆分誤差 S1_SWING01_E_M40 mean 0.0473 p95 0.0612
+[OK] 拆分誤差 S2_SWING02_EI40X mean 0.0261 p95 0.0363
+[OK] 拆分誤差 N1_NEW01_P101_TP120 mean 0.0001 p95 0.0000
+[OK] 拆分誤差 N3_NEW03_NDX_K5 mean 0.0292 p95 0.0650
+[OK] 拆分誤差 N4_NEW04_FIRST_H20 mean 0.0199 p95 0.0368
+[OK] 拆分誤差 N5_NEW05_A_T20 mean 0.0066 p95 0.0106
+[OK] 拆分誤差 N7_NEW07_MULTI_H120 mean 0.0108 p95 0.0232
+[OK] 拆分誤差 N9_NEW09_FIRST_H20 mean 0.0274 p95 0.0470
+[OK] 閒置比例在 0～1 
+[OK] 權重 W1_EW 2007-12-31 和=1、≥0 n=7 max 0.143
+[OK] 權重 W1_EW 2014-04-30 和=1、≥0 n=9 max 0.111
+[OK] 權重 W2_INVVOL 2007-12-31 和=1、≥0 n=7 max 0.149
+[OK] 權重 W2_INVVOL 2014-04-30 和=1、≥0 n=9 max 0.115
+[OK] 權重 W3_ERC 2007-12-31 和=1、≥0 n=7 max 0.152
+[OK] 權重 W3_ERC 2014-04-30 和=1、≥0 n=9 max 0.119
+[OK] 權重 W4_MINVAR40 2007-12-31 和=1、≥0 n=7 max 0.221
+[OK]   最小變異上限 40% 
+[OK] 權重 W4_MINVAR40 2014-04-30 和=1、≥0 n=9 max 0.214
+[OK]   最小變異上限 40% 
+[OK] 權重 W5_EW_IDLE_GAPUP 2007-12-31 和=1、≥0 n=7 max 0.143
+[OK] 權重 W5_EW_IDLE_GAPUP 2014-04-30 和=1、≥0 n=9 max 0.111
+[OK] 權重 W6_EW_IDLE_0050 2007-12-31 和=1、≥0 n=7 max 0.143
+[OK] 權重 W6_EW_IDLE_0050 2014-04-30 和=1、≥0 n=9 max 0.111
+[OK] 相同成分零成本＝成分 
+[OK] overlay g≡0 ＝ 無 overlay 
+[OK] overlay 0050 比例 ≤ 1、≥ 0 平均 0.307
+[OK] 成本 ≥ 0 
+[OK] 再平衡日數 227
+[OK] 勘誤漂移 N1_NEW01_P101_TP120 train +0.080 vs +0.08
+[OK] 勘誤漂移 N1_NEW01_P101_TP120 valid -0.370 vs -0.37
+[OK] 勘誤漂移 N5_NEW05_A_T20 train -0.240 vs -0.24
+[OK] 勘誤漂移 N5_NEW05_A_T20 valid -0.050 vs -0.05
+[OK] 勘誤漂移 N9_NEW09_FIRST_H20 train +0.000 vs +0.00
+[OK] 勘誤漂移 N9_NEW09_FIRST_H20 valid +0.120 vs +0.12
+[OK] judge 全過 
+[OK] judge K2 邊界（淺 9.9 點不過） 
+[OK] judge K3 邊界（少 5.1 點不過） 
+=== MIX-01 --dry 開始 2026-12-06 14:10:37 UTC；N_TRIALS=9999；日曆 4909 日 2007-12-31～2026-10-22
+拆分 S1_SWING01_E_M40       平均股票部位  63.19%（原公布  58.50%） 合成真值誤差 max 0.4617 mean 0.04746
+拆分 S2_SWING02_EI40X       平均股票部位  61.57%（原公布  57.50%） 合成真值誤差 max 0.6721 mean 0.02628 | 對官方 EI40X_cash：訓練  -0.47% vs  -0.75%，驗證   0.56% vs   1.27%，日相關 0.946
+拆分 N1_NEW01_P101_TP120    平均股票部位  68.02%（原公布  70.60%） 合成真值誤差 max 0.0439 mean 0.00010
+拆分 N3_NEW03_NDX_K5        平均股票部位  63.97%（原公布    n/a） 合成真值誤差 max 0.5991 mean 0.02929
+拆分 N4_NEW04_FIRST_H20     平均股票部位  65.23%（原公布    n/a） 合成真值誤差 max 0.5932 mean 0.02001 | 對官方 FIRST_H20_cash：訓練  -3.58% vs  -4.97%，驗證   1.59% vs   3.28%，日相關 0.955
+拆分 N5_NEW05_A_T20         平均股票部位  67.05%（原公布  11.00%） 合成真值誤差 max 0.7601 mean 0.00675
+拆分 N6_NEW06_GAPUP         平均股票部位 100.00%（原公布    n/a）
+拆分 N7_NEW07_MULTI_H120    平均股票部位  66.19%（原公布  71.00%） 合成真值誤差 max 0.6030 mean 0.01096 | 對官方 MULTI_H120_cash：訓練  -2.29% vs  -3.10%，驗證   4.02% vs   4.78%，日相關 0.953
+拆分 N9_NEW09_FIRST_H20     平均股票部位  62.99%（原公布  14.60%） 合成真值誤差 max 0.6934 mean 0.02755 | 對官方 sel_idle_dep：訓練   2.94% vs   3.33%，驗證   2.32% vs   2.15%，日相關 0.944
+訓練段本體 vs 0050 相關：S1 0.76、S2 0.78、N1 0.79、N3 0.78、N4 0.78、N5 0.79、N6 0.68、N7 0.78、N9 0.78；低相關子集合 []
+W1_EW              訓練   1.21% Sh 0.165 MDD -28.01% | 驗證   2.83% Sh 0.317 MDD -18.30% DSR 0.000 | ×2 驗證   2.73% | 全期   1.86% | K {'K1': True, 'K2': True, 'K3': True, 'K4': True}
+W2_INVVOL          訓練   1.24% Sh 0.167 MDD -27.96% | 驗證   2.80% Sh 0.314 MDD -18.37% DSR 0.000 | ×2 驗證   2.70% | 全期   1.86% | K {'K1': True, 'K2': True, 'K3': True, 'K4': True}
+W3_ERC             訓練   1.24% Sh 0.167 MDD -27.96% | 驗證   2.83% Sh 0.317 MDD -18.35% DSR 0.000 | ×2 驗證   2.73% | 全期   1.88% | K {'K1': True, 'K2': True, 'K3': True, 'K4': True}
+W4_MINVAR40        訓練   1.49% Sh 0.191 MDD -28.18% | 驗證   2.61% Sh 0.296 MDD -19.52% DSR 0.000 | ×2 驗證   2.52% | 全期   1.94% | K {'K1': True, 'K2': True, 'K3': True, 'K4': True}
+W5_EW_IDLE_GAPUP   訓練   0.42% Sh 0.100 MDD -38.47% | 驗證   3.98% Sh 0.341 MDD -24.26% DSR 0.000 | ×2 驗證   3.25% | 全期   1.83% | K {'K1': True, 'K2': True, 'K3': True, 'K4': True}
+W6_EW_IDLE_0050    訓練   0.02% Sh 0.085 MDD -43.89% | 驗證   2.56% Sh 0.234 MDD -30.80% DSR 0.000 | ×2 驗證   1.77% | 全期   1.03% | K {'K1': False, 'K2': False, 'K3': True, 'K4': False}
+0050 含息          訓練   0.65% Sh 0.133 MDD -43.23% | 驗證   3.10% Sh 0.253 MDD -37.06% | 全期   1.63%
+選中 W4_MINVAR40；K1 True K2 True K3 True K4 True；K5 DSR 0.0000（N=9999）False；D4 拿掉 N6_NEW06_GAPUP：驗證   1.42% Sh 0.187 MDD -20.16% {'K1': False, 'K2': True, 'K3': True} → 主判定 K1～K4 通過、附帶 K5／K6 未全過（不列候選，只建議紙上追蹤）
+描述 D1_main_plus_SURGE   訓練   1.49% Sh 0.191 | 驗證   2.61% Sh 0.296 MDD -19.52% | 全期   1.94%
+描述 D3_unsplit_EW        訓練   0.82% Sh 0.130 | 驗證   3.16% Sh 0.279 MDD -27.20% | 全期   1.76%
+勘誤後 W1_EW            訓練   1.19% 驗證   2.80% Sh 0.314 MDD -18.33% K {'K1': True, 'K2': True, 'K3': True, 'K4': True}
+勘誤後 W4_MINVAR40      訓練   1.47% 驗證   2.62% Sh 0.297 MDD -19.51% K {'K1': True, 'K2': True, 'K3': True, 'K4': True}
+官方替代版 W1_EW        訓練   1.00% 驗證   3.21% Sh 0.298 MDD -23.94% K {'K1': True, 'K2': True, 'K3': True}
+官方替代版 W4_MINVAR40  訓練   2.27% 驗證   2.85% Sh 0.310 MDD -18.23% K {'K1': True, 'K2': True, 'K3': True}
+=== 完成 4.5 秒，峰值 191 MB；寫 /home/user/-/research/tw_stock_selection/agents/mix01/dry/results.json、nav_mix.csv.gz、bodies.csv.gz
+[OK] run.py --dry 完成 
+全部通過
+### 正式執行（第 1 次）2026-12-06 14:10:44 UTC：python3 -I -B run.py --real 4579
+=== MIX-01 --real 開始 2026-12-06 14:10:45 UTC；N_TRIALS=4579；日曆 4619 日 2007-12-31～2026-10-22
+拆分 S1_SWING01_E_M40       平均股票部位  58.50%（原公布  58.50%）
+拆分 S2_SWING02_EI40X       平均股票部位  57.42%（原公布  57.50%） | 對官方 EI40X_cash：訓練   3.38% vs   3.45%，驗證  13.57% vs  13.91%，日相關 0.995
+拆分 N1_NEW01_P101_TP120    平均股票部位  70.59%（原公布  70.60%）
+拆分 N3_NEW03_NDX_K5        平均股票部位  88.21%（原公布    n/a）
+拆分 N4_NEW04_FIRST_H20     平均股票部位   5.25%（原公布    n/a） | 對官方 FIRST_H20_cash：訓練  -1.95% vs  -1.80%，驗證  -2.48% vs  -2.56%，日相關 0.984
+拆分 N5_NEW05_A_T20         平均股票部位  12.73%（原公布  11.00%）
+拆分 N6_NEW06_GAPUP         平均股票部位 100.00%（原公布    n/a）
+拆分 N7_NEW07_MULTI_H120    平均股票部位  71.78%（原公布  71.00%） | 對官方 MULTI_H120_cash：訓練   5.76% vs   6.36%，驗證   8.58% vs   8.64%，日相關 0.998
+拆分 N9_NEW09_FIRST_H20     平均股票部位  14.88%（原公布  14.60%） | 對官方 sel_idle_dep：訓練  -0.75% vs   0.19%，驗證   1.42% vs   1.06%，日相關 0.979
+訓練段本體 vs 0050 相關：S1 0.45、S2 0.45、N1 0.32、N3 0.78、N4 0.13、N5 0.04、N6 0.59、N7 0.78、N9 0.30；低相關子集合 ['S1_SWING01_E_M40', 'S2_SWING02_EI40X', 'N1_NEW01_P101_TP120', 'N4_NEW04_FIRST_H20', 'N5_NEW05_A_T20', 'N9_NEW09_FIRST_H20']
+W1_EW              訓練   4.31% Sh 0.628 MDD -21.72% | 驗證  10.24% Sh 1.140 MDD -15.04% DSR 0.034 | ×2 驗證   6.79% | 全期   6.63% | K {'K1': False, 'K2': True, 'K3': False, 'K4': False}
+W2_INVVOL          訓練   2.40% Sh 0.749 MDD -10.93% | 驗證   6.19% Sh 1.187 MDD  -9.55% DSR 0.047 | ×2 驗證   4.04% | 全期   3.89% | K {'K1': False, 'K2': True, 'K3': False, 'K4': False}
+W3_ERC             訓練   2.20% Sh 0.822 MDD  -9.11% | 驗證   5.36% Sh 1.208 MDD  -8.52% DSR 0.053 | ×2 驗證   3.48% | 全期   3.45% | K {'K1': False, 'K2': True, 'K3': False, 'K4': False}
+W4_MINVAR40        訓練   1.27% Sh 0.785 MDD  -7.58% | 驗證   2.54% Sh 0.870 MDD  -6.70% DSR 0.006 | ×2 驗證   1.49% | 全期   1.77% | K {'K1': False, 'K2': True, 'K3': False, 'K4': False}
+W5_EW_IDLE_GAPUP   訓練   8.29% Sh 0.753 MDD -23.46% | 驗證  21.58% Sh 1.582 MDD -14.97% DSR 0.251 | ×2 驗證  17.26% | 全期  13.40% | K {'K1': True, 'K2': True, 'K3': False, 'K4': False}
+W6_EW_IDLE_0050    訓練   5.78% Sh 0.434 MDD -46.29% | 驗證  21.96% Sh 1.218 MDD -26.41% DSR 0.050 | ×2 驗證  17.48% | 全期  11.95% | K {'K1': False, 'K2': False, 'K3': False, 'K4': False}
+0050 含息          訓練   5.70% Sh 0.380 MDD -52.38% | 驗證  28.80% Sh 1.272 MDD -33.96% | 全期  14.37%
+選中 W3_ERC；K1 False K2 True K3 False K4 False；K5 DSR 0.0533（N=4579）False；D4 拿掉 N6_NEW06_GAPUP：驗證   4.37% Sh 0.989 MDD  -9.08% {'K1': False, 'K2': True, 'K3': False} → 不通過
+描述 D1_main_plus_SURGE   訓練   2.34% Sh 0.814 | 驗證   6.26% Sh 1.319 MDD  -8.80% | 全期   3.89%
+描述 D2_low_corr_subset   訓練   1.55% Sh 0.765 | 驗證   3.86% Sh 1.010 MDD  -7.74% | 全期   2.46%
+描述 D3_unsplit_EW        訓練   5.80% Sh 0.507 | 驗證  18.99% Sh 1.252 MDD -21.98% | 全期  10.87%
+勘誤後 W1_EW            訓練   4.29% 驗證  10.20% Sh 1.137 MDD -15.05% K {'K1': False, 'K2': True, 'K3': False, 'K4': False}
+勘誤後 W3_ERC           訓練   2.16% 驗證   5.26% Sh 1.185 MDD  -8.52% K {'K1': False, 'K2': True, 'K3': False, 'K4': False}
+官方替代版 W1_EW        訓練   4.55% 驗證  10.23% Sh 1.128 MDD -15.45% K {'K1': False, 'K2': True, 'K3': False}
+官方替代版 W3_ERC       訓練   2.32% 驗證   5.29% Sh 1.160 MDD  -8.98% K {'K1': False, 'K2': True, 'K3': False}
+=== 完成 10.8 秒，峰值 198 MB；寫 /home/user/-/research/tw_stock_selection/agents/mix01/results.json、nav_mix.csv.gz、bodies.csv.gz
