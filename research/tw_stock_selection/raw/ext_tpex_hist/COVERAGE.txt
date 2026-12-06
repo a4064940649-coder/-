@@ -34,3 +34,15 @@ DATA-03 上櫃 2015 年以前歷史資料 —— 涵蓋範圍與核對（2026-12
   for y in 2008 2009 2010 2011 2012 2013 2014; do python3 -I -B fetch_once.py "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=$y/01/01&endDate=$y/12/31&response=json" raw_dl/exright/exDailyQ_$y.json.gz || break; done
   python3 -I -B fetch_tpex_hist.py --kind inst --start 2007-07-02 --end 2014-12-31 --max-seconds 7000   （先手動試 1 發確認端點與格式）
   之後：python3 -I -B build_exright.py；python3 -I -B build_qfii_early.py；python3 -I -B check_all.py；python3 -I -B make_sums.py
+
+七、DATA-04 續抓紀錄（2026-12-06 UTC 起；逐項完成即記一筆）
+  [1] 02:54 上櫃除權除息計算結果表 exDailyQ 2008～2014 逐年 7 發，全部 HTTP 200／stat ok／totalCount＝實列數（無截斷）：
+      raw_dl/exright/exDailyQ_<年>.json.gz；log 在 logs/exright_2008_2014.log。
+      列數 2008:396｜2009:344｜2010:369｜2011:419｜2012:438｜2013:438｜2014:466（共 2,870；加 2007 的 3 筆＝2,873，無重複）。
+      build_exright.py 已擴充：otc_exright_official_2007_2014.parquet 加 right_value（權值）、div_value（息值）；
+      exmark_from_daily.parquet 加 in_official、off_prev_close、off_ref_price、right_value、div_value、value、off_type。
+      核對：與 tsd_extra/otc_exright（2008～2014 共 2,705 筆）同日同代號 2,705/2,705 全部對上，前收、參考價、權息值、開盤基準價、種類 0 差異；
+            otc_exright 有而官方表沒有 0 筆；right_value＋div_value＝value 100%。
+      otc_exright 漏的 165 筆：163 筆補到權值息值（種類 163/163 相同、官方前收＝日 K 前一有成交日收盤 163/163）。
+      仍缺 2 筆：2011-01-04 8111 立碁「除權」、2012-04-26 3303 岱稜「除權」——官方計算結果表該年完全沒有這兩筆（前後 ±15 日也無），
+            推測是現金增資除權（計算結果表未列），只有日 K 字樣、沒有權值。
