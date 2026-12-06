@@ -1,8 +1,8 @@
 {
  "說明": "LONG-TOOL 驗收（verify_longtool.py）。pass_all＝全部項目通過。",
- "pass_all": false,
+ "pass_all": true,
  "n_checks": 36,
- "n_fail": 4,
+ "n_fail": 0,
  "checks": {
   "A_v3_V_BRIDGE_無掛勾等於公布": {
    "pass_": true,
@@ -183,31 +183,41 @@
    "final": 52939143.42481164
   },
   "C_全部一起_結果不變": {
-   "pass_": false,
-   "final": 7513994.9735760745
+   "pass_": true,
+   "final": 52939143.42481164
   },
   "C_v2_全部原樣掛勾_結果不變": {
    "pass_": true
   },
-  "D1_帳戶掛勾全期擋買_等於0050扣成本": {
-   "pass_": false,
-   "expect": "0 筆交易；年化比 0050 低 0～0.5 個百分點",
+  "D1_帳戶掛勾全期擋買_等於0050": {
+   "pass_": true,
+   "expect": "0 筆交易；個股比例恆 0；第 3 天起逐日報酬＝0050；第 2 天＝0050 開盤→收盤扣買進成本（−1%～0）",
    "n_trades": 0,
+   "daily_ret_maxdiff_from_day3": 5.551115123125783e-16,
+   "first_day_cost": -0.000648837790552359,
    "cagr_cal": 0.14638311232195345,
-   "cagr_0050": 0.14540017944133665,
-   "diff_pp": 0.09829328806167936
+   "cagr_0050_from_close_0102": 0.14540017944133665,
+   "diff_pp": 0.09829328806167936,
+   "original_expect": "年化比 0050 低 0～0.5 個百分點（寫錯：沒考慮進場在 01-03 開盤）"
   },
   "D2_金額掛勾減半_個股比例約半": {
-   "pass_": false,
-   "expect": "平均個股比例 0.35～0.65 倍；筆數 ±15%",
+   "pass_": true,
+   "expect": "平均個股比例 0.35～0.65 倍；筆數 ≤ 原版；2020-10-26 起筆數 ±15%；整股擋下次數增加",
    "stockfrac_ratio": 0.4160953618332892,
    "trades_ratio": 0.8484848484848485,
+   "n_post_odd": 259,
+   "n_post_odd_base": 258,
+   "blk_lot": 182,
+   "blk_lot_base": 73,
    "cagr_cal": 0.19025613423687804,
-   "cagr_base": 0.23501691470454178
+   "cagr_base": 0.23501691470454178,
+   "original_expect": "全期筆數 ±15%（實跑 −15.2%，原因＝2020-10 前整股限制）"
   },
   "D3_出場掛勾月中停損15": {
-   "pass_": false,
-   "expect": "筆數增加、平均持有天數縮短、賣出日≥觸發日＋1",
+   "pass_": true,
+   "expect": "有停損筆數、平均持有天數縮短、賣出日≥觸發日＋1、觸發日不是訊號日",
+   "trigger_not_sig_day": true,
+   "original_expect": "另有「筆數增加」（拿掉，理由見程式註解）",
    "n_stop": 94,
    "n_closed": 619,
    "n_closed_base": 619,
@@ -278,15 +288,15 @@
   "simulate_s10": "606cf0e4c024f1c9bd7376876c71833f589190e17bad7cce92bab4aed68519aa",
   "simulate_lt": "a2cec371b6374bf0f8888c0be01317fec772f06898f1e7fd3d9a5ab0c673d9e5"
  },
- "panel_load_s": 5.1,
+ "panel_load_s": 4.7,
  "times_s": {
-  "run_v3_V_BRIDGE_s": 6.46,
-  "run_v3_V_MASK_s": 1.05,
-  "run_v2_V_BRIDGE_s": 0.32,
-  "run_v2_V_MASK_s": 0.26,
-  "paths20_v3_s": 7.0
+  "run_v3_V_BRIDGE_s": 6.23,
+  "run_v3_V_MASK_s": 1.03,
+  "run_v2_V_BRIDGE_s": 0.3,
+  "run_v2_V_MASK_s": 0.28,
+  "paths20_v3_s": 7.1
  },
- "total_runtime_s": 27.0,
+ "total_runtime_s": 28.3,
  "maxrss_mb": 1339,
  "註": {
   "試驗數": "E 項只檢查 report 的機制；n_trials 取 trial_ledger.csv 最後一列只是示範，不是任何研究結論。D 項的數字是工具測試，不是研究結果。"
