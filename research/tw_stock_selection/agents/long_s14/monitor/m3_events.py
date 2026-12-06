@@ -40,7 +40,7 @@ for y in range(2011, 2015):
         reasons.append('91xx' if r.code.startswith('91') else '價<10' if (np.isfinite(c) and c < 10) else ('均額<1000萬' if amt60 < 1e7 else '其他'))
     print(f'  {y}: DISP nth1 {len(rr)}（91xx {int(rr.code.str.startswith("91").sum())}）, 面板鏈 {len(ms)}, 可買 {int(ms.elig.sum())}, 不可買原因 {pd.Series(reasons).value_counts().to_dict()}')
 # 事件層
-TK = T.cslib.tick; FEE = T.s10lib.FEE; TAX = T.s10lib.TAX
+TK = T.cslib.tick; TAX = T.s10lib.TAX; FEE = float(sys.argv[1]) if len(sys.argv) > 1 else T.s10lib.FEE; print("FEE 用", FEE, "（引擎 s10lib.FEE＝", T.s10lib.FEE, "）")
 rows = []
 for r in m[m.elig].itertuples():
     s0, j = r.sr, r.j

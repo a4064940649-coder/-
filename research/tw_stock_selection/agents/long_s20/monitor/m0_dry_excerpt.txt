@@ -1,0 +1,46 @@
+2026-12-06T07:23:55.261Z USE {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s20 && date -u +%T && timeout 3000 python3 -I -B run_long_s20.py --dry > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s20/dry1_stdout.txt 2>&1; echo rc $?; date -u +%T; tail -30 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s20/dry1_stdout.txt | cut -c1-600"}
+2026-12-06T07:25:11.181Z RES 07:23:56
+rc 0
+07:25:11
+[07:24:07 +10s 1340MB] panel+features ready
+[07:24:08 +11s 1340MB] acceptance {"A0_CUR_vs_base_v3_strict": {"same_index": true, "n_days": 4618, "n_diff_cents": 4618, "max_abs_diff": 40855527.620517924}, "A0_CUR_vs_base_v3_x2": {"same_index": true, "n_days": 4618, "n_diff_cents": 4618, "max_abs_diff": 22752611.94904767}, "A0_CUR_vs_base_v2_strict": {"same_index": true, "n_days": 4618, "n_diff_cents": 4618, "max_abs_diff": 41362916.396755524}, "A0_CUR_main": {"final": 17963559.943209525, "CAGR_cal_full": 0.16521011049116585, "maxDD": -0.4400262754597756, "n_trades": 12}, "A1_myrun_CUR_bitwise_vs_T_run": {"bitwise": true, "note": "dry: ski
+[07:24:16 +19s 1426MB] group done cont| v3 strict B2 cont  9 cells runs 185
+[07:24:16 +19s 1426MB] training selection {"order": ["NP6", "MS33", "MS67", "MU", "NP8", "NP9", "MS50"], "frozen": "NP6", "T0": false, "score": {"npos": 11, "med": 2.6392124016973884, "min": -25.932651915071105, "max": 22.260545520530872, "keep_frac": 0.6827586206896552}}
+[07:24:22 +26s 1427MB] group done fresh| v3 strict B2 fresh  9 cells runs 366
+[07:24:24 +27s 1428MB] group done blk_NP6 v3 strict B2 fresh block 2 cells runs 406
+[07:24:25 +28s 1428MB] group done blk_MS33 v3 strict B2 fresh block 2 cells runs 446
+[07:24:25 +28s 1428MB] verdict {"T0": false, "V1": false, "V2": false, "V3": false, "V4": true, "overall": "不通過"}
+[07:24:25 +28s 1428MB] descriptive main done
+[07:24:25 +29s 1429MB] main-path extras done
+[07:24:26 +29s 1429MB] posthoc done
+[07:24:33 +37s 1431MB] group done x125 v3 x125 B2 cont  9 cells runs 634
+[07:24:36 +39s 1431MB] group done x125 v3 x125 B2 fresh  4 cells runs 715
+[07:24:44 +47s 1431MB] group done x2 v3 x2 B2 cont  9 cells runs 895
+[07:24:47 +50s 1431MB] group done x2 v3 x2 B2 fresh  4 cells runs 976
+[07:24:54 +57s 1431MB] group done v2 v2 strict B2 cont  9 cells runs 1156
+[07:24:57 +60s 1431MB] group done v2 v2 strict B2 fresh  4 cells runs 1237
+[07:25:05 +68s 1746MB] group done MASK v3 strict MASK cont  9 cells runs 1417
+[07:25:07 +70s 1747MB] group done MASK v3 strict MASK fresh  4 cells runs 1498
+[07:25:11 +74s 1747MB] written /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s20/dry/results.json runs 1498
+2026-12-06T07:25:17.481Z USE {"command": "cd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s20/dry && ls -la && python3 -I -B -c \"\nimport json;d=json.load(open('results.json'))\nprint(list(d))\nprint(json.dumps(d['main']['V']['NP6'],ensure_ascii=False)[:800])\nprint(json.dumps(d['posthoc_outcomes'],ensure_ascii=False)[:600])\nprint(json.dumps(d['eight_checks_main_cont']['CUR'],ensure_ascii=False)[:400])\nprint(d['family_P3_verdict'], d['family_P3']['TR']['P3_pp'])\nprint(json.dumps(d['concentration']['cont|NP6_vs_CUR'],ensure_ascii=False)[:300])\nprint(d['fresh_capital_scale'])\n\""}
+2026-12-06T07:25:18.962Z RES total 8520
+drwxr-xr-x 2 root root    4096 Dec  6 07:25 .
+drwxr-xr-x 3 root root    4096 Dec  6 07:23 ..
+-rw-r--r-- 1 root root    2579 Dec  6 07:25 dry_log.txt
+-rw-r--r-- 1 root root  455993 Dec  6 07:25 nav_main.csv.gz
+-rw-r--r-- 1 root root 8021135 Dec  6 07:25 nav_paths_v3.csv.gz
+-rw-r--r-- 1 root root  226802 Dec  6 07:25 results.json
+['PREREG_sha256', 'n_trials', 'dry', 'code_sha256', 'ref_sha256', 'engine_sha', 'path_keys', 'main_path', 'segs', 'rules', 'acceptance', 'keep_frac', 'main', 'cont', 'fresh', 'family_P3', 'family_P3_verdict', 'D5_train_selection', 'train_spearman_TR_VA', 'e0050', 'yearly_main_cont', 'yearly_diff_main_cont', 'concentration', 'eight_checks_main_cont', 'dsr_main', 'posthoc_outcomes', 'posthoc_big_removed', 'sensitivity', 'fresh_capital_scale', 'runs', 'runtime_s', 'maxrss_mb']
+{"V1": {"npos": 11, "med": 1.1964144368714624, "min": -19.278682028193007, "max": 24.38091987145232, "need": "npos >= 15", "pass": false}, "V2": {"npos": 11, "med": 1.1964144368714624, "min": -19.278682028193007, "max": 24.38091987145232, "need": "med >= +2", "pass": false, "edge": false}, "V3": {"npos": 8, "med": -3.7643177862265786, "min": -29.19657419437227, "max": 18.15936951043813, "need": "med > 0", "pass": false}, "V4": {"bears": {"2020上半": {"npos": 11, "med": 1.3882030106546928, "min": -12.255408481931996, "max": 10.074580249892161, "diff_of_medians": -1.8244228491626102, "edge": false, "pass": true}, "2022": {"npos": 7, "med": -0.33402970327838233, "min": -15.225826616872384, "max": 13.302358450572594, "diff_of_medians": -1.1868454121070737, "edge": false, "pass": true}, "2024-07～
+{"train": {"n": 435, "n_kept": 297, "n_removed": 138, "mean_excess_kept": 0.04270034558783333, "mean_excess_removed": 0.004145711380018065, "mean_excess_all": 0.030469220252940212, "share_of_total_excess_removed": 0.04316458332380892, "removed_ex_top5": -0.01747117182025017, "month_cluster_kept_vs_all": {"mean": 0.009539214702061857, "t": 1.561048500484189, "n_months": 109}}, "valid": {"n": 393, "n_kept": 280, "n_removed": 113, "mean_excess_kept": 0.0701922983050995, "mean_excess_removed": 0.13003206786127183, "mean_excess_all": 0.08728937532114873, "share_of_total_excess_removed": 0.425619031
+{"values": {"VA": 0.14203443715440267, "FULL": 0.16481935370948086, "x2_VA": 0.32907612711074696, "x2_FULL": 0.19882563840206813, "blk5_VA": 0.09423852238395747, "blk5_FULL": 0.10974120332443205, "half1": 0.17144575355304004, "half2": 0.1582332822558814}, "e0050": {"VA": 0.06878943140800486, "FULL": 0.06675315613989619, "x2_VA": 0.06878943140800486, "x2_FULL": 0.06675315613989619, "blk5_VA": 0.068
+沒被挑過 0.060656835767752826
+{"total_diff": -246000.0227502871, "top": [{"code": "1532", "diff": -103025.53172965565}, {"code": "1535", "diff": -69797.41073068652}, {"code": "9943", "diff": -55451.39524621437}, {"code": "2707", "diff": 37516.35947079206}, {"code": "1723", "diff": -36433.936110040246}, {"code": "3406", "diff": 3
+{'v3|strict|B2': 5.201268470058899, 'v3|x125|B2': 4.355452518831044, 'v3|x2|B2': 2.773118504985411, 'v2|strict|B2': 5.201268470058899, 'v3|strict|MASK': 5.201268470058899}
+2026-12-06T07:25:33.751Z USE {"command": "cd /home/user/-/research/tw_stock_selection/agents/long_s20 && python3 - <<'EOF'\np='run_long_s20.py'; s=open(p).read()\na=\"oc = SL.outcomes(P, sgB['X'], [x['k'] for x in sgB['info']], cand, P.T - 1)\\n\"\nb=(\"if DRY:                                                         # 乾跑不算真實報酬（第 1 次乾跑曾算到真實值，已在 PREREG 揭露）\\n\"\n   \"    _r = np.random.default_rng(2).normal(0.05, 0.3, len(cand))\\n\"\n   \"    oc = pd.DataFrame(dict(ret=_r, r50=0.0, exit_t=0, how='dry', limup_open=False, excess=_r), index=cand.index)\\n\"\n   \"else:\\n\"\n   \"    oc = SL.outcomes(P, sgB['X'], [x['k'] for x in sgB['info']], cand, P.T - 1)\\n\")\nassert s.count(a)==1; s=s.replace(a,b); open(p,'w').write(s)\nEOF\nrm -rf /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s20/dry; date -u +%T; timeout 3000 python3 -I -B run_long_s20.py --dry > /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s20/dry2_stdout.txt 2>&1; echo rc $?; date -u +%T; tail -3 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s20/dry2_stdout.txt | cut -c1-200"}
+2026-12-06T07:26:46.707Z RES 07:25:33
+rc 0
+07:26:46
+[07:26:40 +66s 1758MB] group done MASK v3 strict MASK cont  9 cells runs 1417
+[07:26:43 +69s 1758MB] group done MASK v3 strict MASK fresh  4 cells runs 1498
+[07:26:46 +72s 1758MB] written /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/long_s20/dry/results.json runs 1498

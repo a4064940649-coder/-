@@ -155,3 +155,21 @@ for kq in range(2011 * 4 + 3, 2016 * 4):
     chg = float((np.abs(z2.iloc[:, 1] / z2.iloc[:, 0] - 1) >= 2e-3).mean())
     print('snapshot', f'{kq // 4}Q{kq % 4 + 1}', 'same_as_prev', round(same, 3), 'changes_within_25d', round(chg, 3), 'n', len(z))
 print('probe2 end', time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+
+
+# (9) 探查 3：每季 PER 隱含 TTM 的「變動日」分布（法定期限列前後 −40～+40 個交易日內，相對上一季快照第一次變動的日子）。只看 EPS 水準。
+print('probe3 start', time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+PE = per.pivot_table(index='date', columns='code', values='per', aggfunc='first').reindex(index=P.IDX, columns=P.COLS)
+TT = (C / PE).where(PE > 0)
+for kq in range(2011 * 4 + 3, 2016 * 4):
+    r = sigrow(kq) - 1
+    lo, hi = r - 40, min(r + 40, P.T - 1)
+    blk = TT.iloc[lo:hi + 1]
+    base = blk.iloc[0]
+    chg = (np.abs(blk / base - 1) >= 2e-3)
+    first = chg.idxmax().where(chg.any())
+    fr = first.dropna().map(lambda d: int(P.IDX.get_loc(d)) - r)
+    q = np.percentile(fr, [10, 50, 90]) if len(fr) else [np.nan] * 3
+    print('change day vs deadline row', f'{kq // 4}Q{kq % 4 + 1}', 'n', len(fr), 'p10/p50/p90', [int(x) for x in q], 'share changed by deadline+1', round(float((fr <= 1).mean()), 3),
+          'by +12', round(float((fr <= 12).mean()), 3))
+print('probe3 end', time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
