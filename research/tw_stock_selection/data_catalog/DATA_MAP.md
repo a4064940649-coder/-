@@ -147,3 +147,9 @@
 - 景氣燈號當時公布值、主計總處 CPI／GDP／失業率
 - 可轉債歷史轉換價、期貨保證金歷史
 - 上櫃 2015 年以前日 K：DATA-03 已補 2007-07-02～2014-12-31（MON-D03 通過，日 K 主表可用）；2007-01～06 官方無資料。上櫃三大法人 2007～2014、外資持股 2007-05～2017-10-05 仍缺（DATA-04 續抓）。
+
+- ⏳ DATA-04 新表（2026-12-06，待 MON-D04 稽核，稽核前禁用）：
+  - `raw/ext_tpex_hist/tables/otc_exright_official_2007_2014.parquet`（加 right_value／div_value／valid；研究須濾 valid=True，2,872 列）
+  - `raw/ext_tpex_hist/tables/inst_tpex/2014/2014-12.parquet`（上櫃三大法人僅 2014-12；2007-07～2014-11 端點不提供）
+  - `raw/ext_tpex_hist/tables/tpex_qfii_daily_early.parquet`（上櫃外資持股 2012-07-09～2017-12-25；2007-05～2012-07-06 因 HTTP 520 暫停）
+  - `raw/ext_tpex_hist/tables/exmark_2007_unmarked.parquet`（17 筆 2007 未標記斷點）
