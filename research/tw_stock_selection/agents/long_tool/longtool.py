@@ -16,10 +16,10 @@
   report(res_or_nav, n_trials, bench='base') → longlib.report（n_trials 必填、沒有預設）
 掛勾（全部選填；回傳值說明見 README）
   selector(ctx) 每個訊號日呼叫一次 → None（照原版）｜[代號或欄號,...]（依序＝買進優先順序）｜dict(targets=[...], keep=[...])
-  entry(ctx)    每個執行日買進前呼叫 → 候選欄號 list（可刪、可重排）
+  entry(ctx)    每個執行日買進前呼叫 → ctx.order 的子集合（可刪、可重排；加股票或重複 → ValueError）
   exit(ctx)     每個交易日收盤、每檔「還沒被標記要賣」的持股呼叫 → False／None＝不賣；True 或字串（原因）＝次一交易日開盤賣
-  size(ctx)     每一筆買進前呼叫 → 這一檔的目標金額（元）；原版＝ctx.u
-  account(ctx)  每個交易日開盤前呼叫（只看得到前一天收盤以前的資料）→ None｜dict(flag='all'|[欄號], why=str, block_buys=bool, idle='e50'|'cash')
+  size(ctx)     每一筆買進前呼叫 → 這一檔的目標金額（元，有限且 ≥ 0，否則 ValueError）；原版＝ctx.u；超過可用資金或不到一半不買會記在 Result.hook_warnings
+  account(ctx)  每個交易日開盤、任何交易前呼叫（ctx 的 v50、B、cash、pos 都是前一天收盤；navO_today 在 2015-01-05 前為 NaN）→ None｜dict(flag='all'|[欄號], why=str, block_buys=bool, idle='e50'|'cash')
 """
 import sys, math, inspect, hashlib, time, resource, gc
 from pathlib import Path
@@ -41,6 +41,7 @@ COSTS = L.COSTS
 COST_KEYS = {'strict': 'strict', 'x2': 'strict_x2', 'strict_x2': 'strict_x2'}
 CUT = '2015-06-01'
 HALF = ('2008-10-13', '2008-10-24')
+E50_OPEN_FROM = '2015-01-05'                                   # 0050 真開盤價起點（之前引擎以開盤＝收盤代替）
 rss_mb = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
 
 # ---------------------------------------------------------------- 引擎副本（字串替換；原檔不動）
@@ -74,14 +75,14 @@ _REPL = [
 """,
      """        order = [cand[i] for i in np.lexsort((np.arange(len(cand)), -np.nan_to_num(rk, nan=-1e18)))]
         if H is not None and H.entry is not None:
-            order = [int(j) for j in H.entry(H.ctx(t, pos, cash, v50, B, nav, order=list(int(j) for j in order)))]
+            order = H.check_entry(t, H.entry(H.ctx(t, pos, cash, v50, B, nav, mode='buy', order=list(int(j) for j in order))), order)
             if not order:
                 return
 """),
     # 5 每筆金額掛勾
     ("""            target = u
 """,
-     """            target = u if (H is None or H.size is None) else float(H.size(H.ctx(t, pos, cash, v50, B, nav, j=int(j), u=u, eq=eq, sv=sv, free=free)))
+     """            target = u if (H is None or H.size is None) else H.check_size(t, j, H.size(H.ctx(t, pos, cash, v50, B, nav, mode='buy', j=int(j), u=u, eq=eq, sv=sv, free=free)))
 """),
     # 6 迴圈前：navO、IDL、掛勾旗標
     ("""    for t in range(t0 + 1, T):
@@ -96,7 +97,7 @@ _REPL = [
      """        navO[t] = eq_now(t)
         HB[0] = False
         if _AH:
-            _a = H.account(H.ctx(t, pos, cash, v50, B, nav, navO_today=navO[t]))
+            _a = H.account(H.ctx(t, pos, cash, v50, B, nav, mode='account', navO_today=navO[t]))
             if _a:
                 H.log_account(t, _a)
                 if 'idle' in _a:
@@ -129,13 +130,23 @@ _REPL = [
 """,
      """                    p['flag'] = True; p['why'] = 'requal'
             if _XH and not p['flag']:
-                _w = H.exit(H.ctx(t, pos, cash, v50, B, nav, j=int(j), p=dict(p), is_sig=is_sig, x_default=bool(X[t, j])))
+                _w = H.exit(H.ctx(t, pos, cash, v50, B, nav, mode='close', j=int(j), p=dict(p), is_sig=is_sig, x_default=bool(X[t, j])))
                 if _w:
                     p['flag'] = True; p['why'] = _w if isinstance(_w, str) else 'hook'
 """),
     # 11 回傳 navO
     ("    return navs, lg, st",
      "    st['navO'] = pd.Series(navO[t0:T], index=P.IDX[t0:T])\n    return navs, lg, st"),
+    # 12 size 掛勾：目標超過可用資金時記警告（引擎照原樣把預算縮到可用資金）
+    ("            budget = min(target, avail)\n",
+     "            budget = min(target, avail)\n"
+     "            if H is not None and H.size is not None and target > avail + 1e-9:\n"
+     "                H.warn('size_over_avail', t, j, target=float(target), avail=float(avail))\n"),
+    # 13 size 掛勾：因「實買 < 目標一半不買」略過時記警告
+    ("                st['blk_min'] += 1\n",
+     "                st['blk_min'] += 1\n"
+     "                if H is not None and H.size is not None:\n"
+     "                    H.warn('size_min_frac_skip', t, j, target=float(target), bought_value=float(sh * o))\n"),
 ]
 _SRC = _SRC0
 for _a, _b in _REPL:
@@ -181,7 +192,10 @@ def panel():
     _, d35 = _limits(P.REF[h0:h1], 0.07, 0.035)
     LD35 = LD10.copy(); LD35[:cut] = d7; LD35[h0:h1] = d35
     del u7, d7, d35
-    _STATE.update(P=P, U=U, LIM=dict(v2=(LU10, LD10), v3=(LU7, LD35)), load_s=round(time.time() - t0, 1),
+    t_e50o = int(np.searchsorted(iv, np.datetime64(E50_OPEN_FROM), side='left')); assert str(P.IDX[t_e50o].date()) == E50_OPEN_FROM
+    same = np.isclose(P.E50O[P.t0:t_e50o], P.E50[P.t0:t_e50o], rtol=0, atol=0)
+    assert same.all() and not np.isclose(P.E50O[t_e50o:], P.E50[t_e50o:], rtol=1e-12, atol=0).all(), '0050 開盤價起點不是 2015-01-05'
+    _STATE.update(P=P, U=U, t_e50o=t_e50o, LIM=dict(v2=(LU10, LD10), v3=(LU7, LD35)), load_s=round(time.time() - t0, 1),
                   bench=pd.Series(P.E50, index=P.IDX).loc[P.IDX[P.t0]:])
     return P, U
 
@@ -207,19 +221,65 @@ def surge_rt(rule='B2'):
 class _Hooks:
     def __init__(self, P, entry, exit, exit_replace, size, account, version):
         self.P = P; self.entry = entry; self.exit = exit; self.exit_replace = bool(exit_replace); self.size = size; self.account = account
-        self.version = version; self.acc_log = []
+        self.version = version; self.acc_log = []; self.warnings = []; self.t_e50o = _STATE['t_e50o']
 
-    def ctx(self, t, pos, cash, v50, B, nav, **kw):
-        """掛勾拿到的 ctx：P、t（列號）、date、pos（持股快照：{欄號: dict(v＝目前市值, sh＝股數, e＝進場列, sig＝訊號列, cost, g＝持有期含息報酬指數, gpk, nm, flag, why)}）、
-        cash、v50（0050 部位市值）、B（底倉簿記）、nav_hist（到前一天收盤的淨值 ndarray，長度 t−t0）、version，以及呼叫點自己的欄位。"""
+    def ctx(self, t, pos, cash, v50, B, nav, mode, **kw):
+        """掛勾拿到的 ctx。共同欄位：P、t、date、version、mode、pos（持股快照）、cash、v50、B、nav_hist（到前一天收盤的淨值）。
+        防前視（MON-07 錯 1）：
+          mode='account'（開盤、任何交易前）：v50、B 一律改成「前一天收盤」的值（引擎在開盤先乘了今天 0050 開盤價，這裡除回去）；
+                 cash、pos 本來就是前一天收盤。navO_today 在 2015-01-05 以前給 NaN（那時沒有 0050 開盤價，引擎用當天收盤代替）。
+          mode='buy'（entry／size，執行日開盤、賣出與拉回之後）：2015-01-05 以前 cash、v50、B、eq、sv 一律給 NaN；
+                 2015-01-05 起是真開盤時點的值（開盤成交可用）。u 是引擎自己的目標金額（照原引擎），只能拿來當金額的基準。
+          mode='close'（exit，收盤）：全部是當天收盤的值。
+        引擎內部實際成交照舊，不受影響。"""
         P = self.P
-        c = SimpleNamespace(P=P, t=int(t), date=P.IDX[t], cash=float(cash), v50=float(v50), B=float(B), version=self.version,
+        if mode == 'account':
+            f = float(P.E50[t - 1] / P.E50O[t])
+            v50 = v50 * f; B = B * f
+            if t < self.t_e50o:
+                kw['navO_today'] = float('nan')
+        elif mode == 'buy' and t < self.t_e50o:
+            cash = v50 = B = float('nan')
+            for k in ('eq', 'sv'):
+                if k in kw:
+                    kw[k] = float('nan')
+        c = SimpleNamespace(P=P, t=int(t), date=P.IDX[t], mode=mode, cash=float(cash), v50=float(v50), B=float(B), version=self.version,
                             nav_hist=nav[P.t0:t].copy(), pos={int(k): dict(v) for k, v in pos.items()}, code=None)
         for k, v in kw.items():
             setattr(c, k, v)
         if kw.get('j') is not None:
             c.code = str(P.COLS[kw['j']])
         return c
+
+    def check_entry(self, t, ret, order):
+        """entry 回傳值必須是 ctx.order 的子集合、不能重複（MON-07 錯 2：否則會蓋掉既有持股、錢憑空消失）。"""
+        if ret is None:
+            raise ValueError(f'entry 掛勾回傳 None（{self.P.IDX[t].date()}）：要不買請回傳空 list')
+        try:
+            out = [int(j) for j in ret]
+        except (TypeError, ValueError):
+            raise ValueError(f'entry 掛勾要回傳欄號 list（{self.P.IDX[t].date()}），收到 {type(ret).__name__}')
+        allowed = set(int(j) for j in order)
+        bad = [j for j in out if j not in allowed]
+        if bad:
+            raise ValueError(f'entry 掛勾回傳了不在 ctx.order 裡的股票 {[str(self.P.COLS[j]) for j in bad]}（{self.P.IDX[t].date()}）：'
+                             'entry 只能刪或重排候選，不能加股票（已持有的股票會被覆蓋）；要換選股請用 selector')
+        if len(set(out)) != len(out):
+            raise ValueError(f'entry 掛勾回傳了重複的股票（{self.P.IDX[t].date()}）')
+        return out
+
+    def check_size(self, t, j, x):
+        """size 回傳值必須是有限、非負的數字（MON-07 錯 3）。0＝這一檔不買。"""
+        try:
+            v = float(x)
+        except (TypeError, ValueError):
+            raise ValueError(f'size 掛勾要回傳數字（{self.P.IDX[t].date()} {self.P.COLS[j]}），收到 {type(x).__name__}')
+        if not math.isfinite(v) or v < 0:
+            raise ValueError(f'size 掛勾回傳 {v}（{self.P.IDX[t].date()} {self.P.COLS[j]}）：必須是有限、非負的金額')
+        return v
+
+    def warn(self, kind, t, j, **info):
+        self.warnings.append(dict(kind=kind, t=int(t), date=str(self.P.IDX[t].date()), code=str(self.P.COLS[j]), **info))
 
     def log_account(self, t, a):
         self.acc_log.append(dict(t=int(t), date=str(self.P.IDX[t].date()), **{k: (v if isinstance(v, (str, bool, int, float)) or v is None else str(v)) for k, v in a.items()}))
@@ -314,7 +374,8 @@ def run(version='v3', cost='strict', rule='B2', shift=0, capital=1e6,
     trades = lg.drop(columns=['j']) if 'j' in lg.columns else lg
     stats = {k: (int(v) if isinstance(v, (int, np.integer)) else float(v)) for k, v in st.items() if isinstance(v, (int, float, np.integer, np.floating))}
     res = SimpleNamespace(nav=nav.rename(f'LT_{version}_{cost}'), daily=daily, trades=trades, trades_j=lg, stats=stats,
-                          account_log=(H.acc_log if H is not None else []),
+                          account_log=(H.acc_log if H is not None else []), hook_warnings=(H.warnings if H is not None else []),
+                          hook_warning_counts=(pd.Series([w['kind'] for w in H.warnings]).value_counts().to_dict() if H is not None and H.warnings else {}),
                           signals=[dict(month=i['month'], sig_date=i['sig_date'], targets=' '.join(i['targets'])) for i in S2['info']],
                           meta=dict(version=version, cost=ck, rule=rule, shift=shift, capital=capital, sat_w=sat_w, div=div, slots=slots, sizing=sizing, lock=lock, idle=idle,
                                     band=band, hooks={n: (h is not None) for n, h in (('selector', selector), ('entry', entry), ('exit', exit), ('size', size), ('account', account))},
@@ -325,14 +386,18 @@ def run(version='v3', cost='strict', rule='B2', shift=0, capital=1e6,
     return res
 
 
-def paths20(**kw):
+def paths20(factory=None, **kw):
     """5 種本金（60／80／100／150／200 萬）× 位移 0～3，一次一條、跑完釋放。回傳 dict(paths={...}, cagr_full_median, cagr_full_min, cagr_full_max, maxdd_median, maxdd_worst)。
-    cagr_full＝s75 口徑（日曆天，同 results_v3.json 的 paths20）。"""
+    cagr_full＝s75 口徑（日曆天，同 results_v3.json 的 paths20）。
+    factory：有狀態的掛勾請用工廠函式——每條路徑呼叫一次 factory()，回傳 dict（例如 dict(account=新實例)），合併進這條路徑的參數；
+             這樣狀態不會從上一條路徑帶到下一條。"""
     kw = {k: v for k, v in kw.items() if k not in ('shift', 'capital')}
     out = {}
     for s in K.SHIFTS:
         for cap in K.CAPS:
-            r = run(shift=s, capital=cap, **kw)
+            hk = factory() if factory is not None else {}
+            assert not (set(hk) & set(kw)), 'factory 回傳的掛勾和直接給的參數重複'
+            r = run(shift=s, capital=cap, **kw, **hk)
             n = r.nav
             out[f'{int(cap / 1e4)}萬|+{s}'] = dict(cagr_full=K.cagr(n, n.index[0], n.index[-1]), maxdd=float((n / n.cummax() - 1).min()), final_nav=float(n.iloc[-1]),
                                                 n_all=int(len(r.trades)))
@@ -348,19 +413,26 @@ def bench_nav(start_value=1e6):
     return (b / b.iloc[0] * start_value).rename('e0050')
 
 
+BASE_KEYS = ('version', 'cost', 'rule', 'shift', 'capital', 'sat_w', 'div', 'slots', 'sizing', 'lock', 'idle', 'band')   # bench='base' 對齊的參數（不含掛勾）
+
+
 def report(res_or_nav, n_trials, bench='base', sr_var_ann=LB.SRV):
     """longlib.report 的包裝：分段、訓練／驗證、七段空頭、逐年、DSR。
     n_trials：必填（研究中心累計試驗數，見 agents/data_monitor/trial_ledger.csv 最後一列；不得用 1 冒充）。
-    bench：'base'＝同口徑原版（不加掛勾）帳戶淨值；'0050'；None；或任何 Series。res 的 version／cost 決定 'base' 用哪一份。"""
+    bench：'base'＝同一組參數（version、cost、rule、shift、capital、sat_w、div、slots、sizing、lock、idle、band）但不加任何掛勾的原版帳戶淨值（快取）；
+           '0050'；None；或任何 Series。"""
     if n_trials is None or int(n_trials) < 1:
         raise ValueError('n_trials 必須明確給（研究中心累計試驗數）')
     nav = res_or_nav.nav if hasattr(res_or_nav, 'nav') else pd.Series(res_or_nav)
     if isinstance(bench, str):
         if bench == 'base':
-            meta = getattr(res_or_nav, 'meta', dict(version='v3', cost='strict', capital=1e6))
-            key = ('base', meta['version'], meta['cost'], meta.get('capital', 1e6))
+            meta = getattr(res_or_nav, 'meta', None)
+            if meta is None:
+                raise ValueError("bench='base' 要傳 run() 的結果（才知道口徑）；只有淨值 Series 時請自己傳 bench")
+            pk = dict((k, meta[k]) for k in BASE_KEYS)
+            key = ('base',) + tuple(pk[k] for k in BASE_KEYS)
             if key not in _STATE:
-                _STATE[key] = run(version=meta['version'], cost=meta['cost'], capital=meta.get('capital', 1e6)).nav
+                _STATE[key] = run(**pk).nav
             bench = _STATE[key]
         elif bench == '0050':
             bench = bench_nav(float(nav.iloc[0]))

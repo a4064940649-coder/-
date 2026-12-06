@@ -1,7 +1,7 @@
 {
  "說明": "LONG-TOOL 驗收（verify_longtool.py）。pass_all＝全部項目通過。",
  "pass_all": true,
- "n_checks": 36,
+ "n_checks": 56,
  "n_fail": 0,
  "checks": {
   "A_v3_V_BRIDGE_無掛勾等於公布": {
@@ -259,8 +259,8 @@
   },
   "E_report等於longlib直接算": {
    "pass_": true,
-   "n_trials_used": 4249,
-   "ledger_last_row": "LONG-S137",
+   "n_trials_used": 4251,
+   "ledger_last_row": "LONG-S138",
    "full_CAGR245": 0.2344451825333913,
    "full_maxDD": -0.4991061968672189,
    "bears": {
@@ -277,6 +277,105 @@
    "pass_": true,
    "vs_base_full_CAGR_pp": -4.464371245437748
   },
+  "G1_entry_加已持有股票_要報錯": {
+   "pass_": true,
+   "msg": "entry 掛勾回傳了不在 ctx.order 裡的股票 ['5608']（2008-04-14）：entry 只能刪或重排候選，不能加股票（已持有的股票會被覆蓋）；要換選股請用 selector"
+  },
+  "G1_entry_重複第1名_要報錯": {
+   "pass_": true,
+   "msg": "entry 掛勾回傳了重複的股票（2008-02-14）"
+  },
+  "G1_entry_加不在候選裡的股票_要報錯": {
+   "pass_": true,
+   "msg": "entry 掛勾回傳了不在 ctx.order 裡的股票 ['2330']（2008-02-14）：entry 只能刪或重排候選，不能加股票（已持有的股票會被覆蓋）；要換選股請用 selector"
+  },
+  "G1_entry_回傳None_要報錯": {
+   "pass_": true,
+   "msg": "entry 掛勾回傳 None（2008-02-14）：要不買請回傳空 list"
+  },
+  "G1_entry_合法重排可跑且結果改變": {
+   "pass_": true,
+   "final": 54698978.36632689
+  },
+  "G2_size_NaN_要報錯": {
+   "pass_": true,
+   "msg": "size 掛勾回傳 nan（2008-02-14 2707）：必須是有限、非負的金額"
+  },
+  "G2_size_負數_要報錯": {
+   "pass_": true,
+   "msg": "size 掛勾回傳 -1000000.0（2008-02-14 2707）：必須是有限、非負的金額"
+  },
+  "G2_size_無限大_要報錯": {
+   "pass_": true,
+   "msg": "size 掛勾回傳 inf（2008-02-14 2707）：必須是有限、非負的金額"
+  },
+  "G2_size_非數字_要報錯": {
+   "pass_": true,
+   "msg": "size 掛勾要回傳數字（2008-02-14 2707），收到 str"
+  },
+  "G2_size_0_等於不買": {
+   "pass_": true
+  },
+  "G2_size_超過可用資金_有警告": {
+   "pass_": true,
+   "counts": {
+    "size_over_avail": 437,
+    "size_min_frac_skip": 317
+   },
+   "blk_min": 317,
+   "n_trades": 306
+  },
+  "G2_size_原樣_結果不變且警告數＝引擎計數": {
+   "pass_": true,
+   "note": "原版本來就有「現金不足縮量」與「不到一半不買」；掛勾開著時這些照實記成警告，數目＝引擎計數",
+   "counts": {
+    "size_min_frac_skip": 2
+   },
+   "blk_min": 2,
+   "shrunk": 0,
+   "skip_cash": 0
+  },
+  "G3_防前視_account與buy的ctx": {
+   "pass_": true,
+   "account_B_vs_prev_close_B_maxrel": 2.220446049250313e-16,
+   "account_cash_v50_pos_vs_prev_nav_maxrel": 4.440892098500626e-16,
+   "navO_today_nan_before_2015_01_05": true,
+   "buy_fields_nan_before_and_finite_after": true,
+   "n_account_calls": 4617,
+   "n_size_calls": 714,
+   "e50_open_from": "2015-01-05",
+   "result_unchanged": true
+  },
+  "G4_report_base對齊_MASK_無掛勾差0": {
+   "pass_": true,
+   "max_abs_diff": 0.0
+  },
+  "G4_report_base對齊_shift2_無掛勾差0": {
+   "pass_": true,
+   "max_abs_diff": 0.0
+  },
+  "G4_report_base對齊_sat60_div12_無掛勾差0": {
+   "pass_": true,
+   "max_abs_diff": 0.0
+  },
+  "G4_report_base對齊_idle_cash_無掛勾差0": {
+   "pass_": true,
+   "max_abs_diff": 0.0
+  },
+  "G4_report_base對齊_v2_x2_150萬_無掛勾差0": {
+   "pass_": true,
+   "max_abs_diff": 0.0
+  },
+  "G4_report_只給Series且bench=base要報錯": {
+   "pass_": true
+  },
+  "G5_有狀態掛勾_工廠函式": {
+   "pass_": true,
+   "reused_instance_same_twice": true,
+   "factory_same_twice": true,
+   "paths20_factory_path_matches_fresh_run": true,
+   "note": "reused_instance_same_twice 可能為 True（若第一次跑完狀態剛好回到 off），重點是工廠版一定相同"
+  },
   "F_v3_掛勾後原版仍逐位相同": {
    "pass_": true
   },
@@ -286,18 +385,18 @@
  },
  "engine_sha": {
   "simulate_s10": "606cf0e4c024f1c9bd7376876c71833f589190e17bad7cce92bab4aed68519aa",
-  "simulate_lt": "a2cec371b6374bf0f8888c0be01317fec772f06898f1e7fd3d9a5ab0c673d9e5"
+  "simulate_lt": "2f38af73726095209b1b68cf76c295967a27f05daccbf20c3e9e9881daca224a"
  },
- "panel_load_s": 4.7,
+ "panel_load_s": 6.8,
  "times_s": {
-  "run_v3_V_BRIDGE_s": 6.23,
-  "run_v3_V_MASK_s": 1.03,
+  "run_v3_V_BRIDGE_s": 8.08,
+  "run_v3_V_MASK_s": 1.06,
   "run_v2_V_BRIDGE_s": 0.3,
   "run_v2_V_MASK_s": 0.28,
-  "paths20_v3_s": 7.1
+  "paths20_v3_s": 5.7
  },
- "total_runtime_s": 28.3,
- "maxrss_mb": 1339,
+ "total_runtime_s": 39.3,
+ "maxrss_mb": 1340,
  "註": {
   "試驗數": "E 項只檢查 report 的機制；n_trials 取 trial_ledger.csv 最後一列只是示範，不是任何研究結論。D 項的數字是工具測試，不是研究結果。"
  }

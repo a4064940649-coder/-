@@ -194,23 +194,25 @@ rec('D3_出場掛勾月中停損15', len(s) > 0 and cl['hold_days'].mean() < cl0
     hold_mean=float(cl['hold_days'].mean()), hold_mean_base=float(cl0['hold_days'].mean()), share_sold_next_day=lag1, cagr_cal=cg(r.nav), cagr_base=cg(b3.nav))
 
 # D4 帳戶回撤上限（前一天收盤淨值距歷史高點 < −25%：清空個股、停買、空位留現金；回到 −10% 以內恢復）：預期全期最大回撤比原版淺
-STATE = dict(on=False)
+#    有狀態的掛勾寫成工廠函式：每次 run 呼叫 make_ddcap() 產生新實例（MON-07 錯 5）。
+def make_ddcap(lo=-0.25, hi=-0.10):
+    state = dict(on=False)
+
+    def ddcap(c):
+        h = c.nav_hist
+        dd = h[-1] / h.max() - 1
+        if not state['on'] and dd < lo:
+            state['on'] = True
+        elif state['on'] and dd > hi:
+            state['on'] = False
+            return {'idle': 'e50'}
+        if state['on']:
+            return {'flag': 'all', 'why': 'ddcap', 'block_buys': True, 'idle': 'cash'}
+        return None
+    return ddcap
 
 
-def ddcap(c):
-    h = c.nav_hist
-    dd = h[-1] / h.max() - 1
-    if not STATE['on'] and dd < -0.25:
-        STATE['on'] = True
-    elif STATE['on'] and dd > -0.10:
-        STATE['on'] = False
-        return {'idle': 'e50'}
-    if STATE['on']:
-        return {'flag': 'all', 'why': 'ddcap', 'block_buys': True, 'idle': 'cash'}
-    return None
-
-
-r = T.run(version='v3', account=ddcap)
+r = T.run(version='v3', account=make_ddcap())
 md, md0 = float((r.nav / r.nav.cummax() - 1).min()), float((b3.nav / b3.nav.cummax() - 1).min())
 rec('D4_帳戶掛勾回撤上限25', md > md0 and (r.trades['why'] == 'ddcap').sum() > 0, expect='全期最大回撤比原版淺', maxdd=md, maxdd_base=md0,
     n_ddcap_sells=int((r.trades['why'] == 'ddcap').sum()), n_account_days=len(r.account_log), cagr_cal=cg(r.nav), cagr_base=cg(b3.nav))
@@ -248,6 +250,95 @@ rec('E_report等於longlib直接算', eq, n_trials_used=NT, ledger_last_row=led[
 rb2 = T.report(T.run(version='v3', size=lambda c: 0.5 * c.u), n_trials=NT)
 rec('E_report_base對照可用', 'vs_bench' in rb2 and abs(rb2['bench']['seg']['全期']['CAGR'] - rl['seg']['全期']['CAGR']) < 1e-12,
     vs_base_full_CAGR_pp=rb2['vs_bench']['seg']['全期']['CAGR_pp'])
+
+
+# ================================================================ G MON-07 修正的測試
+# G1 entry 回傳值檢查（錯 2）：加已持有、重複、不在候選裡 → ValueError；回傳 None → ValueError
+def _held_plus(c):
+    return list(c.order) + list(c.pos)[:1] if c.pos else list(c.order)
+
+
+for name, fn in (('加已持有股票', _held_plus), ('重複第1名', lambda c: list(c.order) + list(c.order)[:1]),
+                 ('加不在候選裡的股票', lambda c: list(c.order) + [int(c.P.ci['2330'])] if int(c.P.ci['2330']) not in c.order else list(c.order)),
+                 ('回傳None', lambda c: None)):
+    try:
+        T.run(version='v3', entry=fn)
+        rec(f'G1_entry_{name}_要報錯', False)
+    except ValueError as e:
+        rec(f'G1_entry_{name}_要報錯', True, msg=str(e)[:120])
+r = T.run(version='v3', entry=lambda c: list(reversed(c.order)))
+rec('G1_entry_合法重排可跑且結果改變', not np.array_equal(r.nav.to_numpy(), b3.nav.to_numpy()), final=float(r.nav.iloc[-1]))
+
+# G2 size 回傳值檢查與警告（錯 3）
+for name, fn in (('NaN', lambda c: float('nan')), ('負數', lambda c: -1e6), ('無限大', lambda c: float('inf')), ('非數字', lambda c: 'abc')):
+    try:
+        T.run(version='v3', size=fn)
+        rec(f'G2_size_{name}_要報錯', False)
+    except ValueError as e:
+        rec(f'G2_size_{name}_要報錯', True, msg=str(e)[:120])
+r = T.run(version='v3', size=lambda c: 0.0)
+rec('G2_size_0_等於不買', len(r.trades) == 0 and float(r.daily['stockfrac'].max()) == 0.0)
+r = T.run(version='v3', size=lambda c: 5 * c.u)
+wc = r.hook_warning_counts
+rec('G2_size_超過可用資金_有警告', wc.get('size_over_avail', 0) > 0 and wc.get('size_min_frac_skip', 0) > 0 and wc['size_min_frac_skip'] == r.stats['blk_min']
+    and float(r.daily['navC'].min()) > 0, counts=wc, blk_min=r.stats['blk_min'], n_trades=len(r.trades))
+r = T.run(version='v3', size=lambda c: c.u); wc = r.hook_warning_counts
+rec('G2_size_原樣_結果不變且警告數＝引擎計數', same_run(r, b3) and wc.get('size_min_frac_skip', 0) == b3.stats['blk_min']
+    and wc.get('size_over_avail', 0) >= b3.stats['shrunk'] + b3.stats['skip_cash'],
+    note='原版本來就有「現金不足縮量」與「不到一半不買」；掛勾開著時這些照實記成警告，數目＝引擎計數', counts=wc,
+    blk_min=b3.stats['blk_min'], shrunk=b3.stats['shrunk'], skip_cash=b3.stats['skip_cash'])
+
+# G3 防前視（錯 1）：account 的 v50、B 是前一天收盤；cash＋v50＋持股＝前一天收盤淨值；navO_today 2015-01-05 前 NaN；
+#    entry／size 在 2015-01-05 前 cash、v50、B、eq、sv 為 NaN、之後有限
+REC = dict(acc=[], buy=[])
+
+
+def acc_probe(c):
+    REC['acc'].append((c.t, c.v50, c.B, c.cash + c.v50 + sum(p['v'] for p in c.pos.values()), c.nav_hist[-1], c.navO_today))
+    return None
+
+
+def size_probe(c):
+    REC['buy'].append((c.t, c.cash, c.v50, c.B, c.eq, c.sv))
+    return c.u
+
+
+r = T.run(version='v3', account=acc_probe, size=size_probe)
+TE = T._STATE['t_e50o']; P_, _ = T.panel()
+A = np.array([x[:5] for x in REC['acc']], float); nO = np.array([x[5] for x in REC['acc']], float)
+Bc = r.daily['B'].to_numpy(); tt = A[:, 0].astype(int) - P_.t0
+b_ok = float(np.max(np.abs(A[:, 2] / Bc[tt - 1] - 1), where=Bc[tt - 1] > 0, initial=0))
+nav_ok = float(np.max(np.abs(A[:, 3] / A[:, 4] - 1)))
+pre = A[:, 0] < TE
+nO_ok = bool(np.isnan(nO[pre]).all() and np.isfinite(nO[~pre]).all())
+Bu = np.array(REC['buy'], float); preb = Bu[:, 0] < TE
+buy_ok = bool(np.isnan(Bu[preb, 1:]).all() and np.isfinite(Bu[~preb, 1:]).all() and preb.any() and (~preb).any())
+rec('G3_防前視_account與buy的ctx', b_ok < 1e-12 and nav_ok < 1e-12 and nO_ok and buy_ok and same_run(r, b3),
+    account_B_vs_prev_close_B_maxrel=b_ok, account_cash_v50_pos_vs_prev_nav_maxrel=nav_ok, navO_today_nan_before_2015_01_05=nO_ok,
+    buy_fields_nan_before_and_finite_after=buy_ok, n_account_calls=len(A), n_size_calls=len(Bu), e50_open_from=str(P_.IDX[TE].date()),
+    result_unchanged=same_run(r, b3))
+# G4 report(bench='base') 對齊全部參數（錯 4）：MASK、shift=2、sat_w=0.6＋div=12、idle='cash'、v2＋x2 的無掛勾版本，相對 base 差 0
+for name, kw in (('MASK', dict(rule='MASK')), ('shift2', dict(shift=2)), ('sat60_div12', dict(sat_w=0.6, div=12)), ('idle_cash', dict(idle='cash')),
+                 ('v2_x2_150萬', dict(version='v2', cost='x2', capital=1.5e6))):
+    rp = T.report(T.run(**kw), n_trials=NT)
+    z = max([abs(x) for blk in rp['vs_bench']['seg'].values() for x in blk.values()] + [abs(x) for x in rp['vs_bench']['bears_pp'].values()])
+    rec(f'G4_report_base對齊_{name}_無掛勾差0', z == 0.0, max_abs_diff=z)
+try:
+    T.report(b3.nav, n_trials=NT)
+    rec('G4_report_只給Series且bench=base要報錯', False)
+except ValueError:
+    rec('G4_report_只給Series且bench=base要報錯', True)
+
+# G5 有狀態掛勾（錯 5）：同一個實例連跑兩次結果不同（狀態殘留，示範為什麼要用工廠）；工廠每次新實例 → 兩次相同；
+#    paths20(factory=...) 每條路徑新實例：抽兩條和單獨用新實例跑的結果相同
+h = make_ddcap()
+ra, rb_ = T.run(version='v3', account=h), T.run(version='v3', account=h)
+rf1, rf2 = T.run(version='v3', account=make_ddcap()), T.run(version='v3', account=make_ddcap())
+p20f = T.paths20(version='v3', factory=lambda: dict(account=make_ddcap()))
+one = T.run(version='v3', shift=3, capital=2e6, account=make_ddcap())
+one_ok = abs(p20f['paths']['200萬|+3']['cagr_full'] - T.K.cagr(one.nav, one.nav.index[0], one.nav.index[-1])) < 1e-15
+rec('G5_有狀態掛勾_工廠函式', same_run(rf1, rf2) and one_ok, reused_instance_same_twice=same_run(ra, rb_), factory_same_twice=same_run(rf1, rf2),
+    paths20_factory_path_matches_fresh_run=one_ok, note='reused_instance_same_twice 可能為 True（若第一次跑完狀態剛好回到 off），重點是工廠版一定相同')
 
 # ================================================================ F 掛勾跑完後原版仍不變
 for ver in ('v3', 'v2'):
