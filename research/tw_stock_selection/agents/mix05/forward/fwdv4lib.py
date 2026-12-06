@@ -13,7 +13,8 @@ v3 檔（fwdv3lib.py 等）一律不改；v4 程式以 importlib 依明確路徑
       任何含 __init__ 的子資料夾 → 拒；sys.pycache_prefix 所指路徑不得存在。load_module()／load_frozen()：依明確路徑以 importlib 載入登錄模組，
       凍結模組載入期間自己插入的 sys.path 項目在載入後立即移除（凍結程式不改）。
   N1/N3 e50_rows_check()：含息檔在判斷視窗（上月判斷日往回 261 個市場交易日～本月判斷日，及判斷日之後到含息檔下一列為止）內缺的每個市場交易日，
-      tsd 上市日 K 或 0050 OHLC 檔若有 0050 列 → 缺漏（DataError，rc 4）；否則視為停牌，連續停牌超過 HALT_CAP＝5 個市場交易日 → DataError（rc 4）。
+      tsd 上市日 K 或 0050 OHLC 檔若有 0050 列 → 缺漏（DataError，rc 4）；tsd 尚未涵蓋該日（非 tsd 市場日）→ NotReady（rc 2，等 tsd）；
+      否則（tsd 確認當日開市而 0050 無列）視為停牌，連續停牌超過 HALT_CAP＝5 個市場交易日 → DataError（rc 4）。
   N2  e50_hist_check()：含息檔 ≤2026-10-22 的列（日期集合與數值）必須與 git HEAD 的凍結 e50_spliced.csv 完全相同，否則 DataError（rc 4）。
   N4  forward_segment_check()：面板 2026-10-23～指定日的 C、O、CHG 與 tsd 上市日 K（容差 0）逐檔逐日比對；面板日期集合＝tsd 市場日。
 交易日曆來源同 v3：主＝raw/tsd_extra/daily（market=twse、有收盤 ≥300 檔）；交叉＝raw/ext_ownership/trading_days.txt（與主來源同源，N10 未修，見 SPEC_v4）。"""
@@ -420,8 +421,8 @@ def import_guard(code_file=None):
                 continue
             n += 1
             rp = _real(p)
-            if is_symlink(p) and rp not in reg:
-                bad.append(f'{p} 是符號連結')
+            if is_symlink(p):
+                bad.append(f'{p} 是符號連結（登錄目錄內一律不准）')
             elif rp not in reg:
                 bad.append(f'未登錄的可 import 檔 {p}')
             elif reg[rp] != sha(rp):
@@ -747,7 +748,8 @@ def e50_rows_check(e50, cal, d, pd_=None, ohlc=None, root=TSD_DAILY, cap=HALT_CA
     """N1＋N3（機械規則，monthly_check_v4 強制）：
       視窗 W＝市場日曆中 [w0, d]，w0＝（上月判斷日 pd_，沒有則 d）往回第 lookback 個市場交易日（含）；另加 d 之後、含息檔下一列之前的市場交易日。
       (a) W 內含息檔缺列的每一日：tsd 上市日 K（任一市場）有 0050 列、或 OHLC 檔有該日 → 不是停牌而是缺漏 → DataError（rc 4）。
-      (b) 其餘缺列＝停牌；連續停牌（依市場日曆連續）超過 cap 個市場交易日 → DataError（rc 4）。
+      (a2) 缺列日不是 tsd 市場日（tsd 未更新到該日）→ NotReady（rc 2）：不能確認停牌，等 tsd。
+      (b) 其餘缺列（tsd 確認當日開市、0050 無列）＝停牌；連續停牌（依市場日曆連續）超過 cap 個市場交易日 → DataError（rc 4）。
       回傳說明字串（停牌日清單）。"""
     cd = cal['dates']
     base = pd_ if pd_ is not None else d
@@ -760,14 +762,20 @@ def e50_rows_check(e50, cal, d, pd_=None, ohlc=None, root=TSD_DAILY, cap=HALT_CA
     miss = W.difference(e50.index)
     if not len(miss):
         return f'含息檔在 [{w0.date()}, {d.date()}] 的 {len(W)} 個市場交易日無缺列'
-    t, _ = tsd_rows(miss[0], miss[-1], root, columns=('date', 'code'), codes=[E50_CODE])
-    traded = set(pd.DatetimeIndex(t['date'])) if len(t) else set()
+    t, _ = tsd_rows(miss[0], miss[-1], root, columns=('date', 'code', 'market', 'close'))
+    t = t[t['date'].isin(miss)] if len(t) else t
+    traded = set(pd.DatetimeIndex(t.loc[t['code'].astype(str) == E50_CODE, 'date'])) if len(t) else set()
     if ohlc is not None:
         traded |= set(ohlc.index)
     bad = [x for x in miss if x in traded]
     if bad:
         raise DataError(f'0050 含息檔缺 {len(bad)} 個市場交易日 {[str(x.date()) for x in bad[:8]]}，但 tsd 上市日 K 或 OHLC 檔有 0050 當日列 → 資料缺漏、不是停牌'
                         '（N1；退回資料組補列）')
+    mdays = set(tsd_market_days(t)) if len(t) else set()
+    unc = [x for x in miss if x not in mdays]
+    if unc:      # tsd 尚未涵蓋該日（未更新）→ 無法確認是停牌：等 tsd，不得當停牌
+        raise NotReady(f'0050 含息檔缺 {[str(x.date()) for x in unc[:8]]}，而 tsd 上市日 K（{root}）尚無這些日期的市場資料，無法確認 0050 停牌；'
+                       '待 tsd 更新後重跑（N1）')
     pos = {x: i for i, x in enumerate(W)}
     runs, cur = [], [miss[0]]
     for x in miss[1:]:

@@ -52,3 +52,13 @@ CODE_v3.sha256 = 78f1567ea0a9266161d174e64d09e6e6d041990bbabd89ee2a7407351a14d5f
 記錄：N12 補漏列重跑不留 mismatch；N13 符號連結／非 ASCII 檔名；N14 monthly_check 測試模式可寫 forward/；N15 若 12-31 休市之處置。
 營運風險：凍結面板快取在 scratchpad；REV_CSV 在 repo 外；上游追溯修正月營收／財報會令驗收永遠 FAIL。
 若修正未及完成：首判依 MON-54 條件人工核對並記錄於此。
+
+==== FWD-03（2026-12-06）：MON-54 缺陷修正 → v4（取代 v3） ====
+N1～N9、N11～N15 全修；N10（交叉日曆獨立來源）未修，待使用者決定是否新增證交所休市日表，列 SPEC 殘餘 R2。
+規則函式 16 個與 v3 AST 相同；凍結程式與 PREREG sha 一致。
+N1：判斷視窗內含息檔缺日，tsd 或 OHLC 有 0050 列→rc4；tsd 尚未涵蓋→rc2；其餘視為停牌，連續 >5 日（HALT_CAP）→rc4。2025-06-11～17 真停牌通過。
+N2：含息檔 ≤10-22 須與 HEAD 的 e50_spliced.csv 完全相同（sha 54b94cda…）。N4：新增驗收 A5，面板 10-23 起 C/O/CHG 與 tsd 日 K 逐值相同。
+N5：FAIL 組須重現才跳過；N6：執行中改檔→rc5 不入帳；N8：HEAD 祖先須含 b3f82215，觸及正式紀錄的 commit 皆須為 HEAD 祖先。
+測試：回歸 44/44、對抗 39/40（MC04＝R1）、修正證明 29/29、MON-54 攻擊移植 29+29+11 缺陷 0、N 項證明 63/63、規則 AST 28/28。
+殘餘 R1～R10 見 SPEC 第八節（新增 R8 第二來源僅 tsd、R9 HALT_CAP 依單次歷史訂定、R10 快照 commit）。
+v3 停用；12-31 起用 monthly_check_v4（先 --dry 再正式並 commit）。總監必做見 SPEC 第十節。

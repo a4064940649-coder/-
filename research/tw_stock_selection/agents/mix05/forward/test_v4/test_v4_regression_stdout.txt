@@ -1,4 +1,4 @@
-開始 2026-12-06T21:12:28Z；輸出 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg；CODE 檔 /home/user/-/research/tw_stock_selection/agents/mix05/forward/CODE_v4.sha256
+開始 2026-12-06T21:54:33Z；輸出 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg；CODE 檔 /home/user/-/research/tw_stock_selection/agents/mix05/forward/CODE_v4.sha256
 [通過] 一 monthly_check_v4 M1（T1/T2）預期：12-31 日曆已更新到 12-31 → 寫 1 列 decision（calendar_last_calendar_day）、環境＝自寫公式、counted True、季底 True｜rc=0；列 1；confirm calendar_last_calendar_day；regime bull／自寫 bull
 [通過] 一 monthly_check_v4 M2（T3）預期：下月資料到但無 OHLC：不重寫 decision、不寫無價格的 execution 佔位列｜rc=0；  execution 列未寫：未提供 OHLC 檔（開盤價待補，下次再跑）
 [通過] 一 monthly_check_v4 M3（T3）預期：補 execution 一列、執行日＝2027-01-04（01-01 休市）、含息開盤正確、舊內容為前綴｜rc=0；列 ['decision', 'execution']；執行日 2027-01-04（市場次一交易日 2027-01-04）
@@ -16,3 +16,88 @@
 [通過] 一 monthly_check_v4 M13（--assume-last 限制）預期：01-29（週五，月底 01-31 週日）：無 --assume-last → 2；01-28 用 → 拒（還有平日）；01-29 收盤前用 → 拒；收盤後用 → 寫 manual_assume_last；2 月日曆到 → 追加 1 列 confirm（再跑不重複）｜rc 2/2/2/0/0/0；列 ['decision', 'confirm']；拒絕訊息 [2027-01] 資料不足，未寫列：--assume-last 拒絕：執行時間 2027-01-29 04:00:00（UTC）早於 2027-01-29 台北 13:30 收盤
 [通過] 一 monthly_check_v4 M14（--assume-last 限制）預期：人工假設錯誤（實際有週六補班）→ 日曆複核寫 mismatch（decision_date 02-26→02-27）、rc 3｜rc 0/3；列 [('decision', '2027-02-26'), ('mismatch', '2027-02-27')]
 [通過] 一 monthly_check_v4 M15（D8）預期：0050 月中停牌 3 日（市場照常）：仍以 0050 檔列判斷、另記引擎口徑（向前帶到市場日曆）環境｜rc=0；regime bull；引擎口徑 bull
+[通過] 一 monthly_check_v4 M16（T10/T11/T12/T15）預期：不足 261 列 → 2；日曆無該月 → 2；2026-11 counted False；tracker 非 .csv → 5｜rc 2/2/0/5
+[通過] 一 monthly_check_v4 M17（T13）預期：盤整↔空頭：M3_switch False、M4_switch True｜('2027-01', 'bear', 'range', 1)
+[通過] 一 monthly_check_v4 M18（新增）預期：正式 tracker 帶替代日曆或 --now-utc → rc 5、正式 forward_tracker.csv 未建立｜rc 5/5
+[通過] 一 monthly_check_v4 M20（新增）預期：v1 格式的 tracker（表頭不同）→ rc 5、不追加、檔案不變｜[2026-12] 拒寫：/home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/mc/tr_v1_format.csv 表頭與 v4 欄位不同（可
+[通過] 一 monthly_check_v4 M19（真實冒煙）預期：真實檔 2026-10：日曆確認 10-30、環境與 v1 自測列相同（bull）、counted False；2026-11：日曆有 11-30 但 0050 檔只到 11-20 → rc 2｜rc 0/2；('2026-10-30', 'calendar_next_month', 'bull', '2026-12-04', '交叉日曆 trading_days.txt 一致（[2026-09-01, 2026-10-31] 39 日；sha 91b08c6616f2）')；11 月：[2026-11] 資料不足，未寫列：0050 含息檔沒有 2026-11 最後交易日 2026-11-30 的資料；檔案最後一日 2026-11-20（資料未更新 → 等資料；若 0050 該日停牌：含息檔有 2026-11-30 之後的
+[2023-12-31] 拒跑：前一評估日 2022-12-31 的 v3 JSON 或 ledger written 列未 commit／不存在，拒跑 2023-12-31（須依序執行且每次執行後由總監 commit）
+[通過] 二 forward_eval_v4 F1（漏洞 1（延期未鎖定））預期：先跑主評估（沒有中期 JSON）→ 拒跑、ledger 記 refused、沒有 JSON｜前一評估日 2022-12-31 的 v3 JSON 或 ledger written 列未 commit／不存在，拒跑 2023-12-31（須依序執行且每次執行後由總監 commit）
+[2021-12-31] 名單（第 1 版；當期第一版；訊號日後第 1286 個交易日）：1.1163、2.1151、3.1180、4.1142、5.1141、6.1186、7.1184、8.1169、9.1164、10.1165
+[2022-03-31] 名單（第 1 版；當期第一版；訊號日後第 1222 個交易日）：1.1161、2.1159、3.1165、4.1156、5.1180、6.1148、7.1167、8.1105、9.1186、10.1141
+M3：19.08%／-6.8%／1.766；切換 0；可評估 {'E1': False, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 中期檢視：只描述，不判定
+M4：19.08%／-6.8%／1.766；切換 0；可評估 {'E1': False, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 中期檢視：只描述，不判定
+窗 2021-12-31～2022-12-30；0050 MDD -1.7%；整體 中期檢視：只描述，不判定、不對外發布 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe/forward_eval_v4_2022-12-31.json（sha256 6f112c473340af03f987ce51687c911c005124776657f5c4b898d80fc92cb0ef）
+[通過] 二 forward_eval_v4 F2（PREREG 六-3）預期：中期 2022：寫 JSON、verdict 只描述、不判定｜中期檢視：只描述，不判定、不對外發布；窗末 2022-12-30
+[2022-12-31] 拒跑：評估日 2022-12-31 已執行過（git 歷史或工作目錄有 written 紀錄／JSON）；每個評估日只跑一次，刪檔、刪列後重跑一律拒絕
+[通過] 二 forward_eval_v4 F3（漏洞 3（刪檔可重跑））預期：同一評估日再跑 → 拒跑｜評估日 2022-12-31 已執行過（git 歷史或工作目錄有 written 紀錄／JSON）；每個評估日只跑一次，刪檔、刪列後重跑一律拒絕
+M3：19.08%／-6.8%／1.766；切換 0；可評估 {'E1': False, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 中期檢視：只描述，不判定
+M4：19.08%／-6.8%／1.766；切換 0；可評估 {'E1': False, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 中期檢視：只描述，不判定
+窗 2021-12-31～2022-12-30；0050 MDD -1.7%；整體 中期檢視：只描述，不判定、不對外發布 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe_del/forward_eval_v4_2022-12-31.json（sha256 c96c58c680c353ef914eb9b0ace376d2ac5e6f86ae725d61cd9db1445bd41e09）
+[2022-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/sim/fe_del，HEAD c0001））：forward_eval_v4_2022-12-31.json：HEAD 有、工作目錄沒有（被刪）。正式紀錄以 git 已 commit 的版本為準：請總監先 commit 上一次的輸出（或查明改動）再跑
+[通過] 二 forward_eval_v4 F4（漏洞 3（刪檔可重跑））預期：刪除 JSON 後重跑 → 仍拒跑（v3：已 commit 的 JSON 在工作目錄被刪 → 拒；ledger 有 written）｜[2022-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/sim/fe_del，HEAD c0001））：forward_eval_
+[2023-12-31] 拒跑：資料最後一日 2023-12-15 早於 2023 年證交所最後交易日 2023-12-29，拒跑
+[2023-12-31] 拒跑：無法以市場日曆確認 2023 年證交所最後交易日：交易日曆最後一日 2023-12-28 不是 2023-12 最後一個日曆日、也還沒有下月日期，無法確認為該月最後交易日；待日曆更新，或確認後加 --assume-last（須等日曆出現 2024 年第一個交易日）
+[2023-12-31] 拒跑：主日曆與交叉日曆在 [2021-12-31, 2023-12-31] 不一致：主有交叉無 []、交叉有主無 ['2023-06-15']
+[通過] 二 forward_eval_v4 F5（漏洞 2（--data-end 同月即可））預期：資料只到 2023-12-15 → 拒；日曆無 2024 日期（無法確認年底）→ 拒；面板與日曆差 1 日 → 拒（v1 同情境照跑、窗末 12-15）｜v2 拒絕原因：資料最後一日 2023-12-15 早於 2023 年證交所最後交易日 2023-12-29，拒跑／無法以市場日曆確認 2023 年證交所最後交易日：交易日曆最後一日 2023-12-28 不是 2023-12 最後一個／主日曆與交叉日曆在 [2021-12-31, 2023-12-31] 不一致：主有交叉無 []、交叉有主無 ['2023；v1 窗末 2023-12-15
+M3：19.28%／-9.0%／1.767；切換 0；可評估 {'E1': True, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 無法評估（延至 2024-12-31）
+M4：19.28%／-9.0%／1.767；切換 0；可評估 {'E1': True, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 無法評估（延至 2024-12-31）
+窗 2021-12-31～2023-12-29；0050 MDD -1.7%；整體 暫定（M3 無法評估（延至 2024-12-31）、M4 無法評估（延至 2024-12-31））；整體待延期格定案後合併 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe/forward_eval_v4_2023-12-31.json（sha256 66a4af27186184120bb7f91a5f3f6d0a383206f4d0e01201870844172315775b）
+[通過] 二 forward_eval_v4 F6（PREREG 六-3）預期：主評估：窗末＝日曆該年最後交易日 2023-12-29；兩格無法評估 → pending、整體「暫定」；名單核對 2022-03-31 相同、其他沒有留存檔｜暫定（M3 無法評估（延至 2024-12-31）、M4 無法評估（延至 2024-12-31））；整體待延期格定案後合併；E2_parts M3 {'switch_ge3': False, 'nonbull_ge1': False, 'E2': False}；picks_audit {2021-12-31: 相同, 2022-03-31: 相同, 2022-06-30: 沒有當期留存檔, 2022-09-30: 沒有當期留存檔, 2022-12-30: 沒有當期留存檔, 2023-03-31: 沒有當期留存檔, 2023-06-30: 沒有當期留存檔, 2023-09-29: 沒有當期留存檔}
+[2024-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/sim/fe，HEAD c0009））：forward_eval_v4_2023-12-31.json：內容與 HEAD 不同（未 commit 的修改）。正式紀錄以 git 已 commit 的版本為準：請總監先 commit 上一次的輸出（或查明改動）再跑
+M3：14.21%／-9.0%／1.563；切換 1；可評估 {'E1': True, 'E2': False, 'E3': True}；K {'K1': True, 'K2': True, 'K3': True, 'K4': True} → 無法評估（延至 2025-12-31）
+M4：11.69%／-26.1%／1.197；切換 5；可評估 {'E1': True, 'E2': True, 'E3': True}；K {'K1': True, 'K2': False, 'K3': True, 'K4': False} → 不通過
+窗 2021-12-31～2024-12-31；0050 MDD -32.6%；整體 暫定（M3 無法評估（延至 2025-12-31）、M4 不通過）；整體待延期格定案後合併 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe/forward_eval_v4_2024-12-31.json（sha256 4866c151ee0c96436c15e3369105dc2578da383c7de56e307f31bc3fd60e5e1d）
+[通過] 二 forward_eval_v4 F7（漏洞 1）預期：前一評估日 JSON 被改（sha 與 ledger 不符）→ 拒跑；還原後 2024：M4 定案、M3 仍無法評估（延至 2025）｜2024：M3 無法評估（延至 2025-12-31）、M4 不通過；整體 暫定（M3 無法評估（延至 2025-12-31）、M4 不通過）；整體待延期格定案後合併
+M3：10.45%／-9.0%／1.144；切換 2；可評估 {'E1': True, 'E2': False, 'E3': True}；K {'K1': True, 'K2': True, 'K3': True, 'K4': True} → 未能驗證（結案，不宣稱有效）
+M4：沿用 2024-12-31 定案 → 不通過
+窗 2021-12-31～2025-12-31；0050 MDD -32.6%；整體 不成立（另一格未能驗證） → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe/forward_eval_v4_2025-12-31.json（sha256 4ab93406c403135a9a10fea4df6e7c3c870ec456fff1121cdf0e3687474f425f）
+[通過] 二 forward_eval_v4 F8（漏洞 1）預期：最終日：已定案格（M4）沿用、無新數字；未定案格（M3）仍無法評估 → 未能驗證（結案）；整體合併｜M4 {'status': 'settled', 'verdict': '不通過', 'settled_on': '2024-12-31', 'locked_from': '2024-12-31'}；M3 未能驗證（結案，不宣稱有效）；整體 不成立（另一格未能驗證）（v1 同日會把 M4 重判為 不通過）
+[2025-12-31] 拒跑：評估日 2025-12-31 已執行過（git 歷史或工作目錄有 written 紀錄／JSON）；每個評估日只跑一次，刪檔、刪列後重跑一律拒絕
+[通過] 二 forward_eval_v4 F9（漏洞 3）預期：最終日再跑 → 拒跑｜評估日 2025-12-31 已執行過（git 歷史或工作目錄有 written 紀錄／JSON）；每個評估日只跑一次，刪檔、刪列後重跑一律拒絕
+M3：19.08%／-6.8%／1.766；切換 0；可評估 {'E1': False, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 中期檢視：只描述，不判定
+M4：19.08%／-6.8%／1.766；切換 0；可評估 {'E1': False, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 中期檢視：只描述，不判定
+窗 2021-12-31～2022-12-30；0050 MDD -1.7%；整體 中期檢視：只描述，不判定、不對外發布 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe_b/forward_eval_v4_2022-12-31.json（sha256 6572805f2281908bac7ed5c1bb6efb26b90f77ac970520cc37c8285fd4fa2b16）
+M3：19.28%／-9.0%／1.767；切換 0；可評估 {'E1': True, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 無法評估（延至 2024-12-31）
+M4：19.28%／-9.0%／1.767；切換 0；可評估 {'E1': True, 'E2': False, 'E3': False}；K {'K1': False, 'K2': False, 'K3': True, 'K4': False} → 無法評估（延至 2024-12-31）
+窗 2021-12-31～2023-12-29；0050 MDD -1.7%；整體 暫定（M3 無法評估（延至 2024-12-31）、M4 無法評估（延至 2024-12-31））；整體待延期格定案後合併 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe_b/forward_eval_v4_2023-12-31.json（sha256 cc9efe091b0b8f0f69680af40eccf5429f1724485ae74fca7891e6bc16b89142）
+M3：15.47%／-9.0%／1.646；切換 2；可評估 {'E1': True, 'E2': False, 'E3': True}；K {'K1': True, 'K2': True, 'K3': True, 'K4': True} → 無法評估（延至 2025-12-31）
+M4：11.72%／-27.6%／1.065；切換 6；可評估 {'E1': True, 'E2': True, 'E3': True}；K {'K1': True, 'K2': False, 'K3': True, 'K4': False} → 不通過
+窗 2021-12-31～2024-12-31；0050 MDD -34.0%；整體 暫定（M3 無法評估（延至 2025-12-31）、M4 不通過）；整體待延期格定案後合併 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe_b/forward_eval_v4_2024-12-31.json（sha256 df99ec7d7f1650e09da5c5f83941f765f6f271d6048b564250ed0a2b9ff85d17）
+M3：12.21%／-9.0%／1.311；切換 6；可評估 {'E1': True, 'E2': True, 'E3': True}；K {'K1': True, 'K2': True, 'K3': True, 'K4': True} → 通過
+M4：沿用 2024-12-31 定案 → 不通過
+窗 2021-12-31～2025-12-31；0050 MDD -34.0%；整體 部分成立 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe_b/forward_eval_v4_2025-12-31.json（sha256 61fd9b64d9e4103f9bc7fca56d4f49e17db5f1125178a5c5f8cad8a7e76e5989）
+[通過] 二 forward_eval_v4 F10（漏洞 1（overall 合併））預期：路徑 B：M4 2024 定案不通過（2025 沿用）、M3 2025 通過 → 整體「部分成立」｜{'M3': {'status': 'settled', 'verdict': '通過', 'settled_on': '2025-12-31'}, 'M4': {'status': 'settled', 'verdict': '不通過', 'settled_on': '2024-12-31', 'locked_from': '2024-12-31'}}；部分成立
+M3：3.54%／-10.1%／0.494；切換 3；可評估 {'E1': False, 'E2': True, 'E3': True}；K {'K1': True, 'K2': False, 'K3': True, 'K4': False} → 中期檢視：只描述，不判定
+M4：11.06%／-8.8%／0.910；切換 4；可評估 {'E1': False, 'E2': True, 'E3': True}；K {'K1': True, 'K2': False, 'K3': True, 'K4': False} → 中期檢視：只描述，不判定
+窗 2021-12-31～2022-12-30；0050 MDD -16.7%；整體 中期檢視：只描述，不判定、不對外發布 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe_c/forward_eval_v4_2022-12-31.json（sha256 f1f7b986344d76f14dfa06846e7249bdd29d83434edf07c75c7013b74767d8d5）
+M3：6.20%／-10.1%／0.747；切換 7；可評估 {'E1': True, 'E2': True, 'E3': True}；K {'K1': True, 'K2': False, 'K3': True, 'K4': False} → 不通過
+M4：8.24%／-9.1%／0.740；切換 8；可評估 {'E1': True, 'E2': True, 'E3': True}；K {'K1': True, 'K2': False, 'K3': True, 'K4': False} → 不通過
+窗 2021-12-31～2023-12-29；0050 MDD -19.0%；整體 不成立 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/fe_c/forward_eval_v4_2023-12-31.json（sha256 6bfd86a9149f34d94860ae92367d47d4b5e74e465a33c29b6929493073590e34）
+[2024-12-31] 拒跑：2023-12-31 時 M3、M4 都已定案（{'M3': '不通過', 'M4': '不通過'}），不得再評估
+[通過] 二 forward_eval_v4 F11（漏洞 1（MON-51 判定會翻轉））預期：預設合成（seed 5）2023 兩格都定案 → 2024 拒跑｜2023 定案 {M3: 不通過, M4: 不通過}；v1 若 2024 重跑 M3 會變成 通過；v2 2023-12-31 時 M3、M4 都已定案（{'M3': '不通過', 'M4': '不通過'}），不得再評估
+[2027-12-31] 拒跑：正式輸出資料夾 forward/ 只接受 --real、預設日曆／交叉日曆、預設 CODE_v4（未寫任何檔）
+[通過] 二 forward_eval_v4 F12（sha／正式資料夾）預期：被改的程式複本 → rc 5、無 JSON；對正式 forward/ 跑合成 → rc 5、forward/ 不產生 ledger／JSON｜rc 5/5；[2022-12-31] 拒跑：程式或依賴檔核對不符（CODE_v4.sha256／實際 import 的模組／N11），拒寫：執行檔 /home/user/-/research/tw_stock_selection/agents/mix0
+[2027-12-31] 拒跑：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽前推結果；勘誤 4）
+[2021-12-31] 名單（第 1 版；當期第一版；訊號日後第 1286 個交易日）：1.1163、2.1151、3.1180、4.1142、5.1141、6.1186、7.1184、8.1169、9.1164、10.1165
+[通過] 三 picks_snapshot_v4 P1（PREREG 八-4）預期：第一次：寫 version 1 共 10 列（記產生時間、sha）；名單＝forward_eval 同日 picks｜['1163', '1151', '1180', '1142', '1141', '1186', '1184', '1169', '1164', '1165']；generated_utc 2026-12-06T21:56:30Z；lag_days 1801
+[2021-12-31] 名單（第 1 版；與既有第 1 版相同，不寫；訊號日後第 1286 個交易日）：1.1163、2.1151、3.1180、4.1142、5.1141、6.1186、7.1184、8.1169、9.1164、10.1165
+[通過] 三 picks_snapshot_v4 P2（PREREG 八-4）預期：重跑相同 → 不寫（rc 0、檔案位元組不變）｜rc=0
+[2021-12-31] 名單（第 2 版；與第 1 版不同（資料修正或面板改版）；舊版不動；訊號日後第 1286 個交易日）：1.1151、2.1180、3.1163、4.1142、5.1186、6.1184、7.1164、8.1169、9.1141、10.1167
+[通過] 三 picks_snapshot_v4 P3（PREREG 八-4）預期：資料修正致名單不同 → 追加 version 2（rc 3）、version 1 不動（舊內容為前綴）｜v2 名單 ['1151', '1180', '1163', '1142', '1186', '1184', '1164', '1169', '1141', '1167']
+[2021-11-30] 拒絕：2021-11-30 不是季底月份
+[2021-12-30] 拒絕：2021-12-30 不是市場日曆確認的 2021-12 最後交易日（2021-12-31）
+[2022-03-31] 拒絕：面板不含訊號日 2022-03-31（面板最後一日 2022-03-30）
+[2022-03-31] 拒絕：正式輸出資料夾 forward/ 只接受 --real、預設日曆、預設 CODE_v4（未寫任何檔）
+[通過] 三 picks_snapshot_v4 P4（新增）預期：非季底月 → 拒；非月底最後交易日 → 拒；面板不含訊號日 → 拒；正式資料夾跑合成 → 拒且不產生檔｜2021-11-30 不是季底月份 ／ 2021-12-30 不是市場日曆確認的 2021-12 最後交易日（2021-12-31） ／ 面板不含訊號日 2022-03-31（面板最後一日 2022-03-30）
+[2026-12-31] 拒絕：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽名單；MON-53 勘誤 4）
+[通過] 四 acceptance_check_v4 A1（MON-51 建議 5）預期：現有輸入（面板到 2026-10-22、含息檔到 11-20）重跑 → nav_hist.csv.gz 15 欄 4,619 日 CSV 逐位元組相同 → PASS｜A1 nav（END＝2026-10-22）：逐位元組相同 True；最大差 0.0；差異日數 0（21 秒）
+[通過] 四 acceptance_check_v4 A2（MON-51 建議 5）預期：含息檔 2016-03-15 改 1%、或面板 2016-06-15 全部收盤 ×1.03 → FAIL（rc 1），列出最大差與第一個差異日｜含息擾動：第一差異日 2016-03-15、最大差 220332.66569999978；面板擾動（900 檔）：第一差異日 2016-06-15、差異日數 2526
+[通過] 四 acceptance_check_v4 A3（只新建）預期：同一輸出檔再跑 → 拒寫（rc 5）｜拒絕：/home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/reg/ac/
+[2027-12-31] 拒跑：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽前推結果；勘誤 4）
+[2027-12-31] 拒跑：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽前推結果；勘誤 4）
+[通過] 二 forward_eval_v4 F13（載入層閘門）預期：真實模式：無驗收紀錄 → 拒；驗收 FAIL／輸入 sha 不同 → 拒；驗收 PASS 但面板只到 2026-10-22（未涵蓋 2027 年底）→ 拒；皆不寫 JSON｜[2027-12-31] 拒跑：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽／[2027-12-31] 拒跑：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽／[2027-12-31] 拒跑：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽前推結果；勘誤 4）
+[2026-12-31] 拒絕：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽名單；MON-53 勘誤 4）
+[通過] 三 picks_snapshot_v4 P5（載入層閘門）預期：真實模式：無驗收 → 拒；驗收 PASS 但面板不含 2026-12-31 → 拒｜[2026-12-31] 拒絕：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽名單；MON-53 ／[2026-12-31] 拒絕：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽名單；MON-53 勘誤 4）
+[通過] 五 正式紀錄檔 Z1（T14）預期：forward/ 既有全部檔（原三檔、v2 檔、v3 交付檔）sha 與 mtime 不變；forward/ 頂層沒有新增任何檔（無 forward_tracker.csv、ledger、picks、評估 JSON、驗收 JSON）｜三檔 sha ['17ebf0accce6', 'f726d815be37', 'e5ca2629f78d']；既有 31 檔全同；新增 []
+結束 2026-12-06T21:57:41Z：44／44 通過 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v4/test_v4_regression_results.csv

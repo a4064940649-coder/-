@@ -3,6 +3,8 @@
   (v4-a) 程式換成 v4、以 importlib 依明確路徑載入（N11；不再 sys.path.insert）；紀錄檔名改 v4。
   (v4-b) monthly_check_v4 的 N2 歷史核對：合成 0050 含息檔以 --e50-ref 指定「同一合成序列的完整檔」為凍結參考（正式路徑＝git HEAD 的 e50_spliced.csv）；
          M16「不足 261 列」與 M17（另一合成序列）以該檔本身為參考，使原情境（rc 2／切換）不被 N2 先擋下。N1 的 tsd 用真實 tsd（合成日期在 tsd 之外 → 無 0050 列）。
+  (v4-c) M8b／M15 的合成停牌日（2026-12）在真實 tsd 之外：v4 規定缺列日須是 tsd 確認的市場日才算停牌（否則 rc 2 等 tsd），
+         故以 --tsd-daily 指向合成 tsd（該月每個合成市場日 300 檔、無 0050 列）以保留原情境。
 以下為 FWD-02 原說明（v3 → v4 同理）：
   (a) 程式換成 v3（monthly_check_v4、forward_eval_v4、picks_snapshot_v4、acceptance_check_v4；fwdv3lib）。
   (b) monthly_check：測試日曆同時當交叉日曆傳入（--cross-calendar；v3 一律做交叉核對，正式路徑用 trading_days.txt）。
@@ -209,8 +211,13 @@ e_to1230 = mk('e_to_1230.csv', S0[S0.index <= '2026-12-30'])
 rc, out = mc('2026-12', e_to1230, tr8)
 rec(G, 'M8', 'T7', '0050 檔只到 12-30、日曆有 12-31（資料未更新或停牌，尚無其後的列）→ rc 2、不寫（v1 默默用 12-30）', rc == 2 and not tr8.exists(), f'rc={rc}；{out.splitlines()[-1]}')
 # --- M8b（FWD-02；FORWARD_SPEC_v3 三-4 機械規則，取代 v2 的「rc 2、總監決定」）0050 檔缺 12-31 但有其後的列（停牌）→ 向前帶計算、note halted_ffill
+TSD_SYN = SCR / 'tsd_syn'
+(TSD_SYN / '2026').mkdir(parents=True, exist_ok=True)
+_dd = [d for d in CAL_DAYS if d.year == 2026 and d.month == 12]
+pd.DataFrame([dict(date=d.strftime('%Y-%m-%d'), code=f'S{k:04d}', market='twse', open=10.0, close=10.0, change=0.0) for d in _dd for k in range(300)]
+             ).to_parquet(TSD_SYN / '2026' / '2026-12.parquet', index=False)
 tr8b = D_MC / 'tr_T7b.csv'
-rc, out = mc('2026-12', e_no1231, tr8b)
+rc, out = mc('2026-12', e_no1231, tr8b, '--tsd-daily', TSD_SYN)
 R = [r for r in rows(tr8b) if r['row_type'] == 'decision']
 rec(G, 'M8b', 'T7／三-4', '0050 檔缺 12-31、有 2027-01 的列（＝12-31 停牌）→ rc 0、decision 12-31、以 12-30 含息收盤向前帶（＝引擎口徑）、note halted_ffill',
     rc == 0 and len(R) == 1 and R[0]['decision_date'] == '2026-12-31' and 'halted_ffill' in R[0]['note'] and R[0]['regime'] == R[0]['regime_engine_basis']
@@ -283,7 +290,7 @@ rec(G, 'M14', '--assume-last 限制', '人工假設錯誤（實際有週六補�
 # --- M15 0050 停牌（非月底日）：允許，記引擎口徑環境
 s15 = S0[(S0.index <= '2027-01-08') & ~S0.index.isin(pd.to_datetime(['2026-12-14', '2026-12-15', '2026-12-16']))]
 tr15 = D_MC / 'tr_suspend.csv'
-rc, out = mc('2026-12', mk('e_suspend.csv', s15), tr15)
+rc, out = mc('2026-12', mk('e_suspend.csv', s15), tr15, '--tsd-daily', TSD_SYN)
 R = rows(tr15)
 rec(G, 'M15', 'D8', '0050 月中停牌 3 日（市場照常）：仍以 0050 檔列判斷、另記引擎口徑（向前帶到市場日曆）環境', rc == 0 and R and R[0]['regime_engine_basis'] in ('bull', 'range', 'bear'),
     f"rc={rc}；regime {R[0]['regime'] if R else None}；引擎口徑 {R[0]['regime_engine_basis'] if R else None}")
