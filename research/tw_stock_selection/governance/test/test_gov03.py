@@ -113,7 +113,7 @@ check('G5-01 MT_SPEC 現行版為 v1.3；v1.2 全文逐字在附錄 C（sha256�
       and hashlib.sha256(v12.encode('utf8')).hexdigest() == 'cabe976f76544a6104a14a3ca72a03980169035b6eeb9f14ee9b0a7a0ccb50f9'
       and hashlib.sha256(v11.encode('utf8')).hexdigest() == 'b7224f615409b93c015fa0a261fc1daf972a8cb0836c26161622a8616ed6967c')
 check('G5-08 v1.3 本文：帳尾 6,334／11,734、GOV-04（＋612／＋901）與 GOV-05（＋46／＋92）增量、D-023(4) 模型內估計不計（1,624）',
-      all(x in body13 for x in ('6,334', '11,734', '＋612', '＋901', '＋46', '＋92', '1,624', 'D-023(4)')))
+      all(x in body13 for x in ('6,334', '6,341', '11,734', '＋612', '＋901', '＋46', '＋92', '1,624', 'D-023(4)', 'D-027')))
 check('G5-09 H9：v1.3 本文不再有「回填 benchlib.evaluate」「evaluate(p_adj」「兩個檔」等舊敘述',
       not any(x in body13 for x in ('回填 benchlib.evaluate', 'evaluate(p_adj', '兩個檔')))
 check('G5-02 v1.2 本文含 D-016 N_upper 9,857、現行 N 5,676／N_upper 10,741、BVOL_REF 三欄 p_adj、對數口徑 h、第十節管線',
@@ -493,6 +493,63 @@ oa = M.p_adj_pipeline(j0, c19, F19, dict(P19, B=10000))
 check('G19-11 真 judge 輸出 ＋ 直接給陣列（judge 未記錄候選 sha）→ 只能暫定', oa['status'] == '暫定'
       and any('候選序列未綁定' in r for r in oa['reasons']))
 
+# ================================================================ G20：D-027 B1 補充成員檔（FREEZE 所列才可用；只能增加成員）
+mem20, info20 = M._members()
+sup20 = list(csv.DictReader((GOV / 'supplementary_members.csv').read_text(encoding='utf8').splitlines()))
+check('G20-01 正本：o5 6,872 條全在（sha＝凍結值）＋補充檔（FREEZE 所列、雜湊相符）14 個 C3 預留 id',
+      info20['o5']['n'] == 6872 and info20['o5']['sha256'] == M.O5_MEMBERS_SHA256 and all(i in mem20 for i in (r['member_id'] for r in _MEM))
+      and info20['supplementary']['n'] == 14 == info20['supplementary']['n_reserved'] and all(r['狀態'] == '預留' for r in sup20),
+      n=len(mem20))
+J20, C20, F20, P20 = make_inputs(T=300, seed=31, K=7)
+F20[0]['trial_ids'] = [f'C3-H-{c}' for c in ('M1', 'M2', 'M3', 'M4', 'V', 'T2', 'T1')]; F20[0]['in_N'] = [True] * 7
+o20 = M.p_adj_pipeline(J20, C20, F20, P20)
+check('G20-02 C3 預留 7 個 trial_id 的模擬族群 → 可進管線但只能暫定（原因註明預留）', o20['status'] == '暫定'
+      and any('預留' in r for r in o20['reasons']) and o20['inputs_sha256']['members']['supplementary']['sha256'] == info20['supplementary']['sha256'])
+F20b = [dict(F20[0])]; F20b[0]['in_N'] = [False] * 7
+check('G20-03 預留 id 的 in_N 與補充檔不符 → 拒絕', raises(lambda: M.p_adj_pipeline(J20, C20, F20b, P20), PE))
+_g = dict(SUPP=M.SUPP_FILE, FZ=M.FREEZE_FILE, O5=M.O5_MEMBERS_SHA256)
+tmp20 = Path(tempfile.mkdtemp(prefix='gov05_supp_'))
+try:
+    def put(rows, freeze=True):
+        sp = tmp20 / 'supplementary_members.csv'
+        buf = io.StringIO(newline=''); w = csv.DictWriter(buf, fieldnames=M.SUPP_COLS, lineterminator='\n'); w.writeheader(); w.writerows(rows)
+        sp.write_text(buf.getvalue(), encoding='utf8')
+        (tmp20 / 'FREEZE.sha256').write_text((f'{hashlib.sha256(sp.read_bytes()).hexdigest()}  supplementary_members.csv\n' if freeze else '# 空\n'), encoding='utf8')
+        M.SUPP_FILE, M.FREEZE_FILE = sp, tmp20 / 'FREEZE.sha256'
+        return sp
+    res7 = [dict(trial_id=f'C3-SIM-{c}', 家族='F07_INDEX_TIMING', in_N='True', 題目代號='', 狀態='預留', 序列路徑='', 序列sha256='', 備註='模擬')
+            for c in ('M1', 'M2', 'M3', 'M4', 'V', 'T2', 'T1')]
+    put(res7)
+    m_, i_ = M._members()
+    check('G20-04 模擬補充檔（7 個預留 id，已列 FREEZE）→ 接受；成員＝o5＋7', len(m_) == 6872 + 7 and i_['supplementary']['n_reserved'] == 7)
+    put(res7, freeze=False)
+    check('G20-05 補充檔未列在 FREEZE → 拒絕', raises(M._members, PE) and raises(lambda: M.p_adj_pipeline(J20, C20, F20, P20), PE))
+    sp = put(res7); sp.write_text(sp.read_text(encoding='utf8') + 'C3-SIM-X,F07_INDEX_TIMING,True,,預留,,,凍結後偷加\n', encoding='utf8')
+    check('G20-06 凍結後改動補充檔（雜湊不符）→ 拒絕', raises(M._members, PE))
+    put(res7 + [dict(res7[0], trial_id=IDS_T[0], in_N='False')])
+    check('G20-07 補充檔覆寫 o5 成員（同 id 改 in_N）→ 拒絕（只能增加成員）', raises(M._members, PE))
+    put(res7 + [dict(res7[0])])
+    check('G20-08 補充檔內重複 id → 拒絕', raises(M._members, PE))
+    ser = tmp20 / 'series.bin'; ser.write_bytes(b'synthetic-series')
+    good = dict(trial_id='SUP-ON-LEDGER-1', 家族='F05_REGIME_OVERLAY', in_N='True', 題目代號='LONG-S134', 狀態='在帳', 序列路徑=str(ser),
+                序列sha256=hashlib.sha256(ser.read_bytes()).hexdigest(), 備註='模擬在帳成員')
+    put([good])
+    J21, C21, F21, P21 = make_inputs(T=300, seed=32)
+    F21[0]['trial_ids'] = F21[0]['trial_ids'][:-1] + ['SUP-ON-LEDGER-1']; F21[0]['in_N'] = F21[0]['in_N'][:-1] + [True]
+    o21 = M.p_adj_pipeline(J21, C21, F21, P21)
+    check('G20-09 「在帳」補充成員（題目代號在帳、序列 sha 相符、已凍結）→ 可定版', o21['status'] == '定版', reasons=len(o21['reasons']))
+    put([dict(good, 序列sha256='0' * 64)])
+    ok_a = raises(M._members, PE)
+    put([dict(good, 題目代號='NO-SUCH-ROW')])
+    ok_b = raises(M._members, PE)
+    put([dict(good, 狀態='其他')])
+    check('G20-10 「在帳」成員序列 sha 不符／題目代號不在帳／狀態不明 → 拒絕', ok_a and ok_b and raises(M._members, PE))
+    put(res7); M.O5_MEMBERS_SHA256 = '1' * 64
+    check('G20-11 o5 族群檔 sha 與凍結值不符（移除或改動 o5 成員）→ 拒絕', raises(M._members, PE))
+finally:
+    M.SUPP_FILE, M.FREEZE_FILE, M.O5_MEMBERS_SHA256 = _g['SUPP'], _g['FZ'], _g['O5']
+    shutil.rmtree(tmp20, ignore_errors=True)
+
 # ================================================================ G18：H10 只凍結決定性輸出
 det_ok = True
 for f in ('test/test_results.json', 'test/test_log.txt', 'test/demo_results.json'):
@@ -506,7 +563,7 @@ listed = {ln.split('  ', 1)[1] for ln in fz.splitlines() if ln and not ln.starts
 need = {'build_registry.py', 'mtlib.py', 'reconciliation.csv', 'strategy_families.csv', 'MULTIPLE_TESTING_SPEC.txt', 'demo_mtlib.py',
         'test/test_mtlib.py', 'test/test_results.json', 'test/test_log.txt', 'test/demo_results.json', 'test/test_gov03.py',
         'gov03_registry.py', 'registry_chain.txt', 'GOV03_RECON.txt', 'GOV05_append.py', 'GOV05_RECON.csv', 'GOV05_RECON.txt',
-        'C3_PREREG_PARAMS.txt'}
+        'C3_PREREG_PARAMS.txt', 'supplementary_members.csv'}
 check('G14-01 FREEZE 列入 MON-58 指出的 test/、demo_mtlib.py 與 GOV-03 新檔', need <= listed, missing=sorted(need - listed))
 bad = []
 for ln in fz.splitlines():

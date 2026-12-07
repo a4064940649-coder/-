@@ -180,9 +180,27 @@ def append():
     print(dict(appended=len(R), last_seq=seq, N=cum, N_upper=nu_new, chain_head=head, lines=nlines))
 
 
+def append_d027():
+    """D-027(2)：bt_revenue day15 的 7 格改入正式 N（只增；N_upper 不變，該 7 格已在第 326 行 CORR-D023-BT_REVENUE 計入 N_upper）。"""
+    last, _ = GR.last_row()
+    if (last['序'], last['題目代號']) != ('336', 'CORR-D023-GOV05_CLOSE'):
+        raise GR.RegistryError(f'帳尾不是序 336 CORR-D023-GOV05_CLOSE（現為 {last["序"]} {last["題目代號"]}），拒絕追加')
+    nu = GR.tail(allow_unfrozen_tail=True)['N_upper']
+    R = [dict(題目代號='CORR-D027-BT_REVENUE_DAY15', 日期='2026-12-07', 家族='F01_SURGE_SELECT', 家族名稱='SURGE 主策略選股定義',
+              事前登記='是（bt_revenue.py docstring「事前固定的檢定，全部報告，不挑選」，無 PREREG 檔）', PREREG_sha256='',
+              計入試驗數=7, 實跑格數=0,
+              來源檔='bt_revenue.py；output/bt_revenue.json（day15 7 鍵）；governance/GOV05_RECON.csv；DECISIONS D-027(2)',
+              結論=('更正列：依 D-027(2)，bt_revenue 換股日 15 日的 7 格（R1Q5、R2Q5、R3、R4、R5、R5b、R6）由「時點變形、只入 N_upper」改判為選擇格，'
+                    '計入正式 N；這 7 格已在 CORR-D023-BT_REVENUE 計入 N_upper 與實跑格數，本列實跑格數 0、N_upper 不變；舊列一律不改'),
+              MON稽核='否', 保存序列數估=0, 序列覆蓋='—', 序列檔='',
+              對帳備註=f'N +7；N_upper：{nu:,}→{nu:,}（day15 7 格已在 N_upper，只改入正式 N）')]
+    (head, nlines), seq, cum = GR.append_rows(R)
+    print(dict(appended=len(R), last_seq=seq, N=cum, N_upper=nu, chain_head=head, lines=nlines))
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'plan'
     try:
-        {'plan': plan, 'csv': write_csv, 'append': append}[cmd]()
+        {'plan': plan, 'csv': write_csv, 'append': append, 'd027': append_d027}[cmd]()
     except GR.RegistryError as e:
         print('拒絕：' + str(e), file=sys.stderr); sys.exit(2)

@@ -70,7 +70,7 @@ C3 PREREG v3 治理參數（GOV-05 追加；供 C3 組抄入 agents/c3/PREREG_DR
 層一 C3_L1（本題同段 7 格；name＝'C3_L1_<段>'；in_N 全為 True）
   候選＝C3-M1（由 judge 綁定的 components 重建，mtlib.candidate_from_components）。
   競爭者 6 欄依序為 C3-M2、C3-M3、C3-M4、C3-V、C3-T2、C3-T1。
-  trial_ids＝'C3-H-<格>'、'C3-F-<格>'，對應該段登記列的題目代號與格名。
+  trial_ids＝'C3-H-<格>'、'C3-F-<格>'，對應該段登記列的題目代號與格名；已以「預留」列入 governance/supplementary_members.csv（D-027）。
   壓力版（M1 成本×2、+0.2%）不進族群：它與 M1 規則相同，只是成本假設不同，依 GOV-04 計數規則不是競爭規則；N 照 PREREG 3.3 另計。
   基準不進族群（PREREG 3.5）。
 
@@ -90,10 +90,10 @@ C3 PREREG v3 治理參數（GOV-05 追加；供 C3 組抄入 agents/c3/PREREG_DR
   - 層二已列者不重複；同一 trial_id 只出現一次，管線會拒絕重複。
 
 待裁決／前置（定版前須解決，否則 C3 的 p_adj 只能「暫定」或被管線拒絕）
-  B1 mtlib 目前只接受 o5 族群檔內的 trial_id（D-024 H4 的灌假防線），層一 C3 各格與層二 LONG-*／NEW-06* 不在該檔。
-     建議：GOV 於定版前產生凍結的補充成員檔 governance/C3_FAMILY_MEMBERS.csv，欄位為 member_id、帳本題目代號、in_N、序列檔、序列 sha。
-     其 sha 寫入第九節與 FREEZE。mtlib 的成員核對再擴充為「o5 族群檔 ∪ FREEZE 所列補充成員檔」，且題目代號須存在於帳本。
-     此項需要總監裁決是否允許 mtlib 擴充（本次 GOV-05 未改此行為）。
+  B1 （已由 D-027(1) 裁決並實作）mtlib 接受 o5 族群檔（sha 須為凍結值）∪ FREEZE 所列補充成員檔 governance/supplementary_members.csv。
+     層一 14 個 trial_id（C3-H-*、C3-F-* 各 7）已以「預留」列入；含預留 id 的族群只能「暫定」。
+     各段登記入帳、序列凍結後，改為「在帳」並填序列路徑與 sha，再重新凍結。
+     層二代理成員（LONG-*、NEW-06* 等）依同法追加，須填題目代號、序列路徑與 sha。
   B2 層二、層三的 F 窗序列須由 MON 重跑原規則（以延伸資料產生），需要資料組與 MON 的排程（Stage 3 之前）。
   B3 第二節 (e) 的 V 計算程式於定版前完成並凍結。
 
@@ -133,8 +133,8 @@ C3 PREREG v3 治理參數（GOV-05 追加；供 C3 組抄入 agents/c3/PREREG_DR
 ------------------------------------------------------------------------------------------
 六、起算值與讀取（供核對，非預留）
 ------------------------------------------------------------------------------------------
-- 現行帳尾（2026-12-07，GOV-05 後）：第 337 行，序 336，CORR-D023-GOV05_CLOSE，正式 N 6,334、N_upper 11,734。
-  registry sha256 8a06d99f…9a83c，鏈頭 3c882710…8d58，FREEZE 已錨定。
+- 現行帳尾（2026-12-07，D-027 後）：第 338 行，序 337，CORR-D027-BT_REVENUE_DAY15，正式 N 6,341、N_upper 11,734，FREEZE 已錨定。
+  GOV-05 結案時為第 337 行：6,334／11,734。
 - PREREG 3.4 只以「已裁決」帳尾起算。GOV-05 列獲裁決前，起算值仍為 6,288／11,642（第 324 行）。
 - 管線在判定當時讀帳尾（gov03_registry.tail，含 FREEZE 錨點與 git 歷史驗證），與起算值無關。
 - 本檔的計數裁定（6.4 為 N ＋0／N_upper ＋2／段）不改 PREREG 3.3 表中數字：正式 N 最多 ＋25，N_upper 最多 ＋31。

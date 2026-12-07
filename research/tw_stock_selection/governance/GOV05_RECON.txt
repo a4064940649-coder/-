@@ -17,7 +17,7 @@ GOV-05 早期回測對帳：research/tw_stock_selection/ 根目錄 bt_*.py（D-0
 - 沒有改 DECISIONS.md，沒有執行 build_registry.py，沒有連網，沒有 commit。
 - trial_registry.csv 只經 gov03_registry.append_rows 追加（第 326～337 行，序 325～336），舊列未改。
 
-一、結論
+一、結論（D-027 收尾後：正式 N 6,341、N_upper 11,734；見第十一節）
   正式 N：6,288 → 6,334（＋46）。
   N_upper：11,642 → 11,734（＋92；＝計入 N 的 46 格＋只入 N_upper 的 46 格）。
   追加 12 列：
@@ -48,8 +48,8 @@ GOV-05 早期回測對帳：research/tw_stock_selection/ 根目錄 bt_*.py（D-0
 
 三、待裁決（本次採較嚴或較保守的處理；改判只能以新增更正列補記，而且 N_upper 只增不減）
   (1) bt_revenue 的 day15 共 7 格
-      - 本次處理：視為換股日時點變形，只入 N_upper。
-      - 若裁定為獨立選擇格（day11 與 day15 是並列比較後才選 11 日），正式 N 再 ＋7，N_upper 不變。
+      - 原處理：視為換股日時點變形，只入 N_upper。
+      - 已由 D-027(2) 裁定為選擇格：以更正列追加，正式 N ＋7，N_upper 不變（見第十一節）。
   (2) bt_revenue 的 R5b
       - 本次處理：計入 N。
       - 若裁定為 R5 的實作檢查（同規則重算），可改只入 N_upper。改判只能另加更正列，不改已記帳數。
@@ -125,9 +125,10 @@ GOV-05 早期回測對帳：research/tw_stock_selection/ 根目錄 bt_*.py（D-0
   - 族群：層一為本題 7 格；層二 F07 以 F05＋F14 代理；層三為 o5 全帳。
   - 4 選 1：不乘進 p_adj，另加 4·p_raw ≤ 0.05 條件；不採交集檢定。
   - 6.4：正式 N ＋0，N_upper ＋2／段。
-  - 待裁決 B1：C3 各格與 LONG-*／NEW-06* 不在 o5 族群檔。mtlib 的成員核對須擴充到 FREEZE 所列的補充成員檔，否則 C3 的管線會拒絕。
+  - B1 已由 D-027(1) 裁決並實作：mtlib 接受 FREEZE 所列的補充成員檔 supplementary_members.csv（見第十一節）。
 
 十、本次寫入的檔案（皆在 governance/）
+  - supplementary_members.csv（D-027）
   - GOV05_append.py
   - GOV05_RECON.csv
   - GOV05_RECON.txt
@@ -141,3 +142,24 @@ GOV-05 早期回測對帳：research/tw_stock_selection/ 根目錄 bt_*.py（D-0
   - gov03_freeze.py
   - test/test_mtlib.py、test/test_gov03.py 及兩者的輸出
   未寫入：DECISIONS.md、build_registry.py、benchmark/、agents/、任何策略程式與 SURGE 檔。
+
+十一、D-027 收尾
+  (1) B1 補充成員檔
+      - 檔案：governance/supplementary_members.csv。
+      - 欄位：trial_id、家族、in_N、題目代號、狀態、序列路徑、序列sha256、備註。
+      - mtlib._members() 的規則：
+        · o5 族群檔的 sha 須等於凍結值 abe0d2b6…，o5 成員不得移除或改動；
+        · 補充檔須列在 FREEZE 且雜湊相符，否則拒絕；
+        · 只能增加成員：trial_id 不得與 o5 重複，檔內也不得重複；
+        · 狀態為「在帳」時，題目代號須在帳，序列檔 sha256 須相符；
+        · 狀態為「預留」時可進族群，但管線只能「暫定」。
+      - 現有 14 個 C3 預留 id：C3-H-、C3-F- 各 7 格，家族 F07，in_N True。
+        C3 各段登記入帳、序列凍結後，改為「在帳」並重新凍結。
+      - 層二代理成員（LONG-*、NEW-06*）等 MON／GOV 依 C3_PREREG_PARAMS 第三節備妥序列後，以同法追加。
+      - 測試：G20-01～11。
+  (2) bt_revenue day15 改入正式 N
+      - 更正列 CORR-D027-BT_REVENUE_DAY15：序 337，檔案第 338 行；計入 7，實跑格數 0（這些格已在 CORR-D023-BT_REVENUE 計過實跑）。
+      - 正式 N 6,334 → 6,341；N_upper 11,734 不變。
+      - 錨點 338（gov03_registry.ANCHORS 與 FREEZE PREFIX／CHAIN）。
+      - MT_SPEC v1.3 的 M2b、2.2、2.4、2.7、4.6 數字已更新。
+      - DSR 門檻（V 0.25：2.477；V 0.04：1.350）與 N_missing 3,377 都不變。

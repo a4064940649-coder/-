@@ -459,13 +459,68 @@ def _registry_tail():
         raise PipelineInputError(f'帳本驗證失敗，拒絕：{e}')
 
 
+SUPP_FILE = _HERE / 'supplementary_members.csv'
+FREEZE_FILE = _HERE / 'FREEZE.sha256'
+O5_MEMBERS_SHA256 = 'abe0d2b671f5fabb1d830914c2ebf4291ce1efcb327f17fb62f581ad26e77435'   # o5 族群檔凍結值（6,872 條；不得增刪改）
+SUPP_COLS = ['trial_id', '家族', 'in_N', '題目代號', '狀態', '序列路徑', '序列sha256', '備註']
+
+
 def _members():
+    """可進族群的 trial_id（D-024 H4；D-027 B1）＝o5 族群檔（sha 須等於凍結值，不得移除或改動）∪ 補充成員檔 supplementary_members.csv。
+    補充檔規則：須列在 FREEZE.sha256 且雜湊相符；欄位＝SUPP_COLS；trial_id 不得與 o5 重複、檔內不得重複；in_N∈{True, False}；
+    狀態＝'在帳'（題目代號須存在於帳本，序列檔須存在且 sha256 相符）或 '預留'（PREREG 預留 id；含預留 id 的族群只能「暫定」）。
+    違反即 PipelineInputError。回傳 (members {id: in_N}, info)。"""
+    import csv as _csv
     if not MEMBERS_FILE.exists():
         raise PipelineInputError(f'族群檔不存在：{MEMBERS_FILE}')
-    import csv as _csv
-    b = MEMBERS_FILE.read_bytes()
-    rows = list(_csv.DictReader(b.decode('utf8').splitlines()))
-    return {r['member_id']: (r['F_long'] == 'True') for r in rows}, hashlib.sha256(b).hexdigest()
+    b = MEMBERS_FILE.read_bytes(); o5sha = hashlib.sha256(b).hexdigest()
+    if o5sha != O5_MEMBERS_SHA256:
+        raise PipelineInputError(f'o5 族群檔 sha256 {o5sha[:12]}… ≠ 凍結值（o5 成員不得移除或改動，D-027）')
+    members = {r['member_id']: (r['F_long'] == 'True') for r in _csv.DictReader(b.decode('utf8').splitlines())}
+    info = dict(o5=dict(path=str(MEMBERS_FILE.relative_to(_HERE.parent)), sha256=o5sha, n=len(members)), supplementary=None, reserved=set())
+    sp = Path(SUPP_FILE)
+    if not sp.exists():
+        return members, info
+    sb = sp.read_bytes(); ssha = hashlib.sha256(sb).hexdigest()
+    fz = Path(FREEZE_FILE)
+    frozen = {}
+    if fz.exists():
+        for ln in fz.read_text(encoding='utf8').splitlines():
+            if ln and not ln.startswith('#') and '  ' in ln:
+                h, f = ln.split('  ', 1); frozen[f.strip()] = h
+    key = sp.name if sp.parent == Path(FREEZE_FILE).parent else str(sp)
+    if key not in frozen:
+        raise PipelineInputError(f'補充成員檔 {sp.name} 未列在 FREEZE.sha256（D-027：未凍結的補充檔一律拒絕）')
+    if frozen[key] != ssha:
+        raise PipelineInputError(f'補充成員檔 {sp.name} 的 sha256 與 FREEZE 不符（凍結後被改）')
+    rows = list(_csv.DictReader(sb.decode('utf8').splitlines()))
+    if rows and list(rows[0].keys()) != SUPP_COLS:
+        raise PipelineInputError(f'補充成員檔欄位須為 {SUPP_COLS}')
+    codes = None
+    seen = set()
+    for r in rows:
+        tid = r['trial_id']
+        if not tid or tid in members or tid in seen:
+            raise PipelineInputError(f'補充成員 {tid!r} 空白、與 o5 成員重複或檔內重複（只能增加成員，不得覆寫 o5）')
+        seen.add(tid)
+        if r['in_N'] not in ('True', 'False'):
+            raise PipelineInputError(f'補充成員 {tid} 的 in_N 須為 True／False')
+        if r['狀態'] == '預留':
+            info['reserved'].add(tid)
+        elif r['狀態'] == '在帳':
+            if codes is None:
+                codes = {x['題目代號'] for x in _csv.DictReader(REGISTRY_FILE.read_text(encoding='utf8').splitlines())}
+            if r['題目代號'] not in codes:
+                raise PipelineInputError(f'補充成員 {tid} 的題目代號 {r["題目代號"]!r} 不在帳本')
+            fp = _HERE.parent / r['序列路徑']
+            if not r['序列路徑'] or not fp.is_file() or hashlib.sha256(fp.read_bytes()).hexdigest() != r['序列sha256']:
+                raise PipelineInputError(f'補充成員 {tid} 的序列檔不存在或 sha256 不符')
+        else:
+            raise PipelineInputError(f'補充成員 {tid} 的狀態須為「在帳」或「預留」')
+        members[tid] = r['in_N'] == 'True'
+    info['supplementary'] = dict(path=str(sp.relative_to(_HERE.parent)) if sp.is_relative_to(_HERE.parent) else str(sp), sha256=ssha,
+                                 n=len(rows), n_reserved=len(info['reserved']))
+    return members, info
 
 
 def n_missing(N, N_upper, n_family_in_N, n_family_total):
@@ -506,7 +561,8 @@ def p_adj_pipeline(judge, candidate, families, prereg):
       - variants 須與 judge 自身 sha256 欄記錄的版本（'<v>:bvol' 鍵）相同；每個版本須有三個基準的 p_raw 鍵。
       - 候選：建議以 candidate＝{'components': …} 輸入，由 judge 已記指紋的 strategy_ret、rf、基準序列重建 d、d̃（candidate_from_components）；
         直接給陣列時，各序列 excess_sha256 須等於 judge sha256 欄「<v>:d:<X>」等鍵，judge 未記錄者只能「暫定」。
-      - trial_ids 須全部屬於 o5 族群檔（family_members.csv），in_N 須等於其 F_long；同族群不得重複。
+      - trial_ids 須全部屬於 o5 族群檔（family_members.csv，sha 須等於凍結值）或 FREEZE 所列補充成員檔（D-027），in_N 須相符；同族群不得重複；
+        補充檔「預留」id 只能暫定。
       - 輸出 inputs_sha256 記錄 judge、prereg、候選、族群、帳本（sha、行數、鏈頭）、族群檔與 mtlib.py 的指紋。
 
     p_adj[X]＝max over σ* 版本 v 之 max( p_SPA[X]（d／d̃ × 0.5L／L／2L × 全部族群與分窗 × 競爭者三版近似；T<1,000 用 max(p_c, p_u)）,
@@ -550,7 +606,7 @@ def p_adj_pipeline(judge, candidate, families, prereg):
     for k, key in (('N', 'N'), ('N_upper', 'N_upper')):
         if prereg.get(k) is not None and prereg[k] != tl[key]:
             raise PipelineInputError(f'prereg {k}＝{prereg[k]} 與帳尾 {tl[key]:,} 不符；N、N_upper 一律讀帳本（D-024 K3）')
-    members, members_sha = _members()
+    members, members_info = _members()
     for f in families or []:
         ids, inN = f.get('trial_ids'), f.get('in_N')
         if ids is None or inN is None:
@@ -559,10 +615,13 @@ def p_adj_pipeline(judge, candidate, families, prereg):
             raise PipelineInputError(f'族群 {f.get("name")} trial_ids 重複')
         unk = [i for i in ids if i not in members]
         if unk:
-            raise PipelineInputError(f'族群 {f.get("name")} 有 {len(unk)} 個 trial_id 不在 o5 族群檔（例 {unk[0]!r}）')
+            raise PipelineInputError(f'族群 {f.get("name")} 有 {len(unk)} 個 trial_id 不在 o5 族群檔或 FREEZE 所列補充成員檔（例 {unk[0]!r}）')
         badf = [i for i, fl in zip(ids, inN) if bool(fl) != members[i]]
         if badf:
-            raise PipelineInputError(f'族群 {f.get("name")} 有 {len(badf)} 個 in_N 與族群檔 F_long 不符（例 {badf[0]!r}）')
+            raise PipelineInputError(f'族群 {f.get("name")} 有 {len(badf)} 個 in_N 與族群檔 F_long／補充檔 in_N 不符（例 {badf[0]!r}）')
+        res = [i for i in ids if i in members_info['reserved']]
+        if res:
+            reasons.append(f'族群 {f.get("name")} 含 {len(res)} 個補充檔「預留」trial_id（例 {res[0]!r}；登記入帳並凍結序列後才可定版）')
     cand_mode = 'arrays'
     if isinstance(candidate, dict) and 'components' in candidate:
         candidate = candidate_from_components(judge, candidate['components'])
@@ -592,7 +651,7 @@ def p_adj_pipeline(judge, candidate, families, prereg):
                                                    for X in BENCHES if X in vers})
     inputs_sha = dict(judge=jsha, judge_core=core_decl, prereg=_canon_sha(prereg), candidate_mode=cand_mode, candidate=cand_sha, families=fam_sha,
                       registry=dict(sha256=tl['registry_sha256'], lines=tl['lines'], last_seq=tl['last_seq'], chain_head=tl['chain_head']),
-                      members=dict(path=str(MEMBERS_FILE.relative_to(_HERE.parent)), sha256=members_sha),
+                      members=dict(path=members_info['o5']['path'], sha256=members_info['o5']['sha256'], supplementary=members_info['supplementary']),
                       mtlib=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
     # ---------------- 參數
     alpha = float(prereg.get('alpha', 0.05))
