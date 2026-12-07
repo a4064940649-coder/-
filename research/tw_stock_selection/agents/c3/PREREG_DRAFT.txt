@@ -1,6 +1,6 @@
-C3 VOL-TREND 事前登記草案（PREREG_DRAFT）v3.6  任務代號 C3-H  草案 2026-12-07（UTC）
+C3 VOL-TREND 事前登記草案（PREREG_DRAFT）v3.7  任務代號 C3-H  草案 2026-12-07（UTC）
 ==========================================================================================
-狀態：**草案 v3.6，未定版**。依總監裁決 D-025（MON-60 必補清單 P1～P13 全部採納）與 D-026（BENCH-01 v1.5 為附加底線）修訂；
+狀態：**草案 v3.7，未定版**。依總監裁決 D-025（MON-60 必補清單 P1～P13 全部採納）與 D-026（BENCH-01 v1.5 為附加底線）修訂；
 v3.1 依 D-027／D-028 抄入 GOV 治理參數（governance/C3_PREREG_PARAMS.txt）並更新帳尾數字，規則、門檻、格點、期間、成本、benchlib 鎖定均未改。
 v3.2 依 D-029～D-032 與 MON-60R（agents/data_monitor/mon60r/AUDIT_MON60R.txt 表 1.3 共 15 處）修訂：MT 改鎖 v1.3、H-a 加 4 選 1 Bonferroni 條件、
 鍵名統一 judge_core_sha256、第九節填入 V_F／V_H 與 V 程式 sha、F 段 DSR 數字改抄 C3_V_VALUES.txt；其他門檻、格點定義、期間、成本、benchlib 鎖定均未改。
@@ -10,11 +10,12 @@ v3.5 依 D-035（MON-60F B1～B3、C1～C9）：H-b S3 補計 2004 部分年（�
   並完成 Stage 0(c) C3 程式與合成資料單元測試（agents/c3/code/；code sha 待 MON 核後填入第九節）。規則、格點、期間、成本、V 值、種子未改。
 v3.6 依 D-036、D-037（MON-60G G-B1～G-B3、G-P1～G-P2、G-C1～G-C10）：F-4 兩法都須 ＞0、F-5 分支與主要基準取自 judge、F-3 PBO 指名 mtlib.pbo_cscv（T_used 4,624）、
   第九節 code sha 改四檔格式、2.8 授權閘門、F 段驅動程式另審、A13Rate 鎖定、層二 F14 成員為 0 之揭露。規則、格點、期間、成本、V 值、種子、其他門檻未改。
+v3.7 依 D-038（REVIEW_QUESTIONS 第 9 點 (a)(b)(c)(g)）：H 段登記前須有 D 段 P0 通過凍結紀錄、登記列題目代號命名、閘門讀取範圍、T25 斷言；其他未改。
 v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末「附錄 B」，僅供追溯，不得引用為現行規則。
-本檔不是正式 PREREG，沒有計算 sha256，不得作為執行依據；下一步依 D-025、D-035、D-037：MON 複核 v3.6 修改處、單元測試（agents/c3/code/EXPECTED.txt）與 code sha → 第九節填 code sha → 總監定版 → GOV 追加 D 段登記列 → D 段閘門。
-撰寫 v1～v3.6 期間都沒有跑任何回測，沒有讀取或計算任何 C3 格（含控制格）的報酬，沒有 commit；v3.5、v3.6 的 C3 程式只以合成資料測試，真實資料只讀日期欄與日曆以核對日數（另見 D-036(e)：v3.5 撰寫期間曾誤見 2003-07-01 一筆 0050 含息值，已記錄；G-C5）。
+本檔不是正式 PREREG，沒有計算 sha256，不得作為執行依據；下一步依 D-025、D-035、D-037、D-038：MON 複核 v3.6、v3.7 修改處、單元測試（agents/c3/code/EXPECTED.txt）與 code sha → 第九節填 code sha → 總監定版 → GOV 追加 D 段登記列 → D 段閘門。
+撰寫 v1～v3.7 期間都沒有跑任何回測，沒有讀取或計算任何 C3 格（含控制格）的報酬，沒有 commit；v3.5、v3.6 的 C3 程式只以合成資料測試，真實資料只讀日期欄與日曆以核對日數（另見 D-036(e)：v3.5 撰寫期間曾誤見 2003-07-01 一筆 0050 含息值，已記錄；G-C5）。
 依據（版本與 sha256 以 git HEAD 0822bc9f 為準：MON-60F 於 047c1253 以 sha256sum 實測全部相符，C3-H 於 0822bc9f 再測 1.1、1.2、mtlib 相同；審查單位 MON-60、MON-60R、MON-60F、MON-60G）：
-  GOVERNANCE.md；governance/DECISIONS.md D-001～D-037；governance/C3_PREREG_PARAMS.txt（GOV-05，D-027 採用；v3.1 抄入第九節）；governance/MULTIPLE_TESTING_SPEC.txt v1.3（MT，D-029(a)；sha256 9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b）；
+  GOVERNANCE.md；governance/DECISIONS.md D-001～D-038；governance/C3_PREREG_PARAMS.txt（GOV-05，D-027 採用；v3.1 抄入第九節）；governance/MULTIPLE_TESTING_SPEC.txt v1.3（MT，D-029(a)；sha256 9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b）；
   governance/C3_V_VALUES_v11.txt 與 governance/c3_v_calc_v11.py（V 值與其程式 v1.1，為準，D-034）；governance/C3_V_VALUES.txt 與 governance/c3_v_calc.py（v1.0，並列，D-029(g)、D-030～D-032）；sha 見第九節；
   benchmark/BENCHMARK_SPEC.txt v1.4（BS，判定規則所鎖版本；be1559a7 版 sha256 eea71bc8cee59cfb0a34cd1331fd9ce76243bb78710636940668727fc53184bf）＋ v1.5（附加底線，D-026）；
   benchmark/COST_RULES.txt v1.3（CR，be1559a7 版 sha256 ad927a3bb9f4e27e2c088d002c424a2a33f523e23c94bfc0cc1d0a9b3d6249f3）；agents/mix07/SUCCESS_CRITERIA.md（S1～S6）；
@@ -66,6 +67,9 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
       G-P1 第九節 code sha 改為四檔各自 sha256（壓力版複製版 sha＝c3_simulate_slip.py）；G-P2 c3_simulate_slip 依絕對路徑載入（程式）；
       G-C1 2.8(f) 授權閘門；G-C2 8.2 F 段驅動程式另審另記 sha；G-C3、G-C4 EXPECTED 與測試說明；G-C5 第 13 行加註 D-036(e)；G-C6、G-C7 第九節 C6 段加註；
       G-C8 run_stage 加核末日與日數交叉（程式）；G-C9 1.2 表 mtlib 列改字；G-C10 1.3 加 A13Rate 鎖定。規則、格點、期間、成本、V 值、種子、其他門檻未改；附錄逐字未動。
+  v3.7（v3.6 → v3.7，2026-12-07，依 D-038）：(c) 8.2 Stage 2 加「H 段登記前須有 FREEZE_C3 的 D 段 P0 通過凍結紀錄，格式於 D 段完成時訂定、經 MON 審」；
+      (a)(b) 2.8(f) 明定 C3 登記列題目代號以 C3-D／C3-H／C3-F 開頭、閘門准許唯讀 PREREG 第九節與 governance 帳本並計算 sha；(g) test_c3.py T25 斷言改為
+      「第九節 c3_rules.py 值未填或與實測 sha 相符」；依據改 D-001～D-038。規則、格點、期間、成本、V 值、種子、其他門檻未改；附錄逐字未動。
 
 〇、摘要
 ------------------------------------------------------------------------------------------
@@ -166,7 +170,9 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
       run_stage 先核 (i) 授權字串所指登記列 id（序）存在於 governance 帳本、其題目代號以「C3-<段>」開頭，且 gov03_registry.verify 通過；
       (ii) benchlib_v14.py＝1.2 所鎖 sha，c3_rules.py、c3_simulate_slip.py 與三資料檔（e50_spliced、trading_days、A13Rate）sha＝第九節值（未填即拒絕）；
       (iii) 段別、首末日與日數符合第五節。benchlib 與 c3_simulate_slip 一律「讀檔位元組 → 核 sha → 以同一位元組 compile／exec」載入。
-      此閘門只防誤用：同一行程內替換函式（in-memory 竄改）無法以程式防止，最終控制為 (e) MON 獨立重跑。GOV 追加 C3 登記列時題目代號須以 C3-D／C3-H／C3-F 開頭。
+      此閘門只防誤用：同一行程內替換函式（in-memory 竄改）無法以程式防止，最終控制為 (e) MON 獨立重跑。
+      （v3.7，D-038(a)(b)）GOV 追加的 C3 登記列，其題目代號一律以 C3-D／C3-H／C3-F（依段別）開頭；閘門准許唯讀本 PREREG 第九節與 governance 帳本
+      （gov03_registry.verify／last_row），並計算 c3 程式、benchlib 與三資料檔的 sha256——此為 1.1 讀取限制之明定例外，不得藉此讀取資料內容。
 
 三、格點與試驗數（D-018 R5、R6；P7、P10、P11）
 ------------------------------------------------------------------------------------------
@@ -364,7 +370,8 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
       D 段 T＝4,637 與日數核對（B2）），記錄 code sha；程式與測試置於 agents/c3/code/，各測試預期值寫於 agents/c3/code/EXPECTED.txt 交 MON 確認（D-035）；
   (d) MON 核對 1.1、1.2 全部 sha；(e) 總監定版（PREREG sha、UTC）；(f) GOV 追加 D 段登記列（＋7／＋9），MON 核對 K4 錨點。
 8.2 Stage 1（D 閘門）：跑 7 格 → 2.8(b) 凍結序列 sha（MON 收件）→ 引擎驗收 → σ*_k、ρ 寫凍結檔（UTC）→ 判 P0。不過即寫 FINDINGS 與結案列並停止。
-  Stage 2（H）：6.0 已確定 → GOV 追加 H 登記列（＋9／＋11），MON 核對錨點 → 一次跑 7 格＋2 壓力版 → 凍結序列 sha → MON 依 2.8(e)、6.5 重跑 judge
+  Stage 2（H）：6.0 已確定 → 須先有 FREEZE_C3 中 D 段 P0 通過的凍結紀錄（格式於 D 段完成時訂定，經 MON 審過；無此紀錄不得登記 H；v3.7，D-038(c)）
+  → GOV 追加 H 登記列（＋9／＋11），MON 核對錨點 → 一次跑 7 格＋2 壓力版 → 凍結序列 sha → MON 依 2.8(e)、6.5 重跑 judge
   並產生 p_adj（含 excess 窗 oosH、series/、manifest）→ 回填後的 judge 判 H-a；判 H-b。失敗即結案。
   Stage 3（F）：1.3 前提成立 → F 段執行程式（延伸資料版 7 格＋2 壓力版產生、F-4／F-5 計算之驅動；c3_rules.run_stage 不處理 F）須於 2027-01 F 登記列追加前
   另經 MON 審核並記錄其 sha（寫入凍結檔），只能呼叫 c3_rules 已定版的規則函式、不得更動之（v3.6，G-C2）→ F 開始前追加 F 登記列（＋9／＋11）；按月記錄（只描述）；2030 年最後交易日後：凍結序列 sha、清單 sha → 2.8(c) 前綴比對 →

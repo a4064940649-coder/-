@@ -1,4 +1,4 @@
-C3 程式單元測試預期值（PREREG_DRAFT v3.6 8.1(c)；D-035、D-037；交 MON 確認）  C3-H  2026-12-07（UTC）
+C3 程式單元測試預期值（PREREG_DRAFT v3.7 8.1(c)；D-035、D-037、D-038；交 MON 確認）  C3-H  2026-12-07（UTC）
 ==========================================================================================
 執行：cd research/tw_stock_selection/agents/c3/code && python3 -I -B test_c3.py   （輸出見 TEST_LOG.txt；27 項）
 資料：除 T01（只讀 e50_spliced.csv 的 date 欄與 trading_days.txt，核對日數）、T23（benchlib 四檔 sha256）、T25（PREREG 第九節文字、
@@ -63,7 +63,7 @@ T22 F-4（G-B1，兩法都須 ＞0）與最終：compare 組與 judge 組 M2～M
 T23 benchlib 四檔 sha256 實測＝PREREG 1.2（9a2ff471…、2ec9a540…、83a95957…、063fab08…）；未設 C3_STAGE_AUTHORIZED 時 run_stage('D') 報錯（不讀資料）。
 T24 合成全流程：7 格皆可跑，首日＝基期次一市場日（2004-08-02），無缺值。
 T25 run_stage 授權閘門（2.8(f)；G-C1）：授權字串 ''、'D:'、'D:abc'、'H:5'、'D:5x' → 報錯；真帳本 'D:999999'（無此序）→ 報錯；
-    真帳本 'D:1'（序 1 題目代號非 C3-D）→ 報錯；現行 PREREG 第九節 c3_rules.py 值＝None（未填）→ 報錯；
+    真帳本 'D:1'（序 1 題目代號非 C3-D）→ 報錯；現行 PREREG 第九節 c3_rules.py 值＝未填（None）或與實測 sha 相符（D-038）；未填 → 報錯，已填 → 報錯或至哨兵（不讀資料）；
     第九節 A13Rate 值錯 → 報錯；c3_simulate_slip.py 值錯 → 報錯；全部相符 → 才建 Data（以哨兵例外攔截，不讀資料）；run_stage('F') → 報錯；
     結束後 _STAGE['active'] 為 None。
 T26 run_cell 守門（2.8(f)）：類別名為 Data 的物件在 run_stage 外呼叫 run_cell → 報錯；_STAGE 設為 'D' 時可跑，輸出與合成 Data 相同（equals）。
@@ -71,4 +71,4 @@ T27 F-4 judge 法（G-B1）：judge_call_F4 呼叫參數＝('2007-12-31','2026-1
     declared_sigma＝None，p_adj＝None，p_adj_source＝None，with_sensitivity＝True，data_ext＝MANIFEST_F；
     judge_sharpe_diff 取 variants['realized']['detail']['BVOL']['sharpe_ann_diff']（0.123；final False 亦取值）。
 
-未涵蓋（另行）：PBO、SPA、DSR、p_adj 的數值（由 MON 以 mtlib 產生，6.5）；真 judge 的執行（MON-60F 已做合成煙霧測試）；F 延伸資料載入與 F 段驅動程式（1.3 前提未成立；依 8.2 另經 MON 審、另記 sha，G-C2）；H 段 run_stage 不另核 D 段 P0 凍結紀錄（見 REVIEW_QUESTIONS 第 9 點）。
+未涵蓋（另行）：PBO、SPA、DSR、p_adj 的數值（由 MON 以 mtlib 產生，6.5）；真 judge 的執行（MON-60F 已做合成煙霧測試）；F 延伸資料載入與 F 段驅動程式（1.3 前提未成立；依 8.2 另經 MON 審、另記 sha，G-C2）；H 段 run_stage 不另核 D 段 P0 凍結紀錄（D-038：由 8.2 程序把關，FREEZE_C3 格式於 D 段完成時訂定、經 MON 審）。

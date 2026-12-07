@@ -350,9 +350,16 @@ class T(unittest.TestCase):
             os.environ['C3_STAGE_AUTHORIZED'] = 'D:1'
             with self.assertRaises(R.C3Error):
                 R.run_stage('D')                                                  # 真帳本：序 1 非 C3-D 列 → 拒絕
-            self.assertEqual(R.prereg_sec9_sha(txt)['c3_rules.py'], None)        # v3.6 第九節 code sha 未填
-            with self.assertRaises(R.C3Error):
-                R.run_stage('D', _ledger=ok_ledger)                               # 第九節未填 → 拒絕
+            v9 = R.prereg_sec9_sha(txt)['c3_rules.py']
+            self.assertIn(v9, (None, sec['c3_rules.py']))                         # D-038：第九節 code sha 未填，或與實測相符
+            R.B14.Data = boom                                                     # 先設哨兵：無論第九節填否都不讀資料
+            if v9 is None:
+                with self.assertRaises(R.C3Error):
+                    R.run_stage('D', _ledger=ok_ledger)                           # 第九節未填 → 拒絕
+            else:
+                with self.assertRaises((R.C3Error, Sentinel)):
+                    R.run_stage('D', _ledger=ok_ledger)                           # 已填：sha 不符即拒絕，全符即至哨兵
+            R.B14.Data = orig
             bad = good.replace(sec['A13Rate'], '0' * 64)
             with self.assertRaises(R.C3Error):
                 R.run_stage('D', _ledger=ok_ledger, _sec9_text=bad)               # 資料 sha 不符 → 拒絕
