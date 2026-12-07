@@ -260,6 +260,7 @@ class GitAnchor:
         self.root = Path(root)
         self.errata_rel = errata_rel if errata_rel is not None else (ERRATA.relative_to(REPO_ROOT).as_posix() if Path(root) == REPO_ROOT else None)
         self._unreach = None
+        self.require_pushed = Path(root) == REPO_ROOT          # F2：正式 repo 的放行 commit 必須已 push（origin/<本分支> 可達）；測試 repo 可手動開啟
         self.out = Path(os.path.realpath(out_dir))
         self.anchor_commit = anchor_commit
         self.git = git_binary()
@@ -543,6 +544,16 @@ class GitAnchor:
             if names != [self.errata_rel]:
                 return dict(error=f'引入放行行的 commit {c[:12]} 同時改動了 ERRATA.txt 以外的檔 {[x for x in names if x != self.errata_rel][:4]}'
                                   '（F2：放行須單獨一個只改 ERRATA.txt 的 commit），不放行')
+        if self.require_pushed:
+            up = f'refs/remotes/origin/{self.branch}'
+            p = self._git('rev-parse', '--verify', '--quiet', up + '^{commit}')
+            upc = p.stdout.decode().strip()
+            if p.returncode != 0 or not upc:
+                return dict(error=f'找不到 {up}（F2：放行 commit 須先 push 到共用 repo，供 MON 稽核），不放行')
+            self._verify_ids([(upc, 'commit')])
+            for c, _ in intro:
+                if not self.is_ancestor(c, upc):
+                    return dict(error=f'引入放行行的 commit {c[:12]} 尚未 push（不是 {up} 的祖先；F2：放行須先公開到共用 repo），不放行')
         c = intro[-1][0]
         ci = self.commit_info(c)
         return dict(commit=c, author=ci['author'].split('<')[0].strip(), time=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(ci['ctime'] or 0)),
@@ -1441,6 +1452,12 @@ class EventTable(dict):
     """F3：{日期: 事件 dict}；另記 twt_months＝已讀到（git HEAD 已 commit／測試資料夾）的 TWT49U 月份集合（'YYYY-MM'）。"""
     twt_months = frozenset()
     twt_label = ''
+
+    def derive(self, d):
+        """同一 TWT49U 月份資訊、換成內容 d 的事件表（測試與內部用）。"""
+        t = EventTable(d)
+        t.twt_months, t.twt_label = self.twt_months, self.twt_label
+        return t
 
 
 def load_e50_events(anchor=None, events_path=None, twt_dir=None, start=None, end=None):

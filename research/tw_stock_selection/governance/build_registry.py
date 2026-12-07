@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TS = HERE.parent                       # research/tw_stock_selection
 AG = TS / 'agents'
-EXCL_DIRS = ('live_tracking', 'o_forward_infra_live', 'o_g8p2a_protocol_addendum')
+EXCL_DIRS = ('live_tracking', 'o_forward_infra_live', 'o_g8p2a_protocol_addendum', 'comp01_taifex_sweep', 'data01_source_map')
 EXCL_SUB = ('/dry', '/replicate', '/monitor', '/forward', '/rep_', '/v2_bug', '/archive')
 
 # ------------------------------------------------------------------ 家族定義
@@ -282,7 +282,7 @@ def scan_series():
     import pyarrow.parquet as pq
     import numpy as np
     pat = re.compile(r'(nav|ret|excess|daily|series|family|equity|sleeve)', re.I)
-    skip = re.compile(r'(trade|ledger|pick|lots|event|holding|position|signal|panel|cache|price|ohlc|count|base_daily|compare|recompute|yahoo|tw5m|official_daily|stocker)', re.I)
+    skip = re.compile(r'(taifex|txo|trade|ledger|pick|lots|event|holding|position|signal|panel|cache|price|ohlc|count|base_daily|compare|recompute|yahoo|tw5m|official_daily|stocker)', re.I)
     for d in sorted(os.listdir(AG)):
         p = AG / d
         if not p.is_dir() or d in EXCL_DIRS: continue

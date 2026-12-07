@@ -107,7 +107,7 @@ _fac = _ratio_nodiv / (float(FZ.loc[d_c, 'adj']) / float(FZ.loc[_pp, 'adj']))
 e_c4.loc[e_c4.index >= d_c, 'adj'] *= _fac
 st, msg = catch(lambda: F.e50_fwd_check(e_c4, REF_LAST, SRC, EVS))
 rec('D1', 'D1c4', f'除息日 {d_c.date()} 漏算整筆股利（含息日報酬＝價格報酬 {_ratio_nodiv:.6f}；MON-56 S09）', 'DataError（E2）', st == 'DATAERROR' and str(d_c.date()) in msg, msg[:300])
-EV_MISS = {d: v for d, v in EVS.items() if d != d_c}
+EV_MISS = EVS.derive({d: v for d, v in EVS.items() if d != d_c})
 st, msg = catch(lambda: F.e50_fwd_check(e_hist, REF_LAST, SRC, EV_MISS))
 rec('D1', 'D1c5', f'事件檔缺 {d_c.date()} 那一筆（tsd 顯示當日除權息）', 'NotReady（rc2，待事件檔更新並 commit）', st == 'NOTREADY' and str(d_c.date()) in msg, msg[:300])
 st, msg = catch(lambda: F.e50_fwd_check(e_hist, REF_LAST, SRC, None))
@@ -195,13 +195,24 @@ rec('D5', 'D5b', '登錄後 tsd 事後修正 2330 一日收盤 +0.5：只改工�
 rec('D5', 'D5e', 'E1(a)：工作目錄的 tsd 月檔與 HEAD 不同（未 commit 的修改）時建立快照', 'Refused（rc5），未建快照', st_wt == 'REFUSED' and 'E1' in msg_wt and '未 commit' in msg_wt, msg_wt[:250])
 rec('D5', 'D5c', '快照終點超過 tsd 涵蓋（tsd 只到 11 月）', 'NotReady（登錄 rc2）', st == 'NOTREADY', msg[:200])
 st, msg = catch(lambda: F.make_tsd_snapshot(tg2, '2026-10-23', '2026-11-20', codes))
-late_m = __import__('re').search(r'FWD6-ACCEPT-TSD-LATE ([0-9a-f]+)', msg)
-rec('D5', 'D5f', 'E1(c)：HEAD（c0002）的 11-16 已在 c0001 定案（其後已有 ≥2 市場日），c0002 改了它 → 以 c0002 建快照', 'Refused（定案後修正；訊息附 ERRATA 解除記號）',
-    st == 'REFUSED' and late_m is not None, msg[:250])
-tg3 = F.SimTsd(HIST, worktree=TC, errata=f'FWD6-ACCEPT-TSD-LATE {late_m.group(1) if late_m else "x"}\n')
+late_m = __import__('re').search(r'差異摘要前 16 碼 ([0-9a-f]{16})', msg)
+rec('D5', 'D5f', 'E1(c)：HEAD（c0002）的 11-16 已在 c0001 定案（其後已有 ≥2 市場日），c0002 改了它 → 以 c0002 建快照', 'Refused（定案後修正；FWD-06 F2：訊息只附摘要前 16 碼）',
+    st == 'REFUSED' and late_m is not None and 'FWD7-ACCEPT' not in msg, msg[:250])
+F.set_operator(explain=True)
+_cap = __import__('io').StringIO(); _so = sys.stdout; sys.stdout = _cap
+catch(lambda: F.make_tsd_snapshot(F.SimTsd(HIST, worktree=TC), '2026-10-23', '2026-11-20', codes))
+sys.stdout = _so
+F.set_operator()
+_full = __import__('re').search(r'完整摘要 ([0-9a-f]{64})', _cap.getvalue())
+_dg = _full.group(1) if _full else 'x'
+tg3 = F.SimTsd(HIST, worktree=TC, errata=f'{F.REL_SECTION}\nFWD7-ACCEPT-TSD-LATE {_dg} 2026-12-07 理由：上游合法修正（模擬） 核准：總監\n')
+st_n, _ = catch(lambda: F.make_tsd_snapshot(tg3, '2026-10-23', '2026-11-20', codes))
+F.set_operator(accept=[_dg[:16]])
 st, out3 = catch(lambda: F.make_tsd_snapshot(tg3, '2026-10-23', '2026-11-20', codes))
-rec('D5', 'D5g', '同 D5f，ERRATA（HEAD）已寫入該差異摘要的 FWD6-ACCEPT-TSD-LATE 記號', '通過；meta 記 late_n＝1、late_accepted＝True',
-    st == 'OK' and out3[1]['tsd_git']['late_n'] == 1 and out3[1]['tsd_git']['late_accepted'], (str(out3[1]['tsd_git']['late'][:1]) if st == 'OK' else out3)[:250])
+F.set_operator()
+rec('D5', 'D5g', '同 D5f，ERRATA（HEAD）「FWD7 放行」章節已寫入該差異摘要的放行行（--explain 取完整摘要）；先不帶、再帶 --accept',
+    '不帶 → Refused；帶 → 通過；meta 記 late_n＝1、late_accepted＝True',
+    st_n == 'REFUSED' and st == 'OK' and out3[1]['tsd_git']['late_n'] == 1 and out3[1]['tsd_git']['late_accepted'], (str(out3[1]['tsd_git']['late'][:1]) if st == 'OK' else out3)[:250])
 TU = SCR / 'tsd_unsettled'; (TU / '2026').mkdir(parents=True)
 shutil.copy2(TSD / '2026' / '2026-10.parquet', TU / '2026' / '2026-10.parquet')
 _x = pd.read_parquet(TSD / '2026' / '2026-11.parquet'); _x[_x['date'].astype(str).str[:10] <= '2026-11-23'].to_parquet(TU / '2026' / '2026-11.parquet', index=False)

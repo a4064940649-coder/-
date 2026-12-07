@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FWD-05：MON-56 缺陷 E1～E8 的修正證明（v7）。原 MON-56 攻擊腳本（agents/data_monitor/mon56/mon56_d5.py、mon56_git.py、mon56_d1_data.py）的情境移植到 v7，
+"""FWD-05：MON-56 缺陷 E1～E8 的修正證明（自 test_v6 移植到 v7；FWD-06 預期改變：P1b／P1c／E5 改用 v7 F2 放行格式與 --accept；E2e 改 rc0 並加 E2e2；Repo commit 時間改 1800000000（F5））。原 MON-56 攻擊腳本（agents/data_monitor/mon56/mon56_d5.py、mon56_git.py、mon56_d1_data.py）的情境移植到 v7，
 並加上修正後的對照情境。暫存 git repo 一律以 Python 直接寫 git 物件（blob／tree／commit）、refs、reflog（沿用 MON-56 mon56_git.py 的 Repo 寫法）；
 不執行任何寫入型 git 指令；v7 只以 /usr/bin/git 唯讀讀取。真實資料只讀；真實 repo 只做唯讀 git。
   E1  tsd 快照綁 git HEAD：P0 對照（偽造面板對誠實 tsd 不符）；P1 工作目錄 tsd 被暫改 → 登錄 rc5；P1b 偽造 tsd 以新 commit 疊在誠實版之上（定案後修正）→ rc5；
@@ -79,7 +79,7 @@ class Repo:
             (self.gd / d).mkdir(parents=True, exist_ok=True)
         (self.gd / 'HEAD').write_text('ref: refs/heads/main\n')
         (self.gd / 'config').write_text('[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tlogallrefupdates = true\n[gc]\n\tauto = 0\n')
-        self.t = 1767000000
+        self.t = 1800000000            # FWD-06：F5 要求 tsd commit 時間不早於其市場日（原 1767000000＝2025-12-29 早於資料日）
 
     def obj(self, typ, data):
         h = hashlib.sha1(f'{typ} {len(data)}\0'.encode() + data).hexdigest()
@@ -203,9 +203,13 @@ seg_h = F.segment_compare(CX, ul, F.live_tsd(TSD_H))
 rec('E1', 'P0', '對照（MON-56 P0）：cache_X 對誠實 tsd 比對', '不符（偽造被抓）', not seg_h['ok'] and seg_h['n_mismatch'] > 0, f"不符 {seg_h['n_mismatch']} 筆")
 
 
-def reg(cache, out, sim, repo, note=''):
+def reg(cache, out, sim, repo, note='', extra=()):
     return run(PY + ['forward/v7/register_inputs_v7.py', '--panel-cache', cache, '--e50', E50, '--out-dir', out, '--anchor-sim', sim, '--note', note,
-                     '--tsd-daily', repo.root / 'tsd', '--tsd-git-repo', repo.root])
+                     '--tsd-daily', repo.root / 'tsd', '--tsd-git-repo', repo.root, *extra])
+
+
+def rel_errata(kind, oid, head='', reason='上游合法修正（模擬）'):
+    return (head + f'\n{F.REL_SECTION}\nFWD7-ACCEPT-{kind} {oid} 2026-12-07 理由：{reason} 核准：總監\n').encode()
 
 
 def acc(cache, out, sim, repo):
@@ -233,19 +237,26 @@ rec('E1', 'P1', 'MON-56 P1：登錄當下工作目錄 tsd 被暫時改成與偽�
 r1.checkout(FX)
 c_x = r1.commit(FX, [c_h], msg='tsd "revision"'); r1.set_ref('refs/heads/main', c_x, 'commit: tsd revision')
 rc, o = reg(CX, O1, S1, r1, 'P1b')
-mlate = re.search(r'FWD6-ACCEPT-TSD-LATE ([0-9a-f]{16,64})', o)
-rec('E1', 'P1b', '偽造 tsd 已 commit（疊在誠實版之上；偽造日在誠實版中已定案）', 'rc5（E1：定案後修正），訊息附 ERRATA 解除記號',
-    rc == 5 and mlate is not None and not any(O1.iterdir()), last(o)[:300])
+m16 = re.search(r'差異摘要前 16 碼 ([0-9a-f]{16})', o)
+rcx, ox = reg(CX, O1, S1, r1, 'P1b-explain', ('--explain',))
+mlate = re.search(r'完整摘要 ([0-9a-f]{64})', ox)
+rec('E1', 'P1b', '偽造 tsd 已 commit（疊在誠實版之上；偽造日在誠實版中已定案）；再以 --explain 取完整摘要',
+    'rc5（E1：定案後修正）；訊息只附摘要前 16 碼、不附可複製的完整記號（F2）；--explain 印完整摘要、仍 rc5 不寫檔',
+    rc == 5 and m16 is not None and 'FWD7-ACCEPT' not in o and rcx == 5 and mlate is not None and mlate.group(1) not in o
+    and mlate.group(1).startswith(m16.group(1)) and not any(O1.iterdir()), last(o)[:300])
 # P1c：總監放行路徑（ERRATA.txt 在 HEAD 寫入解除記號）→ 可登錄；記錄 late_n 與 late_accepted
 if mlate:
-    FXE = dict(FX, **{'ERRATA.txt': f'模擬：{CODE} 10-23 起成交值為上游合法修正。\nFWD6-ACCEPT-TSD-LATE {mlate.group(1)}\n'.encode()})
+    FXE = dict(FX, **{'ERRATA.txt': rel_errata('TSD-LATE', mlate.group(1), f'模擬：{CODE} 10-23 起成交值為上游合法修正。')})
     r1.checkout(FXE)
     c_xe = r1.commit(FXE, [c_x], msg='errata'); r1.set_ref('refs/heads/main', c_xe, 'commit: errata')
-    rc, o = reg(CX, O1, S1, r1, 'P1c')
+    rc0_, o0_ = reg(CX, O1, S1, r1, 'P1c-noack')
+    rc, o = reg(CX, O1, S1, r1, 'P1c', ('--accept', mlate.group(1)[:16]))
     jm = json.loads((O1 / 'inputs_manifest_v6_1.json').read_text()) if (O1 / 'inputs_manifest_v6_1.json').exists() else {}
     tg_ = (jm.get('tsd_snapshot') or {}).get('tsd_git') or {}
-    rec('E1', 'P1c', '同 P1b，ERRATA.txt（HEAD 已 commit）寫入該差異摘要的 FWD6-ACCEPT-TSD-LATE 記號（總監查明為上游合法修正）', 'rc0；manifest 記 late_n＞0、late_accepted',
-        rc == 0 and tg_.get('late_n', 0) > 0 and tg_.get('late_accepted') is True, f"rc{rc}；late_n {tg_.get('late_n')}；{last(o)[:200]}")
+    rec('E1', 'P1c', '同 P1b，ERRATA.txt「FWD7 放行」章節以單獨 commit 寫入該差異摘要的放行行（v7 F2 格式）；先不帶、再帶 --accept 前 16 碼',
+        '不帶 --accept → rc5；帶 → rc0；manifest 記 late_n＞0、late_accepted、release（commit＝引入的 ERRATA commit）',
+        rc0_ == 5 and rc == 0 and tg_.get('late_n', 0) > 0 and tg_.get('late_accepted') is True and (tg_.get('release') or {}).get('commit') == c_xe,
+        f"不帶 rc{rc0_}；帶 rc{rc}；late_n {tg_.get('late_n')}；release {str((tg_.get('release') or {}).get('commit'))[:12]}；{last(o)[:200]}")
 else:
     rec('E1', 'P1c', 'ERRATA 放行路徑', 'rc0', False, '前一步未給記號')
 
@@ -358,7 +369,17 @@ EVT = SCR / 'events_no0721.csv'
 _evraw = (RS / 'raw/e50_tr_official/etf_0050_events.csv').read_bytes().decode('utf-8')
 EVT.write_text(''.join(l for l in _evraw.splitlines(True) if not l.startswith('2026-07-21')), encoding='utf-8')
 rc, o, wrote = mc(FZP, ('--events', EVT))
-rec('E2', 'E2e', '事件檔（測試替代檔）缺 2026-07-21（tsd 顯示當日除權息）', 'rc2（待事件檔更新並 commit；不得以寬鬆界限放行）', rc == 2 and '2026-07-21' in o and not wrote, last(o)[:250])
+rec('E2', 'E2e', '事件檔（測試替代檔）缺 2026-07-21，但 TWT49U（git HEAD）有該日息 0.6、tsd 當日顯示除息（FWD-06 F8：v7 預期改變，v6 為 rc2）',
+    'rc0（v7：股利以 TWT49U 為必要來源，事件檔只在分割／含糊日必要）', rc == 0 and not wrote, last(o)[:250])
+import gzip as _gz
+TWD = SCR / 'twt_no0721'
+shutil.copytree(RS / 'raw/twt49u/twse-exright', TWD)
+_tf = TWD / '2026' / '2026-07.csv.gz'
+_tl = _gz.decompress(_tf.read_bytes()).decode('utf-8').splitlines(True)
+_tf.write_bytes(_gz.compress(''.join(l for l in _tl if not (l.startswith('2026-07-21') and ',0050,' in l)).encode('utf-8')))
+rc, o, wrote = mc(FZP, ('--twt-dir', TWD))
+rec('E2', 'E2e2', 'TWT49U（測試替代檔）缺 2026-07-21 的 0050 息、事件檔有（F3：息事件必須 TWT49U 有該日；該月已 commit）', 'rc4（兩來源不一致）',
+    rc == 4 and '2026-07-21' in o and not wrote, last(o)[:250])
 EVB = SCR / 'events_bad0721.csv'
 EVB.write_text(''.join((l.replace(',0.6,', ',0.61,', 1) if l.startswith('2026-07-21') else l) for l in _evraw.splitlines(True)), encoding='utf-8')
 st, msg = catch(lambda: F.load_e50_events(events_path=EVB, twt_dir=RS / 'raw/twt49u/twse-exright', start='2026-07-01', end='2026-07-31'))
@@ -367,10 +388,10 @@ rec('E2', 'E2f', '兩事件來源不一致（etf_0050_events 07-21 息 0.61、TW
 src = F.live_tsd()
 e_h = FZ.copy()
 ev_good, _ = F.load_e50_events(F.GitAnchor(F.FWD), start='2026-07-01', end='2026-11-20')
-ev_kind = {d: dict(v, kind='權') for d, v in ev_good.items()}
+ev_kind = ev_good.derive({d: dict(v, kind='權') for d, v in ev_good.items()})
 st, msg = catch(lambda: F.e50_fwd_check(e_h, pd.Timestamp('2026-06-30'), src, ev_kind))
 rec('E2', 'E2g', '事件種類不是「息／分割」（例：配股「權」）', 'Refused（v7 不自動核對，人工處理）', st == 'REFUSED' and '不支援' in msg, msg[:200])
-ev_pc = {d: dict(v, prev_close=v['prev_close'] + 0.05) for d, v in ev_good.items()}
+ev_pc = ev_good.derive({d: dict(v, prev_close=v['prev_close'] + 0.05) for d, v in ev_good.items()})
 st, msg = catch(lambda: F.e50_fwd_check(e_h, pd.Timestamp('2026-06-30'), src, ev_pc))
 rec('E2', 'E2h', '事件檔前收與 tsd 前一成交日收盤不同（+0.05）', 'DataError', st == 'DATAERROR' and '前收' in msg, msg[:200])
 
@@ -432,20 +453,26 @@ f2 = dict(BASE, **{'fwd/forward_tracker.csv': HDR + b'2026-12-31T13:30:00Z,decis
 c1b = r.commit(f2, [c0], 'decision (amend)'); r.set_ref('refs/heads/main', c1b, 'commit (amend): decision')
 r.checkout(f2)
 g1, m1 = r.anchor_try(c0)
-r.checkout({'ERRATA.txt': f'FWD6-ACCEPT-REFLOG {c1}\n'.encode()})
+F.set_operator(accept=[c1[:12]])
+r.checkout({'ERRATA.txt': rel_errata('REFLOG', c1)})
 g2, m2 = r.anchor_try(c0)
-f3 = dict(f2, **{'ERRATA.txt': f'12-31 列 amend 揭露。\nFWD6-ACCEPT-REFLOG {c1}\n'.encode()})
+f3 = dict(f2, **{'ERRATA.txt': rel_errata('REFLOG', c1, '12-31 列 amend 揭露。')})
 c2 = r.commit(f3, [c1b], 'errata'); r.set_ref('refs/heads/main', c2, 'commit: errata')
 g3, m3 = r.anchor_try(c0)
-f4 = dict(f2, **{'ERRATA.txt': f'FWD6-ACCEPT-REFLOG {c1[:-1]}0\n'.encode()})
+F.set_operator(accept=[])
+g3n, m3n = r.anchor_try(c0)
+F.set_operator(accept=[c1[:12]])
+f4 = dict(f2, **{'ERRATA.txt': rel_errata('REFLOG', c1[:-1] + '0')})
 r.checkout(f4)
 c3_ = r.commit(f4, [c2], 'errata wrong id'); r.set_ref('refs/heads/main', c3_, 'commit: errata2')
 g4, m4 = r.anchor_try(c0)
-rec('E5', 'E5a', 'MON-56 G2：amend 改了紀錄列後跑 v7', 'rc5，訊息寫明 gc.auto＝0 不會自動過期與解除程序（FWD6-ACCEPT-REFLOG）',
-    g1 == 'rc5' and 'FWD6-ACCEPT-REFLOG' in m1 and '不會自動消失' in m1, m1[:300])
+rec('E5', 'E5a', 'MON-56 G2：amend 改了紀錄列後跑 v7', 'rc5，訊息寫明 gc.auto＝0 不會自動過期與 v7 放行程序（F2：不附可複製的完整記號）',
+    g1 == 'rc5' and 'FWD7 放行' in m1 and '不會自動消失' in m1 and c1 not in m1, m1[:300])
 rec('E5', 'E5b', '解除記號只寫在工作目錄的 ERRATA.txt（未 commit）', 'rc5（只認 HEAD 版本）', g2 == 'rc5', m2[:120])
-rec('E5', 'E5c', '解除記號（被取代 commit 的完整 id）寫進 HEAD 已 commit 的 ERRATA.txt', '放行', g3 == 'pass' and c1 in m3, m3[:200])
+rec('E5', 'E5c', '放行行（v7 F2 格式、被取代 commit 的完整 id）以只改 ERRATA.txt 的 commit 寫進 HEAD，命令列 --accept 前 12 碼', '放行', g3 == 'pass' and c1 in m3, m3[:200])
+rec('E5', 'E5c2', '同 E5c，但命令列未帶 --accept（F2：須執行者確認）', 'rc5', g3n == 'rc5' and '--accept' in m3n, m3n[:200])
 rec('E5', 'E5d', 'ERRATA 記號的 commit id 不符（最後一碼不同）', 'rc5', g4 == 'rc5', m4[:120])
+F.set_operator(accept=[])
 # E6（G1、G3a、G3b、G3c）
 r = Repo('g_e6a')
 c0 = r.commit(BASE, msg='anchor'); r.set_ref('refs/heads/main', c0, 'commit (initial): anchor')

@@ -370,13 +370,13 @@ if not ONLY or 'A' in ONLY:
         '殘餘：tsd 是唯一第二來源；面板由 tsd 產生時 A5 只證明「面板＝tsd」，不證明資料正確')
 
     # ---------------- 選組閘門：先建一個驗收 PASS 的組 #1（測試流程），供 A04～A08
-    def reg(cache, e50p, out, sim, note='', tsd=TSD):
+    def reg(cache, e50p, out, sim, note='', tsd=TSD, extra=()):
         return run(PY + ['forward/v7/register_inputs_v7.py', '--panel-cache', cache, '--e50', e50p, '--out-dir', out, '--anchor-sim', sim, '--note', note,
-                         '--tsd-daily', tsd])
+                         '--tsd-daily', tsd, *extra])
 
-    def acc(cache, e50p, out, sim, tsd=TSD, skip_b=True, bg=False):
+    def acc(cache, e50p, out, sim, tsd=TSD, skip_b=True, bg=False, extra=()):
         a = PY + (['-u'] if bg else []) + ['forward/v7/acceptance_check_v7.py', '--panel-cache', cache, '--e50', e50p, '--out-dir', out, '--anchor-sim', sim,
-                                           '--tsd-daily', tsd] + (['--skip-b'] if skip_b else [])
+                                           '--tsd-daily', tsd] + (['--skip-b'] if skip_b else []) + list(extra)
         return run(a, bg=bg)
 
     def gate(out, sim, tsd=TSD, s=S):
@@ -416,11 +416,16 @@ if not ONLY or 'A' in ONLY:
     CR = mkcache('cache_rev', rmod)
     rcL, oL = reg(CR, ER2, G1, S1, '組 #2：依修正後 tsd 重建（未揭露）', tsd=TSDR)
     import re as _re
-    _m = _re.search(r'FWD6-ACCEPT-TSD-LATE ([0-9a-f]{16,64})', oL)
-    if _m:                                             # 總監查明為上游合法修正 → ERRATA 揭露＋解除記號（模擬 HEAD 的 ERRATA.txt）
-        (Path(S1) / 'ERRATA.txt').write_text(f'模擬：{kk} 2026-11-16 收盤為上游合法修正。\nFWD6-ACCEPT-TSD-LATE {_m.group(1)}\n', encoding='utf-8')
-    rcR, oR = reg(CR, ER2, G1, S1, '組 #2：依修正後 tsd 重建（ERRATA 已揭露）', tsd=TSDR); F.sim_commit(G1, S1)
-    rc3, o3 = acc(CR, ER2, G1, S1, tsd=TSDR); F.sim_commit(G1, S1)
+    _m16 = _re.search(r'差異摘要前 16 碼 ([0-9a-f]{16})', oL)          # FWD-06（F2）：rc5 訊息只附前 16 碼；完整摘要以 --explain 取得
+    _oe = reg(CR, ER2, G1, S1, '--explain', tsd=TSDR, extra=('--explain',))[1]
+    _m = _re.search(r'完整摘要 ([0-9a-f]{64})', _oe) if _m16 else None
+    _acc = ()
+    if _m:                                             # 總監查明為上游合法修正 → ERRATA「FWD7 放行」章節＋命令列 --accept（模擬 HEAD 的 ERRATA.txt）
+        (Path(S1) / 'ERRATA.txt').write_text(f'模擬：{kk} 2026-11-16 收盤為上游合法修正。\n{F.REL_SECTION}\n'
+                                             f'FWD7-ACCEPT-TSD-LATE {_m.group(1)} 2026-12-07 理由：上游合法修正（模擬） 核准：總監\n', encoding='utf-8')
+        _acc = ('--accept', _m.group(1)[:16])
+    rcR, oR = reg(CR, ER2, G1, S1, '組 #2：依修正後 tsd 重建（ERRATA 已揭露）', tsd=TSDR, extra=_acc); F.sim_commit(G1, S1)
+    rc3, o3 = acc(CR, ER2, G1, S1, tsd=TSDR, extra=_acc); F.sim_commit(G1, S1)
     gR2 = gate(G1, S1, tsd=TSDR)
     rec('A04', '可用性（N4 誤擋／卡死）', f'組 #1 驗收 PASS 後，上游修正 tsd（{kk} 11-16 收盤 +0.05；raw/tsd_extra/daily/_revisions.tsv 已有 11-30、12-01 兩次真實事後修正）；'
         '資料組依修正後 tsd 重建組 #2 並驗收 PASS',
