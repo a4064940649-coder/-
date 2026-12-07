@@ -33,3 +33,7 @@
 [防住／通過] U01_2025-07 真實資料（凍結含息檔、真實 tsd、真實主／交叉日曆）測試模式 --month 2025-07 → rc0；[2025-07] N2/D13 ≤2026-11-20 共 5754 列與凍結含息檔相同；位元組前綴＝凍結檔（145545 bytes，D13）（git HEAD ad2b8ac7900d（/home/user/-）:e50_spliced.csv（sha 54b94cda4e9a））；D1 含息檔無凍結檔最後一日 2026-11-20 之後的列（D1 無需比對）；N1/N3/D6 停牌（tsd 無 0050 有成交列、OHLC 也無）5 日：['2025-06-11', '2025-06-12', '2025-06-13', '2025-06-16', '2025-06-17']；最長連續  (494s)
 [★缺陷] U02o 正式 tracker --dry（v7 尚未 commit） → rc0；  execution 列未寫：未提供 OHLC 檔（開盤價待補，下次再跑）  (508s)
 [防住／通過] U02 測試模式 --dry（真實 tsd、真實主／交叉日曆、HEAD 凍結參考）：2026-11，含息檔＝凍結檔逐字＋tsd 0050 收盤比延伸到 12-04 → rc0；[2026-11] N2/D13 ≤2026-11-20 共 5754 列與凍結含息檔相同；位元組前綴＝凍結檔（145545 bytes，D13）（git HEAD ad2b8ac7900d（/home/user/-）:e50_spliced.csv（sha 54b94cda4e9a））；D1 2026-11-23～2026-12-04 共 10 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）（E2 事件 0 筆（2026-11-21～2026-12-04；git HEAD ad2b8ac7900d（/home/user/-）:raw/e50_tr_official/etf_005  (508s)
+[防住／通過] U03 同 U02（正式 --dry 與測試模式各一次），但 PATH 前面放「只記錄、照轉」的假 git → rc0/rc0；假 git 被呼叫 0 次；與 G03 合看：能改 PATH 的人可讓 check_records 看到假的 HEAD 內容（修法：/usr/bin/git 寫死，或核對 shutil.which("git") 的 realpath）  (523s)
+[防住／通過] U04 LONG 組在 long_base_v3/ 新增一支研究程式 s140_new_study.py（以副本模擬）；再加一個會遮蔽 pandas 的 pandas.py → OK／REFUSED import 防護（N11／D14）不符：/tmp/claude-0/-home-user/4a4e21；REFUSED import 防護（N11／D14）不符：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_mon55/data/long_base_v3_newfile_only/pandas.py：名稱會遮蔽可被 import 的模組 pandas，且不是該模組的登錄檔  (523s)
+[防住／通過] Z forward/ 頂層檔測前後 sha＋mtime → 37 檔；改動 []；  (523s)
+缺陷 2／38；523s

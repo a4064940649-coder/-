@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""FWD-05：MON-55 的 mon55_data_e2e.py 移植到 v7（原檔不改；攻擊情境逐項沿用）。v7 的「defect」＝v7 仍未防住（或該情境 v7 預期不符）。
+"""FWD-06 預期改變：A04 改用 v7 F2 放行（--explain 取完整摘要、ERRATA「FWD7 放行」章節、--accept）；U02o 依 v7 是否已在 git HEAD 判定預期。
+FWD-05：MON-55 的 mon55_data_e2e.py 移植到 v7（原檔不改；攻擊情境逐項沿用）。v7 的「defect」＝v7 仍未防住（或該情境 v7 預期不符）。
 預期的改變（v7 修正後，逐項寫在 expect_v7 欄）：
   E06（D12）rc2 不寫 execution；H02（D6）rc4；H04（D7）rc0（無成交列不算成交 → 停牌）；P01～P03（D1／N2 延到 11-20）rc4；P06（D11）rc4；
   P04（D13）仍 rc4（設計：延伸檔須以凍結檔位元組開頭）；P05（D13）改為 rc4（以 repr 重寫整檔＝不是凍結檔逐字，依 SPEC_v7 十-2 交付規格拒；MON-55 時預期 rc0，屬刻意改變）；
@@ -417,7 +418,7 @@ if not ONLY or 'A' in ONLY:
     rcL, oL = reg(CR, ER2, G1, S1, '組 #2：依修正後 tsd 重建（未揭露）', tsd=TSDR)
     import re as _re
     _m16 = _re.search(r'差異摘要前 16 碼 ([0-9a-f]{16})', oL)          # FWD-06（F2）：rc5 訊息只附前 16 碼；完整摘要以 --explain 取得
-    _oe = reg(CR, ER2, G1, S1, '--explain', tsd=TSDR, extra=('--explain',))[1]
+    _oe = reg(CR, ER2, G1, S1, 'explain', tsd=TSDR, extra=('--explain',))[1]
     _m = _re.search(r'完整摘要 ([0-9a-f]{64})', _oe) if _m16 else None
     _acc = ()
     if _m:                                             # 總監查明為上游合法修正 → ERRATA「FWD7 放行」章節＋命令列 --accept（模擬 HEAD 的 ERRATA.txt）
@@ -533,7 +534,14 @@ if not ONLY or 'U' in ONLY:
     maxd = float((r_ratio - t_ratio).abs().max())
     rc, o = run(PY + ['forward/v7/monthly_check_v7.py', '--month', '2026-11', '--e50', ER, '--tracker', SCR / 'trk_u02.csv', '--dry'])
     rc_o, o_o = run(PY + ['forward/v7/monthly_check_v7.py', '--month', '2026-11', '--e50', ER, '--dry'])
-    rec('U02o', '可用性（正式模式）', '正式 tracker --dry（v7 尚未 commit）', 'rc5（未 commit → 拒；不寫檔）', f'rc{rc_o}', not (rc_o == 5 and '未 commit' in o_o), tail(o_o, 1)[:250])
+    _gh = subprocess.run(['/usr/bin/git', '-C', '/home/user/-', 'show', 'HEAD:research/tw_stock_selection/agents/mix05/forward/v7/fwdv7lib.py'], capture_output=True)
+    _v7_head = _gh.returncode == 0 and _gh.stdout == (FWD / 'v7' / 'fwdv7lib.py').read_bytes()
+    _code_head = subprocess.run(['/usr/bin/git', '-C', '/home/user/-', 'show', 'HEAD:research/tw_stock_selection/agents/mix05/forward/CODE_v7.sha256'], capture_output=True)
+    _v7_head = _v7_head and _code_head.returncode == 0 and _code_head.stdout == (FWD / 'CODE_v7.sha256').read_bytes()
+    # FWD-06：本 session 期間，他處的「進行中快照」commit 會把工作中的 v7 檔一併 commit；預期依 HEAD 狀態而定
+    rec('U02o', '可用性（正式模式）', f'正式 tracker --dry（v7 與 CODE_v7 {"已" if _v7_head else "未"}＝git HEAD）',
+        'HEAD＝工作目錄 → rc0 只印不寫；否則 rc5（未 commit → 拒；不寫檔）', f'rc{rc_o}',
+        not ((rc_o == 0 and '判斷日' in o_o) if _v7_head else (rc_o == 5 and '未 commit' in o_o)), tail(o_o, 1)[:250])
     rec('U02', '可用性（D1 真實資料）', '測試模式 --dry（真實 tsd、真實主／交叉日曆、HEAD 凍結參考）：2026-11，含息檔＝凍結檔逐字＋tsd 0050 收盤比延伸到 12-04',
         'rc0、D1 逐日報酬相符', f'rc{rc}', not (rc == 0 and 'D1 2026-11-23～' in o), f"{first_line(o, 'N2')}｜{first_line(o, '判斷日')}｜佐證：凍結含息檔 10-23～11-20 逐日報酬與 tsd 0050 收盤比最大差 {maxd:.2e}（可作 N2 前推段核對）")
     fb = SCR / 'fakebin_log'; fb.mkdir(exist_ok=True); lg = SCR / 'git_calls.log'
