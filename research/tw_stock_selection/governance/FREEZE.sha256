@@ -3,31 +3,37 @@
 # 驗證：cd research/tw_stock_selection/governance && grep -v '^#' FREEZE.sha256 | sha256sum -c ；並執行 python3 -I -B gov03_registry.py verify（PREFIX＋逐列鏈）。
 # build_registry.py 已凍結且有 refuse_if_frozen() 防重跑（FREEZE 存在、已有 CORR 列、PREFIX 不符或鏈檔存在即拒絕）；更正一律以新增更正列（MT_SPEC v1.2 6.0、6.1）。
 # trial_registry.csv 只增不改，不列入 -c（之後追加會改變全檔雜湊）；以下 PREFIX 行各為前 n 行（含 CRLF）的 sha256，驗證：head -n <n> trial_registry.csv | sha256sum
-# PREFIX c4a175121ff8f5719da93afcb80d8e944707a8a3c7821aff600f2ba9c6ea271e  trial_registry.csv[行1-275]（GOV-02，表頭＋274 列）
-# PREFIX d1ebd1372481bb4cae28924d61f0ac67ee9bff3730308c5add47e8366e47d2e8  trial_registry.csv[行1-285]（GOV-03 追加第 276～284 列後全檔）
-# PREFIX 9c397bb72595517c7bad0861026c9eccbbda8dd6d51871ff335b17999587744c  trial_registry.csv[行1-325]（GOV-04 追加第 285～324 列後全檔；UTC 2026-12-07T15:06:18Z）
-# CHAIN 325 20d7594641027312567edfddc53016f3b06387da707022be6205526db089bd32  registry_chain.txt 最末鏈值（第 325 行；GOV-04 更新）
 # 歷史（已被取代，不納入 -c）：
 # GOV-02 3c61b34038e54bb4bcf425f2ca764e5ae5d5ef7f3522bff8c0fc31c65da3dead  build_registry.py
 # GOV-02 5fd02f086c94d80b0281cbb753907d5c1bb7ace4bf1ec4c0dc8016c31c17bdc0  mtlib.py
 # GOV-02 b7224f615409b93c015fa0a261fc1daf972a8cb0836c26161622a8616ed6967c  MULTIPLE_TESTING_SPEC.txt（v1.1；現逐字存於 v1.2 附錄 B）
+# 更新 UTC 2026-12-07T15:27:12Z：GOV-05 對帳追加 12 列（N 6,334／N_upper 11,734）錨點（gov03_freeze.py；錨點只增不刪；只凍結決定性輸出）
+# PREFIX c4a175121ff8f5719da93afcb80d8e944707a8a3c7821aff600f2ba9c6ea271e  trial_registry.csv[行1-275]（GOV-02，表頭＋274 列）
+# PREFIX d1ebd1372481bb4cae28924d61f0ac67ee9bff3730308c5add47e8366e47d2e8  trial_registry.csv[行1-285]（GOV-03 追加第 276～284 列後全檔）
+# PREFIX 9c397bb72595517c7bad0861026c9eccbbda8dd6d51871ff335b17999587744c  trial_registry.csv[行1-325]（GOV-04 追加第 285～324 列後全檔；UTC 2026-12-07T15:06:18Z）
+# PREFIX 8a06d99fe84821e83fea89110ee294dde89ea2450e3bc2cf54010b9f34c9a83c  trial_registry.csv[行1-337]（gov03_registry.ANCHORS；補記於 UTC 2026-12-07T15:27:12Z）
+# CHAIN 285 0516dac00db26a3123e9d4b46b212557c72c346cadb287ff74ae4e982606dd13  registry_chain.txt 第 285 行鏈值（gov03_registry.ANCHORS；AUDIT_MON58R 2.5 節與其後各次追加）
+# CHAIN 325 20d7594641027312567edfddc53016f3b06387da707022be6205526db089bd32  registry_chain.txt 最末鏈值（第 325 行；GOV-04 更新）
+# CHAIN 337 3c882710819a0aee64600ffecf9b34a4b644fcc8635ae43ab5c7759612548d58  registry_chain.txt 第 337 行鏈值（gov03_registry.ANCHORS；AUDIT_MON58R 2.5 節與其後各次追加）
 5d722ee949c2b70ddca00d78207419fc62849628fe5a3d489a3e333097e57bce  build_registry.py
-90c3a982592117dce58150327e919cf7ff0beb25c5a0e883c4d9f9d35c83bfd2  mtlib.py
+a33b9a3dbf9e5ddd1dd1a337347683d9b3699cf281018dc5d095177de65950ae  mtlib.py
 5096b6a2a5644e2616e4d4c095825ec46c349b37325701b97e301b5694fa74d4  reconciliation.csv
 5e747c287acad78c8b56326957e4f502775ead15d521c6d983e8179cee8f2c56  strategy_families.csv
-cabe976f76544a6104a14a3ca72a03980169035b6eeb9f14ee9b0a7a0ccb50f9  MULTIPLE_TESTING_SPEC.txt
+db5e5773b7bd5dcd74869467ffac2e231afbe5ede05e17bf7964439ff3e48b5c  MULTIPLE_TESTING_SPEC.txt
 68fd272a6ca472a542fd8941fb67e66f27811ceeb9347a6fd7a3fcf0d2755cd7  demo_mtlib.py
-82952ec86581fb60affcba89f1c9672556029fa3f4a8b7bf78c432672457850a  gov03_registry.py
-bfe5cc167d528f334518475478c9d74d02f51d724084c26eb37dee84b8b7cc8b  gov03_freeze.py
-93af6f034d87b0475871b21b49ff6df540797a07ed9464737517f2ab7be575ae  registry_chain.txt
+123b6db7f7fc163a7739676bbee6f164123fde4f82935b5625526d024fe6e019  gov03_registry.py
+33f3635849110329d3b57938239db884b678d2efaee9d1f013c2df3a9e12189e  gov03_freeze.py
+7b423f0ee231a0508d6eb96db55f7f0c7ad7499190b389636000456c332f47f2  registry_chain.txt
 58ebc63a6b72c241a0347124e1a91800fcdefef6a74e7039c2b22538c2b25646  GOV03_RECON.txt
-505d4429a266f5eb42a5149476f84c481591c4634503205a8a86b9417657ff99  test/test_mtlib.py
+943bce3ee58beb5963d1cb87e105278ec1a699064bf22e42aaf1ca081f3abb92  test/test_mtlib.py
 2fd6a708e1a48b590ebf230f12e4eee9994578e2172825b4e14f0668802bc5f8  test/test_results.json
 0d66401b6af539ddd3ab90adc1613c132f157df413918fd355a07a0ff59bbd5a  test/test_log.txt
 7eb6d5a0acd5d6ee4f00783ce44bf19557ef107a1114367d0253325f4c5a4609  test/demo_results.json
-850edb89c80c1896dd7877066b78fa5b57f63dcfae063582096a082492faf833  test/test_gov03.py
+7dc888db349768aeae10036885d840dd64566522e2666c7c74a9b482960561a0  test/test_gov03.py
 1a2e477944dcf221f27b724c0a5468e1b8728118795d23bde5aaf7a7a7275a3b  test/gov03_test_results.json
 19b3797438f401b6c11b1b7015c0fe70e48d01f29126c407b88d54b74291b4bc  test/gov03_test_log.txt
 4e5f1d1739cd66b50af2fea034a253e1f531f9ff93e59ffca888ebe26f07764c  GOV04_append.py
 02bd2e24e7aee3f7523c0fadf197b8dd1489cc0dc6a33ba75f74de3836cebee6  GOV04_RECON.csv
 bf3f5aed1f64a451f92de90e67ab52a79aaa473756c42853bec5958cc177d5c3  GOV04_RECON.txt
+67a5aebb466c095899d27ecc714c542f6f9e9655dc9abe2e395abfa83e953891  GOV05_append.py
+9c92d37e8ea45e4df681647fe3b8a3386aa946bd02c21d68debdd11aec440348  GOV05_RECON.csv

@@ -122,6 +122,7 @@ if 'R' in GROUPS:
     raw6, meta6 = F6.make_tsd_snapshot(tg6, F6.FWD_SEG_START, pd.Timestamp('2026-12-02'), COLS)
     p6 = SCR / 'snap_real_v6.parquet'; p6.write_bytes(raw6)
     s6 = F.load_snapshot(p6, meta6['sha256'], meta6)
+    tg = F.GitTsd(F.GitAnchor(F.FWD), F.TSD_DAILY)      # 新建錨點（演練期間他組 session 持續 commit，HEAD 會前進）
     try:
         m = F.verify_snapshot_git(tg, s6, COLS); r4 = 'rc0'
     except F.Refused as e:

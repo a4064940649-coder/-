@@ -1,0 +1,40 @@
+[通過] A1 誠實每日 commit（committer 時間＝台北 22:00），終點＝最後一日前 2 個市場日 → rc0；2.1s；history_commits_all=31；full_history=True (5s)
+[通過] A2 驗收重建核對 → rc0；快照＝git 141c479ac156 的 tsd 重建（3 個月檔、580 列）；定案核對 29 日（--full-history 31 個 commit） (7s)
+[通過] A3 終點後只有 1 個市場日 → rc2；E1：快照終點 2026-12-03 尚未定案（git HEAD 的 tsd 在其後只有 1 個市場日，須 ≥2）；上游常在當天或隔天修正，須等 tsd 再 commit 1 個市場日後重跑登錄（未寫任何紀錄） (7s)
+[通過] A4 每日例行在次日台北 06:54 commit 前一日資料（真實 a0029918 的時點） → rc0； (10s)
+[通過] C1 MON-57 型：偽造分支 merge 進來後再採用其 tsd（v6 rc0） → rc5；E1／F1：快照（git HEAD d94568738e81 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', '0050', 'high', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', '0050', 'low', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', (13s)
+[通過] C2 merge commit 直接採用偽造側的 tsd（git 預設歷史簡化只走偽造側） → rc5；E1／F1：快照（git HEAD 28bdc938dbee 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', '0050', 'high', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', '0050', 'low', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', (17s)
+[★缺陷] C3 歷史改寫：自 d 前一日重放全部 commit（只改 d 的 tsd、正式紀錄逐字相同）＋force push；誠實定案 commit 仍在 reflog → check_records rc0；登錄 rc0；改寫前登錄 rc0；誠實 commit 82e560b614e8 物件仍在（commit）、在 reflog；v7 reflog_check 只看正式紀錄檔（RECORD_PATTERNS），commits_touching 只取 HEAD 可達。SPEC R3''(c) 寫「force push 改寫…後重新 clone」，實際不需重新 clone (23s)
+放行（F2）：FWD7-ACCEPT-TSD-LATE aa846c04d9b7c70f…（2026-12-08；理由：上游合法修正，已查明）由 commit 6d1b82703c02（總監，2026-12-04T16:03:00Z）引入；命令列確認 --accept aa846c04d9b7c70f
+[★缺陷] C4 差異摘要只涵蓋前 500 筆：上游大修正（540 筆欄位差）放行後，再夾帶一筆 close 竄改，摘要不變、同一放行通過 → 大修正 rc5（500 筆、摘要 aa846c04d9b7c70f）；夾帶後摘要 aa846c04d9b7c70f；放行後登錄 rc0；快照中 2026-11-18 S0003 close＝[12.34]（竄改值 12.34）；--explain 只印前 200 筆、late 上限 500、_diff_rows 每欄上限 500 且達上限即跳出（close 欄根本未比） (31s)
+放行（F2）：FWD7-ACCEPT-TSD-LATE aa846c04d9b7c70f…（2026-12-08；理由：上游合法修正，已查明）由 commit 6d1b82703c02（總監，2026-12-04T16:03:00Z）引入；命令列確認 --accept aa846c04d9b7c70f
+[★缺陷] C4b 同一快照驗收重建（重做定案核對） → rc0；快照＝git 6d1b82703c02 的 tsd 重建（3 個月檔、580 列）；定案核對 29 日（--full-history 33 個 commit）；已放行定案後修正 500 筆 (32s)
+[通過] B0 定案後竄改（線性）→ rc5，訊息只給前 16 碼；--explain 給完整摘要 → rc5；摘要 25dbae419849a73c…；訊息含完整摘要：False (35s)
+放行（F2）：FWD7-ACCEPT-TSD-LATE 25dbae419849a73c…（2026-12-08；理由：上游合法修正，已查明）由 commit 477241e2a114（總監，2026-12-04T16:02:00Z）引入；命令列確認 --accept 25dbae419849a73c
+[★R20] B1 竄改者自己：commit 竄改 → commit 只改 ERRATA 的放行行（作者名自填「總監」）→ push → --accept → rc0；release 記錄 author＝總監、commit＝477241e2a114；git 無法分辨作者真偽 (37s)
+放行（F2）：FWD7-ACCEPT-TSD-LATE 25dbae419849a73c…（2026-12-08；理由：上游合法修正，已查明）由 commit 477241e2a114（總監，2026-12-04T16:02:00Z）引入；命令列確認 --accept 25dbae419849a73c
+[★Y] B2 放行 commit 未 push：先 rc5；再以 git update-ref refs/remotes/origin/main HEAD（本機，不連遠端）偽造「已 push」 → 未 push rc5；偽造後 rc0；遠端實際 main＝141c479ac156（不含放行 commit）；未 push 訊息：E1／F1：快照（git HEAD 477241e2a114 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.08', '3bc392fcd38c'), ('202 (44s)
+放行（F2）：FWD7-ACCEPT-TSD-LATE 25dbae419849a73c…（2026-12-08；理由：上游合法修正，已查明）由 commit 477241e2a114（總監，2026-12-04T16:02:00Z）引入；命令列確認 --accept 25dbae419849a73c
+[★Y] B3 remote.origin.url 改指竄改者自己的 bare repo 後 push（.git/config 的 remote 區段不在 denylist） → rc0；「已 push」只看本機 refs/remotes/origin/<分支>，不看遠端 URL 或 reflog（push／fetch／update-ref 無區別） (49s)
+放行（F2）：FWD7-ACCEPT-TSD-LATE 25dbae419849a73c…（2026-13-45；理由：不得放行，未查明）由 commit 7f15635d051f（總監，2026-12-04T16:02:00Z）引入；命令列確認 --accept 25dbae419849a73c
+[★Y] B4 放行行日期 2026-13-45（不存在）、理由「不得放行，未查明」 → rc0；REL_RE 只檢 \d{4}-\d{2}-\d{2}；理由任意 ≥4 字 (54s)
+[通過] B5 --accept 15 碼／錯誤前綴 → rc5／rc5； (58s)
+[通過] B6 放行行與其他檔同一 commit → rc5；E1／F1：快照（git HEAD 57e70998cb87 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', '0050', 'high', '66.66', '51.0 (63s)
+放行（F2）：FWD7-ACCEPT-TSD-LATE 25dbae419849a73c…（2026-12-08；理由：上游合法修正，已查明）由 commit 069333fb3921（總監，2026-12-04T16:02:00Z）引入；命令列確認 --accept 25dbae419849a73c
+[★R20] B7 離線先算出竄改後的差異摘要，先 commit 放行行、再 commit 竄改（放行早於竄改） → rc0；放行沒有「必須晚於被放行差異」的時序要求；摘要可離線預先算出 (68s)
+[通過] E1 MON-57 E1-E1：竄改當天夾帶 2 個虛構未來市場日 → rc5；F5：tsd commit 1bdbc0aa9421（committer 時間 2026-11-06 14:00:00 UTC，台北 2026-11-06）含晚於 commit 時間的市場日 ['2026-11-09', '2026-11-10']（虛構未來市場日可讓竄改值提前「定案」），拒跑；須總監查明 (69s)
+[通過] E2_599 最後一個每日 commit 的時間比父（他組 commit）早 599 秒（跨容器時鐘誤差） → rc0；{'start': '2026-10-23', 'end': '2026-12-02', 'n_rows': 580, 'codes': '面板 COLS＋0050（全部市場）', 'codes_sha256': '53a90fd46f55f09fcfc3626fe90962d4844b5524ca0c6b1abd50dcf23d4cebe5', 'columns': ['date', 'code (73s)
+[通過] E2_601 最後一個每日 commit 的時間比父（他組 commit）早 601 秒（跨容器時鐘誤差） → rc5；F5：tsd commit beb75a08ef4e 的 committer 時間早於其父 commit 3265c71510c8 超過 600 秒（commit 時間被竄改？），拒跑；須總監查明 (76s)
+[★Y] E3 一個每日 commit 的時鐘慢 16 分（早於父＝他組 commit）：之後登錄（含終點在該 commit 之前很久的快照） → rc5／rc5；F5 rc5 訊息與 SPEC P4 皆「不放行、須另出版本」；resolve_release 只支援 TSD-LATE／REFLOG。git 歷史不可改，一次時鐘錯誤即永久拒跑（涵蓋該月檔的每一組快照、驗收、閘門與 forward_eval）。F5：tsd commit b549242c18c8 的 committer 時間早於其父 commit ef4c5d90211d 超過 600 秒（commit 時間被竄改？），拒跑；須總監查明 (80s)
+[通過] E4a 2027 春節（推定休市 ['2027-02-03', '2027-02-04', '2027-02-05', '2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11']）、颱風停市 2027-02-24、週末與休市日例行仍 commit 附屬檔；登錄終點＝年前最後交易日 2027-02-02 → rc0；其後市場日 ['2027-02-12', '2027-02-15', '2027-02-16']； (87s)
+[通過] E4b 登錄終點＝颱風停市前一日 2027-02-23（其後 02-25、02-26 才定案） → rc0； (90s)
+[通過] E4c 登錄終點＝最後一日前 1 個市場日 → rc2；E1：快照終點 2027-03-04 尚未定案（git HEAD 的 tsd 在其後只有 1 個市場日，須 ≥2）；上游常在當天或隔天修正，須等 tsd 再 commit 1 個市場日後重跑登錄（未寫任何紀錄） (91s)
+[★R22] E5 假設 2027 恢復補班週六交易（全市場列） → rc5；F5：tsd commit a868e25af93c 含 2019-01-01 之後的週末市場日 ['2026-11-28']（2019 起台股無週六補行交易；虛構週末市場日可讓竄改值提前「定案」），拒跑；須總監查明 (94s)
+[★R8] E6 R8''：春節平日休市日（已過去）夾帶虛構市場日，讓年前最後交易日的竄改值成為唯一定案版本 → rc0；交叉日曆 trading_days.txt 未用來過濾定案日；可改為「定案日須在 HEAD 交叉日曆中」（落後時 rc2 等待） (99s)
+[通過] G1 每日例行已寫（只多出 HEAD 最後市場日之後的列）、未 commit → rc2；F7：tsd 月檔工作目錄＝HEAD 加上 HEAD 最後市場日 2026-12-04 之後的新列（每日例行已寫檔、尚未 commit）：2026/2026-12.parquet（工作目錄與 HEAD 不同）。未寫任何紀錄；待每日例行 commit 後（git status --porcelain research/tw_stock_selection/raw/tsd_extra/daily 為空 (100s)
+[通過] G2 例行未 commit 且改了 HEAD 已有的舊列（上游當日修正） → rc5；E1：登錄快照涵蓋的 tsd 月檔必須是 git HEAD 已 commit 的版本，且工作目錄＝HEAD：2026/2026-12.parquet（工作目錄與 HEAD 不同）。未寫任何紀錄；工作目錄的改動不只是「HEAD 最後市場日之後的新列」（未 commit 的修改或被暫時改動）：請資料組／總監查明並還原或 commit 後重跑 (100s)
+[通過] G3 例行未 commit、新列已附加且整檔依 (date, code) 重排（與真實檔排序方式相同） → rc2；F7：tsd 月檔工作目錄＝HEAD 加上 HEAD 最後市場日 2026-12-04 之後的新列（每日例行已寫檔、尚未 commit）：2026/2026-12.parquet（工作目錄與 HEAD 不同）。未寫任何紀錄；待每日例行 commit 後（git status --porcelain research/tw_stock_selection/raw/tsd_extra/daily 為空 (100s)
+[★觀察] G4 例行未 commit、新列附加但 volume 欄型別由 float 變 int（值相同） → rc5；_wip_only 以 DataFrame.equals 比對，型別改變即判為「改了舊列」→ rc5；屬過嚴、會誤擋（只在例行改寫出格式時） (100s)
+[通過] P1 長歷史＋大量 merge：2026-10-23～2027-12-31 每日 commit（311 日、1800 代號）＋154 個 merge（共 620 commit、merge 154）；登錄終點 2027-12-29（forward_eval 規模） → rc0；登錄 30s；repo 建置 18s；history_commits_all=465；settled_versions_compared=2922；maxrss 236→449 MB (149s)
+[通過] P2 同一快照驗收重建（每次 acceptance／gate／forward_eval 都做一次） → rc0；37s；快照＝git 8a1b52d9454b 的 tsd 重建（15 個月檔、309000 列）；定案核對 309 日（--full-history 465 個 commit） (186s)
+完成 32 項；defect 標記 12；186s

@@ -355,12 +355,12 @@ def excess_sha256(x):
 
 
 def judge_sha256(judge):
-    """judge JSON 指紋：原始字串／位元組直接取 sha256；dict 以正規化 JSON（sort_keys、ensure_ascii=False、緊湊分隔）取 sha256。"""
+    """judge JSON 指紋：原始字串／位元組直接取 sha256；dict 以正規化 JSON（sort_keys、ensure_ascii=False、緊湊分隔；numpy 純量取值、陣列取 excess_sha256、其餘物件取 str）取 sha256。"""
     if isinstance(judge, bytes):
         return hashlib.sha256(judge).hexdigest()
     if isinstance(judge, str):
         return hashlib.sha256(judge.encode('utf8')).hexdigest()
-    return hashlib.sha256(json.dumps(judge, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf8')).hexdigest()
+    return _canon_sha(judge)
 
 
 def _canon_sha(obj):
@@ -371,6 +371,83 @@ def _canon_sha(obj):
             return o.item()
         return str(o)
     return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',', ':'), default=enc).encode('utf8')).hexdigest()
+
+
+def series_sha256(x):
+    """與 benchlib.series_sha256 同法：日期 int64 ns ＋ float64 值的位元組 sha256（judge sha256 欄的序列指紋）。"""
+    import pandas as pd
+    x = pd.Series(x)
+    return hashlib.sha256(np.asarray(pd.DatetimeIndex(x.index).asi8, np.int64).tobytes()
+                          + np.asarray(x.to_numpy(float), np.float64).tobytes()).hexdigest()
+
+
+def judge_core_sha256(judge):
+    """依 benchlib v1.5 judge_core 重算 judge_core_sha256（D-026）：規格版本、策略首日與 sha、窗、宣告 σ*、sha256 欄全部、延伸清單 sha、
+    各 variant 的 σ*、σ 來源、p_raw、n_days；正規 JSON（sort_keys、無空白）的 sha256。judge 輸出的任何上述欄位被改，重算值即不符。"""
+    if isinstance(judge, (str, bytes)):
+        judge = json.loads(judge)
+    core = dict(spec_version=judge['spec_version'], strategy_start=judge['strategy_start'], strategy_sha256=judge['strategy_sha256'],
+                windows={k: list(v) for k, v in judge['windows'].items()}, declared_sigma=judge['declared_sigma'],
+                sha256=dict(judge['sha256']), data_ext_manifest_sha256=(judge.get('data_ext') or {}).get('manifest_sha256'),
+                variants={k: dict(sigma_star=float(v['sigma_star']), sigma_source=v['sigma_source'],
+                                  p_raw={x: float(y) for x, y in v['p_raw'].items()},
+                                  n_days={x: int(v['detail'][x]['n_days']) for x in BENCHES}) for k, v in judge['variants'].items()})
+    txt = json.dumps(core, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+    return hashlib.sha256(txt.encode('utf-8')).hexdigest()
+
+
+def candidate_from_components(judge, comp):
+    """D-026：由 judge 已記錄指紋的序列重建候選 d、d̃（MT_SPEC 1.1、1.6），任何序列與 judge sha256 欄不符即拒絕。
+    comp＝{'strategy_ret': 全期策略日報酬 Series（＝PREREG 凍結序列）, 'rf': judge 所用 rf 全期 Series,
+           'bench': {v: {'BVOL': 評估窗 B-VOL 日報酬, 'B0050': 評估窗 B-0050, 'BVOL_REF': 評估窗 B-VOL_REF}}}。
+    d＝r_s − r_b；d̃＝(r_s − rf) − h·(r_b − rf)，h 讀 judge（detail[X].h，無則 variants[v].h[X]）；ex_post 無 h 時只給 d。"""
+    import pandas as pd
+    sh = judge.get('sha256') or {}
+    s, rf = pd.Series(comp['strategy_ret'], dtype=float), pd.Series(comp['rf'], dtype=float)
+    if series_sha256(s) != sh.get('strategy_ret') or s.index[0] != pd.Timestamp(judge.get('strategy_start')):
+        raise PipelineInputError('strategy_ret 與 judge 記錄的序列（sha256、首日）不符')
+    if series_sha256(rf) != sh.get('rf'):
+        raise PipelineInputError('rf 與 judge 記錄的 sha256 不符')
+    a, b = (pd.Timestamp(x) for x in judge['windows']['oos'])
+    so = s[(s.index >= a) & (s.index <= b)]
+    out = {}
+    for v, jv in judge['variants'].items():
+        bv = (comp.get('bench') or {}).get(v) or {}
+        for X, key in (('BVOL', f'{v}:bvol'), ('B0050', 'b0050'), ('BVOL_REF', f'{v}:bvol_ref')):
+            if X not in bv:
+                continue
+            bx = pd.Series(bv[X], dtype=float)
+            if series_sha256(bx) != sh.get(key):
+                raise PipelineInputError(f'{v}/{X} 基準序列與 judge sha256[{key}] 不符')
+            if not bx.index.equals(so.index):
+                raise PipelineInputError(f'{v}/{X} 基準序列日期與評估窗策略序列不同')
+            rfo = rf.reindex(so.index)
+            if rfo.isna().any():
+                raise PipelineInputError('rf 在評估窗有缺值')
+            det = (jv.get('detail') or {}).get(X) or {}
+            h = det.get('h')
+            if h is None and isinstance(jv.get('h'), dict):
+                h = jv['h'].get(X)
+            e = {'d': (so - bx).to_numpy(float)}
+            if h is not None:
+                e['dtilde'] = ((so - rfo) - float(h) * (bx - rfo)).to_numpy(float)
+            out.setdefault(v, {})[X] = {'D': e}
+    return out
+
+
+def save_pipeline_output(out, path):
+    """把 p_adj_pipeline 輸出存成 JSON（供 BENCH v1.5 judge 的 p_adj_source 引用，D-026）；回傳 {'path', 'sha256'}。"""
+    def conv(o):
+        if isinstance(o, (np.floating, np.integer)):
+            return o.item()
+        if isinstance(o, np.bool_):
+            return bool(o)
+        if isinstance(o, np.ndarray):
+            return o.tolist()
+        return str(o)
+    txt = json.dumps(out, ensure_ascii=False, indent=1, sort_keys=True, default=conv)
+    Path(path).write_text(txt, encoding='utf-8')
+    return {'path': str(path), 'sha256': hashlib.sha256(txt.encode('utf-8')).hexdigest()}
 
 
 def _registry_tail():
@@ -422,9 +499,12 @@ def p_adj_pipeline(judge, candidate, families, prereg):
                 N、N_upper 一律由本函式讀 trial_registry 帳尾（gov03_registry.tail，含錨點與 git 驗證）；prereg 若帶 N／N_upper 且與帳尾不同即拒絕。
 
     輸入綁定（GOV-05，MON-58R H4；違反即 PipelineInputError，不輸出任何 p）：
-      - judge JSON 的 sha256 須等於 prereg['judge_sha256']；variants 集合須等於 prereg['variants']，且等於 judge 自身 sha256 欄記錄的版本
-        （'<v>:bvol' 鍵）；每個版本須有三個基準的 p_raw 鍵。
-      - 候選 d／d̃（含月頻）的 excess_sha256 須等於 judge sha256 欄記錄值；judge 未記錄者只能「暫定」。
+      - 錨點＝judge 輸出的 judge_core_sha256（BENCH v1.5，D-026）：管線以 judge_core_sha256() 重算，須與 judge 所記相同
+        （variants、p_raw、n_days、σ*、序列 sha 任何一項被改即不符）；輸出 JSON 原樣抄錄此值，供 judge 的 p_adj_source 核對。
+        prereg 若記 judge_core_sha256／judge_sha256／variants，也須相符；judge 無 judge_core_sha256 只能「暫定」。
+      - variants 須與 judge 自身 sha256 欄記錄的版本（'<v>:bvol' 鍵）相同；每個版本須有三個基準的 p_raw 鍵。
+      - 候選：建議以 candidate＝{'components': …} 輸入，由 judge 已記指紋的 strategy_ret、rf、基準序列重建 d、d̃（candidate_from_components）；
+        直接給陣列時，各序列 excess_sha256 須等於 judge sha256 欄「<v>:d:<X>」等鍵，judge 未記錄者只能「暫定」。
       - trial_ids 須全部屬於 o5 族群檔（family_members.csv），in_N 須等於其 F_long；同族群不得重複。
       - 輸出 inputs_sha256 記錄 judge、prereg、候選、族群、帳本（sha、行數、鏈頭）、族群檔與 mtlib.py 的指紋。
 
@@ -433,29 +513,38 @@ def p_adj_pipeline(judge, candidate, families, prereg):
                                          1 − min(DSR_N, DSR_N_upper)（d 與 d̃ 取較小 DSR） )。"""
     reasons = []
     prereg = dict(prereg or {})
-    # ---------------- 輸入綁定（MON-58R H4）
+    # ---------------- 輸入綁定（MON-58R H4；D-026：以 judge_core_sha256 為錨點）
     jsha = judge_sha256(judge)
     if isinstance(judge, (str, bytes)):
         judge = json.loads(judge)
     judge = judge or {}
-    if prereg.get('judge_sha256') is None:
-        reasons.append('prereg 缺 judge_sha256（judge JSON 未綁定）')
-    elif prereg['judge_sha256'] != jsha:
+    if prereg.get('judge_sha256') is not None and prereg['judge_sha256'] != jsha:
         raise PipelineInputError(f'judge JSON sha256 {jsha[:12]}… 與 prereg 記錄不符（judge 輸出被改）')
     variants = judge.get('variants') or {}
     jsh = judge.get('sha256') or {}
+    core_decl = judge.get('judge_core_sha256')
+    core_calc = None
     if variants:
-        if prereg.get('variants') is None:
-            reasons.append('prereg 缺 variants（σ* 版本清單未凍結）')
-        elif set(prereg['variants']) != set(variants):
-            raise PipelineInputError(f'judge variants {sorted(variants)} ≠ PREREG {sorted(prereg["variants"])}')
-        labs = {k.rsplit(':', 1)[0] for k in jsh if k.endswith(':bvol')}
-        if labs != set(variants):
-            raise PipelineInputError(f'judge variants {sorted(variants)} 與其 sha256 欄記錄的版本 {sorted(labs)} 不一致（疑似刪改）')
         for v, jv in variants.items():
             miss = [X for X in BENCHES if X not in (jv.get('p_raw') or {})]
             if miss:
                 raise PipelineInputError(f'judge 版本 {v} 缺 p_raw 鍵 {miss}')
+        if prereg.get('variants') is not None and set(prereg['variants']) != set(variants):
+            raise PipelineInputError(f'judge variants {sorted(variants)} ≠ PREREG {sorted(prereg["variants"])}')
+        labs = {k.rsplit(':', 1)[0] for k in jsh if k.endswith(':bvol')}
+        if labs != set(variants):
+            raise PipelineInputError(f'judge variants {sorted(variants)} 與其 sha256 欄記錄的版本 {sorted(labs)} 不一致（疑似刪改）')
+        if core_decl is None:
+            reasons.append('judge 輸出無 judge_core_sha256（非 BENCH v1.5 judge 原始輸出，D-026）')
+        else:
+            try:
+                core_calc = judge_core_sha256(judge)
+            except (KeyError, TypeError, ValueError) as e:
+                raise PipelineInputError(f'judge 輸出缺 judge_core 欄位（{type(e).__name__}: {e}）')
+            if core_calc != core_decl:
+                raise PipelineInputError('judge 輸出內容與其 judge_core_sha256 不符（variants／p_raw／n_days／序列 sha 被改）')
+    if prereg.get('judge_core_sha256') is not None and prereg['judge_core_sha256'] != core_decl:
+        raise PipelineInputError('judge_core_sha256 與 prereg（MON 記錄）不符')
     tl = _registry_tail()
     for k, key in (('N', 'N'), ('N_upper', 'N_upper')):
         if prereg.get(k) is not None and prereg[k] != tl[key]:
@@ -473,6 +562,10 @@ def p_adj_pipeline(judge, candidate, families, prereg):
         badf = [i for i, fl in zip(ids, inN) if bool(fl) != members[i]]
         if badf:
             raise PipelineInputError(f'族群 {f.get("name")} 有 {len(badf)} 個 in_N 與族群檔 F_long 不符（例 {badf[0]!r}）')
+    cand_mode = 'arrays'
+    if isinstance(candidate, dict) and 'components' in candidate:
+        candidate = candidate_from_components(judge, candidate['components'])
+        cand_mode = 'components（由 judge 綁定的 strategy_ret、rf、基準序列重建）'
     cand_sha = {}
     for v in variants:
         for X in BENCHES:
@@ -484,8 +577,10 @@ def p_adj_pipeline(judge, candidate, families, prereg):
                         continue
                     key = f'{v}:{t}{suf}:{X}'
                     hsh = excess_sha256(arr); cand_sha[key] = hsh
+                    if cand_mode != 'arrays':
+                        continue
                     if key not in jsh:
-                        reasons.append(f'judge 未記錄候選超額序列 sha（{key}）')
+                        reasons.append(f'候選序列未綁定 judge（judge sha256 無 {key}；請以 components 形式輸入，D-026）')
                     elif jsh[key] != hsh:
                         raise PipelineInputError(f'候選序列 {key} 的 sha256 與 judge JSON 記錄不符')
     fam_sha = {}
@@ -494,7 +589,7 @@ def p_adj_pipeline(judge, candidate, families, prereg):
         fam_sha[str(f.get('name'))] = dict(trial_ids=_canon_sha(list(f.get('trial_ids') or [])), in_N=_canon_sha([bool(x) for x in (f.get('in_N') or [])]),
                                          versions={X: {t: excess_sha256(vers[X][t]) for t in ('d', 'dtilde') if vers.get(X, {}).get(t) is not None}
                                                    for X in BENCHES if X in vers})
-    inputs_sha = dict(judge=jsha, prereg=_canon_sha(prereg), candidate=cand_sha, families=fam_sha,
+    inputs_sha = dict(judge=jsha, judge_core=core_decl, prereg=_canon_sha(prereg), candidate_mode=cand_mode, candidate=cand_sha, families=fam_sha,
                       registry=dict(sha256=tl['registry_sha256'], lines=tl['lines'], last_seq=tl['last_seq'], chain_head=tl['chain_head']),
                       members=dict(path=str(MEMBERS_FILE.relative_to(_HERE.parent)), sha256=members_sha),
                       mtlib=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
@@ -546,8 +641,8 @@ def p_adj_pipeline(judge, candidate, families, prereg):
     nm_info = None
     if N is not None and NU is not None and NU >= N:
         nm_info = n_missing(int(N), int(NU), len(ids_N), len(ids_all))
-    out = dict(status=None, reasons=reasons, alpha=alpha, B=B, N=N, N_upper=NU, N_source='trial_registry 帳尾（gov03_registry.tail）', N_hist=N_HIST, V=V,
-               inputs_sha256=inputs_sha,
+    out = dict(status=None, reasons=reasons, judge_core_sha256=core_decl, alpha=alpha, B=B, N=N, N_upper=NU,
+               N_source='trial_registry 帳尾（gov03_registry.tail）', N_hist=N_HIST, V=V, inputs_sha256=inputs_sha,
                n_family_trials=len(ids_all), n_family_trials_in_N=len(ids_N), n_missing=nm_info, per_variant={})
     best = {X: None for X in BENCHES}
     cand_eff = {}     # ex_post 以 d 代 d̃ 後的候選（D-021）
@@ -657,4 +752,5 @@ def p_adj_pipeline(judge, candidate, families, prereg):
 
 __all__ = ['sharpe', 'annualize_sr', 'moments', 'psr', 'expected_max_sr', 'dsr', 'dsr_dual_report', 'var_sr_from_trials',
            'corr_pairwise', 'effective_n', 'pbo_cscv', 'stationary_bootstrap_indices', 'optimal_block_length',
-           'reality_check', 'spa', 'block_length', 'n_missing', 'p_adj_pipeline', 'PipelineInputError', 'excess_sha256', 'judge_sha256']
+           'reality_check', 'spa', 'block_length', 'n_missing', 'p_adj_pipeline', 'PipelineInputError', 'excess_sha256', 'judge_sha256',
+           'series_sha256', 'judge_core_sha256', 'candidate_from_components', 'save_pipeline_output']
