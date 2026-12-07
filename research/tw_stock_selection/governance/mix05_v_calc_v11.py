@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""MIX-05 治理標準附帶報告 4.4(c) 的 V_MIX05（GOV；T3；D-044、D-045）。
+"""MIX-05 治理標準附帶報告 4.4(c) 的 V_MIX05 v1.1（GOV；T3；D-044、D-045、D-047）。
 
-用法：cd governance && python3 -I -B mix05_v_calc.py   → 輸出 governance/MIX05_V_VALUES.txt（決定性；不含時間戳）
+用法：cd governance && python3 -I -B mix05_v_calc_v11.py   → 輸出 governance/MIX05_V_VALUES_v11.txt（決定性；不含時間戳）
+
+v1.1（D-047，更正 D-046）：v1.0（mix05_v_calc.py、MIX05_V_VALUES.txt）不改；口徑同 D-045，另加逐位置篩選——每個讀法的每個窗位置
+（終點固定窗亦同），條數須 ≥30 才可估（THR）。各組列合格位置中的最大值、該位置條數與起迄、合格位置數；V_MIX05＝全部合格讀法的最大值。
+另列敏感度表（門檻 ≥10／≥30／≥50／≥100 各自的最大值），只報告，不採用。條數：日／月為該頻條數，日＋月為兩者合計。
 
 口徑（D-045：規則不清時取較嚴，全部讀法取最大值）
 - 方法＝governance/c3_v_calc_v11.py（凍結 sha d0acab84…，本程式 import 其函式，不改）：同一白名單判欄、排除清單（S77、pre_holiday、NEW-10、
@@ -33,7 +37,9 @@ V11_SHA = 'd0acab841a61137f0201a0a01a157f476f399e5e2d5cf372732357915a780ef9'
 V11_OUT_SHA = '8c58cedd076b4998b838d86d9b42bf0f0bbecf83991396c15ae258dae7f80634'
 V_F_V11 = 0.7962588181465327
 ADDENDUM = ROOT / 'agents/mix05/GOV_ADDENDUM_PREREG.txt'
-OUT = HERE / 'MIX05_V_VALUES.txt'
+OUT = HERE / 'MIX05_V_VALUES_v11.txt'
+THR = 30                      # D-047：條數 ≥30 才可估（採用）
+SENS = [10, 30, 50, 100]      # D-047：敏感度表門檻（只報告，不採用）
 HASH_SEED = 20261231
 LENS = [490, 735, 980, 1225]
 FIX_END = '2026-10-22'
@@ -401,21 +407,29 @@ def main():
                                 k = (sc, L, cov, mem, fg, meas)
                                 cur = roll.get(k)
                                 if cur is None:
-                                    cur = roll[k] = [float('nan'), None, 0, 0]
+                                    cur = roll[k] = dict(nfin=0, **{t: [float('nan'), None, 0, 0] for t in SENS})
                                 if np.isfinite(v):
-                                    cur[2] += 1
-                                    if not (cur[0] >= v):
-                                        cur[0], cur[1], cur[3] = v, (str(a_.date()), str(b_.date())), nn
+                                    cur['nfin'] += 1
+                                    for t in SENS:
+                                        if nn >= t:
+                                            ct = cur[t]; ct[2] += 1
+                                            if not (ct[0] >= v):
+                                                ct[0], ct[1], ct[3] = v, (str(a_.date()), str(b_.date())), nn
         del E
     # ---- 彙總
-    cands = []
-    for r in rows_fixed:
-        if np.isfinite(r[6]):
-            cands.append((r[6], '終點固定', r[0], r[1], r[2], r[3], r[4], r[5], r[7], V.WINS.get(r[1])))
-    for k, (v, win, npos, nn) in roll.items():
-        if np.isfinite(v):
-            cands.append((v, '滾動', k[0], f'L{k[1]}', k[2], k[3], k[4], k[5], nn, win))
-    cands.sort(key=lambda c: (-c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]))
+    def cands_at(t):
+        cs = []
+        for r in rows_fixed:
+            if np.isfinite(r[6]) and r[7] >= t:
+                cs.append((r[6], '終點固定', r[0], r[1], r[2], r[3], r[4], r[5], r[7], V.WINS.get(r[1])))
+        for k, d in roll.items():
+            v, win, npos, nn = d[t]
+            if np.isfinite(v):
+                cs.append((v, '滾動', k[0], f'L{k[1]}', k[2], k[3], k[4], k[5], nn, win))
+        cs.sort(key=lambda c: (-c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]))
+        return cs
+    sens = {t: cands_at(t) for t in SENS}
+    cands = sens[THR]
     top = cands[0]
     VM_a = float(top[0]); VM_d = VM_a / 252
     V_ann = max(V.V_FLOOR_A, V_F_V11, VM_a)
@@ -424,21 +438,22 @@ def main():
     fixwins = {f'L{L}': (str(cal[fix_e - L + 1].date()), FIX_END) for L in LENS}
 
     o = []; O = o.append
-    O('MIX-05 治理標準附帶報告 4.4(c)：V_MIX05（GOV；T3；D-044、D-045）')
+    O('MIX-05 治理標準附帶報告 4.4(c)：V_MIX05 v1.1（GOV；T3；D-044、D-045、D-047）')
     O('=' * 100)
-    O('依據：agents/mix05/GOV_ADDENDUM_PREREG.txt 4.4(c)；DECISIONS D-044、D-045；方法 governance/c3_v_calc_v11.py（D-032(4)、D-034）；MULTIPLE_TESTING_SPEC v1.3 2.3。')
-    O('本檔由 governance/mix05_v_calc.py 決定性產生；未讀 MIX-05 前推序列、live_tracking、禁區、NEW-06／NEW-06-POST／NEW-06R、MIX-07、C3；不產生 p 值。')
+    O('依據：agents/mix05/GOV_ADDENDUM_PREREG.txt 4.4(c)；DECISIONS D-044、D-045、D-047；方法 governance/c3_v_calc_v11.py（D-032(4)、D-034）；MULTIPLE_TESTING_SPEC v1.3 2.3。')
+    O('本檔由 governance/mix05_v_calc_v11.py 決定性產生（v1.0 governance/mix05_v_calc.py、MIX05_V_VALUES.txt 不改）；未讀 MIX-05 前推序列、live_tracking、禁區、NEW-06／NEW-06-POST／NEW-06R、MIX-07、C3；不產生 p 值。')
     O('')
     O('一、結果')
-    O(f'  V_MIX05 年化＝{VM_a!r}　→ 每期（日）＝{VM_d!r}')
+    O(f'  V_MIX05 v1.1（逐位置條數 ≥{THR} 才可估）年化＝{VM_a!r}　→ 每期（日）＝{VM_d!r}')
     O(f'      最大值來源：{top[1]}／範圍 {top[2]}／窗長 {top[3][1:]} 日（{top[9][0]}～{top[9][1]}）／覆蓋 {top[4]}／成員 {top[5]}／頻率組 {top[6]}／口徑 {top[7]}，{top[8]} 條')
     O(f'  附帶報告 4.4(c)：V_ann＝max(0.25, V_F {V_F_V11!r}, V_MIX05 {VM_a!r})＝{V_ann!r}　→ 每期 {V_ann / 252!r}')
-    O(f'  讀法數：終點固定 {len(rows_fixed)}（逐列見第三節）；滾動 {len(roll)} 組（每組為全部位置，第四節列各組最大值與其位置）。')
+    O(f'  讀法數：終點固定 {len(rows_fixed)}（其中條數 ≥{THR} 合格 {sum(1 for r in rows_fixed if np.isfinite(r[6]) and r[7] >= THR)}；逐列見第三節）；'
+      f'滾動 {len(roll)} 組（每組為全部位置，第四節列各組合格位置中的最大值與其位置）；敏感度表見第七節（只報告，不採用）。')
     O(f'  快速引擎核對：終點固定窗 {len(checks)} 讀法與 c3_v_calc_v11.run_readings 逐讀法相符（|Δ|≤{TOL:g}、條數相同）；最大 |Δ| '
       f'{max((abs(c[7] - c[6]) for c in checks if np.isfinite(c[6])), default=0.0):.3e}。')
     O('  快速引擎中數值條件差、改以原公式逐窗直接重算的 (位置, 欄) 數：' + '；'.join(
         f'{sc} ' + '、'.join(f'L{L}/{ms} {n}' for (L, ms), n in sorted(nf.items())) for sc, nf in NFIX.items()))
-    O(f'  程式 sha256（governance/mix05_v_calc.py）＝{prog_sha}')
+    O(f'  程式 sha256（governance/mix05_v_calc_v11.py）＝{prog_sha}')
     O(f'  方法程式 sha256（governance/c3_v_calc_v11.py）＝{V11_SHA}')
     O(f'  輸入清單 sha256（第六節各行以 \\n 連接）＝{inputs_sha}')
     O('')
@@ -452,16 +467,17 @@ def main():
     O('  成員 (i) 的窗內逐位元去重：終點固定窗用原函式（逐欄 sha256）；滾動窗日頻用位置加權 64 位元雜湊（種子 20261231，碰撞機率約 2⁻⁶⁴），'
       '月頻用原函式。')
     O('')
-    O('三、終點固定窗全部讀法（官方值，c3_v_calc_v11.run_readings 原函式；年化；nan＝不可估或 <2 條）')
-    O('  | 範圍 | 窗長 | 覆蓋 | 成員 | 頻率組 | 口徑 | V 年化 | 條數 |')
+    O(f'三、終點固定窗全部讀法（官方值，c3_v_calc_v11.run_readings 原函式；年化；nan＝不可估或 <2 條；合格＝值有限且條數 ≥{THR}）')
+    O('  | 範圍 | 窗長 | 覆蓋 | 成員 | 頻率組 | 口徑 | V 年化 | 條數 | 合格 |')
     for r in rows_fixed:
-        O(f'  | {r[0]} | {r[1][1:]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} | {r[6]!r} | {r[7]} |')
+        q = '是' if (np.isfinite(r[6]) and r[7] >= THR) else '否'
+        O(f'  | {r[0]} | {r[1][1:]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} | {r[6]!r} | {r[7]} | {q} |')
     O('')
-    O('四、滾動窗各讀法組（全部位置）的最大值（年化；可估位置數＝該組值有限的位置數）')
-    O('  | 範圍 | 窗長 | 覆蓋 | 成員 | 頻率組 | 口徑 | 最大 V 年化 | 該位置條數 | 位置（起～迄） | 可估位置數 |')
+    O(f'四、滾動窗各讀法組：合格位置（值有限且條數 ≥{THR}）中的最大值（年化；合格位置數；值有限位置數＝條數 ≥2 的位置數）')
+    O('  | 範圍 | 窗長 | 覆蓋 | 成員 | 頻率組 | 口徑 | 合格最大 V 年化 | 該位置條數 | 位置（起～迄） | 合格位置數 | 值有限位置數 |')
     for k in sorted(roll, key=lambda k: (k[0], k[1], COVS.index(k[2]), k[3], k[4], MEAS.index(k[5]))):
-        v, win, npos, nn = roll[k]
-        O(f'  | {k[0]} | {k[1]} | {k[2]} | {k[3]} | {k[4]} | {k[5]} | {v!r} | {nn} | {win[0] + "～" + win[1] if win else "—"} | {npos} |')
+        v, win, npos, nn = roll[k][THR]
+        O(f'  | {k[0]} | {k[1]} | {k[2]} | {k[3]} | {k[4]} | {k[5]} | {v!r} | {nn if win else "—"} | {win[0] + "～" + win[1] if win else "—"} | {npos} | {roll[k]["nfin"]} |')
     O('')
     O('五、使用與排除的序列檔')
     O('  使用（題目代號｜檔案｜白名單報酬類欄數｜家族）：')
@@ -473,11 +489,20 @@ def main():
         O(f'    序 {sq} {rid}｜{f}｜{why}')
     O('  帳本第 339 行以後（序 338 起）新增列的序列（C3-D-CLOSE 的 agents/c3/out_D）不在 c3_v_calc_v11 口徑內（只讀前 338 行、禁讀 C3），未納入。')
     O('')
-    O('六、輸入檔 sha256')
+    O('六、輸入檔 sha256（下列各行）')
     for line in inputs_list.splitlines():
         O('  ' + line)
+    O('')
+    O('七、敏感度表（D-047：只報告，不採用；採用門檻為 ≥30）：逐位置條數門檻改變時，全部合格讀法（終點固定＋滾動）的最大值')
+    O('  | 門檻 | 最大 V 年化 | 每期（日） | 來源 | 範圍 | 窗長 | 覆蓋 | 成員 | 頻率組 | 口徑 | 條數 | 位置（起～迄） | 合格讀法數（終點固定／滾動組） |')
+    for t in SENS:
+        cs = sens[t]; c = cs[0]
+        nf_ = sum(1 for x in cs if x[1] == '終點固定'); nr_ = sum(1 for x in cs if x[1] == '滾動')
+        O(f'  | ≥{t}{"（採用）" if t == THR else ""} | {c[0]!r} | {c[0] / 252!r} | {c[1]} | {c[2]} | {c[3][1:]} | {c[4]} | {c[5]} | {c[6]} | {c[7]} | {c[8]} | {c[9][0]}～{c[9][1]} | {nf_}／{nr_} |')
     OUT.write_text('\n'.join(o) + '\n', encoding='utf8')
-    print(f'V_MIX05 年化 {VM_a!r}（日 {VM_d!r}）；來源 {top[1:9]} {top[9]}；V_ann {V_ann!r}；程式 {prog_sha}；輸入清單 {inputs_sha}')
+    for t in SENS:
+        c = sens[t][0]; print(f'[敏感度] ≥{t}: {c[0]!r} {c[1:9]} {c[9]}')
+    print(f'V_MIX05 v1.1 年化 {VM_a!r}（日 {VM_d!r}）；來源 {top[1:9]} {top[9]}；V_ann {V_ann!r}；程式 {prog_sha}；輸入清單 {inputs_sha}')
 
 
 if __name__ == '__main__':
