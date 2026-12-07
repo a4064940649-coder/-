@@ -348,9 +348,10 @@ def main():
         NFIX[sc] = nfix
         # ---- 終點固定窗：原函式官方值
         XX = dict(cal=cal, grid=grid, gcols=X['gcols'], levels=X['levels'], o5_start=X['o5_start'], o5_end=X['o5_end'],
-                  fe=X['fe'] if cfg['monthly'] else X['fe'].iloc[:, :0], fr=X['fr'] if cfg['monthly'] else X['fr'].iloc[:, :0])
+                  fe=X['fe'], fr=X['fr'])
+        # 原函式日頻部分不讀月頻輸入；F13 日頻範圍仍傳全帳月頻輸入（原函式不接受空月頻），其月／日＋月列下方丟棄不用
         V.WINS = {f'L{L}': (str(cal[fix_e - L + 1].date()), FIX_END) for L in LENS}
-        res, lines, _ = V.run_readings(dsub, mex, keep, XX)
+        res, lines, _ = V.run_readings(dsub, X['mexcess'], keep, XX)
         for r in res:
             if not cfg['monthly'] and r[3] != '日':
                 continue
