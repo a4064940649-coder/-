@@ -1,0 +1,37 @@
+MON-60F FINDINGS（摘要；全文見同目錄 AUDIT_MON60F.txt）  2026-12-07（UTC）
+標的：agents/c3/PREREG_DRAFT.txt v3.4（sha256 0be6b78fefd54ee38c4ded7ca8fcd3da3fd0e8fd5ece77d1d0033764beb03da4；git 047c1253）
+==========================================================================================
+結論：**不可定版（否）**。阻擋 4 項；修完出 v3.5 並完成 Stage 0 (c) 後送 MON 複核（只核修改處、單元測試、code sha、1.2 四檔 sha）。
+
+[阻擋] B1 H-b S3「2004 部分年（8～12 月）計入」與所點名的 benchlib_v14.metrics 矛盾：metrics 不計首個部分年（基期與 2004 年末同群組後被 dropna）。
+       合成測試：2004 部分年 −10.42% → metrics yearly 只有 2005～2007、n_loss_years 0、worst_year +0.139（依函式會通過、依文字不通過）。
+       修法：S3 明定 n_loss_years_H＝metrics['n_loss_years']＋1[nav_H(2004 年末)<1]，worst_year_H＝min(metrics['worst_year'], nav_H(2004 年末)−1)，nav_H 以基期 2004-07-30＝1 累乘；加入單元測試。
+[阻擋] B2 D 段日數寫 4,632，實際策略序列（市場日曆，含 5 個 0050 停牌日）為 4,637 日；PBO「T＝4,632」為寫死參數。
+       修法：4.1(a)(c)、第五節、6.2 S3、F-2 S3、6.3 PBO、7.2 D 列改為 4,637（註明其中 0050 成交 4,632 日）；S3 取整結果不變（0）。
+[阻擋] B3 第九節 v1.1 輸入清單寫「C3_V_VALUES_v11.txt 第六節 93 行」，實在第八節（第六節無 sha 行）。修法：改「第八節」。以第八節重算 710adf33… 相符。
+[阻擋] B4 8.1 Stage 0 (c)「C3 程式＋合成資料單元測試＋code sha」是定版前置（「完成才可定版」），倉庫內尚無任何 C3 程式；第九節 code sha、壓力版複製版 sha 無從填。
+       修法：C3-H 先寫程式與壓力版複製版、單元測試（預期值先交 MON），MON 核 code sha 後填第九節，再定版。若要先定版，須以 PREREG 修訂改 8.1 並經 MON 重審（不建議）。
+
+[通過] D-025～D-034 全部入文；AUDIT_MON60R 表 1.3 第 1～15 處全部落實；D-033 更正在 6.0、6.2、6.3 註、第九節一致。
+[通過] D-033(c) sha256sum 實測（UTC 16:50:41，HEAD 047c1253）：e50 54b94cda…、trading_days eb1b083c…、A13Rate 9b5fbc55…、benchlib_v14 9a2ff471…（＝git be1559a7 benchlib.py）、
+       v13 2ec9a540…、v12 83a95957…、v1.5 063fab08…、MT v1.3 9f89103e…、mtlib 6ff9d4ad…、c3_v_calc 5449dc02…、C3_V_VALUES 0b8eb2ee…、c3_v_calc_v11 d0acab84…、
+       C3_V_VALUES_v11 8c58cedd…、supplementary_members b530b7af…、PARAMS 51d1afe4…、o5 族群檔 abe0d2b6…、BS v1.4 eea71bc8…、CR v1.3 ad927a3b… —— 全部與 PREREG 相符。
+       輸入清單 v1.0 38bb32d4…、v1.1 710adf33… 重算相符（v1.1 重跑時 93 個輸入檔亦逐檔重算）。
+[通過] c3_v_calc_v11.py 重跑輸出與凍結 C3_V_VALUES_v11.txt 逐位元相同（cmp 無差）。
+[通過] D-034：FIRST_H20_cash 改列 S 重算，V_F 年化 0.7962588181465327／日 0.003159757214867193 逐位元不變（64 個日頻讀數變動，最大 |Δ| 0.0073，月頻 0 變動）。
+       程式證據：new04/run.py 138～144 行 idle='cash' 模擬淨值，與 new07 MULTI_H120_cash 同構；MON-60R「現金餘額」判斷有誤，D-034 正確。
+[通過] GOV 自判有程式證據：TXBH＝TX 全多買進持有、作 judge 基準（run_long_s119.py 80、90～91、229 行）；POOL_RS＝COLS_BASE 歸因基準（o_canslim_wide_exit/run.py 28、93、272 行）；
+       FOCUS_median_daily＝MAIN 變體日報酬中位數合成、不計變體數（s4_oos.py 298～301、321 行；另為該題 SPA 焦點，記錄）；o_ext E50＝idle='e50' 策略變體（o_ext_canslim_xs/run.py 61、393、404 行）。
+       五欄全部反向分類一起重算，V_F 仍逐位元不變。
+[通過] V 值 float64 比對：V_F 年化／日、V_H 年化／日（兩種寫法）與輸出檔 IEEE 754 位元相同（6.5 兩值亦同）。
+[通過] 7.3 全表（含輸出檔未列的 V 0.04／0.50 與 V 0.25 F 欄，以 mtlib 重算）、7.4、6.0 數字一致。
+[通過] governance/FREEZE 29／29 OK；benchmark/FREEZE 31／31 OK；gov03_registry verify：338 行、prefix_ok、chain_ok、錨點 13、鏈頭 590de83e…、N 6,341（tail N_upper 11,734）。
+[通過] 合成資料煙霧測試：2.8(d) H 段 v1.4、v1.5 judge 照字面可執行，variants declared＋ex_post，h_source 與 4.1(b) 相符。
+
+同一修訂應處理（不阻擋）
+  C1 4.1(a) sigma_star_from_returns 回傳 tuple，寫明取 [0]。　C2 1.2(c)「files 欄」改「sha256 欄 'benchlib.py' 鍵」。
+  C3 過時引用：HEAD 33b1a2d6／27865555 → 047c1253；依據加 v1.1 檔與 D-034；6.0、7.3、第九節改引 C3_V_VALUES_v11.txt（值相同）。
+  C4 第九節「三條判欄規則」為 v1.0 描述，加註 v1.1 以白名單取代規則 1。　C5 第九節 sha 空格定版時照實測值填。
+  C6 層二含 NEW-06／NEW-06R 與 D-030 隔離優先的關係，請總監於 Stage 3 前確認。　C7、C8 記錄（FOCUS 為原題 SPA 焦點；凍結檔 FIRST_H20_cash 說明以 D-034 為準）。
+  C9 2.1 Data 指明 benchlib_v14。
+紀律：只新增本目錄兩檔；未改既有檔、未讀禁區／live_tracking／NEW-06*／MIX-07 序列、未算任何 C3 格報酬、未 commit；執行產生的 __pycache__ 已刪除。
