@@ -216,13 +216,14 @@ def stationary_bootstrap_indices(T, B, mean_block, seed=None):
     """Politis–Romano 平穩拔靴：回傳 B×T 的索引（環狀）。每期以機率 p＝1/mean_block 開新區塊。"""
     rng = np.random.default_rng(seed)
     p = 1.0 / float(mean_block)
-    idx = np.empty((B, T), dtype=np.int64)
-    idx[:, 0] = rng.integers(0, T, B)
+    first = rng.integers(0, T, B)
     new = rng.random((B, T)) < p
     starts = rng.integers(0, T, (B, T))
-    for t in range(1, T):
-        idx[:, t] = np.where(new[:, t], starts[:, t], (idx[:, t - 1] + 1) % T)
-    return idx
+    # 向量化（GOV-03）：與逐期迴圈 idx[t]＝new ? start : idx[t−1]＋1 (mod T) 完全相同（同一組亂數）
+    new[:, 0] = True; starts[:, 0] = first
+    tt = np.arange(T)
+    last = np.maximum.accumulate(np.where(new, tt[None, :], 0), axis=1)
+    return (np.take_along_axis(starts, last, axis=1) + (tt[None, :] - last)) % T
 
 
 def optimal_block_length(x):
@@ -422,18 +423,43 @@ def p_adj_pipeline(judge, candidate, families, prereg):
     out = dict(status=None, reasons=reasons, alpha=alpha, B=B, N=N, N_upper=NU, N_hist=N_HIST, V=V,
                n_family_trials=len(ids_all), n_family_trials_in_N=len(ids_N), n_missing=nm_info, per_variant={})
     best = {X: None for X in BENCHES}
+    cand_eff = {}     # ex_post 以 d 代 d̃ 後的候選（D-021）
+    # D-021：先為所有 ex_post 無 h 的版本建好 d̃＝d，讓其他版本把它當族群欄
+    for v, jv in variants.items():
+        if v == 'ex_post' or jv.get('sigma_source') == 'ex_post_oos':
+            for X in BENCHES:
+                det = (jv.get('detail') or {}).get(X) or {}
+                hv = det.get('h') if det.get('h') is not None else (jv.get('h') or {}).get(X) if isinstance(jv.get('h'), dict) else None
+                cX = ((candidate or {}).get(v) or {}).get(X)
+                if hv is None and isinstance(cX, dict):
+                    e = dict(cX)
+                    for fk in ('D', 'M'):
+                        if isinstance(e.get(fk), dict): e[fk] = dict(e[fk], dtilde=e[fk].get('d'))
+                    cand_eff.setdefault(v, {})[X] = e
     for v, jv in variants.items():
         pv = {}
         for X in BENCHES:
             rec = dict(benchmark=X)
             praw = (jv.get('p_raw') or {}).get(X)
             det = (jv.get('detail') or {}).get(X) or {}
-            cX = ((candidate or {}).get(v) or {}).get(X) or {}
+            cX = (cand_eff.get(v) or {}).get(X) or ((candidate or {}).get(v) or {}).get(X) or {}
             cD = cX.get('D') or {}
             d, dt = _finite_arr(cD.get('d')), _finite_arr(cD.get('dtilde'))
             if praw is None or not np.isfinite(praw):
                 reasons.append(f'{v}/{X} p_raw 缺或非有限')
-            if det.get('h') is None or not np.isfinite(det.get('h')):
+            hv = det.get('h')
+            if hv is None and isinstance(jv.get('h'), dict):
+                hv = jv['h'].get(X)
+            is_ex_post = (v == 'ex_post') or (jv.get('sigma_source') == 'ex_post_oos')
+            if hv is None and is_ex_post:
+                # D-021：ex_post 組沒有 h 時以 d 計（h＝1 ⇒ d̃＝d）
+                hv = 1.0; rec['h_rule'] = 'ex_post 無 h，以 d 計（h＝1，D-021）'
+                dt = d
+                cX = dict(cX); cX['D'] = dict(cD, dtilde=cD.get('d'))
+                if cX.get('M'): cX['M'] = dict(cX['M'], dtilde=cX['M'].get('d'))
+                cand_eff.setdefault(v, {})[X] = cX
+            rec['h_used'] = hv
+            if hv is None or not np.isfinite(hv):
                 reasons.append(f'{v}/{X} judge 無有限 h（d̃ 無法對應）')
             if d is None or dt is None:
                 reasons.append(f'{v}/{X} 候選日序列缺或含缺值'); pv[X] = rec; continue
@@ -463,14 +489,21 @@ def p_adj_pipeline(judge, candidate, families, prereg):
                         if comp.ndim == 1: comp = comp[:, None]
                         if comp.shape[0] != len(cvec):
                             reasons.append(f'{v}/{X} 族群 {f.get("name")} 列數 {comp.shape[0]} ≠ 候選 {len(cvec)}'); continue
-                        D_ = np.column_stack([cvec, comp])
+                        sib = []      # D-021：同候選其他 σ* 版本的 excess 也進族群
+                        for v2 in variants:
+                            if v2 == v: continue
+                            c2 = (cand_eff.get(v2) or {}).get(X) or ((candidate or {}).get(v2) or {}).get(X) or {}
+                            s2 = _finite_arr((c2.get(key) or {}).get(t)) if isinstance(c2.get(key), dict) else None
+                            if s2 is not None and len(s2) == len(cvec):
+                                sib.append(s2)
+                        D_ = np.column_stack([cvec, comp] + sib)
                         L0 = block_length(D_, cand_col=0)
                         for mult in (0.5, 1.0, 2.0):
                             L = max(1.0, mult * L0)
                             if B >= 1:
                                 r = spa(D_, B=B, mean_block=L, seed=int(prereg.get('seed') or 0), chunk=2000)
                                 p = max(r['p_c'], r['p_u']) if len(cvec) < 1000 else r['p_c']
-                                runs.append(dict(family=f.get('name'), window=f.get('window'), freq=key, version=t, comp_approx=cv,
+                                runs.append(dict(family=f.get('name'), window=f.get('window'), freq=key, version=t, comp_approx=cv, n_sibling_variants=len(sib),
                                                  L=L, L_base=L0, p_c=r['p_c'], p_u=r['p_u'], p_used=p, T=len(cvec), K=D_.shape[1]))
             if runs:
                 top = max(runs, key=lambda z: z['p_used'])

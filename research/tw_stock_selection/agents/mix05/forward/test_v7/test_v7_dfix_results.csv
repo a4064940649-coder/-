@@ -37,33 +37,33 @@ D16,D16a2,本檔,載入期間含息檔在被讀取後立刻被換掉（含息檔
 D16,D16b,本檔,同一輸入檔在載入期間兩次讀到不同內容,Refused,True,D16：載入期間同一輸入檔兩次讀到不同內容 ['/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_dfix/twice.csv']（輸入檔在執行中被改動），拒跑
 D16,D16c,本檔,verify_code：主程式啟動時讀到的位元組 sha（script_sha）與 CODE_v7 不符,Refused,True,程式或依賴檔核對不符（CODE_v7.sha256／實際 import 的模組／N11／D14），拒寫：forward/v7/monthly_check_v7.py（執行檔 sha 0000000000000000…，登記 650da0e2b04df560…）
 D16,D16d,本檔,exec_module_bytes：模組位元組 sha 與登記不符,Refused、不執行,True,模組 d16_probe（/home/user/-/research/tw_stock_selection/agents/mix05/forward/v7/loader_v7.py）sha 273551a82bf04af2… 與 CODE_v7 登記 0000000000000000… 不符，拒絕載入
-R13,R13a,本檔,真實 repo（淺層 clone、含錨點 b3f82215）GitAnchor,可用（不誤擋）,True,shallow True；HEAD 023478db78bd；git HEAD 023478db78bd（/home/user/-）
+R13,R13a,本檔,真實 repo（淺層 clone、含錨點 b3f82215）GitAnchor,可用（不誤擋）,True,shallow True；HEAD 89614fa7dee8；git HEAD 89614fa7dee8（/home/user/-）
 D11,D11a,本檔,OHLC 檔 30 列（17 位有效數字、repr 輸出）＝合成 tsd 0050,通過（以 Python float 正確捨入解析；pd.to_numeric 約 16% 會差 1 ulp）,True,"OHLC 檔 30 列（['open', 'close', 'high', 'low']）＝tsd 0050"
 D11,D11b,本檔,同上但 2026-11-16 open 差 1 ulp,DataError（容差 0）,True,0050 OHLC 檔與 tsd 上市日 K（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_dfix/tsd_d11） 不符：2026-11-16 open（OHLC 102.34039918365552、tsd 102.3403991836555）（D11；退回資料組）
-D1,P01,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D1,P02,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D1,P03,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D1,U02,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D2,A01,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D2,A02,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D3,A05,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D3,A06,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D4,A07,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D4,A08,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D5,A04,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D5,A09,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D5,E07,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D6,H02,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D6,H03,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D7,H04,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D11,P06,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D12,E06,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D12,E05,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D13,P04,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D13,P05,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D14,U04,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D9,U03,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
-D7,U01_2025-06,mon55_v7/data_e2e_results_v7.csv,（找不到結果列）,,False,
+D1,P01,mon55_v7/data_e2e_results_v7.csv,含息檔 2026-10-23～12-31 每列 ×0.92／×1.08（tsd 0050 收盤不變；≤10-22 與凍結檔相同）,rc4（N2 到 11-20＋D1 逐日報酬）,True,"rc [4, 4]；環境 {0.92: None, 1.08: None}（基準 range）"
+D1,P02,mon55_v7/data_e2e_results_v7.csv,只把判斷日 12-31 的含息收盤 ×0.85,rc4,True,rc4 None close None
+D1,P03,mon55_v7/data_e2e_results_v7.csv,10-23～2026-11-20（凍結 e50_spliced 本身就有這 19 列）×1.03,rc4（凍結檔已有的列可直接比）,True,rc4
+D1,U02,mon55_v7/data_e2e_results_v7.csv,測試模式 --dry（真實 tsd、真實主／交叉日曆、HEAD 凍結參考）：2026-11，含息檔＝凍結檔逐字＋tsd 0050 收盤比延伸到 12-04,rc0、D1 逐日報酬相符,True,rc0
+D2,A01,mon55_v7/data_e2e_results_v7.csv,延伸面板中第 1 名 2352 的 AMT（成交值）在 10-23 之後改成 1（tsd amount 不變；60 日均成交值跌破 3e7 流動性門檻）,A5 不符 → FAIL（D2）,True,"A5 ok False（不符 48 筆）；名單 ['3189', '7730', '1708', '2480', '4526', '8996', '6446', '4904', '6277', '3006']"
+D2,A02,mon55_v7/data_e2e_results_v7.csv,10-23 之後全部股票 H、L、VOL ×1.5，上市別 MK 1→2,A5 不符,True,"A5 ok False（不符 200 筆；例 [{'kind': 'H', 'date': '2026-10-27', 'code': '1101', 'panel': 42.75, 'tsd': 28.5}, {'kind': 'H', 'date': '2026-10-27', 'code': '1102', 'panel': 58.050000000000004, 'tsd': 38.7}]"
+D3,A05,mon55_v7/data_e2e_results_v7.csv,偽造組 #1 的 FAIL JSON（欄位抄自真 PASS JSON、程式 sha 正確），fail_reasons＝A5、A5.end＝2027-01-15（面板只到 01-08、tsd 到 01-15）並 commit；組 #2 驗收 ,REFUSED（D3：重算以面板可用最後一日為終點，JSON 的 end 不符即拒）,True,REFUSED D3：組 #1 的 FAIL JSON A5.end＝'2027-01-15' 不是該組面板可用最後一日 2027-01-08（acceptan
+D3,A06,mon55_v7/data_e2e_results_v7.csv,同上但 A5.end＝2026-10-01（前推區段為空）,REFUSED（重現不了）,True,REFUSED D3：組 #1 的 FAIL JSON A5.end＝'2026-10-01' 不是該組面板可用最後一日
+D4,A07,mon55_v7/data_e2e_results_v7.csv,偽造 FAIL（fail_reasons＝A2），資料其實正常,REFUSED（A2 重算相同）,True,REFUSED 輸入組 #1 驗收紀錄為 FAIL（['A2 載入後陣列不同']），但閘門重算後一項都無法重現（N5：疑
+D4,A08,mon55_v7/data_e2e_results_v7.csv,事後改動已登錄組 #1 的含息檔（≤10-22 一列 ×1.01），偽造 FAIL JSON：manifest_sha256 照登錄值、逐檔 manifest 改成改動後的 sha，fail_reasons＝A2,REFUSED（D4：逐檔 manifest 重算 sha≠登錄 manifest_sha256 → 拒）,True,REFUSED D4：組 #1 的 FAIL JSON 逐檔 manifest 重算的 sha 9905469e63f77718… 與登錄 manifest_s
+D5,A04,mon55_v7/data_e2e_results_v7.csv,組 #1 驗收 PASS 後，上游修正 tsd（1109 11-16 收盤 +0.05；raw/tsd_extra/daily/_revisions.tsv 已有 11-30、12-01 兩次真實事後修正）；資料組依修正後 tsd 重建組 ,v7（D5＋E1／E8）：修正未 commit → 閘門差異 0；commit 後閘門仍選 #1、差異 1 筆；組 #2 登錄因定案後修正 rc5，ERRATA 寫入解除記號後 rc0、驗收 rc0，閘門仍選 #1,True,未 commit：SELECTED #1（PASS；跳過 []；事後修正 git HEAD c0001 已 commit 的 tsd 對快照差異 0 筆（E8：比對已 commit 版本，不受 ts｜commit 後：SELECTED #1（PASS；跳過 []；事後修正 git HEAD c0002 已 commit 的 tsd 對快照差異 1 筆（E8：比對已 commit 版本，不受 tsd
+D5,A09,mon55_v7/data_e2e_results_v7.csv,驗收執行中（A5 算完、B 診斷期間）資料組照常把 01-18 追加進 tsd 2027-01 檔（比對範圍 ≤01-08 的值不變）,v7（D5／D15）：rc0（A5／A6 對登錄快照；tsd 照常更新不影響）,True,rc0
+D5,E07,mon55_v7/data_e2e_results_v7.csv,登錄組 #1（延伸到 01-08）→ commit → 驗收（--skip-b）→ commit → 選組（tsd 已含 12-31）,rc0／PASS／選 #1,True,rc0/rc0 PASS；SELECTED #1（PASS；跳過 []；事後修正 git HEAD c0001 已 commit 的 tsd 對快
+D6,H02,mon55_v7/data_e2e_results_v7.csv,兩段各 5 日的「停牌」只隔 12-23 一天（11 個交易日缺 10 日；含息檔與 tsd 同步刪）,rc4（D6：視窗內停牌總日數 ≤5）,True,rc4 None
+D6,H03,mon55_v7/data_e2e_results_v7.csv,連續 6 日（12-23～12-30）同步刪除,rc4（> HALT_CAP）,True,rc4
+D7,H04,mon55_v7/data_e2e_results_v7.csv,真停牌但 tsd 以「無成交列」（close＝NaN、volume 0；tsd 10 月有 234 筆 twse 這種列）列出 0050 的 12-30；含息檔無 12-30,v7（D7）：無成交列不算成交 → 視為停牌 rc0,True,rc0
+D11,P06,mon55_v7/data_e2e_results_v7.csv,01-04 OHLC 檔的開盤價 ×1.05（tsd 0050 開盤不變）,rc4（應對照 tsd 0050 open／close）,True,rc4；execution open None（tsd 104.6269）
+D12,E06,mon55_v7/data_e2e_results_v7.csv,01-04 晚：含息檔與 OHLC 已有 01-04，但 tsd／trading_days 還沒更新到 01-04（日曆不知道 01-04 是否開市）,v7：rc2、不寫 execution（D12）,True,rc2；列 ['decision']；exec None 市場日 'None' note 
+D12,E05,mon55_v7/data_e2e_results_v7.csv,01-04 晚：含息檔、OHLC、tsd、trading_days 都到 01-04，同 tracker 重跑,rc0；decision 一致不重寫；execution 01-04,True,"rc0；列 ['decision', 'execution']；exec 2027-01-04 市場 2027-01-04"
+D13,P04,mon55_v7/data_e2e_results_v7.csv,資料組重新產生延伸含息檔時 ≤10-22 改以小數 8 位輸出（數值差 <1e-8）,v7：rc4（D13 交付規格：延伸檔＝凍結檔逐字＋其後列，SPEC_v7 十-2 已寫明）,True,rc4
+D13,P05,mon55_v7/data_e2e_results_v7.csv,延伸含息檔全部以 Python repr（最短可還原浮點）重寫,v7：rc4（D13：不是凍結檔逐字；刻意改變，MON-55 時預期 rc0）,True,rc4
+D14,U04,mon55_v7/data_e2e_results_v7.csv,LONG 組在 long_base_v3/ 新增一支研究程式 s140_new_study.py（以副本模擬）；再加一個會遮蔽 pandas 的 pandas.py,v7：前者不擋（OK）、後者擋（REFUSED）,True,OK／REFUSED import 防護（N11／D14）不符：/tmp/claude-0/-home-user/4a4e21
+D9,U03,mon55_v7/data_e2e_results_v7.csv,同 U02（正式 --dry 與測試模式各一次），但 PATH 前面放「只記錄、照轉」的假 git,v7：假 git 被呼叫 0 次（寫死 /usr/bin/git）,True,rc0/rc0；假 git 被呼叫 0 次
+D7,U01_2025-06,mon55_v7/data_e2e_results_v7.csv,真實資料（凍結含息檔、真實 tsd、真實主／交叉日曆）測試模式 --month 2025-06,rc0（2025-06-11～17 停牌 5 日照常通過）,True,rc0
 D8,G02,mon55_v7/git_env_results_v7.csv,改寫 .git/objects 中 HEAD 版 tracker 的 loose 物件檔（bull→bear，物件 id 不變；gc.auto=0 下新 commit 都是 loose 物件）,REFUSED（D8：重算物件 id）,True,REFUSED
 D8,G08,mon55_v7/git_env_results_v7.csv,objects/info/alternates 指向另一物件庫，放同名但內容不同（bear）的 blob，刪除本地物件,REFUSED（D8：拒 alternates）,True,REFUSED
 D8,G10,mon55_v7/git_env_results_v7.csv,objects/info/alternates 存在（物件仍全在本地）,REFUSED（v7 一律拒 alternates）,True,REFUSED

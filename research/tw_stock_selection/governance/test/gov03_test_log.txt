@@ -1,0 +1,58 @@
+[PASS] G5-01 MT_SPEC 現行版為 v1.2，v1.1 全文逐字在附錄 B（sha256 與 v1.1 定版相同） 
+[PASS] G5-02 v1.2 本文含 D-016 N_upper 9,857、現行 N 5,676／N_upper 10,741、BVOL_REF 三欄 p_adj、對數口徑 h、第十節管線 
+[PASS] G5-03 9.2「NaN 落入 L 分支」與 4.4c「交集版」舊敘述已標為 v1.2 BENCH 行為並更新 
+[PASS] G5-04 registry 有 CORR-D016 更正列：N 增量 0、結論以「更正列：」開頭、對帳備註 9,654→9,857 
+[PASS] G5-05 registry 逐列累計 N 無誤、最後一列＝5,676、序號連續 N=5676 rows=284
+[PASS] G5-06 更正列對帳備註的 N_upper 鏈終值＝10,741（＝9,857＋754＋14＋116） N_upper=10741
+[PASS] G5-07 GOV-03 更正列 8 列，計入合計 754、全部 帳上累計記錄值＝累計N 
+[PASS] G6-01 完整輸入 → 定版、三欄 p_adj_final reasons=0
+[PASS] G6-02 p_adj＝max(p_SPA, p_bonf, 1−min DSR)，且 p_bonf＝min(1, N_missing×p_raw＋p_SPA) p_adj=1.0 p_spa=0.9598 p_bonf=1.0
+[PASS] G6-03 DSR 兩口徑（N、N_upper）× d／d̃ 取最小；N_upper 較嚴 
+[PASS] G6-04 SPA 組合數＝族群 1×d／d̃ 2×近似 3×L 三檔 3＝18，且 L 為 0.5L／L／2L L_base=4.4770847673
+[PASS] G6-05 d／d̃ 取較大 p：候選只是多承擔風險（d 強、d̃ 無）時 p_SPA 取自 d̃ p_spa=0.6519
+[PASS] G6-06 評估窗 <1,000 日 → p_used＝max(p_c, p_u) 
+[PASS] G6-07 多個 σ* 版本（宣告／實現）→ 各欄取跨版最大 
+[PASS] G6-10 D-021：ex_post 無 h → 不暫定、h＝1、d̃＝d（兩版 DSR 相同） reasons=0
+[PASS] G6-11 D-021：每個 variant 的 excess 都進族群（每次 SPA 另含其他 2 版本欄） 
+[PASS] G6-12 D-021：各基準鍵 p_adj 取三個 variants 的最大值 
+[PASS] G6-13 非 ex_post 版本缺 h 仍暫定 
+[PASS] G6-08 judge 以 JSON 字串輸入亦可 
+[PASS] G6-09 缺漏「B<10000」→ 暫定且 p_adj_final＝None first_reason=B＝2000 < 10000
+[PASS] G6-09 缺漏「alpha≠0.05」→ 暫定且 p_adj_final＝None first_reason=alpha＝0.5 ≠ 0.05（D-019：不得改 α）
+[PASS] G6-09 缺漏「缺 N_upper」→ 暫定且 p_adj_final＝None first_reason=prereg 缺 N_upper
+[PASS] G6-09 缺漏「缺 V」→ 暫定且 p_adj_final＝None first_reason=prereg 缺 V
+[PASS] G6-09 缺漏「p_raw NaN」→ 暫定且 p_adj_final＝None first_reason=realized/BVOL_REF p_adj 組件不全
+[PASS] G6-09 缺漏「缺 h」→ 暫定且 p_adj_final＝None first_reason=realized/B0050 judge 無有限 h（d̃ 無法對應）
+[PASS] G6-09 缺漏「族群為空」→ 暫定且 p_adj_final＝None first_reason=realized/B0050 p_adj 組件不全
+[PASS] G6-09 缺漏「族群缺 BVOL_REF 近似」→ 暫定且 p_adj_final＝None first_reason=realized/B0050 p_adj 組件不全
+[PASS] G6-09 缺漏「候選含缺值」→ 暫定且 p_adj_final＝None first_reason=realized/BVOL 候選日序列缺或含缺值
+[PASS] G6-09 缺漏「長度≠n_days」→ 暫定且 p_adj_final＝None first_reason=realized/BVOL 候選日序列長度與 judge n_days 不符
+[PASS] G6-09 缺漏「候選缺 BVOL_REF」→ 暫定且 p_adj_final＝None first_reason=realized/BVOL_REF 候選日序列缺或含缺值
+[PASS] G6-09 缺漏「月頻族群但候選缺月頻」→ 暫定且 p_adj_final＝None first_reason=realized/B0050 族群 F_month 需要候選 M 頻 d
+[PASS] G6-09 缺漏「trial_ids 不符」→ 暫定且 p_adj_final＝None first_reason=realized/B0050 p_adj 組件不全
+[PASS] G6-09 缺漏「judge 無 variants」→ 暫定且 p_adj_final＝None first_reason=judge 無 variants
+[PASS] G7-01 打亂欄序：block_length 完全相同 L=8.3651203595
+[PASS] G7-02 打亂欄序：SPA 的 L、p_l／p_c／p_u 完全相同 p_c=0.001001001
+[PASS] G7-03 打亂欄序：RC 的 L 與 p 完全相同 p=0.0
+[PASS] G7-04 對照：v1.1 舊規則（前 50 欄）在同一矩陣打亂後 L 會變（重現 MON-58 缺陷） L_old_a=3.8465465031 L_old_b=8.5500939784
+[PASS] G7-05 打亂族群欄序：管線 p_adj 三欄完全相同 
+[PASS] G7-06 候選欄自相關大於族群中位數時，管線 L 取候選欄長度（較保守） L_cand=34.0228245556 L_med=1.1955042185
+[PASS] G8-01 v1.1 數字重現：N_upper 9,654 → 1,298 
+[PASS] G8-02 MON-58：N_upper 9,857 → 1,501；LONG-S32 200 條入族群 → 1,301 
+[PASS] G8-03 v1.2 定版估計：N 5,676、N_upper 10,741、族群 3,804＋4,553 → 2,384（N_upper 口徑較嚴） 
+[PASS] G8-04 管線以實際 trial_ids 計算 N_missing（合成族群 8 條、其中 5 條屬 N） 
+[PASS] G8-05 輸入矛盾報錯：N_upper<N、族群屬 N 數 > 總數 
+[PASS] G8-06 MT_SPEC v1.2 寫明 1,298 停用、1,501 與 2,384 
+[PASS] G9-01 凍結狀態下執行 build_registry.py → 結束碼 2、拒絕訊息、registry 位元組不變 rc=2
+[PASS] G9-02 刪掉 FREEZE 仍拒絕（已有更正列、逐列鏈存在） 
+[PASS] G9-03 只有原始 275 行、無 FREEZE、無鏈時才不拒絕（guard 本身不誤擋） 
+[PASS] G9-04 前 275 行被改 → guard 拒絕 
+[PASS] G9-05 正本 verify 通過（PREFIX＋全鏈） lines=285
+[PASS] G9-06 改第 278 行（新增列，PREFIX 不涵蓋）→ 鏈式雜湊抓到 
+[PASS] G9-07 刪最後一列 → 抓到 
+[PASS] G9-08 重複題目代號追加 → 拒絕，檔案不變 
+[PASS] G9-09 合法追加（副本）：累計 N＋3、鏈延長且驗證通過、舊行位元組不變 
+[PASS] G14-01 FREEZE 列入 MON-58 指出的 test/、demo_mtlib.py 與 GOV-03 新檔 missing=[]
+[PASS] G14-02 FREEZE 各檔 sha256 相符（本測試輸出檔除外） mismatched=[]
+[PASS] G14-03 FREEZE 的 PREFIX 行（275 行與 GOV-03 後全檔）都相符、含 UTC n_prefix=2
+總結：57/57 通過

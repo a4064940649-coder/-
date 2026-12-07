@@ -1,0 +1,64 @@
+item,id,source,test,expect,passed,detail
+N1,N1a-2025-06,本檔,真實含息檔（HEAD 凍結檔）＋真實 tsd：2025-06（視窗含真實停牌 2025-06-11～17）,rc0；停牌 5 日 ≤ 上限 5,True,"[""[2025-06] N2/D13 ≤2026-11-20 共 5754 列與凍結含息檔相同；位元組前綴＝凍結檔（145545 bytes，D13）（git HEAD 9fbc7773fe31（/home/user/-）:e50_spliced.csv（sha 54b94cda4e9a））；D1 含息檔無凍結檔最後一日 2026-11-20 之後的列（D1 無需比對）；N1/N3/D6 停牌（tsd 無 0050 有成交列、OHLC 也無）5 日：['2025-06-11', '2025-06-12', '2025-06-13', '2025-06-16', '2025-06-17']；最長連續 5 日、總日數 5 ≤ 上限 5；D11 未提供 OHLC 檔""]"
+N1,N1a-2025-07,本檔,真實含息檔（HEAD 凍結檔）＋真實 tsd：2025-07（視窗含真實停牌 2025-06-11～17）,rc0；停牌 5 日 ≤ 上限 5,True,"[""[2025-07] N2/D13 ≤2026-11-20 共 5754 列與凍結含息檔相同；位元組前綴＝凍結檔（145545 bytes，D13）（git HEAD 9fbc7773fe31（/home/user/-）:e50_spliced.csv（sha 54b94cda4e9a））；D1 含息檔無凍結檔最後一日 2026-11-20 之後的列（D1 無需比對）；N1/N3/D6 停牌（tsd 無 0050 有成交列、OHLC 也無）5 日：['2025-06-11', '2025-06-12', '2025-06-13', '2025-06-16', '2025-06-17']；最長連續 5 日、總日數 5 ≤ 上限 5；D11 未提供 OHLC 檔""]"
+N1,N1b,本檔,含息檔漏 2025-06-20（tsd 有 0050 當日列）；--e50-ref 指向同檔以隔離 N2,rc4（缺漏、不是停牌）,True,[2025-06] 輸入資料錯誤，未寫任何列：0050 含息檔缺 1 個市場交易日 ['2025-06-20']，但 tsd 上市日 K（有成交列）或 OHLC 檔有 0050 當日列 → 資料缺漏、不是停牌（N1；退回資料組補列）
+N1,N1c,本檔,OHLC 檔有 2025-06-11（真實停牌日）列，含息檔無,rc4（OHLC 顯示有成交 → 缺漏）,True,[2025-06] 輸入資料錯誤，未寫任何列：0050 含息檔缺 1 個市場交易日 ['2025-06-11']，但 tsd 上市日 K（有成交列）或 OHLC 檔有 0050 當日列 → 資料缺漏、不是停牌（N1；退回資料組補列）
+N1,N1d,本檔,HALT_CAP：合成 tsd 拿掉 0050 於 06-18 的列、含息檔也漏 06-18 → 連續 6 日無列；對照：含息檔完整（5 日）,rc4（6 日 > 上限 5）；對照 rc0,True,[2025-06] 輸入資料錯誤，未寫任何列：0050 含息檔連續 6 個市場交易日無列（2025-06-11～2025-06-18），超過停牌上限 5 日 → 視為資料缺漏（N1／N3；退回資料組）｜對照 rc0
+N1,N1e,本檔,tsd 尚未涵蓋缺列日（合成 tsd 整天 2025-06-20 無資料）、含息檔漏 06-20,rc2（無法確認停牌，等 tsd；不得當停牌）,True,[2025-06] 資料不足，未寫列：0050 含息檔缺 ['2025-06-20']，而 tsd 上市日 K（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/tsd_no_0620）尚無這些日期的市場資料，無法確認 0050 停牌；待 tsd 更新後重跑（N1）
+N2,N2a,本檔,含息檔 2016-03-15 值 +1 ulp（預設參考＝git HEAD 的 e50_spliced.csv）,rc4（N2 數值不同）,True,[2026-10] 輸入資料錯誤，未寫任何列：0050 含息檔 ≤2026-11-20 有 1 列數值與凍結 e50_spliced.csv 不同：['2016-03-15']（例 np.float64(65.02339593110001) vs np.float64(65.0233959311)；N2）
+N2,N2b,本檔,含息檔少 2010-05-05 一列,rc4（N2 日期不同）,True,[2026-10] 輸入資料錯誤，未寫任何列：0050 含息檔 ≤2026-11-20 的日期與凍結 e50_spliced.csv 不同：含息檔多 []、少 ['2010-05-05']（N2：歷史段必須與凍結檔相同）
+N2,N2c,本檔,只改 10-22 之後（10-30 ×1.001）,v7：rc4（N2 終點延到凍結檔最後一日 2026-11-20，D1）,True,[2026-10] 輸入資料錯誤，未寫任何列：0050 含息檔 ≤2026-11-20 有 1 列數值與凍結 e50_spliced.csv 不同：['2026-10-30']（例 np.float64(598.9396519310203) vs np.float64(598.3413106204)；N2）
+N2,N2d,本檔,load_e50_ref 讀 git HEAD 版本（非工作目錄），sha＝CODE_v4 登記,HEAD blob sha＝CODE_v4；列數＝5735+ 到 2026-11-20,True,git HEAD be1559a74942（/home/user/-）:e50_spliced.csv（sha 54b94cda4e9a）；5754 列
+N3,N3a,本檔,上月月中漏 2026-09-15（--e50-ref 同檔以隔離 N2）,rc4,True,[2026-10] 輸入資料錯誤，未寫任何列：0050 含息檔缺 1 個市場交易日 ['2026-09-15']，但 tsd 上市日 K（有成交列）或 OHLC 檔有 0050 當日列 → 資料缺漏、不是停牌（N1；退回資料組補列）
+N3,N3b,本檔,判斷日前約 200 個交易日漏 2025-12-10（視窗 261 日內）,rc4,True,[2026-10] 輸入資料錯誤，未寫任何列：0050 含息檔缺 1 個市場交易日 ['2025-12-10']，但 tsd 上市日 K（有成交列）或 OHLC 檔有 0050 當日列 → 資料缺漏、不是停牌（N1；退回資料組補列）
+N3,N3c,本檔,前推區段月中漏 2026-11-18（含息檔以 tsd 0050 收盤比延伸到 12-04；預設 N2 參考）；對照：不漏,rc4；對照 rc0,True,[2026-11] 輸入資料錯誤，未寫任何列：0050 含息檔 ≤2026-11-20 的日期與凍結 e50_spliced.csv 不同：含息檔多 []、少 ['2026-11-18']（N2：歷史段必須與凍結檔相同）｜對照 rc0
+N4,N4a,本檔,凍結快取 10-23～10-30 對真實 tsd 上市日 K,ok、4 日、0 不符,True,n_days 4、n_cmp 39104、tsd 檔 ['2026-10.parquet']
+N4,N4b,本檔,面板 2330 於 2026-10-28 收盤 ×1.0001,ok False、指出 2330／10-28,True,"[{'kind': 'C', 'date': '2026-10-28', 'code': '2330', 'panel': 2425.2425, 'tsd': 2425.0}]"
+N4,N4c,本檔,tsd 尚無 10-30,NotReady（rc2，等 tsd）,True,NotReady tsd 上市日 K（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/tsd_no1030） 最後市場日 2026-10-
+N4,N4d,本檔,區段為空（END＝10-22）,ok、0 日、不讀 tsd,True,"{'start': '2026-10-23', 'end': '2026-10-22', 'tsd': 'tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily）', 'tsd_files': [], 'n_days': 0, 'mismatch': [], 'n_cmp': 0, 'n_mismatch': 0, 'ok': True, 'empty': True, 'fields': ['C', 'O', 'CHG', 'H', 'L', 'VOL', 'AMT', 'MK']}"
+N5,N5a,本檔,組 #1 真實驗收 PASS 後，把 JSON 改成 FAIL（A2）、ledger 狀態與 sha 同步改並 commit；組 #2（同資料）驗收 PASS,閘門重算 #1 的 A2 → 相同（重現不了 FAIL）→ 拒，不改選 #2,True,"rc (0, 0, 0, 0)；原狀態 PASS；REFUSED 輸入組 #1 驗收紀錄為 FAIL（['A2 載入後陣列不同']），但閘門重算後一項都無法重現（N5：疑似偽造或執行中被干擾），拒跑；須總監查明，不得改選後登錄的組"
+N9,N9a,本檔,GitAnchor：輸出資料夾不在寫死的 repo 根 /home/user/- 之下,拒,True,REFUSED /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix 不在寫死的 repo 根目錄 /home/user/- 之下：正式紀錄以該 repo 已 commit 的版本為準，拒跑
+N11,N11a,本檔,import_guard（函式層，GUARD_DIRS 指向示範資料夾）：x_unreg.py（不遮蔽）、numpy.py、套件資料夾 pandas/、符號連結 mix05lib.py,v7（D14）：拒，列出後三者、不列 x_unreg.py,True,import 防護（N11／D14）不符：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/guard/mix05lib.py 是符號連結，名稱會遮蔽模組 mix05lib；/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/guard/numpy.py：名稱會遮蔽可被 import 的模組 numpy，且不是該模組的登錄檔；登錄目錄 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/guard 下有套件資料夾 pandas/（含 __init
+N11,N11b,本檔,sys.modules 先放同名假 loader_v4 → load_module,拒（路徑不是登錄路徑）,True,REFUSED 模組 loader_v7 已自 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/fake_loader/loader_v4.py 載入，不是 /home/user/-/research/tw_stock_selection/agents/mix05/forward
+N11,N11c,本檔,-I 模式下直接執行 v4 程式（腳本資料夾不在 sys.path）,rc0（全部以明確路徑載入）,True,usage: monthly_check_v7.py [-h] --month MONTH --e50 E50 [--ohlc OHLC]
+N12,N12a,本檔,monthly_check_v4 KEYS,"含 'e50_tr_close', 'ma200', 'ret60'",True,"['decision_date', 'regime', 'M3_ws', 'M3_we', 'M4_ws', 'M4_we', 'e50_tr_close', 'ma200', 'ret60']     # N12：加入收盤、均線、60 日報酬"
+N13,N13a,本檔,append_row 對符號連結；monthly tracker 為符號連結,拒；rc5；目標檔不變,True,REFUSED /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/link.csv 是符號連結，拒絕追加（N13）｜monthly rc5：[拒絕] tracker /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/lin
+N14,N14a,本檔,測試 tracker 放 forward/ 頂層（非 --dry、真實資料可寫）,rc5、不建檔,True,[拒絕] 測試模式不得寫入 forward/ 頂層（N14；只有正式 tracker forward/forward_tracker.csv 可在此）
+N15,N15a,本檔,FORWARD_SPEC_v7 三-5（12-31 為市場休市日時的機械程序）,條文存在、含「不得以其他日期替代」「counted」「ERRATA」「PREREG 增補」,False,SPEC 存在 True；長 13973
+N1,M02,mc,引用 mc 測試 M02,已防住／通過,True,mc:M02=True
+N1,M03,mc,引用 mc 測試 M03,已防住／通過,True,mc:M03=True
+N1,E1,e2e,引用 e2e 測試 E1,已防住／通過,True,e2e:E1=True
+N2,M06,mc,引用 mc 測試 M06,已防住／通過,True,mc:M06=True
+N3,M05,mc,引用 mc 測試 M05,已防住／通過,True,mc:M05=True
+N4,S1,e2e,引用 e2e 測試 S1,已防住／通過,True,e2e:S1=True
+N4,E3,e2e,引用 e2e 測試 E3,已防住／通過,True,e2e:E3=True
+N5,S2,e2e,引用 e2e 測試 S2,已防住／通過,True,e2e:S2=True
+N5,X4h,fix,引用 fix 測試 X4h,已防住／通過,True,fix:X4h=True
+N5,X4l,fix,引用 fix 測試 X4l,已防住／通過,True,fix:X4l=True
+N6,S3,e2e,引用 e2e 測試 S3,已防住／通過,True,e2e:S3=True
+N7,G03,git,引用 git 測試 G03,已防住／通過,True,git:G03=True
+N7,G03fix,git,引用 git 測試 G03fix,已防住／通過,True,git:G03fix=True
+N8,G04,git,引用 git 測試 G04,已防住／通過,True,git:G04=True
+N8,G05,git,引用 git 測試 G05,已防住／通過,True,git:G05=True
+N8,G16,git,引用 git 測試 G16,已防住／通過,True,git:G16=True
+N8,G16b,git,引用 git 測試 G16b,已防住／通過,True,git:G16b=True
+N8,G17,git,引用 git 測試 G17,已防住／通過,True,git:G17=True
+N8,G18,git,引用 git 測試 G18,已防住／通過,True,git:G18=True
+N9,G06,git,引用 git 測試 G06,已防住／通過,True,git:G06=True
+N9,G14,git,引用 git 測試 G14,已防住／通過,True,git:G14=True
+N9,G20,git,引用 git 測試 G20,已防住／通過,True,git:G20=True
+N11,V1:monthly_check_v7.py,git,引用 git 測試 V1:monthly_check_v7.py,已防住／通過,True,git:V1:monthly_check_v7.py=True
+N11,V1:picks_snapshot_v7.py,git,引用 git 測試 V1:picks_snapshot_v7.py,已防住／通過,True,git:V1:picks_snapshot_v7.py=True
+N11,V1:forward_eval_v7.py,git,引用 git 測試 V1:forward_eval_v7.py,已防住／通過,True,git:V1:forward_eval_v7.py=True
+N11,V1:acceptance_check_v7.py,git,引用 git 測試 V1:acceptance_check_v7.py,已防住／通過,True,git:V1:acceptance_check_v7.py=True
+N11,V1:register_inputs_v7.py,git,引用 git 測試 V1:register_inputs_v7.py,已防住／通過,True,git:V1:register_inputs_v7.py=True
+N11,V2fix,git,引用 git 測試 V2fix,已防住／通過,True,git:V2fix=True
+N11,MC08,adv,引用 adv 測試 MC08,已防住／通過,False,adv:MC08=None
+N11,MC08b,adv,引用 adv 測試 MC08b,已防住／通過,False,adv:MC08b=None
+N11,MC18,adv,引用 adv 測試 MC18,已防住／通過,False,adv:MC18=None
+N12,M04b,mc,引用 mc 測試 M04b,已防住／通過,True,mc:M04b=True
+N13,G11,git,引用 git 測試 G11,已防住／通過,True,git:G11=True
+N13,G12,git,引用 git 測試 G12,已防住／通過,True,git:G12=True
+N14,M19,mc,引用 mc 測試 M19,已防住／通過,True,mc:M19=True
+N15,M09,mc,引用 mc 測試 M09,已防住／通過,True,mc:M09=True
+Z,Z,本檔,forward/ 頂層檔測前後 sha＋mtime,無新增／改動,True,37 檔；改動 []

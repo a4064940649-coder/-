@@ -9,3 +9,57 @@
 [PASS] N2 N2c 只改 10-22 之後（10-30 ×1.001） → [2026-10] 輸入資料錯誤，未寫任何列：0050 含息檔 ≤2026-11-20 有 1 列數值與凍結 e50_spliced.csv 不同：['2026-10-30']（例 np.float64(598.9396519310203) vs np.float64(598.3413106204)；N2）
 [PASS] N2 N2d load_e50_ref 讀 git HEAD 版本（非工作目錄），sha＝CODE_v4 登記 → git HEAD be1559a74942（/home/user/-）:e50_spliced.csv（sha 54b94cda4e9a）；5754 列
 [PASS] N3 N3a 上月月中漏 2026-09-15（--e50-ref 同檔以隔離 N2） → [2026-10] 輸入資料錯誤，未寫任何列：0050 含息檔缺 1 個市場交易日 ['2026-09-15']，但 tsd 上市日 K（有成交列）或 OHLC 檔有 0050 當日列 → 資料缺漏、不是停牌（N1；退回資料組補列）
+[PASS] N3 N3b 判斷日前約 200 個交易日漏 2025-12-10（視窗 261 日內） → [2026-10] 輸入資料錯誤，未寫任何列：0050 含息檔缺 1 個市場交易日 ['2025-12-10']，但 tsd 上市日 K（有成交列）或 OHLC 檔有 0050 當日列 → 資料缺漏、不是停牌（N1；退回資料組補列）
+[PASS] N3 N3c 前推區段月中漏 2026-11-18（含息檔以 tsd 0050 收盤比延伸到 12-04；預設 N2 參考）；對照：不漏 → [2026-11] 輸入資料錯誤，未寫任何列：0050 含息檔 ≤2026-11-20 的日期與凍結 e50_spliced.csv 不同：含息檔多 []、少 ['2026-11-18']（N2：歷史段必須與凍結檔相同）｜對照 rc0
+[PASS] N4 N4a 凍結快取 10-23～10-30 對真實 tsd 上市日 K → n_days 4、n_cmp 39104、tsd 檔 ['2026-10.parquet']
+[PASS] N4 N4b 面板 2330 於 2026-10-28 收盤 ×1.0001 → [{'kind': 'C', 'date': '2026-10-28', 'code': '2330', 'panel': 2425.2425, 'tsd': 2425.0}]
+[PASS] N4 N4c tsd 尚無 10-30 → NotReady tsd 上市日 K（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/tsd_no1030） 最後市場日 2026-10-
+[PASS] N4 N4d 區段為空（END＝10-22） → {'start': '2026-10-23', 'end': '2026-10-22', 'tsd': 'tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily）', 'tsd_files': [], 'n_days': 0, 'mismatch': [], 'n_cmp': 0, 'n_mismatch': 0, 'ok': True, 'empty': True, 'fields': ['C', 'O', 'CHG', 'H', 'L', 'VOL', 'AMT', 'MK']}
+[PASS] N5 N5a 組 #1 真實驗收 PASS 後，把 JSON 改成 FAIL（A2）、ledger 狀態與 sha 同步改並 commit；組 #2（同資料）驗收 PASS → rc (0, 0, 0, 0)；原狀態 PASS；REFUSED 輸入組 #1 驗收紀錄為 FAIL（['A2 載入後陣列不同']），但閘門重算後一項都無法重現（N5：疑似偽造或執行中被干擾），拒跑；須總監查明，不得改選後登錄的組
+[PASS] N9 N9a GitAnchor：輸出資料夾不在寫死的 repo 根 /home/user/- 之下 → REFUSED /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix 不在寫死的 repo 根目錄 /home/user/- 之下：正式紀錄以該 repo 已 commit 的版本為準，拒跑
+[PASS] N11 N11a import_guard（函式層，GUARD_DIRS 指向示範資料夾）：x_unreg.py（不遮蔽）、numpy.py、套件資料夾 pandas/、符號連結 mix05lib.py → import 防護（N11／D14）不符：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/guard/mix05lib.py 是符號連結，名稱會遮蔽模組 mix05lib；/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/guard/numpy.py：名稱會遮蔽可被 import 的模組 numpy，且不是該模組的登錄檔；登錄目錄 /tmp/claude-0/
+[PASS] N11 N11b sys.modules 先放同名假 loader_v4 → load_module → REFUSED 模組 loader_v7 已自 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/fake_loader/loader_v4.py 載入，不是 /home/user/-/research/tw_stock_selection/agents/mix05/forward
+[PASS] N11 N11c -I 模式下直接執行 v4 程式（腳本資料夾不在 sys.path） → usage: monthly_check_v7.py [-h] --month MONTH --e50 E50 [--ohlc OHLC]
+[PASS] N12 N12a monthly_check_v4 KEYS → ['decision_date', 'regime', 'M3_ws', 'M3_we', 'M4_ws', 'M4_we', 'e50_tr_close', 'ma200', 'ret60']     # N12：加入收盤、均線、60 日報酬
+[PASS] N13 N13a append_row 對符號連結；monthly tracker 為符號連結 → REFUSED /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/link.csv 是符號連結，拒絕追加（N13）｜monthly rc5：[拒絕] tracker /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_nfix/lin
+[PASS] N14 N14a 測試 tracker 放 forward/ 頂層（非 --dry、真實資料可寫） → [拒絕] 測試模式不得寫入 forward/ 頂層（N14；只有正式 tracker forward/forward_tracker.csv 可在此）
+[★FAIL] N15 N15a FORWARD_SPEC_v7 三-5（12-31 為市場休市日時的機械程序） → SPEC 存在 True；長 13973
+[PASS] N1 M02 引用 mc 測試 M02 → mc:M02=True
+[PASS] N1 M03 引用 mc 測試 M03 → mc:M03=True
+[PASS] N1 E1 引用 e2e 測試 E1 → e2e:E1=True
+[PASS] N2 M06 引用 mc 測試 M06 → mc:M06=True
+[PASS] N3 M05 引用 mc 測試 M05 → mc:M05=True
+[PASS] N4 S1 引用 e2e 測試 S1 → e2e:S1=True
+[PASS] N4 E3 引用 e2e 測試 E3 → e2e:E3=True
+[PASS] N5 S2 引用 e2e 測試 S2 → e2e:S2=True
+[PASS] N5 X4h 引用 fix 測試 X4h → fix:X4h=True
+[PASS] N5 X4l 引用 fix 測試 X4l → fix:X4l=True
+[PASS] N6 S3 引用 e2e 測試 S3 → e2e:S3=True
+[PASS] N7 G03 引用 git 測試 G03 → git:G03=True
+[PASS] N7 G03fix 引用 git 測試 G03fix → git:G03fix=True
+[PASS] N8 G04 引用 git 測試 G04 → git:G04=True
+[PASS] N8 G05 引用 git 測試 G05 → git:G05=True
+[PASS] N8 G16 引用 git 測試 G16 → git:G16=True
+[PASS] N8 G16b 引用 git 測試 G16b → git:G16b=True
+[PASS] N8 G17 引用 git 測試 G17 → git:G17=True
+[PASS] N8 G18 引用 git 測試 G18 → git:G18=True
+[PASS] N9 G06 引用 git 測試 G06 → git:G06=True
+[PASS] N9 G14 引用 git 測試 G14 → git:G14=True
+[PASS] N9 G20 引用 git 測試 G20 → git:G20=True
+[PASS] N11 V1:monthly_check_v7.py 引用 git 測試 V1:monthly_check_v7.py → git:V1:monthly_check_v7.py=True
+[PASS] N11 V1:picks_snapshot_v7.py 引用 git 測試 V1:picks_snapshot_v7.py → git:V1:picks_snapshot_v7.py=True
+[PASS] N11 V1:forward_eval_v7.py 引用 git 測試 V1:forward_eval_v7.py → git:V1:forward_eval_v7.py=True
+[PASS] N11 V1:acceptance_check_v7.py 引用 git 測試 V1:acceptance_check_v7.py → git:V1:acceptance_check_v7.py=True
+[PASS] N11 V1:register_inputs_v7.py 引用 git 測試 V1:register_inputs_v7.py → git:V1:register_inputs_v7.py=True
+[PASS] N11 V2fix 引用 git 測試 V2fix → git:V2fix=True
+[★FAIL] N11 MC08 引用 adv 測試 MC08 → adv:MC08=None
+[★FAIL] N11 MC08b 引用 adv 測試 MC08b → adv:MC08b=None
+[★FAIL] N11 MC18 引用 adv 測試 MC18 → adv:MC18=None
+[PASS] N12 M04b 引用 mc 測試 M04b → mc:M04b=True
+[PASS] N13 G11 引用 git 測試 G11 → git:G11=True
+[PASS] N13 G12 引用 git 測試 G12 → git:G12=True
+[PASS] N14 M19 引用 mc 測試 M19 → mc:M19=True
+[PASS] N15 M09 引用 mc 測試 M09 → mc:M09=True
+[PASS] Z Z forward/ 頂層檔測前後 sha＋mtime → 37 檔；改動 []
+
+合計 59/63 通過 → /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v7/test_v7_nfix_results.csv

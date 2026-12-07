@@ -71,7 +71,7 @@ check('G5-01 MT_SPEC 現行版為 v1.2，v1.1 全文逐字在附錄 B（sha256 �
 check('G5-02 v1.2 本文含 D-016 N_upper 9,857、現行 N 5,676／N_upper 10,741、BVOL_REF 三欄 p_adj、對數口徑 h、第十節管線',
       all(x in body for x in ('9,857', '5,676', '10,741', "{'BVOL', 'B0050', 'BVOL_REF'}", 'benchlib.vol_ratio_h', '十、一站式判定管線')))
 check('G5-03 9.2「NaN 落入 L 分支」與 4.4c「交集版」舊敘述已標為 v1.2 BENCH 行為並更新',
-      '已不適用' in body and 'BenchInputError' in body.split('9.2')[1][:400])
+      '已不適用' in body and 'BenchInputError' in body.split('  9.2 BENCH-01 evaluate()')[1][:400])
 rows = list(csv.DictReader(io.StringIO((GOV / 'trial_registry.csv').read_bytes().decode('utf8'), newline='')))
 byc = {r['題目代號']: r for r in rows}
 r16 = byc.get('CORR-D016')
@@ -120,28 +120,48 @@ o3 = M.p_adj_pipeline(J3, C3, F3, P3)
 a3 = o3['per_variant']['realized']['B0050']['p_spa_argmax']
 check('G6-06 評估窗 <1,000 日 → p_used＝max(p_c, p_u)', abs(a3['p_used'] - max(a3['p_c'], a3['p_u'])) < 1e-15 and a3['T'] == 600)
 # 多 σ* 版本取最大
-J4, C4, F4, P4 = make_inputs(seed=5)
+J4, C4, F4, P4 = make_inputs(T=400, seed=5)
 J4['variants']['declared'] = json.loads(json.dumps(J4['variants']['realized'])); J4['variants']['declared']['p_raw'] = {X: 0.2 for X in M.BENCHES}
 C4['declared'] = C4['realized']
 o4 = M.p_adj_pipeline(J4, C4, F4, P4)
 check('G6-07 多個 σ* 版本（宣告／實現）→ 各欄取跨版最大', all(o4['p_adj_final'][X] == max(o4['per_variant'][v][X]['p_adj'] for v in o4['per_variant'])
                                                        for X in M.BENCHES) and o4['p_adj_final']['BVOL'] >= o4['per_variant']['declared']['BVOL']['p_adj'])
+# D-021（BENCH v1.4）：variants＝declared／realized_preoos／ex_post；h 在 variant 層；ex_post 無 h 以 d 計；各版 excess 互入族群
+J5, C5, F5, P5 = make_inputs(T=400, seed=8)
+base5 = J5['variants']['realized']
+J5['variants'] = {
+    'declared': dict(p_raw=dict(base5['p_raw']), detail={X: {'n_days': 400} for X in M.BENCHES}, h={X: 1.2 for X in M.BENCHES}, sigma_source='declared'),
+    'realized_preoos': dict(p_raw={X: 0.03 for X in M.BENCHES}, detail={X: {'n_days': 400} for X in M.BENCHES}, h={X: 0.9 for X in M.BENCHES}, sigma_source='realized_preoos'),
+    'ex_post': dict(p_raw={X: 0.05 for X in M.BENCHES}, detail={X: {'n_days': 400} for X in M.BENCHES}, h=None, sigma_source='ex_post_oos')}
+rng5 = np.random.default_rng(81)
+C5 = {v: {X: {'D': {'d': ar_noise(rng5, 400, 1)[:, 0], 'dtilde': ar_noise(rng5, 400, 1)[:, 0]}} for X in M.BENCHES} for v in J5['variants']}
+del C5['ex_post']['BVOL']['D']['dtilde']
+o5 = M.p_adj_pipeline(J5, C5, F5, P5)
+ep = o5['per_variant']['ex_post']['BVOL']
+check('G6-10 D-021：ex_post 無 h → 不暫定、h＝1、d̃＝d（兩版 DSR 相同）', o5['status'] == '定版' and ep['h_used'] == 1.0
+      and ep['dsr']['d']['dsr_full'] == ep['dsr']['dtilde']['dsr_full'], reasons=len(o5['reasons']))
+check('G6-11 D-021：每個 variant 的 excess 都進族群（每次 SPA 另含其他 2 版本欄）',
+      all(o5['per_variant'][v][X]['p_spa_argmax']['n_sibling_variants'] == 2 for v in o5['per_variant'] for X in M.BENCHES))
+check('G6-12 D-021：各基準鍵 p_adj 取三個 variants 的最大值',
+      all(o5['p_adj_final'][X] == max(o5['per_variant'][v][X]['p_adj'] for v in o5['per_variant']) for X in M.BENCHES))
+J6 = json.loads(json.dumps(J5)); J6['variants']['realized_preoos']['h'] = None
+check('G6-13 非 ex_post 版本缺 h 仍暫定', M.p_adj_pipeline(J6, C5, F5, P5)['status'] == '暫定')
 check('G6-08 judge 以 JSON 字串輸入亦可', M.p_adj_pipeline(json.dumps(J), C, F, P)['p_adj_final'] == out['p_adj_final'])
 # 暫定條件
 prov = {}
-Jx, Cx, Fx, Px = make_inputs(seed=6); Px['B'] = 2000; prov['B<10000'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); Px['alpha'] = 0.5; prov['alpha≠0.05'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); del Px['N_upper']; prov['缺 N_upper'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); Px['V'] = None; prov['缺 V'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); Jx['variants']['realized']['p_raw']['BVOL_REF'] = float('nan'); prov['p_raw NaN'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); Jx['variants']['realized']['detail']['B0050']['h'] = None; prov['缺 h'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); prov['族群為空'] = M.p_adj_pipeline(Jx, Cx, [], Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); del Fx[0]['versions']['BVOL_REF']; prov['族群缺 BVOL_REF 近似'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); Cx['realized']['BVOL']['D']['d'][10] = np.nan; prov['候選含缺值'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); Cx['realized']['BVOL']['D']['d'] = Cx['realized']['BVOL']['D']['d'][:-5]; prov['長度≠n_days'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); del Cx['realized']['BVOL_REF']; prov['候選缺 BVOL_REF'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6, freq_m=True); prov['月頻族群但候選缺月頻'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(seed=6); Fx[0]['trial_ids'] = Fx[0]['trial_ids'][:-1]; Fx[0]['in_N'] = Fx[0]['in_N'][:-1]; prov['trial_ids 不符'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Px['B'] = 2000; prov['B<10000'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Px['alpha'] = 0.5; prov['alpha≠0.05'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); del Px['N_upper']; prov['缺 N_upper'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Px['V'] = None; prov['缺 V'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Jx['variants']['realized']['p_raw']['BVOL_REF'] = float('nan'); prov['p_raw NaN'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Jx['variants']['realized']['detail']['B0050']['h'] = None; prov['缺 h'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); prov['族群為空'] = M.p_adj_pipeline(Jx, Cx, [], Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); del Fx[0]['versions']['BVOL_REF']; prov['族群缺 BVOL_REF 近似'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Cx['realized']['BVOL']['D']['d'][10] = np.nan; prov['候選含缺值'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Cx['realized']['BVOL']['D']['d'] = Cx['realized']['BVOL']['D']['d'][:-5]; prov['長度≠n_days'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); del Cx['realized']['BVOL_REF']; prov['候選缺 BVOL_REF'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6, freq_m=True); prov['月頻族群但候選缺月頻'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Fx[0]['trial_ids'] = Fx[0]['trial_ids'][:-1]; Fx[0]['in_N'] = Fx[0]['in_N'][:-1]; prov['trial_ids 不符'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
 prov['judge 無 variants'] = M.p_adj_pipeline({}, C, F, P)
 for k, o in prov.items():
     check(f'G6-09 缺漏「{k}」→ 暫定且 p_adj_final＝None', o['status'] == '暫定' and o['p_adj_final'] is None and len(o['reasons']) >= 1,

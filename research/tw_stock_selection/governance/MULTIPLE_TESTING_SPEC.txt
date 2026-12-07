@@ -1,6 +1,6 @@
 GOV-02／GOV-03 多重測試與過度擬合檢定方法規格（MULTIPLE_TESTING_SPEC）v1.2
 ==========================================================================
-v1.2 定版 2026-12-07（GOV-03，依 DECISIONS D-016、D-017、D-018 Q4、D-019 與 MON-58 稽核 G5～G9、G14）。v1.1 全文逐字保留於文末附錄 B
+v1.2 定版 2026-12-07（GOV-03，依 DECISIONS D-016、D-017、D-018 Q4、D-019、D-021 與 MON-58 稽核 G5～G9、G14）。v1.1 全文逐字保留於文末附錄 B
 （其內含 v1.0 附錄 A）；附錄只供追溯，不得引用為現行規則。
 v1.2 修訂期間未讀取、計算或檢視任何候選策略（C1、C2、C3、MIX-07 候選）的報酬或檢定結果；新增數字只來自帳本計數、合成資料與既有題目的
 已公開格數（GOV03_RECON.txt）。
@@ -20,6 +20,7 @@ v1.2 修訂期間未讀取、計算或檢視任何候選策略（C1、C2、C3、
   N7（MON-58 G8）p_bonf 的 N_missing 一律於執行時以「實際進 SPA 族群的試驗數」計算，兩口徑取較大（4.6(b)）；D-016 所記 1,298 與公式不符，
       依公式在 N_upper 9,857 下為 1,501、在現行 10,741 下為 2,384（帳本估計），取較嚴，1,298 停用。
   N8（MON-58 G5(4)）9.2、4.4c 的 v1.2 BENCH 舊敘述更新為 v1.3 行為（非有限即報錯、日期須完全相同）。
+  N10（D-021，BENCH v1.4）每個 variant 的 excess 都進族群、p_adj 取所有 variants 最大、ex_post 無 h 以 d 計（5.6(b2)、第十節）。
   N9（MON-58 G9、G14；D-013）只增不改改為事前防止：build_registry.py 偵測凍結狀態即拒絕執行；trial_registry 加逐列鏈式雜湊
       （registry_chain.txt、gov03_registry.py）；FREEZE 納入測試與示範檔（6.1）。
   未變：四方法互補（P3）、DSR 門檻 0.95、PBO 規則（第三節）、SPA 統計量與平穩拔靴（4.2）、第六節欄位定義。
@@ -67,13 +68,13 @@ v1.2 修訂期間未讀取、計算或檢視任何候選策略（C1、C2、C3、
         v1.2（D-016 G-L1，對數口徑，與 BENCH v1.3 同源）：σ*_s＝benchlib.sigma_star_from_returns（訓練段 (train_start, train_end]
         對數報酬 log(1＋r) 標準差 ddof＝1 ×√252；例外路徑為宣告值）；σ_b,train＝benchlib.log_vol(該基準日報酬於同一訓練段)，
         基準報酬即 judge() 實際使用的 B-VOL(σ*)、B-0050 帳戶報酬（benchlib.b_0050，非指數）與 B-VOL_REF(σ_ref) 序列；
-        h＝benchlib.vol_ratio_h。h 不得另算：一律讀 judge() 輸出 variants[v].detail[X]['h']（X＝BVOL、B0050、BVOL_REF），
+        h＝benchlib.vol_ratio_h。h 不得另算：一律讀 judge() 輸出 variants[v].detail[X]['h']，無則 variants[v]['h'][X]（v1.4；X＝BVOL、B0050、BVOL_REF；ex_post 無 h 以 h＝1），
         並寫入 PREREG（欄名 GOV02_H_BVOL、GOV02_H_B0050、GOV02_H_BVOL_REF）。
         v1.1 原文（日簡單報酬標準差、B-0050 用 sigma_0050 指數）停用，見附錄 B。
       性質：h×基準 是只用於檢定量的「合成槓桿基準」，不可投資，不改 BENCHMARK_SPEC 的 W1～W3；S 分支 h≈1，d̃≈d。
       例外：策略依 BENCHMARK_SPEC 2.5 例外路徑（無訓練段或 <504 日）以宣告目標波動為 σ* 時，h 以宣告值計，另以「可得訓練段實現波動」
         （≥126 日時）再算一版 h'，SPA／DSR 三版（d、d̃(h)、d̃(h')）取最嚴；不足 126 日者只報 d 與 d̃(h)，並標「h 為宣告值」。
-        v1.2：judge() 已把宣告值組與實現值組分成 variants['declared']、variants['realized_short']，管線對每個版本各算 p_adj 後取最大，即為本條的「取最嚴」。
+        v1.2：judge() 已把各 σ* 版本分成 variants（v1.3：declared、realized_short；v1.4：declared、realized、realized_preoos、ex_post），管線對每個版本各算 p_adj 後取最大，即為本條的「取最嚴」（D-021）。
       競爭者（歷史試驗）：h_k＝該試驗訓練段實現波動÷同段基準波動；無訓練段者用全期（事後資訊，只影響競爭者，標「近似」）。
       判定：SPA／RC 對 d 與 d̃ 各跑一次（同一拔靴索引），p 取較大者；DSR 對 d 與 d̃ 的資訊比率各算一次，取較小 DSR。
       合成驗證（GOV-02 互審，scratch，T＝1,900、60 條無技巧競爭者、候選＝1.6×市場＋特有雜訊、基準＝0.7×市場）：
@@ -264,6 +265,10 @@ v1.2 修訂期間未讀取、計算或檢視任何候選策略（C1、C2、C3、
       (b) D-017「每策略每窗 3 個檢定」：三欄是同一候選對三個基準的檢定，judge 要求三者全過（交集–聯集，Berger 1982），整體水準 ≤ α，
           不另乘 3；三欄各自以全族群校正（每欄都入 SPA、p_bonf、DSR 三關）。正式 N 與 N_upper 的計數單位仍為「格」，不因基準數乘 3；
           若日後某題 PREREG 改用「任一基準過即算」，則屬聯集檢定，須另以 3×格數計入 N（本版規定，D-017 未明文，報總監確認）。
+      (b2) BENCH v1.4（D-021）：judge 的 variants 為 declared／realized／realized_preoos／ex_post 之組合。每個 variant 的候選 excess（d、d̃）
+          都進 SPA 族群（同一 X、同頻、同長度時，計算 variant v 時其他 variants 的候選欄一併作為競爭欄）；各基準鍵 BVOL、B0050、BVOL_REF
+          的 p_adj 取所有 variants 的最大值。ex_post 組 judge 不給 h，以 d 計（h＝1，d̃＝d）；其他 variants 缺 h 一律「暫定」。
+          h 讀取順序：variants[v].detail[X].h，無則 variants[v].h[X]（v1.4 介面）。
       (c) 只能由 mtlib.p_adj_pipeline 產生（第十節）。輸出 status＝「暫定」時 p_adj_final＝None，不得回填 judge，也不得人工以
           p_adj_provisional 或任何臨場組合回填（MON-58 C2）。
 
@@ -327,18 +332,19 @@ v1.2 修訂期間未讀取、計算或檢視任何候選策略（C1、C2、C3、
   9.2 BENCH-01 evaluate() 的 JSON 中 vol_ratio_bvol 不得為 NaN。v1.2 更新：BENCH v1.3 的 compare()／choose_branch() 遇非有限 VR、σ 即
       BenchInputError（v1.1 所述「NaN 落入 L 分支」為 v1.2 BENCH 行為，已修）；本組仍保留退件規則：judge JSON 任何 p_raw、h、VR 非有限，
       p_adj_pipeline 一律「暫定」。
-  9.3 v1.2：judge JSON 必須是 benchlib.judge() 的原始輸出（含 variants、p_raw、detail[X].h、n_days）；PREREG 寫明 judge 呼叫參數。
-      alpha≠0.05 時管線輸出「暫定」（MON-58 G2 的治理面防線；benchlib 本身的修正屬 BENCH-01）。
+  9.3 v1.2：judge JSON 必須是 benchlib.judge() 的原始輸出（含 variants、p_raw、h（detail[X].h 或 variants[v].h）、n_days；v1.4 以 benchlib.judge_json 序列化）；PREREG 寫明 judge 呼叫參數。
+      alpha≠0.05 時管線輸出「暫定」（MON-58 G2 的治理面防線；BENCH v1.4 已移除 judge 的 alpha 參數，PREREG 的 alpha 仍須為 0.05）。
 
 十、一站式判定管線（v1.2 新增；mtlib.p_adj_pipeline，MON-58 G6）
   10.1 輸入：judge（dict 或 JSON 字串）；candidate[v][X]['D'|'M']['d'|'dtilde']（v＝judge 版本、X＝三基準）；families（每個族群／分窗一筆：
        name、freq D／M、window、trial_ids、in_N、versions[三近似版][d／dtilde] 矩陣，已對齊候選列）；prereg（N、N_upper、V、B、seed、alpha）。
   10.2 計算：每 v×X：DSR（d、d̃ × N、N_upper，取最小；另報 N＝4,766 歷史欄）；SPA（族群×分窗×d／d̃×三近似版×0.5L／L／2L，
        T<1,000 用 max(p_c, p_u)，取最大）；N_missing＝mtlib.n_missing（執行時）；p_bonf＝min(1, N_missing×p_raw＋p_SPA)；
-       p_adj＝max(p_SPA, p_bonf, 1−min DSR)。三欄各取跨 v 最大。
+       p_adj＝max(p_SPA, p_bonf, 1−min DSR)。三欄各取跨 v 最大。SPA 矩陣＝[候選 v 欄｜族群競爭欄｜同候選其他 variants 欄]（D-021）；
+       ex_post 無 h 時 d̃＝d（h＝1）。
   10.3 輸出：status（定版／暫定）、reasons（缺漏清單）、p_adj_final（定版才有）、p_adj_provisional、per_variant 全部中間值（每次 SPA 的
        族群、版本、L、p_c、p_u）、n_missing 兩口徑。
-  10.4 暫定條件（任一）：B<10,000；alpha≠0.05；N、N_upper、V、seed 缺；N_upper<N；judge 無 variants 或任何 p_raw／h 非有限；
+  10.4 暫定條件（任一）：B<10,000；alpha≠0.05；N、N_upper、V、seed 缺；N_upper<N；judge 無 variants 或任何 p_raw 非有限、非 ex_post 版本 h 缺或非有限；
        候選任一序列缺、含缺值或長度≠judge n_days；族群為空、缺任一近似版本、欄數與 trial_ids 不符；有月頻族群而候選缺月頻序列。
   10.5 單元測試：governance/test/test_gov03.py（G5～G9、G14 各項，結果 test/gov03_test_results.json）。
 
