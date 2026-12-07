@@ -1,0 +1,547 @@
+C3 PREREG 第九節 V 值（GOV；D-029 (g)、D-030）
+====================================================================================================
+依據：governance/C3_PREREG_PARAMS.txt 第二節；MULTIPLE_TESTING_SPEC.txt v1.3 2.1、2.3、4.4b；DECISIONS D-029 (d)(g)、D-030。
+本檔由 governance/c3_v_calc.py 決定性產生（種子 20261207；無隨機步驟）；未讀任何 C3、MIX-07（含 NEW-06／NEW-06R 整檔）或禁區序列；不產生 p 值。
+
+一、結果（填入 PREREG 第九節）
+  V_F 年化＝0.7962588181465327　→ 管線每期（日）V＝0.003159757214867193
+      取 max 的來源：讀法估值 W2／min_obs24／(i)策略報酬欄／月／V_IRBVOL_d＝0.796259（1654 條）
+      全部讀法最大估值＝0.796259（W2／min_obs24／(i)策略報酬欄／月／V_IRBVOL_d，1654 條）；下限 0.25
+  V_H 年化＝0.25　→ 管線每期（日）V＝0.000992063492063492
+      H 窗 2004-08-02～2007-12-31 完整覆蓋的已保存序列＝0 條（<30；三口徑皆不可估）；B-VOL 網格起於 2008-01-02，H 窗 V_IRBVOL 亦不可估。
+  V_fam（F07）＝年化 0.25（F07 已保存序列 1 條部分序列，<2 條不可估；PARAMS 2.2(c)、D-029 (d)）。
+  程式 sha256（governance/c3_v_calc.py）＝5449dc028c6ea846f5f691dfe43d995fe008d782688809b762075a1229a2f354
+  輸入清單 sha256（下列「sha256  路徑」各行以 \n 連接後的 sha256）＝38bb32d4e11497e7b2d6ed7b943ffbf5f1086e16b2ac17fbc00f65a8b042e1d2
+  mtlib.py sha256＝6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b
+
+二、DSR 門檻（mtlib.expected_max_sr、mtlib.dsr；SR0＝√V×[(1−γ)Φ⁻¹(1−1/N)＋γΦ⁻¹(1−1/(Ne))]；所需 Sharpe＝DSR 恰為 0.95 的年化 SR̂，常態 γ3＝0、γ4＝3）
+  判定以執行時帳尾 N、N_upper 為準；下列 N 只是現值與示意（PREREG 3.4）。H 用 V_H、T＝848；F 用 V_F、T＝980。
+  | 時點 | 段 | 年化 V | N | SR0 日 | SR0 年化 | 所需年化 SR̂ | N_upper | SR0 日 | SR0 年化 | 所需年化 SR̂ |
+  | 現行帳尾（第 338 行，D-028） | H | 0.250000 | 6,341 | 0.1180444825 | 1.8739 | 2.7779 | 11,734 | 0.1228254374 | 1.9498 | 2.8542 |
+  | D 段登記後（示意） | H | 0.250000 | 6,348 | 0.1180532085 | 1.8740 | 2.7781 | 11,743 | 0.1228312888 | 1.9499 | 2.8543 |
+  | H 段登記後（示意） | H | 0.250000 | 6,357 | 0.1180644125 | 1.8742 | 2.7783 | 11,754 | 0.1228384342 | 1.9500 | 2.8544 |
+  | F 段登記後（示意） | H | 0.250000 | 6,366 | 0.1180755998 | 1.8744 | 2.7784 | 11,765 | 0.1228455725 | 1.9501 | 2.8545 |
+  | 現行帳尾（第 338 行，D-028） | F | 0.796259 | 6,341 | 0.2106700585 | 3.3443 | 4.1932 | 11,734 | 0.2192024695 | 3.4797 | 4.3296 |
+  | D 段登記後（示意） | F | 0.796259 | 6,348 | 0.2106856314 | 3.3445 | 4.1935 | 11,743 | 0.2192129124 | 3.4799 | 4.3298 |
+  | H 段登記後（示意） | F | 0.796259 | 6,357 | 0.2107056269 | 3.3448 | 4.1938 | 11,754 | 0.2192256645 | 3.4801 | 4.3300 |
+  | F 段登記後（示意） | F | 0.796259 | 6,366 | 0.2107255924 | 3.3452 | 4.1941 | 11,765 | 0.2192384039 | 3.4803 | 4.3302 |
+  敏感度（只報告，不判定；MT 2.3(c)）：SR0 年化（N＝6,341／11,734）
+    H 0.5×（年化 V 0.125000）：1.3250／1.3787
+    H 2×（年化 V 0.500000）：2.6501／2.7574
+    H 年化 0.04（年化 V 0.040000）：0.7496／0.7799
+    F 0.5×（年化 V 0.398129）：2.3648／2.4605
+    F 2×（年化 V 1.592518）：4.7295／4.9211
+    F 年化 0.04（年化 V 0.040000）：0.7496／0.7799
+
+三、V_F 全部讀法（年化；條數＝可估 SR 的試驗數；nan＝不可估或 <2 條；V_IRBVOL＝max(d, d̃)，兩版分列）
+  | 窗 | 覆蓋 | 成員 | 頻率組 | 口徑 | V 年化 | 條數 |
+  | W1 | 完整 | (i)策略報酬欄 | 日 | V_abs | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 月 | V_abs | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 日＋月 | V_abs | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 日 | V_IR0050 | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 月 | V_IR0050 | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 日＋月 | V_IR0050 | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 日 | V_IRBVOL_d | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 月 | V_IRBVOL_d | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 日＋月 | V_IRBVOL_d | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 日 | V_IRBVOL_dt | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 月 | V_IRBVOL_dt | nan | 0 |
+  | W1 | 完整 | (i)策略報酬欄 | 日＋月 | V_IRBVOL_dt | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 日 | V_abs | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 月 | V_abs | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 日＋月 | V_abs | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 日 | V_IR0050 | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 月 | V_IR0050 | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 日＋月 | V_IR0050 | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 日 | V_IRBVOL_d | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 月 | V_IRBVOL_d | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_d | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 日 | V_IRBVOL_dt | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 月 | V_IRBVOL_dt | nan | 0 |
+  | W1 | 完整 | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_dt | nan | 0 |
+  | W1 | ≥98% | (i)策略報酬欄 | 日 | V_abs | 0.068505 | 634 |
+  | W1 | ≥98% | (i)策略報酬欄 | 月 | V_abs | 0.213160 | 1367 |
+  | W1 | ≥98% | (i)策略報酬欄 | 日＋月 | V_abs | 0.177920 | 2001 |
+  | W1 | ≥98% | (i)策略報酬欄 | 日 | V_IR0050 | 0.192489 | 634 |
+  | W1 | ≥98% | (i)策略報酬欄 | 月 | V_IR0050 | 0.214205 | 2657 |
+  | W1 | ≥98% | (i)策略報酬欄 | 日＋月 | V_IR0050 | 0.217755 | 3291 |
+  | W1 | ≥98% | (i)策略報酬欄 | 日 | V_IRBVOL_d | 0.169759 | 634 |
+  | W1 | ≥98% | (i)策略報酬欄 | 月 | V_IRBVOL_d | 0.304191 | 1367 |
+  | W1 | ≥98% | (i)策略報酬欄 | 日＋月 | V_IRBVOL_d | 0.296918 | 2001 |
+  | W1 | ≥98% | (i)策略報酬欄 | 日 | V_IRBVOL_dt | 0.124421 | 634 |
+  | W1 | ≥98% | (i)策略報酬欄 | 月 | V_IRBVOL_dt | 0.249433 | 1367 |
+  | W1 | ≥98% | (i)策略報酬欄 | 日＋月 | V_IRBVOL_dt | 0.240158 | 2001 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 日 | V_abs | 0.018402 | 5301 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 月 | V_abs | 0.213160 | 1367 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 日＋月 | V_abs | 0.075661 | 6668 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 日 | V_IR0050 | 0.069682 | 5301 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 月 | V_IR0050 | 0.214205 | 2657 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 日＋月 | V_IR0050 | 0.160757 | 7958 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 日 | V_IRBVOL_d | 0.053910 | 5301 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 月 | V_IRBVOL_d | 0.304191 | 1367 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_d | 0.164396 | 6668 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 日 | V_IRBVOL_dt | 0.037869 | 5301 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 月 | V_IRBVOL_dt | 0.249433 | 1367 |
+  | W1 | ≥98% | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_dt | 0.126022 | 6668 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 日 | V_abs | 0.125398 | 1071 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 月 | V_abs | 0.234142 | 1792 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 日＋月 | V_abs | 0.209559 | 2863 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 日 | V_IR0050 | 0.235842 | 1071 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 月 | V_IR0050 | 0.185908 | 7534 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 日＋月 | V_IR0050 | 0.192098 | 8605 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 日 | V_IRBVOL_d | 0.215781 | 1071 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 月 | V_IRBVOL_d | 0.331250 | 1792 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 日＋月 | V_IRBVOL_d | 0.325112 | 2863 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 日 | V_IRBVOL_dt | 0.151032 | 1071 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 月 | V_IRBVOL_dt | 0.261913 | 1792 |
+  | W1 | min_obs24 | (i)策略報酬欄 | 日＋月 | V_IRBVOL_dt | 0.246762 | 2863 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 日 | V_abs | 0.041165 | 5867 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 月 | V_abs | 0.234142 | 1792 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 日＋月 | V_abs | 0.097165 | 7659 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 日 | V_IR0050 | 0.101662 | 5867 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 月 | V_IR0050 | 0.185553 | 7553 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 日＋月 | V_IR0050 | 0.153945 | 13420 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 日 | V_IRBVOL_d | 0.086133 | 5867 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 月 | V_IRBVOL_d | 0.331250 | 1792 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_d | 0.192826 | 7659 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 日 | V_IRBVOL_dt | 0.062778 | 5867 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 月 | V_IRBVOL_dt | 0.261913 | 1792 |
+  | W1 | min_obs24 | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_dt | 0.145032 | 7659 |
+  | W2 | 完整 | (i)策略報酬欄 | 日 | V_abs | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 月 | V_abs | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 日＋月 | V_abs | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 日 | V_IR0050 | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 月 | V_IR0050 | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 日＋月 | V_IR0050 | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 日 | V_IRBVOL_d | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 月 | V_IRBVOL_d | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 日＋月 | V_IRBVOL_d | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 日 | V_IRBVOL_dt | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 月 | V_IRBVOL_dt | nan | 0 |
+  | W2 | 完整 | (i)策略報酬欄 | 日＋月 | V_IRBVOL_dt | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 日 | V_abs | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 月 | V_abs | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 日＋月 | V_abs | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 日 | V_IR0050 | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 月 | V_IR0050 | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 日＋月 | V_IR0050 | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 日 | V_IRBVOL_d | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 月 | V_IRBVOL_d | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_d | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 日 | V_IRBVOL_dt | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 月 | V_IRBVOL_dt | nan | 0 |
+  | W2 | 完整 | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_dt | nan | 0 |
+  | W2 | ≥98% | (i)策略報酬欄 | 日 | V_abs | 0.223286 | 1046 |
+  | W2 | ≥98% | (i)策略報酬欄 | 月 | V_abs | nan | 0 |
+  | W2 | ≥98% | (i)策略報酬欄 | 日＋月 | V_abs | 0.223286 | 1046 |
+  | W2 | ≥98% | (i)策略報酬欄 | 日 | V_IR0050 | 0.502447 | 1046 |
+  | W2 | ≥98% | (i)策略報酬欄 | 月 | V_IR0050 | nan | 0 |
+  | W2 | ≥98% | (i)策略報酬欄 | 日＋月 | V_IR0050 | 0.502447 | 1046 |
+  | W2 | ≥98% | (i)策略報酬欄 | 日 | V_IRBVOL_d | 0.438591 | 1046 |
+  | W2 | ≥98% | (i)策略報酬欄 | 月 | V_IRBVOL_d | nan | 0 |
+  | W2 | ≥98% | (i)策略報酬欄 | 日＋月 | V_IRBVOL_d | 0.438591 | 1046 |
+  | W2 | ≥98% | (i)策略報酬欄 | 日 | V_IRBVOL_dt | 0.275667 | 1046 |
+  | W2 | ≥98% | (i)策略報酬欄 | 月 | V_IRBVOL_dt | nan | 0 |
+  | W2 | ≥98% | (i)策略報酬欄 | 日＋月 | V_IRBVOL_dt | 0.275667 | 1046 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 日 | V_abs | 0.091933 | 5837 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 月 | V_abs | nan | 0 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 日＋月 | V_abs | 0.091933 | 5837 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 日 | V_IR0050 | 0.220576 | 5837 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 月 | V_IR0050 | nan | 0 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 日＋月 | V_IR0050 | 0.220576 | 5837 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 日 | V_IRBVOL_d | 0.194559 | 5837 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 月 | V_IRBVOL_d | nan | 0 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_d | 0.194559 | 5837 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 日 | V_IRBVOL_dt | 0.129293 | 5837 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 月 | V_IRBVOL_dt | nan | 0 |
+  | W2 | ≥98% | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_dt | 0.129293 | 5837 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 日 | V_abs | 0.227469 | 1069 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 月 | V_abs | 0.541854 | 1654 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 日＋月 | V_abs | 0.425821 | 2723 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 日 | V_IR0050 | 0.522954 | 1069 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 月 | V_IR0050 | 0.369811 | 7030 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 日＋月 | V_IR0050 | 0.396287 | 8099 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 日 | V_IRBVOL_d | 0.446342 | 1069 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 月 | V_IRBVOL_d | 0.796259 | 1654 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 日＋月 | V_IRBVOL_d | 0.718614 | 2723 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 日 | V_IRBVOL_dt | 0.286743 | 1069 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 月 | V_IRBVOL_dt | 0.601454 | 1654 |
+  | W2 | min_obs24 | (i)策略報酬欄 | 日＋月 | V_IRBVOL_dt | 0.521903 | 2723 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 日 | V_abs | 0.094046 | 5867 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 月 | V_abs | 0.541854 | 1654 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 日＋月 | V_abs | 0.207449 | 7521 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 日 | V_IR0050 | 0.228534 | 5867 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 月 | V_IR0050 | 0.369770 | 7031 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 日＋月 | V_IR0050 | 0.358372 | 12898 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 日 | V_IRBVOL_d | 0.198737 | 5867 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 月 | V_IRBVOL_d | 0.796259 | 1654 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_d | 0.416326 | 7521 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 日 | V_IRBVOL_dt | 0.134870 | 5867 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 月 | V_IRBVOL_dt | 0.601454 | 1654 |
+  | W2 | min_obs24 | (ii)全部報酬類欄 | 日＋月 | V_IRBVOL_dt | 0.290114 | 7521 |
+
+四、窗與資料說明
+  [W1] 2008-01-02～2026-11-20：網格交易日 T＝4637；o5 完整落窗訊號窗 224 個（4601 交易日）；曆月 227 個；日頻序列在窗內但不在網格日曆的觀測 58 筆（不用）
+  [W2] 2022-11-21～2026-11-20：網格交易日 T＝967；o5 完整落窗訊號窗 45 個（923 交易日）；曆月 48 個；日頻序列在窗內但不在網格日曆的觀測 0 筆（不用）
+  o5 訊號窗對齊：以 bench.r0050 與日網格 B0050 窗內複利逐窗核對，224 窗，誤差中位 6.8e-08、最大 5.88e-03、>1e-5 者 4 窗（0050 資料版本差；判準：中位 ≤1e-6、最大 ≤0.01、>1e-5 者 ≤2%）；末窗終點 2026-10-08。
+  月頻 V_abs、V_IRBVOL 只有 o5 family_ret（原始報酬 1,800 條）可估；o5 其餘 5,072 條與 S78、S81、S85 只有對 0050 超額，該二口徑不可估。
+  W1：窗內原始報酬標準差為 0 或窗內無觀測而不估者——日頻 0 欄、o5 family_ret 2 條（其 family_excess 同步不用）；同 mtlib.var_sr_from_trials 的 std>0 條件。
+  W2：窗內原始報酬標準差為 0 或窗內無觀測而不估者——日頻 0 欄、o5 family_ret 136 條（其 family_excess 同步不用）；同 mtlib.var_sr_from_trials 的 std>0 條件。
+  成員 (i) 規則見程式說明；(ii) 只去部位與訊號欄。覆蓋：完整＝窗內每個網格交易日都有觀測；≥98%＝有觀測交易日 ≥0.98·T；min_obs24＝≥24 期（mtlib 預設）。
+
+五、使用與排除的序列檔（trial_registry 前 338 行「序列覆蓋＝完整／部分」）
+  使用（題目代號｜檔案｜報酬類欄數）：
+    LONG-S10｜long_s10/nav_paths_v3.csv.gz｜440
+    LONG-S11｜long_s11/nav_paths_v3.csv.gz｜140
+    LONG-S119｜long_s119/nav_long_s119.csv.gz｜30
+    LONG-S133｜long_s133/nav_paths_v3.csv.gz｜340
+    LONG-S133B｜long_s133b/nav_paths_v3.csv.gz｜340
+    LONG-S134｜long_s134/nav_cells_v3.csv.gz｜34
+    LONG-S137｜long_s137/nav_sens.csv.gz｜21
+    LONG-S138｜long_s138/nav_long_s138.csv.gz｜16
+    LONG-S14｜long_s14/nav_paths_v3.csv.gz｜200
+    LONG-S17｜long_s17/nav_paths_v3.csv.gz｜280
+    LONG-S20｜long_s20/nav_paths_v3.csv.gz｜360
+    LONG-S23｜long_s23/nav_paths_v3.csv.gz｜40
+    LONG-S30｜long_s30/nav_paths_v3.csv.gz｜40
+    LONG-S38｜long_s38/nav_paths_v3.csv.gz｜320
+    LONG-S45｜long_s45/navs_family.csv.gz｜315
+    LONG-S46｜long_s46/nav_paths_v3.csv.gz｜220
+    LONG-S47｜long_s47/navs_family.csv.gz｜336
+    LONG-S48｜long_s48/navs_family.csv.gz｜504
+    LONG-S49｜long_s49/navs_family.csv.gz｜126
+    LONG-S51｜long_s51/nav_paths_v3.csv.gz｜80
+    LONG-S53｜long_s53/nav_long_s53.csv.gz｜49
+    LONG-S54｜long_s54/nav_paths_v3.csv.gz｜160
+    LONG-S57｜long_s57/nav_paths_v3.csv.gz｜140
+    LONG-S67｜long_s67/nav_paths_v3.csv.gz｜80
+    LONG-S8｜long_s8/nav_paths_v3.csv.gz｜120
+    LONG-TIMING｜long_timing/nav_paths_v3.csv.gz｜160
+    MIX-01｜mix01/nav_mix.csv.gz｜17
+    MIX-02｜mix02/nav_main.csv.gz｜145
+    MIX-03｜mix03/nav_main.csv.gz｜12
+    MIX-04｜mix04/nav_main.csv.gz｜10
+    MIX-05｜mix05/nav_hist.csv.gz｜9
+    NEW-01｜new01/nav_main.csv.gz｜7
+    NEW-03｜new03/nav_main.csv.gz｜20
+    NEW-04｜new04/nav_main.csv.gz｜15
+    NEW-05｜new05/nav_main.csv.gz｜13
+    NEW-07｜new07/nav_main.csv.gz｜15
+    NEW-09｜new09/nav_main.csv.gz｜12
+    O-CANSLIM-WIDE｜o_canslim_wide_exit/navs.csv.gz｜83
+    O13｜o_disposal_d0_exec_close/navs.parquet｜46
+    O-CANSLIM｜o_ext_canslim_xs/navs.csv.gz｜38
+    O-VCP｜o_ext_vcp_xs/navs.csv.gz｜12
+    S100｜s100_staged_entry/nav_2008_frozen_vs_current.csv.gz｜5
+    S102｜s102_u1_u2/nav_2008_frozen_vs_current.csv.gz｜7
+    S103｜s103_futures_overlay/sleeves.npz｜60
+    S104｜s104_short_and_warrant/navs_shift0.csv.gz｜11
+    S107｜s107_roic_quality/nav_valid_frozen_vs_current.csv.gz｜3
+    S109｜s109_signal_freshness/nav_2008_frozen_vs_current.csv.gz｜5
+    S10｜s10_exit_details/navs.csv.gz｜23
+    S110｜s110_let_winners_run/nav_2008_frozen_vs_current.csv.gz｜5
+    S113｜s113_short_term_new/nav_valid.csv.gz｜2
+    S11｜s11_pead_second_signal/navs.csv.gz｜8
+    S120｜s120_cross_asset_etf/frozen_daily_returns_valid.csv｜1
+    S125｜s125_tdcc_holders/valid_nav.csv.gz｜4
+    S12｜s12_surge_size_tiers/navs.csv.gz｜9
+    S134｜s134_market_switch/valid_nav_M_PCR_q20_0.0.csv.gz｜1
+    S135｜s135_hedge_switch/valid_nav_M_SOXMA_200_fut_1.0.csv.gz｜1
+    S137｜s137_cross_asset_sleeve/valid_daily_G3_BG30.csv.gz｜1
+    S138｜s138_inverse_etf_hedge/valid_nav_INV_e50_k1.0.csv.gz｜1
+    S139｜s139_hedge_2008_2026/nav_s139.csv.gz｜3
+    S14｜s14_corporate_events/navs.csv.gz｜7
+    S15｜s15_strong_pullback/navs.csv.gz｜6
+    S16｜s16_surge_otc/navs.csv.gz｜6
+    S17｜s17_surge_definition_family/navs.csv.gz｜15
+    S19｜s19_xq_threshold/navs.csv.gz｜15
+    S30｜s30_defensive_base/basket_navs.csv.gz｜5
+    S45｜s45_universe_threshold_family/navs.csv.gz｜16
+    S47｜s47_allocation_family/navs.csv.gz｜17
+    S68｜s68_otc_universe_oos/navs.csv.gz｜6
+    S78｜s78_full_period_consistent_rule/grid_monthly_excess.csv.gz｜288
+    S79｜s79_revenue_plus_other_signals/nav_frozen_vs_current.csv.gz｜3
+    S7｜s7_locked_base/navs.csv.gz｜90
+    S80｜s80_market_regime_layer/nav_std.csv.gz｜3
+    S81｜s81_breadth_fill_hold/train_monthly_excess.csv.gz｜384
+    S85｜s85_two_strategy_blend/monthly_excess.csv｜17
+    S8｜s8_drawdown_cap/navs.csv.gz｜61
+    S90｜s90_institutional_flow/nav_valid_frozen_vs_current.csv.gz｜2
+    S94｜s94_revenue_coverage_ky/out/B_blk/navs20.csv.gz｜20
+    S96｜s96_valuation/nav_valid_frozen_vs_current.csv.gz｜2
+    S99｜s99_weakness_targeted_optimization/nav_2008_frozen_vs_current.csv.gz｜5
+    S9｜s9_signal_timing/navs.csv.gz｜37
+    SWING-01｜swing01/nav_main.csv.gz｜28
+    SWING-02｜swing02/nav_main.csv.gz｜25
+    CORR-D018-W12_FOREIGN_FLOW_BOLLINGER｜w12_foreign_flow_bollinger_timing/main_daily.csv.gz｜3
+    FAM-strategy_ensemble,FAM-combo_search,FAM-o_infra_v3_rebuild 等 71 列｜o_main_spa_breaks/data/family_excess.parquet（6872 條）＋family_ret.parquet（1800 條）
+  非報酬欄（兩版都不用）：
+    long_s119/nav_long_s119.csv.gz｜pos_day_close｜部位／訊號欄（名稱）
+    long_s119/nav_long_s119.csv.gz｜pos_overnight_close｜部位／訊號欄（名稱）
+    long_s119/nav_long_s119.csv.gz｜pos_day_open_chart｜部位／訊號欄（名稱）
+    long_s119/nav_long_s119.csv.gz｜pos_overnight_open_chart｜部位／訊號欄（名稱）
+    long_s119/nav_long_s119.csv.gz｜pos_day_open_tx｜部位／訊號欄（名稱）
+    long_s119/nav_long_s119.csv.gz｜pos_overnight_open_tx｜部位／訊號欄（名稱）
+    long_s138/nav_long_s138.csv.gz｜v3_strict_G2_hedge｜部位／訊號欄（名稱）
+    long_s138/nav_long_s138.csv.gz｜v3_strict_G1_hedge｜部位／訊號欄（名稱）
+    long_s138/nav_long_s138.csv.gz｜v3_x2_G2_hedge｜部位／訊號欄（名稱）
+    long_s138/nav_long_s138.csv.gz｜v3_x2_G1_hedge｜部位／訊號欄（名稱）
+    long_s138/nav_long_s138.csv.gz｜v2_strict_G2_hedge｜部位／訊號欄（名稱）
+    long_s138/nav_long_s138.csv.gz｜v2_strict_G1_hedge｜部位／訊號欄（名稱）
+    long_s138/nav_long_s138.csv.gz｜v2_x2_G2_hedge｜部位／訊號欄（名稱）
+    long_s138/nav_long_s138.csv.gz｜v2_x2_G1_hedge｜部位／訊號欄（名稱）
+    long_s53/nav_long_s53.csv.gz｜B60_eff_stock｜部位／訊號欄（名稱）
+    long_s53/nav_long_s53.csv.gz｜B60_sigma_hat｜部位／訊號欄（名稱）
+    long_s53/nav_long_s53.csv.gz｜B120_eff_stock｜部位／訊號欄（名稱）
+    long_s53/nav_long_s53.csv.gz｜B120_sigma_hat｜部位／訊號欄（名稱）
+    long_s53/nav_long_s53.csv.gz｜B60_R_eff_stock｜部位／訊號欄（名稱）
+    long_s53/nav_long_s53.csv.gz｜B60_R_sigma_hat｜部位／訊號欄（名稱）
+    long_s53/nav_long_s53.csv.gz｜B120_R_eff_stock｜部位／訊號欄（名稱）
+    long_s53/nav_long_s53.csv.gz｜B120_R_sigma_hat｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_CASH__stockfrac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_CASH__e50frac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_E50__stockfrac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_E50__e50frac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_HALF__stockfrac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_HALF__e50frac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_E50H__stockfrac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_E50H__e50frac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_MIX__stockfrac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜H_MIX__e50frac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜C_SEL__stockfrac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜C_SEL__e50frac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜C_5050__stockfrac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜C_5050__e50frac｜部位／訊號欄（名稱）
+    mix03/nav_main.csv.gz｜GAP_state｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B4__stockfrac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B4__e50frac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B1__stockfrac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B1__e50frac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B2__stockfrac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B2__e50frac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B3__stockfrac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B3__e50frac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B5__stockfrac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B5__e50frac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B6__stockfrac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜B6__e50frac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜C_SEL__stockfrac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜C_SEL__e50frac｜部位／訊號欄（名稱）
+    mix04/nav_main.csv.gz｜regime_prevclose｜部位／訊號欄（名稱）
+    mix05/nav_hist.csv.gz｜M3__stockfrac｜部位／訊號欄（名稱）
+    mix05/nav_hist.csv.gz｜M3__e50frac｜部位／訊號欄（名稱）
+    mix05/nav_hist.csv.gz｜M4__stockfrac｜部位／訊號欄（名稱）
+    mix05/nav_hist.csv.gz｜M4__e50frac｜部位／訊號欄（名稱）
+    mix05/nav_hist.csv.gz｜regime_daily_close｜部位／訊號欄（名稱）
+    mix05/nav_hist.csv.gz｜regime_monthend_held｜部位／訊號欄（名稱）
+    new01/nav_main.csv.gz｜invested｜部位／訊號欄（名稱）
+    s134_market_switch/valid_nav_M_PCR_q20_0.0.csv.gz｜w｜部位／訊號欄（名稱）
+    s135_hedge_switch/valid_nav_M_SOXMA_200_fut_1.0.csv.gz｜hedge｜部位／訊號欄（名稱）
+    s138_inverse_etf_hedge/valid_nav_INV_e50_k1.0.csv.gz｜hedge｜部位／訊號欄（名稱）
+    s7_locked_base/navs.csv.gz｜W10_70L|strict|stockfrac｜部位／訊號欄（名稱）
+    s7_locked_base/navs.csv.gz｜W7_70L|strict|stockfrac｜部位／訊號欄（名稱）
+    s7_locked_base/navs.csv.gz｜WN_70L|strict|stockfrac｜部位／訊號欄（名稱）
+    s7_locked_base/navs.csv.gz｜W10_80L|strict|stockfrac｜部位／訊號欄（名稱）
+    s7_locked_base/navs.csv.gz｜W7_80L|strict|stockfrac｜部位／訊號欄（名稱）
+    s7_locked_base/navs.csv.gz｜WN_80L|strict|stockfrac｜部位／訊號欄（名稱）
+    s7_locked_base/navs.csv.gz｜W10_70|strict|stockfrac｜部位／訊號欄（名稱）
+    s7_locked_base/navs.csv.gz｜WN_70|strict|stockfrac｜部位／訊號欄（名稱）
+    s7_locked_base/navs.csv.gz｜WN_100|strict|B｜非報酬（數值型態）
+    s7_locked_base/navs.csv.gz｜WN_100|strict|stockfrac｜部位／訊號欄（名稱）
+    s85_two_strategy_blend/monthly_excess.csv｜state｜部位／訊號欄（名稱）
+    s8_drawdown_cap/navs.csv.gz｜WN_70L_C12|strict|stockfrac｜部位／訊號欄（名稱）
+    s8_drawdown_cap/navs.csv.gz｜WN_70L_C10|strict|stockfrac｜部位／訊號欄（名稱）
+    s8_drawdown_cap/navs.csv.gz｜WN_70L_C08|strict|stockfrac｜部位／訊號欄（名稱）
+    s8_drawdown_cap/navs.csv.gz｜WN_60L|strict|stockfrac｜部位／訊號欄（名稱）
+    s8_drawdown_cap/navs.csv.gz｜WN_60L_C10|strict|stockfrac｜部位／訊號欄（名稱）
+    s8_drawdown_cap/navs.csv.gz｜W10_70L|strict|stockfrac｜部位／訊號欄（名稱）
+    s8_drawdown_cap/navs.csv.gz｜WN_70L|strict|stockfrac｜部位／訊號欄（名稱）
+    w12_foreign_flow_bollinger_timing/main_daily.csv.gz｜F_NTbn｜部位／訊號欄（名稱）
+    w12_foreign_flow_bollinger_timing/main_daily.csv.gz｜target｜部位／訊號欄（名稱）
+    w12_foreign_flow_bollinger_timing/main_daily.csv.gz｜pos_open｜部位／訊號欄（名稱）
+  排除：
+    序 154 S77｜s77_rule_from_early_period/train_family.csv｜非序列（訓練／驗證摘要）
+    序 256 NEW-06｜new06/nav_main.csv.gz｜MIX-07 隔離（D-030）
+    序 257 NEW-06-POST｜new06/nav_main.csv.gz｜MIX-07 隔離（D-030）
+    序 260 NEW-10｜new10/baseline_daily.csv.gz｜基準（D-030）
+    序 267 NEW-06R｜new06r/nav_main.csv.gz｜MIX-07 隔離（D-030）
+    序 281 CORR-D018-W12_PRE_HOLIDAY_0050｜w12_pre_holiday_0050/results.json｜非序列（results.json）
+  H 窗覆蓋核對（檔案｜最早觀測｜覆蓋 2004-08-02 起？）：
+    long_s10/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s11/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s119/nav_long_s119.csv.gz｜2008-01-03｜否
+    long_s133/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s133b/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s134/nav_cells_v3.csv.gz｜2008-01-03｜否
+    long_s137/nav_sens.csv.gz｜2008-01-03｜否
+    long_s138/nav_long_s138.csv.gz｜2008-01-03｜否
+    long_s14/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s17/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s20/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s23/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s30/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s38/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s45/navs_family.csv.gz｜2008-01-03｜否
+    long_s46/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s47/navs_family.csv.gz｜2008-01-03｜否
+    long_s48/navs_family.csv.gz｜2008-01-03｜否
+    long_s49/navs_family.csv.gz｜2008-01-03｜否
+    long_s51/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s53/nav_long_s53.csv.gz｜2008-01-03｜否
+    long_s54/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s57/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s67/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_s8/nav_paths_v3.csv.gz｜2008-01-03｜否
+    long_timing/nav_paths_v3.csv.gz｜2008-01-03｜否
+    mix01/nav_mix.csv.gz｜2008-01-02｜否
+    mix02/nav_main.csv.gz｜2008-01-02｜否
+    mix03/nav_main.csv.gz｜2008-01-02｜否
+    mix04/nav_main.csv.gz｜2008-01-02｜否
+    mix05/nav_hist.csv.gz｜2008-01-02｜否
+    new01/nav_main.csv.gz｜2007-12-31｜否
+    new03/nav_main.csv.gz｜2008-01-02｜否
+    new04/nav_main.csv.gz｜2008-01-02｜否
+    new05/nav_main.csv.gz｜2008-01-02｜否
+    new07/nav_main.csv.gz｜2008-01-02｜否
+    new09/nav_main.csv.gz｜2008-01-02｜否
+    o5 family_excess｜2006-04-11｜否
+    o_canslim_wide_exit/navs.csv.gz｜2015-12-28｜否
+    o_disposal_d0_exec_close/navs.parquet｜2006-04-04｜否
+    o_ext_canslim_xs/navs.csv.gz｜2017-04-05｜否
+    o_ext_vcp_xs/navs.csv.gz｜2005-02-01｜否
+    s100_staged_entry/nav_2008_frozen_vs_current.csv.gz｜2008-01-03｜否
+    s102_u1_u2/nav_2008_frozen_vs_current.csv.gz｜2008-01-03｜否
+    s103_futures_overlay/sleeves.npz｜2008-01-03｜否
+    s104_short_and_warrant/navs_shift0.csv.gz｜2016-02-01｜否
+    s107_roic_quality/nav_valid_frozen_vs_current.csv.gz｜2022-01-03｜否
+    s109_signal_freshness/nav_2008_frozen_vs_current.csv.gz｜2008-01-03｜否
+    s10_exit_details/navs.csv.gz｜2015-07-02｜否
+    s110_let_winners_run/nav_2008_frozen_vs_current.csv.gz｜2008-01-03｜否
+    s113_short_term_new/nav_valid.csv.gz｜2022-01-04｜否
+    s11_pead_second_signal/navs.csv.gz｜2015-07-02｜否
+    s120_cross_asset_etf/frozen_daily_returns_valid.csv｜2022-01-03｜否
+    s125_tdcc_holders/valid_nav.csv.gz｜2022-01-03｜否
+    s12_surge_size_tiers/navs.csv.gz｜2015-07-02｜否
+    s134_market_switch/valid_nav_M_PCR_q20_0.0.csv.gz｜2022-01-03｜否
+    s135_hedge_switch/valid_nav_M_SOXMA_200_fut_1.0.csv.gz｜2022-01-03｜否
+    s137_cross_asset_sleeve/valid_daily_G3_BG30.csv.gz｜2022-01-03｜否
+    s138_inverse_etf_hedge/valid_nav_INV_e50_k1.0.csv.gz｜2022-01-03｜否
+    s139_hedge_2008_2026/nav_s139.csv.gz｜2008-01-04｜否
+    s14_corporate_events/navs.csv.gz｜2015-07-02｜否
+    s15_strong_pullback/navs.csv.gz｜2015-07-02｜否
+    s16_surge_otc/navs.csv.gz｜2015-07-02｜否
+    s17_surge_definition_family/navs.csv.gz｜2015-07-02｜否
+    s19_xq_threshold/navs.csv.gz｜2015-07-02｜否
+    s30_defensive_base/basket_navs.csv.gz｜2015-07-02｜否
+    s45_universe_threshold_family/navs.csv.gz｜2015-07-02｜否
+    s47_allocation_family/navs.csv.gz｜2015-07-02｜否
+    s68_otc_universe_oos/navs.csv.gz｜2015-07-02｜否
+    s78_full_period_consistent_rule/grid_monthly_excess.csv.gz｜2008-01｜否
+    s79_revenue_plus_other_signals/nav_frozen_vs_current.csv.gz｜2008-01-03｜否
+    s7_locked_base/navs.csv.gz｜2015-07-02｜否
+    s80_market_regime_layer/nav_std.csv.gz｜2008-01-03｜否
+    s81_breadth_fill_hold/train_monthly_excess.csv.gz｜2008-01｜否
+    s85_two_strategy_blend/monthly_excess.csv｜2016-02｜否
+    s8_drawdown_cap/navs.csv.gz｜2015-07-02｜否
+    s90_institutional_flow/nav_valid_frozen_vs_current.csv.gz｜2022-01-03｜否
+    s94_revenue_coverage_ky/out/B_blk/navs20.csv.gz｜2015-07-02｜否
+    s96_valuation/nav_valid_frozen_vs_current.csv.gz｜2022-01-03｜否
+    s99_weakness_targeted_optimization/nav_2008_frozen_vs_current.csv.gz｜2008-01-03｜否
+    s9_signal_timing/navs.csv.gz｜2015-07-02｜否
+    swing01/nav_main.csv.gz｜2014-05-02｜否
+    swing02/nav_main.csv.gz｜2014-05-02｜否
+    w12_foreign_flow_bollinger_timing/main_daily.csv.gz｜2021-10-08｜否
+
+六、輸入檔 sha256
+  92f89aba6026e717c1a4dffa4894caaf304d1284d67c0e392f6833e8e8bb3d88  agents/long_s10/nav_paths_v3.csv.gz
+  8920d1c9fcd8f3b7da2d59f17b048fd8f698bf1ab9a83a056c99ea844eaa8b96  agents/long_s11/nav_paths_v3.csv.gz
+  b52100377e182c29584eb8570cb0472affb2ef7534e799c6f3b23c8cb8fcd87b  agents/long_s119/nav_long_s119.csv.gz
+  aef4ae2dc384c439e730c242fa6dc04cef9601feed66c307f2dcbf0b2ce1a1fc  agents/long_s133/nav_paths_v3.csv.gz
+  25e5440fb32ae5c519cfa0fe69ba4fae6eaa8cd95309194409cf2065718a2b36  agents/long_s133b/nav_paths_v3.csv.gz
+  38a7662182c36e88a8952950d36adecd0a44890cfe1c874bd099bbf8d697696d  agents/long_s134/nav_cells_v3.csv.gz
+  9054863f12e6fc39711bb2a3eb2d9d02d1bfa3a50759c5b11ecbad9a455f6176  agents/long_s137/nav_sens.csv.gz
+  d863cf19cefcd1594411b92cd0ec2924b7fd439200e6a41b5d854a193de88590  agents/long_s138/nav_long_s138.csv.gz
+  32b6e9bc08ee3b8acf543e9f93c1f35491b1ce5c1a52af5e6baf26e5a663eddd  agents/long_s14/nav_paths_v3.csv.gz
+  5e1f7ee13e53aa48c9d70724899264ac6661ca1ee0a6318d40bb39851de5ac87  agents/long_s17/nav_paths_v3.csv.gz
+  cb630c1a9f626fb90e15cfeebd1086759e41649864ad51a13f501ff681974dfa  agents/long_s20/nav_paths_v3.csv.gz
+  5d04882eb2c98dfe462d2b6cf9074753df66207d0786e34e96e3303e2a8346e1  agents/long_s23/nav_paths_v3.csv.gz
+  68aa9dfaf04a2f79f775c03516714a8f13173942ffb66acc8df505bf01727188  agents/long_s30/nav_paths_v3.csv.gz
+  9d7bc7a16164f970c57909116fb5dc90fbd789fbcc33722a2b4291fd6aeefa91  agents/long_s38/nav_paths_v3.csv.gz
+  8eb9351021b3051b43e47136be3dee3c1667edb4d14b1ab646ee27b06395fe86  agents/long_s45/navs_family.csv.gz
+  f5d7ee22c01a7a1d1d243b3a895948c28ca0aff5b844a7db0a8c86111fdc832b  agents/long_s46/nav_paths_v3.csv.gz
+  1dc84a82f3dc9fbf5d5d2391b6086b114b046e0d41904f43452163dbfdf1fca6  agents/long_s47/navs_family.csv.gz
+  9dbcfe5315fd2bb244e1980194d7e4910e9d20ad21d6860a5c94cb441d1bfb33  agents/long_s48/navs_family.csv.gz
+  8e907d347018b4487c40a4ef0c7be833648ac75d6adeb56a94e600bd7f2c18db  agents/long_s49/navs_family.csv.gz
+  23f036e0a10435a4bf46afbe503e9f324cf421d22e874917932c95b04b435731  agents/long_s51/nav_paths_v3.csv.gz
+  471892296dfe0f3b9c753cee36f8ba19870db4bc6dc717c2823ef0878d21877e  agents/long_s53/nav_long_s53.csv.gz
+  79d7afeffb3ab8270d639d5ef6404a5a57dc9e82db7b8cc800a3c9a0fe7950d2  agents/long_s54/nav_paths_v3.csv.gz
+  02415ce3d70e2dd2c0c1daebdcbccc7f352bba570227a78306012454e615db3e  agents/long_s57/nav_paths_v3.csv.gz
+  45ae78f66cf95f0dbf66b52990b384f7d6f67c06f6a23c00d809f02c56fb9c16  agents/long_s67/nav_paths_v3.csv.gz
+  6d06da5772c7362af51a46eb5445087b39d7c75e59ce2885b1f9b48006b02ca4  agents/long_s8/nav_paths_v3.csv.gz
+  e2ca6196ab852d1aba3a7051adc4d034c7a39277fc3e8704fac7ab2b75cc3c58  agents/long_timing/nav_paths_v3.csv.gz
+  6354a0ad6fc8ce130bc961036d3f2751dd85c3330c3ec2b52687faa8f7e32096  agents/mix01/nav_mix.csv.gz
+  99a95a1de644f092c6ae0385a568c21fd14063ba8e9a3c8203d1d00d7bf3f4bc  agents/mix02/nav_main.csv.gz
+  2b3dec9776306b28e9dd006bdfe95d929d67d44b03659a75171c3aed609b7786  agents/mix03/nav_main.csv.gz
+  f5bf98b8951eaff2f1930811a2be3cca0b204acaefb28cc01b7353f0194c6384  agents/mix04/nav_main.csv.gz
+  33370507efaebca1fac4ebcf09e02857683f1fe345cbcadc6a3623362a5dc7e3  agents/mix05/nav_hist.csv.gz
+  95b49461cd51d5cac8b34801d1d75b6a92af808804d5496590db2d6681e5ae65  agents/new01/nav_main.csv.gz
+  c7fee3e21aa824508b482c16d0667dcb7bf8901156699e442916cfda52127423  agents/new03/nav_main.csv.gz
+  cb767514b83846438bb448d7cb32cb6a97e84d8ffd767333d9a1ff1ad7b2eaba  agents/new04/nav_main.csv.gz
+  05b414942f8373fc909a94bb3cd6c4a8ba9bd681029ed37e1c1f819b8e280bbd  agents/new05/nav_main.csv.gz
+  0182af853008528384a3614a5fed7a842f45d6a03c6341b1335a0c38cd96556c  agents/new07/nav_main.csv.gz
+  7137e59465885c4aad8c490f6c1f0a79745773b14d298fb090ca1fa6b0be977a  agents/new09/nav_main.csv.gz
+  80a7a8fc20e2b219f72a3c05f286ede561d2cf0a02d538950c132083f07c5f8e  agents/o_canslim_wide_exit/navs.csv.gz
+  245558fafae65d3df15e6eab6b928655d2c2d38f156a326f3dcc2949bfc1edf3  agents/o_disposal_d0_exec_close/navs.parquet
+  02383e69a212dbe9bf01abc746b321e4ef6ce2e05eb95ebf20fdc71f7e7ce3f2  agents/o_ext_canslim_xs/navs.csv.gz
+  514f9e57875a2d96f186135d072f9585ad6cd2d01fd271b16ff1652081bb5b6b  agents/o_ext_vcp_xs/navs.csv.gz
+  aa6925d92c83933553b54b3a58665791b74313d758450adf239be4cbaa43499d  agents/o_main_spa_breaks/data/bench.parquet
+  c70aaf17cde1fa56bb58ca4d229558fdc994dc68525d84faf910852f05930aa5  agents/o_main_spa_breaks/data/family_excess.parquet
+  abe0d2b671f5fabb1d830914c2ebf4291ce1efcb327f17fb62f581ad26e77435  agents/o_main_spa_breaks/data/family_members.csv
+  4a6df48cf7d7e66114b57a17193b08816ee11a2fa67b361741cd8166b1188ed3  agents/o_main_spa_breaks/data/family_ret.parquet
+  3357a15555bbe76b146881a4fbea22c1c96f4590ab0ac09c934b40096df003a8  agents/s100_staged_entry/nav_2008_frozen_vs_current.csv.gz
+  8c02f368d54bf4ba9bd80cafa413ae68e3816f5d04e11de536b50c68f4df31f7  agents/s102_u1_u2/nav_2008_frozen_vs_current.csv.gz
+  5b506336729d4f46394e280b9914ec621af4e653ddb0d9813b736a03cad86c53  agents/s103_futures_overlay/sleeves.npz
+  834f62addbf18369b04a59708f7d26e5e37f5e81a38fabdbb2bbee4949ad35e8  agents/s104_short_and_warrant/navs_shift0.csv.gz
+  83445954b92ad5cda141cbe88a9bfc01faf95a9493075d494534b31e06c41c67  agents/s107_roic_quality/nav_valid_frozen_vs_current.csv.gz
+  97c8fc8ee3dd82f22f13b6808e402a1eec30c8f58ec38b1078ff5c9470e9c430  agents/s109_signal_freshness/nav_2008_frozen_vs_current.csv.gz
+  e536774053fc5e5dc6d81b7a461ae0a3ad21b1833a0d1dec89cb10b928a78acf  agents/s10_exit_details/navs.csv.gz
+  459c0977aa60c86a3249eb285aff4536557e0a38c89d031034aeba062dafbcd5  agents/s110_let_winners_run/nav_2008_frozen_vs_current.csv.gz
+  724061ddfe560dc0e03323fd8fb5fc952ec2d8bfbca641cc1f61e67d6b84ff3c  agents/s113_short_term_new/nav_valid.csv.gz
+  3283711c796aac345926ce23d53be6315b7ff3668ee63158f6918a01a8b3d165  agents/s11_pead_second_signal/navs.csv.gz
+  db3ebbfbe63c2438feb1d4a00b867c64d0286517517ac8b0862a979f03dbe4de  agents/s120_cross_asset_etf/frozen_daily_returns_valid.csv
+  bf78ef440e44e90eba8a920404ac2a6969076558d675d10226f23329715084ff  agents/s125_tdcc_holders/valid_nav.csv.gz
+  106107fb6e24b374c02a08c69d3cf882b21bd1dc8be463ef2fe470ea0347ac2c  agents/s12_surge_size_tiers/navs.csv.gz
+  482be645780627351ddb3929e63c307d5577e3a029deb26d91eeffac932bf1c0  agents/s134_market_switch/valid_nav_M_PCR_q20_0.0.csv.gz
+  a6da309ee408c328773bc11f564c4ed544c20a0bd799b2af5e5d83bfa0f365c3  agents/s135_hedge_switch/valid_nav_M_SOXMA_200_fut_1.0.csv.gz
+  60f1ae4b2940022f13826c0c34ae1abf4c71a66af2cf363b25388e5ca10f2d55  agents/s137_cross_asset_sleeve/valid_daily_G3_BG30.csv.gz
+  f00c3ec4d26f4ffc8b5d9a70d016ea33d1914af2d7d6c7359268d42ec3d352a3  agents/s138_inverse_etf_hedge/valid_nav_INV_e50_k1.0.csv.gz
+  e6b152aa271dc7b97c027f551a471b49ce7fd4b9d0d6061a384d91c88043d5b6  agents/s139_hedge_2008_2026/nav_s139.csv.gz
+  7cd04b98467f2c969effdf1e9bbc8db39d7b4b2d61cbe818ba3635c25a3b496b  agents/s14_corporate_events/navs.csv.gz
+  e339038f08191ee5fabf7f677907dc39e78014ee93a13a4e916b31c53dc13343  agents/s15_strong_pullback/navs.csv.gz
+  c96a30f348d250407ba92de0f1f68849f5a2f50fc3c6c571637ba78a6c3e9089  agents/s16_surge_otc/navs.csv.gz
+  5d5a086cf4aa25a2c7b406f57e8aeedcbb0fae839e8b3b59bb45a148da0e998e  agents/s17_surge_definition_family/navs.csv.gz
+  e86be8d46fcb345a973e69b2a6f4b1cf3f4ec3d19c149d4dac794c78500f22b8  agents/s19_xq_threshold/navs.csv.gz
+  42db93d5b1cc1286d566e975f9a917f6b5d0de3d92a94e4619e0784601409034  agents/s30_defensive_base/basket_navs.csv.gz
+  8ecff34b5c3a672de2951477661a2cd55f60cf77113d3df6fa7431b9a0bd44ac  agents/s45_universe_threshold_family/navs.csv.gz
+  7604c1a5ed20714c0f5f3f0360f4e4451f881b0808b85b9bc699934b55297d4f  agents/s47_allocation_family/navs.csv.gz
+  207a463fa2a615d608cacd60c9ad9e090a65ee8a3cdb8ee847ee697151fb51ea  agents/s68_otc_universe_oos/navs.csv.gz
+  88a0c02b6ab76adee92de4314b72d39ea73ff3304efa9337b98f991629468e97  agents/s78_full_period_consistent_rule/grid_monthly_excess.csv.gz
+  77fb2ee1d715c43f60bd19f2e9de3fc43e019f41f055026bc544dd28a075064b  agents/s79_revenue_plus_other_signals/nav_frozen_vs_current.csv.gz
+  28b13f99fcf649c868e98d5e1ed20ba9a279ea634da9b1448831bf1b8a68498f  agents/s7_locked_base/navs.csv.gz
+  043f693ba902ea40566b7a5bef15b359b6bc6695b63423b1add6b545daabdbf3  agents/s80_market_regime_layer/nav_std.csv.gz
+  07869267c1c049c8ff5482fac20c30169832b562dd68a23ed25b40fd0a3f7419  agents/s81_breadth_fill_hold/train_monthly_excess.csv.gz
+  80155df046c803e03213e63d69ff3cf1f6d1681f29c2dbd1ed1e715fffb02d7a  agents/s85_two_strategy_blend/monthly_excess.csv
+  d35bc13b475a3e86dad359a1a52899e9a222731bc27838cdbab88bb2bdb4f039  agents/s8_drawdown_cap/navs.csv.gz
+  3ef75af428439f6305ef43500888d8f54eb025cbaf1650682bc6223c304b69ea  agents/s90_institutional_flow/nav_valid_frozen_vs_current.csv.gz
+  65113769e588bc610c34962af1b481828086f56f25aa99a37cddfa335a076ee2  agents/s94_revenue_coverage_ky/out/B_blk/navs20.csv.gz
+  304d718d8f39b5977ad11eb66b4caa0c2841267868f0305c0e1b3d99fc4e971b  agents/s96_valuation/nav_valid_frozen_vs_current.csv.gz
+  47714e7f465be3432d4d23b3f4ecfd70af42e21d847fb2c0d7ae1a719bc68d2e  agents/s99_weakness_targeted_optimization/nav_2008_frozen_vs_current.csv.gz
+  5f41c3b09a334dce6503a1b5c5a4ab5bf5fdc91f9aa80706bdaa813f87d74c11  agents/s9_signal_timing/navs.csv.gz
+  f565c848b77f119f03472ae3c06f6cdc467aa9632fd13a6fcc3497035801b701  agents/swing01/nav_main.csv.gz
+  a78b34baca70cf18bcacb315570dc756dc218bd1ab7df714a4f2be20fa4d2760  agents/swing02/nav_main.csv.gz
+  df12e3549fa30d3fd0fbbdd2f125a7ec8c2ff693e8768d0bbb674dee55a756fc  agents/w12_foreign_flow_bollinger_timing/main_daily.csv.gz
+  114160c7b5371645136ef7c18843ffb281f6d5c69cef9fd617a879895ca083e7  benchmark/out/review/bvol_grid_daily.csv.gz
+  51d1afe497bf06b9f62ba92362be9c560c849565745171ba375819a542a58595  governance/C3_PREREG_PARAMS.txt
+  9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b  governance/MULTIPLE_TESTING_SPEC.txt
+  6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b  governance/mtlib.py
+  3c965c5b8a03f0aace42b5360b878321c330ff776bb72d6c470be083d8ea7131  governance/trial_registry.csv[行1-338]
