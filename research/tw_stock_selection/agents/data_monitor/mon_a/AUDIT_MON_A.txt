@@ -1,0 +1,98 @@
+MON-A 稽核紀錄：MIX-05 治理標準附帶報告（GOV_ADDENDUM_PREREG v2.1）定版前稽核
+UTC 2026-12-07T23:35Z；git HEAD 718e44f0（「MIX-05 附帶報告 v2.1 草案」）；python3 -I -B；pandas 3.0.5、numpy 2.5.3；未 commit、未改既有檔。
+依據：governance/DECISIONS.md D-043～D-048；附帶報告第十節 MON-A 1～7；MULTIPLE_TESTING_SPEC v1.3（9f89103e…）。
+讀取範圍：附帶報告、DECISIONS、PREREG、forward_eval.py、FORWARD_SPEC v3／v7 相關條文、forward/v7 程式（import_guard、evaluate 呼叫段）、benchlib v1.5 judge／excess_filename、
+  mtlib、MT_SPEC、帳本、nav_hist.csv.gz（歷史診斷，非前推）、V 計算程式與輸出。未讀任何 MIX-05 前推序列（亦不存在）、live_tracking、被排除資料夾、NEW-06*、MIX-07 序列。
+MON-A 腳本（scratchpad，不入庫）：rerun_v11.py 54a7347d…、sigma_star.py e75cfffa…
+附註：governance/__pycache__/（mtlib 18:48、c3_v_calc_v11／mix05_v_calc 19:27 UTC）為本稽核開始前既存、由 .gitignore 忽略；非 MON-A 產生，未動。
+
+結論：否（暫不可定版）。阻擋 2 項（A-B1、A-B2），均為條文修改，可於 12-29 前完成；修後 MON 只需複核 diff。其餘查核全部通過。
+
+一、MON-A 1：sha 實測與「不改判定」
+  1.1 第一節全部 sha 以 sha256sum 實測，逐一相符：
+      PREREG.txt 57ded5ca…；PREREG.sha256 ff57d847…（內容逐字相符）；PREREG_N.json 7cdb6bb4…（ledger_cum_at_prereg 4745）；CODE.sha256 6c1cb6ee…；
+      FORWARD_SPEC_v5 a29a2646…、v6 dc6765ec…、v7 c3a378ee…；CODE_v5 9eed1430…、CODE_v6 da1fda05…、CODE_v7 dbec619b…；舊版 FORWARD_SPEC v1～v4 前後碼相符；
+      1.4 全部 16 檔（BENCHMARK_SPEC、benchlib v1.5／v14／v13／v12、COST_RULES、MT_SPEC、mtlib、SUCCESS_CRITERIA、C3_V_VALUES_v11、MIX05_V_VALUES v1.0／v1.1、
+      mix05_v_calc v1.0／v1.1、c3_v_calc_v11、nav_hist.csv.gz）相符。
+      CODE.sha256、CODE_v5／v6／v7.sha256 所列每個檔以 sha256sum -c（agents/mix05 為根）全部 OK（0 筆不符）。
+      governance/FREEZE.sha256 33/33 OK；benchmark/FREEZE.sha256 31/31 OK；gov03_registry verify：prefix_ok、chain_ok，342 行，鏈頭 352fb4c7…，N 6,350。
+  1.2 五層保證的字面可執行性：
+      (1) 檔案層：清單明確、可機械核對 ✓。註：0.2(1) 所列 forward 紀錄檔目前皆不存在（前推未開始），T1 須把「不存在→不存在」也視為相同。
+      (2) 資料流：0.2(2) 寫「commit 並 push 之後」，但 6.3 程式強制只核「git HEAD」；push 無法由本地工具字面驗證 → 建議統一（A-N1）。
+          forward 程式不讀 gov_addendum/：v7 只有 import_guard 列出 agents/mix05 頂層名稱（不讀內容）；資料夾只有「名稱屬可 import 模組且含 __init__」才拒，
+          gov_addendum 不在標準庫／已安裝模組名中 ✓（T1 不得在 gov_addendum/ 放 __init__.py 或改名為模組名，A-N4）。
+      (3) 序列相同性：與凍結 forward_eval.evaluate() 順序逐步對照（prepare→sel_scores→regime_daily→complete_month_end_pos→held_regime→t0／tE→simulate_from cost_k＝1.0）相同 ✓；
+          st() 的 cagr／mdd／sharpe／n 與 JSON 逐值相等可行（JSON float repr 可逆）。問題見 A-B2(c)：t0 寫死 M.FWD_START，而 forward_eval_v7 以 keys_for() 的 start 呼叫。
+      (4) 判定邏輯：抄本＋固定標題 ✓。 (5) 時程：報告日＝PREREG 評估日 ✓；中期只描述與 PREREG 第三節「只描述，不判定」一致。
+      0.3 反向約束與 PREREG／FORWARD_SPEC 未見文字衝突（PREREG 第七節「附帶報告」種子 20261231 一致）。
+
+二、MON-A 2：參數是否在前推資料產生前寫死
+  2.1 σ*（4.1）：以 nav_hist.csv.gz 獨立重算（自寫 numpy 公式、np.std(ddof=1)、benchlib v1.5 log_vol 與 sigma_star_from_returns 三法），四值 float64 逐位元相同：
+      M3 TRAIN 0.15859703531989602（2,230 日）、M3 PRE 0.1673450263083397（4,618 日）、M4 TRAIN 0.24121800427210255、M4 PRE 0.22426143186981407 ✓。
+      4.7 日相關 M3 0.316／0.358、M4 0.823／0.737 重現 ✓。TRAIN、PRE 兩宣告都須打贏（4.1、5.1(d)、D-044 Q5）✓。
+  2.2 judge 參數（4.2）：TE_TRAIN／TE_PRE、oos 窗、strategy_start／sha 綁定，對照 benchlib v1.5 judge：訓練段策略 0 日 → declared；樣本外前 0 日 →自動加 ex_post ✓；
+      ts<te<os 檢查成立 ✓；excess 窗名 oosF2027～oosF2030 經 excess_filename 實測可用 ✓。B-VOL 參數沿用 BENCH v1.5 第二節 ✓。
+  2.3 V（4.4(c)）：V_ann＝max(0.25, 0.7962588181465327, 3.48997654194804)＝3.48997654194804，/252＝0.013849113261698572（float64 相等）✓。
+  2.4 N：口徑 A＝執行時帳尾（規則寫死、只增，與 C3 先例同）✓；口徑 B 主值 14、敏感度 2 ✓（D-044 Q3）。mtlib.n_missing(6350,11745,2,2)＝11,743＝max(N−2, N_upper−2) ✓。
+      5.3 附表以 mtlib.dsr 解 DSR＝0.95 所需年化 SR 全部重現（490 日：4.45／2.16／8.26／8.55；SR0 3.25／0.97／7.00／7.29）✓。
+  2.5 S1～S5（5.2）：門檻、方向、含等號正確；缺兩處寫死 → A-B2(a)(b)。
+  2.6 「無法評估」免檢漏洞 → A-B1（阻擋）。
+
+三、MON-A 3：V_MIX05 v1.1 重現與 ≥30 規則
+  3.1 重跑：以 importlib 載入未改動的 governance/mix05_v_calc_v11.py（2bc223f6…），只把 OUT 改到暫存區；耗時 30 分 58 秒。
+      輸出 sha256 1a23a29d06cc190d5eb6880ebca8cd88e1c591e9398068ccfb88165cf77ef209，與凍結檔 cmp 逐位元相同 ✓；V_MIX05 3.48997654194804（日 0.013849113261698572）、
+      來源 滾動／全帳／735 日／min_obs24／(ii)全部報酬類欄／日／V_abs、5,683 條、2012-08-30～2015-08-24 ✓；輸入清單 sha d231a548…1a28 ✓；敏感度 ≥10／30／50／100 皆同值 ✓。
+      排除清單（S77、pre_holiday、NEW-06／NEW-06-POST／NEW-06R、NEW-10）與 C3、帳本只讀前 338 行 ✓；最晚觀測 2026-11-09（≤2026-12-31）✓。
+  3.2 發現（非阻擋，A-N2）：程式以 V.sha_file(ADDENDUM) 把附帶報告本身的 sha 寫入輸入清單（第 925 行為 v2.0 的 bf29ad41…）。附帶報告已改為 v2.1（44146357…），
+      照現況直接重跑輸出必不同（第 15 行輸入清單 sha 與第 925 行）。MON-A 以 git 4052c8e0 的 v2.0 位元組（sha 核對 bf29ad41）代入該一項後才逐位元重現。
+      V 的計算不讀附帶報告內容，此項只是循環依賴；建議在附帶報告 4.4(c) 註明「重現時附帶報告一項以 v2.0 位元組（bf29ad41）代入」，日後 V 程式不再把引用它的文件列為輸入。
+  3.3 ≥30 規則意見：合理，接受。
+      - DSR 的 V 是試驗間 Sharpe 的橫斷面變異；k 條序列的樣本變異數相對標準誤約 √(2/(k−1))（常態下；肥尾更大）：k＝2 為 141%、10 為 47%、30 為 26%、100 為 14%。
+        2 條序列的「最大值 8.126」主要是估計噪音，用它不是較嚴而是失真；30 是常見最低樣本量，且結果在 10～100 不變，門檻選擇不影響數值。
+      - 採用值所在位置有 5,683 條，遠高於任何門檻；門檻只排除了資料尾端的極少條位置。
+      - 揭露事項（不阻擋）：此規則是在看到 8.126 之後才加的，相對 D-045「全部讀法取最大」的字面讀法是使 V 變小（DSR 所需 SR 降低）的方向。
+        因 (i) 前推資料尚不存在、未看任何策略結果；(ii) 3.49 仍高於所有已採先例（V_F 0.796、MT 下限 0.25）；(iii) 兩口徑下 S6 仍幾乎不可能達標，
+        判定不屬 GOVERNANCE 第五節 5「降低統計門檻」的實質放寬；但建議總監在 D-046／D-048 的「是否需回報產品擁有者」欄明記此判斷（A-N3）。
+      - 限制：條數計的是序列而非獨立試驗（高相關變體只做逐位元去重），有效條數低於名目值；方向上只會使低條數位置更不可靠，不影響採用值。
+
+四、MON-A 4：計數
+  4.1 N＋0（第九節）：成立。報告只用 M3、M4 嚴成本前推序列（已入帳序 266 計 2、序 340 前推段計 2）；σ* 版本與 ex_post 為 variants（MT 5.6(b2)）；三基準交集不乘 3（MT 5.6(b)）；
+      V 估計為統計步驟不計（MT 2.7(e)、6.0(f)）；DSR 兩口徑、S1～S5 為同序列報告欄。9.3(a)～(c) 對聯集讀法、事後變體依條文另計的防線正確。
+      小誤（A-N5）：9.2(b)「基準不是試驗」引 MT 2.7(e) 不精確（2.7(e) 講統計估計步驟）；建議改引 MT P2「變體」指策略組態＋D-030 基準欄排除。
+  4.2 序 340 MIX-05-FWD：計入 2、累計 N 6,348→6,350、N_upper 11,743→11,745、PREREG sha 57ded5ca… 正確；verify 通過 ✓。
+      序 341 MIX-05-GOVADD：計入 0、累計 6,350；引用 v1.0 草案 sha 31e615cd…（依 D-045、D-048 定版後追加更正列）✓。
+  4.3 觀察（不阻擋）：口徑 B 的 N＝14＝序 266（2）＋序 265 MON-48 事後（12）；未含序 264 MIX-04（6 格，MIX-05 的直接前身）。此為 D-044 Q3 裁決，僅記錄。
+
+五、MON-A 5：FREEZE 與帳本
+  governance/FREEZE 33/33 OK；benchmark/FREEZE 31/31 OK；gov03_registry verify 通過（342 行、鏈頭 352fb4c7…、N 6,350；帳尾 N_upper 11,745）。
+
+六、MON-A 第十節 4、6
+  前推資料不存在：agents/mix05 下（test_v* 合成測試資料夾除外）無 forward_eval_v7_*.json、無 forward_tracker.csv、inputs_registry_v6.csv、acceptance_v6_ledger.csv、picks_ledger.csv ✓
+  （test_v7/reg 內的 forward_eval_v7_*.json 為合成測試輸出，未開啟）。gov_addendum/ 不觸發 v7 import_guard（見 1.2(2)）✓；定版紀錄寫 DECISIONS、不寫 ERRATA「FWD7 放行」章節 ✓。
+
+七、阻擋項與修法
+  A-B1（「無法評估」終局化＝免檢漏洞）
+    問題：8.4「期限內未能修正 → 該日報告定為『無法評估（輸入不符）』」，加上 6.1「附帶報告本身不因自身『無法評估』而延長」與「最終附帶報告＝PREREG 定案日的報告」，
+      使 MANIFEST_D 未備妥、未經 MON 核對、BenchInputError、3.3 序列不一致（0.2(3)）等可由中心自身作為或不作為造成的狀態，成為永久「無法評估」，
+      治理標準即永遠不受檢；且與 6.2「逾期照跑」矛盾。PREREG／FORWARD_SPEC 對自身則規定「2030 仍無法評估＝未能驗證（結案）」，附帶報告沒有對應的定性。
+    修法：(a) 8.4 刪除「期限內未能修正 → 定為無法評估」，改為「輸入不符不是終局：修正後依 6.2 逾期照跑（late＝true），無期限；修正前該格狀態為『未完成（輸入不符）』」；
+      (b) 新增：「未完成（輸入不符／序列不一致）」與「無法評估（樣本不足）」分列；前者在 5.5 摘要與任何對外說明中一律視同『未達標』（fail-closed），不得寫成『無法評估』或中性；
+      (c) 新增：每格最終附帶報告若仍為「無法評估（樣本不足）」，結論寫「未能驗證」（比照 FORWARD_SPEC_v3 六），不得表述為未被否證或達標；
+      (d) T4：MANIFEST_D 須在評估日前完成合成演練並經 MON 核對格式，評估日後 10 個交易日內交付。
+  A-B2（S1～S5 計算未完全寫死，且起點異動時 S3 偏寬）
+    (a) rf 未寫明建構式：請比照 C3 6.1 寫「rf＝pd.Series(benchlib.Data(IDX[t0], ext＝MANIFEST_D).rf, index＝該 Data 的 IDX).reindex(r_c.index)，不得有缺值（有缺即 8.4）」。
+    (b) 8.6 允許前推起點異動。若基期不是年底（例如 2026-12-31 休市而起點落在 2027 年內），benchlib.metrics 的 yearly 會丟掉首個部分年（即 C3 的 D-035 B1 缺陷），
+        S3 少計一年 → 偏寬。請比照 C3 PREREG 6.2 H-b S3 加計：n_loss_years＝metrics['n_loss_years']＋1[nav(首年最後交易日)＜1]、
+        worst_year＝min(metrics['worst_year'], nav(首年最後交易日)−1)（基期為年底時加項為 0，與現行結果相同）。
+    (c) 3.2 的 t0 寫死 searchsorted(IDX, M.FWD_START)，但 8.6 要求以增補後窗為準，forward_eval_v7 亦以 keys_for() 的 start 呼叫 evaluate；請改為
+        「t0＝searchsorted(IDX, JSON window.start)」，並註明載入需重現 forward_eval_v7 的 LD.load→verify_hist→重新載入（end＝tE）順序，否則 3.3 必然不符而落入 A-B1。
+
+八、非阻擋建議
+  A-N1 0.2(2)「commit 並 push」與 6.3「git HEAD」統一（建議兩者都寫「已 commit 且 origin 含該 commit」，由 T1 以 git branch -r --contains 檢查）。
+  A-N2 4.4(c) 註明 V 重現時附帶報告一項以 v2.0（bf29ad41）代入（見 3.2）。
+  A-N3 D-046／D-048 補記「≥30 條規則降低 V 是否須回報產品擁有者」的判斷與理由。
+  A-N4 T1：gov_addendum/ 內不得有 __init__.py，名稱不得與可 import 模組相同。
+  A-N5 9.2(b) 引用改正（見 4.1）。
+  A-N6 第十一節 T2「mtlib（版本鎖 1.4）」易誤讀為 mtlib v1.4；改為「mtlib（第 1.4 節版本鎖；MT v1.3）」。
+  A-N7 3.2 以 D 同時表示資料與評估日，建議評估日改記 E。
+  A-N8 1.4 以 sha 鎖 benchlib v1.5，但其 MON 稽核（T5）未完成；若稽核要求修正，依 14.3 只能修程式錯誤並揭露，請在 8.5 註明屆時以新 sha 為準之程序。
