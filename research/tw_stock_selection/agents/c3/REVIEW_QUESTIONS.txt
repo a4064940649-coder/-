@@ -45,3 +45,20 @@ C3 VOL-TREND 給審查的問題清單（C3-H，2026-12-07 UTC）
    - 最根本的質疑：即使 C3 的假設為真，可期待的 Sharpe 增量（約 0～0.4）低於所有可用窗的 MDE，S6／DSR 需要策略本身 Sharpe ≥2.7，
      先驗通過可能性 <1%。開題的唯一價值是取得「趨勢在 B-VOL 之上沒有可偵測增量」的否定答案；代價是 N＋7、可能消耗 MAC-HOLD 想用的保留段。
      本組建議 PREREG 7.4 方案 (B)：只開 Stage 1（D 段閘門），閘門不過即結案、保留 H；請總監在定版前裁決方案，並決定與 MAC-HOLD 的先後（PREREG 5.3）。
+
+6. PREREG v3.1 抄錄 governance/C3_PREREG_PARAMS.txt 時發現的出入（C3-H，2026-12-07 UTC；本組未自行裁決，PREREG 照 v3 原文保留，請 GOV／MON／總監定）
+   (a) MT 版本：v3 依據與 F-3 寫「MT v1.2 全文」（sha256 cabe976f…）；PARAMS 依據 MT v1.3（現檔 sha256 9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b，
+       FREEZE 所列）。v3.1 未改 F-3 的版本鎖定。需裁決：C3 定版鎖 MT v1.2 或 v1.3（含 sha）。
+   (b) 4 選 1 Bonferroni 條件的適用段：PARAMS 第四節寫「在 F-3 加一條」；但 H-a 同樣經 W1 使用 p_adj（P_H），PARAMS 未說明 H 段是否也適用
+       4·p_raw ≤0.05。v3.1 只照 PARAMS 寫入 F-3 註記與第九節。需裁決：H 段是否同樣適用。
+   (c) D-020 案 A 不可直接執行：D-020 只寫方向（未看過資料段改用「預先指定候選對基準＋本題 7 格族群校正」、全帳 N DSR 改用於 D 段並揭露），
+       未定 S6 在 H、F 是刪除或改用 7 格 N、D 段 DSR 是閘門或只揭露、層二／層三 SPA 是否保留。v3.1 6.0 只列兩案並寫明「H 段登記前未裁決即預設案 B
+       （全 N）永久適用」，不選案。若產品擁有者採 A，須另以 PREREG 修訂寫定上述細節。
+   (d) F07 序列數：本檔第 4 點與 v2 估 F07 保存序列為 0；PARAMS 2.2(c) 為 1 條部分序列（CORR-D018-W12_FOREIGN_FLOW_BOLLINGER 主版）並列入層二。
+       不影響 V 下限（仍 <30 條，取年化 0.25）；v3.1 第九節照 PARAMS。請 GOV 確認。
+   (e) prereg dict 鍵名：v3 6.5 寫 prereg 參數含「judge_sha256」；PARAMS 傳 'judge_core_sha256'（D-026）。mtlib 兩者皆接受（有則須相符）；v3.1 第九節照 PARAMS，
+       6.5 原文未改。請 MON 確認以 judge_core_sha256 為準。
+   (f) 7.1 的 N_missing「以現行帳估約 2,384 → z≈4.096」是以 6,288／11,642 估算；帳尾改為 6,341／11,734 後，依 mtlib.n_missing 公式
+       max(N−族群內 in_N, N_upper−族群總數)，估值至多增 92。本組未重算（族群實際條數未定），v3.1 未改該數；判定一律以執行時 mtlib.n_missing 為準。
+   (g) V 數值未定：PARAMS 的 V_F 代理窗值、V_H 條數與各口徑值、V 計算程式 sha（B3）尚未產生；v3.1 第九節這些欄留空，只寫規則與下限年化 0.25。
+       定版前須由 GOV 填入。
