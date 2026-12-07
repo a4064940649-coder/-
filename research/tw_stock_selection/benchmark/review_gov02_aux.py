@@ -15,7 +15,7 @@ import numpy as np, pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import benchlib as B  # noqa: E402
+import benchlib_v12 as B  # noqa: E402  （互審在 v1.2 下完成；v1.3 起固定用 v1.2 凍結程式以可重現）
 sys.path.insert(0, str(HERE.parent / 'governance'))
 import mtlib  # noqa: E402  （只讀 import：optimal_block_length）
 

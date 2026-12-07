@@ -3,6 +3,23 @@ test_halt_postpones (__main__.Costs.test_halt_postpones) ... ok
 test_hand_calc (__main__.Costs.test_hand_calc) ... ok
 test_simulate_hand (__main__.Costs.test_simulate_hand)
 3 日合成：基期全現金 100 萬，判斷日 0 目標 0.5，lag 1 → 第 1 日收盤買 50 萬；第 2 日 0050 +10%、rf 0。 ... ok
+test_dual_variants (__main__.DualSigmaPath.test_dual_variants) ... ok
+test_judge_sensitivity_flags (__main__.DualSigmaPath.test_judge_sensitivity_flags) ... ok
+test_no_winner_deeper_than_0050 (__main__.H1Tightening.test_no_winner_deeper_than_0050) ... ok
+test_v12_flip_reproduced (__main__.H1Tightening.test_v12_flip_reproduced)
+先確認反例在 v1.2 下確實存在（k 較高打贏、k 0.90 未打贏）。 ... ok
+test_v13_winners_subset_of_v12 (__main__.H1Tightening.test_v13_winners_subset_of_v12) ... ok
+test_branch_nan_raises (__main__.InputValidation.test_branch_nan_raises) ... ok
+test_calendar_gap_raises (__main__.InputValidation.test_calendar_gap_raises) ... ok
+test_dropped_days_raise (__main__.InputValidation.test_dropped_days_raise)
+GOV-02 C8 例：把基準漲最多的 5 天從策略刪掉 → v1.2 靜默縮減，v1.3 報錯。 ... ok
+test_evaluate_requires_v13_args (__main__.InputValidation.test_evaluate_requires_v13_args) ... ok
+test_full_calendar_bench_nan_raises (__main__.InputValidation.test_full_calendar_bench_nan_raises) ... ok
+test_nan_in_strategy_raises (__main__.InputValidation.test_nan_in_strategy_raises) ... ok
+test_preoos_sigma (__main__.LogConventionAndOutputs.test_preoos_sigma) ... ok
+test_sigma_0050_log_manual (__main__.LogConventionAndOutputs.test_sigma_0050_log_manual) ... ok
+test_sigma_star_log (__main__.LogConventionAndOutputs.test_sigma_star_log) ... ok
+test_voladj_and_risk_match (__main__.LogConventionAndOutputs.test_voladj_and_risk_match) ... ok
 test_rf_no_lookahead (__main__.NoLookahead.test_rf_no_lookahead) ... ok
 test_shuffle_future (__main__.NoLookahead.test_shuffle_future) ... ok
 test_excess_frame_format (__main__.RatesAndStats.test_excess_frame_format) ... ok
@@ -16,20 +33,26 @@ test_arbitrary_base_date (__main__.RealSeries.test_arbitrary_base_date)
 test_b0050_matches_index (__main__.RealSeries.test_b0050_matches_index)
 B-0050 扣掉一次買進成本後，淨值比例應等於 0050 含息指數比例（2008-01-02 收盤起）。 ... ok
 test_static_k_matches (__main__.RealSeries.test_static_k_matches) ... ok
-test_choose_branch_table (__main__.V11Routing.test_choose_branch_table) ... ok
-test_ex_post_info_only (__main__.V11Routing.test_ex_post_info_only) ... ok
-test_h1_beats_b0050_but_loses_sharpe_to_bvol (__main__.V11Routing.test_h1_beats_b0050_but_loses_sharpe_to_bvol)
+test_lw_size (__main__.SlowSize.test_lw_size) ... ok
+test_judge_floor_real_calendar (__main__.StrictnessVsV12.test_judge_floor_real_calendar) ... ok
+test_rule_level_random (__main__.StrictnessVsV12.test_rule_level_random) ... ok
+test_choose_branch_table (__main__.V13Routing.test_choose_branch_table) ... ok
+test_ex_post_info_only (__main__.V13Routing.test_ex_post_info_only) ... ok
+test_h1_beats_b0050_but_loses_sharpe_to_bvol (__main__.V13Routing.test_h1_beats_b0050_but_loses_sharpe_to_bvol)
 D-006：H1 下全面打贏 B-0050，但 Sharpe 輸 B-VOL → 未打贏。 ... ok
-test_h1_bvol_w2_w3_not_required (__main__.V11Routing.test_h1_bvol_w2_w3_not_required)
-D-006：H1 時對 B-VOL 只要求 W1。構造：策略≈0050＋穩定超額（全面打贏 B-0050、Sharpe 顯著勝 B-VOL）， ... ok
-test_high_risk_routes (__main__.V11Routing.test_high_risk_routes) ... ok
-test_low_risk_routes_bvol (__main__.V11Routing.test_low_risk_routes_bvol) ... ok
-test_never_undetermined (__main__.V11Routing.test_never_undetermined) ... ok
-test_provisional_without_padj (__main__.V11Routing.test_provisional_without_padj) ... ok
-test_sigma_0050_manual (__main__.V11Routing.test_sigma_0050_manual) ... ok
-test_stricter_p (__main__.V11Routing.test_stricter_p) ... ok
+test_h1_bvol_w2_not_required (__main__.V13Routing.test_h1_bvol_w2_not_required)
+D-006：H1 時對 B-VOL 不要求 W2；v1.3 起對 B-VOL 要求 W3_scaled、對 B-0050 要求 W3_strict。 ... ok
+test_h1_mdd_deeper_than_0050_fails (__main__.V13Routing.test_h1_mdd_deeper_than_0050_fails)
+D-016 方案 A(i)：H1 下回撤深於 B-0050（即使在 +5pp 內）→ 未打贏。 ... ok
+test_high_risk_routes (__main__.V13Routing.test_high_risk_routes) ... ok
+test_low_risk_routes_bvol (__main__.V13Routing.test_low_risk_routes_bvol) ... ok
+test_never_undetermined (__main__.V13Routing.test_never_undetermined) ... ok
+test_provisional_without_padj (__main__.V13Routing.test_provisional_without_padj) ... ok
+test_ref_benchmark_w1_required (__main__.V13Routing.test_ref_benchmark_w1_required)
+D-016 G-M2：對 B-VOL 全面打贏，但 Sharpe 輸 B-VOL(σ_ref) → 未打贏。 ... ok
+test_stricter_p (__main__.V13Routing.test_stricter_p) ... ok
 
 ----------------------------------------------------------------------
-Ran 25 tests in 0.872s
+Ran 44 tests in 18.325s
 
 OK

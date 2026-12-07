@@ -1,9 +1,9 @@
-BENCH-01 run 2026-12-07 13:26:34
+BENCH-01 run 2026-12-07 13:55:28
 日曆 2003-07-01～2026-11-20（5759 日）；基期 2007-12-31；判斷日 227 個（2007-12-31～2026-10-30）
 利率：臺灣銀行 定存利率-一年期-機動，牌告最後月 2025-11（之後沿用）；0050 停牌日（日曆有、檔無）：['2025-06-11', '2025-06-12', '2025-06-13', '2025-06-16', '2025-06-17']
-v1.2 分支示範 B0050 {'branch': 'S', 'required': ['BVOL'], 'sigma_star': 0.2013, 'sigma_0050_train': 0.2014, 'vol_ratio_bvol': 1.1302, 'p_raw': {'BVOL': 0.2924, 'B0050': None}, 'verdict': '暫定未打贏（GOV-02 校正 p 未併入）'}
-v1.2 分支示範 BSTATIC10 {'branch': 'S', 'required': ['BVOL'], 'sigma_star': 0.0951, 'sigma_0050_train': 0.2014, 'vol_ratio_bvol': 0.9909, 'p_raw': {'BVOL': 0.5345, 'B0050': 0.0929}, 'verdict': '暫定未打贏（GOV-02 校正 p 未併入）'}
-v1.2 分支示範 BVOL15 {'branch': 'S', 'required': ['BVOL'], 'sigma_star': 0.1433, 'sigma_0050_train': 0.2014, 'vol_ratio_bvol': 1.0358, 'p_raw': {'BVOL': 0.5805, 'B0050': 0.3633}, 'verdict': '暫定未打贏（GOV-02 校正 p 未併入）'}
+v1.3 判定示範 BSTATIC10 {'verdict': '暫定未打贏（GOV-02 校正 p 未併入）', 'branch': 'S', 'failed': ['BVOL:W1', 'BVOL:W2', 'BVOL_REF:W1'], 'vr': 0.9909, 'v12': '暫定未打贏（GOV-02 校正 p 未併入）', 'sens': False}
+v1.3 判定示範 BSTATIC15 {'verdict': '暫定未打贏（GOV-02 校正 p 未併入）', 'branch': 'S', 'failed': ['BVOL:W1', 'BVOL:W2', 'BVOL_REF:W1'], 'vr': 1.0168, 'v12': '暫定未打贏（GOV-02 校正 p 未併入）', 'sens': False}
+v1.3 判定示範 BVOL20 {'verdict': '暫定未打贏（GOV-02 校正 p 未併入）', 'branch': 'S', 'failed': ['BVOL:W1', 'BVOL_REF:W1'], 'vr': 1.1429, 'v12': '暫定未打贏（GOV-02 校正 p 未併入）', 'sens': False}
 名稱                cagr          vol       sharpe    mdd_daily mdd_monthend       calmar  pos12_share n_loss_years   worst_year avg_exposure     n_trades ann_turnover_oneway
 B0050             0.1304       0.2110       0.6386      -0.5238      -0.4942       0.2490       0.7639       5.0000      -0.4212       1.0000       1.0000       0.0529
 BVOL10            0.0843       0.1087       0.6958      -0.1913      -0.1688       0.4407       0.7407       5.0000      -0.1447       0.6104     217.0000       0.7783
