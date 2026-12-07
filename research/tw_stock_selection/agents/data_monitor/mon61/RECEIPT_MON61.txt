@@ -1,0 +1,64 @@
+MON-61 收件確認：C3 D 段序列凍結（PREREG 2.8(b) 的「MON 確認收件」；2.8(e) 重跑；8.1(f) K4 錨點）
+稽核組：數據監控組（獨立稽核）　收件確認 UTC：2026-12-07T18:36:20Z　git HEAD afac45b176a0f9a0a4093b9b569fbd0c703043a9（工作樹各檔與該 commit 逐位元相同）
+依據：PREREG 定版版（498ef346…2c36d）2.8(b)(e)、8.1(f)、8.2；DECISIONS D-039、D-040。
+==========================================================================================
+結論：**收件確認**。7 格 D 段序列（2008-01-02～2026-11-20，各 4,637 筆）的凍結 sha，以凍結程式重建逐位元相同；獨立模擬器（不呼叫 benchlib／c3_rules）
+      逐日差 ≤4.4e-16（T2、T1 兩格逐位元相同）。自本確認起，C3-H 可依 8.2 計算 2.7、4.1(a)、6.1。本收件不含任何指標、σ*、p 值或判定。
+
+一、收件核對
+  1.1 agents/c3/FREEZE_C3.sha256（f5e8290ca622535182e0a4859554a2f88b93caafb66b7631cc8db41df5d3c56c）：sha256sum -c 五行全部 OK
+      498ef3461ac65c4003a8e9a2143de6723ad1a915ddb69a55493e8d7382a2c36d  PREREG_DRAFT.txt
+      c9a32356d7df46bd5ba18bd907ed982c1b2067b6e3201febac81fd4a3e8cbedb  code/c3_rules.py
+      b85460da07d9f3c3ed747ffa6130233c8bd43a090753e3ab1f814658cb4825eb  code/c3_simulate_slip.py
+      6062cccd9f694d8c09620b8ffa33dc51354ef8cd388355c072e898ac67c43953  code/test_c3.py
+      e0b952a1c870bbdcd91a75a27f73de745a70b0416b38d24356e11582678e04e5  code/EXPECTED.txt
+      四檔 sha＝MON-60H 實測值。git：47d0e2cc→e70d64fd 的 PREREG diff 只有第九節四鍵填值一行，程式四檔不變；e70d64fd→afac45b1 之間
+      PREREG 與 agents/c3/code/ 無任何 commit（git log 為空）。定版後未改。
+  1.2 凍結物 sha256（實測＝HANDOFF_MON_D.txt 所記，亦＝git afac45b1 版）：
+      f9bae9e6cb49c760a251bcfe18f45f48df63e0605a7ff99e0693810b19c30b76  agents/c3/FREEZE_C3.txt（7 列，D 段；UTC 2026-12-07T18:32:41Z）
+      611d7af7b114f2ba3c40d7019800eeeb536fe416518a6f1e25615ebad464f666  agents/c3/out_D/freeze_rows_D.tsv（同 7 列）
+      7b590641988b5ed62d50f7fd67dffce59fc59dbfed14a644d33e8211ba63c536  agents/c3/out_D/series_D_returns_daily.csv
+      d1f34559bd9e7449b62f0205f989cc14d77e08395e34bc2c4d06d5bc5c54e0fd  agents/c3/out_D/run_D_driver.py
+      1b9373143f6af3c9ced84ec6d735ddce468d86269f180b9aa1499f2dbc5f3159  agents/c3/out_D/HANDOFF_MON_D.txt
+      凍結列 code_sha＝上列四檔；資料_sha＝e50 54b94cda…、trading_days eb1b083c…、A13Rate 9b5fbc55…（＝第九節，實測同）。
+  1.3 帳本與 K4 錨點：gov03_registry verify →
+      {'lines': 339, 'prefix_ok': True, 'chain_ok': True, 'chain_len': 339, 'head': 'ec4e3e31b6aaa0d30729726986dafb6e01cc48b1e95dc38642d71d78a809f0aa', 'N': 6348, 'anchors': 15, 'frozen_lines': 339, 'git_versions': 21}
+      tail：N 6,348、N_upper 11,743、last_seq 338、last_code C3-D。序 338：題目代號 C3-D、PREREG_sha256 498ef346…2c36d、計入試驗數 7、對帳備註 N_upper 11,734→11,743。
+      K4（PREREG 第 20～22 行，AUDIT_MON58R 2.5）：以自寫程式重算 trial_registry.csv 前 275 行 sha＝c4a175121ff8…、前 285 行＝d1ebd1372481…，與錨點相同；
+      registry_chain.txt 第 338 行＝590de83e…（前一鏈頭，MON-60H 時值）、第 339 行＝ec4e3e31…（現鏈頭，＝FREEZE CHAIN 339）→ 連續。
+      b9e74a1e 只追加 trial_registry.csv 一列、registry_chain.txt 一行、FREEZE.sha256 錨點。
+  1.4 governance/FREEZE.sha256 29／29 OK；benchmark/FREEZE.sha256 31／31 OK。
+
+二、獨立重跑（只算序列，未算任何指標）
+  2.1 環境：python3 -I -B；pandas 3.0.5、numpy 2.5.3（同 C3-H 執行環境）。
+  2.2 PREREG 2.8(e) 凍結程式重建（以 FREEZE_C3.sha256 先核五檔，再經 c3_rules.run_stage('D')，授權 D:338，閘門全過）：
+      7 格 series_sha256 全部等於凍結值；首末日、筆數相符；與 series_D_returns_daily.csv 讀回值逐位元相同；index 為 datetime64[us]。
+      | 格 | 凍結 series_sha256（＝重建＝CSV 讀回） |
+      | C3-M1 | 6d272f31b6af11bbf6b69436b3c168287e2351cbdc43eb22cac399e3c68c9178 |
+      | C3-M2 | ced9532a383424efb94aa1ce55fe2d1de1ce3c5109e6066db2beb6beaf77142a |
+      | C3-M3 | 67f113db66539030cf5b27407fc48e7572093ed91a8181fda100c3799d0783f3 |
+      | C3-M4 | 099a72d8421b1ccf2ba8fb73a5099d5fead9f06a1d7ed00dde0e37b83ece993b |
+      | C3-V  | 4ed7634595b8264d3e3f066c0cbcddf2944460042be2d6b87242aa333d686644 |
+      | C3-T2 | f6e3fa01cafe272bd645b0c01fc50878fcba829f658a9ad810468c4289b6b396 |
+      | C3-T1 | 96c804950c027910b30d05e5ca02f8f2e788fd818a7b6cbf4bf9a7a0288fa8a2 |
+      口徑（D-040(1)）：sha256(DatetimeIndex.asi8〔pandas 3.0.5 下為 int64 微秒〕＋float64 值位元組)；在同環境重算，不換算奈秒。
+  2.3 獨立模擬器（MON-60G 版改為讀真實資料；不 import benchlib、c3_rules；自建日曆、rf、σ̂、T2、T1、成本與執行）：
+      7 格 index 與凍結序列完全相同（4,637 日）；逐日最大 |差|：C3-M1／M2／M3／M4／V 皆 4.441e-16，C3-T2、C3-T1 0（逐位元相同，獨立 sha＝凍結 sha）。
+      波動加權五格的 sha 不同（例 M1 獨立 74ee3202…），原因為浮點捨入而非規則差異：
+        - T2、T1 兩格（不用 σ̂）逐位元相同 → 日曆、rf、趨勢判斷、執行日、停牌順延、成本皆逐位元一致；
+        - 差異只在 σ̂：本稽核依讀取限制只載入 2006-12 起價格，benchlib 的 pandas rolling std 自 2003-07 全序列累計，捨入隨起點而異
+          （改用 rolling std 但同樣自 2006-12 起算，仍為 4.4e-16 級差異；改用 np.std 亦同）；
+        - 4.4e-16 遠小於 PREREG 2.7 容差 1e-12，且任何權重判斷（T2/T1 開關、上限 1.0 截斷）若不同，差異將為 1e-3 級以上 → 判斷全同。
+      故比對結果為「相符（逐位元：凍結程式重建；≤4.4e-16：獨立實作）」。
+  2.4 讀取範圍：e50 只使用 2006-12-01 以後（T2 於 2007-12-31 需 2006-12 月底收盤，2006-12-29；σ̂ 需 2007 年 63 個成交日；T1 需 2007-03 起）；
+      2.2 的凍結程式重建依 benchlib 載入全檔（與 C3-H 執行相同，屬引擎內部，D-040(4)）。未計算、未輸出 2004～2007 任何 C3 或 0050 報酬與指標；
+      未輸出任何 D 窗報酬數值、CAGR、Sharpe、p 值或判定。
+
+三、記錄
+  - D 段壓力版未跑，符合 PREREG 2.8(b)(c)（D-040(2)）。
+  - HANDOFF 異常 1（sha 單位）依 D-040(1) 以微秒口徑比對；異常 3（K4）由本收件 1.3 完成。
+  - 2.4 第一點：「只讀 2007 年價格」之指示與 T2 規則需 2006-12 月底收盤不一致；依規則需要讀 2006-12 一個月，記錄。
+  - scratchpad（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon61/）：
+    indep_D.py 1d7ac191…06e0／indep_D_out.txt 89615586…ec3a；indep_D_rollstd.py 9d778117…1289／indep_D_rollstd_out.txt d7d1ba8e…f1c2；
+    rerun_frozen.py b9351e2e…1684／rerun_frozen_out.txt 8d0f7e51…f90f。
+紀律：只新增本檔；未改既有檔、未 commit；未讀 live_tracking、禁區、NEW-06*、MIX-07 序列；無新 __pycache__。
