@@ -42,6 +42,25 @@ FAMILIES = [
     ('F17_SURGE_DATA_ENGINE', 'SURGE 資料／引擎版本', '同一規則在不同資料版本、引擎、成本或執行假設下重算', '同 F01（不同版本 panel、PIT 營收、執行引擎）', '資料版本、成本、執行時點、種子／換股日 j'),
 ]
 FAM_NAME = {f[0]: f[1] for f in FAMILIES}
+DEP = {
+    'F01_SURGE_SELECT': '與 F02～F05、F17 共用同一 SURGE 名單、同一營收 panel、同一 0050 底倉與引擎；多數格與現行逐日高度相關（o5 主策略改版族群 410 條 Li-Ji 有效數 33）；長期重跑（LONG-*）與原題同規則不同期間，屬同一假設的重測',
+    'F02_SURGE_EXIT': '進場名單與 F01 相同，只差出場；與 F01、F03 相關極高（LONG-S47／S48 有多格與 S8／S10／S38／S51 淨值逐日相同）',
+    'F03_SURGE_SIZING': '名單與出場同 F01，只改權重；0050 底倉占比使各格與 0050 相關 0.8 以上',
+    'F04_SURGE_FILTER': '在 F01 名單上剔除／重排；被剔除的多是同一批大贏家，故各題失敗原因相同（相依）',
+    'F05_REGIME_OVERLAY': '共用加權指數與市場寬度訊號；同一空頭（2008、2022）主導全部結果；與 F06、F07、F14 的大盤曝險相依',
+    'F06_HEDGE_OVERLAY': '疊在 F01（SURGE）或 0050 上；避險部位多以 TX／0050 為標的，與 F05、F07 相依',
+    'F07_INDEX_TIMING': '只持 TX／0050 或空手，報酬＝大盤×曝險；與 0050 及 F05、F14 高度相依',
+    'F08_CROSS_ASSET': '主體仍是 0050 底倉＋SURGE 衛星，只換底倉一部分；與 F03 相依',
+    'F09_EVENT': '事件股多與 F01 股池重疊；常以同池等權或 0050 為基準；各事件樣本互相獨立程度較高',
+    'F10_DISPOSAL': '處置腿多次重建（o9、o13、disposal_*），同一事件清單不同執行假設，彼此近乎重複',
+    'F11_WEB_RULES': '共用同一日 K panel（2006 起），技術規則多為大盤 β＋小型股暴露，彼此相關中高',
+    'F12_COMBO': '成員是其他家族的線性組合（o5 窮舉組合、combo_search、MIX-01、S85），與成員完全相依，不是新的獨立假設',
+    'F13_MULTIFACTOR': '共用 panel 與財報；MIX-03～05 沿用 MIX-02 凍結選股，屬同核心延伸',
+    'F14_MACRO_TIMING': 'NEW-06、NEW-06-POST、NEW-06R 同一假設三次（改讀日平均、事後敏感度）；0050／定存二選一，與 F07 相依',
+    'F15_STANDALONE_OTHER': '資料來源較獨立（CB、美股），但報酬仍多以台股大盤為主要曝險',
+    'F16_SWING': '共用 panel、財報與法人資料；與 F04、F09 訊號重疊',
+    'F17_SURGE_DATA_ENGINE': '同一規則不同資料／引擎版本，報酬幾乎相同（相關接近 1），計次但資訊量極低',
+}
 
 FOLDER_FAM = {  # o5 族群資料夾 → 家族
     'strategy_ensemble': 'F12_COMBO', 'combo_search': 'F12_COMBO', 'o_infra_v3_rebuild': 'F17_SURGE_DATA_ENGINE',
@@ -395,11 +414,11 @@ def main():
     with open(HERE / 'strategy_families.csv', 'w', encoding='utf8', newline='') as f:
         w = csv.writer(f)
         w.writerow(['家族', '名稱', '共同機制', '共用資料', '參數軸', '題目數', '版本數（計入試驗數）', '實際測試版本數（含未計格，下界）',
-                    '實跑格數不明題數', '保存序列數估', '序列覆蓋率估', '占全帳比例'])
+                    '實跑格數不明題數', '保存序列數估', '序列覆蓋率估', '占逐列加總比例', '相依性（資料重疊）'])
         for code, nm, mech, data, axes in FAMILIES:
             d = fam.get(code, dict(topics=0, n=0, real=0, real_unknown=0, saved=0))
             w.writerow([code, nm, mech, data, axes, d['topics'], d['n'], d['real'], d['real_unknown'], d['saved'],
-                        f"{d['saved'] / d['n']:.3f}" if d['n'] else '', f"{d['n'] / cum:.4f}"])
+                        f"{d['saved'] / d['n']:.3f}" if d['n'] else '', f"{d['n'] / cum:.4f}", DEP[code]])
     print(json.dumps(dict(rows=len(out), cum=cum, book=BOOK, diff=cum - BOOK, recon_sum=tot,
                           saved=sum(r['保存序列數估'] for r in out),
                           fam={k: v['n'] for k, v in sorted(fam.items(), key=lambda x: -x[1]['n'])}), ensure_ascii=False))

@@ -54,7 +54,8 @@ ERRATA = MIX5 / 'ERRATA.txt'                                      # F2：總監�
 REL_SECTION = '==== FWD7 放行 ===='                               # F2：放行章節標題（整行）
 REL_RE = re.compile(r'^FWD7-ACCEPT-(TSD-LATE|REFLOG) ([0-9a-f]{40}|[0-9a-f]{64}) (\d{4}-\d{2}-\d{2}) 理由：(\S.{3,}?) 核准：總監$')
 ACK_MIN = {'TSD-LATE': 16, 'REFLOG': 12}                         # F2：命令列 --accept 前綴最少碼數
-TIME_SKEW = 600                                                    # F5：commit 時間容許的時鐘誤差（秒）
+TIME_SKEW = 600   # F5：commit 時間容許的時鐘誤差（秒）
+WEEKEND_FROM = pd.Timestamp('2019-01-01')   # F5b：此日起 tsd 不得出現週六／日市場日（真實 tsd 最後一個週六交易日 2018-12-22）
 E50_EVENTS = RS / 'raw' / 'e50_tr_official' / 'etf_0050_events.csv'   # E2：0050 除權息事件（已 commit 的公開資料）
 TWT49U_DIR = RS / 'raw' / 'twt49u' / 'twse-exright'               # E2：證交所 TWT49U 除權除息計算結果表封存（核對用）
 ANCHOR_COMMIT = 'b3f8221588dcfddec19391e291e47266d711d040'        # N8：FWD-02 v3 定版 commit
@@ -2011,6 +2012,10 @@ def settled_check(tg, keys, days, codes, upto, snap_n):
                 md_cache[o] = list(tsd_market_days(_tsd_df(tg.blob(o), ('date', 'market', 'close'))))
             allmd |= set(md_cache[o])
         allmd = sorted(allmd)
+        wk = [d for d in allmd if d >= WEEKEND_FROM and d.dayofweek >= 5]
+        if wk:
+            raise Refused(f'F5：tsd commit {c[:12]} 含 {WEEKEND_FROM.date()} 之後的週末市場日 {[str(d.date()) for d in wk[:4]]}'
+                          '（2019 起台股無週六補行交易；虛構週末市場日可讓竄改值提前「定案」），拒跑；須總監查明')
         if info_of is not None:
             ci = info_of(c)
             ct = ci['ctime']
