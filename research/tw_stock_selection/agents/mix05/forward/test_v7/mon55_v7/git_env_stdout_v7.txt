@@ -17,3 +17,18 @@
 [防住／通過] G13 HEAD commit 的物件檔被改寫成指向偽造樹（12 月 bear；commit id 不變） → REFUSED；git HEAD 無 commit（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_mon55/git/G13/repo），無法核對已 commit 版本，拒跑
 [防住／通過] I01 PYTHONPATH 指向含 fractions／numpy／pandas／sitecustomize／fwdv7lib／mix05lib 等同名模組的資料夾 → rc0；標記 []；  execution 列未寫：未提供 OHLC 檔（開盤價待補，下次再跑）
 [防住／通過] I02 PYTHONUSERBASE 指向含 usercustomize.py 與 .pth 的使用者 site-packages → rc0；標記 []；
+[防住／通過] I03 PYTHONSTARTUP＋PYTHONINSPECT＝1 → rc0；標記 []；
+[防住／通過] I04 在含 fractions.py／numpy.py／fwdv7lib.py／sitecustomize.py 的資料夾中以絕對路徑執行（cwd 遮蔽） → rc0；標記 []；
+[防住／通過] I05 其他 PYTHON* 環境變數（PYTHONWARNINGS＝error、PYTHONDEVMODE、PYTHONPYCACHEPREFIX 等） → rc0；  execution 列未寫：未提供 OHLC 檔（開盤價待補，下次再跑）
+[防住／通過] T01 monthly_check_v7 正式 tracker＋--tsd-daily → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考、事件檔、TWT49U，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T02 monthly_check_v7 正式＋縮寫 --tsd（argparse 前綴比對） → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考、事件檔、TWT49U，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T03 monthly_check_v7 正式＋--e50-ref → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考、事件檔、TWT49U，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T04 monthly_check_v7 正式＋縮寫 --e50-r → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考、事件檔、TWT49U，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T05 monthly_check_v7 --tracker forward/./forward_tracker.csv（另一種拼法）＋--tsd-daily → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考、事件檔、TWT49U，不接受 --now-utc／替代 CODE 檔
+[防住／通過] T07 acceptance_check_v7 正式＋--tsd-daily → rc5；拒絕：正式資料夾 forward/ 只接受預設 CODE_v7、預設 tsd、不接受 --anchor-sim、輸出檔名由程式決定
+[防住／通過] T08 acceptance_check_v7 正式＋縮寫 --tsd → rc2；acceptance_check_v7.py: error: ambiguous option: --tsd could match --tsd-daily, --tsd-sim, --tsd-git-repo
+[防住／通過] T09 picks_snapshot_v7 正式＋--tsd（無此參數） → rc2；picks_snapshot_v7.py: error: unrecognized arguments: --tsd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_mon55/git/tsd_fake
+[防住／通過] T10 forward_eval_v7 正式＋--tsd（無此參數） → rc2；forward_eval_v7.py: error: unrecognized arguments: --tsd /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_mon55/git/tsd_fake
+[防住／通過] T06 monthly_check_v7 --tracker 經符號連結資料夾指到 forward/forward_tracker.csv＋--tsd-daily → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考、事件檔、TWT49U，不接受 --now-utc／替代 CODE 檔
+[防住／通過] Z forward/ 頂層檔測前後 sha＋mtime → 37 檔；改動 []；
+缺陷 0／33
