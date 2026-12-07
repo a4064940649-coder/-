@@ -1,0 +1,60 @@
+C3 程式單元測試預期值（PREREG_DRAFT v3.5 8.1(c)；D-035；交 MON 確認）  C3-H  2026-12-07（UTC）
+==========================================================================================
+執行：cd research/tw_stock_selection/agents/c3/code && python3 -I -B test_c3.py   （輸出見 TEST_LOG.txt；24 項）
+資料：除 T01（只讀 e50_spliced.csv 的 date 欄與 trading_days.txt，核對日數）與 T23（benchlib 四檔 sha256）外，全部為合成資料
+      （synth_data：營業日＋1 個週六交易日、3 個停牌日、亂數種子 20261207 或 1～3、日 rf 5e-5）。不計算任何真實 C3 格（含控制格）的報酬或績效。
+判讀：每項列「條文 → 輸入 → 預期」。所有比較照 PREREG 字面（≥、≤、＞、＜ 不互換）。
+
+T01 日數（B2；1.1 日曆規則：2015-01-05 前＝e50 日期，其後＝trading_days.txt 至 e50 末日）
+    預期：D 窗 (2007-12-31, 2026-11-20] 市場日＝4,637；其中 e50 有成交＝4,632；停牌 5 日＝2025-06-11、06-12、06-13、06-16、06-17；
+          H 窗 (2004-07-30, 2007-12-31]＝848；基期 2007-12-31、2004-07-30 皆為各該月最後市場交易日；日曆首日 2003-07-01、末日 2026-11-20。
+T02 T2 嚴格不等式（2.4）：判斷日 2004-02 月底，P(m−12)＝100，rf 每日 1e-4，cum＝∏(1+rf) over (ME(2003-02), d]。
+    預期：P0＝100·cum → off；P0＝100·cum·(1+1e-9) → on；P0＝100·cum·(1−1e-9) → off；rf＝0 且 P0＝P12 → off。
+T03 T1 嚴格不等式（2.4）：10 個月底收盤皆 100 → off（等於平均）；P0＝100+1e-9 → on；
+    P(2003-09)＝200、P0＝109（平均＝(8×100＋200＋109)/10＝110.9）→ off。
+T04 資料不足即報錯（2.4）：日曆 2003-07-01～2004-07-30。T2 於 2004-07 月底可算（需 2003-07）；於 2004-06 月底報錯（需 2003-06）。
+    T1 於 2004-04 月底可算（需 2003-07～2004-04）；於 2004-03 月底報錯。
+T05 判斷日須為該月最後市場交易日（只用 ≤d 資料）：在 2004-02-16 呼叫 T2、T1 → 報錯。
+T06 2.5 權重表（w_vol＝0.6）：M1 (T2 on→0.6, off→0)；M2 (on→0.6, off→0.3)；M3 (T1 on→0.6, off→0)；M4 (T1 on→0.6, off→0.3)；
+    V→0.6；T2 (on→1, off→0)；T1 (on→1, off→0)；未知格 → 報錯（3.1 不得增刪）。
+T07 w_vol＝min(1, max(0, 0.15/σ̂))：σ̂ 0.30→0.5；0.10→1.0；0.15→1.0；σ̂＝nan、inf、0、−0.1 → 報錯（2.2）。
+T08 2.7 引擎驗收（合成版）：C3-V 日報酬與 benchlib_v14.b_vol(D, 0.15)['ret'].iloc[1:] 最大差＝0.0（逐位相同，≤1e-12 通過）；
+    任一日加 1e-9 → 不通過。
+T09 壓力版複製版（4.3）：simulate_slip(slip＝0.001) 與 benchlib_v14.simulate 輸出 DataFrame 完全相同（DataFrame.equals，含 nav、x、cost、
+    traded_value、ret），series_sha256 相同；合成資料種子 1、2、3 × 7 格 × cost_mult 1.0、2.0，共 42 組全相同。
+T10 滑價壓力（CR 4.3）：價格固定 100、rf 0、首判斷日全倉 1,000 萬：一般成本（成交日）＝0.001425×0.28×1e7＋0.001×1e7＝13,990 元；
+    slip 0.003 版＝33,990 元；差＝20,000 元（＝0.002×1e7）。run_stress_M1 回傳兩版：cost_x2、slip_plus_0.2pct。
+T11 2.8(c) 前綴比對（合成）：資料截至 2007-11-20 跑出的序列（當 D）與延伸至 2008-06-30 跑出的序列（當 F），7 格的前綴 series_sha256 全部相等；
+    F 序列前綴任一日加 1e-15 → 不等（停止）。
+T12 B1：6.2 H-b S3 的 2004 部分年（合成 r_H：2004-08-02～2007-12-31 營業日，rf＝0；2004 年 110 日、2005 260、2006 260、2007 261）
+    (a) 2004 每日 −0.1%、之後每日 +0.05%：benchlib_v14.metrics 的 yearly 只有 2005、2006、2007（0.138791…、0.138791…、0.139361…），
+        n_loss_years＝0、worst_year＝+0.1387913843…（即 MON-60F 所指缺陷）；
+        補計：nav_H(2004-12-31)−1＝0.999^110−1＝−0.1042151670960871 → n_loss_years_H＝1、worst_year_H＝−0.1042151670960871 → S3 不過。
+    (b) 2004 部分年合計 −5%（每日 0.95^(1/110)−1）：n_loss_years_H＝1、worst_year_H＝−0.05 → S3 不過（虧損年須為 0）。
+    (c) 全期每日 +0.05%：n_loss_years_H＝metrics 值（0）；worst_year_H＝min(0.1387913843…, 1.0005^110−1＝0.0565260921825079)＝0.0565260921825079
+        （部分年報酬較小，依公式取之；不影響通過）→ S3 通過。
+T13 H-a（6.2；D-033）：兩份 judge 輸出（v1.4、v1.5）皆 final、beat、variants＝declared＋ex_post 皆 beat、底線皆 beat、p_raw 0.001 → 通過；
+    p_raw＝0.0125（4p＝0.05）→ 通過（≤0.05）；p_raw＝0.0126（4p＝0.0504）→ H 段失敗；只有 v1.5 輸出 p_raw 0.0126 → 失敗（兩份都核，取嚴）；
+    v1.4 只能暫定（final False、beat None）→ 失敗；v1.5 底線未打贏 → 失敗；variants 缺 ex_post → 失敗。
+T14 2.8(d) judge 呼叫參數（注入記錄用假 judge，不執行真 judge）：
+    H v1.4：('2003-06-30','2004-07-30','2004-08-02','2007-12-31')，declared_sigma＝0.15，p_adj＝P_H，with_sensitivity＝True，data_ext＝None；
+    H v1.5：同窗，strategy_start＝'2004-08-02'，strategy_sha256＝SHA_H，declared_sigma＝0.15，p_adj＝P_H，p_adj_source＝SRC_H，with_sensitivity＝True，data_ext＝None；
+    F v1.5：('2007-12-31','2026-11-20',F_start,F_end)，strategy_start＝'2008-01-02'，strategy_sha256＝SHA_F，declared_sigma＝None，p_adj＝P_F，
+            p_adj_source＝SRC_F，with_sensitivity＝True，data_ext＝MANIFEST_F。
+T15 6.1 閘門邊界：cagr 0.06、mdd_monthend −0.20、n_loss_years 3、worst_year −0.10、pos12_share 0.80、sharpe 0.8、G6 差 1e-12、T2 sharpe 0.79 → P0 通過；
+    cagr 0.0599（G1）、mdd −0.2001（G2）、n_loss 4（G3）、worst −0.1001（G3）、pos12 0.7999（G4）、sharpe 0.7999（G5）各自 → 不通過；
+    G6 差＝0 → 不通過（＞0 嚴格）；M1 sharpe＝T2 sharpe → G7 不通過。另：合成資料以 gate_P0 全流程可執行，回傳 G1～G7、P0。
+T16 σ*（C1）：sigma_star 回傳 float＝sigma_star_from_returns(...)[0]；日數 ≠ 預期（600 vs 599）→ 報錯；500 日（<504）→ 報錯。
+T17 S1～S6 邊界：cagr 0.06、|mdd| 0.20、n_loss 0、worst −0.10、pos12 0.80、sharpe 0.8、DSR 0.95／0.95 → 全過；DSR_N_upper 0.9499 → S6 不過；
+    DSR 缺（None）→ S6 不過；n_loss 1 或 worst −0.1001 → S3 不過。
+T18 F-1：final、verdict＝'打贏'、realized＋realized_preoos 皆 beat、floors v1.4／v1.3／v1.2 皆 beat → 通過；暫定、任一 variant 未打贏、底線未打贏、
+    variants 缺 realized_preoos → 各自不通過。
+T19 F-3：DSR 0.95／0.95、PBO 0.4999、p_raw 0.001 → 通過；DSR_full 0.9499 → 不過；PBO 0.5 → 不過（＜0.5 嚴格）；p_raw 0.0126 → 不過。
+T20 F-5：W2、W3 成立、W3_strict 不成立：分支 S → 通過；分支 H1 → 不通過（H1 用 W3_strict）；只給一版 → 不通過；W2 不成立 → 不通過。
+T21 PBO 輸入（B2）：M1～M4 各 4,637 日 → 矩陣 (4637, 4)；4,632 日 → 報錯。
+T22 F-4 與最終：M2～M4 差皆 0.1、M1 sharpe 1.0 ＞ T2、V 0.9 → 通過；任一差＝0 → 不過；M1＝T2 → 不過。
+    final_verdict：全成立 → 「C3 通過」；P0 不過 → 「不通過（D 段閘門）」；H 失敗 → 「不通過（H 段失敗）」；F-5 不過 → 「C3 不通過」。
+T23 benchlib 四檔 sha256 實測＝PREREG 1.2（9a2ff471…、2ec9a540…、83a95957…、063fab08…）；未設 C3_STAGE_AUTHORIZED 時 run_stage('D') 報錯（不讀資料）。
+T24 合成全流程：7 格皆可跑，首日＝基期次一市場日（2004-08-02），無缺值。
+
+未涵蓋（另行）：PBO、SPA、DSR、p_adj 的數值（由 MON 以 mtlib 產生，6.5）；真 judge 的執行（MON-60F 已做合成煙霧測試）；F 延伸資料載入（1.3 前提未成立）。

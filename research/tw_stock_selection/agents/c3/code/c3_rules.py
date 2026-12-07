@@ -34,7 +34,10 @@ def b15():
     return _B15
 
 
-from c3_simulate_slip import simulate_slip, STRESS_SLIP   # noqa: E402  （同目錄；以 -I 執行時由 run_tests 設定 sys.path）
+import sys  # noqa: E402
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))   # 同目錄（python3 -I 不自動加入）
+from c3_simulate_slip import simulate_slip, STRESS_SLIP   # noqa: E402
 
 # ---------------------------------------------------------------- PREREG 1.2 所鎖檔（MON 執行前 sha256sum 核對；本函式為輔助，不取代 MON）
 LOCKED_SHA = {
