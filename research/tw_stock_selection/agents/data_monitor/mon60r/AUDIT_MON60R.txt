@@ -1,0 +1,107 @@
+MON-60R 稽核報告：C3 PREREG v3.1 對 D-025～D-031、V 計算（c3_v_calc.py／C3_V_VALUES.txt）、工具鎖定
+稽核組：數據監控組（獨立稽核）　日期：2026-12-07（UTC）　立場：找錯，不背書
+標的：agents/c3/PREREG_DRAFT.txt v3.1（sha256 77d193cfd8aed3be2c08e9f7e73279055538a8981437e9648f6f3b85ea5e86c5，已核）；agents/c3/REVIEW_QUESTIONS.txt 第 6 點；
+      governance/DECISIONS.md D-025～D-031；governance/c3_v_calc.py（5449dc02…）；governance/C3_V_VALUES.txt（0b8eb2ee…）；governance/mtlib.py；
+      benchmark/benchlib*.py；governance/FREEZE.sha256；governance/gov03_registry.py verify。git HEAD 6a3e17cb。
+紀律：未修改任何既有檔（只新增本目錄兩個 .txt）；未讀 live_tracking、禁區資料夾、NEW-06／NEW-06R、MIX-07 序列；未讀或計算任何 C3 格報酬；未 commit。
+      重跑 c3_v_calc.py 時以 importlib 載入原檔、把輸出改寫到 scratchpad（不覆寫 governance/C3_V_VALUES.txt）；test_mtlib 在 scratchpad 複本執行（原測試會覆寫凍結的 test_results.json）。
+      本稽核讀取的序列檔與 c3_v_calc.py 本身讀取的完全相同（o_main_spa_breaks/data、trial_registry 前 338 行所列序列檔、bvol_grid_daily）。
+
+〇、結論
+  1. PREREG v3.1 —— 阻擋（不可定版）：D-025～D-028 已正確反映；D-029～D-031 全未反映（v3.1 寫於裁決前，預期中），另發現 D-031 記錄數字與輸出檔不符。
+     需改條文 15 處，見第一節表 1.3；改完出 v3.2 並由 MON 複核。
+  2. V 計算 —— 數值通過、方法通過（附兩項必修勘誤、三項建議）：
+     - 重跑逐位元一致（C3_V_VALUES.txt sha256 0b8eb2ee… 相同；V_F 年化 0.7962588181465327、V_H 0.25）。
+     - V_F＝0.796 不是「短樣本估計噪音主導的方法錯誤」：題目前提「24 個月觀測」不成立（1,654 條中 1,643 條為完整 45 窗，最少 31 窗）；
+       噪音約占 25%～35%（0.20～0.28），持續性的試驗間離散約 0.52～0.60；且噪音量級（約 0.27）與候選在 F 窗 T＝980 自身估計噪音（252／980＝0.257）相同，
+       符合 Bailey & López de Prado DSR 對 V 的定義（試驗「估計」Sharpe 的橫斷面變異，須與候選同頻率、同長度）。
+     - 自加規則 1（非報酬欄判定）有漏判：25 欄非報酬欄被當成報酬序列，另有基準類欄未從成員 (i) 去除；修正後重跑 V_F 逐位元不變，故不阻擋 V 值，但必須勘誤。
+     - 自加規則 2（恆定序列不估）、規則 3（o5 訊號窗對齊）合理，未發現誤判。
+  3. 工具與帳本 —— 通過：benchlib v1.4／v1.3／v1.2／v1.5 sha 與 PREREG 1.2 相符（v1.4＝git be1559a7 原檔）；benchmark/FREEZE 全數 OK；
+     governance/FREEZE 27 檔全數 OK；gov03_registry verify：338 行、prefix_ok、chain_ok、錨點 13、鏈頭 590de83e…、N 6,341；test_mtlib 24／24 且輸出逐位元同凍結檔。
+
+一、PREREG v3.1 對 D-025～D-031（審查 1）
+1.1 已正確反映（通過）
+  - D-025 P1～P13：修訂記錄與 2.8、6.5、1.2、6.0、1.3、4.1、3.4、6.1、6.2、8.3、3.3、1.4 對應條文皆在；P9 向下取整（H、F 虧損年 0）、P12 未經第二來源核對、P4 預設案 B 均寫明。
+  - D-026：v1.5 附加底線、strategy_start／strategy_sha256／p_adj_source、judge_core_sha256 綁定（1.2、2.8(d)、6.5）。
+  - D-027／D-028：第九節抄入 PARAMS（sha 51d1afe4… 已核相符）；3.4 帳尾 338 行、N 6,341、N_upper 11,734、鏈頭 590de83e… 與 verify 實測一致；
+    supplementary_members.csv sha b530b7af… 相符；4 選 1、6.4 計數、種子、B 與 PARAMS 一致。
+1.2 未反映（阻擋）：D-029 (a)～(g)、D-030、D-031 全部未入文。另：
+  - D-031 記載「F 段 DSR 所需年化 Sharpe 約 4.16～4.29」，但 C3_V_VALUES.txt 第二節（T＝980，mtlib.dsr，brentq）為 4.1932～4.3302；我以 mtlib 重算相同。
+    4.16 對應 T≈1,044 以上，任何 PREREG 所列 T 都得不出 4.16～4.29。PREREG 須抄輸出檔值，不得抄 D-031 文字；DECISIONS 以新增更正列處理（不改舊列）。
+  - D-029(b) 的「4·p_raw≤0.05 也適用 H（H 只報告，一致性）」有歧義：H-a 本身是失敗條件，「只報告」可讀成「違反只報告、不判 H 失敗」。v3.2 須寫死其一；
+    依「規則不清取較嚴」（D-030 同一原則），建議寫為「H-a 的必要條件，任一 variant、任一 X 違反即 H 段失敗」，並請總監一句話確認。
+1.3 v3.2 需改條文（逐條；括號為依據）
+  | # | 條文 | 現文 | 改為 |
+  | 1 | 標頭「依據」第 9 行 | DECISIONS D-001～D-028；MT v1.2 sha cabe976f… | D-001～D-031；MT v1.3 sha256 9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b（D-029a） |
+  | 2 | 6.3 F-3 首行 | 「MT v1.2 全文」 | 「MT v1.3 全文（sha 同上）」（D-029a）；1.2 表與第九節程式 sha 加 MULTIPLE_TESTING_SPEC.txt v1.3 一列 |
+  | 3 | 6.2 H-a | 無 4 選 1 條件 | 加：「另須對 declared、ex_post 每個 variant、每個 X∈{BVOL,B0050,BVOL_REF}，min(1,4·p_raw[X])≤0.05；違反即 H 段失敗」（D-029b；歧義見 1.2） |
+  | 4 | 第九節「4 選 1 處理」、6.3 第 243 行 v3.1 註、6.0 兩案共同（第 211 行） | 「F-3 另加必要條件」 | 「H-a 與 F-3 各加必要條件」（D-029b） |
+  | 5 | 6.0、8.1 | 未引 D-029(c) | 加引「D-029(c)：若採案 A 須另出 PREREG 修訂並經 MON 重審」（內容已相符，只補依據） |
+  | 6 | 第九節 V_fam／層二 | 已照 PARAMS 寫 1 條部分序列 | 加引 D-029(d)；REVIEW_QUESTIONS 第 4 點「F07 0 條」加註已由 D-029(d) 取代 |
+  | 7 | 6.5 第 2 點 | prereg 參數含「judge_sha256」 | 改「judge_core_sha256」（D-029e）；並寫「不得傳 'judge_sha256' 鍵」（mtlib.judge_sha256 是整個 judge JSON 的指紋，與 core 不同；回填 p_adj 後重算必不同，易造成誤拒或誤用） |
+  | 8 | 7.1 | 「以現行帳估約 2,384 → z≈4.096」 | 原數不改，加註「估值；依 D-029(f) 以執行時 mtlib.n_missing 為準」 |
+  | 9 | 第九節 V（F 段） | 「V_F＝（Stage 0 由 GOV…填）」 | 「V_F 年化 0.7962588181465327；管線日 V＝0.003159757214867193；來源讀法 W2／min_obs24／(i)／月／V_IRBVOL_d（1,654 條）；讀法共 144（D-030：窗 2×覆蓋 3×成員 2×頻率 3×口徑 4）」（D-029g、D-030、D-031） |
+  | 10 | 第九節 V（H 段） | 條數＝；各口徑＝；V_H＝ | 「條數 0（最早序列 2005-02-01）；三口徑不可估；V_H 年化 0.25，日 9.920634920634921e-04」 |
+  | 11 | 第九節 V 程式 sha | 空白 | c3_v_calc.py 5449dc028c6ea846f5f691dfe43d995fe008d782688809b762075a1229a2f354；輸入清單 38bb32d4e11497e7b2d6ed7b943ffbf5f1086e16b2ac17fbc00f65a8b042e1d2；C3_V_VALUES.txt 0b8eb2eea8eac1703a54b2caeb68be84148b6e0431d4bf879ad200c34d97f00a；mtlib.py 6ff9d4ad… |
+  | 12 | 6.0 案 B 量級（第 203 行） | 「V 年化 0.25：H 2.78～2.85、F 2.71～2.79」 | 「H（V_H 0.25）2.78～2.85；F（V_F 0.796）4.19～4.33」（抄 C3_V_VALUES 第二節，不抄 D-031 的 4.16～4.29） |
+  | 13 | 6.3 F-3 第一點、6.2 H-b S6、F-2 S6 | 「V 依 MT 2.3 各口徑取最大…至少年化 0.25」 | H 段一律用 V_H、F 段一律用 V_F（第九節值，位元相同）；S6 與 DSR 同一 V |
+  | 14 | 7.3 表、7.4 | 只有 V 0.04／0.25／0.50 | 加 V 0.796 列（F：N 6,366→4.1941、N_upper 11,765→4.3302）；7.4 先驗依此更新（F 段 S6／DSR 需策略本身年化 Sharpe ≈4.2～4.3） |
+  | 15 | 第九節 V 公式 | 「V_fam×3」 | 「三種口徑的 V_fam」（避免讀成乘 3）；修訂記錄加 v3.2；REVIEW_QUESTIONS 第 6 點逐項標裁決結果 |
+
+二、V 計算（審查 2）
+2.1 重跑：通過。python3 -I -B（importlib 載入原檔、只改輸出路徑）→ 輸出 sha256 0b8eb2ee… 與凍結檔逐位元相同；程式 sha 5449dc02…、輸入清單 sha 38bb32d4… 相同；耗時 33 秒。
+2.2 規則 1（非報酬欄判定）：有漏判（必修勘誤；不改 V_F）
+  (a) 被當成報酬序列的非報酬欄（數值型態「全正、首值＞0.5」被誤認為淨值）共 25 欄：
+      - s7_locked_base／s8_drawdown_cap 的「…|strict|B」16 欄（9＋7）：run.py 第 156 行 navs[f'{cid}|strict|B']＝st['B']，posthoc.py 以 B／NAV 算「底倉比例」，
+        即底倉帳簿金額，不是淨值；日變動在換股日大幅跳動（WN_70|strict|B 單日 |r|＞30% 有 W2 27 次；全期最大單日「報酬」約 85,116 倍）。
+      - long_s53 的 B60_w、B60_sat_w、B120_w、B120_sat_w、B60_R_w、B60_R_sat_w、B120_R_w、B120_R_sat_w 8 欄：權重欄（0.5～1.31），POS_PAT 未涵蓋「_w」結尾。
+      - new04 的 FIRST_H20_cash 1 欄：現金餘額（6.4～10.2 百萬元，76% 日變動為 0）。
+      上述欄同時進入成員 (i) 與 (ii)。
+  (b) 成員 (i) 未去除的基準類欄（BENCH_COLS 只列 8 個名稱）：new01／new05 的 bench_30_70、cash；new01 的 cb_ew_index；可能還有 new07 MULTI_H120_cash
+      （性質待 GOV 逐欄確認）。
+  (c) 影響：以修正後判欄（加排除「|B」「_w／_sat_w」「_cash」結尾）重跑全部 144 讀法：日頻讀數變動 ≤0.017（例 W2／min_obs24／(i)／日／V_IRBVOL_dt 0.2867→0.2697），
+      月頻讀數不變，V_F 仍為 0.7962588181465327（逐位元相同）。原因：最大值來自 o5 月頻 family_ret，(i)、(ii) 兩版相同，不經此判欄。
+  (d) 修法：GOV 以新增勘誤檔（不改 C3_V_VALUES.txt）列出上述欄與修正後 144 讀法對照、證明 V_F 不變；或出 c3_v_calc v1.1 與新輸出並列凍結（舊檔保留）。
+      判欄規則應改為白名單（各題程式寫出的策略欄名），不再以數值型態推斷。PREREG 第九節所引程式 sha 是否換成 v1.1 由總監定；不論何者，V_F 數值不變。
+2.3 規則 2（窗內恆定序列不估）：合理，通過
+  - W2 被排除的 136 條 o5 family_ret 全部為窗內恆為 0：其中 134 條最後非零值在 2020-12-11～2022-11-11，之前有 177～200 期非零，即停用後補 0 的序列，不是 W2 的試驗；
+    若納入，family_excess 會變成「−0050 報酬」的人工序列。排除正確，且其 family_excess 同步排除也正確。
+  - 漏判檢查：W2 保留的 1,654 條中，尾端或首端連續 0 ≥6 期者 0 條；W1 尾端補 0 者 2 條，改為缺值後 W1 讀數變動 <0.001。無實質漏判。
+2.4 規則 3（o5 訊號窗對齊）：合理，通過
+  - 以 bench.r0050 對日網格 B0050 窗內複利逐窗核對：224 窗，誤差中位 6.8e-08，>1e-5 者 4 窗、最大 5.9e-03（股利還原版本差）。容忍度（最大 ≤0.01）偏寬，但 4 窗不影響結論。
+  - 註（只記錄）：o5 訊號窗平均約 20.5 交易日（W2：45 窗／923 日），每年約 12.3 窗；×12 年化會使 V 低估約 2.4%（較寬方向）。D-030 已明定 ×12，不改。
+2.5 重點：V_F＝0.796 是否為估計噪音主導（方法對錯判斷，不涉門檻高低）
+  (a) DSR 對 V 的定義（Bailey & López de Prado 2014, "The Deflated Sharpe Ratio", JPM 40(5)）：
+      SR0＝√V[{SR̂_n}]·[(1−γ)Φ⁻¹(1−1/N)＋γΦ⁻¹(1−1/(Ne))]，V[{SR̂_n}] 是「各試驗估計 Sharpe 的橫斷面變異」。False Strategy Theorem 下，即使所有真實 SR＝0，
+      SR̂_n 的離散完全來自估計誤差，E[max SR̂] 仍為上式；故 V 本來就含估計噪音，不應扣除。方法上的要求是：SR̂_n 須與候選 SR̂ 同頻率、同樣本長度
+      （候選的 SR̂ 估計誤差約 1/T 每期；試驗的噪音若明顯大於候選的，SR0 會被不當推高，這才是方法錯誤）。
+  (b) 事實核對：題目前提「24 個月觀測」不成立。最大讀法 W2／min_obs24／(i)／月／V_IRBVOL_d 的 1,654 條：觀測數最少 31、中位 45、平均 44.9；完整 45 窗者 1,643 條，
+      其 V＝0.7988（比全部 1,654 條的 0.7963 還高）。min_obs24 實際上沒有約束力；W2 只有 min_obs24 讀法有月頻值，是因 o5 訊號窗只覆蓋 W2 923／967 交易日（95.4%），
+      「完整」「≥98%」在結構上不可能成立，不是因為序列短。
+  (c) 噪音量化（年化）：
+      - iid 近似（Lo 2002）：Var(SR̂)≈(1＋SR²/2)/T 每期，年化 ×12 → 12·mean((1＋SR_i²/2)/T_i)＝0.276，占 V 的 35%；V−噪音＝0.520。
+        （題目所述「24 個月 → 12/T＝0.50」只適用於 T＝24，此處 T≈45 → 0.267。）
+      - 分半法（不依賴常態）：前 22 窗與後 23 窗各算 IR，跨試驗共變（持續成分）＝0.597、相關 0.665；暫態（V−共變）＝0.200，占 25%。
+      - 對照候選：F 窗 T＝980 日，候選自身噪音 252/980＝0.257 年化；試驗噪音 0.20～0.28，同一量級。也就是 V 中的噪音成分正是 DSR 理論要求計入的那一份。
+      - 頻率換算檢查：同一批 1,046 條 W2 日序列，日頻 ×252 與聚合成 47 個曆月後 ×12：V_IRBVOL_d 0.413 vs 0.392；V_IR0050 0.430 vs 0.465；換算約中性（±8%）。
+  (d) 判斷：V_F 主要是真實的試驗間離散（持續成分 0.52～0.60），不是估計噪音主導；噪音部分的長度與候選相符，方法正確。不提出修訂。
+      附帶（建議，不改本題）：日後 V 程式應要求試驗觀測長度不短於候選評估窗的等效長度（或並報「噪音對齊」V），避免真有 24 期序列時噪音達候選的 2 倍。
+2.6 其他（建議）
+  - V_H 只用下限 0.25（H 窗 0 條可用），F 段則另取代理窗；兩段做法不對稱，但 PARAMS 2.2(b)、D-030 已明定，屬規則選擇而非計算錯誤。記錄。
+  - 144 讀法取最大屬 D-030 明定的「取較嚴」；最大值本身有向上選擇偏誤，但方向為較嚴，非錯誤。
+
+三、工具與帳本（審查 3）：通過
+  - benchlib_v14.py 9a2ff471…＝git show be1559a7:…/benchmark/benchlib.py 的 sha（逐位元）；benchlib_v13 2ec9a540…、v12 83a95957…、benchlib.py（v1.5）063fab08… 與 PREREG 1.2、benchmark/FREEZE 相符；
+    benchmark/FREEZE -c 全部 OK。v1.5 judge_core 會把四檔 sha 寫入 core（第 1067～1075 行），可追溯。
+    建議：_load_frozen 載入凍結檔時不自行核 sha，完全依賴 PREREG 1.2(c) 的 MON 事前 sha256sum；Stage 1～3 每次執行前須照做並留證據。
+  - governance/FREEZE.sha256：非註解 27 行，sha256sum -c 27／27 OK（含 c3_v_calc.py、C3_V_VALUES.txt、C3_PREREG_PARAMS.txt、supplementary_members.csv、mtlib.py 6ff9d4ad…）。
+  - gov03_registry.py verify：{'lines': 338, 'prefix_ok': True, 'chain_ok': True, 'head': '590de83e…3e7b', 'N': 6341, 'anchors': 13}。
+  - test_mtlib：scratchpad 複本執行 24／24，test_results.json、test_log.txt 與凍結檔逐位元相同。test_gov03 需要 git 工作樹且會覆寫凍結 log，未重跑（以 verify 與凍結 log 112／112 代之）。
+  - mtlib.p_adj_pipeline 只檢查 V 為正有限值，不檢查 V ≥ 下限或等於第九節值。建議 PREREG 6.5 加一句：MON 執行前核對 prereg['V'] 與第九節 V_H／V_F 日值位元相同。
+
+四、重現（scratchpad 腳本；未存入倉庫）
+  - 重跑：importlib.util.spec_from_file_location 載入 governance/c3_v_calc.py → m.OUT＝scratch 路徑 → m.main() → cmp 與凍結檔。
+  - 噪音：以程式同一流程取 W2 o5 family_ret（min_obs24、std>0、逐位元去重，1,654 條），用 m.irbvol(…,12) 得各條 IR；iid 噪音＝12·mean((1+s²/2)/T_i)；
+    分半＝固定全窗 σ 對應的網格欄，d＝r−b，前 22／後 23 窗各算 IR，np.cov。
+  - 判欄修正重跑：m.is_pos_col 另排除結尾「|B」「_w」「_sat_w」「_cash」後 m.main()，比對第三節表。
