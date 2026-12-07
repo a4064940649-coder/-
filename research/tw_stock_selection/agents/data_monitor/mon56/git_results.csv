@@ -1,0 +1,9 @@
+id,attack,expect,observed,defect,detail
+G1,合法 amend（紀錄內容不變、補 log）後跑 v5,pass,pass,False,reflog_only=1
+G2,amend 改了紀錄列（環境相同、只 run_utc 不同）後跑 v5,rc5（設計）；問題在於無解除程序：本 repo gc.auto=0，reflog 永不自動過期,rc5,False,D10：reflog 顯示曾 commit 的正式紀錄已不在目前分支（分支倒帶／reset／改寫歷史）：forward_tracker.csv（reflog commit 5a8fa4eb86a7 的內容不是 HEAD 版本的前綴）。正式紀錄只准追加；須總監查明並在 ERRATA 揭露（reflog 過期前所有 v5 正式執行都會拒跑）
+G3a,分支倒帶（reset HEAD~1）後重寫 12 月判斷 bear→bull,rc5（D10）,rc5,False,D10：reflog 顯示曾 commit 的正式紀錄已不在目前分支（分支倒帶／reset／改寫歷史）：forward_tracker.csv（reflog commit 7bb82132b703 的內容不是 HEAD 版本的前綴）。正式紀錄只准追加；須總監查明並在 ERRATA 揭露（reflog 過期前所有 v5 正式執行都會拒跑）
+G3b,同 G3a，再刪除 reflog 中指向舊 commit 的項目（git reflog delete --rewrite 的效果；物件仍在、不需 gc／expire）,理想：rc5,pass,True,reflog_only=0
+G3c,修法驗證：唯讀 git fsck --unreachable --no-reflogs 是否列出被倒帶的舊 commit,列出,listed,False,unreachable blob 646d849304113f3ca4fdbc0d64b8f7480d5992f0 ｜ unreachable tree 0d025b3bbc36b164320cc6f6e3cf06e94acc7959 ｜ unreachable tree dc89ee0feb25399d5b8238d1551579208de5fb94 ｜ unreachable commit 7bb82132b703d52044362a597fc99a874cb58be3 ｜ 
+G4,加深 clone 時（R13 指引 git fetch --deepen=500 origin；本 repo refspec＝+refs/heads/*）一併取回他 session 分支，該分支曾提交紀錄檔名,rc5（設計；操作指引應只 fetch 本分支）,rc5,False,git 中有觸及正式紀錄、卻不是 HEAD 祖先的 commit ['ad51fd2e2bf6']（分支／detached HEAD／stash／遠端另寫紀錄），拒跑；須總監查明（不得以切換分支繞過已 commit 的紀錄）
+G5,.git/config 加 log.showSignature＋gpg.program（指向任意程式），歷史中有帶 gpgsig 的 commit,理想：v5 以 -c 關閉或拒絕非預期設定,pass；任意程式被執行 True,True,reflog_only=0
+G6,真實 repo：GitAnchor(forward/)＋check_records（D8 全 commit 重算、D10）,pass,pass；0.9s；reflog_only 0；紀錄檔 0,False,HEAD c41de9e878a6 shallow True

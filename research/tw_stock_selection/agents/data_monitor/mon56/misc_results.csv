@@ -1,0 +1,4 @@
+id,attack,expect,observed,defect,detail
+M1,"PATH 前放「記錄後照轉」的假 git，執行正式模式 monthly_check_v5 --month 2026-11 --dry（真實資料）",假 git 被呼叫 0 次（D9）；forward/ 不變,rc0；假 git 呼叫 0 次；forward/ 遞迴快照前後相同,False,指令：PATH=<假 git 目錄>:$PATH python3 -I -B -W ignore forward/v5/monthly_check_v5.py --month 2026-11 --e50 <延伸含息檔> --ohlc <OHLC> --dry（在 agents/mix05/ 下；假 git＝echo 參數到檔後 exec /usr/bin/git）
+M2,"真實 repo 唯讀 git fsck --connectivity-only --unreachable --no-reflogs（E6 修法的成本與誤擋）",可在合理時間完成且無不可達 commit,30.2 秒；不可達物件只有 42 個 blob、0 個 commit,False,2026-12-07 於 HEAD c41de9e8
+M3,"trading_days.txt（交叉日曆）與 tsd 的更新時差（12-07 稽核當下）",同步,tsd 到 2026-12-04；trading_days.txt 到 2026-12-03（最後更新 commit a0029918 2026-12-03 22:54Z）,True,12-31 晚若 trading_days.txt 未更新到 12-31 → v4／v5 都 rc2（E10）

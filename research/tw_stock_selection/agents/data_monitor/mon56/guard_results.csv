@@ -1,0 +1,13 @@
+id,attack,expect,observed,defect,detail
+D14-0,真實 repo 現況 import_guard()（登錄目錄 6 個）,rc0,通過（掃描 44 檔）,False,
+D14-1,基準率：agents/ 下 3538 支 .py 中，檔名屬遮蔽名稱集合（標準庫／已安裝套件／凍結程式 import 名）者,低（若為常見研究檔名 → 誤擋風險）,1 支、1 種名稱,False,名稱 ['time']；例 ['data_monitor/mon53/adv/evil/time.py']
+D14-2,常見研究檔名中屬遮蔽名稱者（放進 swing02／long_base_v3／o_ext_canslim_xs 即 rc5）,資訊,25 個,False,"['calendar', 'signal', 'profile', 'trace', 'code', 'select', 'token', 'types', 'io', 'platform', 'cmd', 'site', 'graphlib', 'numbers', 'random', 'queue', 'copy', 'html', 'inspect', 'dis', 'this', 'string', 'secrets', 'fractions', 'statistics']"
+D14-3,他組新增無關研究檔 run2.py／s200_backtest.py,pass,pass,False,
+D14-4,新增 calendar.py（常見研究檔名，與標準庫同名）,rc5,rc5,False,import 防護（N11／D14）不符：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon56/guard/swing02_copy/calendar.py：名稱會遮蔽可被 import 的模組 calendar，且不是該模組的登錄檔
+D14-5,新增 numpy.py（遮蔽已安裝套件）,rc5,rc5,False,import 防護（N11／D14）不符：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon56/guard/swing02_copy/numpy.py：名稱會遮蔽可被 import 的模組 numpy，且不是該模組的登錄檔
+D14-6,新增 numpy.cpython-313-x86_64-linux-gnu.so,rc5,rc5,False,import 防護（N11／D14）不符：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon56/guard/swing02_copy/numpy.cpython-313-x86_64-linux-gnu.so：名稱會遮蔽可被 import 的模組 numpy，且不是該模組的登錄檔
+D14-7,新增 套件資料夾 pandas/（含 __init__.py）,rc5,rc5,False,import 防護（N11／D14）不符：登錄目錄 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon56/guard/swing02_copy 下有套件資料夾 pandas/（含 __init__），名稱會遮蔽模組 pandas
+D14-8,新增 命名空間資料夾 pandas/（無 __init__）,pass(安全：已安裝的一般套件優先),pass,False,
+D14-9,新增 符號連結 swinglib2.py → 外部,pass(名稱不遮蔽),pass,False,
+D14-10,"新增 pandas 選用依賴名稱（未安裝、不在遮蔽集合）['bottleneck', 'numexpr', 'fastparquet'] 的 .py",理想 rc5／實際取決於載入時是否 import,pass,False,
+D14-11,凍結模組載入窗口（sys.path 暫含 swing02／long_base_v3 等）中被搜尋、卻不在遮蔽集合的頂層名稱,應為空（否則可在登錄目錄放同名 .py 遮蔽）,NOT_IN_SN [],False,IMPORTS_DURING_FROZEN_LOAD [] ｜ NOT_IN_SN []

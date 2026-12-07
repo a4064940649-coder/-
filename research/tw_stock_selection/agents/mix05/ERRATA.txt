@@ -73,3 +73,21 @@ v3 停用；12-31 起用 monthly_check_v4（先 --dry 再正式並 commit）。�
 01 月名單：登錄、驗收、名單同晚完成並避開 tsd 更新時段；人工比對選定組 AMT／H／L／VOL／MK（D2）；FAIL 驗收紀錄須有 tee log。
 forward_eval_v4 首次使用（2027-12）前須修 D3、D4、D5。新增殘餘 R11（選股前推段輸入無第二來源）、R12（tsd 上游事後修正，_revisions.tsv 已見 11-30、12-01）、R13（淺層 clone 深度）。
 → FWD-04 出 v5 修 D1～D16；MON-56 稽核後才可取代 v4。
+
+==== FWD-04（2026-12-07）：前推工具 v5（commit c41de9e8）====
+forward/v5/ 修 MON-55 D1～D16 與 R13；規則與 v4 逐 AST 相同；CODE_v5.sha256 sha 9eed1430…；SPEC：FORWARD_SPEC_v5.txt。
+測試：規則 AST 68/68、回歸 44/44、fix 29/29、nfix 63/63、dfix 67/67、MON-54／55 攻擊移植缺陷 0、對抗 39/40（MC04＝R1）。
+
+==== MON-56（2026-12-07）：稽核 v5 ====
+規則 0 變更（獨立驗證 17/17；v4／v5 同一份 12-31 資料寫出判斷逐欄相同）；阻斷 0、重要 3（E1～E3）、次要 7（E4～E10）；詳 agents/data_monitor/mon56/FINDINGS.txt。
+判定：附條件 Go。
+**v5 取代 v4，用於 2026-12-31 首判與 2027-01-04 執行（monthly_check_v5）**，條件為 MON-56 FINDINGS 第七節 C1～C5：
+C1 延伸含息檔＝e50_spliced.csv 原檔逐字＋新增列以 repr（或 ≥10 位小數）、LF；先 --dry。
+C2 HEAD 祖先須含 b3f82215；加深只取本分支（git fetch --deepen=500 origin claude/trusting-thompson-f9wa47）。
+C3 含息檔、tsd、trading_days 三者都到 12-31 才跑；--dry → 正式 → 立即 commit＋push；rc5 不得改用 v4 繞過。
+C4 12-31～名單完成前，swinglib／cslib／longlib 不得修改，三目錄不得新增與標準庫同名 .py。
+C5 正式紀錄 commit 後不得 amend／reset／rebase；01-04 日曆含 01-04 後加 --ohlc 重跑。
+限制：register_inputs_v5／acceptance_check_v5／picks_snapshot_v5（2027-01 名單）須待 E1 修好，或照 C6 人工把關；
+2027-01-29 判斷若遇 0050 除息，E2 未修前照 C7 人工核對；forward_eval_v5 須待 E1、E2 修好才可正式使用。
+v4 檔保留不刪；自本節起 v4 停用（除非 v5 rc5 且經總監於 ERRATA 另記，不得以 v4 重跑繞過）。
+→ 開 FWD-05 修 E1～E10。
