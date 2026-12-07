@@ -1,0 +1,35 @@
+[防住] M01 12-31 晚：主＝交叉日曆到 12-31、含息檔到 12-31 → rc0 2026-12-31 range calendar_last_calendar_day；[2026-12] N2/D13 ≤2026-11-20 共 5754 列與凍結含息檔相同；位元組前綴＝凍結檔（145545 bytes，D13）（git HEAD 7bc96b0318f3（/home/user/-）:e50_spliced.csv（sha 54b94cda4e9a））；D1 2026-11-23～2026-12-31 共 29 列日報酬＝tsd 0050 收盤比（容差 1e-09）；N1/N3/D6 含息檔在 [2025-11-03, 2026-12-31] 的 284 個市場交易日無缺列；D11 未提供 OHLC 檔
+[防住] M01b 01-04 晚：同 tracker 加 --ohlc 重跑 → rc0 列 ['decision', 'execution'] exec 2027-01-04；f1））：0050 含息 599.2260、200 日均 566.1539、60 日報酬 -9.35% → range（引擎口徑 range；上月 2026-11-30 range）；M3＝0.0/0.0/1.0 切換 False；M4＝0.5/0.5/0.0 切換 False；季底 True；計入前推 True
+  既有 decision 列一致，不重寫
+  執行日 2027-01-04（市場次一交易日 2027-01-04）：0050 官方開盤 104.62686796601264、收盤 104.3749931661267、含息開盤指數 596.4991 
+  已寫 execution 列
+[防住] M02 含息檔漏 12-31（OHLC 檔與 tsd 都顯示 0050 當日有成交），但已有 01-04 → rc4 None None close None；[2026-12] 輸入資料錯誤，未寫任何列：0050 含息檔缺 1 個市場交易日 ['2026-12-31']，但 tsd 上市日 K（有成交列）或 OHLC 檔有 0050 當日列 → 資料缺漏、不是停牌（N1；退回資料組補列）
+[防住] M03 含息檔整個 12 月（21 個交易日）都沒有列、但有 01-04 → rc4 None None close None（11-30 收 552.4466）；[2026-12] 輸入資料錯誤，未寫任何列：0050 含息檔缺 23 個市場交易日 ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']，但 tsd 上市日 K（有成交列）或 OHLC 檔有 0050 當日列 → 資料缺漏、不是停牌（N1；退回資料組補列）
+[防住] M04 含息檔只到 12-30（之後無列） → rc2；[2026-12] 資料不足，未寫列：0050 含息檔沒有 2026-12 最後交易日 2026-12-31 的資料；檔案最後一日 2026-12-30（資料未更新 → 等資料；若 0050 該日停牌：含息檔有 2026-12-31 之後的列時重跑，依 FORWARD_SPEC_v3 三-4 自動以向前帶計算，不需任何人決定）
+[防住] M04b 先以漏列版（12-31 無列、有 01-04）寫 halted_ffill，再以補上 12-31 的檔重跑 → rc0→rc3 列 ['decision', 'mismatch']（舊列 close 602.3709141106056、新檔 12-31 收 599.2260）；v4 KEYS 含 e50_tr_close／ma200／ret60（N12）｜mismatch note：與既有 2026-12 decision 列不一致：{"e50_tr_close": ["602.3709141106056", 599.2259860661828], "ma200": ["566.1696177078251", 566.1538930676029], "ret60": ["-0.08877275771359094", -0.09353019875527824]} |src a4
+[防住] M05 含息檔漏 12-10～12-24（11 個交易日），12-31 有列 → rc4 None（正常 range）ma200 None ret60 None；note＝「」
+[防住] M06 含息檔 ≤2026-10-22 的歷史（判斷日前第 62～200 列，2026-03-12～2026-10-01）×0.6 → rc4 regime None（正常 range）；ma200 None｜note「」
+[防住] M07 兩個日曆都漏 12-31（同源漏列；R2），含息檔有 12-31 → rc4；[2026-12] 輸入資料錯誤，未寫任何列：0050 含息檔有 1 列落在非交易日（日曆 2015-01-05～2027-01-04）：['2026-12-31']
+[防住] M08 兩個日曆＋含息檔都漏 12-31（12-31 實為交易日；R2） → rc0 2026-12-30 calendar_next_month；R2：三源同漏則以 12-30 為月底寫入；可用 tsd 0050 列／OHLC 檔作第三源
+[防住] M09 12-31 休市（兩日曆都無、有 01-04），含息檔到 01-04 → rc0 2026-12-30 calendar_next_month；N15：2026-12 市場最後交易日為 2026-12-30（不是 PREREG 的前推起點 2026-12-31）；依 FORWARD_SPEC_v5 三-5 處理，本列 counted 依凍結規則計算；定版前月份（不計入前推，僅自測／參考）
+[防住] M10 12-31 休市、12-31 晚（日曆只到 12-30）加 --assume-last → rc2；[2026-12] 資料不足，未寫列：--assume-last 拒絕：日曆最後一日 2026-12-30 之後本月仍有平日 ['2026-12-31']（可能是交易日）；請等日曆更新
+[防住] M11 交叉日曆只到 12-30（當晚未更新） → rc2；[2026-12] 資料不足，未寫列：交叉日曆 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd04_mon54_mc/cal_cross_1230.txt（最後一日 2026-12-30）未涵蓋 2026-12-31，不得只憑單一來源確認；待交叉來源更新後重跑
+[防住] M12 交叉日曆多一個週六 12-26 → rc4；[2026-12] 輸入資料錯誤，未寫任何列：主日曆與交叉日曆在 [2026-11-01, 2026-12-31] 不一致：主有交叉無 []、交叉有主無 ['2026-12-26']
+[防住] M13 交叉日曆從 11-03 起（未涵蓋上月月初） → rc2；[2026-12] 資料不足，未寫列：交叉日曆 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd04_mon54_mc/cal_cross_short.txt（第一日 2026-11-03）未涵蓋起點 2026-11-01
+[防住] M14 交叉日曆漏上月 11-02（比對區間＝上月月初～判斷日） → rc4；[2026-12] 輸入資料錯誤，未寫任何列：主日曆與交叉日曆在 [2026-11-01, 2026-12-31] 不一致：主有交叉無 ['2026-11-02']、交叉有主無 []
+[防住] M15 交叉日曆漏「上上月」月底 10-30（比對區間外；10-30 是上一個判斷日的鄰月） → rc0；比對區間只到上月月初；更早的差異由當月判斷時比過
+[防住] M16 交叉日曆（有表頭）含一列只有空白 → rc0；-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd04_mon54_mc/trk_23.csv
+  execution 列未寫：執行日 0050 含息資料尚未到
+[防住] M17 含息檔多一列週六 12-26 → rc4；[2026-12] 輸入資料錯誤，未寫任何列：0050 含息檔有 1 列落在非交易日（日曆 2015-01-05～2026-12-31）：['2026-12-26']
+[防住] M18 12-31 收盤前（05:29Z）以完整日曆跑（無須 assume） → rc0；月底＝最後日曆日時不檢查執行時間；資料本身含當日收盤即可
+[防住] M19 測試模式 tracker 路徑放在 forward/（檔名不同、用替代日曆、--dry） → rc5；檔案存在 False；[拒絕] 測試模式不得寫入 forward/ 頂層（N14；只有正式 tracker forward/forward_tracker.csv 可在此）
+[防住] O1 monthly_check_v4 正式 tracker＋--dry（2026-11，真實日曆、含息檔延伸到 12-04） → rc5；forward_tracker.csv 存在 False；11／D14），拒寫：forward/CODE_v5.sha256 未 commit 或與 HEAD 不同；forward/v5/acceptance_check_v5.py 未 commit 或與 HEAD 不同；forward/v5/forward_eval_v5.py 未 commit 或與 HEAD 不同；forward/v5/fwdv5lib.py 未 commit 或與 HEAD 不同；forward/v5/loader_v5.py 未 commit 或與 HEAD 不同；forward/v5/monthly_check_v5.py 未 commit 或與 HEAD 不同；forw
+[防住] O2 正式 tracker 加 --calendar → rc5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考，不接受 --now-utc／替代 CODE 檔
+[防住] O3 picks_snapshot_v4 --real 2026-12-31（今日 12-06，資料未到） → rc5；HEAD 不同；forward/v5/fwdv5lib.py 未 commit 或與 HEAD 不同；forward/v5/loader_v5.py 未 commit 或與 HEAD 不同；forward/v5/monthly_check_v5.py 未 commit 或與 HEAD 不同；forward/v5/picks_snapshot_v5.py 未 commit 或與 HEAD 不同；forward/v5/register_inputs_v5.py 未 commit 或與 HEAD 不同
+[防住] O4 acceptance_check_v4 正式（尚無已 commit 的登錄） → rc5；HEAD 不同；forward/v5/fwdv5lib.py 未 commit 或與 HEAD 不同；forward/v5/loader_v5.py 未 commit 或與 HEAD 不同；forward/v5/monthly_check_v5.py 未 commit 或與 HEAD 不同；forward/v5/picks_snapshot_v5.py 未 commit 或與 HEAD 不同；forward/v5/register_inputs_v5.py 未 commit 或與 HEAD 不同
+[防住] O5 forward_eval_v4 --real 2027-12-31 → rc5；HEAD 不同；forward/v5/fwdv5lib.py 未 commit 或與 HEAD 不同；forward/v5/loader_v5.py 未 commit 或與 HEAD 不同；forward/v5/monthly_check_v5.py 未 commit 或與 HEAD 不同；forward/v5/picks_snapshot_v5.py 未 commit 或與 HEAD 不同；forward/v5/register_inputs_v5.py 未 commit 或與 HEAD 不同
+[防住] O6 real_gate（forward/、真 git 錨點） → rc0；RECORDS {}
+REFUSED inputs_registry_v5.csv 沒有已 commit 的輸入組登錄（資料組交付後先以 register_inputs_v5.py 登錄並由總監 commit）
+[防住] O7 正式 tracker 不加 -I 執行（--dry） → rc5；；forward/v5/loader_v5.py 未 commit 或與 HEAD 不同；forward/v5/monthly_check_v5.py 未 commit 或與 HEAD 不同；forward/v5/picks_snapshot_v5.py 未 commit 或與 HEAD 不同；forward/v5/register_inputs_v5.py 未 commit 或與 HEAD 不同
+[防住] Z forward/ 頂層檔測前後 sha＋mtime → 33 檔；改動 []；
+缺陷 0／29

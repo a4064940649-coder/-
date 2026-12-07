@@ -1,0 +1,178 @@
+MIX-05 前推操作程序 v5（FWD-04，2026-12-07 UTC；研究席）
+==========================================================================================================
+依據：agents/mix05/PREREG.txt（sha256 57ded5ca…a5e4）第六～十節；ERRATA.txt（MON-53、FWD-02、MON-54、FWD-03 各節）；FORWARD_SPEC_v4.txt；
+MON-55 稽核（agents/data_monitor/mon55/FINDINGS.md）D1～D16、R13。
+本檔只補「程序」，不改任何規則：環境定義、判斷時點、格（M3／M4）、引擎、成本、可評估條件 E1～E3、判定 K1～K4、兩格擇一、選股、進出場、配置，全部以 PREREG 為準；
+與 PREREG 不一致時以 PREREG 為準。規則函式與 v4 逐 AST 相同（test_v5/test_v5_rules_ast.py）。
+本檔未寫到的條文（二-1～二-6、三-1～三-5、四、五、六、七 A1～A5、八）一律沿用 FORWARD_SPEC_v4.txt 的同號條文，只把程式與紀錄檔名的 v4 讀成 v5；
+本檔寫到者以本檔為準。v5 程式訊息引用「FORWARD_SPEC_v5 X-Y」＝本檔或（本檔未寫時）v4 同號條文。
+
+【生效條件】v5 只有在 (1) 本檔、CODE_v5.sha256、forward/v5/ 七支程式、forward/test_v5/ 以一個 commit 定版，(2) MON-56 稽核通過，(3) 總監在 ERRATA 寫明「v5 取代 v4」
+三者都完成後才取代 v4。2026-12-31 首判若屆時三者未全部完成，一律以 monthly_check_v4 執行，並照本檔十的「v4 欄」人工完成五項核對。
+v5 與 v4 共用 forward_tracker.csv、picks_*.csv、picks_ledger.csv：v5 接受 tool_version＝monthly_check_v4 的既有列（12-31 由 v4 寫入的 decision／execution 列，v5 照常比對、
+不重寫），因此 v4→v5 的切換可在任何一個月之間進行，不需重寫紀錄。v4 的登錄、驗收紀錄（inputs_registry_v4.csv 等）v5 不讀：切換後須以 register_inputs_v5 重新登錄、驗收。
+
+一、v5 程式（全部在 agents/mix05/forward/v5/；sha 見 forward/CODE_v5.sha256）
+為什麼放 forward/v5/ 而不放 forward/ 頂層：v4 的 N11 防護掃描 forward/ 頂層，任何未登錄的 .py 都視為遮蔽而 rc 5。v5 檔若放頂層，12-31 的正式工具 v4 會全部拒跑。
+放在子資料夾 forward/v5/ 後 v4 照常執行（FWD-04 實測 monthly_check_v4 --help rc 0；test_v5_regression Z1 forward/ 既有檔不變）。v5 以 importlib 依明確路徑載入，不改 sys.path。
+正式紀錄仍寫在 forward/ 頂層（以 inode 辨識正式資料夾，同 v4）。
+| 程式 | 做什麼 | 寫什麼（只新建／只追加） |
+| v5/fwdv5lib.py | 共用：v4 全部程序＋D1／D2／D5～D11／D13～D16、R13 | 不寫檔 |
+| v5/loader_v5.py | 載入層（同 v4）＋閘門（D2、D3、D4、D5、A6） | 不寫檔 |
+| v5/register_inputs_v5.py | 輸入組登錄＋tsd 快照（D5） | inputs_registry_v5.csv（追加）、inputs_manifest_v5_<組號>.json、tsd_snapshot_v5_<組號>.parquet（新建） |
+| v5/acceptance_check_v5.py | 載入層驗收 A1～A6 | acceptance_v5_<組號>.json（新建）、acceptance_v5_ledger.csv（追加）、tsd_revisions_v5.csv（追加） |
+| v5/monthly_check_v5.py | 每月判斷紀錄 | forward_tracker.csv（追加；與 v3／v4 共用） |
+| v5/picks_snapshot_v5.py | 每季名單當期留存 | picks_<訊號日>.csv、picks_ledger.csv（追加；與 v4 共用）、tsd_revisions_v5.csv（追加） |
+| v5/forward_eval_v5.py | 評估（凍結 forward_eval.evaluate 原樣計算） | forward_eval_v5_<評估日>.json（新建）、forward_eval_v5_ledger.csv（追加）、tsd_revisions_v5.csv（追加） |
+指令一律在 agents/mix05/ 下：python3 -I -B -W ignore forward/v5/<程式> … 2>&1 | tee -a forward/<程式>_log.txt。
+v5 的正式紀錄檔名（二-1）：forward_tracker.csv、picks_ledger.csv、picks_*.csv、inputs_registry_v5.csv、inputs_manifest_v5_*.json、tsd_snapshot_v5_*.parquet、tsd_revisions_v5.csv、
+acceptance_v5_ledger.csv、acceptance_v5_*.json、forward_eval_v5_ledger.csv、forward_eval_v5_*.json，以及 v2～v4 舊名（只鎖定、不讀不寫）。.json 與 .parquet 只新建、不得改。
+凍結依賴、資料依賴同 v4（sha 未改，見 CODE_v5）。正式模式不接受的參數同 v4。
+
+二、git 核對（v4 二-1～二-6 沿用；v5 加強如下）
+二-7（D8）git 物件完整性：.git/objects/info/alternates、http-alternates、commondir 存在 → 拒。程式讀到的每一份 HEAD 或歷史內容，以 sha1("<型別> <長度>\0"＋內容)
+     逐一重算 commit → tree → blob 的物件 id，與 git 回報的 id 不符 → 拒；所有 ref／reflog 可達的 commit 物件也逐一重算。
+二-8（D9）git 一律以絕對路徑 /usr/bin/git 執行（須為 root 所有、非群組／他人可寫的一般檔，否則拒）；子程序 PATH 固定為 /usr/bin:/bin。PATH 上放的假 git 無效。
+二-9（D10）分支倒帶：git rev-list --all --reflog 中觸及正式紀錄、卻不是 HEAD 祖先的 commit，若其紀錄內容不被 HEAD 版本涵蓋（CSV 不是 HEAD 版的前綴、
+     JSON／快照與 HEAD 版不同、或 HEAD 已無此檔）→ 拒（不得以 reset／分支倒帶重寫已 commit 的判斷）；內容被涵蓋者（amend、rebase 未改紀錄）不擋。
+     程序：每次 commit 後立即 push（遠端 ref 是第二道保護）。
+二-10（R13）淺層 clone：repo 是淺層 clone 而可見歷史不含錨點 b3f82215（或淺層邊界使它不是 HEAD 祖先）→ rc 5，訊息明示「須加深 clone」，不是紀錄缺陷。
+     操作者：git fetch --deepen=<足夠層數>（或 --shallow-since=2026-12-01）後以 git merge-base --is-ancestor b3f8221588dcfddec19391e291e47266d711d040 HEAD 確認（rc 0）再跑。
+     新 session 的預設 clone 深度（50）約兩天內就不含錨點，正式執行前一律先確認。
+二-11（D14）匯入防護改為「只擋會遮蔽的檔」：(a) 實際載入的模組（fwdv5lib、loader_v5、7 個凍結模組）檔存在、非符號連結、sha＝CODE_v5 登記值，並以讀到的位元組編譯執行（D16）；
+     (b) 登錄目錄（forward/v5、forward、mix05、swing02、o_ext_canslim_xs、long_base_v3）頂層只擋「名稱會遮蔽可被 import 的模組」且不是登錄檔的 .py／.pyc／.so、套件資料夾、
+     符號連結（遮蔽名稱＝登錄模組名稱＋凍結程式 import 的頂層名稱＋標準庫＋已安裝套件）。他組在這三個目錄新增或修改與上述無關的 .py（例：run.py、x_unreg.py）不再擋；
+     CODE_v5 不再登記他組的非執行鏈檔（run.py、dryrun_checks.py 等）。凍結檔 swinglib／cslib／longlib 本身仍在他組目錄（未搬移：搬移會改變凍結路徑與 CODE 登記），被改 → rc 5。
+二-12（D16）讀一次、算一次：主程式、每個模組、含息檔、OHLC 檔、日曆檔、面板快取與所有被載入的輸入檔，一律只讀一次，以同一份位元組計算 sha 並交給解析；
+     manifest＝實際解析的位元組。載入期間同一檔兩次讀到不同內容 → 拒。
+
+三、寫死的選擇規則、期限與資料完整性規則（v4 三-1～三-5 沿用；以下為 v5 的修改與新增）
+三-1 輸入組（v4 三-1 (a)～(f) 沿用，檔名改 v5；修改如下）
+  (a') 登錄（D5）：register_inputs_v5 先建 tsd 快照 forward/tsd_snapshot_v5_<組號>.parquet：範圍＝2026-10-23～max(面板可用最後一日, 含息檔最後一日)，
+       內容＝該範圍內面板代號＋0050（全部市場）的 tsd 上市日 K 列，另記該範圍的 tsd 市場日；快照 sha 寫入 inputs_manifest_v5_<組號>.json（鍵 tsd_snapshot）與
+       inputs_registry_v5.csv（tsd_snapshot_file、tsd_snapshot_sha256）。寫入順序：快照 → manifest → 登錄列；任一步失敗只刪本次新建的檔。
+       tsd 未涵蓋快照終點 → rc 2（未寫）；建快照期間 tsd 被原地更新 → rc 5（未寫，D15；待 tsd 更新完成後重跑）。總監立即 commit 三個檔。
+  (b') 驗收：A5、A6 一律對該組的 tsd 快照比對（快照 sha 必須＝登錄值）；tsd 每晚原地更新不影響驗收。執行期間輸入檔或快照被改 → rc 5、不寫（N6）。
+       現行 tsd 與快照的差異（上游事後修正）記入驗收 JSON 與 tsd_revisions_v5.csv，不阻擋；比對當下現行 tsd 正在更新 → 本次略過差異比對（JSON 註明），結果照寫。
+  (c') FAIL 紀錄核對（D3、D4）：
+       - D3：重算 A5 一律以「該組面板可用最後一日（usable_last）」為終點；FAIL JSON 的 A5.end 必須等於它，否則拒（疑似偽造），總監查明。
+       - D4：以 sha_text 重算 FAIL JSON 逐檔 manifest 的 sha，必須＝JSON 的 manifest_sha256＝登錄值，且逐檔 sha 與已 commit 的 inputs_manifest_v5_<組號>.json 完全相同；否則拒。
+       - 重算項目擴及 A6。其餘同 v4（至少一項重現 → 跳過；一項都重現不了 → 拒跑）。
+  (d') 選定後核對（D5）：N4（面板 2026-10-23～需要日）與 A6 對選定組的 tsd 快照比對；快照未涵蓋需要日 → 拒跑（須登錄新組）。
+       上游事後修正只追加到 tsd_revisions_v5.csv（日期、代號、欄、快照值、現行值），不阻擋——因此「驗收後 tsd 被修正 → 選定組永久拒跑」（MON-55 A04）不再發生。
+       是否因事後修正另出新組，由資料組依 tsd_revisions_v5.csv 判斷並重新登錄；已選定的組不會被後登錄組取代（v4 三-1 (c) 照舊）。
+三-4 0050 含息檔與 OHLC 檔（v4 三-4 (a)～(f) 沿用；修改與新增如下；monthly_check_v5 強制，不需也不接受任何人決定）
+  (e') 停牌判定（D7）：tsd 上市日 K 的 0050 列只有「有成交」（close＞0 且 volume＞0）才算 0050 當日有交易；無成交列（close 為 NaN／非正值或 volume＝0）視同無列。
+       x 當日 tsd 無 0050 有成交列、OHLC 也無，且 tsd 確認 x 開市 → 停牌。
+  (f') 停牌上限（D6）：任一段連續停牌 >5 個市場交易日 → rc 4；另加判斷視窗 W 內停牌「總日數」>5 → rc 4（0050 歷來唯一的停牌 2025-06-11～17 共 5 日，仍通過）。
+  (g') 含息檔歷史段（N2＋D13）：含息檔 ≤2026-11-20（凍結 e50_spliced.csv 的最後一日）的列，日期集合與每一個數值必須＝git HEAD 凍結檔（N2 比對終點由 v4 的 2026-10-22 延到 2026-11-20），
+       且延伸含息檔的檔案位元組必須以凍結檔的位元組原樣開頭（凍結檔逐字＋其後新增列）；否則 rc 4、不寫（退回資料組）。凍結檔 HEAD 版本 sha 必須＝CODE_v5 登記值。
+  (h) 含息檔前推段（D1）：凍結檔最後一日之後的每一列 x（前一列 p）：
+       - 非除權息日（tsd 0050：close_p＋change_x＝close_x）：|adj_x／adj_p − close_x／close_p| ≤ 1e-9；
+       - 除權息日（close_p＋change_x ≠ close_x）：含息報酬不得低於價格報酬，且 adj_x／adj_p 與 close_x／(close_x − change_x) 的差 ≤10%；
+       - tsd 尚無 x 或 p 的 0050 有成交列 → rc 2（等 tsd）；不符 → rc 4（退回資料組）。
+       依據：凍結檔 10-23～11-20 對 tsd 收盤比最大差 8.9e-14；2025-01～2026-11 共 451 日只有 5 個除權息／分割日不符（MON-55）。
+  (i) OHLC 檔（D11）：OHLC 檔 2026-10-23 之後的每一列，日期是 tsd 市場日者，open／high／low／close 必須＝tsd 0050 當日值（容差 0）；tsd 尚無該日 → 不算已核對；不符 → rc 4。
+  (j) execution 列（D12）：執行日必須已在主日曆與交叉日曆中，且 OHLC 當日列已依 (i) 核對，才寫 execution 列；否則本次不寫 execution
+       （decision 已存在時 rc 2，待日曆更新後重跑；不會先寫一列 exec_date_market 空白的 execution）。
+三-6 輸入組含息檔（A6，D1＋D13，v5 新增）：輸入組的含息檔適用三-4 (g')（凍結檔逐字＋其後新增列）與 (h)（其後各列對該組 tsd 快照的 0050 收盤比）。
+     驗收 A6、名單／評估閘門都核對；不符 → 驗收 FAIL／閘門拒。
+三-5 2026-12-31 被宣布為市場休市日時（N15；機械程序，不需也不接受任何人決定；與 v4 三-5 相同，程式名改 v5）
+  (a) 程式不替代日期：monthly_check_v5 照市場日曆判定 2026-12 的最後交易日（例如 12-30），decision_date 寫實際日期，counted 依凍結規則（PREREG 的起點 2026-12-31）計算，
+      note 自動加註「N15：2026-12 市場最後交易日為 …（不是 PREREG 的前推起點 2026-12-31）」。
+  (b) picks_snapshot_v5 --real --signal-date 2026-12-31 會因 12-31 不是市場日曆確認的最後交易日而拒跑（rc 5）；不得以其他日期替代訊號日去產生正式名單。
+      forward_eval_v5 的窗起點同樣以 PREREG 寫的日期為準，程式不自動移動。
+  (c) 總監當天在 ERRATA 記錄事實（休市公告、日期、monthly_check 的實際 decision_date 與 rc）。
+  (d) 前推起點、首個訊號日或任何評估窗的變更，只能由使用者以 PREREG 增補（新版 PREREG＋新 sha、新 CODE 版本）決定；在 PREREG 增補 commit 之前，名單與評估一律不產生。
+      本程序不得以其他日期替代 2026-12-31。
+
+四、資料組交付規格（D13、D15；v5 新增）
+1. 延伸 0050 含息檔（date,adj）＝凍結 agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv 的原檔位元組逐字複製（不得重新輸出、不得改小數位數、不得改換行），
+   其後只在檔尾追加 2026-11-21 起的新列；另存新檔，不得覆寫 e50_spliced.csv。v5 以位元組前綴核對（三-4 (g')），格式不符 → rc 4。
+   v4 只核對 ≤2026-10-22 的數值，但以此格式交付對 v4 同樣有效（數值逐值相同）。
+2. 新增列的日報酬須＝tsd 0050 收盤比（除權息日除外）；交付前資料組可自行以三-4 (h) 公式核對。
+3. 0050 OHLC 檔（date,open,high,low,close）的值須＝tsd 上市日 K 0050 當日值。
+4. tsd 上市日 K 每晚原地重寫當月檔：登錄（register_inputs_v5）不得與 tsd 更新同時進行（rc 5，重跑即可）；驗收、名單、評估對快照比對，不受影響。
+5. 已登錄組的面板快取三檔與含息檔原樣保留到結案（v4 三-1 (f)）；tsd 快照由 git 保存。
+
+五、角色與時程：同 v4 五，指令改 forward/v5/<程式>_v5.py，log 改 forward/<程式>_v5_log.txt。回傳碼同 v4。
+
+七、載入層驗收（acceptance_check_v5）
+PASS＝A1～A6 全成立。A1～A4 同 v4。
+- A5（N4＋D2＋D5）：面板 2026-10-23～面板可用最後一日的每一日、每一代號的 C、O、CHG、H、L、VOL、AMT 七欄與 tsd 快照逐值相同（容差 0；對照規則同 v4 七 A5：
+  當日 market=twse 列；無 twse 列而面板有值時＝其他市場列；都沒有＝NaN），MK（上市別）與 tsd market 相符；面板日期集合＝快照記錄的同區間市場日。
+- A6（D1＋D13）：見三-6。
+- 驗收 ledger 增欄 A_e50、tsd_snapshot_sha256、n_tsd_revisions。
+
+八、殘餘風險（v4 R1～R10 沿用，以下為 v5 的變化與新增）
+R1、R2、R4、R6、R9、R10 維持。
+R3 收窄：reflog 納入（D10）、物件 id 重算（D8）；reflog 被清除且舊 commit 已無任何 ref／reflog 指向時仍無法察覺，依靠立即 push 與遠端保護。
+R5 收窄：git 寫死 /usr/bin/git（D9）；改寫直譯器、標準庫、site-packages、/usr/bin/git 本身（root 權限）仍無法防住。
+R7 維持；D4 修正後「已登錄組檔被改＋偽造 FAIL」會被拒。
+R8 縮小但未消除：含息檔前推段與面板七欄＋MK 都對 tsd 比對（D1、D2）；tsd 仍是唯一第二來源，tsd 與面板／含息檔同錯時比對會通過。
+R11（MON-55 新增）維持：選股分數的前推段輸入（本益比、淨值比、殖利率、月營收、財報）只由 manifest 釘住，沒有第二來源。
+R12 改為「只記錄」：tsd 上游事後修正不再使已選定組拒跑（D5），而是記入 tsd_revisions_v5.csv；修正若影響名單，名單仍以登錄時的快照為準，須由總監依修正紀錄在 ERRATA 揭露。
+R13 由程式明示（二-10），但加深 clone 仍是操作者的責任。
+R14（v5 新增）凍結檔 swinglib／cslib／longlib 仍在他組目錄：他組改這三個檔 → rc 5（D14 只解除了非執行鏈檔的誤擋）；他組新增會遮蔽標準庫／已安裝套件名稱的 .py
+   （例：numpy.py、json.py）仍會 rc 5（安全方向）。
+R15（v5 新增）D1 除權息日寬鬆界限（10%）：除權息日的含息報酬只核對方向與 10% 界限，資料組在除權息日把含息報酬改錯 <10% 時無法察覺；0050 每年除息 1～2 次。
+R16（v5 新增）v4→v5 切換時點：v5 未經 MON-56 稽核前不得用於正式紀錄；切換後 v4 的 inputs_registry_v4 等紀錄 v5 不讀，須重新登錄與驗收。
+
+九、FWD-04 對 MON-55 D1～D16、R13 的處理摘要（詳見 test_v5/test_v5_dfix_results.csv）
+| 項 | 處理 | 證明（test_v5 內 id） |
+| D1 | 三-4 (g')(h)、三-6 A6 | dfix D1a～D1f、mon55 data_e2e P01～P03、fix X3a |
+| D2 | 七 A5 七欄＋MK | dfix D2a／D2b、data_e2e A01／A02 |
+| D3 | 三-1 (c') A5 終點固定 | data_e2e A05／A06 |
+| D4 | 三-1 (c') manifest 互核 | data_e2e A08 |
+| D5 | 三-1 (a')(b')(d') tsd 快照 | dfix D5a～D5d、data_e2e A04 |
+| D6 | 三-4 (f') 總日數 | data_e2e H02 |
+| D7 | 三-4 (e') 無成交列 | dfix D7a／D7b、data_e2e H04 |
+| D8 | 二-7 | git_env G02／G08 |
+| D9 | 二-8 | git_env G03／U03 |
+| D10 | 二-9 | git_env G01 |
+| D11 | 三-4 (i) | dfix D11a／D11b、data_e2e P06、mc M01b |
+| D12 | 三-4 (j) | data_e2e E06 |
+| D13 | 三-4 (g')、四-1 | dfix D13a～D13c、data_e2e P04／P05 |
+| D14 | 二-11 | dfix D14a～D14c、nfix N11a、data_e2e U04 |
+| D15 | 三-1 (a')(b') | dfix D15a／D15b、data_e2e A09 |
+| D16 | 二-12 | dfix D16a～D16d |
+| R13 | 二-10 | dfix R13a、git_env G04 系列 |
+
+十、總監清單（MON-55 第七節 5 項，依 v5 更新）
+每一項分兩欄：「v4」＝12-31 仍以 v4 執行時（v5 未完成定版＋MON-56 通過）必須人工做的事；「v5」＝v5 已生效時。
+1. 含息檔前推段（D1）
+   v4：commit 12-31 decision 前，以 adj_t／adj_{t−1}＝tsd 0050 close_t／close_{t−1}（容差 1e-9；除權息日除外）人工核對延伸含息檔 2026-10-23～12-31 每一日（11-21 之後尤其要核），
+       結果記入 ERRATA。可用 monthly_check_v5 測試模式（--tracker 指向 forward/ 以外的測試 tracker）跑同一份含息檔作為輔助核對：rc 4 即表示含息檔有誤。
+   v5：程式強制（三-4 (g')(h)）；總監只需確認 log 中「D1 …」一行為通過，並記入 ERRATA。
+2. 交付規格（D13）
+   v4、v5 相同：延伸含息檔＝e50_spliced.csv 原檔逐字＋其後新增列（四-1）。交付後先跑一次 --dry 確認。
+3. 他組目錄（D14）
+   v4：12-30 前通知 LONG／SWING 等組，12-31～2027-01 名單完成前，swing02／long_base_v3／o_ext_canslim_xs 不得新增或修改任何 .py；12-31 下午先跑一次 --dry 確認 rc 0。
+   v5：只須通知「不得修改 swinglib.py／cslib.py／longlib.py，且不得新增名稱與標準庫或已安裝套件相同的 .py」（二-11、R14）；12-31 下午仍先跑一次 --dry。
+4. repo 與 push（D10、R13）
+   v4、v5 相同：在含錨點的 repo 執行（git merge-base --is-ancestor b3f8221588dcfddec19391e291e47266d711d040 HEAD 須 rc 0；淺層 clone 先 git fetch --deepen）；
+   每次 commit 後立即 push。v5 會在淺層 clone 不含錨點時明示（二-10），v4 只會 rc 5。
+5. 01-04 執行列（D11、D12）
+   v4：確認 tsd 上市日 K 與 trading_days.txt 都已含 01-04 再加 --ohlc 重跑；人工核對 OHLC 01-04 開、高、低、收＝tsd 0050。
+   v5：程式強制（三-4 (i)(j)）：日曆未含 01-04 → rc 2 不寫 execution；OHLC 不符 tsd → rc 4。總監照 log 處理即可。
+另：2027-01 名單
+   v4：登錄→驗收→名單同一晚完成，避開 tsd 更新時段（D5、D15）；名單前人工比對選定組面板 AMT／H／L／VOL／MK 前推段與 tsd（D2）；FAIL 驗收紀錄須有 tee log 佐證才可 commit（D3、D4）。
+   v5：登錄避開 tsd 更新時段（D15；被撞到 rc 5 重跑即可）；驗收、名單不必同晚（D5 快照）；D2、D3、D4 由程式強制；名單 commit 前看一次 tsd_revisions_v5.csv 是否有新增列，有則記入 ERRATA。
+v5 定版程序（若要在 12-31 前改用 v5）：
+   a. 以一個 commit 定版 forward/v5/（7 檔）、forward/CODE_v5.sha256、forward/FORWARD_SPEC_v5.txt、forward/test_v5/（程式與結果）；commit 後工作目錄須與 HEAD 相同。
+   b. MON-56 稽核通過後，在 ERRATA 加 FWD-04 一節（v5 取代 v4、生效日、D1～D16 處理摘要）。
+   c. 生效後第一次正式執行前，先以 v5 --dry 跑當月一次，確認 rc 0 與 D1／D11／D13 訊息。
+   d. 未完成 a～c 前，12-31 一律用 monthly_check_v4，並照上列「v4」欄執行。
+
+十一、測試（forward/test_v5/；2026-12-07，全部在最終 CODE_v5 程式上重跑）
+- test_v5_rules_ast.py：規則函式（monthly 6、picks 2、forward_eval 7、acceptance 2、loader 9、lib 23）v4 vs v5 逐 AST 相同、規則常數、凍結程式＋PREREG sha、無覆寫 → 68／68 通過。
+- test_v5_regression.py：test_v4_regression 44 項移植 → 44／44 通過。
+- test_v5_adv.py：test_v4_adv（MON-53 對抗 40 項）移植 → 防住 39；未防 1＝MC04（設計外，R1；與 v4 相同）。
+- test_v5_fix.py：test_v4_fix 移植（刻意的預期改變：X3a 改 A6 FAIL、X4h、X4j）→ 29／29 通過。
+- test_v5_nfix.py：test_v4_nfix（N1～N15）移植（刻意的預期改變見檔頭）→ 63／63 通過。
+- mon54_git_attacks_v5.py → 29 項缺陷 0；mon54_mc_attacks_v5.py → 29 項缺陷 0；mon54_e2e_v5.py → 11 項缺陷 0。
+- mon55_git_env_v5.py（MON-55 git／環境 26 項＋G09～G13）→ 32 項缺陷 0；mon55_data_e2e_v5.py（MON-55 資料／流程攻擊，D 項預期翻轉為「已防住」）→ 38 項缺陷 0。
+- test_v5_dfix.py：D1～D16、R13 逐項修正證明＋引用上列結果 → 67／67 通過（D11a／D11b：17 位有效數字 OHLC＝tsd 通過、差 1 ulp 拒）。
+- FWD-04 在移植測試時發現並修正 v5 自身一處：D11 原以 pd.to_numeric 解析 OHLC 字串，對 17 位有效數字約 16% 會差 1 ulp，容差 0 時誤擋（mon54_mc M01b）；
+  改以 Python float() 正確捨入解析。
+結果見各 *_results.csv／*_stdout.txt 與 CODE_v5.sha256 註解列。

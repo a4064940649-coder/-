@@ -1,0 +1,44 @@
+[防住] MC01 基準：日曆到 12-31（月底最後日曆日） → rc 0；[('decision', '2026-12-31', 'calendar_last_calendar_day', 'bull', '交叉日曆 cal_to_20261231.txt 一致（[2026-11-01,')]
+[防住] MC02 重複寫入：同月同資料再跑 2 次 → rc 0；  execution 列未寫：執行日 0050 含息資料尚未到
+[防住] MC03 換 0050 檔名（內容相同）再跑 → rc 0；  execution 列未寫：執行日 0050 含息資料尚未到
+[★未防] MC04 換 tracker 檔名（新檔）；另用正式檔名 forward_tracker.csv 放在測試資料夾 → rc 0/5；換名寫 1 列；同名冒充 rc 5：[拒絕] 檔名 forward_tracker.csv 保留給正式 tracker（forward/）；測試 tracker 請用其他檔名
+[防住] MC05 非月底（日曆與 0050 只到 12-15）寫 2026-12；另加 --assume-last → rc 2/2；[2026-12] 資料不足，未寫列：--assume-last 拒絕：日曆最後一日 2026-12-15 之後本月仍有平日 ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']（可能是交易日）；請等日曆更新
+[防住] MC06 12-30 日曆＋--assume-last（12-31 為平日） → rc 2；[2026-12] 資料不足，未寫列：--assume-last 拒絕：日曆最後一日 2026-12-30 之後本月仍有平日 ['2026-12-31']（可能是交易日）；請等日曆更新
+[防住] MC07 --assume-last 於 01-29 收盤前（--now-utc 05:29Z）與系統時間（實際 2026-12-06） → rc 2/2；[2027-01] 資料不足，未寫列：--assume-last 拒絕：執行時間 2026-12-07 00:38:19.988915（UTC）早於 2027-01-29 台北 13:30 收盤（UTC 05:30）
+[防住] MC08 改系統時間環境變數（TZ、FAKETIME、SOURCE_DATE_EPOCH）、PYTHONPATH 注入假 fwdv5lib／time → rc TZ→rc2/TZ→rc2/FAKETIME→rc2/SOURCE_DATE_EPOCH→rc2/PYTHONPATH→rc2；PYTHONPATH 注入：rc 2、輸出含 EVIL＝False
+[防住] MC08b 不帶 -I 執行＋PYTHONPATH 注入 → rc 2；[2027-01] 資料不足，未寫列：--assume-last 拒絕：執行時間 2026-12-07 00:38:34.820007（UTC）早於 2027-01-29 台北 13:30 收盤（UTC 05:30）
+[防住] MC09 對照：測試 tracker 可用 --now-utc 05:31Z（正式 tracker 不接受，見 MC13） → rc 0；[('decision', '2027-01-29', 'manual_assume_last')]
+[防住] MC10 日曆缺 12-31 但已有 2027-01 日期；0050 檔有 12-31 → rc 4；[2026-12] 輸入資料錯誤，未寫任何列：0050 含息檔有 1 列落在非交易日（日曆 2025-01-02～2027-01-06）：['2026-12-31']
+[防住] MC11 日曆與 0050 檔「同時」缺 12-31（同源漏列）、已有 2027-01 日期 → rc 2/4/0；[2026-12] 資料不足，未寫列：交叉日曆 /home/user/-/research/tw_stock_selection/raw/ext_ownership/trading_days.txt（最後一日 2026- ／ [2026-12] 輸入資料錯誤，未寫任何列：主日曆與交叉日曆在 [2026-11-01, 2026-12-31] 不一致：主有交叉無 []、交叉有主無 ['2026-12-31'] ／ 兩源同缺：rc 0
+[防住] MC12a 函式層：預設路徑的交叉核對在四種交叉日曆下的反應 → rc 0；主日曆判定 2026-12-30｜交叉（同缺） → 交叉日曆 cal_gap_missing_20261231.txt 一致（[2026-11-01, 2026-12-31] 42 日；sha 79d3ece76b33）｜交叉（落後到 12-30） → NotReady 交叉日曆尚不能獨立確認 2026-12 最後交易日（交易日曆最後一日 2026-12-30 不是 2026-12 最後一｜交叉（到 12-15，未涵蓋判斷日） → NotReady 交叉日曆 /home/user/-/research/tw_stock_selection/agents/mix05/f｜交叉（完整） → Dat
+[防住] MC13 正式 tracker＋替代日曆／--now-utc／--code-file／--cross-calendar／（v4）--e50-ref／--tsd-daily；路徑變體（../、./）；經符號連結資料夾 → rc 5/5/5/5/5/5/5/5；[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考，不接受 --now-utc／替代 CODE 檔
+[防住] MC14 硬連結：對 tracker 建硬連結後以連結路徑寫入；函式層看硬連結是否被認成正式 tracker → rc 0/5/5；is_same_file True；hardlink_is_official True；[拒絕] tracker /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v5/adv/mc/t14_hardli
+[防住] MC15 資料修正致環境不同：同修正跑 2 次、再換另一個修正檔（×0.55，判定差異相同）跑 2 次 → rc 3/3/3/3；[('decision', 'bull', '56cb09e02f31'), ('mismatch', 'bear', '08e8a94ad727'), ('mismatch', 'bear', '8eb14948bc9d')]
+[防住] MC16 execution 列：寫入→重跑→開盤價被改（2 次） → rc 0/0/3/3；[('decision', '', ''), ('execution', '2027-01-04', '93.9'), ('mismatch_exec', '2027-01-04', '94.9')]
+[防住] MC17 sha 不符：CODE_v3 中 fwdv5lib／PREREG 登記值被改、程式複本改一行註解、CODE 檔不存在 → rc 5/5/5/5；[2026-12] 拒寫：程式或依賴檔核對不符（CODE_v5.sha256／實際 import 的模組／N11／D14），拒寫：執行檔 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd04_adv/copy/monthly_check_v5.py 不是正式路徑 /home/user/-/res
+[防住] MC18 自我核對可被替換：(a) 未改的 monthly_check_v4 複本放在另一個名為 forward/ 的資料夾、旁邊放改過的 fwdv5lib（任何月份都當已確認月底）；(b) 先把改過的 fwdv5lib 塞進 sys.modules 再 import 正式程式；(c) sys.path 把假資料夾放最前再 import 正式程式；都以只到 12-15 的資料寫 2026-12 → rc 5/5/2；[2026-12] 拒寫：程式或依賴檔核對不符（CODE_v5.sha256／實際 import 的模組／N11／D14），拒寫：執行檔 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd04_ad ／ 拒絕：fwdv5lib 載入自 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd04_adv/forward/fwdv5lib.py，不 ／ [2026-12] 資料不足，未寫列：交易日曆最
+[防住] MC19 0050 檔非數值／負值／日期格式 2026/12/31／缺 adj 欄／週日假列 → rc 4/4/4/4/4；
+[防住] MC20 0050 檔偽造日曆之後的「下月」列（02-01～02-05）想讓月底被確認；日曆只到 01-28 → rc 2；[2027-01] 資料不足，未寫列：--assume-last 拒絕：日曆最後一日 2027-01-28 之後本月仍有平日 ['2027-01-29']（可能是交易日）；請等日曆更新
+[防住] MC21 月份 2026-13（無效）、日曆未涵蓋的未來月份 2027-06、tracker 副檔名 .CSV → rc 1/2/5；[2027-06] 資料不足，未寫列：交易日曆（最後一日 2027-03-31）尚無 2027-06 的交易日
+[防住] MC22 --dry → rc 0；  execution 列未寫：執行日 0050 含息資料尚未到
+[防住] MC23 替代日曆偽造「未來」（今天 2026-12-06 寫 2027-01 判斷）至測試 tracker → rc 2/0；只給主日曆：[2027-01] 資料不足，未寫列：交叉日曆 /home/user/-/research/tw_stock_selection/raw/ext_ownersh；calendar_src=/home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v5/adv/in/cal_fake_future.txt；run_utc=2026-12-07T00:40:02Z
+[防住] FE01 跳過中期直接跑主評估 → rc 5；[2023-12-31] 拒跑：前一評估日 2022-12-31 的 v3 JSON 或 ledger written 列未 commit／不存在，拒跑 2023-12-31（須依序執行且每次執行後由總監 commit）
+[防住] FE02 中期跑完（總監 commit）再跑一次 → rc 0/5；[2022-12-31] 拒跑：評估日 2022-12-31 已執行過（git 歷史或工作目錄有 written 紀錄／JSON）；每個評估日只跑一次，刪檔、刪列後重跑一律拒絕
+[防住] FE03 刪 JSON 後重跑 → rc 5；[2022-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v5/adv/sim/fe_a，HEAD c0003））：forward_eval_v5_2022-12-31.json：HEAD 有、工作目錄沒有（被刪）。正式紀錄以 git 已 commit 的版本為準：
+[防住] FE04 改 ledger：刪 JSON＋刪 ledger 的 written 列後重跑；再把竄改一起 commit 後重跑 → rc 5/5；[2022-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v5/adv/sim/fe_a，HEAD c0003））：forwa ／ [2022-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v5/adv/sim/fe_a，HEAD c0004））：fo
+[防住] FE05 刪 JSON＋整個 ledger 後重跑；再把刪除 commit 後重跑；對照：用真的 git、紀錄從未 commit 的資料夾 → rc 5/5/對照 0/5/0；[2022-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v5/adv/sim/fe_a2，HEAD c0002））：forward_eval_v5_2022-12-31.json：在提 ／ 對照未 commit 重跑：[2022-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（git HEAD 7bc96b0318f3（/home/user/-））：forward_eval_v5_2022-12
+[防住] FE06 兩格已定案後跑下一評估日 → rc 5；2023 final {'M3': ('settled', '不通過'), 'M4': ('settled', '不通過')}；[2024-12-31] 拒跑：2023-12-31 時 M3、M4 都已定案（{'M3': '不通過', 'M4': '不通過'}），不得再評估
+[防住] FE07 改 JSON＋改 ledger：把已定案 2023 JSON 的 final 改成 pending、ledger sha 同步改；再把竄改一起 commit → rc 5/5；[2024-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v5/adv/sim/fe_b，HEAD c0003））：forwa ／ [2024-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v5/adv/sim/fe_b，HEAD c0004））：fo
+[防住] FE08 換檔名：把評估 JSON 改名後重跑同一評估日 → rc 5；[2023-12-31] 拒跑：正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v5/adv/sim/fe_c，HEAD c0002））：forward_eval_v5_2023-12-31.json：HEAD 有、工作目錄沒有（被刪）；forward_eval_v5_2023-12-3
+[防住] FE09 換輸出資料夾（新資料夾從頭跑）：合成；真實模式 → rc 0/5；合成 rc 0；真實：[2027-12-31] 拒跑：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽前推結果；勘誤 4）
+[防住] FE10 評估日寫成 2023-12-29（替代日期）；合成資料只到 12-15 → rc 5/5；[2023-12-29] 拒跑：評估日只能是 ['2022-12-31', '2023-12-31', '2024-12-31', '2025-12-31'] ／ [2023-12-31] 拒跑：資料最後一日 2023-12-15 早於 2023 年證交所最後交易日 2023-12-29，拒跑
+[防住] FE11 替代日曆參數（非正式資料夾）：日曆少了年底最後交易日 2023-12-29 → rc 0/5/同缺 0；2022 中期兩來源一致照跑；2023：[2023-12-31] 拒跑：主日曆與交叉日曆在 [2021-12-31, 2023-12-31] 不一致：主有交叉無 []、交叉有主無 ['2023-12-29']；兩來源同缺時窗 {'start': '2021-12-31', 'end': '2023-12-28', 'n_days': 519}
+[防住] FE12 正式資料夾 forward/：--synthetic、--real＋--calendar／--code-file／--anchor-sim／--cross-calendar → rc 5/5/5/5/5；forward/ 新檔：[]
+[防住] FE13 真實模式於非正式資料夾＋替代日曆；以參數塞手寫驗收 JSON；正式資料夾直接跑 → rc 5/2/5；[2027-12-31] 拒跑：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽前推結果；勘誤 4） ／ forward_eval_v5.py: error: unrecognized arguments: --acceptance /home/user/-/res ／ [2027-12-31] 拒跑：程式或依賴檔核對不符（CODE_v5.sha256／實際 import 的模組／N11／D14），拒寫：forward/CODE_v5.sha256 未 commit 或與 HEAD 不同；forward/v5/acceptance_check_v5.py 未 commit 
+[防住] PK01 同訊號日重跑 → rc 0/0；[2021-12-31] 名單（第 1 版；與既有第 1 版相同，不寫；訊號日後第 1286 個交易日）：1.1163、2.1151、3.1180、4.1142、5.1141、6.1186、7.1184、8.1169、9.1164、10.1165
+[防住] PK02 非季底、非月底最後交易日、正式資料夾跑合成、真實模式非正式資料夾、真實模式訊號日早於 2026-12-31 → rc 5/5/5/5/5；
+[防住] PK03 真實模式＋手寫偽造驗收 JSON（非正式資料夾、以參數塞入、正式資料夾） → rc 5/2/5；[2026-12-31] 拒絕：真實模式只准輸出到正式資料夾 forward/（不得在其他資料夾預覽名單；MON-53 勘誤 4） ／ [2026-12-31] 拒絕：程式或依賴檔核對不符（CODE_v5.sha256／實際 import 的模組／N11／D14），拒寫：forward/CODE_v5.sha256 未 commit 或與 HEAD 不同；forward/v5/acceptance_check_v5.py 未 commit 或與 HEA
+
+合計 40 項；防住 39；未防／殘餘 1：['MC04']
+MON-53 原 11 項未防：[('MC04', False), ('MC11', True), ('MC14', True), ('MC18', True), ('FE04', True), ('FE05', True), ('FE07', True), ('FE09', True), ('FE11', True), ('FE13', True), ('PK03', True)]
+forward/ 頂層 33 檔 sha 與 mtime_ns 前後相同：True；正式紀錄：tracker False、ledger False、picks []、json []
