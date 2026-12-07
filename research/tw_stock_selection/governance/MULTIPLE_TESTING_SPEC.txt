@@ -15,7 +15,8 @@ v1.3 修訂期間未讀取、計算或檢視任何候選策略（C1、C2、C3、
       ＝1,624 次迴歸只是 6 個交易組態的估計步驟，不計（2.7(e)、6.0(f)）。
   M4（D-023(1)(2)）帳尾數字一律讀帳本：本文所列 6,334／11,734 為 v1.3 定版時帳尾；PREREG 尚未定版者讀定版當時帳尾（6.3）。
       test_gov03 的 G5-05／G5-06 改為「第 285 行快照＝5,676／10,741，帳尾 ≥ 快照」。
-  M5（D-024、MON-58R H4）p_adj_pipeline 輸入綁定：judge JSON 以 sha256 綁定、variants 與 p_raw 須完整、候選序列須與 judge 記錄的 sha 相同、
+  M5（D-024、MON-58R H4；D-026）p_adj_pipeline 輸入綁定：錨點＝judge 輸出的 judge_core_sha256（BENCH v1.5；管線重算須相同，輸出 JSON 原樣抄錄，
+      存檔供 judge 的 p_adj_source 引用）；variants 與 p_raw 須完整；候選由 judge 已記指紋的序列重建（components）或須與 judge 記錄的 sha 相同；
       N／N_upper 讀帳尾、trial_ids 須屬 o5 族群檔；違反即拒絕（PipelineInputError）；輸出記錄所有輸入 sha（10.6）。
   M6（D-024、MON-58R H5、H6）帳本驗證加外部錨點（AUDIT_MON58R 2.5 節與其後各次追加）、git 歷史前綴、鏈長＝行數、逐列算術、拒絕負增量；
       gov03_freeze.py 改為錨點只增不刪的累加凍結（6.0(c)(e)）。
@@ -55,9 +56,11 @@ v1.3 修訂期間未讀取、計算或檢視任何候選策略（C1、C2、C3、
       | Reality Check／SPA | d_{k,t}＝r_k,t − b_k,t 與 d̃_{k,t}（1.6），兩版取較大 p（v1.1） | 對 B-0050 的同一檢定（D-005：兩者都入族群） |
   1.3 每個試驗各有自己的 B-VOL（σ* 不同），RC／SPA 的 H0 寫成 max_k E[d_k] ≤ 0，d_k 用各自基準不影響檢定的正確性
       （White 2000、Hansen 2005 的推導只需要相對表現向量 d_t 平穩、弱相依）。
-  1.4 介面（v1.3 現行）：候選的檢定序列一律來自 benchlib.judge() 的原始 JSON（judge_json 序列化）：每個 σ* 版本 v、每個基準
-      X∈{BVOL, B0050, BVOL_REF} 的 d（日超額）與 d̃（1.6），judge 須在 sha256 欄以「<v>:d:<X>」「<v>:dtilde:<X>」記錄其 mtlib.excess_sha256
-      指紋（BENCH-01 v1.5 契約；v1.4 輸出未記錄者，管線只能「暫定」）。三欄都進族群（D-005、D-017）。
+  1.4 介面（v1.3 現行，D-026）：候選的檢定序列一律綁定 benchlib.judge()（v1.5）的原始輸出：每個 σ* 版本 v、每個基準
+      X∈{BVOL, B0050, BVOL_REF} 的 d（日超額）與 d̃（1.6）。建議以 components 輸入（mtlib.candidate_from_components）：策略全期序列、rf、
+      評估窗基準序列須與 judge sha256 欄（strategy_ret、rf、b0050、<v>:bvol、<v>:bvol_ref；benchlib.series_sha256）相同，管線據以重建
+      d＝r_s−r_b、d̃＝(r_s−rf)−h·(r_b−rf)（h 讀 judge）。直接給陣列時須有 judge sha256 欄「<v>:d:<X>」等 excess_sha256 指紋，否則只能「暫定」。
+      三欄都進族群（D-005、D-017）。
       校正 p 只能由 mtlib.p_adj_pipeline（第十節）產生；judge 的 p_adj 參數只收管線「定版」輸出的 p_adj_final（D-024 K3：由 MON 獨立重跑產生，
       逐值相等）。管線「暫定」時不得交給 judge。舊介面（excess_*.csv 兩檔、回填 evaluate）只見附錄。
   1.5 歷史 4,922 次（正式 N，D-011）試驗多數沒有 σ*，無法建「各自的」B-VOL。處理見第四節 4.4（不能因此把它們排除在族群外）。
@@ -360,24 +363,30 @@ v1.3 修訂期間未讀取、計算或檢視任何候選策略（C1、C2、C3、
 十、一站式判定管線（v1.2 新增；mtlib.p_adj_pipeline，MON-58 G6）
   10.1 輸入：judge（原始 JSON 字串或 dict）；candidate[v][X]['D'|'M']['d'|'dtilde']（v＝judge 版本、X＝三基準）；families（每個族群／分窗一筆：
        name、freq D／M、window、trial_ids、in_N、versions[三近似版][d／dtilde] 矩陣，已對齊候選列）；
-       prereg（judge_sha256、variants、V、B〔整數〕、seed、alpha）。v1.3：N、N_upper 不由呼叫端提供，管線以 gov03_registry.tail() 讀帳尾。
+       prereg（V、B〔整數〕、seed、alpha；選填 judge_core_sha256、judge_sha256、variants，記錄者須相符）。v1.3：N、N_upper 不由呼叫端提供，
+       管線以 gov03_registry.tail() 讀帳尾。candidate 亦可為 {'components': {strategy_ret, rf, bench[v][X]}}（1.4）。
   10.2 計算：每 v×X：DSR（d、d̃ × N、N_upper，取最小；另報 N＝4,766 歷史欄）；SPA（族群×分窗×d／d̃×三近似版×0.5L／L／2L，
        T<1,000 用 max(p_c, p_u)，取最大）；N_missing＝mtlib.n_missing（執行時）；p_bonf＝min(1, N_missing×p_raw＋p_SPA)；
        p_adj＝max(p_SPA, p_bonf, 1−min DSR)。三欄各取跨 v 最大。SPA 矩陣＝[候選 v 欄｜族群競爭欄｜同候選其他 variants 欄]（D-021）；
        ex_post 無 h 時 d̃＝d（h＝1）。
-  10.3 輸出：status（定版／暫定）、reasons（缺漏清單）、p_adj_final（定版才有）、p_adj_provisional、per_variant 全部中間值（每次 SPA 的
-       族群、版本、L、p_c、p_u）、n_missing 兩口徑。
-  10.4 暫定條件（任一）：B<10,000 或非整數；alpha≠0.05；V、seed 缺；prereg 缺 judge_sha256 或 variants；judge 未記錄候選序列 sha；
+  10.3 輸出：status（定版／暫定）、reasons（缺漏清單）、judge_core_sha256（原樣抄自所用 judge 輸出，D-026）、p_adj_final（定版才有；三鍵 float）、
+       p_adj_provisional、per_variant 全部中間值（每次 SPA 的族群、版本、L、p_c、p_u）、n_missing 兩口徑、inputs_sha256。
+       以 mtlib.save_pipeline_output(out, path) 存成 JSON，回傳 {'path','sha256'}，即 judge 的 p_adj_source；judge 核對狀態＝定版、三鍵 float 逐值相同、
+       judge_core_sha256＝本次 judge 值，任一不符只能「暫定」（BENCH v1.5 R25～R31）。
+  10.4 暫定條件（任一）：B<10,000 或非整數；alpha≠0.05；V、seed 缺；judge 無 judge_core_sha256（非 v1.5 輸出）；陣列輸入而 judge 未記錄候選序列 sha；
        judge 無 variants 或任何 p_raw 非有限、非 ex_post 版本 h 缺或非有限；候選任一序列缺、含缺值或長度≠judge n_days；
        族群為空、缺任一近似版本、欄數與 trial_ids 不符；有月頻族群而候選缺月頻序列。
-  10.5 單元測試：governance/test/test_gov03.py（G5～G9、G14～G18 各項，結果 test/gov03_test_results.json）。
+  10.5 單元測試：governance/test/test_gov03.py（G5～G9、G14～G19 各項；G19＝與 benchlib v1.5 judge 的整合測試，結果 test/gov03_test_results.json）。
   10.6 輸入綁定（v1.3，D-024、MON-58R H4）。下列任一即 PipelineInputError，不輸出任何 p：
-       (a) judge JSON 的 sha256（原始字串取位元組 sha；dict 取正規化 JSON sha，mtlib.judge_sha256）≠ prereg['judge_sha256']；
+       (a) 錨點（D-026）：judge 宣告的 judge_core_sha256 ≠ mtlib.judge_core_sha256(judge) 重算值（規格版本、策略首日與 sha、窗、σ*、sha256 欄、
+           各 variant 的 p_raw 與 n_days 任一被改），或 ≠ prereg['judge_core_sha256']（有記錄時），或缺核心欄位；
+           prereg 記錄 judge_sha256 時，judge JSON 的 sha256（mtlib.judge_sha256）須相同；
        (b) judge 的 variants 集合 ≠ prereg['variants']（PREREG 凍結），或 ≠ judge 自身 sha256 欄「<v>:bvol」記錄的版本集合；任一版本缺三基準的 p_raw 鍵；
-       (c) 候選任一 d／d̃（月頻加 _M）的 excess_sha256 ≠ judge sha256 欄記錄值；
+       (c) components 任一序列的 series_sha256 ≠ judge sha256 欄對應值（或策略首日不符、日期不對齊）；陣列輸入時任一 d／d̃（月頻加 _M）的
+           excess_sha256 ≠ judge sha256 欄記錄值；
        (d) prereg 帶 N 或 N_upper 且 ≠ 帳尾（MON-58R「N＝1」例）；帳本驗證（6.0(e)）失敗；
        (e) trial_ids 不在 o5 族群檔 agents/o_main_spa_breaks/data/family_members.csv、in_N ≠ 其 F_long、或同族群重複（MON-58R「灌假 trial_ids」例）。
-       輸出 inputs_sha256：judge、prereg、每條候選序列、每個族群（trial_ids、in_N、各近似版矩陣）、帳本（sha、行數、末序、鏈頭）、族群檔、mtlib.py。
+       輸出 inputs_sha256：judge、judge_core、prereg、候選模式與每條候選序列、每個族群（trial_ids、in_N、各近似版矩陣）、帳本（sha、行數、末序、鏈頭）、族群檔、mtlib.py。
        限制：族群競爭者矩陣目前只記錄指紋、未與來源淨值檔逐欄核對；V 仍由 PREREG 提供（2.3）。兩者由 MON 依 PREREG 重建核對。
 
 

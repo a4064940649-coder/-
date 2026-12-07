@@ -490,11 +490,12 @@ def p_adj_pipeline(judge, candidate, families, prereg):
 
     judge     ：benchlib.judge() 的輸出 dict（或其 JSON）。用 variants[v].p_raw[X]（LW 原始單尾 p）與 variants[v].detail[X]['h'、'n_days']。
     candidate ：{v: {X: {'D': {'d': 日超額, 'dtilde': 日 d̃}, 'M': {'d': …, 'dtilde': …}}}}，v＝judge 的每個 σ* 版本，X∈BVOL／B0050／BVOL_REF。
+                或 {'components': {'strategy_ret', 'rf', 'bench': {v: {X: 評估窗基準}}}}（D-026；由 candidate_from_components 依 judge 綁定重建）。
                 'M'（月頻）只在有月頻族群時必需。日序列長度須等於 judge 的 n_days。
     families  ：[{'name', 'freq':'D'|'M', 'window', 'trial_ids': [...], 'in_N': [bool…],
                   'versions': {'BVOL': {'d': T×K, 'dtilde': T×K}, 'B0050': {...}, 'BVOL_REF': {...}}}, …]
                 競爭者矩陣須已對齊候選（同列數、無缺值）；4.4c 分窗以多個 window 條目表示。三個近似版本缺一即暫定。
-    prereg    ：{'judge_sha256'（PREREG／MON 記錄的 judge JSON 指紋）, 'variants'（PREREG 凍結的 σ* 版本清單）,
+    prereg    ：{選填 'judge_core_sha256'／'judge_sha256'／'variants'（PREREG／MON 記錄值，有則須相符）,
                  'V'（日頻每期 SR 變異數，2.3 取最大口徑）, 'B'（int，≥10,000）, 'seed', 'alpha'（預設 0.05）}。
                 N、N_upper 一律由本函式讀 trial_registry 帳尾（gov03_registry.tail，含錨點與 git 驗證）；prereg 若帶 N／N_upper 且與帳尾不同即拒絕。
 
