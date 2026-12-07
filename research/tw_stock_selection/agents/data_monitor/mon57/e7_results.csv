@@ -1,0 +1,5 @@
+id,scenario,expect,observed,defect,detail
+E7-1,"標準寫法 [diff ""x""]＋換行 textconv = 程式",git_config_check 應 rc5,檢查 rc5；git 採用該鍵＝True；v6 git 流程 rc5；外部程式被執行＝False,False,現行 v6 不跑 status／diff，且多數危險鍵另有 -c 覆寫，故無實害；屬 denylist 解析缺口（縱深防禦）
+E7-2,"同一行寫法 [diff ""x""] textconv = 程式（git 接受）",git_config_check 應 rc5,檢查 pass；git 採用該鍵＝True；v6 git 流程 rc0；外部程式被執行＝False,True,現行 v6 不跑 status／diff，且多數危險鍵另有 -c 覆寫，故無實害；屬 denylist 解析缺口（縱深防禦）
+E7-3,同一行寫法 [core] hooksPath = 資料夾,git_config_check 應 rc5,檢查 pass；git 採用該鍵＝True；v6 git 流程 rc0；外部程式被執行＝False,True,現行 v6 不跑 status／diff，且多數危險鍵另有 -c 覆寫，故無實害；屬 denylist 解析缺口（縱深防禦）
+E7-4,extensions.worktreeConfig＋.git/config.worktree 內放 [include]／[filter],git_config_check 應 rc5,檢查 pass；git 採用該鍵＝True；v6 git 流程 rc0；外部程式被執行＝False,True,現行 v6 不跑 status／diff，且多數危險鍵另有 -c 覆寫，故無實害；屬 denylist 解析缺口（縱深防禦）

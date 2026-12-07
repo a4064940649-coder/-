@@ -1,0 +1,24 @@
+HEAD 207f6f65e431536f521e40a33304bfcad3b24615
+[OK] I01 CODE_v6.sha256 現檔＝HEAD blob＝207f6f65 版本：sha da1fda0565c6bdcac6d658db085299c1f35d1340240402fc51ce952799176518；HEAD 207f6f65e431
+[OK] I02 CODE_v6 列出 18 檔：現檔 sha＝登記＝HEAD blob（物件 id 以 sha1 重算）：all ok
+[OK] I03 CODE_v6 註解列（SPEC_v6＋test_v6 程式）16 檔現檔 sha 相符：all ok
+[OK] I04 207f6f65 之後（所有 ref）沒有 commit 觸及 mix05/：none
+[OK] I05 mix05/ 工作樹乾淨（含未追蹤檔）：clean
+[OK] I06 v5 七支＋CODE_v5＋SPEC_v5 自 c41de9e8 起未變；CODE_v5、CODE_v4 列出檔現檔全符（v6 定版沒動 v4／v5）：([], [], [], [])
+[OK] F01 PREREG 57ded5ca／e50_spliced 54b94cda／hist_ref_v3 429b5bfb／nav_hist 33370507：現檔＝HEAD＝CODE_v6＝CODE_v5＝CODE_v4＝任務單值；PREREG.sha256 相符：ok
+[OK] F02 凍結模組 7 檔：現檔 sha＝CODE＝CODE_v2＝v3＝v4＝v5＝v6：ok
+[OK] F03 凍結檔＋資料依賴：0f594630 起所有觸及它們的 commit（7 檔×commit）內容＝現檔：ok
+[OK] R01_v4 v4→v6 規則相關函式（舊版有者）逐 AST（去 docstring）相同 35/36（write_snapshot 只容許 meta 鍵名／tool_version 字串差，見 R01w）：['v6/picks_snapshot_v6.py:write_snapshot:diff']
+[OK] R01_v5 v5→v6 規則相關函式（舊版有者）逐 AST（去 docstring）相同 35/36（write_snapshot 只容許 meta 鍵名／tool_version 字串差，見 R01w）：['v6/picks_snapshot_v6.py:write_snapshot:diff']
+[OK] R01w picks_snapshot write_snapshot：字串中 v4／v5／v6 正規化後 v4＝v6、v5＝v6（只差鍵名 code_vX 與 tool_version）：{4: True, 5: True}
+[OK] R01s_v4 v4→v6 全部函式狀態統計：{'same': 83, 'diff': 42, 'only_old': 0, 'only_v6': 84, 'diff_names': ['GitAnchor.__init__', 'GitAnchor._git', 'GitAnchor.edges', 'GitAnchor.head', 'GitAnchor.head_mode', 'GitAnchor.head_path', 'GitAnchor.names_ever', 'GitAnchor.show', 'InputRecorder.__enter__', 'InputRecorder.__exit__', 'InputRecorder.files', '_check_acc_json', '_git_env', '_lib', 'append_row', 'check_records', 'e50_rows_check', 'forward_segment_check', 'import_guard', 'json_name', 'load_calendar_file', 'load_e50_ref', 'load_mod
+[OK] R01s_v5 v5→v6 全部函式狀態統計：{'same': 129, 'diff': 38, 'only_old': 1, 'only_v6': 42, 'diff_names': ['GitAnchor.__init__', 'GitAnchor._git', 'GitAnchor._shallow_msg', 'GitAnchor.reflog_check', 'InputRecorder._keep', '_check_acc_json', '_lib', 'a6_check', 'append_row', 'e50_fwd_check', 'exec_module_bytes', 'git_binary', 'import_guard', 'json_name', 'load_e50_ref', 'load_module', 'load_snapshot', 'main', 'make_tsd_snapshot', 'read_code_sha', 'real_gate', 'record_revisions', 'registered_manifest', 'reproduce_fail', 'run', 'set_
+[OK] R02_v4 v4→v6 規則類常數（舊版有者）差異 0；全部模組常數差異列在 detail：規則類：[]；全部 57：['v6/fwdv6lib.py:CODE_V4:v6無', 'v6/fwdv6lib.py:CODE_V6:舊無', 'v6/fwdv6lib.py:DATA_DEPS:值不同', 'v6/fwdv6lib.py:E50_EVENTS:舊無', 'v6/fwdv6lib.py:E50_REF_REL:舊無', 'v6/fwdv6lib.py:ERRATA:舊無', 'v6/fwdv6lib.py:GIT:舊無', 'v6/fwdv6lib.py:GIT_CFG_DENY_KEYS:舊無', 'v6/fwdv6lib.py:GIT_CFG_DENY_SECTIONS:舊無', 'v6/fwdv6lib.py:GIT_CFG_DENY_SUFFIX:舊無', 'v6/fwdv6lib.py:GIT_PATH_ENV:舊無', 'v6/fwdv6lib.py:GIT_SAFE_CFG:舊無', 'v6/fwdv6lib.py:GUARD_DIRS:值不同', 'v6/fwdv6lib.py:IMMUTABLE_SUFFIX:舊無', 'v6/fwdv6lib.py
+[OK] R02_v5 v5→v6 規則類常數（舊版有者）差異 0；全部模組常數差異列在 detail：規則類：[]；全部 47：['v6/fwdv6lib.py:CODE_V5:v6無', 'v6/fwdv6lib.py:CODE_V6:舊無', 'v6/fwdv6lib.py:E50_EVENTS:舊無', 'v6/fwdv6lib.py:ERRATA:舊無', 'v6/fwdv6lib.py:EXDAY_BOUND:v6無', 'v6/fwdv6lib.py:GIT_CFG_DENY_KEYS:舊無', 'v6/fwdv6lib.py:GIT_CFG_DENY_SECTIONS:舊無', 'v6/fwdv6lib.py:GIT_CFG_DENY_SUFFIX:舊無', 'v6/fwdv6lib.py:GIT_SAFE_CFG:舊無', 'v6/fwdv6lib.py:GUARD_DIRS:值不同', 'v6/fwdv6lib.py:LATE_TAG:舊無', 'v6/fwdv6lib.py:MODULES:值不同', 'v6/fwdv6lib.py:NUM_FIELDS:舊無', 'v6/fwdv6lib.py:RATIO_TOL:值不同', 'v6/fwdv6lib.py:REC
+[OK] R03_v4 v6 對凍結模組／np／pd 的屬性寫入不超出 v4（v4 比較時容許 v5 起新增的 pd.read_csv 暫時包裝 D16）：{'v6/fwdv6lib.py': ['pd.read_csv']}
+[OK] R04_v4 使用到的凍結名稱集合 v4＝v6（7 對）：equal
+[OK] R03_v5 v6 對凍結模組／np／pd 的屬性寫入不超出 v5（v4 比較時容許 v5 起新增的 pd.read_csv 暫時包裝 D16）：none
+[OK] R04_v5 使用到的凍結名稱集合 v5＝v6（7 對）：equal
+[OK] R06 monthly_check：COLS_V1／COLS／KEYS／EXKEYS／FWD0／RN／N15_DATE v4＝v5＝v6：{'COLS_V1': True, 'COLS': True, 'KEYS': True, 'EXKEYS': True, 'FWD0': True, 'RN': True, 'N15_DATE': True}
+[OK] R05 lib 規則／程序常數 v4＝v5＝v6（HIST_END／FWD_SEG_START／HALT_CAP／CAL_MIN_STOCKS／TPE_CLOSE_UTC／ANCHOR_COMMIT／E50_CODE／TSD_COLS／SEG_FIELDS／PANEL_KEYS）：{'HIST_END': (True, True), 'FWD_SEG_START': (True, True), 'HALT_CAP': (True, True), 'CAL_MIN_STOCKS': (True, True), 'TPE_CLOSE_UTC': (True, True), 'ANCHOR_COMMIT': (True, True), 'E50_CODE': (True, True), 'TSD_COLS': (False, True), 'SEG_FIELDS': (False, True), 'PANEL_KEYS': (True, True)}
+完成：22/22 OK

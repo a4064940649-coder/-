@@ -91,3 +91,21 @@ C5 正式紀錄 commit 後不得 amend／reset／rebase；01-04 日曆含 01-04 
 2027-01-29 判斷若遇 0050 除息，E2 未修前照 C7 人工核對；forward_eval_v5 須待 E1、E2 修好才可正式使用。
 v4 檔保留不刪；自本節起 v4 停用（除非 v5 rc5 且經總監於 ERRATA 另記，不得以 v4 重跑繞過）。
 → 開 FWD-05 修 E1～E10。
+
+==== FWD-05（2026-12-07）：前推工具 v6（commit 207f6f65）====
+forward/v6/ 修 MON-56 E1～E8（E1 tsd 快照綁 git 已 commit 版本並需定案；E2 除息日以 etf_0050_events.csv＋TWT49U 精確核對；E3 容差相對 1e-6、新增列 ≥10 位小數；E4～E8 git 強化）；E9 列殘餘 R5'；E10 入 SPEC_v6 O3。
+規則與 v4／v5 逐 AST 相同（137/137）；v5／v6 判斷逐欄同（8/8）；CODE_v6.sha256 sha da1fda05…；SPEC：FORWARD_SPEC_v6.txt。
+
+==== MON-57（2026-12-07）：稽核 v6 ====
+規則 0 變更（獨立驗證 22/22）；阻斷 0、重要 3（F1 merge commit 繞過定案核對、F2 放行記號未綁總監、F3 單一事件來源偽造假股利）、次要 5（F4～F8）；詳 agents/data_monitor/mon57/FINDINGS.txt。
+判定：附條件 Go。
+**v6 自 2027-01 名單（register／acceptance／picks）與 2027-01 月判斷起取代 v5**；12-31 decision 與 01-04 execution 仍用 monthly_check_v5（MON-56 C1～C5）。
+條件（MON-57 FINDINGS 第六節）：
+K1 延伸含息檔與面板切在 2026-12-31；tsd 例行 commit 後、下次寫檔前，git status 該目錄為空才 register_inputs_v6（rc2＝未定案，等下次例行 commit）→ commit＋push → acceptance_check_v6 → commit＋push → picks_snapshot_v6 --real --signal-date 2026-12-31 → commit＋push；最早 01-06，期限第 15 個交易日（約 01-22）。
+K2（F1）每步前 git rev-list --merges --count HEAD＝0，且 git branch -a 只有本分支與其 origin；否則停，請監控組核對。
+K3（F2）每步前 git log -p -S FWD6-ACCEPT -- ERRATA.txt 為空，或每筆皆總監本人所寫並經查明揭露；總監放行記號一律寫在 ERRATA 獨立章節並在 commit 訊息註明。
+K4（F3）2027-01 月判斷若遇 0050 除息：確認 TWT49U 2027-01 已 commit 且有該日息事件、tsd 當日 change＝0 且 close_p−息＝參考價、事件檔若有則一致、視窗內無其他 0050 事件；結果記入 ERRATA。
+K5 2027-01-29（週五）判斷待 02-01 tsd 與 trading_days 含 02-01 後，加 --ohlc 一次寫 decision 與 execution；不得用 --assume-last。
+K6 正式紀錄與 tsd commit 後不得 amend／reset／rebase／force push；tsd_revisions_v6.csv 有新增列須先記入 ERRATA。
+forward_eval_v6 須待 F1～F3 修好並再經稽核才可正式使用（首次使用 2027-12），於 2027 年內另開 FWD-06。
+總監放行程序：兩種放行記號只能由總監查明原因後寫入，並向使用者報告。
