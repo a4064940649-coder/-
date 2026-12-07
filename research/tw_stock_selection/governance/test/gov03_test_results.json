@@ -1,7 +1,7 @@
 {
  "summary": {
-  "n_tests": 101,
-  "n_passed": 101,
+  "n_tests": 112,
+  "n_passed": 112,
   "numpy": "2.5.3"
  },
  "results": [
@@ -32,8 +32,8 @@
   {
    "test": "G5-05 registry 逐列累計 N 無誤、序號連續；第 285 行（序 284，GOV-03 帳尾）快照＝5,676，帳尾 ≥ 5,676（D-023(1)）",
    "passed": true,
-   "N": 6334,
-   "rows": 336
+   "N": 6341,
+   "rows": 337
   },
   {
    "test": "G5-06 N_upper 鏈連續且只增不減；第 285 行快照＝10,741（＝9,857＋754＋14＋116），帳尾 ≥ 10,741（D-023(1)）",
@@ -43,7 +43,7 @@
   {
    "test": "G5-10 gov03_registry.tail 讀出的帳尾＝逐列重算（N、N_upper）",
    "passed": true,
-   "N": 6334,
+   "N": 6341,
    "N_upper": 11734
   },
   {
@@ -260,7 +260,7 @@
   {
    "test": "G9-05 正本 verify 通過（PREFIX＋全鏈）",
    "passed": true,
-   "lines": 337
+   "lines": 338
   },
   {
    "test": "G9-06 改第 278 行（新增列，PREFIX 不涵蓋）→ 鏈式雜湊抓到",
@@ -433,6 +433,52 @@
    "passed": true
   },
   {
+   "test": "G20-01 正本：o5 6,872 條全在（sha＝凍結值）＋補充檔（FREEZE 所列、雜湊相符）14 個 C3 預留 id",
+   "passed": true,
+   "n": 6886
+  },
+  {
+   "test": "G20-02 C3 預留 7 個 trial_id 的模擬族群 → 可進管線但只能暫定（原因註明預留）",
+   "passed": true
+  },
+  {
+   "test": "G20-03 預留 id 的 in_N 與補充檔不符 → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G20-04 模擬補充檔（7 個預留 id，已列 FREEZE）→ 接受；成員＝o5＋7",
+   "passed": true
+  },
+  {
+   "test": "G20-05 補充檔未列在 FREEZE → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G20-06 凍結後改動補充檔（雜湊不符）→ 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G20-07 補充檔覆寫 o5 成員（同 id 改 in_N）→ 拒絕（只能增加成員）",
+   "passed": true
+  },
+  {
+   "test": "G20-08 補充檔內重複 id → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G20-09 「在帳」補充成員（題目代號在帳、序列 sha 相符、已凍結）→ 可定版",
+   "passed": true,
+   "reasons": 0
+  },
+  {
+   "test": "G20-10 「在帳」成員序列 sha 不符／題目代號不在帳／狀態不明 → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G20-11 o5 族群檔 sha 與凍結值不符（移除或改動 o5 成員）→ 拒絕",
+   "passed": true
+  },
+  {
    "test": "G18-01 H10：FREEZE 內 test_mtlib／demo 輸出不含耗時或時間戳（重跑逐位元相同）",
    "passed": true
   },
@@ -449,7 +495,7 @@
   {
    "test": "G14-03 FREEZE 的 PREFIX 行（275 行與 GOV-03 後全檔）都相符、含 UTC",
    "passed": true,
-   "n_prefix": 4
+   "n_prefix": 5
   }
  ]
 }

@@ -4,9 +4,9 @@
 [PASS] G5-02 v1.2 本文含 D-016 N_upper 9,857、現行 N 5,676／N_upper 10,741、BVOL_REF 三欄 p_adj、對數口徑 h、第十節管線 
 [PASS] G5-03 9.2「NaN 落入 L 分支」與 4.4c「交集版」舊敘述已標為 v1.2 BENCH 行為並更新 
 [PASS] G5-04 registry 有 CORR-D016 更正列：N 增量 0、結論以「更正列：」開頭、對帳備註 9,654→9,857 
-[PASS] G5-05 registry 逐列累計 N 無誤、序號連續；第 285 行（序 284，GOV-03 帳尾）快照＝5,676，帳尾 ≥ 5,676（D-023(1)） N=6334 rows=336
+[PASS] G5-05 registry 逐列累計 N 無誤、序號連續；第 285 行（序 284，GOV-03 帳尾）快照＝5,676，帳尾 ≥ 5,676（D-023(1)） N=6341 rows=337
 [PASS] G5-06 N_upper 鏈連續且只增不減；第 285 行快照＝10,741（＝9,857＋754＋14＋116），帳尾 ≥ 10,741（D-023(1)） N_upper=11734
-[PASS] G5-10 gov03_registry.tail 讀出的帳尾＝逐列重算（N、N_upper） N=6334 N_upper=11734
+[PASS] G5-10 gov03_registry.tail 讀出的帳尾＝逐列重算（N、N_upper） N=6341 N_upper=11734
 [PASS] G5-07 GOV-03 更正列 8 列，計入合計 754、全部 帳上累計記錄值＝累計N 
 [PASS] G6-01 完整輸入 → 定版、三欄 p_adj_final reasons=0
 [PASS] G6-02 p_adj＝max(p_SPA, p_bonf, 1−min DSR)，且 p_bonf＝min(1, N_missing×p_raw＋p_SPA) p_adj=1.0 p_spa=0.9598 p_bonf=1.0
@@ -52,7 +52,7 @@
 [PASS] G9-02 刪掉 FREEZE 仍拒絕（已有更正列、逐列鏈存在） 
 [PASS] G9-03 只有原始 275 行、無 FREEZE、無鏈時才不拒絕（guard 本身不誤擋） 
 [PASS] G9-04 前 275 行被改 → guard 拒絕 
-[PASS] G9-05 正本 verify 通過（PREFIX＋全鏈） lines=337
+[PASS] G9-05 正本 verify 通過（PREFIX＋全鏈） lines=338
 [PASS] G9-06 改第 278 行（新增列，PREFIX 不涵蓋）→ 鏈式雜湊抓到 
 [PASS] G9-07 刪最後一列 → 抓到 
 [PASS] G9-08 重複題目代號追加 → 拒絕，檔案不變 
@@ -95,8 +95,19 @@
 [PASS] G19-09 components 任一序列（strategy_ret、rf、基準）與 judge sha256 欄不符 → 管線拒絕 
 [PASS] G19-10 真 judge 輸出的 p_raw 被改 → 與 judge_core_sha256 不符 → 管線拒絕 
 [PASS] G19-11 真 judge 輸出 ＋ 直接給陣列（judge 未記錄候選 sha）→ 只能暫定 
+[PASS] G20-01 正本：o5 6,872 條全在（sha＝凍結值）＋補充檔（FREEZE 所列、雜湊相符）14 個 C3 預留 id n=6886
+[PASS] G20-02 C3 預留 7 個 trial_id 的模擬族群 → 可進管線但只能暫定（原因註明預留） 
+[PASS] G20-03 預留 id 的 in_N 與補充檔不符 → 拒絕 
+[PASS] G20-04 模擬補充檔（7 個預留 id，已列 FREEZE）→ 接受；成員＝o5＋7 
+[PASS] G20-05 補充檔未列在 FREEZE → 拒絕 
+[PASS] G20-06 凍結後改動補充檔（雜湊不符）→ 拒絕 
+[PASS] G20-07 補充檔覆寫 o5 成員（同 id 改 in_N）→ 拒絕（只能增加成員） 
+[PASS] G20-08 補充檔內重複 id → 拒絕 
+[PASS] G20-09 「在帳」補充成員（題目代號在帳、序列 sha 相符、已凍結）→ 可定版 reasons=0
+[PASS] G20-10 「在帳」成員序列 sha 不符／題目代號不在帳／狀態不明 → 拒絕 
+[PASS] G20-11 o5 族群檔 sha 與凍結值不符（移除或改動 o5 成員）→ 拒絕 
 [PASS] G18-01 H10：FREEZE 內 test_mtlib／demo 輸出不含耗時或時間戳（重跑逐位元相同） 
 [PASS] G14-01 FREEZE 列入 MON-58 指出的 test/、demo_mtlib.py 與 GOV-03 新檔 missing=[]
 [PASS] G14-02 FREEZE 各檔 sha256 相符（本測試輸出檔除外） mismatched=[]
-[PASS] G14-03 FREEZE 的 PREFIX 行（275 行與 GOV-03 後全檔）都相符、含 UTC n_prefix=4
-總結：101/101 通過
+[PASS] G14-03 FREEZE 的 PREFIX 行（275 行與 GOV-03 後全檔）都相符、含 UTC n_prefix=5
+總結：112/112 通過
