@@ -1,15 +1,16 @@
-C3 VOL-TREND 事前登記草案（PREREG_DRAFT）v3.3  任務代號 C3-H  草案 2026-12-07（UTC）
+C3 VOL-TREND 事前登記草案（PREREG_DRAFT）v3.4  任務代號 C3-H  草案 2026-12-07（UTC）
 ==========================================================================================
-狀態：**草案 v3.3，未定版**。依總監裁決 D-025（MON-60 必補清單 P1～P13 全部採納）與 D-026（BENCH-01 v1.5 為附加底線）修訂；
+狀態：**草案 v3.4，未定版**。依總監裁決 D-025（MON-60 必補清單 P1～P13 全部採納）與 D-026（BENCH-01 v1.5 為附加底線）修訂；
 v3.1 依 D-027／D-028 抄入 GOV 治理參數（governance/C3_PREREG_PARAMS.txt）並更新帳尾數字，規則、門檻、格點、期間、成本、benchlib 鎖定均未改。
 v3.2 依 D-029～D-032 與 MON-60R（agents/data_monitor/mon60r/AUDIT_MON60R.txt 表 1.3 共 15 處）修訂：MT 改鎖 v1.3、H-a 加 4 選 1 Bonferroni 條件、
 鍵名統一 judge_core_sha256、第九節填入 V_F／V_H 與 V 程式 sha、F 段 DSR 數字改抄 C3_V_VALUES.txt；其他門檻、格點定義、期間、成本、benchlib 鎖定均未改。
 v3.3 依 D-033 更正：H-a 違反 4·p_raw≤0.05 即「H 段失敗」（整題不通過）；第九節 c3_v_calc v1.0／v1.1 兩版並列；V 值核對比 float64 數值。
+v3.4 依 D-034：第九節填入 c3_v_calc v1.1 實測 sha，V 以 v1.1 為準（V_F 與 v1.0 位元相同）。
 v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末「附錄 B」，僅供追溯，不得引用為現行規則。
-本檔不是正式 PREREG，沒有計算 sha256，不得作為執行依據；下一步依 D-025、D-032、D-033：GOV 出 c3_v_calc v1.1 → MON 最後一致性核對 → 總監定版 → GOV 追加 D 段登記列 → D 段閘門。
-撰寫 v1～v3.3 期間都沒有跑任何回測，沒有讀取或計算任何 C3 格（含控制格）的報酬，沒有 commit。
+本檔不是正式 PREREG，沒有計算 sha256，不得作為執行依據；下一步依 D-025、D-032～D-034：MON 最後一致性核對（MON-60F） → 總監定版 → GOV 追加 D 段登記列 → D 段閘門。
+撰寫 v1～v3.4 期間都沒有跑任何回測，沒有讀取或計算任何 C3 格（含控制格）的報酬，沒有 commit。
 依據（版本與 sha256 以 git HEAD 33b1a2d6 為準；v3.2 新引之 governance 檔 sha256 以 2026-12-07 sha256sum 實測（git HEAD 27865555）並與 governance/FREEZE.sha256 相符；審查單位 MON-60、MON-60R）：
-  GOVERNANCE.md；governance/DECISIONS.md D-001～D-033；governance/C3_PREREG_PARAMS.txt（GOV-05，D-027 採用；v3.1 抄入第九節）；governance/MULTIPLE_TESTING_SPEC.txt v1.3（MT，D-029(a)；sha256 9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b）；
+  GOVERNANCE.md；governance/DECISIONS.md D-001～D-034；governance/C3_PREREG_PARAMS.txt（GOV-05，D-027 採用；v3.1 抄入第九節）；governance/MULTIPLE_TESTING_SPEC.txt v1.3（MT，D-029(a)；sha256 9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b）；
   governance/C3_V_VALUES.txt 與 governance/c3_v_calc.py（V 值與其程式，D-029(g)、D-030～D-032；sha 見第九節）；
   benchmark/BENCHMARK_SPEC.txt v1.4（BS，判定規則所鎖版本；be1559a7 版 sha256 eea71bc8cee59cfb0a34cd1331fd9ce76243bb78710636940668727fc53184bf）＋ v1.5（附加底線，D-026）；
   benchmark/COST_RULES.txt v1.3（CR，be1559a7 版 sha256 ad927a3bb9f4e27e2c088d002c424a2a33f523e23c94bfc0cc1d0a9b3d6249f3）；agents/mix07/SUCCESS_CRITERIA.md（S1～S6）；
@@ -47,6 +48,8 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
   v3.3（v3.2 → v3.3，2026-12-07，依 D-033）：D-032(2) 已由 D-033 更正——6.2 H-a 的 4·p_raw 條件違反即「H 段失敗」、整題不通過（與 6.2 首句、6.3「H 段未失敗」一致），
       刪除 v3.2 的「只報告、不能使題目失敗」字樣與待確認註，6.0、6.3 註、第九節同步；依據改 D-001～D-033；第九節 c3_v_calc v1.0 與 v1.1 兩版並列
       （v1.1 sha 待填；經 MON 證實 V_F 位元相同後以 v1.1 為準，D-033(d)）；6.5 V 值核對比 float64 數值、不比字串（D-033(e)）。其他未改；附錄逐字未動。
+  v3.4（v3.3 → v3.4，2026-12-07，依 D-034）：依據改 D-001～D-034；第九節 c3_v_calc v1.1 的「待填」改為 sha256sum 實測值（程式、輸出檔、輸入清單）， 另由總監將第九節「GOV 將出」改為「GOV 已出（D-034 驗收）」，僅文字時態。
+      寫明 v1.1 的 V_F 與 v1.0 位元相同、以 v1.1 為準，FIRST_H20_cash 分類勘誤見 D-034（不影響 V_F，由 MON 最後核對確認）。V_F、V_H 數值與其他條文未改；附錄逐字未動。
 
 〇、摘要
 ------------------------------------------------------------------------------------------
@@ -367,9 +370,10 @@ GOV prereg 參數（v3.1 抄自 governance/C3_PREREG_PARAMS.txt，sha256 51d1afe
           口徑：V_abs、V_IR0050、V_IRBVOL_d、V_IRBVOL_dt（V_IRBVOL 取 d 與 d̃ 兩版較大；用代理窗內實現波動，rf 用 B-VOL 網格 rf 欄）；
           排除：基準欄、部位欄、資金規模路徑重複、S77 與 pre_holiday（非序列）、NEW-10（基準）、NEW-06／NEW-06R（MIX-07 隔離優先）；S103 只用 nav；
           GOV 自加三條判欄規則（非報酬欄判定、窗內恆定序列不估、o5 訊號窗對齊），經 MON-60R 複審（D-032）。
-        c3_v_calc v1.1（D-032(4)、D-033(d)）：GOV 將出 c3_v_calc v1.1（判欄改白名單，修正 MON-60R 2.2 所列 25 欄漏判與成員 (i) 未去除的基準類欄），與 v1.0 並列凍結、不覆寫；
+        c3_v_calc v1.1（D-032(4)、D-033(d)）：GOV 已出 c3_v_calc v1.1（D-034 驗收）（判欄改白名單，修正 MON-60R 2.2 所列 25 欄漏判與成員 (i) 未去除的基準類欄），與 v1.0 並列凍結、不覆寫；
         MON-60R 以修正後判欄重跑 144 讀法，證實 V_F 逐位元不變（最大值來自 o5 月頻 family_ret，不經此判欄）。**定版時以凍結檔的值為準**；
-        第九節 v1.0 與 v1.1 兩版並列（見下「V 計算程式」）；v1.1 經 MON 證實 V_F 位元相同後以 v1.1 為準（D-033(d)），V_F 數值不得與上列不同（不同即停止、查因）。
+        第九節 v1.0 與 v1.1 兩版並列（見下「V 計算程式」）；v1.1 的 V_F 與 v1.0 位元相同（D-034），**以 v1.1 為準**（D-033(d)、D-034），V_F 數值不得與上列不同（不同即停止、查因）。
+        FIRST_H20_cash 分類勘誤（屬策略淨值、應分類為 S，與 MULTI_H120_cash 一致）見 D-034；V_F 由月頻讀法決定、不受影響，不重出 v1.2，由 MON 最後核對時重算確認。
       · H 段：只採完整覆蓋 H 窗（2004-08-02～2007-12-31）的已保存試驗序列；可用 <30 條時 V_H＝max(年化 0.25, 可用條數算出的各口徑)；
         條數＝0（可用序列 0 條；最早已保存序列起於 2005-02-01，B-VOL 網格起於 2008-01-02）；各口徑數值＝三口徑皆不可估；
         **V_H 年化＝0.25；管線每期（日）V＝9.920634920634921e-04（＝0.000992063492063492）**（D-030、D-031）。
@@ -378,15 +382,18 @@ GOV prereg 參數（v3.1 抄自 governance/C3_PREREG_PARAMS.txt，sha256 51d1afe
         不得改用 F05／F14 的 V 壓低 V（代理族群只用於 SPA；若其 V 較大則照取）。
       · S6 與 DSR 用同一個 V：H 段一律用 V_H、F 段一律用 V_F（本節值，位元相同）；另報 0.5×、2× 與年化 0.04 敏感度（只報告，不判定）。
       · V 計算程式（governance/ 下凍結程式，不讀任何 C3 或 MIX-07 序列；B3；v1.0 與 v1.1 兩版並列，D-033(d)）：
-        【v1.1，經 MON 證實 V_F 位元相同後為準】governance/c3_v_calc v1.1 程式 sha256＝（待填，GOV 交付中）；其輸出檔路徑與 sha256＝（待填）；
-          MON 證實 V_F 位元相同之紀錄＝（待填）。
+        【v1.1，為準（D-034）】governance/c3_v_calc_v11.py sha256＝d0acab841a61137f0201a0a01a157f476f399e5e2d5cf372732357915a780ef9；
+          輸出 governance/C3_V_VALUES_v11.txt sha256＝8c58cedd076b4998b838d86d9b42bf0f0bbecf83991396c15ae258dae7f80634；
+          輸入清單 sha256＝710adf332324e303e0e9704b4524ee31f539862136e0a15963768dece9b3815c（C3_V_VALUES_v11.txt 第六節 93 行「sha256  路徑」以 \n 連接）；
+          V_F 年化 0.7962588181465327（日 0.003159757214867193）、V_H 年化 0.25，與 v1.0 位元相同（D-034；GOV 驗收、FREEZE 29/29）；mtlib.py 同下。
+          （2026-12-07 由 C3-H 以 sha256sum 實測，與 governance/FREEZE.sha256 相符；輸入清單 sha 以所列行重算相符，未重讀各序列檔。）
         【v1.0】
         governance/c3_v_calc.py（v1.0）sha256＝5449dc028c6ea846f5f691dfe43d995fe008d782688809b762075a1229a2f354；
         輸入清單 sha256＝38bb32d4e11497e7b2d6ed7b943ffbf5f1086e16b2ac17fbc00f65a8b042e1d2（C3_V_VALUES.txt 第六節 92 行「sha256  路徑」以 \n 連接）；
         輸出 governance/C3_V_VALUES.txt sha256＝0b8eb2eea8eac1703a54b2caeb68be84148b6e0431d4bf879ad200c34d97f00a；
         mtlib.py sha256＝6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b。
         （以上 2026-12-07 由 C3-H 以 sha256sum 實測，與 governance/FREEZE.sha256 相符；輸入清單 sha 以 C3_V_VALUES.txt 所列行重算相符，未重讀各序列檔；
-         v1.1 各欄待 GOV 交付、MON 核對後填入。）
+         v1.0 保留並列，僅供追溯；判定以 v1.1 為準。）
   拔靴種子＝ 20261207（H、F 兩段相同；mtlib 內各 SPA 子跑種子由此決定性衍生）；
   B＝ 10000（int；MT 下限 B_MIN_JUDGE）；alpha＝ 0.05；
   variants＝ H：['declared', 'ex_post']；F：['realized', 'realized_preoos']（與 judge 輸出逐一相符）；
