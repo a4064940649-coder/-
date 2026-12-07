@@ -50,8 +50,23 @@ IDS_F = [r['member_id'] for r in _MEM if r['F_long'] == 'False'][:3]
 TAIL = GR.tail()
 
 
+def recore(judge, prereg=None):
+    """補齊 BENCH v1.5 judge 核心欄位（合成值），重算 judge_core_sha256（D-026 錨點），並把 judge 指紋與版本清單寫入 prereg。"""
+    judge.setdefault('spec_version', 'v1.5'); judge.setdefault('strategy_start', '2010-01-04'); judge.setdefault('strategy_sha256', 'y' * 64)
+    judge.setdefault('windows', {'train': ['2009-12-31', '2017-12-29'], 'oos': ['2018-01-02', '2026-11-20']}); judge.setdefault('declared_sigma', None)
+    for v, jv in judge.get('variants', {}).items():
+        jv.setdefault('sigma_star', 0.15); jv.setdefault('sigma_source', 'realized_train')
+    try:
+        judge['judge_core_sha256'] = M.judge_core_sha256(judge)
+    except (KeyError, TypeError, ValueError):
+        judge.pop('judge_core_sha256', None)
+    if prereg is not None:
+        prereg['judge_sha256'] = M.judge_sha256(judge); prereg['variants'] = list(judge.get('variants', {}))
+    return judge
+
+
 def seal(judge, cand, prereg):
-    """模擬 judge（BENCH-01 v1.5 契約）在 sha256 欄記錄各版本與候選序列指紋，並把 judge 指紋與版本清單寫入 prereg（MT_SPEC v1.3 10.2）。"""
+    """模擬 judge（BENCH-01 v1.5 契約）：sha256 欄記錄各版本基準與（合成測試用）候選序列指紋，算 judge_core_sha256，並寫入 prereg。"""
     sh = {}
     for v in judge.get('variants', {}):
         sh[f'{v}:bvol'] = 'x' * 64; sh[f'{v}:bvol_ref'] = 'x' * 64
@@ -63,7 +78,7 @@ def seal(judge, cand, prereg):
                     if a is not None:
                         sh[f'{v}:{t}{suf}:{X}'] = M.excess_sha256(a)
     judge['sha256'] = sh
-    prereg['judge_sha256'] = M.judge_sha256(judge); prereg['variants'] = list(judge.get('variants', {}))
+    recore(judge, prereg)
     return judge, cand, prereg
 
 
@@ -208,7 +223,9 @@ Jx, Cx, Fx, Px = make_inputs(T=300, seed=6, freq_m=True); prov['月頻族群但�
 Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Fx[0]['trial_ids'] = Fx[0]['trial_ids'][:-1]; Fx[0]['in_N'] = Fx[0]['in_N'][:-1]; prov['trial_ids 不符'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
 prov['judge 無 variants'] = M.p_adj_pipeline({}, C, F, dict(P, judge_sha256=M.judge_sha256({}), variants=[]))
 Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Jx['sha256'] = {k: v for k, v in Jx['sha256'].items() if ':d' not in k}
-Px['judge_sha256'] = M.judge_sha256(Jx); prov['judge 未記錄候選 sha（BENCH v1.4 舊輸出）'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+recore(Jx, Px); prov['judge 未記錄候選 sha（陣列輸入）'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); del Jx['judge_core_sha256']; Px = {k: v for k, v in Px.items() if k != 'judge_sha256'}
+prov['judge 無 judge_core_sha256（非 v1.5 輸出）'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
 for k, o in prov.items():
     check(f'G6-09 缺漏「{k}」→ 暫定且 p_adj_final＝None', o['status'] == '暫定' and o['p_adj_final'] is None and len(o['reasons']) >= 1,
           first_reason=o['reasons'][0] if o['reasons'] else '')
@@ -337,7 +354,16 @@ C8['realized']['BVOL']['D']['d'][0] += 0.001
 check('G15-10 MON-58R P4：候選超額序列與 judge 記錄的 sha 不同（長度相同）→ 拒絕', raises(lambda: M.p_adj_pipeline(Jb, C8, Fb, Pb), PE))
 J9 = json.loads(json.dumps(Jb)); del J9['variants']['realized']['p_raw']['B0050']; P9 = dict(Pb); seal(J9, Cb, P9)
 check('G15-11 judge 缺某基準的 p_raw 鍵 → 拒絕', raises(lambda: M.p_adj_pipeline(J9, Cb, Fb, P9), PE))
-check('G15-12 prereg 缺 judge_sha256 → 暫定（不得定版）', M.p_adj_pipeline(Jb, Cb, Fb, {k: v for k, v in Pb.items() if k != 'judge_sha256'})['status'] == '暫定')
+check('G15-12 D-026：輸出原樣抄錄 judge_core_sha256；prereg 不帶 judge_sha256 時以 judge_core_sha256 為錨點仍可定版',
+      ob['judge_core_sha256'] == Jb['judge_core_sha256'] == M.judge_core_sha256(Jb) and ob['inputs_sha256']['judge_core'] == Jb['judge_core_sha256']
+      and M.p_adj_pipeline(Jb, Cb, Fb, {k: v for k, v in Pb.items() if k != 'judge_sha256'})['status'] == '定版')
+check('G15-13 D-026：prereg 記錄的 judge_core_sha256 與 judge 不符 → 拒絕', raises(lambda: M.p_adj_pipeline(Jb, Cb, Fb, dict(Pb, judge_core_sha256='0' * 64)), PE))
+J14 = json.loads(json.dumps(Jb)); J14['variants']['realized']['detail']['BVOL']['n_days'] = 299; J14['sha256']['realized:bvol'] = 'z' * 64
+P14 = dict(Pb); P14.pop('judge_sha256')
+check('G15-14 D-026：改 judge 的 n_days 或序列 sha（prereg 不帶 judge_sha256）→ 與 judge_core_sha256 不符 → 拒絕',
+      raises(lambda: M.p_adj_pipeline(J14, Cb, Fb, P14), PE))
+J15 = json.loads(json.dumps(Jb)); del J15['variants']['realized']['sigma_star']
+check('G15-15 judge 宣告 judge_core_sha256 但缺核心欄位 → 拒絕', raises(lambda: M.p_adj_pipeline(J15, Cb, Fb, P14), PE))
 
 # ================================================================ G16：H5 鏈式雜湊洗白（MON-58R R2、R3）＋ G17：H6 逐列算術
 tmp = Path(tempfile.mkdtemp(prefix='gov05_', dir=str(Path(tempfile.gettempdir()))))
@@ -392,6 +418,81 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
+# ================================================================ G19：D-026 與 BENCH v1.5 judge 的整合（真 judge、合成策略；不看任何候選報酬）
+import pandas as pd  # noqa: E402
+_bspec = importlib.util.spec_from_file_location('benchlib', GOV.parent / 'benchmark' / 'benchlib.py')
+BL = importlib.util.module_from_spec(_bspec); sys.modules['benchlib'] = BL; _bspec.loader.exec_module(BL)
+_D = BL.Data(BL.START); _cal = _D.IDX
+_r50 = pd.Series(np.r_[np.nan, _D.C[1:] / _D.C[:-1] - 1], index=_cal).loc['2010-01-04':'2026-11-20']
+_rf = pd.Series(_D.rf, index=_cal)
+S19 = (0.8 * _r50 + 0.2 * _rf.loc[_r50.index] + 0.0002 + np.random.default_rng(7).normal(0, 0.004, len(_r50))).astype(float)
+W19 = ('2009-12-31', '2017-12-29', '2018-01-02', '2019-12-31')
+def JB(s, w=W19, **k):
+    return BL.judge(s, *w, strategy_start=s.index[0], strategy_sha256=BL.series_sha256(s), with_sensitivity=False, **k)
+j0 = JB(S19)
+v0 = j0['variants']['realized']
+_base = _cal[int(np.searchsorted(_cal.values, np.datetime64(S19.index[0]))) - 1]
+_Db = BL.Data(_base); RF19 = pd.Series(_Db.rf, index=_Db.IDX)
+_win = lambda x: x[(x.index >= pd.Timestamp(W19[2])) & (x.index <= pd.Timestamp(W19[3]))]
+BEN19 = {'realized': {'BVOL': _win(BL.b_vol(_Db, v0['sigma_star'])['ret'].iloc[1:]), 'B0050': _win(BL.b_0050(_Db)['ret'].iloc[1:]),
+                      'BVOL_REF': _win(BL.b_vol(_Db, v0['sigma_ref'])['ret'].iloc[1:])}}
+COMP19 = dict(strategy_ret=S19, rf=RF19, bench=BEN19)
+c19 = M.candidate_from_components(j0, COMP19)
+T19 = v0['detail']['BVOL']['n_days']
+check('G19-01 components 重建的 d、d̃ 與 v1.5 judge 內部超額一致（年化均值差 <1e-12）；judge_core_sha256 由 mtlib 重算相同',
+      all(abs(np.mean(c19['realized'][X]['D']['d']) * 252 - v0['detail'][X]['excess_ann_mean']) < 1e-12
+          and abs(np.mean(c19['realized'][X]['D']['dtilde']) * 252 - v0['detail'][X]['excess_voladj_ann_mean']) < 1e-12 for X in M.BENCHES)
+      and M.judge_core_sha256(j0) == j0['judge_core_sha256'] and j0['final'] is False, T=T19)
+_rng19 = np.random.default_rng(19)
+F19 = [dict(name='F_int', freq='D', window='oos', trial_ids=IDS_T[:5] + IDS_F[:3], in_N=[True] * 5 + [False] * 3,
+            versions={X: {'d': ar_noise(_rng19, T19, 8), 'dtilde': ar_noise(_rng19, T19, 8)} for X in M.BENCHES})]
+P19 = dict(V=0.25 / 252, B=10000, seed=20261207, alpha=0.05, variants=['realized'], judge_core_sha256=j0['judge_core_sha256'])
+o19 = M.p_adj_pipeline(j0, {'components': COMP19}, F19, P19)
+tmp19 = Path(tempfile.mkdtemp(prefix='gov05_int_'))
+try:
+    src = M.save_pipeline_output(o19, tmp19 / 'p_adj_pipeline.json')
+    doc = json.loads((tmp19 / 'p_adj_pipeline.json').read_text(encoding='utf8'))
+    check('G19-02 管線（components 綁定）→ 定版；輸出存檔含原樣 judge_core_sha256、三鍵 float；檔案 sha256 與回傳相同',
+          o19['status'] == '定版' and doc['judge_core_sha256'] == j0['judge_core_sha256'] and doc['status'] == '定版'
+          and all(isinstance(doc['p_adj_final'][X], float) for X in M.BENCHES)
+          and src['sha256'] == hashlib.sha256((tmp19 / 'p_adj_pipeline.json').read_bytes()).hexdigest()
+          and o19['inputs_sha256']['candidate_mode'].startswith('components'), reasons=len(o19['reasons']))
+    j1 = JB(S19, p_adj=dict(o19['p_adj_final']), p_adj_source=src)
+    check('G19-03 整合：管線定版 → v1.5 judge 定版（final＝True、p_adj_source verified）',
+          j1['final'] is True and j1['p_adj_source']['verified'] is True and j1['judge_core_sha256'] == j0['judge_core_sha256'])
+    pbad = dict(o19['p_adj_final']); pbad['BVOL'] = float(np.nextafter(pbad['BVOL'], 0))
+    j2 = JB(S19, p_adj=pbad, p_adj_source=src)
+    check('G19-04 p_adj 與管線 p_adj_final 差一個 ulp → judge 暫定', j2['final'] is False and j2['beat'] is None)
+    d3 = dict(doc); d3['judge_core_sha256'] = '0' * 64
+    f3 = tmp19 / 'forged_core.json'; f3.write_text(json.dumps(d3, ensure_ascii=False), encoding='utf8')
+    j3 = JB(S19, p_adj=dict(o19['p_adj_final']), p_adj_source={'path': str(f3), 'sha256': hashlib.sha256(f3.read_bytes()).hexdigest()})
+    check('G19-05 管線 JSON 的 judge_core_sha256 被改（檔案 sha 照實宣告）→ judge 暫定', j3['final'] is False)
+    j4 = JB(S19, p_adj=dict(o19['p_adj_final']), p_adj_source={'path': src['path'], 'sha256': '1' * 64})
+    check('G19-06 p_adj_source 宣告的檔案 sha256 不符 → judge 暫定', j4['final'] is False)
+    o5_ = M.p_adj_pipeline(j0, {'components': COMP19}, F19, dict(P19, B=2000))
+    src5 = M.save_pipeline_output(o5_, tmp19 / 'provisional.json')
+    j5 = JB(S19, p_adj={X: float(o5_['p_adj_provisional'][X]) for X in M.BENCHES}, p_adj_source=src5)
+    check('G19-07 管線暫定（B＜10,000）的輸出 → judge 暫定', o5_['status'] == '暫定' and j5['final'] is False)
+    W19b = ('2009-12-31', '2017-12-29', '2018-01-02', '2019-06-28')
+    j6 = JB(S19, w=W19b, p_adj=dict(o19['p_adj_final']), p_adj_source=src)
+    check('G19-08 拿綁定另一個 judge（不同評估窗）的管線輸出 → judge 暫定', j6['final'] is False
+          and j6['judge_core_sha256'] != j0['judge_core_sha256'])
+finally:
+    shutil.rmtree(tmp19, ignore_errors=True)
+RFb = RF19.copy(); RFb.iloc[100] += 1e-6
+BENb = {'realized': dict(BEN19['realized'])}; BENb['realized']['B0050'] = BENb['realized']['B0050'] * 1.0001
+Sb = S19.copy(); Sb.iloc[-1] += 1e-9
+check('G19-09 components 任一序列（strategy_ret、rf、基準）與 judge sha256 欄不符 → 管線拒絕',
+      raises(lambda: M.candidate_from_components(j0, dict(COMP19, rf=RFb)), PE)
+      and raises(lambda: M.candidate_from_components(j0, dict(COMP19, bench=BENb)), PE)
+      and raises(lambda: M.candidate_from_components(j0, dict(COMP19, strategy_ret=Sb)), PE))
+jt = json.loads(json.dumps(j0, default=lambda o: o.item() if hasattr(o, 'item') else str(o)))
+jt['variants']['realized']['p_raw']['BVOL'] = 0.0001
+check('G19-10 真 judge 輸出的 p_raw 被改 → 與 judge_core_sha256 不符 → 管線拒絕', raises(lambda: M.p_adj_pipeline(jt, {'components': COMP19}, F19, P19), PE))
+oa = M.p_adj_pipeline(j0, c19, F19, dict(P19, B=10000))
+check('G19-11 真 judge 輸出 ＋ 直接給陣列（judge 未記錄候選 sha）→ 只能暫定', oa['status'] == '暫定'
+      and any('候選序列未綁定' in r for r in oa['reasons']))
+
 # ================================================================ G18：H10 只凍結決定性輸出
 det_ok = True
 for f in ('test/test_results.json', 'test/test_log.txt', 'test/demo_results.json'):
@@ -404,7 +505,8 @@ fz = (GOV / 'FREEZE.sha256').read_text(encoding='utf8')
 listed = {ln.split('  ', 1)[1] for ln in fz.splitlines() if ln and not ln.startswith('#')}
 need = {'build_registry.py', 'mtlib.py', 'reconciliation.csv', 'strategy_families.csv', 'MULTIPLE_TESTING_SPEC.txt', 'demo_mtlib.py',
         'test/test_mtlib.py', 'test/test_results.json', 'test/test_log.txt', 'test/demo_results.json', 'test/test_gov03.py',
-        'gov03_registry.py', 'registry_chain.txt', 'GOV03_RECON.txt', 'GOV05_append.py', 'GOV05_RECON.csv', 'GOV05_RECON.txt'}
+        'gov03_registry.py', 'registry_chain.txt', 'GOV03_RECON.txt', 'GOV05_append.py', 'GOV05_RECON.csv', 'GOV05_RECON.txt',
+        'C3_PREREG_PARAMS.txt'}
 check('G14-01 FREEZE 列入 MON-58 指出的 test/、demo_mtlib.py 與 GOV-03 新檔', need <= listed, missing=sorted(need - listed))
 bad = []
 for ln in fz.splitlines():

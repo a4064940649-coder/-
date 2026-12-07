@@ -109,3 +109,18 @@ K5 2027-01-29（週五）判斷待 02-01 tsd 與 trading_days 含 02-01 後，�
 K6 正式紀錄與 tsd commit 後不得 amend／reset／rebase／force push；tsd_revisions_v6.csv 有新增列須先記入 ERRATA。
 forward_eval_v6 須待 F1～F3 修好並再經稽核才可正式使用（首次使用 2027-12），於 2027 年內另開 FWD-06。
 總監放行程序：兩種放行記號只能由總監查明原因後寫入，並向使用者報告。
+
+==== FWD-06（2026-12-07）：前推工具 v7（commit d10d4aa9）====
+forward/v7/ 修 MON-57 F1～F8（F1 full-history 每一定案版本皆須等於快照；F2 放行三條件；F3 事件日須 tsd 亦顯示除權息、息事件須 TWT49U；F4 config 解析；F5 虛構市場日規則；F7 未 commit tsd 時序）。規則與 v4～v6 逐 AST 相同；CODE_v7.sha256 前 16 碼 dbec619b4443393c。
+
+==== MON-59（2026-12-07）：稽核 v7 ====
+規則 0 變更（獨立 30/30）；阻斷 0、重要 2（J1、J2）、次要 6；詳 agents/data_monitor/mon59/FINDINGS.txt。
+判定：附條件 Go。**v7 自 2027-02 月判斷起取代 v6**（monthly_check_v7）；2027-01 名單與 2027-01 月判斷仍用 v6（K1～K6）。條件 L1～L7（MON-59 FINDINGS 第六節）：
+L1 01 月名單與 01 月判斷 commit＋push 後才切換；同一組工作不得中途換版。
+L2 每次 TSD-LATE 放行前 --explain 確認定案後修正 N＜500；N 達 500 不得放行。
+L3 每次 0050 除息（2027-01、2027-07）用 v7 判斷前：TWT49U 息值與參考價須與 0050 官方配息公告人工核對一致；事件檔該日 source 須為「兩者相同」；記入 ERRATA。
+L4 每步前 git fetch origin claude/trusting-thompson-f9wa47 後，HEAD 須為 ls-remote 所列 commit 的祖先或相同；reflog 不得有 reset／rebase／amend 觸及 raw/tsd_extra/daily。
+L5 ERRATA「==== FWD7 放行 ====」章節每一行須在他處揭露原因，並由總監向使用者報告；不認得即停。
+L6 切換後不得再以 v6 寫入 tracker／registry／ledger。
+L7 F5「commit 時間」類 rc5 先請監控組查明，不得改寫歷史繞過。
+forward_eval_v7 須待 J1、J2 修好並再經稽核才可正式使用（首次 2027-12-31）；2027 年內開 FWD-07。
