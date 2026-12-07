@@ -1,0 +1,77 @@
+{
+ "label": "示範、不計入結論（DEMO ONLY — NOT A FINDING）",
+ "o5_F_long_effective_n": {
+  "members": 2319,
+  "windows_complete": 241,
+  "M": 2319,
+  "nyholt": 1345.435781358139,
+  "li_ji": 160.99999999999997,
+  "participation": 2.379525079662503,
+  "clusters": 85,
+  "cluster_threshold": 0.7,
+  "top_eig_share": 0.6356175387255868,
+  "clusters_at_0p9": 505,
+  "compare_o5_findings": "o5 報告：Li-Ji 161、Nyholt 1,358（W_long）",
+  "note": "窗數（241）遠小於成員數時，相關矩陣秩 ≤ 窗數，特徵值法只能當下界參考"
+ },
+ "mix02_demo": {
+  "cells_used": 136,
+  "pbo_window_cells": 136,
+  "pbo": {
+   "pbo": 0.3146853146853147,
+   "n_combos": 12870,
+   "S": 16,
+   "T_used": 128,
+   "N": 136,
+   "metric": "sharpe",
+   "logit_median": 0.5538851132264376,
+   "degradation_slope": -0.890908627941077,
+   "prob_oos_loss": 0.019425019425019424
+  },
+  "var_sr_monthly": 0.0027807376153265967,
+  "trials_for_var": 136,
+  "best_full_period_cell": "（不具名，示範用：全期月 Sharpe 最高格）",
+  "effective_n": {
+   "M": 136,
+   "nyholt": 53.73368527577087,
+   "li_ji": 20.999999999999936,
+   "participation": 1.6333135488272796,
+   "clusters": 2,
+   "cluster_threshold": 0.7,
+   "top_eig_share": 0.7791207333161565
+  },
+  "dsr_dual": {
+   "primary": {
+    "caliber": "全帳 N（主判定）",
+    "dsr": 0.8599148500617255,
+    "sr0": 0.19381768433091806,
+    "z": 1.0799368553820847,
+    "sr": 0.2645292696598299,
+    "T": 226,
+    "n_trials": 4766.0,
+    "var_sr": 0.0027807376153265967,
+    "skew": 0.5237321723848885,
+    "kurt": 6.898399415905105,
+    "passed": false
+   },
+   "supplementary": {
+    "caliber": "有效獨立試驗數（補充，不得取代主判定）",
+    "dsr": 0.9999235485332338,
+    "sr0": 0.016611302685688036,
+    "z": 3.7863067049255528,
+    "sr": 0.2645292696598299,
+    "T": 226,
+    "n_trials": 1.6333135488272796,
+    "var_sr": 0.0027807376153265967,
+    "skew": 0.5237321723848885,
+    "kurt": 6.898399415905105,
+    "passed_info_only": true
+   },
+   "sr_annual": 0.9163562702798274,
+   "sr0_annual_primary": 0.6714041533329926,
+   "verdict_rule": "判定只看 primary.dsr ≥ 0.95；supplementary 只說明相依性對門檻的影響"
+  },
+  "compare": "MIX-02 自算 K5 PBO 0.255（136 格、同期間、同切法）；差異來自格子篩選口徑（本示範未套 MIX-02 的合格格條件）",
+  "caution": "全期月 Sharpe 最高格是事後挑的；本示範只為展示雙口徑並列格式，不構成判定"
+ }
+}

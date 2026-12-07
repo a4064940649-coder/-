@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BENCH-01 基準程式庫（風險相近基準 B-VOL、B-0050、B-STATIC；統一績效指標與「打贏」檢定）。
 一律 python3 -I -B 執行。只讀既有檔、不連網、不呼叫 git；本檔本身不寫任何檔（寫檔只在 run_bench.py）。
-規格＝benchmark/BENCHMARK_SPEC.txt（v1.1，2026-12-07 依 DECISIONS D-004／D-005 修訂）；成本＝benchmark/COST_RULES.txt。所有參數為下方常數，事先寫死，不得依策略結果修改。
+規格＝benchmark/BENCHMARK_SPEC.txt（v1.2，2026-12-07 依 DECISIONS D-004／D-005／D-006 修訂）；成本＝benchmark/COST_RULES.txt。所有參數為下方常數，事先寫死，不得依策略結果修改。
 
 資料（唯讀）：
   0050 含息收盤指數＝agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv（MIX-05 經 swinglib.E50_SPLICED 引用的同一檔）
@@ -308,33 +308,33 @@ def sigma_0050(D, start, end):
 
 
 def choose_branch(vr_bvol, sigma_star, sigma_0050_train, band=VOL_BAND):
-    """回傳 (分支, 主要基準, 必須打贏的基準清單)。vr_bvol＝評估窗 策略÷B-VOL 年化波動比。
+    """回傳 (分支, 主要基準, 必須全面打贏（W1～W3）的基準清單, 只要求 W1 Sharpe 差檢定通過的基準清單)。vr_bvol＝評估窗 策略÷B-VOL 年化波動比。
     S ：band 內 → B-VOL。
-    H1：vr＞上界 且 σ*≥0050 訓練段波動 → B-0050（D-004）。
+    H1：vr＞上界 且 σ*≥0050 訓練段波動 → 全面打贏 B-0050（D-004），且對 B-VOL 的 W1 也須通過（D-006；W2、W3 對 B-VOL 不要求）。
     H2：vr＞上界 但 σ*＜0050 訓練段波動（樣本外風險高於自身訓練段）→ B-VOL 與 B-0050 都須打贏（不得免檢、不得挑較易者）。
     L ：vr＜下界 → B-VOL（三條件照舊；W1 Sharpe 與規模無關，W2 對低風險策略較嚴，不降低門檻）。"""
     lo, hi = band
     if lo <= vr_bvol <= hi:
-        return 'S', 'BVOL', ['BVOL']
+        return 'S', 'BVOL', ['BVOL'], []
     if vr_bvol > hi:
         if sigma_star >= sigma_0050_train:
-            return 'H1', 'B0050', ['B0050']
-        return 'H2', 'BVOL', ['BVOL', 'B0050']
-    return 'L', 'BVOL', ['BVOL']
+            return 'H1', 'B0050', ['B0050'], ['BVOL']
+        return 'H2', 'BVOL', ['BVOL', 'B0050'], []
+    return 'L', 'BVOL', ['BVOL'], []
 
 
 def evaluate(strategy_ret, bvol_ret, b0050_ret, rf, base_date, sigma_star, sigma_0050_train, p_adj=None, alpha=0.05):
-    """v1.1 最終判定。strategy_ret、bvol_ret、b0050_ret 為同一評估窗（樣本外）日報酬；bvol_ret 必須是以 σ*（凍結值）建構的 B-VOL。
+    """v1.2 最終判定（v1.1＋D-006：H1 另須對 B-VOL 的 W1 通過）。strategy_ret、bvol_ret、b0050_ret 為同一評估窗（樣本外）日報酬；bvol_ret 必須是以 σ*（凍結值）建構的 B-VOL。
     p_adj＝{'BVOL': p, 'B0050': p}（GOV-02 校正後；兩個檢定都在多重測試族群內，D-005）。缺值時判定標「暫定」。
     結果永遠是「打贏」或「未打贏」（v1.1 取消「無法判定」）。"""
     p_adj = p_adj or {}
     res = {'BVOL': compare(strategy_ret, bvol_ret, rf, base_date, alpha=alpha, p_adj=p_adj.get('BVOL')),
            'B0050': compare(strategy_ret, b0050_ret, rf, base_date, alpha=alpha, p_adj=p_adj.get('B0050'))}
-    branch, primary, required = choose_branch(res['BVOL']['vol_ratio'], sigma_star, sigma_0050_train)
-    beat = all(res[k]['beat'] for k in required)
+    branch, primary, required, sharpe_only = choose_branch(res['BVOL']['vol_ratio'], sigma_star, sigma_0050_train)
+    beat = all(res[k]['beat'] for k in required) and all(res[k]['cond_sharpe'] for k in sharpe_only)
     final_ok = all(res[k]['p_adj'] is not None for k in res)
     verdict = ('打贏' if beat else '未打贏')
-    return dict(branch=branch, primary=primary, required=required, sigma_star=float(sigma_star), sigma_0050_train=float(sigma_0050_train),
+    return dict(branch=branch, primary=primary, required=required, sharpe_only=sharpe_only, sigma_star=float(sigma_star), sigma_0050_train=float(sigma_0050_train),
                 vol_ratio_bvol=res['BVOL']['vol_ratio'], vol_ratio_b0050=res['B0050']['vol_ratio'],
                 p_raw={k: res[k]['lw_p_one'] for k in res}, p_adj={k: res[k]['p_adj'] for k in res}, p_eff={k: res[k]['p_eff'] for k in res},
                 verdict=verdict if final_ok else f'暫定{verdict}（GOV-02 校正 p 未併入）', final=final_ok,

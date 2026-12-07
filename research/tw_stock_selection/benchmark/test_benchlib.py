@@ -154,10 +154,11 @@ class V11Routing(unittest.TestCase):
         self.assertEqual(B.choose_branch(1.0, 0.15, 0.20)[0], 'S')
         self.assertEqual(B.choose_branch(0.8, 0.15, 0.20)[0], 'S')          # 邊界含
         self.assertEqual(B.choose_branch(1.25, 0.30, 0.20)[0], 'S')
-        self.assertEqual(B.choose_branch(1.30, 0.25, 0.20), ('H1', 'B0050', ['B0050']))
+        self.assertEqual(B.choose_branch(1.30, 0.25, 0.20), ('H1', 'B0050', ['B0050'], ['BVOL']))
         self.assertEqual(B.choose_branch(1.30, 0.20, 0.20)[0], 'H1')        # σ*＝0050 訓練段波動 → H1（≥）
-        self.assertEqual(B.choose_branch(1.30, 0.15, 0.20), ('H2', 'BVOL', ['BVOL', 'B0050']))
-        self.assertEqual(B.choose_branch(0.70, 0.05, 0.20), ('L', 'BVOL', ['BVOL']))
+        self.assertEqual(B.choose_branch(1.30, 0.15, 0.20), ('H2', 'BVOL', ['BVOL', 'B0050'], []))
+        self.assertEqual(B.choose_branch(0.70, 0.05, 0.20), ('L', 'BVOL', ['BVOL'], []))
+        self.assertEqual(B.choose_branch(1.0, 0.15, 0.20)[3], [])
 
     def test_never_undetermined(self):
         for scale in (0.2, 0.7, 1.5, 3.0):
@@ -172,11 +173,42 @@ class V11Routing(unittest.TestCase):
         st, bv, b0, rf, base = self._syn(2.0, edge=0.0008)
         ev1 = B.evaluate(st, bv, b0, rf, base, sigma_star=0.40, sigma_0050_train=0.20, p_adj={'BVOL': 0.0, 'B0050': 0.0})
         self.assertGreater(ev1['vol_ratio_bvol'], 1.25)
-        self.assertEqual(ev1['branch'], 'H1'); self.assertEqual(ev1['required'], ['B0050'])
-        self.assertEqual(ev1['verdict'], ev1['detail']['B0050']['verdict'])
+        self.assertEqual(ev1['branch'], 'H1'); self.assertEqual(ev1['required'], ['B0050']); self.assertEqual(ev1['sharpe_only'], ['BVOL'])
+        self.assertEqual(ev1['verdict'] == '打贏', ev1['detail']['B0050']['beat'] and ev1['detail']['BVOL']['cond_sharpe'])
         ev2 = B.evaluate(st, bv, b0, rf, base, sigma_star=0.10, sigma_0050_train=0.20, p_adj={'BVOL': 0.0, 'B0050': 0.0})
         self.assertEqual(ev2['branch'], 'H2')
         self.assertEqual(ev2['verdict'] == '打贏', ev2['detail']['BVOL']['beat'] and ev2['detail']['B0050']['beat'])
+
+    def test_h1_beats_b0050_but_loses_sharpe_to_bvol(self):
+        """D-006：H1 下全面打贏 B-0050，但 Sharpe 輸 B-VOL → 未打贏。"""
+        rng = np.random.default_rng(11); T = 2500
+        idx = pd.bdate_range('2015-01-01', periods=T)
+        mkt = rng.normal(0.0002, 0.012, T)
+        b0050 = pd.Series(mkt, idx)
+        bvol = pd.Series(0.5 * mkt + 0.0004 + rng.normal(0, 0.001, T), idx)   # 高 Sharpe、低波動的 B-VOL
+        strat = pd.Series(1.6 * mkt + 0.0004 + rng.normal(0, 0.003, T), idx)   # 高風險，Sharpe 勝 0050、輸 B-VOL
+        rf = pd.Series(0.00004, idx); base = idx[0] - pd.Timedelta(days=3)
+        ev = B.evaluate(strat, bvol, b0050, rf, base, sigma_star=0.30, sigma_0050_train=0.20, p_adj={'BVOL': 0.0, 'B0050': 0.0})
+        self.assertEqual(ev['branch'], 'H1')
+        self.assertTrue(ev['detail']['B0050']['beat'])                         # 全面打贏 B-0050（W1～W3）
+        self.assertFalse(ev['detail']['BVOL']['cond_sharpe'])                  # Sharpe 輸 B-VOL
+        self.assertEqual(ev['verdict'], '未打贏')
+
+    def test_h1_bvol_w2_w3_not_required(self):
+        """D-006：H1 時對 B-VOL 只要求 W1。構造：策略≈0050＋穩定超額（全面打贏 B-0050、Sharpe 顯著勝 B-VOL），
+        但 B-VOL＝0.5×0050 回撤遠小 → 對 B-VOL 的 W3 不成立，判定仍須為「打贏」。"""
+        rng = np.random.default_rng(21); T = 2500
+        idx = pd.bdate_range('2015-01-01', periods=T)
+        mkt = pd.Series(rng.normal(0.0003, 0.012, T), idx)
+        strat = mkt + 0.0006 + pd.Series(rng.normal(0, 0.002, T), idx)
+        bvol = 0.5 * mkt; rf = pd.Series(0.00004, idx); base = idx[0] - pd.Timedelta(days=3)
+        ev = B.evaluate(strat, bvol, mkt, rf, base, sigma_star=0.25, sigma_0050_train=0.19, p_adj={'BVOL': 0.0, 'B0050': 0.0})
+        self.assertEqual(ev['branch'], 'H1')
+        self.assertTrue(ev['detail']['B0050']['beat'])
+        self.assertTrue(ev['detail']['BVOL']['cond_sharpe'])
+        self.assertFalse(ev['detail']['BVOL']['cond_mdd'])                     # 對 B-VOL 的 W3 不成立
+        self.assertFalse(ev['detail']['BVOL']['beat'])                         # 若照 S 規則全面要求 B-VOL 會是未打贏
+        self.assertEqual(ev['verdict'], '打贏')                                # D-006：W2／W3 對 B-VOL 不要求
 
     def test_low_risk_routes_bvol(self):
         ev = B.evaluate(*self._syn(0.2), sigma_star=0.05, sigma_0050_train=0.2)
