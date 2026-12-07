@@ -173,5 +173,18 @@ R16'' 接續：v7 讀 v6 的登錄／驗收與 v3～v6 的 tracker／名單紀�
 
 九、測試（forward/test_v7/；全部在最終 CODE_v7 程式上依序單支重跑）
 （見下方「測試結果」；各檔 *_results.csv／*_stdout.txt，mon54_v7／、mon55_v7／ 子資料夾。刻意的預期改變寫在各測試檔檔頭。）
-【測試結果】
-（待填）
+【測試結果】（2026-12-07 UTC，最終程式依序單支重跑；CODE_v7 註解列記各測試檔 sha）
+- test_v7_rules_ast.py：規則函式與規則常數 v4／v5／v6→v7 逐 AST 相同；write_snapshot 版本正規化後相同；凍結 7 模組＋PREREG＋e50_spliced＋hist_ref_v3＋nav_hist
+  sha＝CODE_v7＝CODE_v6＝CODE_v5＝CODE_v4＝任務單值；CODE_v6.sha256 未改 → 209／209。
+- test_v7_ffix.py（新；MON-57 E1／E2／E7 攻擊移植＋F1～F8 對照，暫存 git repo 以 GIT_COMMITTER_DATE 模擬每日 commit）→ 54／54：
+  F1 12（合併繞過 C1／C2／C3 → rc5、無差異 merge 不誤擋、D1 多次修正、H1 補列）；F2 12（v6 記號、章節外、否定句、同 commit 改 tsd、evil merge、未帶／太短 --accept、
+  已 push 規則、--explain、REFLOG 自行放行 → 全 rc5；合格放行 rc0）；F3 11（MON-57 E2-A1～A4、B1、B2、假分割 → rc4／rc2；真實 5 事件 rc0；monthly_check_v7 三種偽造 rc4）；
+  F4 8；F5 4；F7 2；F6 1；R 3（真實 repo：10-23～12-02 定案核對 371 代號與全市場 2795 代號 late 0、13 個觸及 commit、tsd 路徑 merge 0；2019 起週末市場日 0）；Z 1。
+- test_v7_efix.py（MON-56 E1～E8 移植；預期改變見檔頭）→ 52／52。test_v7_dfix.py（MON-55 D1～D16）→ 77／77。
+- test_v7_v6v7.py（v5／v6／v7 判斷逐欄相同、v5→v6→v7 tracker 接續、v6 登錄→v7 驗收／閘門接續、版本順序）→ 12／12。
+- test_v7_regression.py → 44／44。test_v7_fix.py → 29／29。test_v7_nfix.py → 63／63。test_v7_adv.py（MON-53 對抗 40 項）→ 防住 39、未防 1＝MC04（設計外，與 v4～v6 相同）。
+- mon54_mc_attacks_v7.py → 29 項缺陷 0；mon54_git_attacks_v7.py → 29 項缺陷 0；mon54_e2e_v7.py → 11 項缺陷 0。
+- mon55_git_env_v7.py → 33 項缺陷 0；mon55_data_e2e_v7.py → 38 項缺陷 0（預期改變：A04 改用 v7 放行；U02o 依 v7 是否已在 git HEAD 判定——本 session 期間他處的
+  「進行中快照」commit 已把工作中的 v7 檔 commit 進 HEAD，故正式 --dry 為 rc0）。
+- 刻意的預期改變（皆屬 F 項修正）：efix P1b／P1c／E5（v7 放行格式）、E2e（事件檔缺、TWT49U 有 → v7 rc0；v6 rc2）、新增 E2e2；dfix D5f／D5g、D14c（19 列）；
+  ffix E1-D1（改回定案值 v7 rc5；v6 rc0）；v6v7 S4c（單一事件來源 v7 rc2；v6 rc0）。

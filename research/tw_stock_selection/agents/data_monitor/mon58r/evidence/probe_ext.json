@@ -1,0 +1,178 @@
+{
+ "X1_honest": {
+  "ok": true,
+  "out": {
+   "manifest": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon58r_work/ext/X1_honest_manifest.json",
+   "manifest_sha256": "5fb6857ff83ec6414f26a6798d82f325e09eb22aa8c0c39b45721f6235c77efd",
+   "version": "X1_honest",
+   "e50": {
+    "path": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon58r_work/ext/X1_honest_e50.csv",
+    "sha256": "bc548d894f6893c07fdba871c470d70c306d6cdfef8775a3518db86c3fd8ccbf",
+    "overlap_days": 5754,
+    "new_days": 9,
+    "new_first": "2026-11-23",
+    "new_last": "2026-12-03"
+   }
+  }
+ },
+ "X2_tamper_file_keep_manifest_sha": {
+  "ok": false,
+  "err": "BenchInputError: 延伸資料 e50 的 sha256 與清單不符（ea19e7675a2a…）"
+ },
+ "X2b_tamper_file_and_manifest_sha": {
+  "ok": true,
+  "out": {
+   "manifest": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon58r_work/ext/X2b_sha_resync_manifest.json",
+   "manifest_sha256": "8eb50449b0273b10aaae533a6ee6dbe2907c709150e66eb10c15c6dca876cda7",
+   "version": "X2b_sha_resync",
+   "e50": {
+    "path": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon58r_work/ext/X2b_sha_resync_e50.csv",
+    "sha256": "ea19e7675a2ae90909ec61dd8d8cae95e479a8ad0f66a8c97ed2ac1a1f8ebc85",
+    "overlap_days": 5754,
+    "new_days": 9,
+    "new_first": "2026-11-23",
+    "new_last": "2026-12-03"
+   }
+  }
+ },
+ "X3_overlap_value_differs": {
+  "ok": false,
+  "err": "BenchInputError: 延伸資料 e50 在重疊段與原檔不逐字相同（1 日，首例 2026-11-20）"
+ },
+ "X4_overlap_dateset_differs": {
+  "ok": false,
+  "err": "BenchInputError: 延伸資料 e50 在重疊段的日期集合與原檔不同（原 5754、新 5753）"
+ },
+ "X5_overlap_one_day_only": {
+  "ok": true,
+  "out": {
+   "manifest": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon58r_work/ext/X5_manifest.json",
+   "manifest_sha256": "0a560cb025bc9f1496ae76473ae8e92c254abe7c81b9fa8084221ac76a58a195",
+   "version": "X5",
+   "e50": {
+    "path": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon58r_work/ext/X5_e50.csv",
+    "sha256": "10da974cdca269c4d64499a43f3a840a2cbfacb08b17d75b333202e5d86d3943",
+    "overlap_days": 1,
+    "new_days": 9,
+    "new_first": "2026-11-23",
+    "new_last": "2026-12-03"
+   }
+  }
+ },
+ "X6_e50_only": {
+  "ok": true,
+  "out": {
+   "idx_last": "2026-12-03",
+   "n": 5768
+  }
+ },
+ "X7_td_only": {
+  "ok": true,
+  "out": {
+   "idx_last": "2026-11-20",
+   "n": 5759
+  }
+ },
+ "X8_e50_omits_trading_day": {
+  "ok": true,
+  "out": {
+   "accepted": true,
+   "traded_on_1125": false
+  }
+ },
+ "X9_date_format_injection_2020": {
+  "ok": true,
+  "out": {
+   "load_extension_accepted": true,
+   "info_new_days": 10,
+   "info_new_first": "Dec 01 2026",
+   "info_new_last": "Nov 30 2026",
+   "calendar_len_clean": 5768,
+   "calendar_len_injected": 5768,
+   "injected_day_in_calendar": false,
+   "bvol15_max_abs_exposure_diff": 0.7034012046053852,
+   "bvol15_days_exposure_changed": 66,
+   "bvol15_window_growth_clean": 1.352049806717705,
+   "bvol15_window_growth_injected": 1.2313161554116632,
+   "b0050_max_abs_daily_ret_diff": 0.0
+  }
+ },
+ "X10_date_format_injection_2010": {
+  "ok": true,
+  "out": {
+   "load_extension_accepted": true,
+   "info_new_days": 10,
+   "info_new_first": "Dec 01 2026",
+   "info_new_last": "Nov 30 2026",
+   "calendar_len_clean": 5768,
+   "calendar_len_injected": 5769,
+   "injected_day_in_calendar": true,
+   "bvol15_max_abs_exposure_diff": 0.7869032059386122,
+   "bvol15_days_exposure_changed": 65,
+   "bvol15_window_growth_clean": 1.2505713882867593,
+   "bvol15_window_growth_injected": 1.1162065105874517,
+   "b0050_max_abs_daily_ret_diff": 0.3246088871710078
+  }
+ },
+ "X11_judge_end_to_end_injection": {
+  "ok": true,
+  "out": {
+   "clean": {
+    "verdict": "未打贏",
+    "floors": {
+     "v1.3": "未打贏",
+     "v1.2": "未打贏"
+    },
+    "variants": {
+     "realized": {
+      "p_raw_BVOL": 0.3045150612716033,
+      "branch": "H2",
+      "vr": 1.2614912268515206
+     }
+    },
+    "data_ext_e50": {
+     "path": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon58r_work/ext/X1b_honest_same_e50.csv",
+     "sha256": "bc548d894f6893c07fdba871c470d70c306d6cdfef8775a3518db86c3fd8ccbf",
+     "overlap_days": 5754,
+     "new_days": 9,
+     "new_first": "2026-11-23",
+     "new_last": "2026-12-03"
+    },
+    "sha_bvol": {
+     "realized:bvol": "ca80774d5c8e",
+     "realized:bvol_ref": "39789b92d617"
+    }
+   },
+   "injected": {
+    "verdict": "未打贏",
+    "floors": {
+     "v1.3": "未打贏",
+     "v1.2": "未打贏"
+    },
+    "variants": {
+     "realized": {
+      "p_raw_BVOL": 0.1707951124532776,
+      "branch": "H2",
+      "vr": 1.2862035561061704
+     }
+    },
+    "data_ext_e50": {
+     "path": "/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon58r_work/ext/X9_fmt_inject_2020_e50.csv",
+     "sha256": "c40c34431b9606ccddb295b2d31ced0f613ad25ce8c5c3b92e9985a8973d5a29",
+     "overlap_days": 5754,
+     "new_days": 10,
+     "new_first": "Dec 01 2026",
+     "new_last": "Nov 30 2026"
+    },
+    "sha_bvol": {
+     "realized:bvol": "e3f3be4247eb",
+     "realized:bvol_ref": "e3f3be4247eb"
+    }
+   }
+  }
+ },
+ "X12_td_format_injection": {
+  "ok": false,
+  "err": "ValueError: time data \"Jun 06 2020\" doesn't match format \"%Y-%m-%d\". You might want to try:\n    - passing `format` if your strings have a consistent format;\n    - passing `format='ISO8601'` if your strings are all ISO8601 but not necessarily in exactly the same format;\n    - passing `format='mixed'`, and the format will be inferred for each element individually. You might want to use `dayfirst` alongside this."
+ }
+}
