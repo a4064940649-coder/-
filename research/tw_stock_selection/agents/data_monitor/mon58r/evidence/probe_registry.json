@@ -1,0 +1,70 @@
+{
+ "R0_baseline": {
+  "verify": {
+   "ok": true,
+   "chain_len": 285,
+   "head": "0516dac00db26a31"
+  },
+  "freeze": {
+   "rc": 0,
+   "out": ""
+  }
+ },
+ "R1_edit_row_N": {
+  "verify": {
+   "ok": false,
+   "err": "第 281 行鏈式雜湊不符（該行或其前某行被改）"
+  },
+  "freeze": {
+   "rc": 0,
+   "out": ""
+  }
+ },
+ "R2_edit_row_and_truncate_chain": {
+  "verify": {
+   "ok": true,
+   "chain_len": 275,
+   "head": "9827401ece597854"
+  },
+  "freeze": {
+   "rc": 1,
+   "out": "registry_chain.txt: FAILED\nsha256sum: WARNING: 1 computed checksum did NOT match"
+  }
+ },
+ "R3_launder_rechain_refreeze": {
+  "rechain_head": "220c00136bb1daaa",
+  "freeze_script_rc": 0,
+  "verify": {
+   "ok": true,
+   "chain_len": 285,
+   "head": "220c00136bb1daaa"
+  },
+  "freeze": {
+   "rc": 0,
+   "out": ""
+  },
+  "prefix_1_275_unchanged": "c4a175121ff8f571"
+ },
+ "R4_manual_append_inconsistent_row": {
+  "verify": {
+   "ok": true,
+   "chain_len": 286,
+   "head": "910b60db76e60c04"
+  }
+ },
+ "R4b_append_rows_negative_n": {
+  "accepted": true,
+  "last_seq": 285,
+  "N_after": 4976
+ },
+ "R5a_refuse_current": "REFUSED: build_registry.py 已凍結，拒絕執行：FREEZE.sha256 存在（D-013 凍結）；trial_registry.csv 已含更正列；registry_chain.txt 存在（逐列鏈已啟用）",
+ "R5b_no_freeze": "REFUSED: build_registry.py 已凍結，拒絕執行：trial_registry.csv 已含更正列；registry_chain.txt 存在（逐列鏈已啟用）",
+ "R5c_no_freeze_no_chain": "REFUSED: build_registry.py 已凍結，拒絕執行：trial_registry.csv 已含更正列",
+ "R5d_also_truncated_to_275": "ALLOWED",
+ "R5e_LF_rewritten": "REFUSED: build_registry.py 已凍結，拒絕執行：trial_registry.csv 已含更正列；前 275 行雜湊不等於凍結 PREFIX",
+ "anchor_current": {
+  "registry_sha256": "d1ebd1372481bb4cae28924d61f0ac67ee9bff3730308c5add47e8366e47d2e8",
+  "chain_sha256": "d160a20fe70fe176403ec488626afd7a30322c7b3957903e5f3b4b76087b6997",
+  "freeze_sha256": "788491196357ace196056ac082677d23eb88d1cb9e1d14d96f1000628defb5ae"
+ }
+}

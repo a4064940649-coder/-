@@ -1,0 +1,7 @@
+MON-58R 標的測試於 scratch 鏡像重跑（python3 -I -B；鏡像＝benchmark/、governance/ 複本＋資料唯讀連結）
+benchmark/test_benchlib.py: Ran 63 tests in 40.052s OK 
+governance/test/test_gov03.py: {'n_tests': 57, 'n_passed': 57, 'numpy': '2.5.3'}
+governance/test/test_mtlib.py: {'n_tests': 24, 'n_passed': 24, 'seconds': 43.6, 'numpy': '2.5.3'}
+run_bench.py 重跑：benchmark/FREEZE.sha256 -c 僅 out/run_log.txt 不符（第一行執行時間戳），其餘 out/ 全部逐位元相同（bench_daily.csv 11f6c93b…）
+governance FREEZE -c（鏡像重跑後）：test/test_results.json、test/test_log.txt 不符（內含耗時秒數，非確定性輸出）；gov03 測試輸出逐位元相同
+out/h1_counterexample_v14.csv 重跑 sha256 ae77221e…＝FREEZE

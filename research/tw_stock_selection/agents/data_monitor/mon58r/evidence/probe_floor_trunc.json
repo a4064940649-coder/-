@@ -1,0 +1,212 @@
+{
+ "W0_reference_all_pass": {
+  "verdict": "打贏",
+  "beat14": true,
+  "floors": {
+   "v1.3": "打贏",
+   "v1.2": "打贏"
+  },
+  "variants": {
+   "realized": [
+    "S",
+    true,
+    [],
+    "realized_train",
+    0.1305
+   ]
+  }
+ },
+ "W1_v12_fail": {
+  "result": {
+   "verdict": "未打贏",
+   "beat14": true,
+   "floors": {
+    "v1.3": "打贏",
+    "v1.2": "未打贏"
+   },
+   "variants": {
+    "realized": [
+     "S",
+     true,
+     [],
+     "realized_train",
+     0.1305
+    ]
+   }
+  },
+  "loaded": [
+   {
+    "tag": "v1.3",
+    "file": "benchlib_v13.py"
+   },
+   {
+    "tag": "v1.2",
+    "file": "benchlib_v12.py"
+   }
+  ]
+ },
+ "W1_v13_fail": {
+  "result": {
+   "verdict": "未打贏",
+   "beat14": true,
+   "floors": {
+    "v1.3": "未打贏",
+    "v1.2": "打贏"
+   },
+   "variants": {
+    "realized": [
+     "S",
+     true,
+     [],
+     "realized_train",
+     0.1305
+    ]
+   }
+  },
+  "loaded": [
+   {
+    "tag": "v1.3",
+    "file": "benchlib_v13.py"
+   },
+   {
+    "tag": "v1.2",
+    "file": "benchlib_v12.py"
+   }
+  ]
+ },
+ "W1_v13_raise": {
+  "error": "BenchInputError: v1.3 底線無法執行（RuntimeError: 模擬 v1.3 底線失敗）",
+  "loaded": [
+   {
+    "tag": "v1.3",
+    "file": "benchlib_v13.py"
+   }
+  ]
+ },
+ "W2_v13_floor_verdict_vs_forced_h": {
+  "0.3": "打贏",
+  "1.0": "打贏",
+  "3.0": "打贏"
+ },
+ "T0_full_history_honest": {
+  "verdict": "未打贏",
+  "beat14": false,
+  "floors": {
+   "v1.3": "未打贏",
+   "v1.2": "未打贏"
+  },
+  "variants": {
+   "realized": [
+    "H2",
+    false,
+    [
+     "BVOL:W3"
+    ],
+    "realized_train",
+    0.1049
+   ]
+  }
+ },
+ "T1_truncated_start_2017_declared_0.16": {
+  "verdict": "未打贏",
+  "beat14": false,
+  "floors": {
+   "v1.3": "未打贏",
+   "v1.2": "打贏"
+  },
+  "variants": {
+   "declared": [
+    "H2",
+    true,
+    [],
+    "declared",
+    0.16
+   ],
+   "realized_preoos": [
+    "H2",
+    false,
+    [
+     "BVOL:W3"
+    ],
+    "realized_preoos",
+    0.1069
+   ]
+  }
+ },
+ "T1_truncated_start_2017_declared_0.18": {
+  "verdict": "未打贏",
+  "beat14": false,
+  "floors": {
+   "v1.3": "未打贏",
+   "v1.2": "打贏"
+  },
+  "variants": {
+   "declared": [
+    "S",
+    true,
+    [],
+    "declared",
+    0.18
+   ],
+   "realized_preoos": [
+    "H2",
+    false,
+    [
+     "BVOL:W3"
+    ],
+    "realized_preoos",
+    0.1069
+   ]
+  }
+ },
+ "T1_truncated_start_2017_declared_0.2": {
+  "verdict": "未打贏",
+  "beat14": false,
+  "floors": {
+   "v1.3": "未打贏",
+   "v1.2": "打贏"
+  },
+  "variants": {
+   "declared": [
+    "S",
+    true,
+    [],
+    "declared",
+    0.2
+   ],
+   "realized_preoos": [
+    "H2",
+    false,
+    [
+     "BVOL:W3"
+    ],
+    "realized_preoos",
+    0.1069
+   ]
+  }
+ },
+ "T2_truncated_start_2017-08_lt126_preoos": {
+  "verdict": "打贏",
+  "beat14": true,
+  "floors": {
+   "v1.3": "打贏",
+   "v1.2": "打贏"
+  },
+  "variants": {
+   "declared": [
+    "S",
+    true,
+    [],
+    "declared",
+    0.18
+   ],
+   "ex_post": [
+    "S",
+    true,
+    [],
+    "ex_post_oos",
+    0.2237
+   ]
+  }
+ }
+}

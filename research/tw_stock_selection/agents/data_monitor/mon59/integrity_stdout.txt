@@ -1,0 +1,32 @@
+HEAD d10d4aa99de12f6b8814cdf9e640022e9465aee9
+[OK] I01 CODE_v7.sha256 現檔＝HEAD blob＝d10d4aa9 版本；sha 前 16 碼＝dbec619b4443393c：sha dbec619b4443393ca69cd644f32677bb4d930961dfd9c145ee22760111da6f4f；HEAD d10d4aa99de1
+[OK] I02 CODE_v7 列出 19 檔：現檔 sha＝登記＝HEAD blob（物件 id 以 sha1 重算）：all ok
+[OK] I03 CODE_v7 註解列（SPEC_v7＋test_v7 程式）17 檔現檔 sha 相符：all ok
+[OK] I04 d10d4aa9 之後（所有 ref）沒有 commit 觸及 mix05/：none
+[OK] I05 mix05/ 工作樹乾淨（含未追蹤檔）：clean
+[OK] I06 v6 七支＋CODE_v6＋SPEC_v6 自 207f6f65 起未變；CODE_v6／v5／v4 列出檔現檔全符（v7 定版沒動 v4～v6）：([], [])
+[OK] I07 觸及 forward/v7/ 的 commit 4 個（他組「進行中快照」先 commit 了工作中版本）；最新＝定版：['f2d1a5d8 ＝定版 GOV-02 試驗總表與多重測試規格；', 'ef19e133 ≠定版 BENCH-01 v1.2 定版（D-', '61e9fc4b ≠定版 BENCH-01 v1.1（D-004', 'badd8177 ≠定版 BENCH-01 風險相近基準與統一成']
+[OK] F01 PREREG／e50_spliced／hist_ref_v3／nav_hist：現檔＝HEAD＝CODE_v7＝v6＝v5＝v4＝任務單值；CODE_v6.sha256＝da1fda05…；PREREG.sha256 相符：ok
+[OK] F02 凍結模組 7 檔：現檔 sha＝CODE＝CODE_v2＝v3＝v4＝v5＝v6＝v7：ok
+[OK] F03 凍結檔＋資料依賴：0f594630 起所有觸及它們的 commit（--full-history；7 檔×commit）內容＝現檔：ok
+[OK] R01_v4 v4→v7 規則相關函式（舊版有者）逐 AST（去 docstring）相同 35/36（write_snapshot 只容許版本字串差，見 R01w）：['v7/picks_snapshot_v7.py:write_snapshot:diff']
+[OK] R01_v5 v5→v7 規則相關函式（舊版有者）逐 AST（去 docstring）相同 35/36（write_snapshot 只容許版本字串差，見 R01w）：['v7/picks_snapshot_v7.py:write_snapshot:diff']
+[OK] R01_v6 v6→v7 規則相關函式（舊版有者）逐 AST（去 docstring）相同 35/36（write_snapshot 只容許版本字串差，見 R01w）：['v7/picks_snapshot_v7.py:write_snapshot:diff']
+[OK] R01w picks_snapshot write_snapshot：字串中 v4～v7 正規化後 v4＝v5＝v6＝v7：{4: True, 5: True, 6: True}
+[OK] R01s_v4 v4→v7 全部函式狀態統計：{'same': 81, 'diff': 44, 'only_old': 0, 'only_v7': 100, 'diff_names': ['GitAnchor.__init__', 'GitAnchor._git', 'GitAnchor.edges', 'GitAnchor.head', 'GitAnchor.head_mode', 'GitAnchor.head_path', 'GitAnchor.names_ever', 'GitAnchor.show', 'InputRecorder.__enter__', 'InputRecorder.__exit__', 'InputRecorder.files', '_check_acc_json', '_git_env', '_lib', 'append_row', 'check_records', 'e50_rows_check', 'forward_segment_check', 'import_guard', 'json_name', 'load_calendar_file', 'load_e50_ref', 'load_module', 'main', 'manifest_of', 'read_code', 'real_gate', 'reproduce_fail', 'run', 'tsd_rows', 'verify
+[OK] R01s_v5 v5→v7 全部函式狀態統計：{'same': 127, 'diff': 40, 'only_old': 1, 'only_v7': 58, 'diff_names': ['GitAnchor.__init__', 'GitAnchor._git', 'GitAnchor._shallow_msg', 'GitAnchor.reflog_check', 'InputRecorder._keep', '_check_acc_json', '_lib', 'a6_check', 'append_row', 'e50_fwd_check', 'exec_module_bytes', 'git_binary', 'import_guard', 'json_name', 'load_e50_ref', 'load_module', 'load_snapshot', 'main', 'make_tsd_snapshot', 'read_code_sha', 'real_gate', 'record_revisions', 'registered_manifest', 'reproduce_fail', 'run', 'set_snapshot', 'verify_code', 'write_snapshot']}
+[OK] R01s_v6 v6→v7 全部函式狀態統計：{'same': 167, 'diff': 40, 'only_old': 2, 'only_v7': 18, 'diff_names': ['GitAnchor.__init__', 'GitAnchor._shallow_msg', 'GitAnchor.commits_touching', 'GitAnchor.reflog_check', 'InputRecorder._keep', '_check_acc_json', '_late_digest', '_lib', 'a6_check', 'append_row', 'e50_fwd_check', 'exec_module_bytes', 'git_binary', 'git_config_check', 'import_guard', 'json_name', 'load_e50_events', 'load_e50_ref', 'load_module', 'main', 'make_tsd_snapshot', 'read_code_sha', 'real_gate', 'reproduce_fail', 'run', 'verify_code', 'verify_snapshot_git', 'write_snapshot']}
+[OK] R02_v4 v4→v7 規則類常數（舊版有者）差異 0；全部模組常數差異列在 detail：規則類：[]；全部 66：['v7/fwdv7lib.py:ACK_MIN:舊無', 'v7/fwdv7lib.py:CODE_V4:v7無', 'v7/fwdv7lib.py:CODE_V6_PRED:舊無', 'v7/fwdv7lib.py:CODE_V7:舊無', 'v7/fwdv7lib.py:DATA_DEPS:值不同', 'v7/fwdv7lib.py:E50_EVENTS:舊無', 'v7/fwdv7lib.py:E50_REF_REL:舊無', 'v7/fwdv7lib.py:ERRATA:舊無', 'v7/fwdv7lib.py:EXPLAIN:舊無', 'v7/fwdv7lib.py:GIT:舊無', 'v7/fwdv7lib.py:GIT_CFG_DENY_KEYS:舊無', 'v7/fwdv7lib.py:GIT_CFG_DENY_SECTIONS:舊無', 'v7/fwdv7lib.py:GIT_CFG_DENY_SUFFIX:舊無', 'v7/fwdv7lib.py:GIT_PATH_ENV:舊無', 'v7/fwdv7lib.py:GIT_SAFE_CFG:舊無', 'v7/fwdv7lib.py:GUARD_DIRS:值不同', 'v7/fwdv7lib.py:IMMUTABLE_SUFFIX:舊無', 'v7/fwdv7lib.py:LATE_KI
+[OK] R02_v5 v5→v7 規則類常數（舊版有者）差異 0；全部模組常數差異列在 detail：規則類：[]；全部 57：['v7/fwdv7lib.py:ACK_MIN:舊無', 'v7/fwdv7lib.py:CODE_V5:v7無', 'v7/fwdv7lib.py:CODE_V6_PRED:舊無', 'v7/fwdv7lib.py:CODE_V7:舊無', 'v7/fwdv7lib.py:DATA_DEPS:值不同', 'v7/fwdv7lib.py:E50_EVENTS:舊無', 'v7/fwdv7lib.py:ERRATA:舊無', 'v7/fwdv7lib.py:EXDAY_BOUND:v7無', 'v7/fwdv7lib.py:EXPLAIN:舊無', 'v7/fwdv7lib.py:GIT_CFG_DENY_KEYS:舊無', 'v7/fwdv7lib.py:GIT_CFG_DENY_SECTIONS:舊無', 'v7/fwdv7lib.py:GIT_CFG_DENY_SUFFIX:舊無', 'v7/fwdv7lib.py:GIT_SAFE_CFG:舊無', 'v7/fwdv7lib.py:GUARD_DIRS:值不同', 'v7/fwdv7lib.py:LATE_KIND:舊無', 'v7/fwdv7lib.py:MODULES:值不同', 'v7/fwdv7lib.py:NUM_FIELDS:舊無', 'v7/fwdv7lib.py:OPERATOR_A
+[OK] R02_v6 v6→v7 規則類常數（舊版有者）差異 0；全部模組常數差異列在 detail：規則類：[]；全部 38：['v7/fwdv7lib.py:ACK_MIN:舊無', 'v7/fwdv7lib.py:CODE_V6:v7無', 'v7/fwdv7lib.py:CODE_V6_PRED:舊無', 'v7/fwdv7lib.py:CODE_V7:舊無', 'v7/fwdv7lib.py:DATA_DEPS:值不同', 'v7/fwdv7lib.py:EXPLAIN:舊無', 'v7/fwdv7lib.py:GUARD_DIRS:值不同', 'v7/fwdv7lib.py:LATE_KIND:舊無', 'v7/fwdv7lib.py:LATE_TAG:v7無', 'v7/fwdv7lib.py:MODULES:值不同', 'v7/fwdv7lib.py:OPERATOR_ACK:舊無', 'v7/fwdv7lib.py:RECORD_PATTERNS:值不同', 'v7/fwdv7lib.py:RELEASES_USED:舊無', 'v7/fwdv7lib.py:REL_RE:舊無', 'v7/fwdv7lib.py:REL_SECTION:舊無', 'v7/fwdv7lib.py:TIME_SKEW:舊無', 'v7/fwdv7lib.py:TOOL:值不同', 'v7/fwdv7lib.py:V6DIR:v7無', 'v7/fwdv7lib.py:V7DIR:舊無
+[OK] R03_v4 v7 對凍結模組／np／pd 的屬性寫入不超出 v4：{'v7/fwdv7lib.py': ['pd.read_csv']}
+[OK] R04_v4 使用到的凍結名稱集合 v4＝v7（7 對）：equal
+[OK] R03_v5 v7 對凍結模組／np／pd 的屬性寫入不超出 v5：none
+[OK] R04_v5 使用到的凍結名稱集合 v5＝v7（7 對）：equal
+[OK] R03_v6 v7 對凍結模組／np／pd 的屬性寫入不超出 v6：none
+[OK] R04_v6 使用到的凍結名稱集合 v6＝v7（7 對）：equal
+[OK] R06 monthly_check：COLS_V1／COLS／KEYS／EXKEYS／FWD0／RN／N15_DATE v4＝v5＝v6＝v7：{'COLS_V1': True, 'COLS': True, 'KEYS': True, 'EXKEYS': True, 'FWD0': True, 'RN': True, 'N15_DATE': True}
+[OK] R05 lib 規則／程序常數 v4＝v5＝v6＝v7（HIST_END／FWD_SEG_START／HALT_CAP／CAL_MIN_STOCKS／TPE_CLOSE_UTC／ANCHOR_COMMIT／E50_CODE／TSD_COLS／SEG_FIELDS／PANEL_KEYS）：{'HIST_END': True, 'FWD_SEG_START': True, 'HALT_CAP': True, 'CAL_MIN_STOCKS': True, 'TPE_CLOSE_UTC': True, 'ANCHOR_COMMIT': True, 'E50_CODE': True, 'TSD_COLS': True, 'SEG_FIELDS': True, 'PANEL_KEYS': True}
+[OK] R05b v6→v7 SETTLE_MD、RATIO_TOL 相同（E1 定案、E3 容差）：('Constant(value=2)', 'Constant(value=1e-06)')
+[OK] R07 v6→v7：規則函式的遞移呼叫閉包中有改動的本地函式（依名稱解析，保守：同名方法全算），且其改動只在字串中的版本號（v6→v7）：{'hit': {'monthly_check_v{}.py:write_rows': 'fwdv{}lib.py:append_row:diff', 'picks_snapshot_v{}.py:write_snapshot': 'fwdv{}lib.py:append_row:diff'}, 'string_only': [('fwdv{}lib.py:append_row:diff', True), ('fwdv{}lib.py:append_row:diff', True)]}
+完成：30/30 OK
