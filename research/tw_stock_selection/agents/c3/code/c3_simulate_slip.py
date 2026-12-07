@@ -3,7 +3,7 @@
 simulate_slip＝benchmark/benchlib_v14.py（sha256 9a2ff471…，所鎖版本）第 191～221 行 simulate() 的逐字複製，只改兩處：
   (1) 函式名 simulate → simulate_slip，並加參數 slip（預設＝benchlib_v14.ETF_SLIP＝0.001）；
   (2) etf_trade_cost(...) 呼叫加 slip=slip。
-其餘位元不變（本檔由程式自 benchlib_v14.py 原文轉出）；slip＝0.001 時須與 benchlib_v14.simulate 逐位相同（test_c3.py T09）。
+其餘位元不變（本檔由程式自 benchlib_v14.py 原文轉出）；本檔由 c3_rules 以絕對路徑載入（G-P2）；slip＝0.001 時須與 benchlib_v14.simulate 逐位相同（test_c3.py T09）。
 壓力版「滑價每邊＋0.2%」＝slip 0.001＋0.002＝0.003（CR 4.3）；「成本×2」直接用 benchlib_v14.simulate 的 cost_mult＝2.0（不用本檔）。
 本檔不讀任何資料檔。
 """
@@ -12,15 +12,22 @@ from pathlib import Path
 import numpy as np, pandas as pd
 
 _BENCH = Path(__file__).resolve().parents[3] / 'benchmark'
+_B14_SHA = '9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900'   # PREREG 1.2 所鎖 benchlib_v14.py
 
 
-def _load(name, fn):
-    spec = importlib.util.spec_from_file_location(name, str(_BENCH / fn))
-    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+def _load_verified(name, path, sha):
+    """以絕對路徑讀檔位元組 → 核 sha → 由同一位元組 exec（不經 sys.path，G-P2；不先執行後核對，G-C1）。"""
+    import hashlib
+    src = Path(path).read_bytes()
+    if hashlib.sha256(src).hexdigest() != sha:
+        raise ImportError(f'{path} sha256 與所鎖值不符')
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    m = importlib.util.module_from_spec(spec)
+    exec(compile(src, str(path), 'exec'), m.__dict__)
     return m
 
 
-_B14 = _load('c3_benchlib_v14_for_slip', 'benchlib_v14.py')
+_B14 = _load_verified('c3_benchlib_v14_for_slip', _BENCH / 'benchlib_v14.py', _B14_SHA)
 START, LAG, CAPITAL, COST_MULT, ETF_SLIP = _B14.START, _B14.LAG, _B14.CAPITAL, _B14.COST_MULT, _B14.ETF_SLIP
 etf_trade_cost = _B14.etf_trade_cost
 STRESS_SLIP = 0.003            # 0.1%＋0.2%（CR 4.3）

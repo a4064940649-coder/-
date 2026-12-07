@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""C3 程式單元測試（PREREG v3.5 8.1(c)；D-035）。一律：cd agents/c3/code && python3 -I -B run_tests.py
-全部只用合成資料（亂數種子固定）；唯一讀真實檔的是 T01（只讀 e50 的 date 欄與 trading_days.txt 以核對日數，不讀價格）
-與 T23（benchlib 檔 sha256）。不計算任何真實 C3 格的報酬或績效。各測試預期值見 EXPECTED.txt。"""
+"""C3 程式單元測試（PREREG v3.6 8.1(c)；D-035、D-037）。一律：cd agents/c3/code && python3 -I -B test_c3.py
+全部只用合成資料（亂數種子固定）；讀真實檔的只有 T01（只讀 e50 的 date 欄與 trading_days.txt 以核對日數，不讀價格）、
+T23（benchlib 檔 sha256）、T25（c3 程式與三資料檔的 sha256 位元組雜湊、帳本 verify 與成員列；不載入資料、不算報酬）。
+不計算任何真實 C3 格的報酬或績效。各測試預期值見 EXPECTED.txt。"""
 import sys, unittest, types, math
 from pathlib import Path
 import numpy as np, pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c3_rules as R                      # noqa: E402
-from c3_simulate_slip import simulate_slip   # noqa: E402
+simulate_slip = R.simulate_slip              # c3_rules 以絕對路徑載入（G-P2）
 
 B14 = R.B14
 SEED = 20261207
@@ -272,10 +273,24 @@ class T(unittest.TestCase):
     # T20 F-5 分支
     def test_T20_F5(self):
         ok = dict(cond_cagr=True, cond_mdd=True, cond_mdd_strict=False)
-        st = {'cost_x2': ok, 'slip_plus_0.2pct': ok}
-        self.assertTrue(R.eval_F5(st, 'S')[0]); self.assertFalse(R.eval_F5(st, 'H1')[0])
-        self.assertFalse(R.eval_F5({'cost_x2': ok}, 'S')[0])
-        self.assertFalse(R.eval_F5({'cost_x2': ok, 'slip_plus_0.2pct': dict(ok, cond_cagr=False)}, 'L')[0])
+        j = lambda br, pr: dict(variants={'realized': dict(branch=br, primary=pr)})
+        st = lambda b='BVOL', c2=ok: {'cost_x2': dict(bench=b, compare=ok), 'slip_plus_0.2pct': dict(bench=b, compare=c2)}
+        self.assertTrue(R.eval_F5(st(), j('S', 'BVOL'))[0])                       # S：W3＝cond_mdd
+        self.assertEqual(R.eval_F5(st(), j('S', 'BVOL'))[1]['w3'], 'W3')
+        self.assertFalse(R.eval_F5(st('B0050'), j('H1', 'B0050'))[0])            # H1：W3_strict 不成立 → 不過
+        self.assertEqual(R.eval_F5(st('B0050'), j('H1', 'B0050'))[1]['w3'], 'W3_strict')
+        self.assertTrue(R.eval_F5(st(), j('H2', 'BVOL'))[0]); self.assertTrue(R.eval_F5(st(), j('L', 'BVOL'))[0])
+        self.assertFalse(R.eval_F5(st(c2=dict(ok, cond_cagr=False)), j('L', 'BVOL'))[0])
+        with self.assertRaises(R.C3Error):
+            R.eval_F5(st(), j('XX', 'BVOL'))                                      # 未知分支
+        with self.assertRaises(R.C3Error):
+            R.eval_F5(st(), j(None, None))
+        with self.assertRaises(R.C3Error):
+            R.eval_F5(st('BVOL'), j('H1', 'B0050'))                               # 壓力版比較基準 ≠ 主要基準（誤傳）
+        with self.assertRaises(R.C3Error):
+            R.eval_F5(st(), j('H1', 'BVOL'))                                      # primary 與分支不符
+        with self.assertRaises(R.C3Error):
+            R.eval_F5({'cost_x2': dict(bench='BVOL', compare=ok)}, j('S', 'BVOL'))  # 只給一版
 
     # T21 PBO 輸入 T
     def test_T21_pbo_T(self):
@@ -287,9 +302,16 @@ class T(unittest.TestCase):
 
     # T22 F-4 與最終
     def test_T22_F4_final(self):
-        self.assertTrue(R.eval_F4({'C3-M2': 0.1, 'C3-M3': 0.1, 'C3-M4': 0.1}, 1.0, 0.9, 0.9)[0])
-        self.assertFalse(R.eval_F4({'C3-M2': 0.0, 'C3-M3': 0.1, 'C3-M4': 0.1}, 1.0, 0.9, 0.9)[0])
-        self.assertFalse(R.eval_F4({'C3-M2': 0.1, 'C3-M3': 0.1, 'C3-M4': 0.1}, 1.0, 1.0, 0.9)[0])
+        ok3 = {'C3-M2': 0.1, 'C3-M3': 0.1, 'C3-M4': 0.1}
+        self.assertTrue(R.eval_F4(ok3, ok3, 1.0, 0.9, 0.9)[0])
+        self.assertFalse(R.eval_F4(ok3, None, 1.0, 0.9, 0.9)[0])                 # 只給一組（compare）→ 不過
+        self.assertFalse(R.eval_F4(None, ok3, 1.0, 0.9, 0.9)[0])                 # 只給一組（judge）→ 不過
+        self.assertFalse(R.eval_F4(ok3, dict(ok3, **{'C3-M4': 0.0}), 1.0, 0.9, 0.9)[0])   # judge 組任一 ≤0
+        self.assertFalse(R.eval_F4(ok3, dict(ok3, **{'C3-M3': -0.01}), 1.0, 0.9, 0.9)[0])
+        self.assertFalse(R.eval_F4(dict(ok3, **{'C3-M2': 0.0}), ok3, 1.0, 0.9, 0.9)[0])   # compare 組 ＝0
+        self.assertFalse(R.eval_F4(ok3, {'C3-M2': 0.1, 'C3-M3': 0.1}, 1.0, 0.9, 0.9)[0])  # 缺格
+        self.assertFalse(R.eval_F4(ok3, ok3, 1.0, 1.0, 0.9)[0])
+        self.assertFalse(R.eval_F4(ok3, ok3, 1.0, 0.9, 1.0)[0])
         allf = {k: True for k in ('F-1', 'F-2', 'F-3', 'F-4', 'F-5')}
         self.assertEqual(R.final_verdict(True, False, allf), 'C3 通過')
         self.assertEqual(R.final_verdict(False, False, allf), '不通過（D 段閘門）')
@@ -303,6 +325,77 @@ class T(unittest.TestCase):
         os.environ.pop('C3_STAGE_AUTHORIZED', None)
         with self.assertRaises(R.C3Error):
             R.run_stage('D')
+
+    # T25 run_stage 授權閘門（G-C1）：不載入真實資料
+    def test_T25_stage_gate(self):
+        import os
+        old = os.environ.get('C3_STAGE_AUTHORIZED')
+        txt = R.PREREG_FILE.read_text(encoding='utf-8')
+        sec = {k: R.file_sha256(f()) for k, f in R.SEC9_FILES.items()}
+        good = '九、定版時才填的欄位\n' + '；'.join(f'{k}＝{v}' for k, v in sec.items()) + '\n附錄 B：'
+        ok_ledger = lambda seg, rid: None
+        class Sentinel(Exception):
+            pass
+        def boom(*a, **k):
+            raise Sentinel()
+        orig = R.B14.Data
+        try:
+            for tag in ('', 'D:', 'D:abc', 'H:5', 'D:5x'):
+                os.environ['C3_STAGE_AUTHORIZED'] = tag
+                with self.assertRaises(R.C3Error):
+                    R.run_stage('D', _ledger=ok_ledger, _sec9_text=good)        # 格式不符（或段別不符）
+            os.environ['C3_STAGE_AUTHORIZED'] = 'D:999999'
+            with self.assertRaises(R.C3Error):
+                R.run_stage('D')                                                  # 真帳本：無此序 → 拒絕
+            os.environ['C3_STAGE_AUTHORIZED'] = 'D:1'
+            with self.assertRaises(R.C3Error):
+                R.run_stage('D')                                                  # 真帳本：序 1 非 C3-D 列 → 拒絕
+            self.assertEqual(R.prereg_sec9_sha(txt)['c3_rules.py'], None)        # v3.6 第九節 code sha 未填
+            with self.assertRaises(R.C3Error):
+                R.run_stage('D', _ledger=ok_ledger)                               # 第九節未填 → 拒絕
+            bad = good.replace(sec['A13Rate'], '0' * 64)
+            with self.assertRaises(R.C3Error):
+                R.run_stage('D', _ledger=ok_ledger, _sec9_text=bad)               # 資料 sha 不符 → 拒絕
+            bad2 = good.replace(sec['c3_simulate_slip.py'], '1' * 64)
+            with self.assertRaises(R.C3Error):
+                R.run_stage('D', _ledger=ok_ledger, _sec9_text=bad2)              # slip 程式 sha 不符 → 拒絕
+            R.B14.Data = boom
+            with self.assertRaises(Sentinel):
+                R.run_stage('D', _ledger=ok_ledger, _sec9_text=good)              # 全過 → 才建 Data（以哨兵攔截，不讀資料）
+            with self.assertRaises(R.C3Error):
+                R.run_stage('F', _ledger=ok_ledger, _sec9_text=good)              # F 段不在本函式
+        finally:
+            R.B14.Data = orig
+            if old is None:
+                os.environ.pop('C3_STAGE_AUTHORIZED', None)
+            else:
+                os.environ['C3_STAGE_AUTHORIZED'] = old
+        self.assertIsNone(R._STAGE['active'])
+
+    # T26 run_cell 對 benchlib Data 物件須經 run_stage（G-C1）
+    def test_T26_run_cell_guard(self):
+        D = synth_data()
+        Fake = type('Data', (), {})
+        fd = Fake(); fd.__dict__.update(vars(D))
+        with self.assertRaises(R.C3Error):
+            R.run_cell(fd, 'C3-M1')
+        R._STAGE['active'] = 'D'
+        try:
+            self.assertTrue(R.run_cell(fd, 'C3-M1').equals(R.run_cell(D, 'C3-M1')))
+        finally:
+            R._STAGE['active'] = None
+
+    # T27 F-4 (ii) judge 呼叫參數與取值（G-B1）
+    def test_T27_F4_judge(self):
+        rec = []
+        f = lambda *a, **k: rec.append((a[1:], k)) or {}
+        r = pd.Series([0.0, 0.0, 0.0], index=pd.bdate_range('2008-01-02', periods=3))
+        R.judge_call_F4(r, 'SHA_M2', '2027-01-04', '2030-12-31', 'm.json', judge15=f)
+        self.assertEqual(rec[0], (('2007-12-31', '2026-11-20', '2027-01-04', '2030-12-31'),
+                                  dict(strategy_start='2008-01-02', strategy_sha256='SHA_M2', declared_sigma=None, p_adj=None,
+                                       p_adj_source=None, with_sensitivity=True, data_ext='m.json')))
+        j = dict(variants={'realized': dict(detail={'BVOL': dict(sharpe_ann_diff=0.123)}, beat=None)}, final=False)
+        self.assertEqual(R.judge_sharpe_diff(j), 0.123)                           # 暫定與否不論
 
     # T24 合成全流程：7 格可跑、無缺值、首日＝基期次日
     def test_T24_synthetic_all_cells(self):

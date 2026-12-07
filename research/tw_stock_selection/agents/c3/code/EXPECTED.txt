@@ -1,7 +1,8 @@
-C3 程式單元測試預期值（PREREG_DRAFT v3.5 8.1(c)；D-035；交 MON 確認）  C3-H  2026-12-07（UTC）
+C3 程式單元測試預期值（PREREG_DRAFT v3.6 8.1(c)；D-035、D-037；交 MON 確認）  C3-H  2026-12-07（UTC）
 ==========================================================================================
-執行：cd research/tw_stock_selection/agents/c3/code && python3 -I -B test_c3.py   （輸出見 TEST_LOG.txt；24 項）
-資料：除 T01（只讀 e50_spliced.csv 的 date 欄與 trading_days.txt，核對日數）與 T23（benchlib 四檔 sha256）外，全部為合成資料
+執行：cd research/tw_stock_selection/agents/c3/code && python3 -I -B test_c3.py   （輸出見 TEST_LOG.txt；27 項）
+資料：除 T01（只讀 e50_spliced.csv 的 date 欄與 trading_days.txt，核對日數）、T23（benchlib 四檔 sha256）、T25（PREREG 第九節文字、
+      governance 帳本只讀〔gov03_registry.verify／last_row〕、c3 程式與三資料檔 sha256；不解析資料內容、以哨兵攔截 Data 建構）外，全部為合成資料
       （synth_data：營業日＋1 個週六交易日、3 個停牌日、亂數種子 20261207 或 1～3、日 rf 5e-5）。不計算任何真實 C3 格（含控制格）的報酬或績效。
 判讀：每項列「條文 → 輸入 → 預期」。所有比較照 PREREG 字面（≥、≤、＞、＜ 不互換）。
 
@@ -31,7 +32,8 @@ T12 B1：6.2 H-b S3 的 2004 部分年（合成 r_H：2004-08-02～2007-12-31 �
         n_loss_years＝0、worst_year＝+0.1387913843…（即 MON-60F 所指缺陷）；
         補計：nav_H(2004-12-31)−1＝0.999^110−1＝−0.1042151670960871 → n_loss_years_H＝1、worst_year_H＝−0.1042151670960871 → S3 不過。
     (b) 2004 部分年合計 −5%（每日 0.95^(1/110)−1）：n_loss_years_H＝1、worst_year_H＝−0.05 → S3 不過（虧損年須為 0）。
-    (c) 全期每日 +0.05%：n_loss_years_H＝metrics 值（0）；worst_year_H＝min(0.1387913843…, 1.0005^110−1＝0.0565260921825079)＝0.0565260921825079
+    (c) 全期每日 +0.05%：n_loss_years_H＝metrics 值（0）；worst_year_H＝min(0.1387913843…, 1.0005^110−1)＝0.0565260921825079
+        （≈；此為 float64 1.0005**110−1 的值，真值 0.0565260921825142…；測試以 places＝12 比較，判定不受影響；G-C3）
         （部分年報酬較小，依公式取之；不影響通過）→ S3 通過。
 T13 H-a（6.2；D-033）：兩份 judge 輸出（v1.4、v1.5）皆 final、beat、variants＝declared＋ex_post 皆 beat、底線皆 beat、p_raw 0.001 → 通過；
     p_raw＝0.0125（4p＝0.05）→ 通過（≤0.05）；p_raw＝0.0126（4p＝0.0504）→ H 段失敗；只有 v1.5 輸出 p_raw 0.0126 → 失敗（兩份都核，取嚴）；
@@ -50,11 +52,23 @@ T17 S1～S6 邊界：cagr 0.06、|mdd| 0.20、n_loss 0、worst −0.10、pos12 0
 T18 F-1：final、verdict＝'打贏'、realized＋realized_preoos 皆 beat、floors v1.4／v1.3／v1.2 皆 beat → 通過；暫定、任一 variant 未打贏、底線未打贏、
     variants 缺 realized_preoos → 各自不通過。
 T19 F-3：DSR 0.95／0.95、PBO 0.4999、p_raw 0.001 → 通過；DSR_full 0.9499 → 不過；PBO 0.5 → 不過（＜0.5 嚴格）；p_raw 0.0126 → 不過。
-T20 F-5：W2、W3 成立、W3_strict 不成立：分支 S → 通過；分支 H1 → 不通過（H1 用 W3_strict）；只給一版 → 不通過；W2 不成立 → 不通過。
+T20 F-5（G-B2）：分支與主要基準取自 j15['variants']['realized'] 的 branch／primary。W2、W3 成立、W3_strict 不成立：
+    S／BVOL → 通過（w3＝'W3'）；H1／B0050 → 不通過（w3＝'W3_strict'）；H2／BVOL、L／BVOL → 通過；L 的滑價版 W2（cond_cagr）不成立 → 不通過；
+    報錯（C3Error）：branch＝'XX'；branch＝None；壓力版 bench（BVOL）≠ primary（B0050）；primary 與 _PRIMARY[branch] 不符（H1／BVOL）；只給一版。
 T21 PBO 輸入（B2）：M1～M4 各 4,637 日 → 矩陣 (4637, 4)；4,632 日 → 報錯。
-T22 F-4 與最終：M2～M4 差皆 0.1、M1 sharpe 1.0 ＞ T2、V 0.9 → 通過；任一差＝0 → 不過；M1＝T2 → 不過。
+T22 F-4（G-B1，兩法都須 ＞0）與最終：compare 組與 judge 組 M2～M4 差皆 0.1、M1 sharpe 1.0 ＞ T2 0.9、V 0.9 → 通過；
+    只給 compare 組（judge 組 None）→ 不過；只給 judge 組 → 不過；judge 組 M4＝0 或 M3＝−0.01 → 不過；compare 組 M2＝0 → 不過；
+    judge 組缺 M4 → 不過；M1＝T2 → 不過；M1＝V → 不過。
     final_verdict：全成立 → 「C3 通過」；P0 不過 → 「不通過（D 段閘門）」；H 失敗 → 「不通過（H 段失敗）」；F-5 不過 → 「C3 不通過」。
 T23 benchlib 四檔 sha256 實測＝PREREG 1.2（9a2ff471…、2ec9a540…、83a95957…、063fab08…）；未設 C3_STAGE_AUTHORIZED 時 run_stage('D') 報錯（不讀資料）。
 T24 合成全流程：7 格皆可跑，首日＝基期次一市場日（2004-08-02），無缺值。
+T25 run_stage 授權閘門（2.8(f)；G-C1）：授權字串 ''、'D:'、'D:abc'、'H:5'、'D:5x' → 報錯；真帳本 'D:999999'（無此序）→ 報錯；
+    真帳本 'D:1'（序 1 題目代號非 C3-D）→ 報錯；現行 PREREG 第九節 c3_rules.py 值＝None（未填）→ 報錯；
+    第九節 A13Rate 值錯 → 報錯；c3_simulate_slip.py 值錯 → 報錯；全部相符 → 才建 Data（以哨兵例外攔截，不讀資料）；run_stage('F') → 報錯；
+    結束後 _STAGE['active'] 為 None。
+T26 run_cell 守門（2.8(f)）：類別名為 Data 的物件在 run_stage 外呼叫 run_cell → 報錯；_STAGE 設為 'D' 時可跑，輸出與合成 Data 相同（equals）。
+T27 F-4 judge 法（G-B1）：judge_call_F4 呼叫參數＝('2007-12-31','2026-11-20',F_start,F_end)，strategy_start＝'2008-01-02'，strategy_sha256＝SHA_k，
+    declared_sigma＝None，p_adj＝None，p_adj_source＝None，with_sensitivity＝True，data_ext＝MANIFEST_F；
+    judge_sharpe_diff 取 variants['realized']['detail']['BVOL']['sharpe_ann_diff']（0.123；final False 亦取值）。
 
-未涵蓋（另行）：PBO、SPA、DSR、p_adj 的數值（由 MON 以 mtlib 產生，6.5）；真 judge 的執行（MON-60F 已做合成煙霧測試）；F 延伸資料載入（1.3 前提未成立）。
+未涵蓋（另行）：PBO、SPA、DSR、p_adj 的數值（由 MON 以 mtlib 產生，6.5）；真 judge 的執行（MON-60F 已做合成煙霧測試）；F 延伸資料載入與 F 段驅動程式（1.3 前提未成立；依 8.2 另經 MON 審、另記 sha，G-C2）；H 段 run_stage 不另核 D 段 P0 凍結紀錄（見 REVIEW_QUESTIONS 第 9 點）。

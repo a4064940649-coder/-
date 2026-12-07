@@ -1,51 +1,69 @@
 #!/usr/bin/env python3
-"""C3 VOL-TREND 程式（PREREG_DRAFT v3.5 第二節規則、2.8 凍結、6.1～6.3 判定；Stage 0(c)，D-035）。一律 python3 -I -B 執行。
+"""C3 VOL-TREND 程式（PREREG_DRAFT v3.6 第二節規則、2.8 凍結、6.1～6.3 判定；Stage 0(c)，D-035、D-037）。一律 python3 -I -B 執行。
 
 只實作 PREREG 條文，不加任何規則；所有參數為下方常數（事前寫死）。
-讀取範圍：benchmark/benchlib_v14.py（所鎖規則）、benchmark/benchlib.py（v1.5 附加底線，只在 F 段函式內載入）；
-  資料只經 benchlib_v14.Data（PREREG 1.1 三檔）載入；calendar_day_counts() 只讀 e50 的 date 欄與 trading_days.txt（核對日數，不讀價格）。
-不讀 governance/、live_tracking、任何他題序列。p_adj、DSR、PBO 不在本程式計算（6.5：p_adj 只由 MON 以 mtlib 產生），由呼叫端傳入。
-真實資料的 Stage 執行（run_stage）須在 PREREG 定版且該段登記列入帳後，以環境變數 C3_STAGE_AUTHORIZED＝<登記列 id> 執行；本檔測試只用合成資料。
+讀取範圍：benchmark/benchlib_v14.py（所鎖規則）、benchmark/benchlib.py（v1.5 附加底線，只在需要時載入）——兩者皆「讀檔位元組 → 核 PREREG 1.2 sha →
+  由同一位元組 compile/exec」（G-C1）；同目錄 c3_simulate_slip.py 以絕對路徑載入（G-P2）。資料只經 benchlib_v14.Data（PREREG 1.1 三檔）載入；
+  calendar_day_counts() 只讀 e50 的 date 欄與 trading_days.txt（核對日數，不讀價格）。
+run_stage 的授權閘門另讀：agents/c3/PREREG_DRAFT.txt 第九節（code 與資料 sha）、governance/gov03_registry.py verify 與 trial_registry.csv（只讀；登記列核對）。
+不讀 live_tracking、任何他題序列。p_adj、DSR、PBO 不在本程式計算（6.5、F-3：由 MON 以 mtlib 產生），由呼叫端傳入。
+真實資料（benchlib 的 Data 物件）只能經 run_stage 執行 7 格（G-C1）；本檔測試只用合成資料。記憶體內替換函式等攻擊本程式防不住，
+最終控制為 PREREG 2.8(e) 的 MON 獨立重跑。
 """
-import os, math, hashlib, importlib.util
+import os, sys, re, math, hashlib, importlib.util
 from pathlib import Path
 import numpy as np, pandas as pd
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]                      # research/tw_stock_selection
 BENCH = ROOT / 'benchmark'
+PREREG_FILE = HERE.parent / 'PREREG_DRAFT.txt'
+GOV_REGISTRY = ROOT / 'governance' / 'gov03_registry.py'
 
-
-def _load(name, fn):
-    spec = importlib.util.spec_from_file_location(name, str(BENCH / fn))
-    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-    return m
-
-
-B14 = _load('c3_benchlib_v14', 'benchlib_v14.py')
-_B15 = None
-
-
-def b15():
-    """v1.5（benchmark/benchlib.py）；只在 F 段與 H 段 v1.5 judge 時載入。"""
-    global _B15
-    if _B15 is None:
-        _B15 = _load('c3_benchlib_v15', 'benchlib.py')
-    return _B15
-
-
-import sys  # noqa: E402
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))   # 同目錄（python3 -I 不自動加入）
-from c3_simulate_slip import simulate_slip, STRESS_SLIP   # noqa: E402
-
-# ---------------------------------------------------------------- PREREG 1.2 所鎖檔（MON 執行前 sha256sum 核對；本函式為輔助，不取代 MON）
+# ---------------------------------------------------------------- PREREG 1.2 所鎖檔（MON 執行前另以 sha256sum 核對並留證據，6.5）
 LOCKED_SHA = {
     'benchlib_v14.py': '9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900',
     'benchlib_v13.py': '2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c',
     'benchlib_v12.py': '83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e',
     'benchlib.py': '063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9',
 }
+
+
+class C3Error(ValueError):
+    pass
+
+
+def _sha_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def _load_verified(name, path, sha=None):
+    """讀檔位元組 →（給 sha 時）核 sha → 由同一位元組 compile/exec；不經 sys.path、不先執行後核對（G-C1、G-P2）。"""
+    path = Path(path).resolve()
+    src = path.read_bytes()
+    if sha is not None and _sha_bytes(src) != sha:
+        raise C3Error(f'{path.name} sha256 {_sha_bytes(src)} ≠ 所鎖 {sha}，停止')
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    m = importlib.util.module_from_spec(spec)
+    exec(compile(src, str(path), 'exec'), m.__dict__)
+    return m
+
+
+B14 = _load_verified('c3_benchlib_v14', BENCH / 'benchlib_v14.py', LOCKED_SHA['benchlib_v14.py'])
+_B15 = None
+
+
+def b15():
+    """v1.5（benchmark/benchlib.py）；只在需要時載入（核 sha 後執行）。"""
+    global _B15
+    if _B15 is None:
+        _B15 = _load_verified('c3_benchlib_v15', BENCH / 'benchlib.py', LOCKED_SHA['benchlib.py'])
+    return _B15
+
+
+_SLIP = _load_verified('c3_simulate_slip_mod', HERE / 'c3_simulate_slip.py')
+simulate_slip, STRESS_SLIP = _SLIP.simulate_slip, _SLIP.STRESS_SLIP
+
 
 # ---------------------------------------------------------------- 第二節規則參數（事前寫死）
 SIGMA_C = 0.15          # 2.2 σ_c
@@ -70,10 +88,6 @@ SEG = {
 H_TRAIN = ('2003-06-30', '2004-07-30')
 D_TRAIN = ('2007-12-31', '2026-11-20')
 H_PARTIAL_YEAR = 2004   # 6.2 H-b S3（B1）
-
-
-class C3Error(ValueError):
-    pass
 
 
 # ================================================================ 2.3、2.4 月底與趨勢
@@ -165,8 +179,14 @@ def targets(D, cell):
 
 
 # ================================================================ 2.6 執行與壓力版（3.2）
+_STAGE = {'active': None}
+
+
 def run_cell(D, cell, cost_mult=COST_MULT, slip=None):
-    """r＝out['ret'].iloc[1:]（2.6）。slip＝None 用 benchlib_v14.simulate；給 slip 用逐位複製版 simulate_slip。"""
+    """r＝out['ret'].iloc[1:]（2.6）。slip＝None 用 benchlib_v14.simulate；給 slip 用逐位複製版 simulate_slip。
+    D 為 benchlib 的 Data（真實資料）時，只能在 run_stage 授權後呼叫（G-C1）。"""
+    if type(D).__name__ == 'Data' and not _STAGE['active']:
+        raise C3Error('真實資料（benchlib Data）只能經 run_stage 執行（G-C1；8.1、8.2）')
     tg = targets(D, cell)
     if slip is None:
         out = B14.simulate(D.IDX, D.C, D.TRADED, D.rf, tg, lag=LAG, t0=D.t0, capital=CAPITAL, cost_mult=cost_mult)
@@ -388,10 +408,28 @@ def pbo_matrix(r_by_cell, expected_T=SEG['D']['n_days']):
     return df
 
 
-def eval_F4(diffs_main, sharpe_M1, sharpe_T2, sharpe_V):
-    """F-4：k∈{M2,M3,M4} 對 B-VOL(σ*_k) 的 sharpe_ann_diff ＞0；M1 sharpe ＞ C3-T2、C3-V。diffs_main＝{k: diff}。"""
-    reasons = [f'{k} sharpe_ann_diff＝{diffs_main.get(k)}（須 ＞0）' for k in ('C3-M2', 'C3-M3', 'C3-M4')
-               if not (diffs_main.get(k) is not None and diffs_main[k] > 0)]
+def judge_call_F4(r_k, sha_k, F_start, F_end, MANIFEST_F, judge15=None):
+    """F-4 (ii)（G-B1）：benchlib.judge(r_k^F，與 2.8(d) F 段相同窗與參數，strategy_sha256＝SHA_k，p_adj＝None)。"""
+    judge15 = judge15 or b15().judge
+    return judge15(r_k, '2007-12-31', '2026-11-20', F_start, F_end, strategy_start='2008-01-02', strategy_sha256=sha_k,
+                   declared_sigma=None, p_adj=None, p_adj_source=None, with_sensitivity=True, data_ext=MANIFEST_F)
+
+
+def judge_sharpe_diff(j):
+    """F-4 (ii) 取值：variants['realized']['detail']['BVOL']['sharpe_ann_diff']（暫定與否不論）。"""
+    return float(j['variants']['realized']['detail']['BVOL']['sharpe_ann_diff'])
+
+
+def eval_F4(diffs_compare, diffs_judge, sharpe_M1, sharpe_T2, sharpe_V):
+    """F-4（G-B1）：k∈{M2,M3,M4} 兩法都須 ＞0：(i) compare 式 sharpe_ann_diff；(ii) judge 式（judge_sharpe_diff）。兩組都須三格齊全；
+    另 M1 sharpe ＞ C3-T2、C3-V。"""
+    reasons = []
+    for nm, dd in (('compare', diffs_compare), ('judge', diffs_judge)):
+        dd = dd or {}
+        for k in ('C3-M2', 'C3-M3', 'C3-M4'):
+            v = dd.get(k)
+            if v is None or not np.isfinite(v) or not v > 0:
+                reasons.append(f'{nm}：{k} sharpe_ann_diff＝{v}（須 ＞0）')
     if not sharpe_M1 > sharpe_T2:
         reasons.append('M1 sharpe 未 ＞ C3-T2')
     if not sharpe_M1 > sharpe_V:
@@ -399,19 +437,37 @@ def eval_F4(diffs_main, sharpe_M1, sharpe_T2, sharpe_V):
     return not reasons, reasons
 
 
-def eval_F5(stress_compares, branch):
-    """F-5：成本×2、+0.2% 滑價兩版對 F-1 realized 分支主要基準的 W2（cond_cagr）、W3（cond_mdd；H1 分支為 cond_mdd_strict）仍成立。
-    stress_compares＝{版本: benchlib.compare(壓力版, 主要基準, …) 輸出}。"""
-    w3 = 'cond_mdd_strict' if branch == 'H1' else 'cond_mdd'
+BRANCHES = ('S', 'H1', 'H2', 'L')
+STRESS_KEYS = ('cost_x2', 'slip_plus_0.2pct')
+
+
+def eval_F5(stress, j15):
+    """F-5（G-B2）：分支與主要基準一律取自 F-1 的 j15['variants']['realized']（branch、primary）；分支 ∉ {S,H1,H2,L} 報錯。
+    stress＝{'cost_x2': {'bench': 基準鍵, 'compare': benchlib.compare(壓力版, 主要基準, …) 輸出}, 'slip_plus_0.2pct': {…}}；
+    基準鍵須＝primary，否則報錯。W2＝cond_cagr；W3 鍵依 benchlib_v14._REQ[branch][primary]（H1 → W3_strict＝cond_mdd_strict）。"""
+    v = j15['variants']['realized']
+    branch, primary = v.get('branch'), v.get('primary')
+    if branch not in BRANCHES:
+        raise C3Error(f'F-5：未知分支 {branch!r}（須 S／H1／H2／L）')
+    if primary != B14._PRIMARY[branch]:
+        raise C3Error(f'F-5：主要基準 {primary!r} 與分支 {branch} 不符')
+    req = B14._REQ[branch][primary]
+    w3 = [c for c in req if c.startswith('W3')]
+    if 'W2' not in req or len(w3) != 1:
+        raise C3Error(f'F-5：分支 {branch} 主要基準要求 {req} 無 W2／W3')
+    w3k = B14._COND[w3[0]]
+    if set(stress) != set(STRESS_KEYS):
+        raise C3Error(f'F-5：壓力版須恰為 {STRESS_KEYS}，收到 {sorted(stress)}')
     reasons = []
-    for k, c in stress_compares.items():
+    for k in STRESS_KEYS:
+        if stress[k].get('bench') != primary:
+            raise C3Error(f'F-5：{k} 的比較基準 {stress[k].get("bench")!r} ≠ 主要基準 {primary}')
+        c = stress[k]['compare']
         if not c['cond_cagr']:
             reasons.append(f'{k} W2 不成立')
-        if not c[w3]:
-            reasons.append(f'{k} {"W3_strict" if branch == "H1" else "W3"} 不成立')
-    if set(stress_compares) != {'cost_x2', 'slip_plus_0.2pct'}:
-        reasons.append('壓力版須兩版')
-    return not reasons, reasons
+        if not c[w3k]:
+            reasons.append(f'{k} {w3[0]} 不成立')
+    return not reasons, dict(branch=branch, primary=primary, w3=w3[0], reasons=reasons)
 
 
 def final_verdict(p0, h_failed, f_results):
@@ -457,28 +513,74 @@ def verify_locked_sha():
 
 
 # ================================================================ 真實資料執行（須授權；測試不呼叫）
-def _require_authorized(seg):
+SEC9_FILES = {'c3_rules.py': lambda: HERE / 'c3_rules.py', 'c3_simulate_slip.py': lambda: HERE / 'c3_simulate_slip.py',
+              'e50_spliced': lambda: B14.E50_FILE, 'trading_days': lambda: B14.TD_FILE, 'A13Rate': lambda: B14.RATE_FILE}
+
+
+def prereg_sec9_sha(text=None):
+    """自 PREREG 第九節（「九、定版時才填的欄位」至「附錄 B」）讀 <鍵>＝<64 位 hex>；未填者為 None。"""
+    text = PREREG_FILE.read_text(encoding='utf-8') if text is None else text
+    i = text.index('九、定版時才填的欄位'); j = text.index('附錄 B：', i)
+    sec = text[i:j]
+    out = {}
+    for k in SEC9_FILES:
+        m = re.findall(re.escape(k) + r'＝([0-9a-f]{64})', sec)
+        out[k] = m[0] if len(m) == 1 else None
+    return out
+
+
+def ledger_check(seg, row_id):
+    """G-C1 (1)：gov03_registry.verify() 通過，且帳本有 序＝row_id 的列、其題目代號以 'C3-<段>' 開頭。只讀。"""
+    G = _load_verified('c3_gov03_registry_ro', GOV_REGISTRY)
+    G.verify()
+    _, rows = G.last_row()
+    hit = [r for r in rows if r['序'].strip() == str(row_id)]
+    if len(hit) != 1:
+        raise C3Error(f'帳本無 序＝{row_id} 的登記列')
+    if not hit[0]['題目代號'].startswith(f'C3-{seg}'):
+        raise C3Error(f'序 {row_id} 的題目代號 {hit[0]["題目代號"]!r} 不是 C3-{seg} 段登記列')
+    return hit[0]
+
+
+def _require_authorized(seg, ledger=None, sec9_text=None):
+    """G-C1：(1) 授權字串 C3_STAGE_AUTHORIZED＝'<段>:<登記列序>'，該列存在於帳本且 verify 通過；(2) benchlib 所鎖 sha；
+    (3) c3_rules.py、c3_simulate_slip.py 與三資料檔 sha＝PREREG 第九節值（第九節未填即不得執行）。"""
     tag = os.environ.get('C3_STAGE_AUTHORIZED', '')
-    if not tag.startswith(f'{seg}:'):
+    m = re.fullmatch(rf'{seg}:(\d+)', tag)
+    if not m:
         raise C3Error(f'Stage {seg} 未授權：須 PREREG 定版、{seg} 段登記列入帳、MON 核對錨點後，'
-                      f'以 C3_STAGE_AUTHORIZED="{seg}:<登記列 id>" 執行（8.1、8.2）')
+                      f'以 C3_STAGE_AUTHORIZED="{seg}:<登記列序>" 執行（8.1、8.2）')
+    (ledger or ledger_check)(seg, int(m.group(1)))
     bad = [k for k, (a, e, ok) in verify_locked_sha().items() if not ok]
     if bad:
         raise C3Error(f'所鎖 benchlib sha 不符：{bad}（1.2(c)，停止）')
+    want = prereg_sec9_sha(sec9_text)
+    for k, f in SEC9_FILES.items():
+        if want[k] is None:
+            raise C3Error(f'PREREG 第九節 {k} sha 未填（MON 核後填入前不得執行）')
+        got = file_sha256(f())
+        if got != want[k]:
+            raise C3Error(f'{k} sha256 {got} ≠ 第九節 {want[k]}，停止')
 
 
-def run_stage(seg):
+def run_stage(seg, _ledger=None, _sec9_text=None):
     """Stage 1（D）／Stage 2（H）：只產生 7 格（H 另 2 壓力版）扣成本日報酬，供 2.8(b) 凍結；不計算任何指標（凍結並經 MON 收件後才可計算）。
-    F 段須延伸資料清單，依 1.3 前提另行執行（本函式不處理 F）。"""
-    _require_authorized(seg)
+    F 段執行程式依 PREREG 1.3、8.2 另經 MON 審並記 sha（2027-01 F 段登記前），不在本函式。_ledger／_sec9_text 只供測試注入。"""
     if seg not in ('D', 'H'):
-        raise C3Error('run_stage 只處理 D、H；F 段依 1.3 前提另行執行')
+        raise C3Error('run_stage 只處理 D、H；F 段執行程式另經 MON 審（G-C2）')
+    _require_authorized(seg, _ledger, _sec9_text)
     cfg = SEG[seg]
-    D = B14.Data(cfg['base'])
-    rets = {c: segment_slice(run_cell(D, c), cfg['start'], cfg['end']) for c in CELLS}
-    if seg == 'H':
-        rets.update({f'C3-M1|{k}': segment_slice(v, cfg['start'], cfg['end']) for k, v in run_stress_M1(D).items()})
+    _STAGE['active'] = seg
+    try:
+        D = B14.Data(cfg['base'])
+        rets = {c: segment_slice(run_cell(D, c), cfg['start'], cfg['end']) for c in CELLS}
+        if seg == 'H':
+            rets.update({f'C3-M1|{k}': segment_slice(v, cfg['start'], cfg['end']) for k, v in run_stress_M1(D).items()})
+    finally:
+        _STAGE['active'] = None
+    n_cal = calendar_day_counts()[seg]
     for k, r in rets.items():
-        if len(r) != cfg['n_days'] or str(r.index[0].date()) != cfg['start']:
-            raise C3Error(f'{k}：筆數 {len(r)}／首日 {r.index[0].date()} 與 PREREG 不符')
+        if (len(r) != cfg['n_days'] or len(r) != n_cal or str(r.index[0].date()) != cfg['start']
+                or str(r.index[-1].date()) != cfg['end']):
+            raise C3Error(f'{k}：筆數 {len(r)}／首日 {r.index[0].date()}／末日 {r.index[-1].date()} 與 PREREG 或日曆（{n_cal}）不符')
     return rets

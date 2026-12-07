@@ -101,3 +101,16 @@ C3 VOL-TREND 給審查的問題清單（C3-H，2026-12-07 UTC）
        PBO 數值比照 6.5 由 MON 以 mtlib.pbo_cscv 產生。請 MON／總監確認。
    (d) 7.4 第 2 點仍寫「依 C3_V_VALUES.txt」（D-035 C3 未列此處；值與 v1.1 相同），未改。
    (e) 核對日數時曾以 head 檢視 e50_spliced.csv 表頭，順帶顯示第一列（2003-07-01 的 0050 含息指數一筆）；未讀或計算任何 C3 格報酬。程式 calendar_day_counts 只讀 date 欄。
+
+9. PREREG v3.6 與程式（D-037、AUDIT_MON60G）修改時發現的事項（C3-H，2026-12-07 UTC；本組未自行裁決）
+   (a) 登記列命名：2.8(f) 閘門以帳本 序＝授權字串所指 id、且題目代號以「C3-D／C3-H／C3-F」開頭判定為該段登記列。GOV 追加 C3 登記列時須依此命名
+       （v3.6 已寫入 2.8(f)）；若 GOV 另有命名慣例，請 GOV／總監確認後改程式（code sha 會變）。
+   (b) 讀取範圍：閘門須唯讀 PREREG_DRAFT.txt（第九節）與 governance/gov03_registry.py（verify／last_row 讀帳本），並計算 c3 程式與三資料檔 sha256；
+       這超出 D-035「程式只能讀 PREREG 1.1 所列資料檔與 benchlib」字面，但為 D-037 G-C1 所要求。T25 以真帳本測 'D:999999'、'D:1' 被拒。請總監確認。
+   (c) MON G-C1 另建議「H 段須 FREEZE_C3 有 D 段 P0 通過紀錄」；D-037 只列三項，本次未實作（FREEZE_C3 尚不存在，格式未定）。是否補做請裁決。
+   (d) F 段驅動程式未寫（G-C2 採條文方案：8.2 寫明 2027-01 F 登記列追加前另經 MON 審、另記 sha，只能呼叫已定版規則函式）。
+       eval_F4、eval_F5、judge_call_F4、judge_sharpe_diff 已在 c3_rules 內並有合成測試；延伸資料版 7 格＋2 壓力版的產生仍屬驅動程式。
+   (e) 2.8(f) 閘門無法防止同一行程內替換函式（in-memory），條文已註明最終控制為 2.8(e) MON 獨立重跑。
+   (f) G-B3 依 MON 修法文字寫「依據 D-001～D-036」，總監指示為 D-001～D-037；v3.6 依總監指示寫 D-001～D-037。
+   (g) 第九節 code sha 四檔留空；填入後 test_c3.py T25 中「第九節 c3_rules.py 值＝None」一項將不再成立（該項斷言現行草案未填），
+       屆時須改該斷言（改測試會變 test_c3.py 的 sha，形成循環）。建議 MON 填 sha 前先決定：T25 該項改為「讀第九節值，未填或與實測相符」兩可，或刪除。
