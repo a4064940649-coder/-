@@ -1,0 +1,42 @@
+# FWD-05 v6 前推工具定版 UTC 2026-12-07T03:37:35Z（研究席；路徑相對 agents/mix05/）。
+# v6 程式在 forward/v6/（不放 forward/ 頂層：v4 的 N11 掃描會拒絕 forward/ 頂層未登錄的 .py，v4 須能照常執行 2026-12-31 首判）。
+# v6 程式執行前核對本檔：正在執行的程式（啟動時讀到的位元組）、實際載入的每個模組（實際編譯的位元組）、DATA 依賴；
+# D14：登錄目錄頂層只擋「名稱會遮蔽可被 import 的模組」且不是登錄檔的 .py／.pyc／.so／套件資料夾／符號連結；正式模式另要求本檔與所有列出檔與 git HEAD 相同。
+# 【v6 新檔（執行鏈）】
+edd3445872de20f5950dd4f6c62ed921de62e5b08b010105a5b4fef55073d190  forward/v6/fwdv6lib.py
+72c3e7527c05751a8b5fc82310a2a24819f45ffe31b00e1ccd6f46c574d2f46b  forward/v6/loader_v6.py
+25edc0d659d2e107b34e644f9b79989e6521474ecae0b4f917b81d7220802556  forward/v6/monthly_check_v6.py
+b18ed53fc707705aa47c272a591f9ef0703f5c1d9ce132fb9166807e42cf3c67  forward/v6/forward_eval_v6.py
+f858768f00c01abb426770f61cc5a38feef7eaf376355aba7e1bc637b6c76bdf  forward/v6/picks_snapshot_v6.py
+d8ea5f2af0e41981dccecb710dfdfead74ee7bbc32bd99207925ec72bc570e71  forward/v6/acceptance_check_v6.py
+1b478b9008b926e0c8e78576397d8aa976e614d87a97122216505f54163f6d15  forward/v6/register_inputs_v6.py
+# 事件來源（E2）raw/e50_tr_official/etf_0050_events.csv 與 raw/twt49u 由 git HEAD 讀取，不列入本檔（資料會隨除息更新）。
+# 【資料依賴（未改）：hist_ref_v3.json 沿用 v3；e50_spliced.csv＝N2／D13 凍結含息參考】
+429b5bfb8f28164ab935fc6867967fe4c7fee993c526270313166f1bc524b1bb  forward/hist_ref_v3.json
+57ded5cacd560ca64f2fdbd6712470f5fdf1c894c43a1625407a6fa5b615a5e4  PREREG.txt
+33370507efaebca1fac4ebcf09e02857683f1fe345cbcadc6a3623362a5dc7e3  nav_hist.csv.gz
+54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7  ../s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv
+# 【凍結依賴（sha 與 CODE.sha256、CODE_v2～v5 相同，未改）】
+211eabf5ae269e50edcd562c3e5794311b246f5c3fa14147c24cd87a5234fa16  mix05lib.py
+fa53e800b3971240a0da7803974b0cdc743e8228eeb8f9c46a4bdcbe5f83bb8e  mix04lib_copy.py
+e6b3687d87494eae2d1c2c57f82fefbaf9cea12daf078b0ab142df16b11c7e6d  mix02_mixlib_copy.py
+7ef5f0b0a3c6cb43baf0443447445e97a5e3acbfcb3c62cbd52637ec8bb799c5  forward_eval.py
+d8824ab7ff04a82000b0ef26dcaa3c744a09cbf15e89f133e32dbb28eac22c73  ../swing02/swinglib.py
+201e9a101bbf269f15987bea3054afddad7a231108c289391f153e1405cf0358  ../o_ext_canslim_xs/cslib.py
+f58b2860e35f8c835df4c8b309a72ac074b8012f1807a6034fd74ba071093c8d  ../long_base_v3/longlib.py
+# 程序文件：dc6765ec9acd353254df7113cd13a58e8133e4f5243e5aec9c62ada8225f5d57  forward/FORWARD_SPEC_v6.txt
+# 測試：80f2e4870c3a23555816795a9e6805c8ce97672a7425d02867c96f802013cd80  forward/test_v6/make_code_v6.py
+# 測試：7d99523eaf458e4af18938bacd7cc398eb9e79cb5ad643c9fa8938cb499a072a  forward/test_v6/mon54_e2e_v6.py
+# 測試：cdcd564f8b24cb57a52aba3b025c6514d87352f5680a4338283a0bf6ffb7a271  forward/test_v6/mon54_git_attacks_v6.py
+# 測試：66296576001b6b5a5a49c49caee30fcb966811789e5b7540b22f848470238355  forward/test_v6/mon54_mc_attacks_v6.py
+# 測試：c0474b589c580de03e50f42a3b452671d25609f342818c46d3260da0d450d0a2  forward/test_v6/mon55_data_e2e_v6.py
+# 測試：2a441706484cdabaff96adea8db2f4abdc6b1f0d3a352bba1e7165396ace1b8f  forward/test_v6/mon55_git_env_v6.py
+# 測試：71db68ab9827718e869f45a8454d38717944393763db7ff4b1be889b93af367d  forward/test_v6/test_v6_adv.py
+# 測試：6c9dda5085d177399a5c0f0f5cde2449f6782b09a02beffd99532d33db8abb24  forward/test_v6/test_v6_dfix.py
+# 測試：761a82cba87a73c87e979cb6cfa4474cddf0692cfba41d4166c925fe2d395eea  forward/test_v6/test_v6_efix.py
+# 測試：e15cd1afe6c6fe422e784d0df1306646ff85fb446c8ea7302b72d8d38f6769bd  forward/test_v6/test_v6_fix.py
+# 測試：3db6e4e11157dd07599b1e8dabed1b6992234022d0436aa8019e7a6aa06a7816  forward/test_v6/test_v6_nfix.py
+# 測試：daa56d0b34f0eb3fd81d4ef087f3836469ddf33deba6e83e9b5678ca382eb09d  forward/test_v6/test_v6_regression.py
+# 測試：53cebee7fe25ec48b7d5103fc7da6604cf7662317a19e6a2cf1ca02208cdc49e  forward/test_v6/test_v6_rules_ast.py
+# 測試：1c0f78312a6bbf56ba3c3803094345de5baf027c649d97ef49329d9d7824063e  forward/test_v6/test_v6_v5v6.py
+# 測試：2d8542eed77cd6c568540d7888485c2a769d7894e58490e7477ec60bd668ac52  forward/test_v6/v6fixtures.py

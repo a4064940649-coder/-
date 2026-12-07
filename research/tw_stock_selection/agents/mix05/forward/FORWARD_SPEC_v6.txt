@@ -1,0 +1,168 @@
+MIX-05 前推操作程序 v6（FWD-05，2026-12-07 UTC；研究席）
+==========================================================================================================
+依據：agents/mix05/PREREG.txt（sha256 57ded5ca…a5e4）第六～十節；ERRATA.txt（MON-53、FWD-02、MON-54、FWD-03、FWD-04、MON-56 各節）；FORWARD_SPEC_v5.txt；
+MON-56 稽核（agents/data_monitor/mon56/FINDINGS.txt）E1～E10。
+本檔只補「程序」，不改任何規則：環境定義、判斷時點、格（M3／M4）、引擎、成本、可評估條件、判定 K1～K4、兩格擇一、選股、進出場、配置，全部以 PREREG 為準；
+與 PREREG 不一致時以 PREREG 為準。規則函式與常數與 v4、v5 逐 AST 相同（test_v6/test_v6_rules_ast.py）；v5 與 v6 對同一份資料寫出的判斷逐欄相同（test_v6/test_v6_v5v6.py）。
+本檔未寫到的條文一律沿用 FORWARD_SPEC_v5.txt（及其沿用的 v4）同號條文，只把程式與紀錄檔名的 v5 讀成 v6；本檔寫到者以本檔為準。
+v6 程式訊息引用「SPEC_v6 X-Y」＝本檔或（本檔未寫時）v5／v4 同號條文。
+
+【生效條件與分工】
+v6 只有在 (1) 本檔、CODE_v6.sha256、forward/v6/ 七支程式、forward/test_v6/ 以一個 commit 定版（總監），(2) MON-57 稽核通過，(3) 總監在 ERRATA 寫明「v6 取代 v5（自 2027-01 名單與
+2027-01 月判斷起）」三者都完成後才生效。
+- 2026-12-31 首判（decision）與 2027-01-04 execution：一律仍以 monthly_check_v5 執行（v5 已用於首判，v5 的檔案不改）；照 FORWARD_SPEC_v5 與 MON-56 第七節 C1～C5。
+- v6 生效後用於：2027-01 的 register_inputs／acceptance_check／picks_snapshot（2026-Q4 名單，訊號日 2026-12-31）、2027-01 起的 monthly_check、2027-12-31 的 forward_eval。
+- 接續：forward_tracker.csv、picks_*.csv、picks_ledger.csv 與 v3～v5 共用。monthly_check_v6 接受 tool_version＝monthly_check_v5／v4 的既有列（照常比對 KEYS、不重寫），
+  forward_eval_v6 的凍結 evaluate 讀 decision 列不分 tool_version（test_v6_v5v6 S5：v5 寫 2026-12 decision 後，v6 以同一 tracker 寫 01-04 execution 與 2027-01 兩列，
+  v5 列原樣保留，結果與純 v6 tracker 逐欄相同）。
+- v5 的登錄、驗收紀錄（inputs_registry_v5.csv 等）v6 不讀：v5 快照沒有 git 綁定（E1），v6 生效後一律以 register_inputs_v6 重新登錄、驗收。
+- 若 2027-01 名單須產生時 v6 尚未生效：照 MON-56 第七節 C6（E1 人工把關）、C7（E2 人工核對除息日）以 v5 執行，並在 ERRATA 記錄。
+
+一、v6 程式（全部在 agents/mix05/forward/v6/；sha 見 forward/CODE_v6.sha256）
+放在子資料夾的理由同 v5（v4／v5 的匯入防護不受影響：forward/v6、forward/test_v6 無 __init__，CODE_v6／SPEC_v6 不是 .py；test_v6_regression Z1）。
+| 程式 | 做什麼 | 寫什麼（只新建／只追加） |
+| v6/fwdv6lib.py | 共用：v5 全部程序＋E1～E8 | 不寫檔 |
+| v6/loader_v6.py | 載入層＋閘門（快照 git 重建核對 E1、事件檔 E2、已 commit 版差異 E8） | 不寫檔 |
+| v6/register_inputs_v6.py | 輸入組登錄＋tsd 快照（由 git HEAD 已 commit 的 tsd 建立，E1） | inputs_registry_v6.csv（追加）、inputs_manifest_v6_<組號>.json、tsd_snapshot_v6_<組號>.parquet（新建） |
+| v6/acceptance_check_v6.py | 載入層驗收 A1～A6 | acceptance_v6_<組號>.json（新建）、acceptance_v6_ledger.csv（追加）、tsd_revisions_v6.csv（追加） |
+| v6/monthly_check_v6.py | 每月判斷紀錄 | forward_tracker.csv（追加；與 v3～v5 共用） |
+| v6/picks_snapshot_v6.py | 每季名單當期留存 | picks_<訊號日>.csv、picks_ledger.csv（追加；共用）、tsd_revisions_v6.csv（追加） |
+| v6/forward_eval_v6.py | 評估（凍結 forward_eval.evaluate 原樣計算） | forward_eval_v6_<評估日>.json（新建）、forward_eval_v6_ledger.csv（追加）、tsd_revisions_v6.csv（追加） |
+指令一律在 agents/mix05/ 下：python3 -I -B -W ignore forward/v6/<程式> … 2>&1 | tee -a forward/<程式>_log.txt。
+v6 正式紀錄檔名（二-1）：forward_tracker.csv、picks_ledger.csv、picks_*.csv、inputs_registry_v6.csv、inputs_manifest_v6_*.json、tsd_snapshot_v6_*.parquet、tsd_revisions_v6.csv、
+acceptance_v6_ledger.csv、acceptance_v6_*.json、forward_eval_v6_ledger.csv、forward_eval_v6_*.json，以及 v2～v5 舊名（只鎖定、不讀不寫）。.json 與 .parquet 只新建、不得改。
+資料依賴（hist_ref_v3.json、PREREG.txt、nav_hist.csv.gz、e50_spliced.csv 54b94cda…）與 7 個凍結模組 sha 未改（CODE_v6＝CODE_v5＝CODE_v4）。
+新增讀取（git HEAD 版本，不列入 CODE_v6，因會隨除息更新）：raw/e50_tr_official/etf_0050_events.csv、raw/twt49u/twse-exright/YYYY/YYYY-MM.csv.gz、agents/mix05/ERRATA.txt。
+
+【E 項對照表】（MON-56 缺陷 → v6 處理 → 證明；id 見 test_v6/*_results.csv）
+| 項 | v6 處理 | 條文 | 證明 |
+| E1 | tsd 快照只由 git HEAD 已 commit 的 blob 建立；涵蓋月檔（另加下一個月）工作目錄須＝HEAD，否則 rc5；終點須已定案（HEAD 的 tsd 在終點後已有 2 個市場日），否則 rc2；
+|    | 快照每日須＝git 歷史中「該日第一個定案版本」，不同（定案後修正）→ rc5，除非 HEAD 的 ERRATA 有 FWD6-ACCEPT-TSD-LATE <摘要>；manifest／registry 記 HEAD commit 與月檔 blob id；
+|    | 驗收與閘門依記錄的 commit／blob 由 git 重建快照逐值比對、記錄的 commit 須是 HEAD 祖先、重做定案核對 | 三-1 (a'')(b'')(d'')、二-13 |
+|    | efix E1 P0～P10、R1（真實 repo 10-23～12-02 定案核對差異 0）；dfix D5a～D5h、D15a；mon55 data_e2e A04；mon54 e2e E2～E4 |
+| E2 | 除權息日以已 commit 的事件檔（etf_0050_events.csv；TWT49U 交叉核對，兩者同日須一致）精確核對：息 adj_x/adj_p＝close_x/(close_p−息)、分割＝close_x×倍數/close_p；
+|    | 事件前收須＝tsd 前一成交日收盤；tsd 顯示除權息而事件檔沒有 → rc2；其他事件種類 → rc5（人工）；寬鬆界限 10% 取消 | 三-4 (h') | efix E2a～E2h（07-21 真實除息日）；dfix D1a～D1c6（2025-01～2026-11 五個事件含 06-18 分割）；v5v6 S4／S4b |
+| E3 | 交付格式明定（四-1：新增列以 repr 或 ≥10 位小數）；容差改為相對 1e-6（|含息日報酬÷參考報酬−1|）；rc4 訊息在新增列 <6 位小數時提示位數 | 三-4 (h')、四-1 | efix E3 S11-2～S11-repr、T1～T4、P01a／P01b；dfix D1b／D1b2 |
+| E4 | 淺層 clone 訊息改為只取本分支：git fetch --deepen=500 origin <本分支>（分支名由 git 讀出），並警告不要用不帶分支名的 fetch | 二-10' | efix E4a；git_env G11 |
+| E5 | 訊息更正（gc.auto＝0，reflog／不可達物件不會自動消失）；SPEC 明定紀錄 commit 後不得 amend／reset／rebase；解除程序 FWD6-ACCEPT-REFLOG <40 位 id>（HEAD 的 ERRATA） | 二-9'、操作清單 O6 | efix E5a～E5d |
+| E6 | reflog 核對外，另以唯讀 git fsck --connectivity-only --unreachable --no-reflogs 列出不可達 commit，比照做內容涵蓋核對 | 二-9' | efix G1／G3a／G3b／G3c；git_env G06／G06b；G6b（真實 repo 1 秒） |
+| E7 | 每個 git 呼叫加 -c 覆寫（log.showSignature=false、gpg.program=/bin/false、core.hooksPath=/dev/null、core.pager=cat 等）；另讀 .git/config 原文，含可執行外部程式或
+|    | include 的區段／鍵（include、includeIf、filter、gpg、credential、url、alias、*.program、*.command、core.hooksPath…）→ rc5 | 二-14 | efix G5～G5f（G5b：檢查被拿掉時 -c 仍阻止執行） |
+| E8 | 登錄後的修正改為比對「git HEAD 已 commit 的 tsd」對快照（讀不可變的 blob），不再因工作目錄正在更新而略過；記錄 current_commit | 三-1 (d'') | efix P9／P9b；dfix D5b；mon55 A04 |
+| E9 | 無法以程式修正（自我核對的極限，R5 類）→ 殘餘風險 R5'；程序上以 git HEAD 為準（正式模式已核對程式＝HEAD） | 八 | — |
+| E10 | 操作：交叉日曆 trading_days.txt 的更新時點 → 操作清單 O3 | 操作清單 | — |
+
+二、git 核對（v5 二-1～二-12 沿用；v6 修改與新增如下）
+二-9'（D10＋E5＋E6）分支倒帶：候選 commit＝reflog 可見但不在任何 ref、也不是 HEAD 祖先者 ∪ git fsck --connectivity-only --unreachable --no-reflogs 列出的不可達 commit
+     （reflog 項被刪除也找得到）。候選 commit 中的正式紀錄內容不被 HEAD 版本涵蓋（CSV 不是 HEAD 版前綴、JSON／快照不同、HEAD 已無此檔）→ rc5。
+     本 repo gc.auto＝0：reflog 與不可達物件不會自動消失，被擋後在解除前所有 v6 正式執行都 rc5。
+     解除程序（E5，須總監核准）：查明原因 → 在 agents/mix05/ERRATA.txt 揭露並逐一寫入「FWD6-ACCEPT-REFLOG <完整 40 位 commit id>」→ commit（＋push）→ 放行該 commit。
+     只認 git HEAD 版本的 ERRATA（工作目錄未 commit 的記號無效）。
+二-10'（R13＋E4）淺層 clone 加深一律只取本分支：git fetch --deepen=500 origin claude/trusting-thompson-f9wa47（或 git fetch --shallow-since=2026-11-20 origin 同一分支）；
+     不得用不帶分支名的 git fetch origin（refspec＝+refs/heads/*，會取回他 session 分支；若他分支曾提交與正式紀錄同名的檔，二-5 會 rc5）。
+     加深後 git merge-base --is-ancestor b3f8221588dcfddec19391e291e47266d711d040 HEAD 須 rc0。
+二-13（E1）tsd 的 git 讀取：tsd 月檔（raw/tsd_extra/daily/YYYY/YYYY-MM.parquet）一律以 commit → tree → blob 逐層重算物件 id（D8）讀取；歷史以
+     git rev-list --reverse --topo-order HEAD -- <月檔> 取得（每個 commit 物件 id 重算）。淺層 clone 時只看得到邊界之後的歷史（見 R17'）。
+二-14（E7）git 設定：每個 git 子程序以命令列 -c 覆寫可執行外部程式的設定（命令列優先於 .git/config）；執行任何 git 之前先讀 .git/config 原文（不經 git），
+     出現 include／includeIf／filter／gpg／credential／url／alias／pager／difftool／mergetool／merge／sequence／uploadpack 區段，或 core.hooksPath、core.fsmonitor（非 false）、
+     core.pager、core.sshCommand、core.editor、core.askPass、core.worktree、diff.external、log.showSignature 等鍵、或鍵名以 .program／.command／.cmd／.driver／.process／
+     .smudge／.clean／.textconv／.helper／.hook 結尾 → rc5。一般鍵（core 的格式鍵、gc、remote、branch、user）不擋（真實 repo 通過，efix G6）。
+
+三、寫死的選擇規則、期限與資料完整性規則（v5 三-1～三-6 沿用；以下為 v6 的修改）
+三-1 輸入組
+  (a'')（E1）登錄：register_inputs_v6 的 tsd 快照（範圍 2026-10-23～max(面板可用最後一日, 含息檔最後一日)，面板代號＋0050）一律由 git HEAD 已 commit 的 tsd 建立：
+       1. 快照涵蓋的月檔與下一個月檔，工作目錄必須＝HEAD blob（未 commit、HEAD 有工作目錄無、或內容不同 → rc5，未寫任何紀錄）。
+       2. HEAD 的 tsd 未涵蓋終點 → rc2；終點之後 HEAD 的 tsd 市場日 <2（SETTLE_MD）→ rc2（終點未定案；上游常在當天或隔天修正）。
+       3. 定案核對：快照每一日的列，必須＝git 歷史中該日「第一個定案版本」（第一個在該日之後已有 2 個市場日的 commit）的列；不同（定案後修正）→ rc5，
+          訊息列出差異與摘要；總監查明為上游合法修正後，在 ERRATA.txt 揭露並寫入「FWD6-ACCEPT-TSD-LATE <摘要>」並 commit，重跑登錄即可（摘要只放行這一組差異）。
+       4. manifest 的 tsd_snapshot.tsd_git 記：HEAD commit、每個月檔的 blob id 與 sha256、定案依據日、歷史 commit 數、差異筆數與摘要、是否已放行；
+          registry 增欄 tsd_git_commit。寫入順序與失敗處理同 v5。
+  (b'')（E1）驗收：A5、A6 對快照比對前，先依 manifest 記錄的 commit／blob 由 git 重建快照：記錄的 commit 必須存在且是 HEAD 祖先、月檔 blob id 與 sha 相同、
+       重建內容與快照檔逐值相同、市場日相同、代號集合摘要相同、重做定案核對的差異摘要＝登錄值（有放行者 ERRATA 記號仍須在 HEAD）；任一不符 → rc5。
+       驗收 JSON 增鍵 tsd_git_check。
+  (d'')（E1＋E8）閘門（名單、評估）：每次用到某組快照（FAIL 重現、選定組）都先做 (b'') 的重建核對。登錄後的修正＝git HEAD 已 commit 的 tsd 對快照的差異
+       （讀不可變的 blob；工作目錄正在更新不影響、不略過），追加到 tsd_revisions_v6.csv（增欄 current_commit），不阻擋；名單 commit 前總監看一次是否有新增列並記入 ERRATA。
+       tsd 歷史被改寫（記錄的 commit 不再是 HEAD 祖先）→ rc5。
+三-4 0050 含息檔
+  (h')（D1＋E2＋E3）含息檔前推段（凍結檔最後一日之後）每一列 x（前一列 p）：
+       - x 不是 tsd 市場日 → rc2；x 或 p 無 tsd 0050 有成交列 → rc4；含息檔缺 tsd 有 0050 成交列的市場日 → rc4（資料缺漏；不以相隔兩列的收盤比判斷除權息）；
+       - 事件檔（git HEAD 的 raw/e50_tr_official/etf_0050_events.csv，與 raw/twt49u/twse-exright 的 0050 列交叉核對，同日兩者息值與前收須一致，否則 rc4）有 x 的事件：
+         事件前收須＝tsd p 收盤（差 ≤1e-9×收盤），且
+           息：adj_x／adj_p＝close_x／(close_p − 息值)；分割：adj_x／adj_p＝close_x×round(前收／參考價)／close_p；
+           其他種類（例：配股）→ rc5（v6 不自動核對；總監人工核對並記入 ERRATA）；
+       - 事件檔沒有 x、但 tsd 顯示 x 為除權息（|close_p＋change_x − close_x|＞1e-6）→ rc2（待資料組更新事件檔並由總監 commit；不得以寬鬆界限放行）；
+       - 其餘：adj_x／adj_p＝close_x／close_p。
+       比對一律為相對容差：|（adj_x／adj_p）÷參考報酬 − 1| ≤ 1e-6；不符 → rc4。
+       容差選擇（E3）：交付 4 位小數以上的誤差 ≤2e-7（官方序列 11-23～12-04 實測 4／6／7／10 位與 repr 都通過；2 位 rc4）；擋得住 MON-55 D1 攻擊（×0.92、×1.03）與
+       單日 2e-6 擾動；漏不掉任何「改一日」的實質錯誤。唯一放過的是每日 <1e-6 的系統性漂移：29 個交易日累積 <3e-5（含息 550 時約 0.016），對 200 日均線與 60 日報酬
+       的影響遠小於判斷門檻的量級（efix T4）。
+三-5 2026-12-31 被宣布為市場休市日時（N15；機械程序，不需也不接受任何人決定；與 v5 三-5 相同，程式名改 v6）
+  (a) 程式不替代日期：monthly_check 照市場日曆判定 2026-12 的最後交易日（例如 12-30），decision_date 寫實際日期，counted 依凍結規則（PREREG 的起點 2026-12-31）計算，
+      note 自動加註「N15：2026-12 市場最後交易日為 …（不是 PREREG 的前推起點 2026-12-31）」。（2026-12 的判斷由 monthly_check_v5 執行。）
+  (b) picks_snapshot_v6 --real --signal-date 2026-12-31 會因 12-31 不是市場日曆確認的最後交易日而拒跑（rc 5）；不得以其他日期替代訊號日去產生正式名單。
+      forward_eval_v6 的窗起點同樣以 PREREG 寫的日期為準，程式不自動移動。
+  (c) 總監當天在 ERRATA 記錄事實（休市公告、日期、monthly_check 的實際 decision_date 與 rc）。
+  (d) 前推起點、首個訊號日或任何評估窗的變更，只能由使用者以 PREREG 增補（新版 PREREG＋新 sha、新 CODE 版本）決定；在 PREREG 增補 commit 之前，名單與評估一律不產生。
+      本程序不得以其他日期替代 2026-12-31。
+三-6 輸入組含息檔（A6）：適用三-4 (g') 與 (h')（對該組 tsd 快照；事件檔＝git HEAD）。事件檔缺除權息日 → 驗收／閘門 rc2（待事件檔 commit）。
+
+四、資料組交付規格（v5 四沿用；修改與新增如下）
+1'.（E3）延伸 0050 含息檔＝e50_spliced.csv 原檔位元組逐字複製，其後新增列一律以 Python repr（float 的 repr，例 552.4466219123456）或至少 10 位小數輸出、LF 換行、
+   另存新檔。v6 容差 1e-6 對 4 位以上小數仍會通過，但格式要求不變（v5 首判時 6 位以下會誤擋 rc4；交付規格兩版共用）。
+6.（E2）0050 除權息事件檔 raw/e50_tr_official/etf_0050_events.csv（與 raw/twt49u 的月檔）須在除權息日之後、該月含息檔交付之前更新並由總監 commit；
+   欄位與既有列相同（date,kind,prev_close,ref_price,value,factor,source,prev_close_matches_daily）。v6 只讀 HEAD 版本。
+7.（E1）tsd 上市日 K（raw/tsd_extra/daily）每次更新後須 commit（建議每晚一次）；登錄前 git status --porcelain raw/tsd_extra/daily 必須為空，且 tsd 已 commit 到登錄終點之後
+   至少 2 個市場日。不得以 amend／rebase／force push 改寫 tsd 歷史；上游修正一律以新 commit 記錄。
+
+五、角色與時程：同 v5 五，指令改 forward/v6/<程式>_v6.py。回傳碼：0 寫入／一致；2 資料未到（等）；3 與既有列不一致；4 輸入資料錯誤（退回資料組）；5 拒跑（照訊息處理）。
+
+六、操作清單（總監；v6 生效後）
+O1（E1／四-7）登錄前：git status --porcelain research/tw_stock_selection/raw/tsd_extra/daily 為空；tsd 已 commit 到登錄終點後 ≥2 個市場日（rc2 時等下一次 tsd commit 後重跑）。
+    rc5「定案後被改過」：不得自行放行；查明（上游 _revisions.tsv、資料組說明）確認為上游合法修正後，才在 ERRATA 揭露並寫 FWD6-ACCEPT-TSD-LATE <訊息中的摘要>，commit＋push 後重跑。
+    登錄後立即 commit（＋push）registry、manifest JSON、tsd 快照三檔。
+O2（E2）0050 除權息（一般為 1 月、7 月）：除息日後，資料組更新事件檔並經總監 commit，才跑涵蓋該日的月判斷／驗收；rc2「事件檔沒有該日事件」＝事件檔尚未 commit。
+    事件種類不是息／分割 → rc5：總監以事件資料人工核對該日 adj_x／adj_p，記入 ERRATA，並決定是否另出版本（v6 不放行）。
+O3（E10）交叉日曆 trading_days.txt 常比 tsd 落後（12-07 時只到 12-03）：月底前與 ext_ownership 負責人確認月底晚間的更新時間；未更新時 rc2 等待，判斷列延到隔日～下個交易日寫
+    （run_utc 會顯示），不得改用其他日曆或 --assume-last 繞過。
+O4（E4）淺層 clone 加深只取本分支：git fetch --deepen=500 origin claude/trusting-thompson-f9wa47；不得用不帶分支名的 git fetch origin。
+O5（E3）延伸含息檔新增列以 repr 或 ≥10 位小數交付；交付後先 --dry。
+O6（E5）正式紀錄與 tsd commit 後一律不得 amend、reset、rebase、force push；寫錯只能以新列更正並記入 ERRATA。被 D10／E6 擋下時照二-9' 的解除程序（須總監核准）。
+O7（E7）不得在 .git/config 加入 include／filter／gpg／alias 等設定；被擋下時查明並移除。
+O8 每次 commit 後立即 push（遠端 ref 是 R3 的主要保護）。名單 commit 前看一次 tsd_revisions_v6.csv 是否有新增列，有則記入 ERRATA。
+O9 v6 生效程序：a. 以一個 commit 定版 forward/v6/（7 檔）、CODE_v6.sha256、FORWARD_SPEC_v6.txt、test_v6/；commit 後工作目錄須與 HEAD 相同。b. MON-57 稽核通過。
+    c. ERRATA 加 FWD-05 一節（v6 取代 v5 的範圍與生效日、E1～E10 處理摘要、兩種解除記號的核准程序）。d. 生效後第一次正式執行前先 --dry。
+    e. 12-31／01-04 仍用 monthly_check_v5（不受本程序影響）。
+
+七、載入層驗收（acceptance_check_v6）：同 v5 七 A1～A6，另加三-1 (b'') 的 git 重建核對（JSON 鍵 tsd_git_check）；A6 依三-4 (h')。
+
+八、殘餘風險（v5 R1～R16 沿用，以下為 v6 的變化與新增）
+R8' 縮小但未消除：tsd 仍是唯一第二來源。E1 使「登錄當下暫改 tsd」「事後以新 commit 改 tsd」都會被擋，但若錯誤從一開始就隨每日 tsd commit 進入（第一個定案版本即錯），
+    或面板／含息檔與 tsd 來自同一錯誤上游，比對會通過。
+R3' 收窄：reflog 被刪也由 fsck 找到（E6）；.git/config 注入由 -c 覆寫與 denylist 擋下（E7）。仍無法防：gc／prune 把不可達物件真正刪除後的倒帶、
+    以及在登錄前改寫 tsd 歷史（force：讓偽造版成為「第一個定案版本」）——後者需改寫已 push 的歷史，依靠立即 push 與遠端保護（O6、O8）。
+    登錄之後改寫 tsd 歷史會被閘門擋下（記錄的 commit 不是 HEAD 祖先，efix P8）。
+R5'（E9）維持：主程式的 sha 是直譯器載入後再讀一次的位元組，fwdv6lib 在 verify_code 前已執行；能同時改檔與 git 物件者（root、直譯器、標準庫、site-packages、/usr/bin/git）
+    仍無法防住。程序上以 git HEAD 為準：正式模式要求 CODE_v6 與所有列出檔＝HEAD，且 commit 後立即 push。
+R15' 取代 v5 R15：除權息日改為精確核對（E2）；剩餘風險為事件檔本身錯誤——事件檔與 TWT49U 同日須一致、事件前收須＝tsd 前收，兩個公開來源同錯時無法察覺。
+    非息／分割的事件須人工處理（rc5）。
+R17'（新）淺層 clone 的定案核對只看得到淺層邊界之後的 tsd 歷史：邊界之前的日子以邊界 commit 為「第一個定案版本」，邊界之前發生的定案後修正察覺不到。
+    目前 clone 邊界為 2026-11-21（6c0c633f）；10-23～11-20 的定案核對只到此深度。要完整核對，登錄前照 O4 加深（同一指令），本程式不代為 fetch。
+    真實 repo 實測（efix R1）：10-23～12-02 定案核對差異 0、3 秒。
+R18'（新）定案門檻 SETTLE_MD＝2 市場日：上游在 2 個市場日之後才修正的值（真實前例：_revisions.tsv 11-30、12-01 兩次都在 2 日內）會被視為定案後修正而擋下，
+    須照 O1 由總監放行；反之 2 日內的修正會進入快照且不留「修正」紀錄（以修正後值為準，屬正常）。
+R19'（新）系統性小漂移：每日 <1e-6 的含息報酬偏差不會被擋（三-4 (h') 容差說明），累積影響可忽略。
+R16' v5→v6：v5 的登錄、驗收紀錄 v6 不讀；v6 生效後須重新登錄、驗收（快照須有 git 綁定）。MC04（測試 tracker 檔名，設計外）與 v4／v5 相同。
+
+九、測試（forward/test_v6/；2026-12-07，全部在最終 CODE_v6 程式上重跑）
+（見下方「測試結果」；各檔 *_results.csv／*_stdout.txt，mon54_v6／、mon55_v6／ 子資料夾。刻意的預期改變寫在各測試檔檔頭。）
+【測試結果】（2026-12-07 UTC，最終程式依序單支重跑；CODE_v6 註解列記各測試檔 sha）
+- test_v6_rules_ast.py：規則函式與規則常數 v4→v6、v5→v6 逐 AST 相同；凍結 7 模組＋PREREG＋e50_spliced＋hist_ref_v3＋nav_hist sha＝CODE_v6＝CODE_v5＝CODE_v4＝任務單值 → 137／137。
+- test_v6_regression.py（v5 44 項移植）→ 44／44。test_v6_adv.py（MON-53 對抗 40 項）→ 防住 39、未防 1＝MC04（設計外，與 v4／v5 相同）。
+- test_v6_fix.py → 29／29。test_v6_nfix.py → 63／63。
+- mon54_mc_attacks_v6.py → 29 項缺陷 0；mon54_git_attacks_v6.py → 29 項缺陷 0；mon54_e2e_v6.py → 11 項缺陷 0（預期改變：合成 tsd 以 pad_settle 補 2 個市場日使終點定案）。
+- mon55_git_env_v6.py → 33 項缺陷 0（預期改變：G06 懸空 commit 紀錄與 HEAD 不同 → rc5〔E6〕；新增 G06b 前綴 → 不誤擋）。
+- mon55_data_e2e_v6.py → 38 項缺陷 0（預期改變：H 群刪 0050 列的合成 tsd 重算復牌日 change；A04 改為 E1／E8 流程）。
+- test_v6_dfix.py（D1～D16、R13；D1／D5／D15 依 E1～E3 重寫，1e-8 擾動改為通過、2e-6 擋）→ 77／77。
+- test_v6_efix.py（MON-56 E1～E8 移植＋修正對照，含真實 repo R1、G6）→ 50／50。
+- test_v6_v5v6.py（v5／v6 判斷逐欄相同、v5→v6 接續）→ 8／8。
+- FWD-05 在移植測試時修正 v6 自身一處：含息檔缺 tsd 有成交的日子時，E2 原會以相隔兩列的收盤比把次一日誤判為「未知除權息」而 rc2，改為先以 rc4（資料缺漏）拒（mon54_mc M02／M03 與 v5 同為 rc4）。

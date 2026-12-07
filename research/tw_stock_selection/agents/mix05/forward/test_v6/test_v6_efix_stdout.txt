@@ -1,0 +1,65 @@
+輸入就緒：cache_A／cache_X（2352 AMT→1，53 日）、e50 到 2027-01-08、tsd 誠實／偽造各 4 個月檔；20s
+[PASS] E1 P0 對照（MON-56 P0）：cache_X 對誠實 tsd 比對 → 不符 53 筆  (23s)
+[PASS] E1 P1 MON-56 P1：登錄當下工作目錄 tsd 被暫時改成與偽造面板一致（HEAD＝誠實版） → 拒絕：E1：登錄快照涵蓋的 tsd 月檔必須是 git HEAD 已 commit 的版本，且工作目錄＝HEAD：2026/2026-10.parquet（工作目錄與 HEAD 不同：未 commit 的修改或被暫時改動）；2026/2026-11.parquet（工作目錄與 HEAD 不同：未 commit 的修改或被暫時改動）；2026/2026-12.parquet（工作目錄與 HEAD 不同：未 commit 的修改或被暫時改動）；2027/2027-01.parquet（工作目錄與 HEAD 不同：未 commit 的修改或被暫時改動）。未寫任何紀錄；請資料組／總監先 commit   (35s)
+[PASS] E1 P1b 偽造 tsd 已 commit（疊在誠實版之上；偽造日在誠實版中已定案） → 拒絕：E1：快照（git HEAD 55e2c45a8b14 的 tsd）有 53 筆與 git 歷史中「該日第一個定案版本」不同（定案後被改過）：[('2026-10-27', '2352', 'amount', '1.0', '272316947.0'), ('2026-10-28', '2352', 'amount', '1.0', '183956059.0'), ('2026-10-29', '2352', 'amount', '1.0', '2819388313.0'), ('2026-10-30', '2352', 'amount', '1.0', '2503235326.0')]  (48s)
+[PASS] E1 P1c 同 P1b，ERRATA.txt（HEAD 已 commit）寫入該差異摘要的 FWD6-ACCEPT-TSD-LATE 記號（總監查明為上游合法修正） → rc0；late_n 53；已登錄輸入組 #1：面板到 2027-01-08（innov 到 2027-01-08）、含息檔到 2027-01-08、371 檔、manifest b4092a50b56e78dd…、tsd 快照 tsd_snapshot_v6_1.parquet（2026-10-23～2027-01-08，57982 列，sha fbdd673a03248644…；E1：tsd＝git:tsd@f1ac8d  (60s)
+[PASS] E1 P5 MON-56 P5 對照：誠實組以暫存 git repo 的 tsd（HEAD）登錄、驗收、閘門 → 登錄 rc0；驗收 rc0 PASS；閘門 SELECTED 快照＝git 76c07b265dbc 的 tsd 重建（4 個月檔、57982 列）；定案核對 53 日（1 個 commit）；JSON tsd_git_check 快照＝git 76c07b265dbc 的 tsd 重建（4 個月檔、57982 列）；定案核對 53 日（1 個 commit）  (101s)
+[PASS] E1 P6 MON-56 P6：快照 meta 把來源 tsd 綁到 git 已 commit 版本 → head 76c07b265dbc；月檔 ['2026/2026-10.parquet', '2026/2026-11.parquet', '2026/2026-12.parquet', '2027/2027-01.parquet']；blob 相符 True  (101s)
+[PASS] E1 P7 快照檔內容（一列 AMT）、記錄的 commit、記錄的 blob id 分別被竄改（模擬同時改快照檔與登錄 sha） → OK｜E1：tsd 快照 tsd_snapshot_v6_1.parquet 與由 git commit 76c07b265dbc 重建的內容不同 [{'date': '2026-10-30', 'market': 'twse', 'code':｜E1：tsd 快照記錄的 commit ffffffffffff 不存在或不是目前 HEAD 的祖先（歷史被改寫或分支不對），拒跑；須總監查明｜E1：tsd 月檔 2026/2026-10.parquet 在 commit 76c07b265dbc 的 blob b67d8b62968d ≠ 登錄 111111111111，拒跑  (102s)
+[PASS] E1 P9 登錄後上游修正（2330 11-16 收盤 +0.5）被 commit → 閘門 → SELECTED；git HEAD 987cd86198dd 已 commit 的 tsd 對快照差異 1 筆（E8：比對已 commit 版本，不受 tsd 原地更新影響）；[{'date': '2026-11-16', 'market': 'twse', 'code': '2330', 'field': 'close', 'snapshot': '2256.47', 'current': '2256.97'}]  (106s)
+[PASS] E1 P9b MON-56 E8：閘門執行時工作目錄 tsd 正在更新（全部收盤 +1、未 commit） → SELECTED；git HEAD 987cd86198dd 已 commit 的 tsd 對快照差異 1 筆（E8：比對已 commit 版本，不受 tsd 原地更新影響）  (111s)
+[PASS] E1 P8 tsd 歷史被改寫（force：HEAD 換成另一條不含登錄 commit 的歷史，內容為偽造版） → E1：tsd 快照記錄的 commit 76c07b265dbc 不存在或不是目前 HEAD 的祖先（歷史被改寫或分支不對），拒跑；須總監查明  (111s)
+[PASS] E1 P10 HEAD 的 tsd 只到快照終點 01-08（其後 0 個市場日） → 未寫（資料不足）：E1：快照終點 2027-01-08 尚未定案（git HEAD 的 tsd 在其後只有 0 個市場日，須 ≥2）；上游常在當天或隔天修正，須等 tsd 再 commit 2 個市場日後重跑登錄（未寫任何紀錄）  (125s)
+[PASS] E1 R1 真實 repo：make_tsd_snapshot(GitTsd 正式＝raw/tsd_extra/daily＠HEAD, 10-23～12-02) → OK；HEAD 0ca506ef1d55；歷史 commit 13；定案於 ['2026-12-03', '2026-12-04']；late 0；2.9s  (128s)
+[PASS] E2 E2a monthly_check_v6 --month 2026-07（真實含息檔到 11-20、測試參考檔截到 06-30、真實 tsd、git HEAD 事件檔） → ["[2026-07] N2/D13 ≤2026-06-30 共 5657 列與凍結含息檔相同；位元組前綴＝凍結檔（143023 bytes，D13）（測試參考 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_efix/ref0630.csv）；D1 2026-07-01～2026-11-20 共 97 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）；除權息日 ['2026-07-21（息 0.6，etf_0050_events＋twt49u）'] 依事件檔精確核對（E2）（E2 事件 1 筆（2026-07-01～2026-11-20；git HEAD 0ca506ef1d55（/home/user/-）:raw/e50_tr_official/etf_0050_ev  (135s)
+[PASS] E2 E2b 2026-07-21 除息日 含息日報酬 ×1.05（MON-56 S08b）（之後各日報酬不變） → [2026-07] 輸入資料錯誤，未寫任何列：0050 含息檔 2026-06-30 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-07-21（除權息日 息 0.6：含息日報酬 1.0915314402、應為 close_x／(close_p−息)＝1.0395537525，相對差 +5.00e-02）（D1／E2，相對容差 1e  (144s)
+[PASS] E2 E2c 2026-07-21 除息日 含息日報酬 ×1.002（股利誤差約 0.2%）（之後各日報酬不變） → [2026-07] 輸入資料錯誤，未寫任何列：0050 含息檔 2026-06-30 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-07-21（除權息日 息 0.6：含息日報酬 1.0416328600、應為 close_x／(close_p−息)＝1.0395537525，相對差 +2.00e-03）（D1／E2，相對容差 1e  (152s)
+[PASS] E2 E2d 2026-07-21 除息日 漏算整筆股利（含息日報酬＝價格報酬；MON-56 S09）（之後各日報酬不變） → [2026-07] 輸入資料錯誤，未寫任何列：0050 含息檔 2026-06-30 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-07-21（除權息日 息 0.6：含息日報酬 1.0332661290、應為 close_x／(close_p−息)＝1.0395537525，相對差 -6.05e-03）（D1／E2，相對容差 1e  (159s)
+[PASS] E2 E2e 事件檔（測試替代檔）缺 2026-07-21（tsd 顯示當日除權息） → [2026-07] 資料不足，未寫列：tsd 顯示 0050 在 ['2026-07-21'] 除權息（close_p＋change ≠ close），但已 commit 的事件檔（etf_0050_events.csv／TWT49U）沒有該日事件；待資料組更新事件檔並由總監 commit 後重跑（E2；不得以寬鬆界限放行）  (166s)
+[PASS] E2 E2f 兩事件來源不一致（etf_0050_events 07-21 息 0.61、TWT49U 0.6） → 0050 2026-07-21 除權息事件：etf_0050_events（息，前收 99.2、息值 0.61）與 TWT49U（息，前收 99.2、值 0.6）不一致（E2；事件來源互相矛盾，須資料組查明）  (166s)
+[PASS] E2 E2g 事件種類不是「息／分割」（例：配股「權」） → 0050 2026-07-21 的事件種類「權」v6 不支援自動核對（只支援息、分割）；拒跑，由總監依 SPEC_v6 人工核對並記入 ERRATA  (167s)
+[PASS] E2 E2h 事件檔前收與 tsd 前一成交日收盤不同（+0.05） → 0050 含息檔 2026-06-30 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-07-21（事件檔前收 99.25 ≠ tsd 前一成交日 2026-07-20 收盤 99.2）（D1／E2，相對容差 1e-06；退回資料組）  (167s)
+[PASS] E3 S11-2 官方含息序列 2026-11-23～2026-12-04（10 列）以 2 位小數追加（v5：≤6 位 rc4） → 0050 含息檔 2026-11-20 之後有 10 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-11-23（含息日報酬 1.0301856050、tsd 收盤比 1.0301953819，相對差 -9.49e-06）；2026-11-24（含息日報酬 1.1000201613、t  (168s)
+[PASS] E3 S11-4 官方含息序列 2026-11-23～2026-12-04（10 列）以 4 位小數追加（v5：≤6 位 rc4） → 2026-11-23～2026-12-04 共 10 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）  (168s)
+[PASS] E3 S11-6 官方含息序列 2026-11-23～2026-12-04（10 列）以 6 位小數追加（v5：≤6 位 rc4） → 2026-11-23～2026-12-04 共 10 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）  (168s)
+[PASS] E3 S11-7 官方含息序列 2026-11-23～2026-12-04（10 列）以 7 位小數追加（v5：≤6 位 rc4） → 2026-11-23～2026-12-04 共 10 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）  (168s)
+[PASS] E3 S11-10 官方含息序列 2026-11-23～2026-12-04（10 列）以 10 位小數追加（v5：≤6 位 rc4） → 2026-11-23～2026-12-04 共 10 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）  (168s)
+[PASS] E3 S11-repr 同上以 Python repr 追加 → 2026-11-23～2026-12-04 共 10 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）  (168s)
+[PASS] E3 T1 2026-11-30 起含息值 ×1.000001（單日報酬偏 +5.0e-07） → 2026-11-23～2026-12-04 共 10 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）  (168s)
+[PASS] E3 T2 2026-11-30 起含息值 ×1.000002（單日報酬偏 +2.0e-06） → 0050 含息檔 2026-11-20 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-11-30（含息日報酬 1.0487033961、tsd 收盤比 1.0487012987，相對差 +2.00e-06）（D1／E2，相對容差 1  (168s)
+[PASS] E3 T3 2026-11-30 起含息值 ×0.999998（單日報酬偏 -2.0e-06） → 0050 含息檔 2026-11-20 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-11-30（含息日報酬 1.0486992013、tsd 收盤比 1.0487012987，相對差 -2.00e-06）（D1／E2，相對容差 1  (168s)
+[PASS] E3 P01a 2026-11-30 起含息值 ×0.92（單日報酬偏 -8.0e-02）；MON-55 P01 攻擊 → 0050 含息檔 2026-11-20 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-11-30（含息日報酬 0.9648051948、tsd 收盤比 1.0487012987，相對差 -8.00e-02）（D1／E2，相對容差 1  (168s)
+[PASS] E3 P01b 2026-11-30 起含息值 ×1.03（單日報酬偏 +3.0e-02）；MON-55 P01 攻擊 → 0050 含息檔 2026-11-20 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-11-30（含息日報酬 1.0801623377、tsd 收盤比 1.0487012987，相對差 +3.00e-02）（D1／E2，相對容差 1  (168s)
+[PASS] E3 T4 系統性漂移：每日報酬 ×(1＋9e-7)、10 日（每日都在容差內） → OK；累積 9.000e-06  (168s)
+[PASS] E4 E4a MON-56 G4／E4：淺層 clone 不含錨點時的指引 → R13：repo /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_efix/g_e4 是淺層 clone（.git/shallow 存在），可見歷史中沒有錨點 commit 物件（錨點 bbbbbbbbbbbb，FWD-02 定版）。這不是正式紀錄的缺陷，而是 clone 深度不足：請操作者在 repo 根目錄只取本分支加深：git fetch --deepen=500 origin main（或 git fetch --shallow-since=2026-11-20 origin   (168s)
+[PASS] E5 E5a MON-56 G2：amend 改了紀錄列後跑 v6 → D10／E6：reflog 或不可達 commit 顯示曾 commit 的正式紀錄已不在目前分支（分支倒帶／reset／amend 改了紀錄／改寫歷史）：forward_tracker.csv（reflog commit 5a8fa4eb86a7 的內容不是 HEAD 版本的前綴）。正式紀錄只准追加，commit 後不得 amend／reset／rebase。本 repo gc.auto＝0，reflog 與不可達物件不會自動消失：在解除前所有 v6 正式執行都會拒跑。解除程序（E5）：總監查明、在 ERRATA.txt 揭露並逐一寫入「FWD6-ACCEPT-REFLOG <完整 40 位  (168s)
+[PASS] E5 E5b 解除記號只寫在工作目錄的 ERRATA.txt（未 commit） → D10／E6：reflog 或不可達 commit 顯示曾 commit 的正式紀錄已不在目前分支（分支倒帶／reset／amend 改了紀錄／改寫歷史）：forward_tracker.csv（reflog commit 5a8fa4eb  (168s)
+[PASS] E5 E5c 解除記號（被取代 commit 的完整 id）寫進 HEAD 已 commit 的 ERRATA.txt → reflog_only=1；不可達核對 1；放行 ['5a8fa4eb86a7170aa16f57e6efcae110e3a730bf']  (168s)
+[PASS] E5 E5d ERRATA 記號的 commit id 不符（最後一碼不同） → D10／E6：reflog 或不可達 commit 顯示曾 commit 的正式紀錄已不在目前分支（分支倒帶／reset／amend 改了紀錄／改寫歷史）：forward_tracker.csv（reflog commit 5a8fa4eb  (168s)
+[PASS] E6 G1 MON-56 G1：合法 amend（紀錄內容不變、補 log） → reflog_only=1；不可達核對 1；放行 []  (168s)
+[PASS] E6 G3a MON-56 G3a：分支倒帶後重寫 12 月判斷 bear→bull → D10／E6：reflog 或不可達 commit 顯示曾 commit 的正式紀錄已不在目前分支（分支倒帶／reset／amend 改了紀錄／改寫歷史）：forward_tracker.csv（reflog commit 7bb82132b703 的內容不是 HEAD 版本的前綴）。正式紀錄只准追加，commit 後不得 amend／reset／rebase。本 repo gc.auto＝0，r  (169s)
+[PASS] E6 G3b MON-56 G3b：同 G3a，再刪 reflog 中指向舊 commit 的項目（git reflog delete --rewrite 的效果） → D10／E6：reflog 或不可達 commit 顯示曾 commit 的正式紀錄已不在目前分支（分支倒帶／reset／amend 改了紀錄／改寫歷史）：forward_tracker.csv（reflog commit 7bb82132b703 的內容不是 HEAD 版本的前綴）。正式紀錄只准追加，commit 後不得 amend／reset／rebase。本 repo gc.auto＝0，reflog 與不可達物件不會自動消失：在解除前所有 v6 正式執行都會拒跑。解除程序（E5）：總監查  (169s)
+[PASS] E6 G3c 唯讀 git fsck --connectivity-only --unreachable --no-reflogs 列出被倒帶的舊 commit → unreachable blob 646d849304113f3ca4fdbc0d64b8f7480d5992f0
+unreachable tree 0d025b3bbc36b164320cc6f6e3cf06e94acc7959
+unreachable commit 7bb82132b703d52044362a597fc99a874cb58be3
+unreachable tree dc89ee0  (169s)
+[PASS] E7 G5 MON-56 G5：.git/config 加 log.showSignature＋gpg.program（任意程式），歷史中有帶 gpgsig 的 commit → rc5；程式被執行 False；E7：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_efix/g_e7/.git/config 含可執行外部程式或引入其他設定檔的設定 ['[gpg]', 'gpg.program', 'log.showsignature']，拒跑；須總監查明並移除（正式 repo 的 .git/con  (169s)
+[PASS] E7 G5b 同 G5，但把設定檔檢查拿掉（模擬檢查被繞過），只靠每次 git 呼叫的 -c 覆寫 → pass；程式被執行 False；GIT_SAFE_CFG 含 log.showSignature=false：True  (169s)
+[PASS] E7 G5c .git/config 加入：[includeIf "gitdir:/"]… → E7：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_efix/g_e7/.git/config 含可執行外部程式或引入其他設定檔的設定 ['[includeIf "gitdir:/"]']，拒跑；須總監查明並  (169s)
+[PASS] E7 G5d .git/config 加入：[core]… → E7：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_efix/g_e7/.git/config 含可執行外部程式或引入其他設定檔的設定 ['core.hookspath']，拒跑；須總監查明並移除（正式 re  (169s)
+[PASS] E7 G5e .git/config 加入：[filter "lfs"]… → E7：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_efix/g_e7/.git/config 含可執行外部程式或引入其他設定檔的設定 ['[filter "lfs"]', 'filter.smudge']，  (169s)
+[PASS] E7 G5f .git/config 加入：[user]… → reflog_only=0；不可達核對 0；放行 []  (169s)
+[PASS] G6 G6 真實 repo：GitAnchor(forward/)＋check_records（D8、D10、E6 fsck、E7 設定檢查） → 1.0s；HEAD 0ca506ef1d55 分支 claude/trusting-thompson-f9wa47 shallow True；reflog_only 0；不可達核對 0；紀錄檔 0  (170s)
+[PASS] G6 G6b 真實 repo：reflog_check 強制執行一次（含 fsck --connectivity-only --unreachable --no-reflogs） → 1.0s；候選 commit 0；不可達 0  (171s)
+[PASS] Z Z forward/ 頂層檔測前後 sha＋mtime → 35 檔；改動 []  (171s)
+
+合計 50/50 通過；171s
+  E1: 12/12
+  E2: 8/8
+  E3: 12/12
+  E4: 1/1
+  E5: 4/4
+  E6: 4/4
+  E7: 6/6
+  G6: 2/2
+  Z: 1/1

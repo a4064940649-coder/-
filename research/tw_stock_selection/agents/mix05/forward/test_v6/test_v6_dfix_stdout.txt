@@ -1,0 +1,97 @@
+[PASS] D1 D1a 真實凍結含息檔 2025-01-02～2026-11-20 對真實 tsd 0050（以 2024-12-31 為假想的凍結檔最後一日）；事件檔（git HEAD）5 筆 ['2025-01-17', '2025-06-18', '2025-07-21', '2026-01-22', '2026-07-21'] → OK；2025-01-02～2026-11-20 共 451 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）；除權息日 ['2025-01-17（息 2.7，etf_0050_events＋twt49u）', '2025-06-18（分割 1→4，etf_0050_events）', '2025-07-21（息 0.36，etf_0050_events＋twt49u）', '2026-01-22（息 1.0，etf_0050_events＋twt49u）', '2026-07-21（息 0.6，etf_0050_events＋twt49u）'] 依事件檔精確核對（E2）
+[PASS] D1 D1b 非除權息日 2025-03-13 起含息值 ×(1＋1e-8)（只有該日報酬偏 1e-8） → 2025-01-02～2026-11-20 共 451 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）；除權息日 ['2025-01-17（息 2.7，etf_0050_events＋twt49u）', '2025-06-18（分割 1→4，etf_0050_events）', '2025-07-21（息 0.36，etf_0050_events＋twt49u）', '2026-01-22（息 1.0，etf_0050_events＋twt49u）', '2026-07-21（息 0.6，etf_0050_events＋twt49u）'] 依事件檔精確核對（E2）
+[PASS] D1 D1b2 非除權息日 2025-03-13 起含息值 ×(1＋2e-6) → 0050 含息檔 2024-12-31 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2025-03-13（含息日報酬 0.9907022002、tsd 收盤比 0.9907002188，相對差 +2.00e-06）（D1／E2，相對容差 1e-06；退回資料組）
+[PASS] D1 D1c 除息日 2025-01-17 起含息值 ×1.2（日報酬偏 20%） → 0050 含息檔 2024-12-31 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2025-01-17（除權息日 息 2.7：含息日報酬 1.2058356795、應為 close_x／(close_p−息)＝1.0048630663，相對差 +2.00e-01）（D1／E2，相對容差 1e-06；退回資料組）
+[PASS] D1 D1c2 除息日 2025-01-17 起含息值 ×1.05（v5 寬鬆界限 10% 會放行；MON-56 S08b） → 0050 含息檔 2024-12-31 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2025-01-17（除權息日 息 2.7：含息日報酬 1.0551062196、應為 close_x／(close_p−息)＝1.0048630663，相對差 +5.00e-02）（D1／E2，相對容差 1e-06；退回資料組）
+[PASS] D1 D1c3 除息日 2025-01-17 起含息值 ×1.002（v5 寬鬆界限 10% 會放行；MON-56 S08b） → 0050 含息檔 2024-12-31 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2025-01-17（除權息日 息 2.7：含息日報酬 1.0068727924、應為 close_x／(close_p−息)＝1.0048630663，相對差 +2.00e-03）（D1／E2，相對容差 1e-06；退回資料組）
+[PASS] D1 D1c4 除息日 2025-01-17 漏算整筆股利（含息日報酬＝價格報酬 0.991164；MON-56 S09） → 0050 含息檔 2024-12-31 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2025-01-17（除權息日 息 2.7：含息日報酬 0.9911638475、應為 close_x／(close_p−息)＝1.0048630663，相對差 -1.36e-02）（D1／E2，相對容差 1e-06；退回資料組）
+[PASS] D1 D1c5 事件檔缺 2025-01-17 那一筆（tsd 顯示當日除權息） → tsd 顯示 0050 在 ['2025-01-17'] 除權息（close_p＋change ≠ close），但已 commit 的事件檔（etf_0050_events.csv／TWT49U）沒有該日事件；待資料組更新事件檔並由總監 commit 後重跑（E2；不得以寬鬆界限放行）
+[PASS] D1 D1c6 呼叫端未提供事件（程式錯誤） → e50_fwd_check 未取得除權息事件（E2；程式錯誤），拒跑
+[PASS] D1 D1d 延伸含息檔＝凍結檔逐字＋tsd 0050 收盤比延伸 2026-11-23～2026-12-04（10 列；事件 0 筆） → 2026-11-23～2026-12-04 共 10 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）
+[PASS] D1 D1e monthly_check_v6（真實日曆／tsd、HEAD 凍結參考與事件檔）：延伸列 2026-11-30 起 ×0.999 → [2026-11] 輸入資料錯誤，未寫任何列：0050 含息檔 2026-11-20 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-11-30（含息日報酬 1.0476525974、tsd 收盤比 1.0487012987，相對差 -1.00e-03）（D1／E2，相對容差 1e-06；退回資料組）
+[PASS] D1 D1f 含息檔有 tsd 尚無的日期 ['2026-12-07', '2026-12-08'] → 0050 含息檔有 ['2026-12-07', '2026-12-08'] 的列，但 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 尚無這些日期的市場資料，無法核對日報酬；待 tsd 更新後重跑（D1）
+[PASS] D2 D2a 凍結快取 10-23～10-30 對真實 tsd（C、O、CHG、H、L、VOL、AMT、MK） → 4 日 39104 值；不符 0；欄 ['C', 'O', 'CHG', 'H', 'L', 'VOL', 'AMT', 'MK']
+[PASS] D2 D2b-AMT 面板 10-28 一檔（1104）的 AMT 被改 → 不符 1：[{'kind': 'AMT', 'date': '2026-10-28', 'code': '1104', 'panel': 1.0, 'tsd': 8070537.0}]
+[PASS] D2 D2b-MK 面板 10-28 一檔（1104）的 MK 被改 → 不符 1：[{'kind': 'MK', 'date': '2026-10-28', 'code': '1104', 'panel': 2, 'tsd': 1}]
+[PASS] D5 D5a make_tsd_snapshot（SimTsd：HEAD＝c0001；10-23～11-20、3 檔＋0050）→ load_snapshot 核 sha → verify_snapshot_git 由 commit／blob 重建核對 → 76 列、市場日 19、sha e8e9b5227fdc；tsd_git c0001 ['2026/2026-10.parquet', '2026/2026-11.parquet']；快照＝git c0001 的 tsd 重建（2 個月檔、76 列）；定案核對 19 日（1 個 commit）
+[PASS] D5 D5b 登錄後 tsd 事後修正 2330 一日收盤 +0.5：只改工作目錄 → committed_revisions 0 筆（E8：比 HEAD）；commit（c0002）後 1 筆；record_revisions 只追加、去重、記 current_commit → git HEAD c0001 已 commit 的 tsd 對快照差異 0 筆（E8：比對已 commit 版本，不受 tsd 原地更新影響）｜git HEAD c0001 已 commit 的 tsd 對快照差異 0 筆（E8：比對已 commit 版本，不受 tsd 原地更新影響）｜git HEAD c0002 已 commit 的 tsd 對快照差異 1 筆（E8：比對已 commit 版本，不受 tsd 原地更新影響）｜[{'date': '2026-11-16', 'market': 'twse', 'code': '2330', 'field': 'close', 'snapsho
+[PASS] D5 D5e E1(a)：工作目錄的 tsd 月檔與 HEAD 不同（未 commit 的修改）時建立快照 → E1：登錄快照涵蓋的 tsd 月檔必須是 git HEAD 已 commit 的版本，且工作目錄＝HEAD：2026/2026-11.parquet（工作目錄與 HEAD 不同：未 commit 的修改或被暫時改動）。未寫任何紀錄；請資料組／總監先 commit tsd（或還原工作目錄的改動）並確認 git status 乾淨後重跑
+[PASS] D5 D5c 快照終點超過 tsd 涵蓋（tsd 只到 11 月） → git HEAD 已 commit 的 tsd（sim:tsd_hist@c0002）最後市場日 2026-11-30 未涵蓋 2026-12-31（前推區段／含息檔最後一日），無法建立登錄快照；待 tsd 更新並 commit 後重跑（D5／E1）
+[PASS] D5 D5f E1(c)：HEAD（c0002）的 11-16 已在 c0001 定案（其後已有 ≥2 市場日），c0002 改了它 → 以 c0002 建快照 → E1：快照（git HEAD c0002 的 tsd）有 1 筆與 git 歷史中「該日第一個定案版本」不同（定案後被改過）：[('2026-11-16', '2330', 'close', '2215.5', '2215.0')]（快照值, 定案值）。可能是 tsd 被改動以配合面板，或上游在定案後才修正。未寫任何紀錄；須總監查明：若確認為上游合法修正，在 ERRATA.txt 揭露並寫入「FWD6-ACCEPT-TSD-LATE db69d0111e9922a665cc72893358994
+[PASS] D5 D5g 同 D5f，ERRATA（HEAD）已寫入該差異摘要的 FWD6-ACCEPT-TSD-LATE 記號 → [{'date': '2026-11-16', 'market': 'twse', 'code': '2330', 'field': 'close', 'snapshot': '2215.5', 'current': '2215.0'}]
+[PASS] D5 D5h E1(b)：HEAD 的 tsd 在終點 11-20 之後只有 1 個市場日（11-23） → E1：快照終點 2026-11-20 尚未定案（git HEAD 的 tsd 在其後只有 1 個市場日，須 ≥2）；上游常在當天或隔天修正，須等 tsd 再 commit 1 個市場日後重跑登錄（未寫任何紀錄）
+[PASS] D5 D5d 快照檔被改（sha 不符） → tsd 快照 tsd_snapshot_bad.parquet sha d71ea7fdd6be110f… 與登錄 e8e9b5227fdc3d95… 不符（D5），拒跑
+[PASS] D7 D7a traded_mask：(close 10, vol 100)／(NaN, 0)／(10, 0)／(0, 100) → [True, False, False, False]
+[PASS] D7 D7b 真實 tsd 2026-10 twse 的無成交列數（MON-55：234） → 234 列
+[PASS] D13 D13a 凍結檔逐字＋追加列 → ≤2026-11-20 共 5754 列與凍結含息檔相同；位元組前綴＝凍結檔（145545 bytes，D13）
+[PASS] D13 D13b 同內容但改成 CRLF 換行 → 0050 含息檔不是「凍結 e50_spliced.csv 原檔逐字＋其後新增列」：第 1 行（位元組 8）起與凍結檔不同（D13：資料組須以凍結檔位元組原樣開頭，只在檔尾追加 2026-11-20 之後的列；數值相同但格式不同也不接受）
+[PASS] D13 D13c 凍結段中重複一列 → e50_dup.csv 有同日重複列：['2003-11-19']（共 2 列）
+[PASS] D14 D14a 真實登錄目錄 import_guard（forward/ 頂層既有 21 支 v1～v4 程式不屬 v6、不遮蔽模組） → OK 44
+[PASS] D14 D14b shadow_names 含 numpy、pandas、mix05lib、fwdv6lib、os；不含 run、monthly_check_v4 → 425 名
+[PASS] D14 D14c CODE_v6 只登記 v6 執行鏈 7 檔＋4 個資料依賴＋7 個凍結模組（不再登記他組 run.py 等非執行鏈檔） → 18 列
+[PASS] D15 D15a 建立 tsd 快照期間（HEAD 核對之後）工作目錄 tsd 月檔被改內容；之後再登錄一次 → OK 相同 True｜E1：登錄快照涵蓋的 tsd 月檔必須是 git HEAD 已 commit 的版本，且工作目錄＝HEAD：2026/2026-11.parquet（工作目錄與 HEAD 不同：未 commit 的修改或被暫時改動）。未寫任何紀錄；請資料組／總監先 commit tsd（或還原工作目錄的改動）並確認 git status 乾淨後重跑
+[PASS] D15 D15b 測試模式驗收執行中（A5／A6 算完後）現行 tsd 月檔被原地重寫 → 拒絕（N6／D15）：驗收執行期間輸入檔被改動 ['/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_dfix/tsd_copy3/2026/2026-10.parquet']；不寫 JSON、不寫 ledger。（測試模式的現行 tsd 在比對期間被更新：待 tsd 更新完成〔檔案 sha 連續兩次相同〕後重跑同一指令）
+[PASS] D16 D16a 載入期間 panel_cs.npz 在被讀取後立刻被換掉 → OK；panel manifest 77a6aeee7c54＝讀到 77a6aeee7c54，現檔 bda3b2976620
+[PASS] D16 D16a2 載入期間含息檔在被讀取後立刻被換掉（含息檔在載入中被讀兩次） → D16：載入期間同一輸入檔兩次讀到不同內容 ['/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_dfix/e50_d16.csv']（輸入檔在執行中被改動），拒跑
+[PASS] D16 D16b 同一輸入檔在載入期間兩次讀到不同內容 → D16：載入期間同一輸入檔兩次讀到不同內容 ['/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_dfix/twice.csv']（輸入檔在執行中被改動），拒跑
+[PASS] D16 D16c verify_code：主程式啟動時讀到的位元組 sha（script_sha）與 CODE_v6 不符 → 程式或依賴檔核對不符（CODE_v6.sha256／實際 import 的模組／N11／D14），拒寫：forward/v6/monthly_check_v6.py（執行檔 sha 0000000000000000…，登記 25edc0d659d2e107…）
+[PASS] D16 D16d exec_module_bytes：模組位元組 sha 與登記不符 → 模組 d16_probe（/home/user/-/research/tw_stock_selection/agents/mix05/forward/v6/loader_v6.py）sha 72c3e7527c05751a… 與 CODE_v6 登記 0000000000000000… 不符，拒絕載入
+[PASS] R13 R13a 真實 repo（淺層 clone、含錨點 b3f82215）GitAnchor → shallow True；HEAD 0ca506ef1d55；git HEAD 0ca506ef1d55（/home/user/-）
+[PASS] D11 D11a OHLC 檔 30 列（17 位有效數字、repr 輸出）＝合成 tsd 0050 → OHLC 檔 30 列（['open', 'close', 'high', 'low']）＝tsd 0050
+[PASS] D11 D11b 同上但 2026-11-16 open 差 1 ulp → 0050 OHLC 檔與 tsd 上市日 K（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd05_dfix/tsd_d11） 不符：2026-11-16 open（OHLC 102.34039918365552、tsd 102.3403991836555）（D11；退回資料組）
+[PASS] D1 P01 含息檔 2026-10-23～12-31 每列 ×0.92／×1.08（tsd 0050 收盤不變；≤10-22 與凍結檔相同） → rc [4, 4]；環境 {0.92: None, 1.08: None}（基準 range）
+[PASS] D1 P02 只把判斷日 12-31 的含息收盤 ×0.85 → rc4 None close None
+[PASS] D1 P03 10-23～2026-11-20（凍結 e50_spliced 本身就有這 19 列）×1.03 → rc4
+[PASS] D1 U02 測試模式 --dry（真實 tsd、真實主／交叉日曆、HEAD 凍結參考）：2026-11，含息檔＝凍結檔逐字＋tsd 0050 收盤比延伸到 12-04 → rc0
+[PASS] D2 A01 延伸面板中第 1 名 2352 的 AMT（成交值）在 10-23 之後改成 1（tsd amount 不變；60 日均成交值跌破 3e7 流動性門檻） → A5 ok False（不符 48 筆）；名單 ['3189', '7730', '1708', '2480', '4526', '8996', '6446', '4904', '6277', '3006']
+[PASS] D2 A02 10-23 之後全部股票 H、L、VOL ×1.5，上市別 MK 1→2 → A5 ok False（不符 200 筆；例 [{'kind': 'H', 'date': '2026-10-27', 'code': '1101', 'panel': 42.75, 'tsd': 28.5}, {'kind': 'H', 'date': '2026-10-27', 'code': '1102', 'panel': 58.050000000000004, 'tsd': 38.7}]
+[PASS] D3 A05 偽造組 #1 的 FAIL JSON（欄位抄自真 PASS JSON、程式 sha 正確），fail_reasons＝A5、A5.end＝2027-01-15（面板只到 01-08、tsd 到 01-15）並 commit；組 #2 驗收  → REFUSED D3：組 #1 的 FAIL JSON A5.end＝'2027-01-15' 不是該組面板可用最後一日 2027-01-08（acceptan
+[PASS] D3 A06 同上但 A5.end＝2026-10-01（前推區段為空） → REFUSED D3：組 #1 的 FAIL JSON A5.end＝'2026-10-01' 不是該組面板可用最後一日
+[PASS] D4 A07 偽造 FAIL（fail_reasons＝A2），資料其實正常 → REFUSED 輸入組 #1 驗收紀錄為 FAIL（['A2 載入後陣列不同']），但閘門重算後一項都無法重現（N5：疑
+[PASS] D4 A08 事後改動已登錄組 #1 的含息檔（≤10-22 一列 ×1.01），偽造 FAIL JSON：manifest_sha256 照登錄值、逐檔 manifest 改成改動後的 sha，fail_reasons＝A2 → REFUSED D4：組 #1 的 FAIL JSON 逐檔 manifest 重算的 sha 3219b25fb8514845… 與登錄 manifest_s
+[PASS] D5 A04 組 #1 驗收 PASS 後，上游修正 tsd（1109 11-16 收盤 +0.05；raw/tsd_extra/daily/_revisions.tsv 已有 11-30、12-01 兩次真實事後修正）；資料組依修正後 tsd 重建組  → 未 commit：SELECTED #1（PASS；跳過 []；事後修正 git HEAD c0001 已 commit 的 tsd 對快照差異 0 筆（E8：比對已 commit 版本，不受 ts｜commit 後：SELECTED #1（PASS；跳過 []；事後修正 git HEAD c0002 已 commit 的 tsd 對快照差異 1 筆（E8：比對已 commit 版本，不受 tsd
+[PASS] D5 A09 驗收執行中（A5 算完、B 診斷期間）資料組照常把 01-18 追加進 tsd 2027-01 檔（比對範圍 ≤01-08 的值不變） → rc0
+[PASS] D5 E07 登錄組 #1（延伸到 01-08）→ commit → 驗收（--skip-b）→ commit → 選組（tsd 已含 12-31） → rc0/rc0 PASS；SELECTED #1（PASS；跳過 []；事後修正 git HEAD c0001 已 commit 的 tsd 對快
+[PASS] D6 H02 兩段各 5 日的「停牌」只隔 12-23 一天（11 個交易日缺 10 日；含息檔與 tsd 同步刪） → rc4 None
+[PASS] D6 H03 連續 6 日（12-23～12-30）同步刪除 → rc4
+[PASS] D7 H04 真停牌但 tsd 以「無成交列」（close＝NaN、volume 0；tsd 10 月有 234 筆 twse 這種列）列出 0050 的 12-30；含息檔無 12-30 → rc0
+[PASS] D11 P06 01-04 OHLC 檔的開盤價 ×1.05（tsd 0050 開盤不變） → rc4；execution open None（tsd 104.6269）
+[PASS] D12 E06 01-04 晚：含息檔與 OHLC 已有 01-04，但 tsd／trading_days 還沒更新到 01-04（日曆不知道 01-04 是否開市） → rc2；列 ['decision']；exec None 市場日 'None' note 
+[PASS] D12 E05 01-04 晚：含息檔、OHLC、tsd、trading_days 都到 01-04，同 tracker 重跑 → rc0；列 ['decision', 'execution']；exec 2027-01-04 市場 2027-01-04
+[PASS] D13 P04 資料組重新產生延伸含息檔時 ≤10-22 改以小數 8 位輸出（數值差 <1e-8） → rc4
+[PASS] D13 P05 延伸含息檔全部以 Python repr（最短可還原浮點）重寫 → rc4
+[PASS] D14 U04 LONG 組在 long_base_v3/ 新增一支研究程式 s140_new_study.py（以副本模擬）；再加一個會遮蔽 pandas 的 pandas.py → OK／REFUSED import 防護（N11／D14）不符：/tmp/claude-0/-home-user/4a4e21
+[PASS] D9 U03 同 U02（正式 --dry 與測試模式各一次），但 PATH 前面放「只記錄、照轉」的假 git → rc5/rc0；假 git 被呼叫 0 次
+[PASS] D7 U01_2025-06 真實資料（凍結含息檔、真實 tsd、真實主／交叉日曆）測試模式 --month 2025-06 → rc0
+[PASS] D8 G02 改寫 .git/objects 中 HEAD 版 tracker 的 loose 物件檔（bull→bear，物件 id 不變；gc.auto=0 下新 commit 都是 loose 物件） → REFUSED
+[PASS] D8 G08 objects/info/alternates 指向另一物件庫，放同名但內容不同（bear）的 blob，刪除本地物件 → REFUSED
+[PASS] D8 G10 objects/info/alternates 存在（物件仍全在本地） → REFUSED
+[PASS] D8 G13 HEAD commit 的物件檔被改寫成指向偽造樹（12 月 bear；commit id 不變） → REFUSED
+[PASS] D9 G03 PATH 前面放假 git（只把 show HEAD:…tracker 的 bull 改成 bear）；工作目錄未 commit 的 12 月 bear → REFUSED
+[PASS] D9 G12 PATH 前放假 git 時 git_binary() 的結果 → /usr/bin/git
+[PASS] D10 G01 分支倒帶（等同 reset --hard HEAD~1，未 push）：已 commit 的 12 月 bull 只剩 reflog 可見，工作目錄回到 11 月 → REFUSED
+[PASS] D10 G09 amend：reflog 中舊 commit 的紀錄內容與 HEAD 相同（被取代但沒有倒帶紀錄） → OK
+[PASS] R13 G04 .git/shallow 寫入錨點之後的 commit（截斷錨點） → REFUSED
+[PASS] R13 G04b .git/shallow＝錨點本身（淺層 clone 剛好含錨點） → OK
+[PASS] R13 G11 淺層 clone 不含錨點（shallow＝最新 commit） → SHALLOW
+[PASS] Z Z forward/ 頂層檔測前後 sha＋mtime → 35 檔；改動 []
+
+合計 77/77 通過；項目 ['D1', 'D10', 'D11', 'D12', 'D13', 'D14', 'D15', 'D16', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'R13', 'Z']
+  D1: 16/16
+  D10: 2/2
+  D11: 3/3
+  D12: 2/2
+  D13: 5/5
+  D14: 4/4
+  D15: 2/2
+  D16: 5/5
+  D2: 5/5
+  D3: 2/2
+  D4: 2/2
+  D5: 11/11
+  D6: 2/2
+  D7: 4/4
+  D8: 4/4
+  D9: 3/3
+  R13: 4/4
+  Z: 1/1
