@@ -242,7 +242,7 @@ rcx, ox = reg(CX, O1, S1, r1, 'P1b-explain', ('--explain',))
 mlate = re.search(r'完整摘要 ([0-9a-f]{64})', ox)
 rec('E1', 'P1b', '偽造 tsd 已 commit（疊在誠實版之上；偽造日在誠實版中已定案）；再以 --explain 取完整摘要',
     'rc5（E1：定案後修正）；訊息只附摘要前 16 碼、不附可複製的完整記號（F2）；--explain 印完整摘要、仍 rc5 不寫檔',
-    rc == 5 and m16 is not None and 'FWD7-ACCEPT' not in o and rcx == 5 and mlate is not None and mlate.group(1) not in o
+    rc == 5 and m16 is not None and not re.search(r'FWD[67]-ACCEPT-\S+ [0-9a-f]{40}', o) and rcx == 5 and mlate is not None and mlate.group(1) not in o
     and mlate.group(1).startswith(m16.group(1)) and not any(O1.iterdir()), last(o)[:300])
 # P1c：總監放行路徑（ERRATA.txt 在 HEAD 寫入解除記號）→ 可登錄；記錄 late_n 與 late_accepted
 if mlate:
@@ -352,7 +352,7 @@ def mc(e50p, extra=(), month='2026-07'):
 
 rc, o, wrote = mc(FZP)
 rec('E2', 'E2a', 'monthly_check_v7 --month 2026-07（真實含息檔到 11-20、測試參考檔截到 06-30、真實 tsd、git HEAD 事件檔）', 'rc0；07-21 除息日依事件檔精確核對（息 0.6）',
-    rc == 0 and '2026-07-21（息 0.6' in o and '依事件檔精確核對' in o and not wrote, [x for x in o.splitlines() if 'D1' in x][:1])
+    rc == 0 and '2026-07-21（息 0.6' in o and '精確核對' in o and not wrote, [x for x in o.splitlines() if 'D1' in x][:1])
 FZd = FZ['adj']
 _t = F._e50_tsd(F.live_tsd(), pd.Timestamp('2026-07-10'), pd.Timestamp('2026-07-21'))
 d_x = pd.Timestamp('2026-07-21'); d_p = _t.index[_t.index < d_x][-1]

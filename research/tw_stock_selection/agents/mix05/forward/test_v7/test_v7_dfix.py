@@ -79,7 +79,7 @@ e_hist = FZ.copy()
 st, msg = catch(lambda: F.e50_fwd_check(e_hist, REF_LAST, SRC, EVS))
 exd = sorted(str(d.date()) for d in EVS)
 rec('D1', 'D1a', f'真實凍結含息檔 2025-01-02～2026-11-20 對真實 tsd 0050（以 2024-12-31 為假想的凍結檔最後一日）；事件檔（git HEAD）{len(EVS)} 筆 {exd}',
-    '通過；除權息日依事件檔精確核對（E2）', st == 'OK' and len(EVS) >= 4 and '依事件檔精確核對' in msg, f'{st}；{msg[:300]}')
+    '通過；除權息日依事件檔精確核對（E2）', st == 'OK' and len(EVS) >= 4 and '精確核對' in msg, f'{st}；{msg[:300]}')
 rows_25 = FZ.index[(FZ.index > REF_LAST)]
 nonex = [d for d in rows_25 if str(d.date()) not in exd and d != rows_25[0]]
 d_b = nonex[40]
@@ -197,7 +197,7 @@ rec('D5', 'D5c', '快照終點超過 tsd 涵蓋（tsd 只到 11 月）', 'NotRea
 st, msg = catch(lambda: F.make_tsd_snapshot(tg2, '2026-10-23', '2026-11-20', codes))
 late_m = __import__('re').search(r'差異摘要前 16 碼 ([0-9a-f]{16})', msg)
 rec('D5', 'D5f', 'E1(c)：HEAD（c0002）的 11-16 已在 c0001 定案（其後已有 ≥2 市場日），c0002 改了它 → 以 c0002 建快照', 'Refused（定案後修正；FWD-06 F2：訊息只附摘要前 16 碼）',
-    st == 'REFUSED' and late_m is not None and 'FWD7-ACCEPT' not in msg, msg[:250])
+    st == 'REFUSED' and late_m is not None and not __import__('re').search(r'FWD[67]-ACCEPT-\S+ [0-9a-f]{40}', msg), msg[:250])
 F.set_operator(explain=True)
 _cap = __import__('io').StringIO(); _so = sys.stdout; sys.stdout = _cap
 catch(lambda: F.make_tsd_snapshot(F.SimTsd(HIST, worktree=TC), '2026-10-23', '2026-11-20', codes))

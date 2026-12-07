@@ -1,0 +1,54 @@
+item,id,test,expect,passed,detail
+F1,E1-A1,誠實每日 commit（每日 commit 時間＝當日），終點＝最後一日前 2 個市場日,rc0,True,"rc0；觸及 commit 31；比對 (blob,日) 207"
+F1,E1-A2,終點後只有 1 個市場日（未定案）,rc2,True,rc2
+F1,E1-A3,驗收／閘門重建核對（同一 repo）,rc0,True,快照＝git e6943a150a99 的 tsd 重建（3 個月檔、580 列）；定案核對 29 日（--full-history 31 個 commit）
+F1,E1-B1,定案後以新 commit 改 11-06 收盤（線性歷史）,rc5；訊息只附摘要前 16 碼、無完整記號（F2）,True,"E1／F1：快照（git HEAD d898df3b614c 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.54', 'de9e0bdcde56'), ('2026-11-06', '0050', 'high', '66.66', '51.54', 'de9e0bdcde56'), ('2026-11-06', '0050', 'low', '66.66', '51.54', 'de9e0bdcde56'), ('2026-11-06',"
+F1,E1-C1,MON-57 C1 合併繞過：自 11-05 分支 commit 偽造 11-06＋其後全部日子，再以 merge 採用分支版 tsd,rc5（v6 為 rc0）,True,"HEAD S001 11-06＝77.77；rev-list 預設 11／--full-history 33 個 commit；E1／F1：快照（git HEAD 3f9ff698834d 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.54', 'de9e0bdcde56'), ('2026-11-06', '0050', 'high', '66.66', '51.5"
+F1,E1-C2,MON-57 C2：合併前已登錄的快照，合併後驗收／閘門重建核對（v7 規則重做定案核對）,rc5（同一日出現兩個不同的定案版本）,False,快照＝git e6943a150a99 的 tsd 重建（3 個月檔、580 列）；定案核對 29 日（--full-history 31 個 commit）
+F1,E1-C3,MON-57 C3：合併後每日例行繼續 commit,rc5,True,rc5
+F1,E1-C4,對照：分支只改其他檔、merge 後 tsd 各版本一致（含 merge commit 的每一側）,rc0（--full-history 不誤擋正常 merge）,True,rc0；merges 1
+F1,E1-D1,多次修正：第一次經 v7 放行 rc0；第二次（新摘要）rc5；改回最早定案值（FWD-06 預期改變：v6 rc0）,rc0／rc5／rc5（v7：與任一定案版本不同都算，改回也須放行）,True,"rc0/rc5/rc5；E1／F1：快照（git HEAD 6a5f51c5ba09 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', 'S001', 'close', '54.54', '70.0', '30b05e1a2647"
+F1,E1-D2,定案前（隔一市場日）的修正,rc0（設計：以修正後值為準）,True,rc0
+F1,E1-H1,上游在定案後補一筆原本缺的列（S002 11-06，第 20 日才補）,rc5,True,"E1／F1：快照（git HEAD 9c84e1d91ccd 的 tsd）有 1 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', 'S002', 'row', 'present', 'absent', 'c628e3366ce0')]（快照值, 定案值, commit）；差異摘要前 16 碼 bab6ebfb6d15ce4"
+F2,B2,MON-57 E1-B2：竄改者自行 commit v6 格式記號「FWD6-ACCEPT-TSD-LATE <摘要>」（並帶 --accept）,rc5（v7 只認固定章節的 FWD7 放行行）,True,rc5
+F2,B3,合格格式的放行行寫在「FWD7 放行」章節之外,rc5,True,rc5
+F2,B4,MON-57 E1-B4：章節內的否定句、行尾附註「（作廢）」、核准者不是總監,rc5（整行固定格式才算）,True,rc5
+F2,B5,竄改 tsd 與放行行（摘要正確）在同一個 commit,rc5（放行 commit 只准改 ERRATA.txt）,True,"E1／F1：快照（git HEAD 8c7f2ce77f56 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.54', 'de9e0bdcde56'), ('2026-11-06', '0050', 'high', '66.66', '51.54', 'de9e0bdcde56'), ('2026-11-06', '0050', 'low',"
+F2,B6,放行行由 merge commit 引入（evil merge）,rc5,True,"E1／F1：快照（git HEAD a17567c53968 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.54', 'de9e0bdcde56'), ('2026-11-06', '0050', 'high', '66.66', '51.54', 'de9e0bdcde56'), ('2026-11-06', '0050', 'low',"
+F2,B7,合格放行行（固定章節、單獨只改 ERRATA 的 commit），命令列未帶 --accept,rc5（訊息說明須 --accept）,True,"E1／F1：快照（git HEAD 8428a9a5ab1f 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.54', 'de9e0bdcde56'), ('2026-11-06', '0050', 'high', '66.66', '51.5"
+F2,B8,同上，--accept 只給 8 碼,rc5（至少 16 碼）,True,rc5
+F2,B9,同上，--accept 前 16 碼,rc0；meta 記 late_accepted、release.commit＝引入的 ERRATA commit、作者、理由；stdout 印放行來源,True,"rc0；release {'kind': 'TSD-LATE', 'id': 'e7a4ed5545fb23601d5b7d108583e99224bbbeaa3d5f172003e215e84eddeba2', 'line': 'FWD7-ACCEPT-TSD-LATE e7a4ed5545fb23601d5b7d108583e99224bbbeaa3d5f172003e215e84eddeba2 2026-12-07"
+F2,B10,驗收／閘門重建核對：未帶 --accept／帶 --accept,rc5／rc0（每次使用都要執行者確認）,True,rc5/rc0；E1／F2：快照含定案後修正 8 筆（摘要前 16 碼 e7a4ed5545fb2360），本次未放行：ERRATA 已有記號，但本次命令列未帶 --accept（id 前 16 碼以上；F2：放行須執行者在命令列確認並寫入 log），拒跑
+F2,B11,正式 repo 規則（require_pushed）：無 origin 追蹤分支／放行 commit 尚未 push／已 push,rc5／rc5／rc0,True,rc5/rc5/rc0；E1／F1：快照（git HEAD 8428a9a5ab1f 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06｜E1／F1：快照（git HEAD 8428a9a5ab1f 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06
+F2,B12,register_inputs_v7 --explain（函式層：EXPLAIN）,仍 rc5、不建快照；stdout 印完整摘要與差異明細,True,--explain（F2）：定案後修正 8 筆，完整摘要 e7a4ed5545fb23601d5b7d108583e99224bbbeaa3d5f172003e215e84eddeba2 ｜   2026-11-06 twse 0050 close：快照 66.66、定案版本 51.54（commit de9e0bdcde56） ｜   2026-11-06 twse 0050 high：快照 66.66
+F2,R1,MON-57 E5-R1：倒帶改判斷 → rc5（訊息無完整 id）；自行 commit v6 記號＋--accept → rc5；v7 合格行未帶 --accept → rc5；帶 → rc0,rc5／rc5／rc5／rc0（技術上仍不能分辨是否總監本人：殘餘風險 R-F2）,True,rc5/rc5/rc5/rc0；D10／E6：reflog 或不可達 commit 顯示曾 commit 的正式紀錄已不在目前分支（分支倒帶／reset／amend 改了紀錄／改寫歷史）：forward_tracker.csv（reflog commit b073e1c8a098 的內容不是 HEAD 版本的前綴）。正式紀錄只准追
+F5,E1-E1,MON-57 E1-E1：11-06 當天的 commit 夾帶 2 個虛構的未來市場日（晚於 commit 時間的台北日期）,rc5（v6 rc0）,True,"F5：tsd commit dbeb212a61a9（committer 時間 2026-11-06 14:00:00 UTC，台北 2026-11-06）含晚於 commit 時間的市場日 ['2026-11-09', '2026-11-10']（虛構未來市場日可讓竄改值提前「定案」），拒跑；須總監查明"
+F5,E1-E2,週日 commit 夾帶虛構的週六、週日市場日（都不晚於 commit 日期）讓竄改值自行定案,rc5（F5b：2019 起不得有週末市場日）,True,"F5：tsd commit b2ebf1364a55 含 2019-01-01 之後的週末市場日 ['2026-11-07', '2026-11-08']（2019 起台股無週六補行交易；虛構週末市場日可讓竄改值提前「定案」），拒跑；須總監查明"
+F5,E1-E3,同 E1-E1，但把該 commit 的 committer 時間改成 11-10（之後照常每日 commit）,rc5（commit 時間早於父 commit：被竄改）,True,F5：tsd commit b17acaf47338 的 committer 時間早於其父 commit 93e32702e258 超過 600 秒（commit 時間被竄改？），拒跑；須總監查明
+F5,E1-E4,commit 時間設在未來（2027-03-01，晚於執行時間）,正式 repo 規則 rc5；測試 repo（不查現在時間）rc0,True,rc5/rc0；F5：tsd commit 816df0881a91 的 committer 時間 2027-03-01 14:00:00 UTC 晚於現在（commit 時間被竄改？），拒跑；須總監查明
+F7,G1,MON-57 E1-G1：每日例行已寫檔（只多出 HEAD 最後市場日之後的列）、尚未 commit,rc2（F7a；v6 rc5）,True,F7：tsd 月檔工作目錄＝HEAD 加上 HEAD 最後市場日 2026-12-04 之後的新列（每日例行已寫檔、尚未 commit）：2026/2026-12.parquet（工作目錄與 HEAD 不同）。未寫任何紀錄；待每日例行 commit 後（git status --porcelain research/tw_stock_selection/raw/tsd_extra/daily 為空
+F7,G2,同上，但工作目錄同時改了 11-06 的舊列,rc5,True,E1：登錄快照涵蓋的 tsd 月檔必須是 git HEAD 已 commit 的版本，且工作目錄＝HEAD：2026/2026-11.parquet（工作目錄與 HEAD 不同）；2026/2026-12.parquet（工作目錄與 HEAD 不同）。未寫任何紀錄；工作目錄的改動不只是「HEAD 最後市場日之後的新列」（未 commit 的修改或被暫時改動）：請資料組／總監查明並還原或 commi
+F4,E7-1,"標準寫法 [diff ""x""]＋換行 textconv",rc5,True,檢查 rc5；GitAnchor rc5；外部程式被執行 False；E7／F4：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_ffix/E7-1/.git/config 含可執行外部程式或引入其他
+F4,E7-2,"同一行 [diff ""x""] textconv = 程式",rc5,True,檢查 rc5；GitAnchor rc5；外部程式被執行 False；E7／F4：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_ffix/E7-2/.git/config 含可執行外部程式或引入其他
+F4,E7-3,同一行 [core] hooksPath = 資料夾,rc5,True,檢查 rc5；GitAnchor rc5；外部程式被執行 False；E7／F4：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_ffix/E7-3/.git/config 含可執行外部程式或引入其他
+F4,E7-4,extensions.worktreeConfig＋config.worktree 放 [filter]／[include],rc5,True,檢查 rc5；GitAnchor rc5；外部程式被執行 False；E7／F4：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_ffix/E7-4/.git/config 含可執行外部程式或引入其他
+F4,E7-5,"子區段名含 ""]""：[diff ""a]b""] textconv = 程式",rc5,True,檢查 rc5；GitAnchor rc5；外部程式被執行 False；E7／F4：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_ffix/E7-5/.git/config 含可執行外部程式或引入其他
+F4,E7-6,同一行 [extensions] worktreeConfig = true（無 config.worktree）,rc5,True,檢查 rc5；GitAnchor rc5；外部程式被執行 False；E7／F4：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_ffix/E7-6/.git/config 含可執行外部程式或引入其他
+F4,E7-7,.git/config.worktree 單獨存在（內容無害）,rc5,True,檢查 rc5；GitAnchor rc5；外部程式被執行 False；E7／F4：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_ffix/E7-7/.git/config 含可執行外部程式或引入其他
+F4,E7-8,"對照：一般設定 [user] name／[branch ""main""] remote（同一行）",通過,True,檢查 pass；GitAnchor rc0；外部程式被執行 False；
+F3,E2-0,真實延伸含息檔 11-23～12-04＋真實事件檔＋git HEAD 的 TWT49U,rc0,True,2026-11-23～2026-12-04 共 10 列日報酬＝tsd 0050 收盤比（相對容差 1e-06） ｜ 事件 0 筆（2026-11-21～2026-12-04；測試事件檔 /home/user/-/research/tw_stock_selection/raw/e50_tr_official/etf_0050_events.csv；TWT49U 0050 列 0，月檔 2／2）
+F3,E2-1,官方含息序列 2025-01-02～2026-11-20（4 次除息＋2025-06-18 分割）對真實 tsd、事件檔＋TWT49U,rc0（真實事件 0 誤擋）,True,"025-07-21（息 0.36，etf_0050_events＋twt49u）', '2026-01-22（息 1.0，etf_0050_events＋twt49u）', '2026-07-21（息 0.6，etf_0050_events＋twt49u）'] 依事件來源精確核對並與 tsd 相符（E2／F3） ｜ 事件 5 筆（2025-01-01～2026-11-20；測試事件檔 /home/user/-/research/tw_stock_selection/raw/e50_tr_official/etf_0050_events.csv；TWT49U 0050 列 4，月檔 23／23）"
+F3,E2-1b,同上但不給事件檔（只 TWT49U）,rc2／rc5（分割只在事件檔；不得放行）,False,"2025-01-02～2026-12-04 共 461 列日報酬＝tsd 0050 收盤比（相對容差 1e-06）；除權息日 ['2025-01-17（息 2.7，etf_0050_events＋twt49u）', '2025-06-18（分割 1→4，etf_0050_events）', '2025-07-21（息 0.36，etf_0050_events＋twt49u）', '2026-01-"
+F3,E2-A1,MON-57 E2-A1：只改事件檔，2026-11-26（tsd change＝+2.55，一般交易日）加假息 3.0；含息檔照改,rc4（v6 rc0）,True,0050 除權息事件與 tsd／兩來源不符 1 日：2026-11-26（etf_0050_events 有 息 事件，但 tsd 當日 change +2.55＝收盤差 +2.55，顯示一般交易日：事件與 tsd 矛盾）（F3；事件來源或含息檔可能被偽造，退回資料組並由總監查明）
+F3,E2-A2,同一偽造含息檔、真實事件檔,rc4,True,0050 含息檔 2026-11-20 之後有 1 日的日報酬與 tsd 上市日 K（/home/user/-/research/tw_stock_selection/raw/tsd_extra/daily） 0050 收盤比／除權息事件不符：2026-11-26（含息日報酬 1.063573883
+F3,E2-A3,MON-57 E2-A3：只改 TWT49U 2026-11 月檔（加 0050 假息）,rc4（v6 rc0）,True,0050 除權息事件與 tsd／兩來源不符 1 日：2026-11-26（twt49u 有 息 事件，但 tsd 當日 change +2.55＝收盤差 +2.55，顯示一般交易日：事件與 tsd 矛盾）（F3；事件來源或含息檔可能被偽造，退回資料組並由總監查明）
+F3,E2-A4,MON-57 E2-A4：事件檔與 TWT49U 同時偽造一致（tsd 當日否定除息）,rc4（v6 rc0；F3：事件日 tsd 也須顯示除權息）,True,0050 除權息事件與 tsd／兩來源不符 1 日：2026-11-26（etf_0050_events＋twt49u 有 息 事件，但 tsd 當日 change +2.55＝收盤差 +2.55，顯示一般交易日：事件與 tsd 矛盾）（F3；事件來源或含息檔可能被偽造，退回資料組並由總監查明）
+F3,E2-B1,MON-57 E2-B1：真實除息日 07-21 事件檔息值 0.6→1.6、含息檔照假息值改（TWT49U 為真）,rc4,True,0050 2026-07-21 除權息事件：etf_0050_events（息，前收 99.2、參考價 97.6、息值 1.6）與 TWT49U（息，前收 99.2、參考價 98.6、值 0.6）不一致（E2／F3；事件來源互相矛盾，須資料組查明）
+F3,E2-B2,MON-57 E2-B2：同上，但 TWT49U 2026-07 月檔不在（尚未 commit）,rc2／rc4（v6 rc0；單一來源不放行）,True,0050 除權息日待事件來源：['2026-07-21（息事件只有 etf_0050_events；TWT49U 2026-07 月檔尚未 commit）']；待資料組更新（TWT49U 月檔、必要時 etf_0050_events.csv）並由總監 commit 後重跑（E2／F3；不得以寬鬆界限放行）
+F3,E2-C1,事件檔在一般交易日 2026-11-26 放假「分割 1→4」（tsd 收盤未變為約 1/4）,rc4／rc5,True,0050 除權息事件與 tsd／兩來源不符 1 日：2026-11-26（etf_0050_events 有 分割 事件，但 tsd 當日 change +2.55＝收盤差 +2.55，顯示一般交易日：事件與 tsd 矛盾）（F3；事件來源或含息檔可能被偽造，退回資料組並由總監查明）
+F3,E2-M1,MON-57 E2-M1：monthly_check_v7 2026-11（測試 tracker）誠實／偽造事件（事件檔、TWT49U、兩者）,誠實 rc0 寫入；三種偽造 rc4 不寫,True,"{'honest': (0, True), 'forged_ev': (4, False), 'forged_twt': (4, False), 'forged_both': (4, False), 'msg': ""['[2026-11] 輸入資料錯誤，未寫任何列：0050 除權息事件與 tsd／兩來源不符 1 日：2026-11-26（etf_0050_events＋twt49u 有 息 事件，但 tsd 當日 change +2.55＝收盤差 +2.55，顯示一般交易日：事件與 tsd 矛盾）（F3；事件來源或含息檔可能被偽造，退回資料組並由總監查明）']""}"
+R,R1,真實 repo：make_tsd_snapshot（正式 GitTsd、10-23～12-02、cache_A 的 371 代號）＋verify_snapshot_git,rc0／rc0；--full-history；late 0,True,"rc0/rc0；HEAD f2d1a5d8e1a6；觸及 commit 13；比對 (blob,日) 140；5.3s"
+R,R2,真實 repo：同上，代號＝tsd 2026-11 全部 2795 個（全市場）,rc0；late 0（F1 修法真實歷史誤擋 0）,True,"rc0；觸及 commit 13；比對 (blob,日) 140；tsd 路徑 merge commit 0；2.7s"
+R,R3,真實 tsd（工作目錄全部月檔）2019 起的週末市場日（F5b 規則的誤擋檢查）,0 個,True,市場日 2905；2019 起週末 []；4.9s
+F6,S1,FORWARD_SPEC_v7.txt 改寫 R3''／R17''，並把放行列為程序控制的殘餘風險,含 R3''、R17''、0132e06d、程序控制,False,FORWARD_SPEC_v7.txt 存在 False
+Z,Z,forward/ 頂層檔測前後 sha＋mtime,不變,True,36 檔

@@ -1,0 +1,167 @@
+MIX-05 前推操作程序 v7（FWD-06，2026-12-07 UTC；研究席）
+==========================================================================================================
+依據：agents/mix05/PREREG.txt（sha256 57ded5ca…a5e4）第六～十節；ERRATA.txt（MON-53、FWD-02、MON-54、FWD-03、FWD-04、MON-56、FWD-05、MON-57 各節）；
+FORWARD_SPEC_v6.txt；MON-57 稽核（agents/data_monitor/mon57/FINDINGS.txt）F1～F8。
+本檔只補「程序」，不改任何規則：環境定義、判斷時點、格（M3／M4）、引擎、成本、可評估條件、判定 K1～K4、兩格擇一、選股、進出場、配置，全部以 PREREG 為準；
+與 PREREG 不一致時以 PREREG 為準。規則函式與常數與 v4、v5、v6 逐 AST 相同（test_v7/test_v7_rules_ast.py）；v6 與 v7 對同一份資料寫出的判斷逐欄相同
+（test_v7/test_v7_v6v7.py；唯一差異是 F3 修正後 v7 對「單一事件來源」拒寫）。
+本檔未寫到的條文一律沿用 FORWARD_SPEC_v6.txt（及其沿用的 v5／v4）同號條文，只把程式名的 v6 讀成 v7（紀錄檔名見一）；本檔寫到者以本檔為準。
+v7 程式訊息引用「SPEC_v7 X-Y」＝本檔或（本檔未寫時）v6／v5／v4 同號條文。
+
+【生效條件與分工】
+v7 只有在 (1) 本檔、CODE_v7.sha256、forward/v7/ 七支程式、forward/test_v7/ 以一個 commit 定版（總監），(2) MON-58 稽核通過，(3) 總監在 ERRATA 寫明
+「v7 取代 v6（自 ____ 起）」三者都完成後才生效。
+- 用途：forward_eval（首次 2027-12-31）與之後的月判斷、名單、登錄、驗收。
+- 切換時點：v7 能接續讀取 v3～v6 寫的 forward_tracker.csv、picks_*.csv、picks_ledger.csv，以及 v6 寫的輸入組登錄與驗收紀錄（見下「接續」），
+  因此技術上任何兩次執行之間都可切換。建議：2027-01 名單（v6，MON-57 K1～K6）完成並 commit＋push 之後、2027-02 月判斷之前切換；最晚須在 forward_eval 首用（2027-12-31）之前。
+  不得在同一個工作（例：一組輸入的登錄→驗收→名單）中途切換：v7 生效後不得再以 v6 寫入共用的登錄／驗收 ledger（v7 會拒，見接續 c）。
+- 接續（v7 與 v6 共用紀錄檔名，不另開 v7 檔名）：
+  a. forward_tracker.csv：monthly_check_v7 接受 tool_version＝monthly_check_v6／v5／v4 的既有列（照常比對 KEYS、不重寫）；forward_eval_v7 的凍結 evaluate 讀 decision 列
+     不分 tool_version（test_v7_v6v7 S5：v5 寫 2026-12 decision、v6 寫 01-04 execution、v7 接續 2027-01，前版列原樣保留，判斷與純 v7 tracker 逐欄相同）。
+  b. 登錄與驗收：v7 沿用 inputs_registry_v6.csv、inputs_manifest_v6_<組號>.json、tsd_snapshot_v6_<組號>.parquet、tsd_revisions_v6.csv、acceptance_v6_ledger.csv、
+     acceptance_v6_<組號>.json 檔名（registry／ledger 的 tool_version 欄區分寫入者）。v6 登錄、v6 驗收的組 → v7 閘門照讀（驗收 JSON 的程式 sha 依該列 tool_version
+     對 CODE_v6 或 CODE_v7 核對；CODE_v6.sha256 列入 CODE_v7 的資料依賴）；v6 登錄的組也可由 acceptance_check_v7 驗收（test_v7_v6v7 R1／R2）。
+     v6 寫的快照在 v7 每次使用時以 v7 規則（F1 全歷史、F5）重做定案核對：若出現 v6 未發現的定案後差異（例：merge 繞過），v7 拒用（須 F2 放行）。
+  c. 版本順序：registry、驗收 ledger 中 v6 寫的列不得出現在 v7 寫的列之後；未知 tool_version → rc5（loader_v7._version_order）。
+  d. forward_eval_v6_*.json／forward_eval_v6_ledger.csv 列入鎖定檔名（只鎖定、不讀不寫；v6 實際上未曾用於評估）；v7 寫 forward_eval_v7_*。
+- 若 v7 生效前就要執行某步驟：照 v6 與 MON-57 K1～K6 執行，並在 ERRATA 記錄。
+
+一、v7 程式（全部在 agents/mix05/forward/v7/；sha 見 forward/CODE_v7.sha256）
+| 程式 | 做什麼 | 寫什麼（只新建／只追加） |
+| v7/fwdv7lib.py | 共用：v6 全部程序＋F1～F7 | 不寫檔 |
+| v7/loader_v7.py | 載入層＋閘門（v6 紀錄接續、版本順序、驗收 JSON 程式 sha 依 CODE_v6／v7） | 不寫檔 |
+| v7/register_inputs_v7.py | 輸入組登錄＋tsd 快照（F1 全歷史定案核對、F2 放行、F5、F7） | inputs_registry_v6.csv（追加）、inputs_manifest_v6_<組號>.json、tsd_snapshot_v6_<組號>.parquet（新建） |
+| v7/acceptance_check_v7.py | 載入層驗收 A1～A6 | acceptance_v6_<組號>.json（新建）、acceptance_v6_ledger.csv（追加）、tsd_revisions_v6.csv（追加） |
+| v7/monthly_check_v7.py | 每月判斷紀錄（F3 事件核對） | forward_tracker.csv（追加；與 v3～v6 共用） |
+| v7/picks_snapshot_v7.py | 每季名單當期留存 | picks_<訊號日>.csv、picks_ledger.csv（追加；共用）、tsd_revisions_v6.csv（追加） |
+| v7/forward_eval_v7.py | 評估（凍結 forward_eval.evaluate 原樣計算） | forward_eval_v7_<評估日>.json（新建）、forward_eval_v7_ledger.csv（追加）、tsd_revisions_v6.csv（追加） |
+指令一律在 agents/mix05/ 下：python3 -I -B -W ignore forward/v7/<程式> … 2>&1 | tee -a forward/<程式>_log.txt。
+新增命令列參數（全部 v7 程式）：--accept <id 前綴>（可多個；F2 放行確認）；register_inputs_v7 另有 --explain（只印定案後差異明細與完整摘要，不寫檔、仍 rc5）。
+資料依賴（hist_ref_v3.json、PREREG.txt、nav_hist.csv.gz、e50_spliced.csv 54b94cda…）與 7 個凍結模組 sha 未改（CODE_v7＝CODE_v6＝CODE_v5＝CODE_v4）；
+CODE_v7 另列 forward/CODE_v6.sha256（da1fda05…；接續 b 用）。git HEAD 讀取（不列入 CODE）：etf_0050_events.csv、raw/twt49u/twse-exright、ERRATA.txt、tsd 月檔。
+
+【F 項對照表】（MON-57 缺陷 → v7 處理 → 條文 → 證明；id 見 test_v7/*_results.csv）
+| F1 | 定案核對改用 git rev-list --full-history --reverse --topo-order（合併 commit 的每一側都看）；快照每一日必須＝git 歷史中「該日的每一個定案版本」（不再只比第一個），
+|    | 任一不同即定案後修正（rc5，須 F2 放行）。選此修法而不採「tsd 路徑有 merge 即 rc5」：後者會擋住無害的 merge，且對 merge 以外的平行歷史無效；本法對真實歷史誤擋 0。
+|    | 二-13'、三-1 (a''')3 | ffix E1-C1／C2／C3（MON-57 合併繞過 → rc5）、C4（無差異 merge 不誤擋）、D1、H1；R1／R2（真實 repo：10-23～12-02，371 代號與全市場代號，late 0）；efix R1 |
+| F2 | 放行改為三條件同時成立：(a) ERRATA.txt 的「==== FWD7 放行 ====」章節內整行固定格式「FWD7-ACCEPT-<TSD-LATE|REFLOG> <完整 id> <YYYY-MM-DD> 理由：<…> 核准：總監」
+|    | （否定句、行尾附註、章節外、v6 記號一律不算）；(b) 引入該行的 commit（--full-history）不是 merge、只改動 ERRATA.txt 一檔，正式 repo 另須已 push（origin/<本分支> 可達）；
+|    | (c) 本次命令列 --accept 帶該 id 前綴（TSD-LATE ≥16 碼、REFLOG ≥12 碼）。放行寫入 manifest／驗收 JSON／評估 JSON／名單 inputs 的 releases（含引入 commit、作者、時間、理由）
+|    | 與 stdout（tee 進 log）。rc5 訊息只附摘要前 16 碼，完整摘要與明細以 --explain 取得 | 二-9''、二-15 | ffix B2～B12、R1；efix P1b／P1c、E5a～E5d；dfix D5f／D5g；mon55 A04 |
+| F3 | 事件日必須與 tsd 相符：事件日 tsd 顯示一般交易日（change≠0 且 close_p＋change＝close_x）→ rc4；change≠0 時 close_x−change＝參考價（±1 檔位）；
+|    | 息事件：參考價＝前收−息（±1 檔位）、必須在 TWT49U 有該日（該月 TWT49U 未 commit → rc2；已 commit 而無 → rc4）；兩來源同日不一致 → rc4；
+|    | 分割：以事件檔為準（TWT49U 不列分割），倍數 k≥2 且參考價＝前收／k；tsd change＝0 且收盤不變（無法由 tsd 判斷）→ 須兩來源皆有，否則 rc2 | 三-4 (h'') |
+|    | ffix E2-0／E2-1（真實 5 事件 0 誤擋）、E2-A1～A4（MON-57 單一／雙來源偽造 → rc4）、B1、B2、C1、M1（monthly_check_v7 三種偽造 rc4）；efix E2a～E2h；v6v7 S4／S4b／S4c |
+| F4 | .git/config 解析「[區段] 鍵 = 值」同一行寫法（含子區段名引號內的 ']'）；extensions.worktreeConfig 非 false → rc5；.git/config.worktree 存在 → rc5 | 二-14' | ffix E7-1～E7-8；efix G5～G5f |
+| F5 | 定案用的市場日須可信：(a) tsd commit 含晚於該 commit 的 committer 時間（台北日期）的市場日 → rc5；(b) 2019-01-01 起的週六／日市場日 → rc5（真實 tsd 最後一個週六交易日
+|    | 2018-12-22）；(c) commit 時間早於其父 commit 超過 600 秒 → rc5；(d) 正式 repo：commit 時間晚於執行時間＋600 秒 → rc5 | 二-13' | ffix E1-E1～E1-E4、R3 |
+| F6 | SPEC 文字：R3''、R17'' 改寫，新增 R20（放行為程序控制）| 八 | ffix S1 |
+| F7 | (a) 工作目錄的 tsd 月檔＝HEAD 加上只多出 HEAD 最後市場日之後的列（每日例行已寫、未 commit）→ rc2（不再 rc5）；改了舊列仍 rc5；(b) 名單用延伸檔切在訊號日（四-1''） |
+|    | 三-1 (a''')1、四-1'' | ffix G1／G2 |
+| F8 | 股利以 TWT49U 為必要來源（每日例行會更新）；etf_0050_events.csv 只在分割與「tsd 無法判斷」的日子必要；不再要求每次除息都更新事件檔 | 四-6' | efix E2e／E2e2；ffix E2-1b |
+
+二、git 核對（v6 二-1～二-14 沿用；v7 修改與新增如下）
+二-9''（D10＋E5＋E6＋F2）分支倒帶：候選 commit 規則同 v6 二-9'。被擋後的解除程序改為 二-15 的放行（種類 REFLOG，id＝被取代 commit 的完整 40 位 id）。rc5 訊息只列 id 前 12 碼。
+二-13'（E1＋F1＋F5）tsd 的 git 讀取：tsd 月檔一律以 commit → tree → blob 逐層重算物件 id（D8）讀取；歷史以
+     git rev-list --full-history --reverse --topo-order <HEAD 或登錄 commit> -- <月檔> 取得（合併 commit 不簡化、兩側都看；每個 commit 物件 id 重算）。
+     每個觸及月檔的 commit：(a) 其 tsd 市場日不得晚於該 commit 的 committer 時間（UTC＋8 的日期）；(b) 2019-01-01 起不得有週六／日市場日；
+     (c) committer 時間不得早於任一父 commit 超過 600 秒；(d) 正式 repo 另要求 committer 時間不晚於執行時間＋600 秒。任一不符 → rc5（須總監查明）。
+二-14'（E7＋F4）git 設定：v6 二-14 的 denylist 外，「[區段] 鍵 = 值」同一行的鍵同樣檢查（區段標頭依 git 語法解析，子區段名引號內的 ']' 不視為結尾）；
+     extensions.worktreeConfig 非 false、或 .git/config.worktree 存在（git 會另讀該檔）→ rc5。真實 repo 的 .git/config（core、gc、remote、branch）通過。
+二-15（F2，新）放行（定案後修正 TSD-LATE、分支倒帶 REFLOG）三條件同時成立才放行：
+     (a) git HEAD 的 agents/mix05/ERRATA.txt 中，自「==== FWD7 放行 ====」一行起（到下一個以 ==== 開頭的行為止）的章節內，有整行（去除前後空白）完全符合
+         FWD7-ACCEPT-<種類> <完整 id> <YYYY-MM-DD> 理由：<至少 4 字> 核准：總監
+         的行（TSD-LATE 的 id＝64 位差異摘要；REFLOG＝40 位 commit id）。否定句、行尾附註、章節外、v6 的 FWD6-ACCEPT 記號、工作目錄未 commit 的修改一律不算。
+     (b) 引入該行的 commit（HEAD 可達、--full-history；該 commit 有此行而其每一個父都沒有）必須恰有一個父、且相對父只改動 ERRATA.txt 一檔；
+         正式 repo 另須該 commit 已 push（是 refs/remotes/origin/<本分支> 的祖先）。
+     (c) 本次執行的命令列帶 --accept <該 id 的前綴>（TSD-LATE 至少 16 碼、REFLOG 至少 12 碼）。
+     放行時印出「放行（F2）…由 commit <id>（作者，時間）引入；命令列確認 --accept …」，並把放行內容寫入 manifest（tsd_git.release、releases）、驗收 JSON（releases）、
+     評估 JSON（releases）、名單 inputs（releases）。TSD-LATE 放行後，每次使用該快照（驗收、名單、評估）都須再帶同一 --accept（重做定案核對時再次確認）。
+     rc5 訊息只附摘要（或 commit id）前 16（12）碼；完整摘要與差異明細由 register_inputs_v7 同一指令加 --explain 取得（不寫檔、仍 rc5）。
+     注意：git 無法證明「誰」寫了該行（見 R20）；本程序的作用是讓放行成為獨立、已 push、可稽核的 commit，並由執行者在命令列明示確認。
+
+三、寫死的選擇規則、期限與資料完整性規則（v6 三沿用；以下為 v7 的修改）
+三-1 輸入組
+  (a''')（E1＋F1＋F5＋F7）登錄：v6 (a'') 沿用，修改如下：
+       1'. 快照涵蓋的月檔與下一個月檔：工作目錄＝HEAD blob → 繼續；工作目錄＝HEAD 加上「只多出 HEAD 最後市場日之後的列」→ rc2（每日例行已寫、未 commit；
+           待例行 commit 後重跑）；其他不同（改了舊列、HEAD 有工作目錄無、未 commit 的新月檔含舊日期）→ rc5。
+       3'. 定案核對：git 歷史（二-13'）中每一個「該日之後已有 2 個市場日」的 commit 版本，都是該日的定案版本；快照每一日的列必須＝該日的每一個定案版本。
+           任一不同 → rc5；總監查明為上游合法修正後依二-15 放行（差異摘要只放行這一組差異）。
+           同一日若先後有兩個不同的定案版本（例：定案後修正、又改回原值），改回後仍與其中一個不同 → 仍須放行（v6 只比第一個版本，會放行改回）。
+       4'. manifest 的 tsd_snapshot.tsd_git 增記：full_history、history_commits_all（觸及月檔的 commit 數）、settled_versions_compared、release；manifest 增 releases。
+  (b''')（驗收）、(d''')（閘門）：v6 (b'')／(d'') 沿用；重做定案核對一律用 v7 規則（--full-history、每一個定案版本、F5），差異摘要須＝登錄值；
+       有差異者每次使用須依二-15 放行（含 --accept）。v6 登錄的快照同樣以 v7 規則核對。
+三-4 0050 含息檔
+  (h'')（D1＋E2＋E3＋F3）v6 (h') 沿用，事件日改為：
+       - 事件來源：TWT49U（git HEAD 的 raw/twt49u/twse-exright/YYYY/YYYY-MM.csv.gz，0050 列；每次一律讀）＋ etf_0050_events.csv（git HEAD）。同日兩者都有 → 種類、息值、
+         前收、參考價須一致（差 ≤1e-9），否則 rc4。
+       - 事件日 x 須與 tsd 相符：tsd 顯示一般交易日（change≠0 且 close_p＋change＝close_x）→ rc4；change≠0 時 close_x − change 須＝參考價（±1 檔位：0050 收盤 <50 為 0.01、
+         ≥50 為 0.05）；事件前收須＝tsd close_p（差 ≤1e-9×close_p）。
+       - 息：參考價＝前收 − 息（±1 檔位）；必須在 TWT49U 有該日：該月 TWT49U 未 commit → rc2；已 commit 而無 → rc4。adj_x／adj_p＝close_x／(close_p − 息)。
+       - 分割：以 etf_0050_events.csv 為準（TWT49U 不列分割；TWT49U 有同日 → rc4）；倍數 k＝round(前收／參考價) ≥2，參考價＝前收／k（±1 檔位）；adj_x／adj_p＝close_x×k／close_p。
+       - tsd change＝0 且收盤不變（tsd 無法判斷是否除權息）：息須兩來源皆有，否則 rc2；分割 → rc4。
+       - 其他種類 → rc5（人工）。事件來源沒有 x、tsd 顯示除權息 → rc2。其餘同 v6。
+       真實 tsd 的慣例：除息日 change＝0（收盤 ≠ 前收）、2025-06-18 分割日 change＝close−參考價；2025-01～2026-11 的 5 個事件全部通過（ffix E2-1）。
+
+四、資料組交付規格（v6 四沿用；修改如下）
+1''.（E3＋F7b）名單用的延伸面板與延伸含息檔一律切在訊號日（例：2026-Q4 名單切在 2026-12-31），不得含訊號日之後的列；否則快照終點延後、須等更多市場日才定案，
+     可能把登錄推到 15 交易日期限。含息檔新增列以 repr 或 ≥10 位小數。
+6'.（E2＋F8）TWT49U 月檔（raw/twt49u/twse-exright）由每日例行更新並 commit，是除息事件的必要來源；etf_0050_events.csv 只在下列情形須更新並由總監 commit：
+     0050 分割（或其他非現金事件）、以及除息日 0050 收盤恰等於前收（tsd 無法判斷）時。事件檔由 build_raw_archives.py 產生，負責人：資料組；時點：上述事件發生後、
+     涵蓋該日的月判斷／驗收之前。
+7.（E1）同 v6；另：每日例行寫檔後須立即 commit（F7：寫檔與 commit 之間執行登錄會 rc2）。tsd commit 的 committer 時間須為實際時間（不得改設；F5）。
+
+五、角色與時程：同 v6 五，指令改 forward/v7/<程式>_v7.py。回傳碼：0 寫入／一致；2 資料未到（等）；3 與既有列不一致；4 輸入資料錯誤（退回資料組）；5 拒跑（照訊息處理）。
+
+六、操作清單（總監；v7 生效後）
+P1 每一步正式執行（register／acceptance／monthly／picks／forward_eval）前：
+   a. git status --porcelain research/tw_stock_selection/raw/tsd_extra/daily 為空（F7：不空且 rc2 時等例行 commit）。
+   b. git log --oneline -1 -- research/tw_stock_selection/agents/mix05/ERRATA.txt 與上次執行相同；如有新 commit，git show 該 commit，確認「FWD7 放行」章節內每一行都是總監本人寫的、
+      經查明、已在同一 ERRATA 揭露原因（F2 殘餘風險 R20 的人工把關）。出現不認得的放行行 → 停，請監控組核對。
+   c. 先 --dry（monthly_check）或測試資料夾（其他程式）跑一次，再正式執行。
+P2 rc5「定案後被改過」（TSD-LATE）：
+   a. register_inputs_v7 同一指令加 --explain → 取得完整摘要與每一筆差異（快照值、定案值、commit）。
+   b. 查明：上游 raw/tsd_extra/daily/_revisions.tsv、資料組說明；確認是上游合法修正才放行。否則照竄改處理（不放行，請監控組）。
+   c. 放行：一個只改 ERRATA.txt 的 commit：在 ERRATA 揭露原因，並在「==== FWD7 放行 ====」章節（無則新增於檔尾）加一行
+      FWD7-ACCEPT-TSD-LATE <完整摘要> <日期> 理由：<…> 核准：總監 → commit → push。
+   d. 原指令加 --accept <摘要前 16 碼以上> 重跑；之後每次用到該組（驗收、名單、評估）都帶同一 --accept。
+P3 rc5「reflog／不可達 commit」（REFLOG）：同 P2，種類 REFLOG、id＝訊息所指 commit 的完整 40 位 id（git fsck --unreachable 或 git reflog 查得），--accept 至少 12 碼。
+P4（F5）rc5「虛構未來市場日」「週末市場日」「commit 時間被竄改」：不放行；請監控組與資料組查明該 tsd commit，必要時另出版本處理。
+P5（F3）0050 除息（一般為 1 月、7 月）：除息日後 TWT49U 月檔由每日例行 commit；monthly_check rc2「TWT49U 月檔尚未 commit」→ 等例行 commit 後重跑。
+   rc4「事件與 tsd 矛盾」「兩來源不一致」→ 退回資料組並請監控組核對（可能是偽造）。分割、或除息日收盤恰等於前收時，另須資料組更新 etf_0050_events.csv 並由總監 commit。
+P6（F7b）名單資料切在訊號日（四-1''）。
+P7 正式紀錄與 tsd commit 後不得 amend／reset／rebase／force push；每次 commit 後立即 push（R3'' 的主要保護；放行 commit 須已 push 才有效）。
+P8 名單 commit 前看一次 tsd_revisions_v6.csv 是否有新增列，有則記入 ERRATA。
+P9 淺層 clone 加深只取本分支：git fetch --deepen=500 origin claude/trusting-thompson-f9wa47（同 v6 O4）。
+P10 v7 生效程序：a. 以一個 commit 定版 forward/v7/（7 檔）、CODE_v7.sha256、FORWARD_SPEC_v7.txt、test_v7/；commit 後工作目錄須與 HEAD 相同，push。b. MON-58 稽核通過。
+    c. ERRATA 加 FWD-06 一節：v7 取代 v6 的範圍與生效日（建議：2027-01 名單完成後、2027-02 月判斷起；最晚 2027-12-31 forward_eval 之前）、F1～F8 處理摘要、二-15 放行程序。
+    d. 生效後第一次正式執行前先 --dry；第一次登錄後確認 manifest 的 tsd_git.full_history＝true、late_n＝0、release＝null，驗收 JSON 的 tsd_git_check 通過。
+    e. v6 的 2027-01 名單若已登錄／驗收，v7 閘門照讀（不必重新登錄）；若 v7 重做定案核對發現差異（v6 未發現者），照 P2 處理。
+
+七、載入層驗收（acceptance_check_v7）：同 v6 七；JSON 增鍵 releases；驗收 ledger 與 registry 做版本順序核對（接續 c）。
+
+八、殘餘風險（v6 R1～R19' 沿用，以下為 v7 的變化與新增）
+R3''（取代 R3'；F6a）改寫歷史類：v6 R3' 說「讓偽造版成為第一個定案版本需改寫已 push 的歷史」不正確——v6 以合併 commit 即可繞過（F1）。v7 以 --full-history 看合併的
+    每一側、並要求每一個定案版本都相同，合併繞過已擋（ffix E1-C1～C3）。仍無法防：(a) gc／prune 把不可達物件真正刪除後的倒帶（MON-57 E6-R2）；(b) 在 tsd 每日 commit
+    時就以偽造值進入、且之後所有版本都保持偽造值（＝R8'「第一版即錯」）；(c) force push 改寫已 push 的歷史後重新 clone。(a)(c) 依靠立即 push 與遠端保護（P7）。
+R8'' 縮小但未消除：tsd 仍是唯一第二來源。F5 使「當天夾帶虛構未來日或週末日自行定案」被擋；仍可行的是在竄改日之後真的等 2 個市場日（期間的每日 commit 都帶偽造值）——
+    這等同 R8'「第一版即錯」，2 日的觀察期無法縮短。另：平日的假市場日（例：把國定假日的平日寫成有交易）在 commit 日期不晚於該日時不會被 F5 擋；
+    交叉日曆 trading_days.txt 常落後 tsd（12-07 時只到 12-03），v7 未以它過濾定案日（避免誤擋）。
+R15'' 取代 R15'：事件須兩來源（TWT49U 必要）且 tsd 當日也須顯示除權息（change 與 close_p−息 對參考價）。剩餘：兩個事件來源與 tsd 三者同錯；分割只有事件檔一個來源
+    （但 tsd 須顯示收盤約 1/k 且參考價吻合）；除息日收盤恰等於前收時 tsd 無法佐證（須兩來源）。
+R17''（取代 R17'；F6b）淺層 clone：v6 R17' 說邊界 6c0c633f 之前的定案核對看不到，實際上 tsd_extra/daily 是在 0132e06d（2026-11-21 12:20 UTC，晚於邊界）才匯入
+    repo，10-23～11-18 的「定案版本」只有匯入 commit 之後的版本；匯入之前的上游修正在任何 clone 深度都看不到（不是 clone 深度問題）。加深（P9）不會改變目前的結果；
+    tsd 匯入之前發生的竄改只能靠上游 _revisions.tsv 與資料組紀錄。淺層邊界之前就已存在的定案後修正（例：測試 depth 10 clone）仍看不到。
+R20（新；F2／F6c）放行是程序控制，不是技術控制：git 的 author／committer 可任意設定，沒有簽章就無法證明放行行是總監本人寫的。能 commit 並 push ERRATA、
+    又能執行工具（帶 --accept）的人，仍可自行放行自己的竄改。v7 使這件事必須：在 ERRATA 固定章節寫下完整 id、日期、理由與「核准：總監」；以一個只改 ERRATA 的
+    獨立 commit 寫入並 push 到共用 repo；在命令列明示 --accept；且放行內容（引入 commit、作者、時間、理由）被寫進已 commit 的 manifest／驗收／名單／評估紀錄。
+    因此自行放行會留下獨立、已公開、難以事後抹除的痕跡，但要靠 P1b 的人工審查與 MON 稽核發現。若日後環境提供可驗證的簽章（例：總監的簽章金鑰），可改為驗簽（另出版本）。
+R21（新）F5 的時間核對以 committer 時間為準：能任意設定時間且讓之後每一個 commit 都設成一致未來時間者，只在正式 repo 由「不得晚於執行時間」擋下；
+    若竄改者把時間設在「現在之前」的合理範圍，只能靠 R8'' 的觀察期。時鐘誤差容許 600 秒。
+R22（新）F5b 週末規則：若台股日後恢復週六交易（例：補行交易日），v7 會 rc5（誤擋），須另出版本放寬；2019 年起至今沒有週末交易日（ffix R3）。
+R16'' 接續：v7 讀 v6 的登錄／驗收與 v3～v6 的 tracker／名單紀錄；v7 生效後不得再以 v6 寫入共用的 registry／ledger（版本順序核對會 rc5）。MC04 與 v4～v6 相同。
+
+九、測試（forward/test_v7/；全部在最終 CODE_v7 程式上依序單支重跑）
+（見下方「測試結果」；各檔 *_results.csv／*_stdout.txt，mon54_v7／、mon55_v7／ 子資料夾。刻意的預期改變寫在各測試檔檔頭。）
+【測試結果】
+（待填）

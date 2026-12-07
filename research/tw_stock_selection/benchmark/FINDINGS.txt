@@ -105,3 +105,8 @@ test_benchlib.py（v1.1：23 項單元測試，全過，out/test_log.txt）、ou
   cd research/tw_stock_selection && python3 -I -B benchmark/run_bench.py && python3 -I -B benchmark/test_benchlib.py
   （約數秒、記憶體 < 500MB；輸出 benchmark/out/：bench_daily.csv、bvol_monthly_targets.csv、yearly_returns.csv、metrics.json、metrics_table.txt、
    excess_format_example.csv、run_log.txt、test_log.txt）
+
+八、互審（2026-12-07，GOVERNANCE 第五節）
+  BENCH-01 對 GOV-02：benchmark/REVIEW_BENCH01_on_GOV02.txt（反對意見 O1～O5、GOV-02 五問回答、對其 C1～C10 與疑點逐條回應、v1.3 建議改清單）。
+  證據程式 benchmark/review_gov02_aux.py（不改 v1.2 定版檔）；輸出 benchmark/out/review/。正式 N＝4,922（D-011）已用於 MDE 計算。
+
