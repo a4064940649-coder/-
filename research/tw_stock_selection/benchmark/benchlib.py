@@ -133,13 +133,15 @@ def simulate(IDX, C, TRADED, rf, targets, lag=LAG, t0=None, capital=CAPITAL, cos
 
 # ================================================================ 三種基準
 class Data:
-    def __init__(self):
+    """start＝基期（必須是市場交易日；與待評策略同一基期）。判斷日＝基期本身（首筆建倉）∪ 其後各月最後交易日。"""
+    def __init__(self, start=START):
         self.IDX, self.C, self.TRADED, self.e50 = load_calendar_and_e50()
         self.rm = load_rate_monthly()
         self.rf, self.rate_last = rf_daily(self.IDX, self.rm)
-        self.t0 = int(np.searchsorted(self.IDX.values, np.datetime64(START), 'left'))
-        assert self.IDX[self.t0] == START, '基期必須是交易日'
-        self.dec = month_end_pos(self.IDX, self.t0)
+        start = pd.Timestamp(start)
+        self.t0 = int(np.searchsorted(self.IDX.values, np.datetime64(start), 'left'))
+        assert self.t0 < len(self.IDX) and self.IDX[self.t0] == start, '基期必須是市場交易日'
+        self.dec = np.unique(np.r_[self.t0, month_end_pos(self.IDX, self.t0)]).astype(int)
 
 
 def b_vol(D, target, L=L_VOL, lag=LAG, cost_mult=COST_MULT, cap=CAP):
@@ -240,7 +242,8 @@ def metrics(ret, rf, base_date):
     cagr = nav.iloc[-1] ** (1 / yrs) - 1
     vol = r.std(ddof=1) * math.sqrt(ANN)
     ex = r - f
-    sharpe = ex.mean() / ex.std(ddof=1) * math.sqrt(ANN)
+    sd = ex.std(ddof=1)
+    sharpe = ex.mean() / sd * math.sqrt(ANN) if sd > 1e-12 else float('nan')
     nav0 = pd.concat([pd.Series([1.0], index=[pd.Timestamp(base_date)]), nav])
     mdd = float((nav0 / nav0.cummax() - 1).min())
     me = nav0.groupby(nav0.index.to_period('M')).last()
@@ -278,9 +281,11 @@ def compare(strategy_ret, bench_ret, rf, base_date, alpha=0.05, mdd_tol=0.05, vo
     c1 = bool(lw['p_one'] < alpha)
     c2 = bool(ms['cagr'] > mb['cagr'])
     c3 = bool(abs(ms['mdd_daily']) <= abs(mb['mdd_daily']) + mdd_tol)
-    return dict(strategy=ms, benchmark=mb,
+    rs = bool(vol_band[0] <= vr <= vol_band[1])
+    verdict = ('無法判定（風險不相近）' if not rs else ('打贏' if (c1 and c2 and c3) else '未打贏'))
+    return dict(strategy=ms, benchmark=mb, verdict=verdict,
                 excess_ann_mean=m * ANN, excess_hac_se_ann=se * ANN, excess_t_hac=t, nw_lag=nw_lag(len(df)),
                 win12_share=float(win12.mean()) if len(win12) else float('nan'),
                 sharpe_ann_diff=lw['diff'] * math.sqrt(ANN), lw_z=lw['z'], lw_p_one=lw['p_one'], lw_p_two=lw['p_two'],
-                jk_memmel_z=jk['z'], vol_ratio=vr, risk_similar=bool(vol_band[0] <= vr <= vol_band[1]),
-                cond_sharpe=c1, cond_cagr=c2, cond_mdd=c3, beat=bool(c1 and c2 and c3))
+                jk_memmel_z=jk['z'], vol_ratio=vr, risk_similar=rs,
+                cond_sharpe=c1, cond_cagr=c2, cond_mdd=c3, beat=bool(rs and c1 and c2 and c3))

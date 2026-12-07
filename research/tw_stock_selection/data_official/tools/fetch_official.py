@@ -16,7 +16,8 @@ STAMP = os.path.join(RAW, '.last_request_utc')
 UA = 'research-data-fetcher/1.0 (python-urllib)'
 MIN_GAP = 3.5
 BLOCK_MARKERS = [b'captcha', b'CAPTCHA', b'Request Rejected', b'The requested URL was rejected',
-                 b'Access Denied', b'cf-chl', b'Attention Required']
+                 b'Access Denied', b'cf-chl', b'Attention Required',
+                 b'FOR SECURITY REASONS', '因為安全性考量'.encode('utf-8')]
 
 def main():
     a = sys.argv[1:]
@@ -56,7 +57,7 @@ def main():
         status = e.code; body = e.read() or b''; err = str(e)
     except Exception as e:
         err = repr(e)
-    blocked = status in (403, 405, 407, 429, 451) or any(m in body[:20000] for m in BLOCK_MARKERS) or (err and ('407' in err or 'Tunnel' in err))
+    blocked = status in (307, 403, 405, 407, 429, 451) or any(m in body[:20000] for m in BLOCK_MARKERS) or (err and ('407' in err or 'Tunnel' in err))
     rec = dict(url=url, post_body=(post.decode('utf-8') if post else None), final_url=final, utc=t0, status=status, bytes=len(body), sha256=hashlib.sha256(body).hexdigest(),
                content_type=ctype, file=fname, error=err, blocked=bool(blocked), user_agent=UA)
     with open(os.path.join(outdir, '_fetch_log.jsonl'), 'a') as f:
