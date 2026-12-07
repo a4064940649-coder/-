@@ -15,3 +15,6 @@ panel_cs 4869 日到 2026-10-30；innov 4865 日到 2026-10-22；補 4 日
 [PASS] X4c 閘門：第一個涵蓋 10-30 的組 #1 尚未驗收 → rc 0；REFUSED 輸入組 #1（第一個涵蓋 2026-10-30 的登錄組）尚未有已 commit 的驗收紀錄；依規則不得跳過，須先驗收
 [PASS] X4d 驗收組 #1（--anchor-sim） → rc 0；驗收 PASS（B 須揭露 False）→ /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v7/fix/g1/acceptance_v6_1.json（sha256 30369811e4d88f366bfa783eed711f4a12862d560df250a26fa9fcf70b6f3d18）
 [PASS] X4e 閘門：驗收紀錄尚未 commit → rc 0；REFUSED 正式紀錄與 git 已 commit 版本不符（模擬提交（測試用 /home/user/-/research/tw_stock_selection/agents/mix05/forward/test_v7/fix/g1_sim，HEAD c0001））：acceptance_v6_1.json：工作目錄有、HEAD 沒有（未 commit）；acceptance_v6_ledger.csv：工作目錄有、HEAD 沒有（未 commit）。正式紀錄以 git 已 commit 的版本為準：請總監先 commit 上一次的輸出（或查明改動）再跑
+    SEG 4 39104 True
+[PASS] X4f 閘門：commit 後選組（含重算 ≤10-22 摘要與 manifest 核對） → rc 0；SELECTED 1 PASS ｜ HIST_OK ｜ SET_OK 4869
+[PASS] X4g 組 #1 再驗收一次 → rc 5；拒絕：輸入組 #1 已有驗收紀錄（每組只驗收一次；換資料須登錄新組）
