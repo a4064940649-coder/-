@@ -1,12 +1,20 @@
 {
  "summary": {
-  "n_tests": 57,
-  "n_passed": 57,
+  "n_tests": 101,
+  "n_passed": 101,
   "numpy": "2.5.3"
  },
  "results": [
   {
-   "test": "G5-01 MT_SPEC 現行版為 v1.2，v1.1 全文逐字在附錄 B（sha256 與 v1.1 定版相同）",
+   "test": "G5-01 MT_SPEC 現行版為 v1.3；v1.2 全文逐字在附錄 C（sha256＝v1.2 定版 cabe976f…）；v1.1 全文仍在其附錄 B（b7224f61…）",
+   "passed": true
+  },
+  {
+   "test": "G5-08 v1.3 本文：帳尾 6,334／11,734、GOV-04（＋612／＋901）與 GOV-05（＋46／＋92）增量、D-023(4) 模型內估計不計（1,624）",
+   "passed": true
+  },
+  {
+   "test": "G5-09 H9：v1.3 本文不再有「回填 benchlib.evaluate」「evaluate(p_adj」「兩個檔」等舊敘述",
    "passed": true
   },
   {
@@ -22,15 +30,21 @@
    "passed": true
   },
   {
-   "test": "G5-05 registry 逐列累計 N 無誤、最後一列＝5,676、序號連續",
+   "test": "G5-05 registry 逐列累計 N 無誤、序號連續；第 285 行（序 284，GOV-03 帳尾）快照＝5,676，帳尾 ≥ 5,676（D-023(1)）",
    "passed": true,
-   "N": 5676,
-   "rows": 284
+   "N": 6334,
+   "rows": 336
   },
   {
-   "test": "G5-06 更正列對帳備註的 N_upper 鏈終值＝10,741（＝9,857＋754＋14＋116）",
+   "test": "G5-06 N_upper 鏈連續且只增不減；第 285 行快照＝10,741（＝9,857＋754＋14＋116），帳尾 ≥ 10,741（D-023(1)）",
    "passed": true,
-   "N_upper": 10741
+   "N_upper": 11734
+  },
+  {
+   "test": "G5-10 gov03_registry.tail 讀出的帳尾＝逐列重算（N、N_upper）",
+   "passed": true,
+   "N": 6334,
+   "N_upper": 11734
   },
   {
    "test": "G5-07 GOV-03 更正列 8 列，計入合計 754、全部 帳上累計記錄值＝累計N",
@@ -88,7 +102,7 @@
    "passed": true
   },
   {
-   "test": "G6-08 judge 以 JSON 字串輸入亦可",
+   "test": "G6-08 judge 以原始 JSON 字串輸入（prereg 記錄該字串的 sha256）結果相同",
    "passed": true
   },
   {
@@ -102,9 +116,9 @@
    "first_reason": "alpha＝0.5 ≠ 0.05（D-019：不得改 α）"
   },
   {
-   "test": "G6-09 缺漏「缺 N_upper」→ 暫定且 p_adj_final＝None",
+   "test": "G6-09 缺漏「B 為字串」→ 暫定且 p_adj_final＝None",
    "passed": true,
-   "first_reason": "prereg 缺 N_upper"
+   "first_reason": "B 須為整數（收到 str）"
   },
   {
    "test": "G6-09 缺漏「缺 V」→ 暫定且 p_adj_final＝None",
@@ -160,6 +174,16 @@
    "test": "G6-09 缺漏「judge 無 variants」→ 暫定且 p_adj_final＝None",
    "passed": true,
    "first_reason": "judge 無 variants"
+  },
+  {
+   "test": "G6-09 缺漏「judge 未記錄候選 sha（陣列輸入）」→ 暫定且 p_adj_final＝None",
+   "passed": true,
+   "first_reason": "候選序列未綁定 judge（judge sha256 無 realized:d:B0050；請以 components 形式輸入，D-026）"
+  },
+  {
+   "test": "G6-09 缺漏「judge 無 judge_core_sha256（非 v1.5 輸出）」→ 暫定且 p_adj_final＝None",
+   "passed": true,
+   "first_reason": "judge 輸出無 judge_core_sha256（非 BENCH v1.5 judge 原始輸出，D-026）"
   },
   {
    "test": "G7-01 打亂欄序：block_length 完全相同",
@@ -236,7 +260,7 @@
   {
    "test": "G9-05 正本 verify 通過（PREFIX＋全鏈）",
    "passed": true,
-   "lines": 285
+   "lines": 337
   },
   {
    "test": "G9-06 改第 278 行（新增列，PREFIX 不涵蓋）→ 鏈式雜湊抓到",
@@ -255,6 +279,164 @@
    "passed": true
   },
   {
+   "test": "G16-01 H5：追加後未執行 gov03_freeze → 嚴格 verify 拒絕（帳尾未凍結）",
+   "passed": true
+  },
+  {
+   "test": "G15-01 綁定完整 → 定版；N、N_upper 取自帳尾；輸出記錄 judge、prereg、候選、族群、帳本、族群檔、mtlib 的 sha",
+   "passed": true
+  },
+  {
+   "test": "G15-02 MON-58R P5：prereg 填 N＝1 → 拒絕（PipelineInputError）",
+   "passed": true
+  },
+  {
+   "test": "G15-03 prereg 填 N_upper≠帳尾 → 拒絕；填與帳尾相同則照常",
+   "passed": true
+  },
+  {
+   "test": "G15-04 MON-58R P6b：族群灌入 280 個假 trial_id → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-05 真 trial_id 但 in_N 與族群檔 F_long 不符 → 拒絕；同族群重複 id → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-06 MON-58R P7：改 judge JSON 的 p_raw（sha 未變）→ 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-07 MON-58R P3b：刪 judge 一個 variant、只給剩下的候選（PREREG 不變）→ 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-08 MON-58R P3c：刪 variant 並同步改 prereg 的 sha 與版本清單 → judge 自身 sha256 欄仍記錄被刪版本 → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-09 judge variants 與 PREREG 凍結清單不同 → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-10 MON-58R P4：候選超額序列與 judge 記錄的 sha 不同（長度相同）→ 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-11 judge 缺某基準的 p_raw 鍵 → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-12 D-026：輸出原樣抄錄 judge_core_sha256；prereg 不帶 judge_sha256 時以 judge_core_sha256 為錨點仍可定版",
+   "passed": true
+  },
+  {
+   "test": "G15-13 D-026：prereg 記錄的 judge_core_sha256 與 judge 不符 → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-14 D-026：改 judge 的 n_days 或序列 sha（prereg 不帶 judge_sha256）→ 與 judge_core_sha256 不符 → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G15-15 judge 宣告 judge_core_sha256 但缺核心欄位 → 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G16-02 副本未改 → verify 通過（含程式內錨點 285／325／337 與 FREEZE 錨點）",
+   "passed": true
+  },
+  {
+   "test": "G16-03 R2：改第 281 行＋把鏈檔截到 275 行 → verify 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G16-04 只截短鏈檔（帳本未改）→ verify 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G16-05 R3：改列＋刪鏈檔＋write_chain 重建 → 拒絕（錨點）",
+   "passed": true
+  },
+  {
+   "test": "G16-06 改第 330 行＋重建全鏈＋重寫 FREEZE 錨點 → 程式內 ANCHORS 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G16-07 git 歷史：正本與各版一致；改任一已進版列 → check_history 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G16-08 正本 verify 有查 git 歷史（版本數 ≥ 3）",
+   "passed": true
+  },
+  {
+   "test": "G17-01 R4b：append_rows 拒絕負的計入試驗數（檔案不變）",
+   "passed": true
+  },
+  {
+   "test": "G17-02 計入試驗數非整數型別（字串）→ 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G17-03 R4：手寫不一致列（序 999、計入 −700、累計N 1）→ write_chain 拒絕補鏈、verify 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G17-04 累計N 與前列＋增量不符（第 337 行）→ 拒絕",
+   "passed": true
+  },
+  {
+   "test": "G19-01 components 重建的 d、d̃ 與 v1.5 judge 內部超額一致（年化均值差 <1e-12）；judge_core_sha256 由 mtlib 重算相同",
+   "passed": true,
+   "T": 489
+  },
+  {
+   "test": "G19-02 管線（components 綁定）→ 定版；輸出存檔含原樣 judge_core_sha256、三鍵 float；檔案 sha256 與回傳相同",
+   "passed": true,
+   "reasons": 0
+  },
+  {
+   "test": "G19-03 整合：管線定版 → v1.5 judge 定版（final＝True、p_adj_source verified）",
+   "passed": true
+  },
+  {
+   "test": "G19-04 p_adj 與管線 p_adj_final 差一個 ulp → judge 暫定",
+   "passed": true
+  },
+  {
+   "test": "G19-05 管線 JSON 的 judge_core_sha256 被改（檔案 sha 照實宣告）→ judge 暫定",
+   "passed": true
+  },
+  {
+   "test": "G19-06 p_adj_source 宣告的檔案 sha256 不符 → judge 暫定",
+   "passed": true
+  },
+  {
+   "test": "G19-07 管線暫定（B＜10,000）的輸出 → judge 暫定",
+   "passed": true
+  },
+  {
+   "test": "G19-08 拿綁定另一個 judge（不同評估窗）的管線輸出 → judge 暫定",
+   "passed": true
+  },
+  {
+   "test": "G19-09 components 任一序列（strategy_ret、rf、基準）與 judge sha256 欄不符 → 管線拒絕",
+   "passed": true
+  },
+  {
+   "test": "G19-10 真 judge 輸出的 p_raw 被改 → 與 judge_core_sha256 不符 → 管線拒絕",
+   "passed": true
+  },
+  {
+   "test": "G19-11 真 judge 輸出 ＋ 直接給陣列（judge 未記錄候選 sha）→ 只能暫定",
+   "passed": true
+  },
+  {
+   "test": "G18-01 H10：FREEZE 內 test_mtlib／demo 輸出不含耗時或時間戳（重跑逐位元相同）",
+   "passed": true
+  },
+  {
    "test": "G14-01 FREEZE 列入 MON-58 指出的 test/、demo_mtlib.py 與 GOV-03 新檔",
    "passed": true,
    "missing": []
@@ -267,7 +449,7 @@
   {
    "test": "G14-03 FREEZE 的 PREFIX 行（275 行與 GOV-03 後全檔）都相符、含 UTC",
    "passed": true,
-   "n_prefix": 2
+   "n_prefix": 4
   }
  ]
 }
