@@ -16,6 +16,7 @@
 # 更新 UTC 2026-12-07T16:39:55Z：D-032(4)：c3_v_calc v1.1（判欄白名單）與 C3_V_VALUES_v11.txt，與 v1.0 並列（V_F 年化 0.7962588181465327 逐位元不變、V_H 0.25）（gov03_freeze.py；錨點只增不刪；只凍結決定性輸出）
 # 更新 UTC 2026-12-07T18:31:19Z：C3-D 登記列（D-039；N 6,348／N_upper 11,743）（gov03_freeze.py；錨點只增不刪；只凍結決定性輸出）
 # 更新 UTC 2026-12-07T18:45:43Z：C3-D-CLOSE 結案列（D-041；N 6,348／N_upper 11,743）（gov03_freeze.py；錨點只增不刪；只凍結決定性輸出）
+# 更新 UTC 2026-12-07T19:11:37Z：MIX-05-FWD（N+2）與 MIX-05-GOVADD（N+0）（D-044；N 6,350／N_upper 11,745）（gov03_freeze.py；錨點只增不刪；只凍結決定性輸出）
 # PREFIX c4a175121ff8f5719da93afcb80d8e944707a8a3c7821aff600f2ba9c6ea271e  trial_registry.csv[行1-275]（GOV-02，表頭＋274 列）
 # PREFIX d1ebd1372481bb4cae28924d61f0ac67ee9bff3730308c5add47e8366e47d2e8  trial_registry.csv[行1-285]（GOV-03 追加第 276～284 列後全檔）
 # PREFIX 9c397bb72595517c7bad0861026c9eccbbda8dd6d51871ff335b17999587744c  trial_registry.csv[行1-325]（GOV-04 追加第 285～324 列後全檔；UTC 2026-12-07T15:06:18Z）
@@ -23,12 +24,14 @@
 # PREFIX 3c965c5b8a03f0aace42b5360b878321c330ff776bb72d6c470be083d8ea7131  trial_registry.csv[行1-338]（gov03_registry.ANCHORS；補記於 UTC 2026-12-07T15:49:43Z）
 # PREFIX ca13fcfed43dd74113a6cddeed0d3385852a5b65f4dd36d7bdcdc33d808d108d  trial_registry.csv[行1-339]（C3-D 登記列（D-039；N 6,348／N_upper 11,743）；UTC 2026-12-07T18:31:19Z）
 # PREFIX bd6ed011be47b67dd44cbb2df253b8cf1a8bca040fede74ac6dfcf40a0b3c871  trial_registry.csv[行1-340]（C3-D-CLOSE 結案列（D-041；N 6,348／N_upper 11,743）；UTC 2026-12-07T18:45:43Z）
+# PREFIX be0f86b3f27441f0dc16ab50cfe7393bd79dafba69970764dcd9f85500441f52  trial_registry.csv[行1-342]（MIX-05-FWD（N+2）與 MIX-05-GOVADD（N+0）（D-044；N 6,350／N_upper 11,745）；UTC 2026-12-07T19:11:37Z）
 # CHAIN 285 0516dac00db26a3123e9d4b46b212557c72c346cadb287ff74ae4e982606dd13  registry_chain.txt 第 285 行鏈值（gov03_registry.ANCHORS；AUDIT_MON58R 2.5 節與其後各次追加）
 # CHAIN 325 20d7594641027312567edfddc53016f3b06387da707022be6205526db089bd32  registry_chain.txt 最末鏈值（第 325 行；GOV-04 更新）
 # CHAIN 337 3c882710819a0aee64600ffecf9b34a4b644fcc8635ae43ab5c7759612548d58  registry_chain.txt 第 337 行鏈值（gov03_registry.ANCHORS；AUDIT_MON58R 2.5 節與其後各次追加）
 # CHAIN 338 590de83e5fbc15354a68f019253f573e0f41bb6029a3073bd68cb243c0f63e7b  registry_chain.txt 第 338 行鏈值（gov03_registry.ANCHORS；AUDIT_MON58R 2.5 節與其後各次追加）
 # CHAIN 339 ec4e3e31b6aaa0d30729726986dafb6e01cc48b1e95dc38642d71d78a809f0aa  registry_chain.txt 最末鏈值（第 339 行；C3-D 登記列（D-039；N 6,348／N_upper 11,743））
 # CHAIN 340 b9e57f29b316b623babf5297ff0545e796d8c458ce01b3c95cbd85594cb1fcd9  registry_chain.txt 最末鏈值（第 340 行；C3-D-CLOSE 結案列（D-041；N 6,348／N_upper 11,743））
+# CHAIN 342 352fb4c7557ed44b9efac77fbe2d0f95e4f16ebd923311a8b50f7edf56ce5b8a  registry_chain.txt 最末鏈值（第 342 行；MIX-05-FWD（N+2）與 MIX-05-GOVADD（N+0）（D-044；N 6,350／N_upper 11,745））
 5d722ee949c2b70ddca00d78207419fc62849628fe5a3d489a3e333097e57bce  build_registry.py
 6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b  mtlib.py
 5096b6a2a5644e2616e4d4c095825ec46c349b37325701b97e301b5694fa74d4  reconciliation.csv
@@ -37,7 +40,7 @@
 68fd272a6ca472a542fd8941fb67e66f27811ceeb9347a6fd7a3fcf0d2755cd7  demo_mtlib.py
 2e87bd1600eaa8794013c33daa1c8afe8a476a9d113489a53defa3669aeeb597  gov03_registry.py
 33f3635849110329d3b57938239db884b678d2efaee9d1f013c2df3a9e12189e  gov03_freeze.py
-e6477d232a5927e1a133306c5cb0f431c59a91a924e21b079aa9cfdbe737f702  registry_chain.txt
+e9625b9f7f8149424a4315685670bf797c0c73823e1cce6b712bc1cc2bb899a9  registry_chain.txt
 58ebc63a6b72c241a0347124e1a91800fcdefef6a74e7039c2b22538c2b25646  GOV03_RECON.txt
 943bce3ee58beb5963d1cb87e105278ec1a699064bf22e42aaf1ca081f3abb92  test/test_mtlib.py
 de6eed2b564acd31204f5dc59ac2d01ad5e8851f944f6adb46a8b8c22eb12398  test/test_results.json
