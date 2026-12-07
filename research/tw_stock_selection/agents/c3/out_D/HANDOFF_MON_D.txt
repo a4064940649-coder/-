@@ -1,0 +1,31 @@
+C3 Stage 1（D 段）交 MON 收件單  C3-H  2026-12-07（UTC）
+==========================================================================================
+狀態：7 格序列已依 PREREG 2.8(b) 凍結；**尚未計算任何指標、σ*、引擎驗收或 G1～G7**。
+理由：PREREG 2.8(b)「凍結列寫入並由 MON 確認收件後才可計算指標」、8.2「跑 7 格 → 2.8(b) 凍結序列 sha（MON 收件）→ 引擎驗收 → σ*_k、ρ 寫凍結檔 → 判 P0」。
+請 MON 確認收件後，C3-H 再依 2.7、4.1(a)、6.1 計算並追加凍結檔。
+
+執行
+  授權：C3_STAGE_AUTHORIZED＝"D:338"（帳本序 338，題目代號 C3-D，D-039）；經 c3_rules.run_stage('D') 執行，閘門 2.8(f) 全部通過
+  （gov03_registry.verify 通過、序 338 為 C3-D；benchlib 四檔 sha＝1.2；c3_rules.py、c3_simulate_slip.py、三資料檔 sha＝第九節）。
+  執行前 sha256sum -c agents/c3/FREEZE_C3.sha256：PREREG 498ef346…2c36d 與四個程式檔全部 OK。
+  凍結 UTC：2026-12-07T18:32:41Z；7 格各 4,637 筆，2008-01-02～2026-11-20（run_stage 已核對日數、首末日與日曆一致）。
+  壓力版：PREREG 2.8(b)(c)「D 7 條；壓力版 D 段不跑」，故未跑（run_stage('D') 不產生壓力版）。
+  暖機：Data('2007-12-31') 依 benchlib 載入全檔；訊號回看（T2 12 個月、T1 10 個月、σ̂ 63 日）用到 2007-12-31 以前價格，屬引擎內部；
+        輸出只含 D 窗，未計算、未檢視任何 2004～2007 的報酬或指標。
+
+檔案（sha256）
+  agents/c3/FREEZE_C3.txt（2.8(b) 凍結檔，首建；7 列）             f9bae9e6cb49c760a251bcfe18f45f48df63e0605a7ff99e0693810b19c30b76
+  agents/c3/out_D/freeze_rows_D.tsv（同 7 列副本）                  611d7af7b114f2ba3c40d7019800eeeb536fe416518a6f1e25615ebad464f666
+  agents/c3/out_D/series_D_returns_daily.csv（7 格扣成本日報酬）    7b590641988b5ed62d50f7fd67dffce59fc59dbfed14a644d33e8211ba63c536
+    讀法：pd.read_csv(..., index_col='date', parse_dates=['date'], float_precision='round_trip')；index 保持 pandas 3.0.5 預設 datetime64[us]，
+    以 benchlib_v14.series_sha256 重算 7 格全等於凍結值（已驗）。若轉成 datetime64[ns] 則 sha 不同（見異常 1）。
+  agents/c3/out_D/run_D_driver.py（本次驅動，只呼叫 run_stage、freeze_row、series_sha256）  d1f34559bd9e7449b62f0205f989cc14d77e08395e34bc2c4d06d5bc5c54e0fd
+
+異常
+  1. benchlib_v14.series_sha256 文件寫「日期 int64 ns」，實作為 DatetimeIndex.asi8，其單位隨 index 解析度而變；pandas 3.0.5 下 Data 日曆為
+     datetime64[us]，凍結 sha 實際是「int64 微秒＋float64」。MON 以 ns 索引重建會得不同 sha。請 MON／總監裁決 2.8(c)(e) 比對口徑（不改程式）。
+  2. 指示要求 D 段跑壓力版，但 PREREG 2.8(b)(c) 規定 D 段壓力版不跑；依 PREREG 未跑。
+  3. 8.1(f) 要求 MON 核對 K4 錨點；本次只見 run_stage 內 gov03_registry.verify 通過，未見 MON 核對紀錄。
+
+待 MON 收件後（C3-H 執行，不計 p_adj／DSR／PBO，依 6.5 由 MON 產生）：
+  2.7 引擎驗收（C3-V 對 b_vol(D,0.15)）→ 4.1(a) σ*_k（[1]＝4,637）寫凍結檔 → 6.1 G1～G7（M1 對 B-VOL(σ*_M1)；G7 對 C3-T2）→ 描述數字。
