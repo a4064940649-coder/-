@@ -1,0 +1,81 @@
+MON-62 稽核紀錄：C3 D 段閘門 P0 獨立核對（PREREG 6.1、6.5、8.2）
+UTC 2026-12-07T18:44Z；git HEAD 541e4cfa（「C3 D 段指標與 G1～G7（待 MON 核）」）；python3 -I -B；pandas 3.0.5、numpy 2.5.3；未 commit、未改既有檔、未留 __pycache__。
+讀取範圍：D 窗凍結序列、A13Rate、e50（規則回看自 2006-12-01 起；未計算 2004～2007 任何報酬）。未讀禁區。
+
+一、輸入核對（sha256）
+  agents/c3/out_D/metrics_D.json            2012a33d401955a87f1cdf3fa503fa1b511bb75a047df64993ef541a0335c956（與交辦相符）
+  agents/c3/out_D/series_D_returns_daily.csv 7b590641988b5ed62d50f7fd67dffce59fc59dbfed14a644d33e8211ba63c536（＝MON-61 收件值）
+  agents/c3/out_D/run_D_metrics.py          340fdd83…；HANDOFF_MON_D2.txt 45423295…；sigma_star_D_rows.txt 46756738…
+  agents/c3/FREEZE_C3.txt f9bae9e6…、FREEZE_C3.sha256 f5e8290c…、PREREG_DRAFT.txt 498ef346…（均與 MON-61 相同，未改）
+  benchmark/benchlib_v14.py 9a2ff471…（載入前核對）；governance/mtlib.py 6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b
+  帳本 gov03_registry.tail()：N 6,348／N_upper 11,743，last_seq 338 C3-D，鏈頭 ec4e3e31…（與 MON-61 同）
+
+二、方法
+  (1) 獨立程式（不 import benchlib／c3_rules／mtlib）：沿用 MON-61 獨立模擬器（自建日曆、自算 rf＝臺銀一年期機動「t−1 所屬月之前一月」、
+      自算 63 日對數波動、成本與 d+1 執行），σ 參數化為 B-VOL(σ)。指標自寫：nav＝∏(1+r)、年數＝日曆天/365.25、Sharpe＝mean(r−rf)/std(ddof=1)·√252、
+      日 MDD（含基期 1.0）、月底 MDD（2007-12～2026-11 共 228 個月底點）、滾動 12 月（216 窗，首窗止於 2008-12）、日曆年報酬（2008～2026，2026 部分年計入）、
+      σ*＝std(log1p r, ddof=1)·√252（窗 (2007-12-31, 2026-11-20]）、LW Sharpe 差（超額報酬、母體動差、Bartlett HAC、q＝floor(4(T/100)^(2/9))＝9）。
+  (2) 同函式核對：以 sha 核過的 benchlib_v14 直接重跑 2.7、σ*_M1、G6 compare、metrics（確認 C3-H 呼叫方式與條文一致）。
+  (3) mtlib：pbo_cscv、moments、dsr（只供紀錄）。
+  腳本（scratchpad，不入庫）：indep_sim.py 556cde14…、indep_metrics.py 498bdd84…、official_and_mt.py d80f28b3…、rho_sens.py 19773e70…
+
+三、結果比對（獨立值 vs C3-H metrics_D.json）
+  7 格 × {cagr, mdd_daily, mdd_monthend, sharpe, pos12_share, n_loss_years, worst_year, σ*, LW 差（對自身 B-VOL(σ*_k)）, ρ}：全體最大 |差| 3.52e-15（浮點累加順序），
+  整數項全同。各格最大差：M1 1.30e-15、M2 3.19e-15、M3 2.09e-15、M4 3.52e-15、V 1.10e-15、T2 1.42e-15、T1 1.76e-15。
+  | 格 | CAGR | 日 MDD | 月底 MDD | Sharpe | σ* |
+  | M1 | 0.073361 | −0.272093 | −0.210533 | 0.516942 | 0.131522 |
+  | M2 | 0.091992 | −0.251821 | −0.182061 | 0.631335 | 0.136828 |
+  | M3 | 0.089923 | −0.251821 | −0.173191 | 0.662218 | 0.125143 |
+  | M4 | 0.100553 | −0.251821 | −0.169791 | 0.709368 | 0.132145 |
+  | V  | 0.109177 | −0.271688 | −0.250106 | 0.688434 | 0.151875 |
+  | T2 | 0.087879 | −0.301626 | −0.246319 | 0.523807 | 0.165930 |
+  | T1 | 0.105346 | −0.282177 | −0.246319 | 0.651587 | 0.155932 |
+  σ*：7 格獨立值與 C3-H 全精度值逐位元相同（repr 相同）；[1]＝4,637 ✓（≥504）。sigma_star_D_rows.txt 的四位小數四捨五入亦核對無誤。
+  2.7 引擎驗收：獨立 B-VOL(0.15) vs 凍結 C3-V 最大 |差| 4.44e-16（≤1e-12 ✓）；所鎖 benchlib_v14.b_vol(Data('2007-12-31'),0.15)['ret'].iloc[1:] vs C3-V＝0.0、索引相同 ✓。
+  G6：獨立 LW sharpe_ann_diff −0.17511463421695184；所鎖 compare −0.17511463421695314（＝C3-H 位元相同）；z −1.487、p_one 0.9315（PW 頻寬 0.9250）；VR 0.9507。
+
+四、G1～G7（PREREG 6.1，M1）
+  G1 cagr 0.073361 ≥0.06                                  → 過
+  G2 |mdd_monthend| 0.210533 ≤0.20                        → 不過（超 1.05pp）
+  G3 n_loss_years 6（2008、2011、2012、2015、2018、2022）≤3；worst_year −0.152359（2011）≥−0.10 → 兩子項皆不過 → 不過
+  G4 pos12_share 0.643519（139/216）≥0.80                 → 不過
+  G5 sharpe 0.516942 ≥0.8                                 → 不過
+  G6 LW 差 −0.175115 ＞0                                  → 不過
+  G7 M1 sharpe 0.516942 ＞ T2 sharpe 0.523807             → 不過（差 −0.0069，遠大於數值誤差 1e-15，判定穩定）
+  P0：不通過（D 段閘門）。逐項判定與 C3-H 完全相同（G1 True；G2～G7 False），無須停下。
+  邊界敏感度：G2 與 G7 距門檻最近，但差距分別為 1.05pp、0.0069，均在數值誤差（≤4e-15）之上 12 個數量級，不構成判定疑義。
+
+五、6.5 多重測試（只供紀錄；不改變 G 項；D 段閘門只能淘汰）
+  PBO（F-3 條文）：mtlib.pbo_cscv(M＝D 段 M1～M4 原始日報酬 4,637×4, S＝16, metric＝'sharpe', max_combos＝None)
+     pbo＝0.31445221445221444；n_combos＝12,870 ✓；T_used＝4,624 ✓；logit 中位 0.405；退化斜率 −0.975；OOS 虧損機率 0.0011。
+     M 由 MON 自凍結 CSV 直接取四欄組成（未呼叫 c3_rules.pbo_matrix；該函式僅組 DataFrame 並查 T、缺值，等價）。
+  DSR（mtlib.dsr，moments 每期口徑，T＝4,637；N＝6,348／N_upper＝11,743；V 以 F 段 V_F 日 0.003159757214867193 為主，V_H 日 0.000992063492063492 為敏感度）：
+     M1 超額 r−rf（年化 SR 0.5169，skew −0.342，kurt 11.97）：V_F：sr0 0.2107／0.2192，DSR 1.05e−33／8.16e−37；V_H：sr0 0.1181／0.1228，DSR 3.73e−09／5.19e−10
+     M1 原始 r（年化 0.6192）：V_F DSR 2.33e−31／2.38e−34；V_H 4.74e−08／7.62e−09
+     d＝r_M1−B-VOL(σ*_M1)（年化 SR −0.401）：V_F 2.90e−59／1.81e−63；V_H 3.99e−23／1.46e−24
+     → 1−min(DSR_N, DSR_N_upper) ≈ 1。
+  p_adj：6.5 定義的 p_adj 只能由 p_adj_pipeline(judge, candidate, families, prereg) 產生，而 PREREG 6.1 明定「judge 不用於 D 段」，且第九節未定義 D 窗族群，
+     故依條文 D 段 p_adj **不可定義（不執行管線，不產生 p_adj_final）**。紀錄用界值：p_raw（LW 單尾，M1 vs B-VOL(σ*_M1)）＝0.93150；
+     M1 vs B-0050：LW 差 −0.12148、p_raw 0.77991。由於 p_bonf＝min(1, N_missing×p_raw＋p_SPA)，只要 N_missing ≥2 即 ＝1；
+     且 1−min(DSR) ≈ 1 → 任何口徑下 p_adj（若定義）＝1（BVOL、B0050 兩鍵）。BVOL_REF 未計（D 段無 judge 分支、無 σ_ref 定義）。
+
+六、待裁兩點意見
+  (a) σ* 是否追加寫入 FREEZE_C3.txt：**應追加**。
+     - 依據：4.1(a)「Stage 1 序列凍結後寫入凍結檔『BENCH01_TARGET_VOL_<格>＝x.xxxx…』；同列記『C3_SIGMA_C＝0.1500』」；8.2「σ*_k、ρ 寫凍結檔（UTC）→ 判 P0」。
+       FREEZE_C3.txt 檔頭自述「追加、不改舊列」；D-040「凍結物不改」應解讀為不改既有列，非禁止條文要求的追加。
+     - 程序偏差（記錄，不影響結果）：8.2 順序為「先寫凍結檔再判 P0」，C3-H 先判 P0、σ* 只寫草稿。因 σ* 為凍結序列的確定函數（MON 位元重現），無操縱空間，
+       判輕微；請在追加列或結案 FINDINGS 註明。
+     - 精度（須在 Stage 3 前裁定）：4.1(a) 格式 x.xxxx 為四位，但 G6 與 C3-H 計算用全精度；F-4「σ*_k 取 4.1(a) 凍結值」若讀成四位值，b_vol 結果會不同。
+       建議追加列同時寫四位顯示值與全精度 repr（sigma_star_D_rows.txt 草稿已如此），並由總監裁定「計算一律用全精度」。（本題 P0 不過，F-4 預期不執行，此點僅防日後爭議。）
+     - 追加後 FREEZE_C3.txt sha 會改變（MON-61 收件值 f9bae9e6… 指前 9 列）；請另記新 sha，MON 以「前 9 列位元相同」核對。草稿列為 4 欄，
+       與 9 欄序列列不同，MON-61 的解析（len＝9 且 段＝D）不會誤讀，但建議 段欄用可區分的值或檔頭加註列型。
+     - 8.2 同時要求 ρ 寫凍結檔；草稿缺 ρ，建議一併追加（第九節「ρ_k（D 段）＝」待填）。
+  (b) ρ 算法（r_k 與 B-VOL(σ*_k) D 窗日報酬 Pearson 相關）：**合理，可採用，但須寫明為 C3-H 解讀、只供 7.1 MDE 參考、不入判定**。
+     - 7.1 以 ρ 從 lw_mde.csv 查 SE，而 LW 檢定的對象即「策略 vs B-VOL(σ*)」，故以自身 B-VOL(σ*_k) 為對象一致。
+     - 口徑敏感度（MON 獨立）：原始 vs 超額報酬差 ≤3e−5（M1 0.869686／0.869706）；改對 B-VOL(0.15) 差 ≤0.013（M3 0.8357→0.8231）；不影響 MDE 判讀。
+     - 揭露：C3-V 對自身 B-VOL 的 ρ＝0.99998 是同一引擎、目標 0.1519 vs 0.15 的機械結果，無資訊量；M1 的 ρ 0.870 落在事前推估 0.8～0.9 內。
+     - PREREG 未寫明 ρ 算法屬條文缺口；建議在追加凍結列寫明「ρ_k＝corr(r_k^D, B-VOL(σ*_k)^D)，Pearson，原始日報酬，4,637 日」。
+
+七、結論
+  P0 不通過（D 段閘門）。MON 獨立重算與 C3-H 數值一致（≤3.52e−15），G1～G7 判定全同；2.7 通過；σ* 位元相同。
+  依 6.1／8.2：H、F 不執行、不登記；請 C3-H 寫 FINDINGS 與結案列。
