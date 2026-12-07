@@ -1,5 +1,23 @@
-BENCH-01 FINDINGS（績效評估組）  2026-12-07  規格現行版 v1.4（COST_RULES v1.3）
+BENCH-01 FINDINGS（績效評估組）  2026-12-07  規格現行版 v1.5（COST_RULES v1.3）
 ================================================================================
+〇之四、v1.5 修訂（DECISIONS D-024：MON-58R H1、H2、H3／H8、H7、H10；優先於下文 v1.4 以前敘述）
+ 總則：判定規則（分支、條件、門檻、基準建構）不變，只加嚴輸入驗證與綁定。最終打贏＝v1.5 ∧ v1.4（凍結 benchlib_v14.py，sha 9a2ff471…）
+ ∧ v1.3 ∧ v1.2。測試 63 → 70 項全過（out/test_log.txt）。示範輸出與 v1.4 相同（out/bench_daily.csv md5 de72bf7e… 不變），兩次重跑 out/ 逐位元相同。
+  | 項 | MON-58R 實例 | v1.4 | v1.5 |
+  | H1 阻斷 | X9：新增列寫成「Nov 23 2026」，夾帶 2020-06-06 假價格 ×1.5（B-VOL15 有 66 日曝險改變）；X10：夾帶 2010-06-06；X12：交易日檔注入 | 接受 | 報錯（ISO 嚴格解析、以日期比較、須遞增且晚於原檔末日、須為交易日） |
+  | H7 | X8：延伸 e50 漏 2026-11-25 | 靜默當停牌 | 報錯；停牌須在清單 halt_days 明列 |
+  | H2 | T2：序列截短到 2017-08-01＋宣告 0.18 → ex_post 取代 realized_preoos | 打贏 | 必要參數 strategy_start／strategy_sha256；截短即報錯；凍結全序列判未打贏 |
+  | H3 | P1c：管線「暫定」的 provisional 值回填 judge | 定版 | 須附 p_adj_source；status＝定版、逐值相同、judge_core_sha256 綁定，否則暫定 |
+  | H8 | p_adj＝False（等同 0）、字串 | 接受 | 報錯（只收 float） |
+  | H10 | run_log 時間戳、test_log 耗時 | 凍結了非決定性輸出 | 兩者去除；FREEZE 只凍結決定性輸出 |
+ 只更嚴的證明：StrictnessVsV14（5 例逐案：v1.5 打贏 ⇒ 凍結 v1.4 judge 打贏，且 v1.5 floors['v1.4'] 與直接執行 v1.4 judge 的判定相同），
+ 加上既有 StrictnessVsV13、StrictnessVsV12、H1Tightening；結構上最終判定為四版之「且」。
+ 待他組：
+  (1) GOV-02：mtlib.p_adj_pipeline 的輸出 JSON 須加欄 judge_core_sha256（原樣抄自所用 judge 輸出），並寫成檔案交 judge 的 p_adj_source；
+      未加之前 judge 一律只給「暫定」。MON-58R H4（管線不綁定輸入）屬 GOV-02，本組的 judge_core_sha256 可作為其綁定錨點。
+  (2) C3 PREREG：寫明 strategy_start、完整序列 strategy_sha256、延伸清單路徑與 sha256（F 段）、p_adj_source 流程；H 段首日＝2004-08-02。
+  (3) 資料組：F 段延伸檔每列 ISO 日期、遞增；延伸期間 0050 停牌須列入清單 halt_days。
+
 〇之三、v1.4 修訂（DECISIONS D-019：MON-58 稽核 G1～G4、G10、G12～G14；C3-H 追加 (a)(b)；優先於下文 v1.3 以前敘述）
  總則：只會更嚴。judge 最終打贏＝v1.4 全部 variants ∧ v1.3 底線（凍結 benchlib_v13.py，sha 2ec9a540…＝v1.3 FREEZE）∧ v1.2 底線
  （benchlib_v12.py，sha 83a95957…）。測試 44 → 63 項全過（out/test_log.txt，約 40 秒）。
