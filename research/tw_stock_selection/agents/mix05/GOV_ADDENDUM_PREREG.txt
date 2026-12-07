@@ -1,0 +1,316 @@
+MIX-05 治理標準附帶報告（GOV ADDENDUM）：事前登記規格
+==========================================================================================================
+版本 v1.0 草案。起草：MIX-05-G（台股研究中心），2026-12-07（UTC）。依據：governance/DECISIONS.md D-043(3)。
+狀態：草案。須經 MON 審查（第十節 MON-A）、總監定版；定版時限 2026-12-30T16:00:00Z（台北 2026-12-30 24:00），早於第一個前推判斷日 2026-12-31 收盤。
+本檔是「只報告」的附帶規格：不改 MIX-05 PREREG、不改 K1～K4 與 E1～E3 判定、不改 forward 工具 v5／v6／v7，也不新增候選。
+年化與指標口徑：本附帶報告一律用 BENCHMARK_SPEC v1.5 第 4.2 節（benchlib.metrics／compare；Sharpe 用 √252、扣 rf；CAGR 用 365.25 日曆天）。
+  PREREG 的 K1～K4 用 245 日、不扣 rf（forward_eval.st），兩者口徑不同，數字不得互相代換。
+
+〇、定位與「不改動任何判定」的證明
+------------------------------------------------------------------------------------------
+0.1 MIX-05 的判定只有一個來源：PREREG 第七節（E1～E3、K1～K4、兩格擇一），由凍結程式 forward_eval.py 的 evaluate()（經 forward_eval_v7 執行）產生。
+    本附帶報告對該判定沒有任何輸入，結果也不得用來改寫、延後、延長、提早結束或重新詮釋該判定。
+0.2 證明方式（五層，每層都由 MON 在第十節查核）：
+    (1) 檔案層：本附帶報告與其工具只寫 agents/mix05/gov_addendum/（新資料夾）；對 agents/mix05/ 其餘檔案、agents/mix05/forward/ 全部、
+        governance/、benchmark/ 一律唯讀。每次報告執行前後，第一節所列全部檔案的 sha256 須逐一相同；forward_eval_v7_<評估日>.json、
+        forward_eval_v7_ledger.csv、forward_tracker.csv、inputs_registry_v6.csv、acceptance_v6_ledger.csv、picks_ledger.csv、
+        governance/trial_registry.csv、governance/registry_chain.txt 執行前後 sha256 相同（只增檔的帳本：執行前後逐位元相同，因本工具不追加）。
+        報告的 commit 只能觸及 agents/mix05/gov_addendum/（git diff --name-only 核對）。
+    (2) 資料流單向：只在 forward_eval_v7 對該評估日的 JSON 已 commit 並 push 之後才可執行；本工具讀那份 JSON（唯讀）並逐字抄錄 verdict、overall、
+        evaluable、K、K_x2。forward 工具不讀 gov_addendum/ 的任何檔案（forward 程式碼已凍結，CODE_v5／v6／v7 sha 見第一節，無此路徑）。
+    (3) 序列相同性：本報告用的 M3、M4 序列由凍結引擎在同一輸入組上重算（第三節），並以 forward_eval.st() 重算的 cagr、mdd、sharpe、n
+        與該 JSON 的 cells[c].strict 做 float64 逐值相等核對；n_switch 亦須相等。任一不符即停止，報告寫「無法評估（序列不一致）」，不回頭改任何 forward 紀錄。
+    (4) 判定邏輯：本報告輸出中 PREREG 判定欄是 JSON 的抄本；治理標準各欄另列，標題固定為「治理標準附帶報告（只報告，不構成 MIX-05 判定）」。
+        FINDINGS 與對外說明中，MIX-05 結論一律先寫 PREREG 判定，再寫附帶報告；不得寫成「MIX-05 經治理標準通過／不通過」。
+    (5) 時程：報告日與 PREREG 評估日完全相同（第六節），不另設看資料的時點；不因附帶報告的結果改變 forward 的任何時程（PREREG 六-3）。
+0.3 反向約束：若日後發現本附帶報告與 PREREG／FORWARD_SPEC 有任何文字衝突，一律以 PREREG／FORWARD_SPEC 為準，本檔該條失效並記錄，不得反向修改它們。
+
+一、逐字引用的凍結檔 sha256（起草時以 sha256sum 實測，起草時 repo HEAD 52439da33fd65a808c491ddf56079ee615072cff）
+------------------------------------------------------------------------------------------
+1.1 MIX-05 PREREG
+    57ded5cacd560ca64f2fdbd6712470f5fdf1c894c43a1625407a6fa5b615a5e4  agents/mix05/PREREG.txt
+    PREREG.sha256 檔內容（逐字）：「57ded5cacd560ca64f2fdbd6712470f5fdf1c894c43a1625407a6fa5b615a5e4  PREREG.txt  2026-12-06T17:54:00Z」
+    ff57d84715287994acf72a3d3d700a7ddc039467b2a55efd39eb5475ff3fa3b6  agents/mix05/PREREG.sha256
+    7cdb6bb462b73b3fea3de4fba2899ecd25ad60639336c5e8e9fb8dc442f2618f  agents/mix05/PREREG_N.json（ledger_cum_at_prereg 4745）
+1.2 MIX-05 凍結程式（CODE.sha256，定版 UTC 2026-12-06T17:59:13Z；實測與檔內逐一相同）
+    6c1cb6ee783377d8f4d67e50c63cc98c66798e7dc5f643f7df00f62a5a7bfd0f  agents/mix05/CODE.sha256
+    fa53e800b3971240a0da7803974b0cdc743e8228eeb8f9c46a4bdcbe5f83bb8e  mix04lib_copy.py
+    e6b3687d87494eae2d1c2c57f82fefbaf9cea12daf078b0ab142df16b11c7e6d  mix02_mixlib_copy.py
+    211eabf5ae269e50edcd562c3e5794311b246f5c3fa14147c24cd87a5234fa16  mix05lib.py
+    91685e546c9e690fccd3f4ece652b0c808f953a24ce9b6f352a3963c2efd40b7  run.py
+    b3247788e7ad39565840c10cfe101917835af29721b272b61cdf521ce35983d9  dryrun_checks.py
+    2efd4715dd67785d5bf0aeefc8a20c13281525c1137ed95e68a41607cb7410d0  monthly_check.py
+    7ef5f0b0a3c6cb43baf0443447445e97a5e3acbfcb3c62cbd52637ec8bb799c5  forward_eval.py
+1.3 FORWARD_SPEC 與工具版本（agents/mix05/forward/）
+    a29a2646b7b874da2def3be6e10b91e3ce50504be07491d5704d2da922b31980  FORWARD_SPEC_v5.txt
+    dc6765ec9acd353254df7113cd13a58e8133e4f5243e5aec9c62ada8225f5d57  FORWARD_SPEC_v6.txt
+    c3a378eeabf763cc82f08b8ac2d23b2095892214a91d6fdc89f6ee0067c860ef  FORWARD_SPEC_v7.txt
+    9eed143091fe6388ff5abf62fcc431bcc2cf4b85decf8ec9ae23a842e4b18837  CODE_v5.sha256（ERRATA FWD-04「9eed1430…」相符）
+    da1fda0565c6bdcac6d658db085299c1f35d1340240402fc51ce952799176518  CODE_v6.sha256（ERRATA FWD-05「da1fda05…」相符）
+    dbec619b4443393ca69cd644f32677bb4d930961dfd9c145ee22760111da6f4f  CODE_v7.sha256（ERRATA FWD-06「前 16 碼 dbec619b4443393c」相符）
+    CODE_v7.sha256 內（逐字）：03e5bfcefa2186012dede1994966fc4be6fc66f5444c9355bb8e7740f1e7c3c1  forward/v7/forward_eval_v7.py；
+      273551a82bf04af247be3f68482d4ad92489d989d67b9e22ac7ab012cd44c890  forward/v7/loader_v7.py；7092212573dbb8be29dd86521a8f4c21408c127010c4b11e457cd448ffb88b3c  forward/v7/fwdv7lib.py
+    舊版（只供追溯）：17ebf0ac…32b1ca25 FORWARD_SPEC.txt；4e574d51…7fad73 v2；33ea0c7a…1abc v3；2f853f9c…f9d73 v4（全碼見 sha256sum）。
+1.4 治理與基準（本報告使用的版本鎖）
+    1ae448eb36980b949d59460f3651dbbd9b9aae46bd92ecae83b6566a8c67c200  benchmark/BENCHMARK_SPEC.txt（v1.5）
+    063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9  benchmark/benchlib.py（v1.5）
+    9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900  benchmark/benchlib_v14.py（v1.4 底線）
+    2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c  benchmark/benchlib_v13.py（v1.3 底線）
+    83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e  benchmark/benchlib_v12.py（v1.2 底線）
+    ad927a3bb9f4e27e2c088d002c424a2a33f523e23c94bfc0cc1d0a9b3d6249f3  benchmark/COST_RULES.txt（v1.3）
+    9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b  governance/MULTIPLE_TESTING_SPEC.txt（v1.3）
+    6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b  governance/mtlib.py
+    af6c42a6e977de9a39b93b4fc425ffd350cc829ec36bf10357b1f01d65f406f5  agents/mix07/SUCCESS_CRITERIA.md
+    8c58cedd076b4998b838d86d9b42bf0f0bbecf83991396c15ae258dae7f80634  governance/C3_V_VALUES_v11.txt（V_F 來源）
+    33370507efaebca1fac4ebcf09e02857683f1fe345cbcadc6a3623362a5dc7e3  agents/mix05/nav_hist.csv.gz（σ* 來源，歷史診斷，非前推）
+    以上 benchmark／governance 檔與各自 FREEZE.sha256 逐一相符（起草時核對）。
+1.5 起草時參考但會持續追加的文件（只記引用時點值，不作鎖）：GOVERNANCE.md e69fe46f…bbf296；governance/DECISIONS.md 841c0d27…f395f791；
+    agents/mix05/ERRATA.txt 1bc7a2c5…7d91d166；agents/idea_c4/REPORT.md 0d7f6af5…eafa。
+1.6 版本鎖的規則（比照 D-025 P3、D-026）：本報告鎖 benchlib v1.5（其內建 v1.4、v1.3、v1.2 底線）與 mtlib／MT_SPEC v1.3。日後 BENCH 或 MT 出新版，
+    只能「加為附加底線」（新舊都要成立，取嚴），不得替換本鎖；加入新底線須在該報告日資料產生前由總監記入 DECISIONS。
+
+二、撰寫前讀過與做過的一切（揭露）
+------------------------------------------------------------------------------------------
+2.1 讀過：GOVERNANCE.md；governance/DECISIONS.md 全表（含 D-020、D-025、D-043）；agents/mix05/PREREG.txt、ERRATA.txt、forward_eval.py、PREREG_N.json、
+    CODE.sha256；forward/FORWARD_SPEC_v7.txt 全文、FORWARD_SPEC_v3～v6 中「評估」相關條文；benchmark/BENCHMARK_SPEC.txt 第 1～300 行（v1.5 現行本文）、
+    benchlib.py 的 judge、compare、metrics、log_vol、series_sha256、excess_filename；governance/MULTIPLE_TESTING_SPEC.txt 第 1～402 行（v1.3 現行本文）、
+    mtlib.py 的 dsr、dsr_dual_report、moments、expected_max_sr；C3_V_VALUES_v11.txt 第一、二節；trial_registry.csv 表頭、MIX-04／MON-48事後／MIX-05 三列與末 2 列；
+    agents/mix07/SUCCESS_CRITERIA.md；agents/idea_c4/REPORT.md 第三～六節；agents/c3/PREREG_DRAFT.txt 第 150～185 行（judge 呼叫與序列凍結的先例）。
+2.2 列過檔名（未開內容）：agents/mix05/forward/ 與 agents/mix05/dry/ 的檔案清單。未讀 forward/ 的任何紀錄檔、子資料夾（v5～v7、test_v*）、forward_tracker。
+2.3 計算過（只用前推開始前的歷史資料）：以 nav_hist.csv.gz 算 M3／M4 的對數報酬波動（第四節 σ*）與對 0050 帳戶的日相關（4.7）；以 mtlib.dsr 解 DSR＝0.95 所需
+    年化 Sharpe 的示意表（5.3）。沒有跑任何回測、沒有呼叫引擎、沒有產生任何策略報酬序列。
+2.4 前推資料：起草時（2026-12-07）前推期尚未開始（首個判斷日 2026-12-31），不存在任何前推序列；本規格不可能看過前推結果。
+2.5 未讀：live_tracking、被排除資料夾、NEW-06*、MIX-07 序列、MIX-05 前推序列。
+
+三、報告對象與序列定義（＝forward 工具使用的序列）
+------------------------------------------------------------------------------------------
+3.1 對象：只有 PREREG 第三節 5 的兩格 M3、M4，嚴成本（cost_k＝1.0）。不含 C_SEL、不含成本×2 版、不含任何其他變體（理由見第九節）。
+3.2 序列：對評估日 D（2027-12-31、2028-12-31、2029-12-31、2030-12-31 中 forward_eval_v7 實際執行者），令 forward_eval_v7 該次使用的已驗收輸入組＝G_D
+    （組號、manifest sha 取自 forward_eval_v7_<D>.json）。在 G_D 上以同一載入層（loader_v7 閘門）載入 D，並依凍結 forward_eval.evaluate() 的同一順序計算：
+      P＝MX.prepare(D)；SC＝L.sel_scores(P)；g＝L.regime_daily(D['E50C'])；me＝M.complete_month_end_pos(IDX, 0)；h＝M.held_regime(g, me)；
+      t0＝searchsorted(IDX, M.FWD_START)；tE＝searchsorted(IDX, D, side='right')−1；
+      nav_c＝M.simulate_from(D, P, SC, M.CELLS[c], h, start＝IDX[t0], cost_k＝1.0)['nav'].loc[IDX[t0]:IDX[tE]]。
+    策略日報酬 r_c＝nav_c.pct_change() 去掉首列（IDX[t0] 為基期，淨值 1,000 萬元全現金）。strategy_start＝IDX[t0+1]（預計 2027-01-04），oos_end＝IDX[tE]。
+    不得以任何其他方式（重新載入其他輸入組、改引擎、截短、補值）產生序列。
+3.3 相同性核對（0.2(3)）：forward_eval.st(nav_c) 的 cagr、mdd、sharpe、n 與 JSON cells[c].strict 逐值相等；n_switch 相等；window.start／end／n_days 相等。
+3.4 序列凍結（比照 C3 PREREG 2.8(b)）：序列產生後、計算任何指標之前，把每格一列寫入 agents/mix05/gov_addendum/FREEZE_GOVADD.txt（只追加）：
+    UTC、評估日、格、strategy_start、末日、筆數、series_sha256（benchlib.series_sha256）、輸入組號與 manifest sha、程式 sha。MON 確認收件後才可計算指標。
+    此 sha 即 judge 的 strategy_sha256。前推序列無法在前推前凍結（規格限制，見 13.3）；以「首日由規則寫死＋產生即凍結＋MON 獨立重現同一 sha」代替。
+3.5 跨評估日前綴：延長評估日的序列，其截至前一評估日的前綴 sha 須與前一次凍結值相同；不同（例如上游資料修正）只揭露差異與原因，不改前次報告。
+
+四、參數（全部在本檔寫死；均只用 2026-12-31 以前的資料）
+------------------------------------------------------------------------------------------
+4.1 σ*（B-VOL 目標波動）：MIX-05 前推序列在評估窗前沒有策略資料（帳戶於 2026-12-31 全現金起算），依 BENCHMARK_SPEC 2.5 走「例外＝宣告值」路徑，
+    judge 會自動另加 ex_post 組（評估窗實現波動，只會更嚴，2.5 v1.4 (c)）。宣告值事前取自歷史診斷淨值（PREREG 第五節，非前推，nav_hist.csv.gz sha 見 1.4），
+    定義＝該格日報酬（淨值 pct_change）在窗 (起, 迄] 的 log(1＋r) 樣本標準差（ddof＝1）×√252（＝benchlib.log_vol）。兩種宣告都要做（取嚴，比照 D-021「所有 variants 都要打贏」）：
+    | 代號 | 窗 (起, 迄] | 日數 | M3 σ*（float64 repr） | M4 σ*（float64 repr） |
+    | TRAIN | (2007-12-31, 2016-12-30]（PREREG 第五節訓練段） | 2,230 | 0.15859703531989602 | 0.24121800427210255 |
+    | PRE   | (2007-12-31, 2026-10-22]（歷史診斷全期＝前推前全部策略資料） | 4,618 | 0.1673450263083397 | 0.22426143186981407 |
+    凍結格式（BENCHMARK_SPEC 2.5 紀律）：BENCH01_TARGET_VOL_M3_TRAIN＝0.15859703531989602（來源：歷史診斷 2008-01～2016-12）；BENCH01_TARGET_VOL_M3_PRE＝0.1673450263083397
+      （來源：歷史診斷 2008-01～2026-10）；BENCH01_TARGET_VOL_M4_TRAIN＝0.24121800427210255；BENCH01_TARGET_VOL_M4_PRE＝0.22426143186981407。
+    計算環境：python3 -I -B、pandas 3.0.5、numpy 2.5.3；MON 定版前獨立重算，以 float64 數值逐位元核對（比照 D-033(e)）；不符以 MON 值為準並記錄。
+    註：M4 的兩個 σ* 高於 0050 長期波動，B-VOL 會長期貼上限 1.0，依 BENCH 4.3 進 H1／H2 分支；此為規格內處理，不另調整。
+4.2 judge 呼叫（每評估日、每格、每個宣告各一次，共 4 次；參數全部寫死）：
+      benchlib.judge(r_c, '2007-12-31', TE_k, strategy_start, oos_end, strategy_start＝strategy_start, strategy_sha256＝SHA_c（3.4）,
+                     declared_sigma＝σ*_{c,k}, p_adj＝None, p_adj_source＝None, with_sensitivity＝True, data_ext＝MANIFEST_D)
+    TE_TRAIN＝'2016-12-30'、TE_PRE＝'2026-10-22'（宣告訓練窗只供 σ0050_train、σ_ref、H1 門檻與 h 代理之用；h 依 BENCH 4.5 (ii) 代理路徑）。
+    oos 窗＝[strategy_start, oos_end]＝整段前推窗（與 forward_eval 同窗）。excess 窗名：oosF2027／oosF2028／oosF2029／oosF2030；策略代號 MIX05-M3、MIX05-M4。
+    底線：judge 自動執行 v1.4（benchlib_v14）＋v1.3＋v1.2；報告必列 floors 全部欄位、beat_v15_rules、beat_provisional、各 variant 的 branch、failed、sigma_source。
+4.3 B-VOL 規格參數：全部沿用 BENCHMARK_SPEC v1.5 第二節（L＝63、月調整、d＋1 收盤成交、上限 1.0、不放空、COST_RULES v1.3、帳戶 1,000 萬元），本檔不改任何一項。
+4.4 試驗數與 V（S6）：
+    (a) 全帳口徑：N＝報告執行時 gov03_registry.tail() 的正式 N 與 N_upper（只增不減；起草時帳尾 6,348／11,743，序 339）；另報 N＝4,766（DSR_hist）與
+        N＝4,759（MIX-05 PREREG 當時口徑），只報告。
+    (b) D-020 替代口徑：N＝2（本題預先指定的 M3、M4 兩格）；另報敏感度 N＝14（＝2＋MON-48 事後 12 個變體，即挑出「月底判」的搜尋空間；registry 序 265、266），只報告。
+    (c) V（試驗間 Sharpe 變異數，年化）：V_ann＝max(0.25, V_F, V_MIX05)。V_F＝0.7962588181465327（C3_V_VALUES_v11.txt；C3 F 段代理，判欄白名單，MON-60R 已審）。
+        V_MIX05＝GOV 依 c3_v_calc_v11 同一方法、以長度 490／735／980／1,225 個交易日的歷史代理窗（對應 2028、2029、2030 評估窗長度）重算之最大值；
+        只能用 2026-12-31 以前的已保存序列，排除 NEW-06／NEW-06R（隔離優先，D-030、D-036）與 live_tracking。V_MIX05 須在本檔定版前由 GOV 交付、MON 核對，
+        並在定版時由總監填入下一行；定版時未填，則本項不存在，V_ann＝max(0.25, V_F)，且 S6 各欄加註「V 未依本題窗長估計，可能偏低」（不得在定版後補填）。
+        V_MIX05＝（定版前填入；空白＝不採用）
+        每期 V＝V_ann／252。兩口徑用同一 V（D-020 只涉及 N，不涉及 V）。
+    (d) DSR：mtlib.dsr／dsr_dual_report；SR̂、γ3、γ4、T＝mtlib.moments(日序列)；門檻 0.95（MT 2.1，不得下修）。
+4.5 拔靴與種子（只用於 5.1(e) 描述性 SPA 界）：mtlib.spa，B＝10,000，種子 20261231（與 PREREG 第七節附帶報告同一種子），區塊長度依 MT 4.3（0.5L／L／2L 取最大 p），
+    T＜1,000 時取 max(p_c, p_u)（MT 4.5(a)）。
+4.6 門檻（SUCCESS_CRITERIA，不得放寬）：S1 年化 ≥6%；S2 月底淨值最大回撤 ≤20%；S3 見 5.2；S4 滾動 12 個月報酬為正比例 ≥80%；S5 Sharpe（rf＝臺銀一年定存機動，
+    BENCH 2.1）≥0.8；S6 DSR ≥0.95。比較一律含等號（≥、≤ 依原文）。
+4.7 事前揭露（MT 4.6(e)；只揭露，不改門檻）：歷史日相關（對引擎 0050 帳戶，nav_hist E50 欄）M3 0.316（訓練段）／0.358（全期），M4 0.823／0.737。
+    MT 4.6(e) 表最短 T＝1,000：只用 W1 時 ρ 0.5 的 MDE 1.25、ρ 0.7 的 0.97；前推 T≈490 依 √T 粗估再乘約 1.43 → M3 約 ≥1.8、M4 約 1.2～1.4（年化 Sharpe 差）。
+    即：兩年前推期內，對 B-VOL 的 W1 實際上只能偵測非常大的差距。
+
+五、報告內容（每個報告日、每格）
+------------------------------------------------------------------------------------------
+5.0 PREREG 判定抄本：forward_eval_v7_<D>.json 的 window、e50、cells[c]（strict、x2、n_switch、evaluable、K、K_x2、verdict、sharpe_diff_ci90、vs_C_SEL）、
+    overall、interim，逐字抄錄並附該 JSON 的 sha256。本節只抄、不算。
+5.1 對 BENCH-01 B-VOL 的比較（BENCHMARK_SPEC v1.5，底線 v1.4／v1.3／v1.2）
+    (a) 4 次 judge（4.2）的 judge_json 全文存檔（gov_addendum/judge_<格>_<宣告>_<D>.json），列 judge_core_sha256。
+    (b) 必報（BENCH 4.3 末段）：三基準（BVOL、B0050、BVOL_REF）的原始 LW p、VR、超額 HAC t、d̃ 的 HAC t、滾動 12 月勝率、Calmar、risk_match、分支代號、
+        h1_threshold、敏感度旗標；策略與三基準的 CAGR、波動、Sharpe、日／月底 MDD；各 variant（declared、ex_post）分列。
+    (c) BENCH 4.5 標準輸出：excess_MIX05-<格>_<BVOL|B0050|BVOLREF>_oosF<年>.csv（每個 judge 呼叫與 variant 各放一個子資料夾 gov_addendum/excess_<D>/<格>_<宣告>_<variant>/，檔名照 benchlib.excess_filename，不改格式），供 MON 與 GOV 重算。
+    (d) 判讀（每格；4 次 judge 全部合併，取嚴）：
+        - 「未打贏（確定）」：任一次 judge 的 beat_provisional＝False（原始 p 下就不成立；校正 p 只會更大，結論不會翻轉）。
+        - 「暫定：原始 p 下全部成立」：4 次 beat_provisional 皆 True，但 p_adj 未經管線定版（見 (e)）。
+        - 「打贏」：4 次 judge 皆 final＝True 且 beat＝True（須 p_adj_source 經驗證）。按現行工具，前推窗無法產生定版 p_adj（13.1），此欄預期不會出現。
+    (e) 兩種口徑的描述性校正 p（只報告；依 MT 5.6(c) 不得交給 judge，不得冒充定版）：對每格、每 variant、每基準 X：
+        口徑 A（全帳）：p_A＝max(p_raw, min(1, N_missing·p_raw＋p_SPA_L1), 1−min DSR_A(d, d̃))；N_missing＝max(N−2, N_upper−2)
+          （前推窗沒有任何歷史試驗的同期序列，族群只有本題兩格，MT 4.6(b)）；p_SPA_L1＝層一族群 {M3, M4} 的 SPA（4.5）；DSR_A 見 5.3。
+        口徑 B（D-020）：p_B＝min(1, 2·p_raw)（本題 2 格 Bonferroni，比照 D-029(b) 的 C3 4·p_raw）。
+        各口徑的 W1 描述＝max(p_raw, p_X)＜0.05。描述性結論「口徑 X 下打贏（未經管線定版）」須：(d) 為「暫定」，且所有 variant 在 v1.5 分支與各底線分支所要求之
+        W1 鍵的聯集上，W1 描述皆成立；judge 輸出取不到底線分支時，三鍵全部要求（較嚴）。
+5.2 SUCCESS_CRITERIA S1～S5（只對前推窗；benchlib.metrics(r_c, rf, base_date＝IDX[t0])）
+    | 代號 | 數值欄 | 達標條件 | 可評估條件（不成立＝無法評估） |
+    | S1 | cagr | ≥ 0.06 | 第八節總則 |
+    | S2 | mdd_monthend | ≥ −0.20 | 第八節總則 |
+    | S3 | n_loss_years、worst_year、yearly | n_loss_years ≤ floor(3·Y／19) 且 worst_year ≥ −0.10 | 至少 1 個完整日曆年 |
+    | S4 | pos12_share | ≥ 0.80 | 滾動 12 個月窗數 ≥ 12（前推 ≥ 24 個完整月底） |
+    | S5 | sharpe（扣臺銀 rf，√252） | ≥ 0.8 | 第八節總則 |
+    S3 比例換算：原文「2008～2026 共 19 年虧損 ≤3 年」，Y＝評估窗涵蓋的日曆年數（含不完整年，取嚴；比照 D-025 P9、D-035 B1），容許虧損年＝floor(3·Y／19)
+    （Y ≤ 6 時為 0，即前推期內任何日曆年虧損即未達標）。2026 年只有基期一點、沒有報酬，不計年。
+    另報（不判）：同期 0050（B-0050 帳戶）與 B-VOL 的 S1～S5 數值，供對照。
+    「S1～S5 全部達標」＝五項皆「達標」；任一「未達標」＝未全部達標；否則（含無法評估）＝「無法全部評估」。
+5.3 S6 DSR（兩口徑並列；以哪一個為準待 D-020 裁決）
+    序列：(i) S6-r＝策略本身 r_c−rf（SUCCESS_CRITERIA S6 原文對象，MT 2.6）；(ii) S6-d＝對各基準 X 的 d 與 d̃（MT 1.2 主報告對象），每個 variant 各算，取最小 DSR。
+    | 欄 | 口徑 | N | 角色 |
+    | DSR_A_full | 全帳 | 帳尾正式 N | 口徑 A 判讀欄 |
+    | DSR_A_upper | 全帳 | 帳尾 N_upper | 口徑 A 判讀欄（D-012：兩者都過） |
+    | DSR_A_hist、DSR_A_prereg | 全帳（舊值） | 4,766、4,759 | 只報告 |
+    | DSR_B | D-020 替代 | 2 | 口徑 B 判讀欄 |
+    | DSR_B_sens | D-020 替代（敏感度） | 14 | 只報告 |
+    每欄列 SR̂（年化）、SR0（年化）、V（年化與每期）、T、γ3、γ4、N。
+    「S6 達標（口徑 A）」＝S6-r 與 S6-d 的 DSR_A_full、DSR_A_upper 全部 ≥0.95；「S6 達標（口徑 B）」＝S6-r 與 S6-d 的 DSR_B 皆 ≥0.95。
+    以哪一個為準：D-020 屬產品擁有者保留事項（GOVERNANCE 第五節 5），未裁決前兩欄並列，結論句固定寫「S6 以何口徑為準待 D-020 裁決」。
+    防事後選擇：D-020 的裁決不得引用本報告任何數字；若裁決作成時已有報告產出，裁決對已產出報告的適用必須在裁決文字中寫明且與結果無關（同一規則適用 M3、M4 及所有日期）。
+    在裁決前，若任何文件需要引用單一 S6 結論，依 D-020「在產品擁有者決定前維持原條款」與 D-025 P4 先例，只能引用口徑 A（全帳）。
+    5.3 附表（示意，常態 γ3＝0、γ4＝3；起草時以 mtlib.dsr 解出，未用任何前推資料）：DSR＝0.95 所需年化 SR̂
+    | T（日） | V_ann | N＝2 | N＝14 | N＝6,348 | N＝11,743 |
+    | 490 | 0.25 | 1.44 | 2.05 | 3.07 | 3.14 |
+    | 490 | 0.796 | 1.65 | 2.74 | 4.55 | 4.69 |
+    | 735 | 0.796 | 1.43 | 2.52 | 4.33 | 4.46 |
+    | 980 | 0.796 | 1.30 | 2.39 | 4.19 | 4.33 |
+    D-020 的配套（只報告）：D-020 建議把全帳 N 的 DSR 用在「已看過資料段」。MIX-05 的已看過段＝歷史診斷 2008-01～2026-10（nav_hist.csv.gz），
+    於第一次報告時以同一 V、報告時帳尾 N／N_upper 計 M3、M4 的 S6-r（r−rf，rf 依 BENCH 2.1）DSR，標「非盲、描述」。不計算歷史段的 d 版本（需另建歷史 judge，不在本規格範圍）。
+5.4 PBO：不報。理由：前推無選格矩陣（只有 2 個預先指定格），且 T≈490 不足 MT 3.2 的最小切塊條件；寫「不適用／樣本不足」。
+5.5 摘要表（每格一列）：PREREG verdict（抄本）｜B-VOL 判讀（5.1(d)）｜口徑 A 描述｜口徑 B 描述｜S1～S5 各欄狀態｜S1～S5 全部達標與否｜S6 口徑 A｜S6 口徑 B｜備註。
+    表頭固定文字：「治理標準附帶報告（只報告，不構成 MIX-05 判定；MIX-05 判定以 PREREG 第七節為準）」。
+
+六、報告頻率、首次報告日與時程
+------------------------------------------------------------------------------------------
+6.1 報告日＝PREREG／FORWARD_SPEC 的評估日，不另增：
+    | 評估日 | 性質 | 本報告 |
+    | 2027-12-31（中期） | PREREG 只描述 | 首次報告：全部欄只描述，狀態一律寫「中期只描述」，不寫達標／未達標 |
+    | 2028-12-31（主評估） | PREREG 判定 | 依第五節判讀 |
+    | 2029-12-31、2030-12-31 | 只重算前一評估日「無法評估」的格（FORWARD_SPEC_v3 六） | 只報告該等格；已定案格的附帶報告沿用定案日那份，不重算 |
+    每格的「最終附帶報告」＝該格 PREREG 判定定案之評估日的報告（2030-12-31 仍無法評估者，以 2030-12-31 報告為最終）。附帶報告本身不因自身「無法評估」而延長。
+6.2 首次報告日：評估窗末 2027 年最後交易日；執行期限＝forward_eval_v7 該評估日 JSON commit＋push 之後、且不晚於窗末後第 20 個交易日（與 FORWARD_SPEC 三-3 同期限）；
+    若 forward_eval 本身逾期，本報告在其 commit 後 5 個交易日內執行。逾期照跑，記 lag_trading_days、late＝true 並揭露。
+6.3 程式強制（交給待辦 T1）：只接受 6.1 的評估日；該日 forward_eval_v7 JSON 不在 git HEAD 即拒跑；同一評估日只寫一次（以 git 歷史判斷）；
+    依序（前一評估日的附帶報告已 commit）。不得在其他日期以真實前推資料執行（不得「偷看」）。
+6.4 本檔定版時限：2026-12-30T16:00:00Z。逾時未定版，本規格不得以「事前登記」名義使用；之後任何版本一律標「事後」，只能作為描述，並由 GOV 依 MT P2 判斷是否計數。
+
+七、資料來源
+------------------------------------------------------------------------------------------
+7.1 策略序列：forward_eval_v7 該評估日所用的已驗收輸入組 G_D（延伸面板快取、延伸 0050 含息檔、tsd 快照；FORWARD_SPEC_v7 三-1、四），經 loader_v7 閘門載入；
+    凍結模組見 1.2。本報告不自行抓資料、不另登錄輸入組。
+7.2 基準：benchlib v1.5 預設資料（e50_spliced.csv、trading_days.txt、A13Rate 臺銀一年期定存機動；BENCH 2.1）＋延伸清單 MANIFEST_D（BENCH 2.1 v1.4／v1.5 格式：
+    version＝「MIX05GOVADD_<D>」，e50、trading_days 版本檔路徑與 sha256，halt_days）。規定：MANIFEST_D 的 e50 版本檔 sha256 須等於 G_D 的延伸含息檔
+    （同一份檔，不得另做）；延伸交易日須與引擎 IDX 在 (2026-11-20, oos_end] 逐日相同。由資料組依 BENCH 規格產生、總監 commit、MON 核對後才可用。
+7.3 rf：A13Rate 最後月之後沿用最後值（BENCH 2.1）。註：引擎內現金以第一銀行定存計息（PREREG 第二節），與 BENCH rf（臺銀）不同，只揭露不調整。
+7.4 試驗帳本：governance/trial_registry.csv 帳尾（gov03_registry.tail()，報告執行時讀；執行前 gov03_registry verify 須通過）。
+7.5 V：4.4(c)。σ*：4.1（nav_hist.csv.gz）。
+
+八、樣本不足與其他狀態（「無法評估」的定義）
+------------------------------------------------------------------------------------------
+8.1 總則（任一成立，該格全部治理標準欄＝「無法評估（樣本不足）」，數值仍列出並標「僅描述」）：
+    (a) 評估窗日報酬數 n ＜ 400（與 PREREG E1 同一門檻；中期必然成立，另見 6.1）；
+    (b) judge 因「評估窗內策略資料過少」報錯。
+    本報告不採用 PREREG 的 E2（切換次數）與 E3（0050 回撤 ≤−15%）作為治理標準的可評估條件：治理標準要求任何市場環境都須成立，
+    若套用 E2／E3，單邊多頭期可使策略免檢（較寬）。E2／E3 的狀態仍從 JSON 抄錄並列。
+8.2 單項條件：S3 未涵蓋任何完整日曆年、S4 滾動窗數 ＜12 → 該項「無法評估（樣本不足）」；其他項照判。
+8.3 DSR：T ≤ 1、mtlib.dsr 分母 ≤0 或結果非有限 → 該欄「無法評估（數值）」。
+8.4 輸入不符（與樣本不足分開記）：3.3 相同性核對不符、benchlib 報 BenchInputError（日期不一致、延伸資料檢查失敗、停牌未列等）、MANIFEST_D 未備妥或未經 MON 核對
+    → 「無法評估（輸入不符）」，寫明錯誤訊息。不得以截短、取交集、補值或換輸入組繞過（MT 9.1、BENCH 4.1）；只能由資料組修正來源、交新版 MANIFEST 後於同一報告期限內重跑，
+    重跑次數與原因全部揭露。期限內未能修正 → 該日報告定為「無法評估（輸入不符）」。
+8.5 暫定：p_adj 未經管線定版（5.1(d)）、benchlib v1.5 尚未通過 MON 稽核（D-026）、V_MIX05 註記（4.4(c)）→ 相關欄標「暫定」，不是無法評估。
+8.6 前推起點異動：若 2026-12-31 休市或 PREREG 經增補改變起點（FORWARD_SPEC_v7 三-5），本報告自動以增補後的 forward_eval 窗為準（3.2 以規則定義，不寫死日期）；
+    σ*、V、N 口徑、門檻不變。
+
+九、試驗計數：N＋0（依 MULTIPLE_TESTING_SPEC v1.3）
+------------------------------------------------------------------------------------------
+9.1 結論：本附帶報告不新增候選，正式 N 與 N_upper 都＋0。
+9.2 條文依據：
+    (a) MT 零 P2：「每一個曾跑過報酬的變體都是試驗」；2.7(e) 與 6.0(f)（D-023(4)）：「只計產生策略報酬的試驗」。本報告不產生任何新的策略報酬序列：
+        只使用 M3、M4 嚴成本前推序列，這兩格已在 MIX-05 PREREG 登記並入帳（trial_registry 序 266，計入 2）。σ* 由既有歷史序列計算，不產生新報酬。
+    (b) B-VOL、B-VOL_REF、B-0050 是基準，不是試驗（MT 2.7(e)；D-030 將「基準欄」排除於試驗序列）。
+    (c) MT 5.6(b)：「三欄是同一候選對三個基準的檢定……整體水準 ≤ α，不另乘 3；正式 N 與 N_upper 的計數單位仍為『格』，不因基準數乘 3」。
+        本報告 5.1(d)／(e) 一律要求所有基準、所有 variant 同時成立（交集），符合此條。
+    (d) MT 5.6(b2)（D-021）：σ* 的多個版本（本報告 TRAIN、PRE 兩個宣告值與 judge 自動的 ex_post）是 variants，處理方式是「各算、取最大 p／所有都要打贏」，不是新格。
+    (e) V_MIX05 的計算屬統計估計步驟，不產生策略報酬，不計（MT 2.7(e)）。
+    (f) DSR 的兩口徑、S1～S5 是對同一序列的不同報告欄，不是新變體。
+9.3 條文的限制與本檔的對應（條文不支持 N＋0 的情形，一律照條文計數）：
+    (a) MT 5.6(b) 末句：若改採「任一基準過即算」屬聯集檢定，須以 3×格數計入。→ 本檔禁止任何「任一基準／任一口徑／任一 σ* 過即算」的讀法；
+        若日後任何文件以聯集方式引用本報告，GOV 須依該條另計（3×格數口徑），不得主張 N＋0。
+    (b) D-020 兩口徑「看結果後擇一」同屬聯集風險 → 5.3 已規定裁決不得引用結果、裁決前只引用口徑 A。
+    (c) MT P2 包含「事後敏感度、乾跑中看過報酬的格」。→ 本報告不得對真實前推資料計算第三節以外的任何變體（例：成本×2、C_SEL、其他 σ*、其他窗、其他起點）；
+        若因任何原因發生，該變體依 P2 計入，並由 GOV 追加更正列。工具開發與測試只准用合成資料（不計）。
+9.4 帳本紀錄：MT 6.1 要求「每題 PREREG 定版時寫登記列」。本檔不是新題，條文未要求登記列；為留稽核軌跡，建議（待裁 Q4）GOV 追加一列
+    題目代號 MIX-05-GOVADD、計入試驗數 0、實跑格數 0、PREREG_sha256＝本檔定版 sha，對帳備註「只報告，N＋0，依 MT 2.7(e)、5.6(b)(b2)」。
+
+十、MON 稽核點
+------------------------------------------------------------------------------------------
+MON-A（定版前，2026-12-30T16:00:00Z 之前）：
+    1. 第一節全部 sha 重新實測；BENCH、governance FREEZE -c 全部通過。
+    2. 4.1 四個 σ* 以 nav_hist.csv.gz 獨立重算，float64 逐位元相同。
+    3. V_MIX05（若交付）：程式、輸入清單 sha、排除清單、結果重現；確認只用 2026-12-31 以前資料。
+    4. 確認定版時前推資料尚不存在：forward_tracker.csv 無 counted＝True 的列、無 forward_eval_v7_*.json。
+    5. 核對第九節 N＋0 論證；核對本檔與 PREREG／FORWARD_SPEC 無衝突（0.3）。
+    6. 確認新增本檔與日後的 gov_addendum/ 資料夾不觸發 forward 工具 v5～v7 的任何 rc（git status、路徑、ERRATA 讀取規則）；本檔定版紀錄寫在 DECISIONS.md，
+       不寫進 ERRATA 的「FWD7 放行」章節（避免干擾 FORWARD_SPEC_v7 二-15 與 P1b 的人工核對）。
+    7. 總監計算本檔定版 sha256 並寫入 DECISIONS.md（含 UTC 時間）。
+MON-B（工具，2027-12-31 中期之前，與 forward_eval_v7 的 J1、J2 修正稽核同期或其後）：
+    1. 待辦 T1、T2 程式只用合成資料測試；核 0.2 的五層不干涉（只寫 gov_addendum/、拒跑規則、相同性核對、帳本與 forward 紀錄執行前後 sha 不變）。
+    2. benchlib v1.5 已通過 MON 稽核（D-026 待辦）；未通過時本報告 B-VOL 欄一律「暫定」。
+    3. 程式 sha 寫入 gov_addendum/CODE_GOVADD.sha256，之後不改；若需修改，只能改載入層並重審。
+MON-C（每個報告日）：
+    1. 序列凍結收件（3.4）先於任何指標；MON 以相同程式與輸入組獨立重建序列，series_sha256 相同。
+    2. MON 獨立呼叫 4.2 的 judge，judge_core_sha256 相同；獨立重算 5.1(e)、5.2、5.3 全部數值，相符才發布；不符以 MON 結果為準並停止、查因。
+    3. 0.2(1) 的執行前後 sha 清單逐一相同；git diff 只觸及 gov_addendum/。
+    4. 帳尾 N／N_upper 讀取正確且 verify 通過；確認本報告未追加帳本。
+MON-D（每格最終報告）：確認 5.0 抄本與 forward_eval_v7 JSON 逐字相同、JSON sha 與其 commit 時相同；出具「附帶報告未改動判定」核對結論。
+
+十一、待辦（本規格不寫程式；以下由後續另行實作並經 MON 稽核）
+------------------------------------------------------------------------------------------
+T1（FWD 組）gov_addendum 序列匯出工具：依 3.2 在 G_D 上經 loader_v7 閘門重算 M3、M4 嚴成本淨值；3.3 相同性核對；3.4 凍結列；6.3 拒跑規則。
+    只 import 凍結模組與 forward/v7 載入層，不修改它們；只寫 gov_addendum/。期限：2027-11-30 前交 MON-B。
+T2（BENCH-01＋GOV）附帶報告計算工具：4.2 的 4 次 judge、excess 輸出、5.1(e) 描述性 p（含 mtlib.spa 層一）、5.2 S1～S5、5.3 DSR 兩口徑與 D-020 配套欄、5.5 摘要。
+    只用 benchlib v1.5、mtlib（版本鎖 1.4）。期限同 T1。
+T3（GOV）V_MIX05（4.4(c)），定版前交付並經 MON-A。未能如期則依 4.4(c) 不採用。
+T4（資料組）各評估日的 MANIFEST_D（7.2），含 halt_days；先以合成延伸資料演練 benchlib v1.5 的延伸檢查。
+T5（MON）benchlib v1.5 稽核（D-026 原待辦），須在 2027-12-31 前完成。
+T6（GOV，可選，需新版 MT_SPEC 與重審）：mtlib p_adj_pipeline 支援「只有前推窗、無同期歷史競爭序列」的族群定義（層一＝本題格、N_missing＝全帳），
+    使口徑 A 能產生定版 p_adj。完成前本報告 B-VOL 至多「暫定」。若完成，須在該報告日資料產生前定版並記入 DECISIONS，才可用於該日。
+T7（總監）定版本檔：寫 sha 進 DECISIONS.md；決定 Q1～Q6。
+
+十二、待裁問題（送總監；Q2 屬產品擁有者）
+------------------------------------------------------------------------------------------
+Q1 前推窗無法產生定版 p_adj（mtlib 族群須有同期競爭序列，10.4「族群為空」即暫定）。是否接受本規格「B-VOL 至多暫定＋兩口徑描述性 p」的安排，或指派 T6？
+Q2 D-020（產品擁有者）：S6 以全帳 N 或替代口徑為準。本報告兩欄並列；請在 2027-12-31 首次報告前裁決，以免裁決在看到數字後作成。
+Q3 D-020 替代口徑的族群大小：本規格取 N＝2（本題預先指定格），另報 N＝14（含 MON-48 事後 12 變體）為敏感度。是否應以 14 為替代口徑主值（較嚴）？
+Q4 是否在 trial_registry 追加 0 增量的 MIX-05-GOVADD 紀錄列（9.4）？
+Q5 σ* 取兩個宣告值都要打贏（TRAIN、PRE）是否同意；或只用其一。（本規格取嚴，兩者都要。）
+Q6（觀察，非本報告造成）：C3 依 D-018 Q5「同格跨段各計一次」，MIX-05 只在 PREREG 計 2 格（歷史＋前推合計）。是否需要 GOV 檢查 MIX-05 前推段應否比照另計 ＋2？
+    此為 MIX-05 本身的計數問題，與本附帶報告的 N＋0 無關，本檔不處理。
+
+十三、已知限制
+------------------------------------------------------------------------------------------
+13.1 定版 p_adj 不可得（Q1）：B-VOL W1 只能「暫定」或「未打贏（確定）」。
+13.2 檢定力（4.7、5.3 附表）：兩年前推下，全帳口徑 DSR 所需年化 Sharpe 約 4.5～4.7（V 0.796），替代口徑約 1.4～1.7；「達標」機率極低，「未達標」也只代表這段期間沒有證據。
+13.3 序列無法事前凍結：以首日規則＋產生即凍結＋MON 重現代替 BENCH 2.5 v1.5 的「PREREG 凍結 sha」（3.4）。
+13.4 策略成本模型為 MIX-04 引擎嚴成本，未依 COST_RULES v1.2 起 4.1／4.2 滑價模型事前宣告（D-016 G-M4）；改模型即產生新變體（9.3(c)），故不做，只揭露。
+13.5 歷史診斷非盲（PREREG 第〇節）：σ* 與 4.7 的相關取自已看過的歷史資料；它們只定義基準與揭露，不涉及前推結果。M4 σ* 高，B-VOL 貼上限，主要比較會落在 B-0050／H1、H2 分支。
+13.6 中期報告（T≈245）只描述；兩年主評估 T≈490，低於 MT 4.6(e) 表的最短 T。
+13.7 日曆：引擎 IDX 與 benchlib 日曆若不一致即無法評估（8.4），依賴資料組維護一致的延伸交易日。
+
+十四、定版與變更
+------------------------------------------------------------------------------------------
+14.1 定版：MON-A 通過 → 總監只可填入 4.4(c) V_MIX05 一行 → 計算 sha256 → 寫入 DECISIONS.md（UTC）→ commit＋push。之後不得改字。
+14.2 變更：定版後任何修改都須另出新版、寫明理由與日期；若在某報告日資料產生之後才修改，新版對該日及以前一律標「事後」，只能並列報告，原版結果保留不覆蓋；
+    任何修改都不得影響 PREREG、FORWARD_SPEC、forward 工具與其判定。
+14.3 程式錯誤：可修，規則不可改（比照 PREREG 第十節）；修正前後 sha、錯誤訊息、時間全部揭露，且須在 MON 稽核後才可使用。
