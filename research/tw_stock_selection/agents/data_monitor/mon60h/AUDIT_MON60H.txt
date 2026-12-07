@@ -1,0 +1,73 @@
+MON-60H 稽核報告：C3 PREREG v3.5 → v3.7 與 agents/c3/code/ 修改複審（只審 diff；D-037、D-038、AUDIT_MON60G）
+稽核組：數據監控組（獨立稽核）　日期：2026-12-07（UTC）　立場：找錯，不背書
+範圍：git 444c3ba7 → 47d0e2cc（HEAD＝47d0e2cc2e7bf9b8b3bd83efd700172f1ec001da）。工作樹下列各檔與 47d0e2cc 逐位元相同（git show | sha256sum 與 sha256sum 實測一致）。
+紀律：未修改任何既有檔（只新增本目錄 AUDIT_MON60H.txt、FINDINGS_MON60H.txt）；未 commit；未讀 live_tracking、禁區、NEW-06*／MIX-07 序列；
+      未以真實資料計算任何 C3 格（含控制格）的報酬或績效。真 judge 煙霧測試的策略序列為常態亂數（基準由 judge 以真 0050 自建，與 MON-60F 4.3 同法）。
+      run_stage 相關測試一律以哨兵攔截 benchlib Data 建構，不讀資料內容（只算檔案 sha256，D-038(b) 准許）。全程 python3 -I -B；無新 __pycache__（find 實測）。
+      scratchpad：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon60h/
+        adv_h.py 7554b69f…b37b／adv_h_out.txt b253ecbd…f709；fill_sim.py cf9d5f17…a6af（模擬第九節已填後 T25、T23）；
+        indep_out_h.txt 1280bc84…4f44（以 MON-60G indep.py 31cf3251…27ea 對新程式重跑，輸出與 MON-60G 逐位元相同）。
+
+〇、結論：**可定版（是）**。無阻擋項。條件：總監只在第九節填入下列四檔 sha（及定版欄位），不得更動其他任何字；填後 MON 重算 PREREG sha 並確認只有該處不同。
+  四檔實測 sha256（UTC 2026-12-07T18:28:14Z，git 47d0e2cc；sha256sum 原樣）：
+    c9a32356d7df46bd5ba18bd907ed982c1b2067b6e3201febac81fd4a3e8cbedb  agents/c3/code/c3_rules.py
+    b85460da07d9f3c3ed747ffa6130233c8bd43a090753e3ab1f814658cb4825eb  agents/c3/code/c3_simulate_slip.py
+    6062cccd9f694d8c09620b8ffa33dc51354ef8cd388355c072e898ac67c43953  agents/c3/code/test_c3.py
+    e0b952a1c870bbdcd91a75a27f73de745a70b0416b38d24356e11582678e04e5  agents/c3/code/EXPECTED.txt
+  （PREREG_DRAFT.txt v3.7 現值 029f21c235d04b594627739c00f416eb1b041af99582d753d33f25ebd01c0239；填 sha 後必變，定版 sha 以填後實測為準。）
+  第九節待填行：「c3_rules.py＝；c3_simulate_slip.py＝；test_c3.py＝；EXPECTED.txt＝；」——每鍵「＝」後接上列 64 位小寫 hex，不加空白。
+  無循環：程式不讀 test_c3.py／EXPECTED.txt 的 sha，也不雜湊 PREREG；fill_sim.py 以 PREREG 複本填入四值後，T25、T23 仍通過（T25 走「已填 → 全符 → 哨兵」分支）。
+
+一、G 項逐項（審查 1）
+  | 項 | 要求（AUDIT_MON60G／D-037） | v3.6／v3.7 與程式 | 判定 |
+  | G-B1 | F-4 兩法都須 ＞0 | 條文 F-4 刪條件句、寫明 judge 法取 variants['realized']['detail']['BVOL']['sharpe_ann_diff']；eval_F4(diffs_compare, diffs_judge, …) 兩組三格齊全、有限且 ＞0；judge_call_F4、judge_sharpe_diff | 通過（只給一組、NaN、inf、缺格、=0 皆不過；真 v1.5 judge 合成輸出取值路徑存在） |
+  | G-B2 | F-5 分支／主要基準取自 j15，未知報錯 | 條文 F-5 加註；eval_F5(stress, j15)：branch∈{S,H1,H2,L}、primary＝_PRIMARY[branch]、壓力版 bench＝primary、W3 鍵依 _REQ[branch][primary] | 通過（'XX'、小寫 's'、None、bench≠primary、primary 不符皆報錯；H1→W3_strict；benchlib.py v1.5 的 _REQ／_PRIMARY／_COND 與 v1.4 相同，實查第 726～733 行） |
+  | G-B3 | PBO 指名函式、T_used、MON 計算；7.4 改引；依據 | F-3：pbo_cscv(M,16,'sharpe',None)['pbo']<0.5、T_used 4,624、n_combos 12,870、MON 依 2.8(e)；7.4 改引 v11；依據 D-001～D-038 | 通過（4637 mod 16＝13、16×289＝4,624、C(16,8)＝12,870 重算） |
+  | G-P1 | 第九節 code sha 四檔格式 | 第九節四鍵；壓力版複製版＝c3_simulate_slip.py 之值 | 通過（待填，見〇） |
+  | G-P2 | slip 絕對路徑載入 | _load_verified(HERE/'c3_simulate_slip.py')；test 改用 R.simulate_slip | 通過 |
+  | G-C1 | 閘門強化 | 2.8(f)；授權字串 fullmatch '<段>:<數字>'；ledger_check（gov03_registry.verify 失敗即拋 RegistryError、序存在、題目代號以 C3-<段> 開頭）；benchlib／slip 讀位元組→核 sha→同位元組 exec；第九節 c3_rules、slip、三資料檔 sha（未填即拒）；run_cell 擋類名 Data 的物件 | 通過（限制已於條文揭露：同行程內替換無法防止，最終控制為 2.8(e)） |
+  | G-C2 | F 段驅動程式另審另記 sha | 8.2 Stage 3：2027-01 F 登記前另經 MON 審、記 sha、只能呼叫已定版規則函式 | 通過 |
+  | G-C3 | EXPECTED T12(c) 精度註 | 加「≈ float64 值，真值 0.0565260921825142…」 | 通過 |
+  | G-C4 | test 說明檔名 | 改 test_c3.py | 通過 |
+  | G-C5 | 第 13 行註 D-036(e) | 已加 | 通過 |
+  | G-C6 | 案 A 時 p_bonf 抵銷消失 | 第九節 C6 段加註 | 通過 |
+  | G-C7 | F14 成員 0 揭露 | 第九節加註 | 通過 |
+  | G-C8 | run_stage 核末日 | 首日、末日、筆數＝SEG 且＝calendar_day_counts()[段] | 通過 |
+  | G-C9 | 1.2 表 mtlib 列 | 改「見第九節」並加 pbo_cscv | 通過 |
+  | G-C10 | A13Rate 鎖定 | 1.3(e) 依第九節 sha 鎖定、F 段不得換檔或原地更新 | 通過（D-037 所稱「凍結快照」＝第九節 sha 鎖定的同一檔，意旨一致） |
+  沒有新的放寬：c3_rules 的 diff 只落在載入器、run_cell 守門、F-4／F-5、閘門與 run_stage 五處（hunk 起點 1、72、165、388、399、457 行）；
+  月底、趨勢、權重、targets、gate_P0、H-a、H-b、F-1～F-3、final_verdict 函式本體未動。F-4、F-5 由「回報不過」變為「不過或報錯」，只更嚴。
+  以 MON-60G 的獨立模擬器（不呼叫 benchlib）對新程式重跑：7 格＋2 壓力版 27 條最大差 4.4e-16，輸出檔與 MON-60G 逐位元相同。
+  c3_simulate_slip.simulate_slip 對 benchlib_v14.simulate 的 diff 仍只有原兩處（本次只改載入器）。
+
+二、D-038（審查 2）
+  (a) 2.8(f) 末段：GOV 追加的 C3 登記列題目代號以 C3-D／C3-H／C3-F 開頭。入文。程式 ledger_check 以 startswith('C3-<段>') 實作。
+  (b) 2.8(f) 末段：閘門准許唯讀 PREREG 第九節與 governance 帳本並計算 sha，為 1.1 讀取限制之明定例外、不得讀資料內容。入文。
+  (c) 8.2 Stage 2：H 段登記前須有 FREEZE_C3 的 D 段 P0 通過凍結紀錄，格式於 D 段完成時訂定、經 MON 審。入文（程式不另核，EXPECTED 未涵蓋段已註明）。
+  (g) T25：assertIn(v9, (None, 實測 sha))，已填時先設哨兵再呼叫 run_stage。入文並實作；fill_sim.py 證實填後仍過。
+
+三、新增／改寫測試的預期值獨立驗算（審查 3；依條文與 benchlib 規則表推得，非抄程式輸出）
+  T20：_REQ（v1.4＝v1.5）：S→BVOL(W1,W2,W3)；H1→B0050(W1,W2,W3_strict)；H2→BVOL(W1,W2,W3)；L→BVOL(W1,W2,W3)。cond＝{cagr T, mdd T, mdd_strict F}：
+       S 過（W3）、H1 不過（W3_strict F）、H2 過、L 過；L 滑價版 cond_cagr F → 不過；'XX'、None、bench BVOL≠primary B0050、(H1,BVOL) primary 不符、只一版 → 報錯。與 EXPECTED 全同。
+       另以真 v1.5 judge（合成序列）輸出餵 eval_F5：branch S／primary BVOL，可正確讀取。
+  T22：兩組三格 0.1、M1 1.0 ＞ T2 0.9、V 0.9 → 過；只一組、judge M4＝0、M3＝−0.01、compare M2＝0、缺 M4、M1＝T2、M1＝V → 不過（＞ 嚴格、缺值不過）；
+       final_verdict 四種輸出依 6.3 最終式。與 EXPECTED 全同。
+  T25：授權字串 ''、'D:'、'D:abc'、'H:5'（段別不符）、'D:5x' 皆不合 '<段>:<數字>' 全字匹配 → 報錯；真帳本序 1 的題目代號非 C3-D、序 999999 不存在 → 報錯（帳本現 338 列）；
+       第九節現況 c3_rules.py 未填 → None ∈ 允許集合、run_stage 拒絕；A13Rate、slip 值錯 → 報錯（SEC9_FILES 依序核到該鍵）；全符 → 進 Data（哨兵）；'F' → 報錯；
+       結束後 _STAGE['active'] 為 None（finally 還原）。與 EXPECTED 全同。prereg_sec9_sha 對現行 PREREG 取得：c3 兩鍵 None、e50 54b94cda…、trading_days eb1b083c…、A13Rate 9b5fbc55…
+       （第九節起點為第 389 行、迄附錄 B 第 488 行，附錄內舊第九節不被讀入）。
+  T26：類名 'Data' 的物件於 _STAGE 未啟用時 → 報錯；啟用時輸出與合成 Data 相同（同一規則、同一輸入）。與 EXPECTED 同。
+  T27：judge_call_F4 參數與條文 F-4 (ii)＝2.8(d) F 段窗／data_ext、strategy_sha256＝SHA_k、p_adj＝None、p_adj_source＝None、declared_sigma＝None、with_sensitivity＝True 逐字相同；
+       取值路徑 variants['realized']['detail']['BVOL']['sharpe_ann_diff']，暫定亦取值（條文「只取該欄，不判 W1～W3」）。真 v1.5 judge 合成輸出 final False 時可取值（−0.594348，合成）。與 EXPECTED 同。
+
+四、重跑與帳本（審查 4、5）
+  - cd agents/c3/code && python3 -I -B test_c3.py → Ran 27 tests, OK（UTC 2026-12-07T18:28:14Z 前後）。
+  - governance/FREEZE.sha256：29／29 OK（含 gov03_registry.py）；benchmark/FREEZE.sha256：31／31 OK。
+  - gov03_registry verify：{'lines': 338, 'prefix_ok': True, 'chain_ok': True, 'chain_len': 338, 'head': '590de83e5fbc15354a68f019253f573e0f41bb6029a3073bd68cb243c0f63e7b', 'N': 6341, 'anchors': 13, 'frozen_lines': 338, 'git_versions': 18}
+  - sha256sum：benchlib_v14 9a2ff471…、v13 2ec9a540…、v12 83a95957…、benchlib.py 063fab08…、mtlib 6ff9d4ad…、e50 54b94cda…、trading_days eb1b083c…、A13Rate 9b5fbc55… —— 與第九節全同。
+
+五、記錄（不阻擋；如日後改碼，code sha 會變，須重審）
+  H-1 ledger_check 以 startswith('C3-D') 判段，'C3-DRAFT' 之類也會匹配；與 D-038(a) 字面一致，閘門只防誤用，GOV 命名依 (a) 即可。
+  H-2 c3_simulate_slip 於 import 時以 sha＝None 載入，run_stage 才以磁碟檔 sha 對第九節核對（先載後核）；gov03_registry 亦不核 sha 即載入（其 sha 已在 governance/FREEZE，MON 每段核 FREEZE）。屬 2.8(f) 已揭露的同行程限制。
+  H-3 run_cell 守門依類別名稱 'Data'，以 SimpleNamespace 包裝即可繞過；同上，最終控制為 2.8(e) MON 獨立重跑。
+  H-4 定版時 MON 應：(i) 重算四檔 sha 與上列一致；(ii) diff 定版 PREREG 與 029f21c2… 版只差第九節填入處；(iii) 重跑 test_c3.py（T25 將走已填分支，至哨兵，不讀資料）。
