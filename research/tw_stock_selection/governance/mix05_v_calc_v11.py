@@ -407,7 +407,7 @@ def main():
                                 k = (sc, L, cov, mem, fg, meas)
                                 cur = roll.get(k)
                                 if cur is None:
-                                    cur = roll[k] = dict(nfin=0, **{t: [float('nan'), None, 0, 0] for t in SENS})
+                                    cur = roll[k] = {'nfin': 0, **{t: [float('nan'), None, 0, 0] for t in SENS}}
                                 if np.isfinite(v):
                                     cur['nfin'] += 1
                                     for t in SENS:
