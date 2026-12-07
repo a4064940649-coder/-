@@ -336,7 +336,34 @@ CONCL_FIX = {
 }
 
 # ------------------------------------------------------------------ 主程式
+class FrozenRegistryError(RuntimeError):
+    pass
+
+
+def refuse_if_frozen(here=HERE):
+    """GOV-03（MON-58 G9、D-013、D-019）：只增不改改為事前防止。下列任一成立即拒絕執行（不寫任何檔）：
+    (1) FREEZE.sha256 存在（D-013 凍結後不得重建）；(2) trial_registry.csv 已有任何 CORR- 更正列；
+    (3) trial_registry.csv 前 275 行雜湊不等於凍結 PREFIX；(4) registry_chain.txt 存在（已啟用逐列鏈）。
+    沒有覆寫旗標：要重建只能由總監另開裁決、改本函式並重新凍結。"""
+    reasons = []
+    if (here / 'FREEZE.sha256').exists():
+        reasons.append('FREEZE.sha256 存在（D-013 凍結）')
+    reg = here / 'trial_registry.csv'
+    if reg.exists():
+        b = reg.read_bytes()
+        if b'\r\nCORR-' in b or b',CORR-' in b:
+            reasons.append('trial_registry.csv 已含更正列')
+        pre = hashlib.sha256(b''.join(x + b'\r\n' for x in b.split(b'\r\n')[:275])).hexdigest()
+        if pre != 'c4a175121ff8f5719da93afcb80d8e944707a8a3c7821aff600f2ba9c6ea271e':
+            reasons.append('前 275 行雜湊不等於凍結 PREFIX')
+    if (here / 'registry_chain.txt').exists():
+        reasons.append('registry_chain.txt 存在（逐列鏈已啟用）')
+    if reasons:
+        raise FrozenRegistryError('build_registry.py 已凍結，拒絕執行：' + '；'.join(reasons))
+
+
 def main():
+    refuse_if_frozen()
     scan = json.load(open(sys.argv[1])) if len(sys.argv) > 1 else scan_series()
     for k in list(scan):
         if k in EXCL_DIRS: scan.pop(k)
@@ -424,4 +451,8 @@ def main():
                           fam={k: v['n'] for k, v in sorted(fam.items(), key=lambda x: -x[1]['n'])}), ensure_ascii=False))
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except FrozenRegistryError as e:
+        print(str(e), file=sys.stderr)
+        sys.exit(2)

@@ -1,5 +1,39 @@
-BENCH-01 FINDINGS（績效評估組）  2026-12-07  規格現行版 v1.3（COST_RULES v1.2）
+BENCH-01 FINDINGS（績效評估組）  2026-12-07  規格現行版 v1.4（COST_RULES v1.3）
 ================================================================================
+〇之三、v1.4 修訂（DECISIONS D-019：MON-58 稽核 G1～G4、G10、G12～G14；C3-H 追加 (a)(b)；優先於下文 v1.3 以前敘述）
+ 總則：只會更嚴。judge 最終打贏＝v1.4 全部 variants ∧ v1.3 底線（凍結 benchlib_v13.py，sha 2ec9a540…＝v1.3 FREEZE）∧ v1.2 底線
+ （benchlib_v12.py，sha 83a95957…）。測試 44 → 63 項全過（out/test_log.txt，約 40 秒）。
+ MON-58 實例重現（全部以 0050＋合成雜訊，與 manip_probe*.py 同設定）：
+  | 項 | MON-58 實例 | v1.3 | v1.4 |
+  | G1 | p_raw 0.0003、p_adj＝NaN（A2） | 定版「打贏」 | 「暫定」、beat＝None；未知鍵、[0,1] 外、非數值 → 報錯 |
+  | G2 | judge(alpha＝0.5)、with_v12_floor＝False（B1、C） | 由未打贏翻成打贏／關掉底線 | 參數已移除（TypeError）；輸出含 alpha、floors、sha256 |
+  | G3 | 直接呼叫 evaluate 自填 σ 與基準（manip_probe2） | S「打贏」 | evaluate 改為 _evaluate（不輸出 verdict）；judge 自建全部基準 |
+  | G4 | 訓練段 2009-12～2022-12 與樣本外 2018～重疊（D） | 照算 | 報錯 |
+  | G4 | 風險漂移序列＋訓練段宣告 84 日（2017-08-31 起）或 103 日＋宣告 σ* 0.18／0.21 | 打贏（v1.2 底線也打贏） | 未打贏（realized_preoos 組 H2、BVOL:W3 不過） |
+  | G10 | 全日曆版 30% 缺日照補 0（G） | 接受 | 報錯（>2% 或連續 >5 日） |
+  | G12 | 2015 前以 e50 日期當日曆 | 未核對 | 與 DATA-09 櫃買官方排定日曆核對：2008～2014 差 7 日（6 颱風停市＋2014-12-27），全部可解釋，記於 out/calendar_crosscheck_tpex.csv |
+  | G13 | rf 用 t−1 所屬月（月中調息 <1 月前視） | — | 改用前一月牌告 |
+  | G14 | FREEZE 未含 out/metrics.json 等 | — | FREEZE 含全部程式、規格、FINDINGS、測試與 out/、out/review/ |
+ 只更嚴的證明：(1) 規則層 120 組隨機合成情境，v1.4 _evaluate 打贏 ⇒ v1.3 evaluate 打贏（違反 0 例）；(2) judge 層 8 例（含 MON-58 例），
+ v1.4 打贏 ⇒ v1.3 judge 打贏（違反 0 例），且 v1.3 打贏、v1.4 未打贏者 ≥2 例（G4 短訓練段）；(3) 結構上最終判定含 v1.3、v1.2 底線。
+ G13 的影響：示範全期現金年化 1.31%→1.32%；B-0050 Sharpe 0.6386→0.6384；B-VOL10/15/20 CAGR、Sharpe 變動 ≤0.01pp、回撤 ≤0.06pp。
+ out/bench_daily.csv md5 由 3f3c71a5… 變為 de72bf7e…（rf 改變所致；B-VOL 目標曝險與交易日不變）。GOV-02 反例回歸（out/h1_counterexample_v14.csv）
+ 結果與 v1.3 相同（v1.2 打贏 30 例、v1.4 規則 7 例）。
+ C3-H (a)（策略在評估窗前 0 日，例 H 段：基期 2004-07-30、訓練窗 2003-06-30～2004-07-30、宣告 15%）：
+  - σ0050_train＝0050 在宣告訓練窗的對數波動（只用訓練窗；合成例 0.2468）。H1 門檻仍為 max(σ0050_train, σ0050_preOOS)。
+  - h：基期之前的訓練窗以「訓練起為基期、資料截斷於訓練迄」重建同規格基準（代理）求波動；代理不可得（訓練窗幾乎全現金）→ h＝1（d̃＝d）。
+    測試證明：把訓練迄之後 0050 價格全部改掉 h 不變；h 任意改變判定與 failed 不變（h 只進 d̃ 報告欄，GOV-02 取 d、d̃ 較大 p，只會更嚴）。
+  - 另：評估窗前策略資料 <126 日時加建 ex_post 組（σ*＝評估窗實現波動），必須一併打贏。C3 H 段因此有 'declared' 與 'ex_post' 兩組
+    （請 C3 PREREG 6.2 H-a 寫入：兩組都須打贏）。v1.3 底線在此情況無法算 h（只影響報告欄），以 h＝1 代入，輸出標 h_fallback。
+ C3-H (b)（F 段延伸資料）：資料組另存版本檔＋清單 JSON（path、sha256），judge(data_ext＝清單) 讀取；sha256 須相符、重疊段整列逐字相同、
+  重疊段日期集合相同、只在原檔最後日之後新增；任一不符即報錯；e50_spliced.csv、trading_days.txt 不改（測試驗證原檔雜湊不變）。
+  v1.3／v1.2 底線以同一延伸資料執行（只換資料載入函式）。excess 檔窗名允許 oos＋大寫代號（oosH、oosF）。延伸期間利率沿用最後牌告。
+ 待他組／總監：
+  (1) GOV-02（MON-58 G5～G9）：MT_SPEC v1.2 補 BVOL_REF 的 p_adj 程序、p_adj 一站式程式；本組 judge 已拒收 NaN／缺鍵，未補齊前一律「暫定」。
+  (2) 多個 variants 共用同一組 p_adj（每個基準鍵一個值）；GOV-02 若要逐 variant 校正，需另定介面（本組建議以主要 variant 的 excess 檔進族群）。
+  (3) F 段需資料組產出延伸版本檔與清單；清單路徑與 sha256 須寫入 PREREG。
+  (4) MON-58 G11 部分處理：暫定時頂層 beat＝None（另有 beat_provisional）、sigma_source 旗標；訓練窗起點定義維持 (起, 迄]（左開）。
+
 〇之二、v1.3 修訂（DECISIONS D-015、D-016；優先於下文 v1.2 以前敘述）
  總則：所有變更只會讓判定更嚴。程式保證：benchlib.judge 的最終「打贏」＝v1.3 規則打贏 且 v1.2 底線打贏（v1.2 凍結程式 benchlib_v12.py，
  雜湊＝v1.2 FREEZE 的 83a95957…），故 v1.2「未打贏」者不可能在 v1.3 變「打贏」。

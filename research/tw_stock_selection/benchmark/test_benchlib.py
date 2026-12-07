@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BENCH-01 單元測試。python3 -I -B benchmark/test_benchlib.py（unittest）。只讀既有檔，不寫檔。"""
+"""BENCH-01 單元測試（v1.4）。python3 -I -B benchmark/test_benchlib.py（unittest）。只讀既有檔；只寫 out/h1_counterexample_v14.csv 與系統暫存目錄（自動刪除）。"""
 import sys, math, unittest
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -57,8 +57,9 @@ class NoLookahead(unittest.TestCase):
         D = real()
         rm2 = D.rm.copy(); rm2[rm2.index > pd.Period('2016-05', 'M')] = 0.5
         a, _ = B.rf_daily(D.IDX, D.rm); b, _ = B.rf_daily(D.IDX, rm2)
-        t = int(np.searchsorted(D.IDX.values, np.datetime64('2016-06-01'), 'left'))   # 6 月第一個交易日的區間起點在 5 月
+        t = int(np.searchsorted(D.IDX.values, np.datetime64('2016-07-01'), 'left'))   # v1.4：區間起點在 6 月者用 5 月值
         np.testing.assert_array_equal(a[:t + 1], b[:t + 1])
+        self.assertFalse(np.array_equal(a[:t + 30], b[:t + 30]))
 
 
 class Costs(unittest.TestCase):
@@ -101,7 +102,7 @@ class Costs(unittest.TestCase):
 class RatesAndStats(unittest.TestCase):
     def test_rf_calendar_accrual(self):
         IDX = pd.DatetimeIndex(['2019-01-02', '2020-01-02'])      # 365 天
-        rm = pd.Series([0.01], index=pd.PeriodIndex([pd.Period('2019-01', 'M')]))
+        rm = pd.Series([0.01], index=pd.PeriodIndex([pd.Period('2018-12', 'M')]))      # v1.4：區間起點 2019-01 用 2018-12 牌告
         r, _ = B.rf_daily(IDX, rm)
         self.assertAlmostEqual(r[1], 0.01, places=12)
 
@@ -139,8 +140,8 @@ class RatesAndStats(unittest.TestCase):
 
 
 def _ev(st, bv, b0, rf, base, ss, s50, pre=None, p_adj=None, bref=None, h=None):
-    """v1.3 evaluate 的測試捷徑：B-VOL_REF 預設與 B-VOL 相同序列；σ0050_preOOS 預設＝σ0050_train；日曆＝序列本身日期。"""
-    return B.evaluate(st, bv, b0, rf, base, ss, s50, p_adj=p_adj, bvol_ref_ret=bv if bref is None else bref,
+    """內部 _evaluate（v1.4 起非公開）的測試捷徑：B-VOL_REF 預設與 B-VOL 相同序列；σ0050_preOOS 預設＝σ0050_train；日曆＝序列本身日期。"""
+    return B._evaluate(st, bv, b0, rf, base, ss, s50, p_adj=p_adj, bvol_ref_ret=bv if bref is None else bref,
                       sigma_0050_preoos=s50 if pre is None else pre, calendar=st.index, h=h)
 
 
@@ -178,7 +179,7 @@ class V13Routing(unittest.TestCase):
         for scale in (0.2, 0.7, 1.5, 3.0):
             for ss in (0.05, 0.30):
                 ev = _ev(*self._syn(scale), ss, 0.2, p_adj={'BVOL': 0.01, 'B0050': 0.01, 'BVOL_REF': 0.01})
-                self.assertIn(ev['verdict'], ('打贏', '未打贏'))
+                self.assertIn(ev['beat'], (True, False))
 
     def test_high_risk_routes(self):
         st, bv, b0, rf, base = self._syn(2.0, edge=0.0008)
@@ -190,7 +191,7 @@ class V13Routing(unittest.TestCase):
         self.assertEqual(ev1['beat'], exp)
         ev2 = _ev(st, bv, b0, rf, base, 0.10, 0.20, p_adj=ALL0)
         self.assertEqual(ev2['branch'], 'H2')
-        self.assertEqual(ev2['beat'], ev2['detail']['BVOL']['beat'] and ev2['detail']['B0050']['beat'] and ev2['detail']['BVOL_REF']['cond_sharpe'])
+        self.assertEqual(ev2['beat'], ev2['detail']['BVOL']['w123'] and ev2['detail']['B0050']['w123'] and ev2['detail']['BVOL_REF']['cond_sharpe'])
 
     def test_h1_beats_b0050_but_loses_sharpe_to_bvol(self):
         """D-006：H1 下全面打贏 B-0050，但 Sharpe 輸 B-VOL → 未打贏。"""
@@ -204,7 +205,7 @@ class V13Routing(unittest.TestCase):
         ev = _ev(strat, bvol, b0050, rf, base, 0.30, 0.20, p_adj=ALL0)
         self.assertEqual(ev['branch'], 'H1')
         self.assertFalse(ev['detail']['BVOL']['cond_sharpe'])
-        self.assertEqual(ev['verdict'], '未打贏')
+        self.assertFalse(ev['beat'])
 
     def test_h1_bvol_w2_not_required(self):
         """D-006：H1 時對 B-VOL 不要求 W2；v1.3 起對 B-VOL 要求 W3_scaled、對 B-0050 要求 W3_strict。"""
@@ -252,9 +253,9 @@ class V13Routing(unittest.TestCase):
 
     def test_provisional_without_padj(self):
         ev = _ev(*self._syn(0.7), 0.1, 0.2, p_adj={'BVOL': 0.01, 'B0050': 0.5})
-        self.assertFalse(ev['final']); self.assertTrue(ev['verdict'].startswith('暫定'))
+        self.assertFalse(ev['padj_complete'])
         ev2 = _ev(*self._syn(0.7), 0.1, 0.2, p_adj={'BVOL': 0.01, 'B0050': 0.5, 'BVOL_REF': 0.01})
-        self.assertTrue(ev2['final'])
+        self.assertTrue(ev2['padj_complete'])
 
     def test_ref_benchmark_w1_required(self):
         """D-016 G-M2：對 B-VOL 全面打贏，但 Sharpe 輸 B-VOL(σ_ref) → 未打贏。"""
@@ -262,9 +263,9 @@ class V13Routing(unittest.TestCase):
         rng = np.random.default_rng(41)
         bref = st * 0.6 + 0.0006 + pd.Series(rng.normal(0, 0.0005, len(st)), st.index)   # Sharpe 明顯高於策略的參考基準
         ev = _ev(st, bv, b0, rf, base, 0.12, 0.2, p_adj=ALL0, bref=bref)
-        self.assertTrue(ev['detail']['BVOL']['beat'])
+        self.assertTrue(ev['detail']['BVOL']['w123'])
         self.assertFalse(ev['detail']['BVOL_REF']['cond_sharpe'])
-        self.assertEqual(ev['verdict'], '未打贏'); self.assertIn('BVOL_REF:W1', ev['failed'])
+        self.assertFalse(ev['beat']); self.assertIn('BVOL_REF:W1', ev['failed'])
 
     def test_ex_post_info_only(self):
         D = real(); r = pd.Series(np.random.default_rng(3).normal(0, 0.005, 300), index=D.IDX[-300:])
@@ -305,7 +306,7 @@ class InputValidation(unittest.TestCase):
 
     def test_evaluate_requires_v13_args(self):
         with self.assertRaises(B.BenchInputError):
-            B.evaluate(self.s, self.b, self.b, self.rf, self.base, 0.1, 0.2)
+            B._evaluate(self.s, self.b, self.b, self.rf, self.base, 0.1, 0.2)
 
     def test_full_calendar_bench_nan_raises(self):
         b = self.b.copy(); b.iloc[3] = np.nan
@@ -370,7 +371,7 @@ class H1Tightening(unittest.TestCase):
                     b0, rs, tr, oo = _gov_counterexample(D, k, seed, alpha, rf)
                     sig = B.log_vol(rs[tr]); sig12 = float(rs[tr].std(ddof=1) * math.sqrt(252))
                     bv = B.b_vol(D, sig)['ret'].iloc[1:]; bref = B.b_vol(D, B.sigma_ref(sig, s50))['ret'].iloc[1:]
-                    ev = B.evaluate(rs[oo], bv[oo], b0[oo], rf, base, sig, s50, p_adj=ALL0, bvol_ref_ret=bref[oo],
+                    ev = B._evaluate(rs[oo], bv[oo], b0[oo], rf, base, sig, s50, p_adj=ALL0, bvol_ref_ret=bref[oo],
                                     sigma_0050_preoos=pre, calendar=cal)
                     bv12 = cls.V12.b_vol(D12, sig12)['ret'].iloc[1:]
                     ev12 = cls.V12.evaluate(rs[oo], bv12[oo], b0[oo], rf, base, sig12, s50_12, p_adj={'BVOL': 0.0, 'B0050': 0.0})
@@ -378,7 +379,7 @@ class H1Tightening(unittest.TestCase):
                     rows.append(dict(seed=seed, alpha=alpha, k=k, branch13=ev['branch'], beat13=ev['beat'], branch12=ev12['branch'],
                                      beat12=ev12['verdict'] == '打贏', mdd_s=d0['strategy']['mdd_daily'], mdd_0050=d0['benchmark']['mdd_daily']))
         cls.rows = pd.DataFrame(rows)
-        cls.rows.to_csv(HERE / 'out' / 'h1_counterexample_v13.csv', index=False, float_format='%.5f') if (HERE / 'out').exists() else None
+        cls.rows.to_csv(HERE / 'out' / 'h1_counterexample_v14.csv', index=False, float_format='%.5f') if (HERE / 'out').exists() else None
 
     def test_v12_flip_reproduced(self):
         """先確認反例在 v1.2 下確實存在（k 較高打贏、k 0.90 未打贏）。"""
@@ -424,7 +425,7 @@ class StrictnessVsV12(unittest.TestCase):
             ss = float(rng.choice([0.05, 0.12, 0.2, 0.3])); s50 = float(rng.choice([0.17, 0.2, 0.22])); pre = float(rng.choice([s50, 0.195, 0.23]))
             pa = float(rng.choice([0.0, 0.01, 0.2]))
             ev12 = self.V12.evaluate(st, bv, b0, rf, base, ss, s50, p_adj={'BVOL': pa, 'B0050': pa})
-            ev13 = B.evaluate(st, bv, b0, rf, base, ss, s50, p_adj={'BVOL': pa, 'B0050': pa, 'BVOL_REF': pa},
+            ev13 = B._evaluate(st, bv, b0, rf, base, ss, s50, p_adj={'BVOL': pa, 'B0050': pa, 'BVOL_REF': pa},
                               bvol_ref_ret=bref, sigma_0050_preoos=pre, calendar=idx)
             w12 = ev12['verdict'] == '打贏'; w13 = ev13['beat']; branches.add(ev13['branch'])
             n12 += w12; n13 += w13
@@ -438,10 +439,11 @@ class StrictnessVsV12(unittest.TestCase):
         D = real(); b0 = B.b_0050(D)['ret'].iloc[1:]; rng = np.random.default_rng(5)
         for k, a in ((0.6, 0.0003), (1.2, 0.0006)):
             rs = k * b0 + (1 - k) * pd.Series(D.rf, index=D.IDX).reindex(b0.index) + a + rng.normal(0, 0.004, len(b0))
-            out = B.judge(rs, '2007-12-31', '2018-12-31', '2019-01-02', '2026-11-20', p_adj=ALL0, with_sensitivity=False, D=D)
-            if out['v12_floor']['beat'] is False:
+            out = B.judge(rs, '2007-12-31', '2018-12-31', '2019-01-02', '2026-11-20', p_adj=ALL0, with_sensitivity=False)
+            if out['floors']['v1.2']['beat'] is False or out['floors']['v1.3']['beat'] is False:
                 self.assertFalse(out['beat'])
-            self.assertEqual(out['beat'], all(v['beat'] for v in out['variants'].values()) and out['v12_floor']['beat'])
+            self.assertEqual(out['beat'], all(v['beat'] for v in out['variants'].values()) and out['floors']['v1.2']['beat']
+                             and out['floors']['v1.3']['beat'])
 
 
 class DualSigmaPath(unittest.TestCase):
@@ -451,18 +453,19 @@ class DualSigmaPath(unittest.TestCase):
         D = real(); b0 = B.b_0050(D)['ret'].iloc[1:]
         rs = 0.7 * b0[b0.index >= '2017-01-03'] + 0.0003
         out = B.judge(rs, '2016-12-30', '2017-12-29', '2018-01-02', '2026-11-20', declared_sigma=0.12, p_adj=ALL0,
-                      with_sensitivity=False, D=D)
-        self.assertEqual(set(out['variants']), {'declared', 'realized_short'})
-        self.assertEqual(out['beat'], all(v['beat'] for v in out['variants'].values()) and out['v12_floor']['beat'])
-        short = B.judge(rs, '2016-12-30', '2017-03-31', '2017-04-05', '2026-11-20', declared_sigma=0.12, with_sensitivity=False, D=D)
-        self.assertEqual(set(short['variants']), {'declared'})
+                      with_sensitivity=False)
+        self.assertEqual(set(out['variants']), {'declared', 'realized_preoos'})          # v1.3 的 realized_short 改名
+        self.assertEqual(out['beat'], all(v['beat'] for v in out['variants'].values()) and out['floors']['v1.2']['beat']
+                         and out['floors']['v1.3']['beat'])
+        short = B.judge(rs, '2016-12-30', '2017-03-31', '2017-04-05', '2026-11-20', declared_sigma=0.12, with_sensitivity=False)
+        self.assertEqual(set(short['variants']), {'declared', 'ex_post'})              # v1.4：樣本外前 <126 日 → 加事後組（只更嚴）
         with self.assertRaises(B.BenchInputError):
-            B.judge(rs, '2016-12-30', '2017-12-29', '2018-01-02', '2026-11-20', with_sensitivity=False, D=D)
+            B.judge(rs, '2016-12-30', '2017-12-29', '2018-01-02', '2026-11-20', with_sensitivity=False)
 
     def test_judge_sensitivity_flags(self):
         D = real(); b0 = B.b_0050(D)['ret'].iloc[1:]
         rs = 0.8 * b0 + 0.0002
-        out = B.judge(rs, '2007-12-31', '2018-12-31', '2019-01-02', '2026-11-20', D=D)
+        out = B.judge(rs, '2007-12-31', '2018-12-31', '2019-01-02', '2026-11-20')
         ev = out['variants']['realized']
         self.assertEqual(set(ev['sensitivity_w1_p']), {'L42', 'L126', 'W', 'open_t1', 'PW_lag'})
         self.assertIn(ev['sensitive_to_benchmark_params'], (True, False))
@@ -485,6 +488,332 @@ class SlowSize(unittest.TestCase):
                 m = 0.6 / math.sqrt(252) * 0.01
                 rej += B.sharpe_diff_lw(m + 0.01 * z2[100:], m + 0.01 * z1[100:])['p_one'] < 0.05
             self.assertGreaterEqual(rej / n, 0.04, scen); self.assertLessEqual(rej / n, 0.07, scen)
+
+
+# ================================================================ v1.4（D-019：MON-58 G1～G14、C3-H (a)(b)）
+def _mon_synth(k, alpha, sd=0.004, seed=7, start='2010-01-04', end='2026-11-20'):
+    """MON-58 manip_probe.py 的合成策略：r_s＝k·r_0050＋(1−k)·rf＋α＋ε（只用 0050）。"""
+    D = real(); cal = D.IDX
+    e50r = pd.Series(np.r_[np.nan, D.C[1:] / D.C[:-1] - 1], index=cal); rf = pd.Series(D.rf, index=cal)
+    r = e50r.loc[start:end]; eps = np.random.default_rng(seed).normal(0, sd, len(r))
+    return (k * r + (1 - k) * rf.loc[r.index] + alpha + eps).astype(float)
+
+
+def _mon_drift():
+    """MON-58 manip_probe2.py：風險漂移（訓練段 k＝0.6、樣本外 k＝1.0）＋α 0.03%＋ε。"""
+    D = real(); cal = D.IDX
+    e50r = pd.Series(np.r_[np.nan, D.C[1:] / D.C[:-1] - 1], index=cal); rf = pd.Series(D.rf, index=cal)
+    r = e50r.loc['2010-01-04':'2026-11-20']; rng = np.random.default_rng(21)
+    k = np.where(r.index <= pd.Timestamp('2017-12-29'), 0.6, 1.0)
+    return (k * r + (1 - k) * rf.loc[r.index] + 0.0003 + rng.normal(0, 0.003, len(r))).astype(float)
+
+
+TR0, TR1, OO0, OO1 = '2009-12-31', '2017-12-29', '2018-01-02', '2026-11-20'
+P001 = {'BVOL': 0.001, 'B0050': 0.001, 'BVOL_REF': 0.001}
+
+
+class MON58Regressions(unittest.TestCase):
+    """MON-58 稽核實例逐項重現（evidence/manip.json、manip2.json）。"""
+
+    def test_G1_nan_padj_never_final(self):
+        s = _mon_synth(0.75, 0.00035)
+        hi = B.judge(s, TR0, TR1, OO0, OO1, p_adj={'BVOL': 0.4, 'B0050': 0.4, 'BVOL_REF': 0.4}, with_sensitivity=False)
+        self.assertTrue(hi['final']); self.assertEqual(hi['verdict'], '未打贏'); self.assertFalse(hi['beat'])
+        for pa in ({'BVOL': float('nan'), 'B0050': float('nan'), 'BVOL_REF': float('nan')},       # A2：v1.3 判定版「打贏」
+                   {'BVOL': 0.0, 'B0050': 0.0, 'BVOL_REF': float('nan')},
+                   {'BVOL': None, 'B0050': None, 'BVOL_REF': None},
+                   {'BVOL': 0.0, 'B0050': 0.0}, None):
+            j = B.judge(s, TR0, TR1, OO0, OO1, p_adj=pa, with_sensitivity=False)
+            self.assertFalse(j['final']); self.assertIsNone(j['beat']); self.assertTrue(j['verdict'].startswith('暫定'))
+        for bad in ({'BVOL': 0.0, 'B0050': 0.0, 'BVOL_REF': 0.0, 'BVOLREF': 0.0}, {'BVOL': 1.5, 'B0050': 0.0, 'BVOL_REF': 0.0},
+                    {'BVOL': 'x', 'B0050': 0.0, 'BVOL_REF': 0.0}, {'BVOL': float('inf'), 'B0050': 0.0, 'BVOL_REF': 0.0}, [0.1]):
+            with self.assertRaises(B.BenchInputError):
+                B.judge(s, TR0, TR1, OO0, OO1, p_adj=bad, with_sensitivity=False)
+        idx = pd.bdate_range('2020-01-01', periods=300); rng = np.random.default_rng(1)
+        a = pd.Series(rng.normal(0.001, 0.01, 300), idx); b = pd.Series(rng.normal(0, 0.01, 300), idx); rf = pd.Series(0.0, idx)
+        c = B.compare(a, b, rf, idx[0] - pd.Timedelta(days=3), p_adj=float('nan'))
+        self.assertTrue(c['p_adj_missing']); self.assertIsNone(c['p_adj'])
+
+    def test_G2_no_alpha_no_floor_switch_and_audit_fields(self):
+        import inspect
+        params = set(inspect.signature(B.judge).parameters)
+        self.assertEqual(params, {'strategy_ret', 'train_start', 'train_end', 'oos_start', 'oos_end', 'declared_sigma', 'p_adj',
+                                  'with_sensitivity', 'data_ext'})
+        s = _mon_synth(0.75, 0.0002)
+        pa = {'BVOL': 0.4, 'B0050': 0.4, 'BVOL_REF': 0.4}
+        with self.assertRaises(TypeError):
+            B.judge(s, TR0, TR1, OO0, OO1, p_adj=pa, alpha=0.5, with_sensitivity=False)          # B1：v1.3 以 alpha 0.5 翻成打贏
+        with self.assertRaises(TypeError):
+            B.judge(s, TR0, TR1, OO0, OO1, p_adj=pa, with_v12_floor=False, with_sensitivity=False)
+        j = B.judge(s, TR0, TR1, OO0, OO1, p_adj=pa, with_sensitivity=False)
+        self.assertEqual(j['verdict'], '未打贏'); self.assertEqual(j['alpha'], 0.05)
+        self.assertTrue(j['floors']['enabled']); self.assertIn('v1.3', j['floors']); self.assertIn('v1.2', j['floors'])
+        sh = j['sha256']
+        self.assertEqual(sh['strategy_ret'], B.series_sha256(s))
+        for f in ('benchlib.py', 'benchlib_v13.py', 'benchlib_v12.py'):
+            self.assertEqual(sh[f], B.file_sha256(HERE / f))
+        self.assertEqual(sh['benchlib_v12.py'], '83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e')
+        self.assertEqual(sh['benchlib_v13.py'], '2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c')
+        for k in ('rf', 'b0050', 'realized:bvol', 'realized:bvol_ref', 'e50', 'trading_days', 'rate'):
+            self.assertIn(k, sh)
+        import json
+        self.assertEqual(json.loads(B.judge_json(j))['alpha'], 0.05)
+
+    def test_G3_evaluate_not_public(self):
+        self.assertFalse(hasattr(B, 'evaluate'))
+        st, bv, b0 = _mon_drift(), None, None
+        j = B.judge(st, TR0, TR1, OO0, OO1, p_adj=P001, with_sensitivity=False)        # 誠實：H2 未打贏（BVOL:W3）
+        self.assertEqual(j['variants']['realized']['branch'], 'H2'); self.assertEqual(j['verdict'], '未打贏')
+        idx = pd.bdate_range('2020-01-01', periods=300); rng = np.random.default_rng(2)
+        a = pd.Series(rng.normal(0.001, 0.01, 300), idx); b = pd.Series(rng.normal(0, 0.01, 300), idx); rf = pd.Series(0.0, idx)
+        ev = B._evaluate(a, b, b * 1.01, rf, idx[0] - pd.Timedelta(days=3), 0.15, 0.2, bvol_ref_ret=b, sigma_0050_preoos=0.2, calendar=idx)
+        self.assertNotIn('verdict', ev); self.assertNotIn('final', ev)
+        self.assertNotIn('verdict', B.compare(a, b, rf, idx[0] - pd.Timedelta(days=3)))
+
+    def test_G4_overlap_and_window_errors(self):
+        s = _mon_synth(0.75, 0.00035)
+        for args in ((TR0, '2022-12-30', OO0, OO1), (TR0, OO0, OO0, OO1), (TR0, TR1, OO0, '2027-01-04'), (TR0, TR1, '2008-01-02', OO1),
+                     (TR1, TR0, OO0, OO1), (TR0, TR1, OO1, OO0)):
+            with self.assertRaises(B.BenchInputError):
+                B.judge(s, *args, p_adj=P001, with_sensitivity=False)
+
+    def test_G4_short_declared_training_cannot_win(self):
+        """manip_probe2：同一風險漂移序列，訓練段宣告成 84 日（2017-08-31 起）或 103 日（2017-08-04 起）＋宣告 σ*。
+        v1.3 判打贏（0.18、0.21），v1.4 必須未打贏（樣本外前 8 年資料一律建 realized_preoos 組）。"""
+        s = _mon_drift(); v13_won = 0
+        for st, n in (('2017-08-31', 84), ('2017-08-04', 103)):
+            for dec in (0.14, 0.18, 0.21):
+                j = B.judge(s, st, TR1, OO0, OO1, declared_sigma=dec, p_adj=P001, with_sensitivity=False)
+                self.assertEqual(j['n_train_days'], n); self.assertTrue(j['final'])
+                self.assertIn('realized_preoos', j['variants'])
+                self.assertEqual(j['verdict'], '未打贏'); self.assertFalse(j['beat'])
+                v13_won += j['floors']['v1.3']['beat']
+        self.assertGreaterEqual(v13_won, 4)              # v1.3 確實有洞，v1.4 已堵住
+
+    def test_G10_fullcal_limits(self):
+        D = real(); cal = D.IDX; cs = cal[(cal >= OO0) & (cal <= OO1)]
+        s = _mon_synth(0.75, 0.00035).loc[OO0:OO1]; b = B.b_0050(B.Data(TR1))['ret'].reindex(cs); rf = pd.Series(D.rf, index=cal)
+        sm = s.drop(s.sample(frac=0.30, random_state=1).index)                   # manip_probe G：30% 缺日
+        with self.assertRaises(B.BenchInputError):
+            B.excess_full_calendar(sm, b, rf, cal, OO0, OO1)
+        with self.assertRaises(B.BenchInputError):                               # 連續 6 日
+            B.excess_full_calendar(s.drop(cs[100:106]), b, rf, cal, OO0, OO1)
+        f = B.excess_full_calendar(s.drop(cs[100:105]).drop(cs[[300, 900, 1500]]), b, rf, cal, OO0, OO1, h=1.2)
+        self.assertEqual(int((f['strategy_present'] == 0).sum()), 8); self.assertEqual(f.attrs['max_missing_run'], 5)
+        self.assertIn('excess_voladj', f.columns); self.assertEqual(f['excess_voladj'].iloc[100], 0.0)
+        n = len(cs); k = int(0.02 * n) + 1
+        drop = cs[np.arange(0, n, n // k)[:k]]
+        with self.assertRaises(B.BenchInputError):                               # 零星但 >2%
+            B.excess_full_calendar(s.drop(drop), b, rf, cal, OO0, OO1)
+
+    def test_G12_calendar_crosscheck(self):
+        before = (B.file_sha256(B.E50_FILE), B.file_sha256(B.TD_FILE))
+        df = B.calendar_crosscheck()
+        self.assertEqual(before, (B.file_sha256(B.E50_FILE), B.file_sha256(B.TD_FILE)))     # 不改既有日曆檔
+        pre = df[df['period'] == 'pre2015']
+        # 2015 前 e50 的 10 個週六成交日中 9 個官方列「open_makeup_saturday」（一致）；只有 2014-12-27 官方列「補班但未載明交易」
+        self.assertEqual(set(pre.loc[pre['kind'] == 'calendar_only', 'date']), {'2014-12-27'})
+        for d in ('2009-01-10', '2012-02-04', '2013-09-14'):
+            self.assertNotIn(d, set(df['date']))
+        self.assertEqual(set(pre.loc[pre['kind'] == 'tpex_only', 'date']),
+                         {'2008-07-28', '2008-09-29', '2009-08-07', '2012-08-02', '2013-08-21', '2014-07-23'})
+        self.assertTrue((pre.loc[pre['kind'] == 'calendar_only', 'tpex_status'] != 'open').all())
+
+    def test_G13_rf_previous_month_only(self):
+        IDX = pd.DatetimeIndex(['2019-01-31', '2019-02-01', '2019-02-28', '2019-03-01', '2019-04-01'])
+        rm = pd.Series([0.01, 0.02, 0.50, 0.90], index=pd.period_range('2018-12', '2019-03', freq='M'))
+        r, _ = B.rf_daily(IDX, rm)
+        self.assertAlmostEqual(r[1], (1.01) ** (1 / 365) - 1, places=14)          # 區間起點 1 月 → 2018-12 牌告
+        self.assertAlmostEqual(r[3], (1.02) ** (1 / 365) - 1, places=14)          # 起點 2 月 → 1 月
+        self.assertAlmostEqual(r[4], (1.50) ** (31 / 365) - 1, places=14)         # 起點 3 月 → 2 月
+        D = real()
+        for m in ('2011-03', '2016-05', '2020-02'):
+            rm2 = D.rm.copy(); rm2[rm2.index >= pd.Period(m, 'M')] = 0.77               # 月 m 起資料全改
+            a, _ = B.rf_daily(D.IDX, D.rm); b, _ = B.rf_daily(D.IDX, rm2)
+            end_m = (pd.Period(m, 'M') + 1).to_timestamp()                               # 到 m 月最後一個區間起點為止都不受影響
+            t = int(np.searchsorted(D.IDX.values, np.datetime64(end_m), 'left'))
+            np.testing.assert_array_equal(a[:t + 1], b[:t + 1])
+
+    def test_G14_freeze_covers_outputs_and_tests(self):
+        txt = (HERE / 'FREEZE.sha256').read_text(encoding='utf-8')
+        names = {ln.split()[-1] for ln in txt.splitlines() if ln and not ln.startswith('#')}
+        for f in ('benchlib.py', 'benchlib_v13.py', 'benchlib_v12.py', 'test_benchlib.py', 'run_bench.py', 'BENCHMARK_SPEC.txt',
+                  'COST_RULES.txt', 'out/bench_daily.csv', 'out/metrics.json', 'out/excess_format_example.csv', 'out/run_log.txt',
+                  'out/test_log.txt', 'out/h1_counterexample_v14.csv', 'out/calendar_crosscheck_tpex.csv', 'out/judge_demo.json'):
+            self.assertIn(f, names)
+        self.assertIn('UTC', txt.splitlines()[0])
+
+
+class NoTrainingSegment(unittest.TestCase):
+    """C3-H (a)：策略在評估窗前 0 日（基期 2004-07-30）時 h 與 σ0050_train 的取法：只用 ≤train_end 資料，只讓判定更嚴。"""
+
+    @classmethod
+    def setUpClass(cls):
+        D = real(); cal = D.IDX
+        e50r = pd.Series(np.r_[np.nan, D.C[1:] / D.C[:-1] - 1], index=cal); rf = pd.Series(D.rf, index=cal)
+        r = e50r.loc['2004-08-02':'2007-12-31']; rng = np.random.default_rng(3)
+        cls.s = (0.5 * r + 0.5 * rf.loc[r.index] + 0.0002 + rng.normal(0, 0.002, len(r))).astype(float)
+        cls.args = ('2003-06-30', '2004-07-30', '2004-08-02', '2007-12-31')
+        cls.j = B.judge(cls.s, *cls.args, declared_sigma=0.15, p_adj=ALL0, with_sensitivity=False)
+
+    def test_variants_and_sigma(self):
+        j = self.j
+        self.assertEqual(j['base'], '2004-07-30'); self.assertEqual(j['n_train_days'], 0); self.assertEqual(j['n_preoos_days'], 0)
+        self.assertEqual(set(j['variants']), {'declared', 'ex_post'})
+        self.assertAlmostEqual(j['sigma_0050_train'], B.sigma_0050(real(), '2003-06-30', '2004-07-30'), places=12)
+        self.assertEqual(j['floors']['v1.3']['h_fallback'], True)              # v1.3 無法算 h（只影響報告欄），底線仍執行
+        self.assertEqual(j['beat'], all(v['beat'] for v in j['variants'].values()) and j['floors']['v1.3']['beat'] and j['floors']['v1.2']['beat'])
+
+    def test_h_proxy_finite_and_no_lookahead(self):
+        ev = self.j['variants']['declared']
+        for k in B.P_KEYS:
+            self.assertTrue(np.isfinite(ev['h'][k])); self.assertEqual(ev['h_source'][k], 'proxy_from_train_start')
+        orig = B.load_calendar_and_e50
+        def perturbed(*a, **k):                                                  # 2004-07-30 之後的 0050 價格全部改掉
+            IDX, C, TR, e = orig(*a, **k); m = IDX > pd.Timestamp('2004-07-30')
+            C = C.copy(); C[m] = C[m] * np.linspace(0.5, 3.0, m.sum()); e = e.copy(); em = e.index > pd.Timestamp('2004-07-30')
+            e[em] = e[em] * np.linspace(0.5, 3.0, em.sum())
+            return IDX, C, TR, e
+        D = real()
+        h0 = B._h_value(0.15, lambda E: B.b_vol(E, 0.15)['ret'].iloc[1:], pd.Timestamp('2004-07-30'), *self.args[:2], D)
+        try:
+            B.load_calendar_and_e50 = perturbed
+            h1 = B._h_value(0.15, lambda E: B.b_vol(E, 0.15)['ret'].iloc[1:], pd.Timestamp('2004-07-30'), *self.args[:2], D)
+        finally:
+            B.load_calendar_and_e50 = orig
+        self.assertEqual(h0, h1)
+        self.assertAlmostEqual(h0[0], ev['h']['BVOL'], places=12)
+
+    def test_h_does_not_change_verdict(self):
+        """h 只進 d̃ 報告欄（GOV-02 取 d 與 d̃ 較大 p → 只會更嚴）；W1～W3 與分支不受 h 影響。"""
+        idx = pd.bdate_range('2020-01-01', periods=500); rng = np.random.default_rng(9)
+        m = rng.normal(0.0004, 0.012, 500)
+        st = pd.Series(0.8 * m + rng.normal(0.0002, 0.003, 500), idx); bv = pd.Series(0.7 * m, idx); b0 = pd.Series(m, idx)
+        rf = pd.Series(0.00004, idx); base = idx[0] - pd.Timedelta(days=3)
+        a = _ev(st, bv, b0, rf, base, 0.12, 0.2, p_adj=ALL0)
+        for hv in (0.3, 1.0, 3.0):
+            b = _ev(st, bv, b0, rf, base, 0.12, 0.2, p_adj=ALL0, h={'BVOL': hv, 'B0050': hv, 'BVOL_REF': hv})
+            self.assertEqual((a['beat'], a['failed'], a['branch']), (b['beat'], b['failed'], b['branch']))
+
+    def test_ex_post_only_stricter(self):
+        """ex_post 組是額外必要條件：拿掉它的結果（只看 declared）打贏 ⇐ 全部打贏。"""
+        v = self.j['variants']
+        if self.j['beat']:
+            self.assertTrue(v['declared']['beat'])
+
+
+class DataExtension(unittest.TestCase):
+    """C3-H (b)：F 段延伸資料只經版本檔清單讀取；原檔不改、重疊段逐字核對；窗名可擴充。"""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile, json
+        cls.tmp = tempfile.TemporaryDirectory(); T = Path(cls.tmp.name)
+        e = B.E50_FILE.read_text(encoding='utf-8').splitlines(); hdr, rows = e[0], e[1:]
+        td = [l.strip() for l in B.TD_FILE.read_text(encoding='utf-8').splitlines() if l.strip()]
+        new_days = pd.bdate_range('2026-11-23', periods=70)
+        td_new = sorted(set(td) | {d.strftime('%Y-%m-%d') for d in new_days})
+        lvl = float(rows[-1].split(',')[1]); rng = np.random.default_rng(0); add = []
+        for d in new_days:
+            lvl *= 1 + rng.normal(0.0004, 0.012); add.append(f'{d:%Y-%m-%d},{lvl:.10f}')
+        cls.paths = {}
+        def write(name, lines):
+            p = T / name; p.write_text('\n'.join(lines) + '\n', encoding='utf-8'); return p
+        cls.paths['e50'] = write('e50_ext.csv', [hdr] + rows[-40:] + add)
+        cls.paths['td'] = write('td_ext.txt', td_new[-200:])
+        def manifest(name, e50p, tdp, e50sha=None):
+            m = {'version': 'test', 'e50': {'path': str(e50p), 'sha256': e50sha or B.file_sha256(e50p)},
+                 'trading_days': {'path': str(tdp), 'sha256': B.file_sha256(tdp)}}
+            p = T / name; p.write_text(json.dumps(m), encoding='utf-8'); return p
+        cls.manifest = manifest
+        cls.ok = manifest('ok.json', cls.paths['e50'], cls.paths['td'])
+        bad_rows = rows[-40:]; bad_rows[5] = bad_rows[5][:-1] + ('0' if bad_rows[5][-1] != '0' else '1')
+        cls.bad_text = manifest('bad_text.json', write('e50_bad.csv', [hdr] + bad_rows + add), cls.paths['td'])
+        cls.bad_gap = manifest('bad_gap.json', write('e50_gap.csv', [hdr] + rows[-40:-20] + rows[-19:] + add), cls.paths['td'])
+        cls.bad_hdr = manifest('bad_hdr.json', write('e50_hdr.csv', ['date,close'] + rows[-40:] + add), cls.paths['td'])
+        cls.bad_sha = manifest('bad_sha.json', cls.paths['e50'], cls.paths['td'], e50sha='0' * 64)
+        cls.no_ov = manifest('no_ov.json', write('e50_noov.csv', [hdr] + add), cls.paths['td'])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_extension_loads_and_original_untouched(self):
+        h0 = (B.file_sha256(B.E50_FILE), B.file_sha256(B.TD_FILE))
+        D0 = real(); D1 = B.Data(ext=str(self.ok))
+        self.assertEqual(len(D1.IDX), len(D0.IDX) + 70)
+        n = len(D0.IDX)
+        self.assertTrue(D1.IDX[:n].equals(D0.IDX)); np.testing.assert_array_equal(D1.C[:n], D0.C)
+        self.assertEqual(h0, (B.file_sha256(B.E50_FILE), B.file_sha256(B.TD_FILE)))
+        info = B.load_extension(str(self.ok))['info']
+        self.assertEqual(info['e50']['new_days'], 70); self.assertEqual(info['e50']['overlap_days'], 40)
+
+    def test_extension_rejects_tampering(self):
+        for m in (self.bad_text, self.bad_gap, self.bad_hdr, self.bad_sha, self.no_ov):
+            with self.assertRaises(B.BenchInputError):
+                B.load_extension(str(m))
+
+    def test_judge_f_segment(self):
+        D1 = B.Data(ext=str(self.ok)); b0 = B.b_0050(D1)['ret'].iloc[1:]
+        rs = (0.7 * b0 + 0.3 * pd.Series(D1.rf, index=D1.IDX).reindex(b0.index) + 0.0002
+              + np.random.default_rng(4).normal(0, 0.003, len(b0)))
+        Fs, Fe = '2026-11-23', str(D1.IDX[-1].date())
+        with self.assertRaises(B.BenchInputError):
+            B.judge(rs, '2007-12-31', '2026-11-20', Fs, Fe, with_sensitivity=False)        # 無延伸清單 → 報錯
+        j = B.judge(rs, '2007-12-31', '2026-11-20', Fs, Fe, p_adj=ALL0, with_sensitivity=False, data_ext=str(self.ok))
+        self.assertEqual(j['windows']['oos'], (Fs, Fe)); self.assertEqual(j['data_ext']['e50']['new_days'], 70)
+        self.assertIn(j['verdict'], ('打贏', '未打贏'))
+        self.assertEqual(j['beat'], all(v['beat'] for v in j['variants'].values()) and j['floors']['v1.3']['beat'] and j['floors']['v1.2']['beat'])
+
+    def test_window_names(self):
+        self.assertEqual(B.excess_filename('C3M1', 'BVOL', 'oosH'), 'excess_C3M1_BVOL_oosH.csv')
+        self.assertEqual(B.excess_filename('C3M1', 'BVOLREF', 'oosF', fullcal=True), 'excess_C3M1_BVOLREF_oosF_fullcal.csv')
+        for w in ('train', 'oos', 'full'):
+            B.excess_filename('X1', 'B0050', w)
+        for w in ('oosh', 'test', 'oos_F', 'OOSF', ''):
+            with self.assertRaises(B.BenchInputError):
+                B.excess_filename('X1', 'B0050', w)
+        with self.assertRaises(B.BenchInputError):
+            B.excess_filename('X1', 'BVOL_REF', 'oos')
+
+
+class StrictnessVsV13(unittest.TestCase):
+    """D-019 總則：v1.4 不得比 v1.3 寬鬆。(1) 規則層：同一組輸入，v1.4 _evaluate 打贏 ⇒ v1.3 evaluate 打贏；
+    (2) judge 層：真實日曆多情境，v1.4 打贏 ⇒ v1.3 judge（原版、含 v1.2 底線）打贏；且 MON-58 例中 v1.3 打贏、v1.4 未打贏者存在。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.V13 = B._load_frozen('v1.3')
+
+    def test_rule_level_random(self):
+        rng = np.random.default_rng(2027); n_bad = 0; n13 = n14 = 0
+        for i in range(120):
+            T = int(rng.choice([750, 1250])); idx = pd.bdate_range('2012-01-02', periods=T)
+            mkt = rng.normal(0.0003, rng.choice([0.008, 0.012, 0.018]), T); k = float(rng.choice([0.3, 0.6, 0.9, 1.1, 1.4, 1.8]))
+            st = pd.Series(k * mkt + rng.normal(rng.choice([0.0, 0.0003, 0.0008]), 0.004, T), idx)
+            b0 = pd.Series(mkt, idx); bv = pd.Series(float(rng.choice([0.5, 0.7, 0.9])) * mkt, idx)
+            bref = pd.Series(float(rng.choice([0.4, 0.6])) * mkt + rng.normal(0, 0.0005, T), idx)
+            rf = pd.Series(0.00004, idx); base = idx[0] - pd.Timedelta(days=3)
+            ss = float(rng.choice([0.05, 0.12, 0.2, 0.3])); s50 = float(rng.choice([0.17, 0.2, 0.22])); pre = float(rng.choice([s50, 0.23]))
+            pa = float(rng.choice([0.0, 0.01, 0.2])); P = {'BVOL': pa, 'B0050': pa, 'BVOL_REF': pa}
+            e13 = self.V13.evaluate(st, bv, b0, rf, base, ss, s50, p_adj=P, bvol_ref_ret=bref, sigma_0050_preoos=pre, calendar=idx)
+            e14 = B._evaluate(st, bv, b0, rf, base, ss, s50, p_adj=P, bvol_ref_ret=bref, sigma_0050_preoos=pre, calendar=idx)
+            n13 += e13['beat']; n14 += e14['beat']; n_bad += bool(e14['beat'] and not e13['beat'])
+        self.assertEqual(n_bad, 0); self.assertLessEqual(n14, n13)
+
+    def test_judge_level(self):
+        cases = []
+        for k, a, sd, seed in ((0.75, 0.00035, 0.004, 7), (0.75, 0.0002, 0.004, 7), (0.9, 0.00012, 0.006, 11), (0.5, 0.0003, 0.003, 5),
+                               (1.2, 0.0005, 0.004, 3)):
+            cases.append((_mon_synth(k, a, sd, seed), (TR0, TR1, OO0, OO1), None))
+        d = _mon_drift()
+        cases += [(d, (TR0, TR1, OO0, OO1), None), (d, ('2017-08-31', TR1, OO0, OO1), 0.18), (d, ('2017-08-04', TR1, OO0, OO1), 0.21)]
+        loosened = tightened = 0
+        for s, w, dec in cases:
+            j14 = B.judge(s, *w, declared_sigma=dec, p_adj=P001, with_sensitivity=False)
+            j13 = self.V13.judge(s, *w, declared_sigma=dec, p_adj=P001, with_sensitivity=False)
+            loosened += bool(j14['beat'] and not j13['beat']); tightened += bool(j13['beat'] and not j14['beat'])
+        self.assertEqual(loosened, 0); self.assertGreaterEqual(tightened, 2)
 
 
 class RealSeries(unittest.TestCase):

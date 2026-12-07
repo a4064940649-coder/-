@@ -1,4 +1,4 @@
-# BENCH-01 定版雜湊。現行＝v1.3（2026-12-07，DECISIONS D-015／D-016；COST_RULES v1.2）。凍結時間 UTC 2026-12-07T13:58:01Z。
+# BENCH-01 定版雜湊。現行＝v1.4（2026-12-07，DECISIONS D-019；COST_RULES v1.3）。凍結時間 UTC 2026-12-07T14:30:10Z。
 # 驗證：cd benchmark && grep -v "^#" FREEZE.sha256 | sha256sum -c
 # v1.0（2026-12-07，已取代；保留為註解）：
 # v1.0 2632022e777ea3daa84bfd3b2258fdca47104dc8a7c8603f1839d1fbf4a89f75  benchlib.py
@@ -18,13 +18,44 @@
 # v1.2 c1ef7ab0b9899483c840ed876cbd039bfe6703e59954a740a24d028b4a51f0b4  test_benchlib.py
 # v1.2 ed03e1175bf198005adc3c98924fbfee5736c3ccc7964269bf311d318ce8ccf7  BENCHMARK_SPEC.txt
 # v1.2 25dc31c113ba5eb7470d2e137beae5d74a6e569fa61991ecacd306254cfb7833  COST_RULES.txt
-# v1.3（UTC 2026-12-07T13:58:01Z；benchlib_v12.py＝v1.2 benchlib.py 逐字凍結副本，只供 SPEC 4.6 底線；out/ 三檔為示範與測試證據）：
-2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c  benchlib.py
+# v1.3（UTC 2026-12-07T13:58:01Z，已取代；保留為註解；benchlib.py 逐字凍結為 benchlib_v13.py，供 v1.4 底線）：
+# v1.3 2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c  benchlib.py
+# v1.3 83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e  benchlib_v12.py
+# v1.3 ce6c70d856cae36eaa0958c3f7e2748e000f28113f6c1615daafde42d3b60bbf  run_bench.py
+# v1.3 d5e14365dd7a786a73c2e6ea54a6e83594e83ed50e38795db6d19ecf378424e7  test_benchlib.py
+# v1.3 8a660febbdc8c12a9e22b47c959e248c641bd1e5e9616b9724d4f01831a9d8d4  BENCHMARK_SPEC.txt
+# v1.3 b25114a78474981d861c331227a87615ce71586aba441c8adadf3598abf0752e  COST_RULES.txt
+# v1.3 5d7419c516c36151ec0c0739f5b65d209ac4bac28353f95501c1d36d154f720e  out/bench_daily.csv
+# v1.3 ae77221ec46e07eeffc8b0d42825d0615af0c3cd301cdc6633e8b90fb46bd41d  out/h1_counterexample_v13.csv
+# v1.3 7528ff6c4fae5f7eb9dbf005acd809b2dabd4b15c297e04c3978209504d81ab4  out/test_log.txt
+# v1.4（UTC 2026-12-07T14:30:10Z；含程式、規格、測試、全部 out/ 輸出（D-019 G14）。out/h1_counterexample_v13.csv 為 v1.3 證據，原檔保留）：
+9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900  benchlib.py
+2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c  benchlib_v13.py
 83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e  benchlib_v12.py
-ce6c70d856cae36eaa0958c3f7e2748e000f28113f6c1615daafde42d3b60bbf  run_bench.py
-d5e14365dd7a786a73c2e6ea54a6e83594e83ed50e38795db6d19ecf378424e7  test_benchlib.py
-8a660febbdc8c12a9e22b47c959e248c641bd1e5e9616b9724d4f01831a9d8d4  BENCHMARK_SPEC.txt
-b25114a78474981d861c331227a87615ce71586aba441c8adadf3598abf0752e  COST_RULES.txt
-5d7419c516c36151ec0c0739f5b65d209ac4bac28353f95501c1d36d154f720e  out/bench_daily.csv
+5713f338339c8c087cd7129457f2052a8026945244391d11d35367957f2aa0aa  test_benchlib.py
+94ddbb51a94f3fe7fde8966b31ee576209b10a391f20d56fffa68fda85e5423d  run_bench.py
+bcc03670bb115c88b2c5ac02e0190f291bcfecc1d5e990374c96e6bcb2ebff0e  review_gov02_aux.py
+eea71bc8cee59cfb0a34cd1331fd9ce76243bb78710636940668727fc53184bf  BENCHMARK_SPEC.txt
+ad927a3bb9f4e27e2c088d002c424a2a33f523e23c94bfc0cc1d0a9b3d6249f3  COST_RULES.txt
+78c2b851c9d38809ee9ef7446bd025b84c49ba0488a347c680d6535086370823  FINDINGS.txt
+11f6c93b8ab9dd103bc8e8c239c0ed7c9836cae938354e0a79431d82c812e7c6  out/bench_daily.csv
+2765fc2a33961283e34f6ae21051f9e478ea45234ed91b5bba7e151e47fecec6  out/bvol_monthly_targets.csv
+86265a692cfd431cc9f8479c72b5d86d0f5786c0ae901e8a1a13e6c5aa3b7017  out/calendar_crosscheck_tpex.csv
+44c2817dbaca962f31cf9099a3f48b4299ff6bb255262f8450b5b21a7e7a832e  out/excess_format_example.csv
 ae77221ec46e07eeffc8b0d42825d0615af0c3cd301cdc6633e8b90fb46bd41d  out/h1_counterexample_v13.csv
-7528ff6c4fae5f7eb9dbf005acd809b2dabd4b15c297e04c3978209504d81ab4  out/test_log.txt
+ae77221ec46e07eeffc8b0d42825d0615af0c3cd301cdc6633e8b90fb46bd41d  out/h1_counterexample_v14.csv
+b134a3381a92c97c147e016a0f918bc1e9f18603acc9db01bfd78f738b345749  out/judge_demo.json
+9af9c1fabbd5bb0cbc10cd19bca03e15bf6b12e44593a9a77162d58b12d0614a  out/metrics.json
+d609a3d53f2bce1f6f4afc7aea9b95e0517805114a389bdad40a44b4b1f83312  out/metrics_table.txt
+42eca4635b715dedf66bf70dba8d47a471f41bb569c5873d49eedc8b1d747da0  out/run_log.txt
+6c1ae8d09b0ab142b2dcf5b9fa893f65e54391545486e456be885834b1769106  out/test_log.txt
+e18457e6d1e92eeb8d06967f6cf9053f1f44dc2f0774ff57b3ba2acff86c2776  out/yearly_returns.csv
+0a83a245b65802eae2e7c7f7f570e18e0a74ef79b6196da8b0817e0e81f0de09  out/review/branch_trigger_rates.csv
+114160c7b5371645136ef7c18843ffb281f6d5c69cef9fd617a879895ca083e7  out/review/bvol_grid_daily.csv.gz
+63ea095ed2bf0ca359aacf0feab9fda589a27cdce34d7d375af8b649e769e9f1  out/review/bvol_grid_monthly.csv
+dc2d408a370862e32025f31e0dfead5ea348d157d09b5eee80c755c4694c1579  out/review/checks.json
+40a250513709f21e801f8c228d9362b0f4b6ae01816db37ffc9dc558d2dc8d00  out/review/excess_full_calendar_example.csv
+efc1c4a4449c0864bea15f43f5348ac1116ad40e84d49e9f4a8b8671c13faae4  out/review/l_branch_joint.csv
+dec58ad0961998fb75d2e3e235d334885112ac641d30a4c3944d958e53e2668d  out/review/lw_mde.csv
+8358ef85a5e79dab56506d2d8477d5c59a8b5c520af928e3f0c2f5ba0e7164f4  out/review/lw_size_power.csv
+593e327fe52e629524080ba77b0e7d500655d247167c38def01f2fc257a2a5ff  out/review/run_log.txt

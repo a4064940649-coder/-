@@ -70,17 +70,29 @@ def dsr(sr, T, n_trials, var_sr, skew=0.0, kurt=3.0):
                 var_sr=float(var_sr), skew=float(skew), kurt=float(kurt))
 
 
-def dsr_dual_report(sr, T, n_full, var_sr, skew=0.0, kurt=3.0, n_eff=None, periods_per_year=None, threshold=0.95):
-    """並列報告兩種口徑。主判定＝全帳 N（n_full）；有效獨立試驗數 n_eff 只作補充，不得取代主判定。"""
+def dsr_dual_report(sr, T, n_full, var_sr, skew=0.0, kurt=3.0, n_eff=None, periods_per_year=None, threshold=0.95,
+                    n_upper=None, n_hist=None):
+    """並列報告。主判定＝全帳 N（n_full）；v1.1／v1.2：另給 n_upper 時 upper 也是判定欄，passed＝兩者都過（D-012）；
+    n_hist（4,766）只報告；有效獨立試驗數 n_eff 只作補充，不得取代主判定。"""
     main = dsr(sr, T, n_full, var_sr, skew, kurt)
     out = dict(primary=dict(caliber='全帳 N（主判定）', **main, passed=main['dsr'] >= threshold))
+    if n_upper is not None:
+        if n_upper < n_full:
+            raise ValueError('n_upper 不得小於 n_full')
+        up = dsr(sr, T, n_upper, var_sr, skew, kurt)
+        out['upper'] = dict(caliber='N_upper（判定，D-012）', **up, passed=up['dsr'] >= threshold)
+    if n_hist is not None:
+        h = dsr(sr, T, n_hist, var_sr, skew, kurt)
+        out['hist'] = dict(caliber='歷史帳值（只報告）', **h)
+    out['passed'] = bool(out['primary']['passed'] and (n_upper is None or out['upper']['passed']))
     if n_eff is not None:
         sup = dsr(sr, T, n_eff, var_sr, skew, kurt)
         out['supplementary'] = dict(caliber='有效獨立試驗數（補充，不得取代主判定）', **sup, passed_info_only=sup['dsr'] >= threshold)
     if periods_per_year:
         out['sr_annual'] = annualize_sr(sr, periods_per_year)
         out['sr0_annual_primary'] = annualize_sr(main['sr0'], periods_per_year)
-    out['verdict_rule'] = f'判定只看 primary.dsr ≥ {threshold}；supplementary 只說明相依性對門檻的影響'
+    out['verdict_rule'] = (f'判定只看 primary.dsr ≥ {threshold}' + ('（且 upper.dsr ≥ 同門檻）' if n_upper is not None else '')
+                          + '；supplementary 只說明相依性對門檻的影響')
     return out
 
 
@@ -249,8 +261,23 @@ def optimal_block_length(x):
 
 
 def _boot_means(d, idx_chunks):
+    """拔靴平均：以次數矩陣（b×T）乘 d（T×K）計算，避免 b×T×K 的大陣列（GOV-03；與 d[idx].mean(1) 數學上相同）。"""
+    T = d.shape[0]
     for idx in idx_chunks:
-        yield d[idx].mean(axis=1)          # b×K
+        b = idx.shape[0]
+        cnt = np.bincount((idx + (np.arange(b) * T)[:, None]).ravel(), minlength=b * T).reshape(b, T)
+        yield (cnt @ d) / idx.shape[1]       # b×K
+
+
+def block_length(d, cand_col=None):
+    """SPA／RC 平均區塊長度（MT_SPEC v1.2 4.3；MON-58 G7）：全部欄 Politis–White 長度的中位數；給 cand_col 時再與候選欄自身長度取較大。
+    與欄序無關（v1.1 以前只取前 50 欄，欄序可移動 L 與 p）。"""
+    d = np.asarray(d, float)
+    if d.ndim == 1: d = d[:, None]
+    L = float(np.median([optimal_block_length(d[:, k]) for k in range(d.shape[1])]))
+    if cand_col is not None:
+        L = max(L, optimal_block_length(d[:, cand_col]))
+    return L
 
 
 def _chunks(T, B, L, seed, chunk):
@@ -270,7 +297,7 @@ def reality_check(d, B=1000, mean_block=None, seed=0, chunk=200):
     T, K = d.shape
     if not np.isfinite(d).all():
         raise ValueError('d 不可含 NaN（缺值須先處理，不能當不存在）')
-    L = mean_block or float(np.median([optimal_block_length(d[:, k]) for k in range(min(K, 50))]))
+    L = mean_block or block_length(d)
     dbar = d.mean(0)
     V = math.sqrt(T) * dbar.max()
     Vs = np.concatenate([(math.sqrt(T) * (m - dbar)).max(1) for m in _boot_means(d, _chunks(T, B, L, seed, chunk))])
@@ -286,7 +313,7 @@ def spa(d, B=1000, mean_block=None, seed=0, chunk=200):
     T, K = d.shape
     if not np.isfinite(d).all():
         raise ValueError('d 不可含 NaN（缺值須先處理，不能當不存在）')
-    L = mean_block or float(np.median([optimal_block_length(d[:, k]) for k in range(min(K, 50))]))
+    L = mean_block or block_length(d)
     dbar = d.mean(0)
     BM = np.concatenate(list(_boot_means(d, _chunks(T, B, L, seed, chunk))))      # B×K
     omega = np.sqrt(T) * BM.std(0, ddof=1)
@@ -304,6 +331,170 @@ def spa(d, B=1000, mean_block=None, seed=0, chunk=200):
                 note='p_c 為主報告；p_l、p_u 為上下界')
 
 
+
+# ============================================================ v1.2 判定管線（GOV-03；MON-58 G6、G7、G8；MT_SPEC v1.2 4.6、5.6）
+BENCHES = ('BVOL', 'B0050', 'BVOL_REF')
+B_MIN_JUDGE = 10000
+N_HIST = 4766
+
+
+def n_missing(N, N_upper, n_family_in_N, n_family_total):
+    """缺序列試驗數（MT_SPEC v1.2 4.6(b)；MON-58 G8）：執行時以「實際進 SPA 族群的試驗數」計算，兩口徑取較大（較嚴）。
+    n_family_in_N：族群中屬正式 N 的試驗數；n_family_total：族群全部試驗數（含只在 N_upper 的 4,553 條等）。"""
+    if N_upper < N:
+        raise ValueError('N_upper 不得小於 N')
+    if not (0 <= n_family_in_N <= n_family_total):
+        raise ValueError('n_family_in_N 須介於 0 與 n_family_total')
+    a, b = N - n_family_in_N, N_upper - n_family_total
+    return dict(n_missing=int(max(a, b, 0)), caliber_N=int(a), caliber_N_upper=int(b),
+                chosen='N_upper' if b >= a else 'N')
+
+
+def _finite_arr(x):
+    a = np.asarray(x, float)
+    return a if a.size and np.isfinite(a).all() else None
+
+
+def p_adj_pipeline(judge, candidate, families, prereg):
+    """一站式校正 p（MT_SPEC v1.2 5.6）。缺任何輸入一律「暫定」：p_adj_final＝None，只給 p_adj_provisional 與缺漏原因。
+
+    judge     ：benchlib.judge() 的輸出 dict（或其 JSON）。用 variants[v].p_raw[X]（LW 原始單尾 p）與 variants[v].detail[X]['h'、'n_days']。
+    candidate ：{v: {X: {'D': {'d': 日超額, 'dtilde': 日 d̃}, 'M': {'d': …, 'dtilde': …}}}}，v＝judge 的每個 σ* 版本，X∈BVOL／B0050／BVOL_REF。
+                'M'（月頻）只在有月頻族群時必需。日序列長度須等於 judge 的 n_days。
+    families  ：[{'name', 'freq':'D'|'M', 'window', 'trial_ids': [...], 'in_N': [bool…],
+                  'versions': {'BVOL': {'d': T×K, 'dtilde': T×K}, 'B0050': {...}, 'BVOL_REF': {...}}}, …]
+                競爭者矩陣須已對齊候選（同列數、無缺值）；4.4c 分窗以多個 window 條目表示。三個近似版本缺一即暫定。
+    prereg    ：{'N', 'N_upper', 'V'（日頻每期 SR 變異數，2.3 取最大口徑）, 'B'（≥10,000）, 'seed', 'alpha'（預設 0.05）}。
+
+    p_adj[X]＝max over σ* 版本 v 之 max( p_SPA[X]（d／d̃ × 0.5L／L／2L × 全部族群與分窗 × 競爭者三版近似；T<1,000 用 max(p_c, p_u)）,
+                                         p_bonf[X]＝min(1, N_missing×p_raw[X]＋p_SPA[X]),
+                                         1 − min(DSR_N, DSR_N_upper)（d 與 d̃ 取較小 DSR） )。"""
+    import json as _json
+    reasons = []
+    if isinstance(judge, (str, bytes)):
+        judge = _json.loads(judge)
+    prereg = dict(prereg or {})
+    alpha = float(prereg.get('alpha', 0.05))
+    if alpha != 0.05:
+        reasons.append(f'alpha＝{alpha} ≠ 0.05（D-019：不得改 α）')
+    for k in ('N', 'N_upper', 'V', 'B', 'seed'):
+        if prereg.get(k) is None:
+            reasons.append(f'prereg 缺 {k}')
+    B = int(prereg.get('B') or 0)
+    if B < B_MIN_JUDGE:
+        reasons.append(f'B＝{B} < {B_MIN_JUDGE}')
+    N, NU, V = prereg.get('N'), prereg.get('N_upper'), prereg.get('V')
+    if N is not None and NU is not None and NU < N:
+        reasons.append('N_upper < N')
+    if V is not None and not (np.isfinite(V) and V > 0):
+        reasons.append('V 非正有限值')
+    variants = (judge or {}).get('variants') or {}
+    if not variants:
+        reasons.append('judge 無 variants')
+    if not families:
+        reasons.append('族群為空')
+    fam_ok = []
+    for f in families or []:
+        nm = f.get('name', '?')
+        ids, inN = f.get('trial_ids'), f.get('in_N')
+        vers = f.get('versions') or {}
+        miss = [X for X in BENCHES if X not in vers or any(_finite_arr(vers[X].get(t)) is None for t in ('d', 'dtilde'))]
+        if f.get('freq') not in ('D', 'M'):
+            reasons.append(f'族群 {nm} freq 不明')
+        elif miss:
+            reasons.append(f'族群 {nm} 缺近似版本或含缺值：{miss}')
+        elif ids is None or inN is None or len(ids) != len(inN):
+            reasons.append(f'族群 {nm} 缺 trial_ids／in_N')
+        else:
+            K = {np.asarray(vers[X][t]).shape[1] if np.asarray(vers[X][t]).ndim == 2 else 1 for X in BENCHES for t in ('d', 'dtilde')}
+            if K != {len(ids)}:
+                reasons.append(f'族群 {nm} 欄數與 trial_ids 不符')
+            else:
+                fam_ok.append(f)
+    ids_all, ids_N = set(), set()
+    for f in fam_ok:
+        for i, flag in zip(f['trial_ids'], f['in_N']):
+            ids_all.add(i)
+            if flag: ids_N.add(i)
+    nm_info = None
+    if N is not None and NU is not None and NU >= N:
+        nm_info = n_missing(int(N), int(NU), len(ids_N), len(ids_all))
+    out = dict(status=None, reasons=reasons, alpha=alpha, B=B, N=N, N_upper=NU, N_hist=N_HIST, V=V,
+               n_family_trials=len(ids_all), n_family_trials_in_N=len(ids_N), n_missing=nm_info, per_variant={})
+    best = {X: None for X in BENCHES}
+    for v, jv in variants.items():
+        pv = {}
+        for X in BENCHES:
+            rec = dict(benchmark=X)
+            praw = (jv.get('p_raw') or {}).get(X)
+            det = (jv.get('detail') or {}).get(X) or {}
+            cX = ((candidate or {}).get(v) or {}).get(X) or {}
+            cD = cX.get('D') or {}
+            d, dt = _finite_arr(cD.get('d')), _finite_arr(cD.get('dtilde'))
+            if praw is None or not np.isfinite(praw):
+                reasons.append(f'{v}/{X} p_raw 缺或非有限')
+            if det.get('h') is None or not np.isfinite(det.get('h')):
+                reasons.append(f'{v}/{X} judge 無有限 h（d̃ 無法對應）')
+            if d is None or dt is None:
+                reasons.append(f'{v}/{X} 候選日序列缺或含缺值'); pv[X] = rec; continue
+            if len(d) != len(dt) or (det.get('n_days') is not None and len(d) != int(det['n_days'])):
+                reasons.append(f'{v}/{X} 候選日序列長度與 judge n_days 不符'); pv[X] = rec; continue
+            T = len(d)
+            # ---- DSR（d 與 d̃，N 與 N_upper；取最小）
+            dsr_rows = {}
+            if N is not None and NU is not None and V is not None and np.isfinite(V) and V > 0:
+                for t, x in (('d', d), ('dtilde', dt)):
+                    sr, sk, ku, TT = moments(x)
+                    rep = dsr_dual_report(sr, TT, int(N), float(V), sk, ku, n_upper=int(max(NU, N)), n_hist=N_HIST)
+                    dsr_rows[t] = dict(sr=sr, dsr_full=rep['primary']['dsr'], dsr_upper=rep['upper']['dsr'], dsr_hist=rep['hist']['dsr'])
+                rec['dsr'] = dsr_rows
+                rec['dsr_min'] = float(min(min(r['dsr_full'], r['dsr_upper']) for r in dsr_rows.values()))
+            # ---- SPA（全部組合取最大）
+            runs = []
+            for f in fam_ok:
+                key = 'D' if f['freq'] == 'D' else 'M'
+                cand_f = cX.get(key) or {}
+                for t in ('d', 'dtilde'):
+                    cvec = _finite_arr(cand_f.get(t))
+                    if cvec is None:
+                        reasons.append(f'{v}/{X} 族群 {f.get("name")} 需要候選 {key} 頻 {t}'); continue
+                    for cv in BENCHES:
+                        comp = np.asarray(f['versions'][cv][t], float)
+                        if comp.ndim == 1: comp = comp[:, None]
+                        if comp.shape[0] != len(cvec):
+                            reasons.append(f'{v}/{X} 族群 {f.get("name")} 列數 {comp.shape[0]} ≠ 候選 {len(cvec)}'); continue
+                        D_ = np.column_stack([cvec, comp])
+                        L0 = block_length(D_, cand_col=0)
+                        for mult in (0.5, 1.0, 2.0):
+                            L = max(1.0, mult * L0)
+                            if B >= 1:
+                                r = spa(D_, B=B, mean_block=L, seed=int(prereg.get('seed') or 0), chunk=2000)
+                                p = max(r['p_c'], r['p_u']) if len(cvec) < 1000 else r['p_c']
+                                runs.append(dict(family=f.get('name'), window=f.get('window'), freq=key, version=t, comp_approx=cv,
+                                                 L=L, L_base=L0, p_c=r['p_c'], p_u=r['p_u'], p_used=p, T=len(cvec), K=D_.shape[1]))
+            if runs:
+                top = max(runs, key=lambda z: z['p_used'])
+                rec['p_spa'] = top['p_used']; rec['p_spa_argmax'] = top; rec['n_spa_runs'] = len(runs)
+            if nm_info is not None and praw is not None and np.isfinite(praw) and 'p_spa' in rec:
+                rec['p_bonf'] = float(min(1.0, nm_info['n_missing'] * float(praw) + rec['p_spa']))
+            parts = [rec.get('p_spa'), rec.get('p_bonf'), None if 'dsr_min' not in rec else 1.0 - rec['dsr_min']]
+            if all(x is not None for x in parts):
+                rec['p_adj'] = float(max(parts))
+                best[X] = rec['p_adj'] if best[X] is None else max(best[X], rec['p_adj'])
+            else:
+                reasons.append(f'{v}/{X} p_adj 組件不全')
+            rec['p_raw'] = praw; rec['T'] = T
+            pv[X] = rec
+        out['per_variant'][v] = pv
+    out['reasons'] = sorted(set(reasons))
+    out['p_adj_provisional'] = best
+    ok = not out['reasons'] and all(best[X] is not None for X in BENCHES)
+    out['status'] = '定版' if ok else '暫定'
+    out['p_adj_final'] = dict(best) if ok else None
+    out['rule'] = 'p_adj＝max(SPA 全組合最大, p_bonf, 1−min DSR(N,N_upper;d,d̃))；跨 σ* 版本取最大；暫定時 p_adj_final＝None，不得回填 judge'
+    return out
+
+
 __all__ = ['sharpe', 'annualize_sr', 'moments', 'psr', 'expected_max_sr', 'dsr', 'dsr_dual_report', 'var_sr_from_trials',
            'corr_pairwise', 'effective_n', 'pbo_cscv', 'stationary_bootstrap_indices', 'optimal_block_length',
-           'reality_check', 'spa']
+           'reality_check', 'spa', 'block_length', 'n_missing', 'p_adj_pipeline']

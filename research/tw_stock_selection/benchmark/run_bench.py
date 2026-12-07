@@ -82,13 +82,14 @@ def main():
     for n in [k for k in runs if k.startswith('BVOL')]:
         c = B.compare(runs['B0050']['ret'].iloc[1:], runs[n]['ret'].iloc[1:], rf, base)
         demo[f'B0050_vs_{n}'] = {k: (r4(v) if isinstance(v, float) else v) for k, v in c.items() if k not in ('strategy', 'benchmark')}
-    # ---- v1.3 一站式判定示範（D-015／D-016，B.judge）：以「基準本身」當假想策略，訓練段 2008～2018、樣本外 2019～；非任何候選策略
-    route = {}
+    # ---- v1.4 一站式判定示範（D-015／D-016／D-019，B.judge）：以「基準本身」當假想策略，訓練段 2008～2018、樣本外 2019～；非任何候選策略
+    route = {}; judge_demo = {}
     tr_end = pd.Timestamp('2018-12-31'); oos_start = D.IDX[D.IDX > tr_end][0]
     for pseudo in ('BSTATIC10', 'BSTATIC15', 'BVOL20'):
         rs = runs[pseudo]['ret'].iloc[1:]
-        out = B.judge(rs, D.IDX[D.t0], tr_end, oos_start, D.IDX[-1], with_sensitivity=True, D=D)
-        rr = dict(verdict=out['verdict'], beat=out['beat'], v12_floor=out['v12_floor'], variants={})
+        out = B.judge(rs, D.IDX[D.t0], tr_end, oos_start, D.IDX[-1], with_sensitivity=True)
+        judge_demo[pseudo] = json.loads(B.judge_json(out))
+        rr = dict(verdict=out['verdict'], beat=out['beat'], floors=out['floors'], variants={})
         for lab, ev in out['variants'].items():
             rr['variants'][lab] = dict(branch=ev['branch'], primary=ev['primary'], requirements=ev['requirements'], failed=ev['failed'],
                                        sigma_star=r4(ev['sigma_star']), sigma_ref=r4(ev.get('sigma_ref', float('nan'))),
@@ -100,8 +101,12 @@ def main():
                                        risk_match={k: {kk: r4(vv) for kk, vv in d['risk_match'].items()} for k, d in ev['detail'].items()})
         route[f'pseudo_{pseudo}'] = rr
         v0 = rr['variants'][next(iter(rr['variants']))]
-        log('v1.3 判定示範', pseudo, dict(verdict=rr['verdict'], branch=v0['branch'], failed=v0['failed'], vr=v0['vol_ratio_bvol'],
-                                       v12=(rr['v12_floor'] or {}).get('verdict'), sens=v0['sensitive_to_benchmark_params']))
+        log('v1.4 判定示範', pseudo, dict(verdict=rr['verdict'], variants=list(rr['variants']), branch=v0['branch'], failed=v0['failed'],
+                                       vr=v0['vol_ratio_bvol'], v13=rr['floors']['v1.3']['verdict'], v12=rr['floors']['v1.2']['verdict'],
+                                       sens=v0['sensitive_to_benchmark_params']))
+    (OUT / 'judge_demo.json').write_text(json.dumps(judge_demo, ensure_ascii=False, indent=1), encoding='utf-8')
+    cc = B.calendar_crosscheck(); cc.to_csv(OUT / 'calendar_crosscheck_tpex.csv', index=False)
+    log('日曆交叉核對（DATA-09 櫃買排定日曆）', cc.groupby(['period', 'kind']).size().to_dict())
     ef = B.excess_frame(runs['B0050']['ret'].iloc[1:], runs['BVOL15']['ret'].iloc[1:], rf)
     ef.head(30).to_csv(OUT / 'excess_format_example.csv', float_format='%.10g')
     # ---- 存檔
@@ -109,7 +114,7 @@ def main():
     json.dump(dict(spec=dict(ANN=B.ANN, L_VOL=B.L_VOL, CAP=B.CAP, LAG=B.LAG, START=str(B.START.date()), CAPITAL=B.CAPITAL,
                              ETF_FEE=B.ETF_FEE, ETF_MINFEE=B.ETF_MINFEE, ETF_TAX=B.ETF_TAX, ETF_SLIP=B.ETF_SLIP,
                              rate=f'{B.RATE_BANK} {B.RATE_COL}', rate_last=D.rate_last, end=str(D.IDX[-1].date())),
-                   metrics=clean, sensitivity_info_only=sens, test_demo=demo, v13_judge_demo=route, spec_version='v1.3'),
+                   metrics=clean, sensitivity_info_only=sens, test_demo=demo, v14_judge_demo=route, spec_version='v1.4'),
               open(OUT / 'metrics.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     cols = ['cagr', 'vol', 'sharpe', 'mdd_daily', 'mdd_monthend', 'calmar', 'pos12_share', 'n_loss_years', 'worst_year', 'avg_exposure', 'n_trades', 'ann_turnover_oneway']
     lines = ['名稱        ' + ' '.join(f'{c:>12s}' for c in cols)]
@@ -120,7 +125,7 @@ def main():
         log(l)
     log('B-STATIC k：', {k: round(v, 4) for k, v in ks.items()})
     for k, v in demo.items():
-        log('示範檢定', k, {kk: v[kk] for kk in ('excess_ann_mean', 'excess_t_hac', 'sharpe_ann_diff', 'lw_z', 'lw_p_one', 'jk_memmel_z', 'vol_ratio', 'risk_similar', 'win12_share', 'verdict')})
+        log('示範檢定', k, {kk: v[kk] for kk in ('excess_ann_mean', 'excess_t_hac', 'sharpe_ann_diff', 'lw_z', 'lw_p_one', 'jk_memmel_z', 'vol_ratio', 'risk_similar', 'win12_share', 'w123')})
     for k, v in sens.items():
         log('敏感度', k, {kk: v[kk] for kk in ('cagr', 'vol', 'sharpe', 'mdd_daily')})
     (OUT / 'run_log.txt').write_text('\n'.join(LOG) + '\n', encoding='utf-8')

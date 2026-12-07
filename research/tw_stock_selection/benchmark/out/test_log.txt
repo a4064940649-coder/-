@@ -3,6 +3,10 @@ test_halt_postpones (__main__.Costs.test_halt_postpones) ... ok
 test_hand_calc (__main__.Costs.test_hand_calc) ... ok
 test_simulate_hand (__main__.Costs.test_simulate_hand)
 3 日合成：基期全現金 100 萬，判斷日 0 目標 0.5，lag 1 → 第 1 日收盤買 50 萬；第 2 日 0050 +10%、rf 0。 ... ok
+test_extension_loads_and_original_untouched (__main__.DataExtension.test_extension_loads_and_original_untouched) ... ok
+test_extension_rejects_tampering (__main__.DataExtension.test_extension_rejects_tampering) ... ok
+test_judge_f_segment (__main__.DataExtension.test_judge_f_segment) ... ok
+test_window_names (__main__.DataExtension.test_window_names) ... ok
 test_dual_variants (__main__.DualSigmaPath.test_dual_variants) ... ok
 test_judge_sensitivity_flags (__main__.DualSigmaPath.test_judge_sensitivity_flags) ... ok
 test_no_winner_deeper_than_0050 (__main__.H1Tightening.test_no_winner_deeper_than_0050) ... ok
@@ -20,8 +24,30 @@ test_preoos_sigma (__main__.LogConventionAndOutputs.test_preoos_sigma) ... ok
 test_sigma_0050_log_manual (__main__.LogConventionAndOutputs.test_sigma_0050_log_manual) ... ok
 test_sigma_star_log (__main__.LogConventionAndOutputs.test_sigma_star_log) ... ok
 test_voladj_and_risk_match (__main__.LogConventionAndOutputs.test_voladj_and_risk_match) ... ok
+test_G10_fullcal_limits (__main__.MON58Regressions.test_G10_fullcal_limits) ... ok
+test_G12_calendar_crosscheck (__main__.MON58Regressions.test_G12_calendar_crosscheck) ... ok
+test_G13_rf_previous_month_only (__main__.MON58Regressions.test_G13_rf_previous_month_only) ... ok
+test_G14_freeze_covers_outputs_and_tests (__main__.MON58Regressions.test_G14_freeze_covers_outputs_and_tests) ... ok
+test_G1_nan_padj_never_final (__main__.MON58Regressions.test_G1_nan_padj_never_final) ... ok
+test_G2_no_alpha_no_floor_switch_and_audit_fields (__main__.MON58Regressions.test_G2_no_alpha_no_floor_switch_and_audit_fields) ... ok
+test_G3_evaluate_not_public (__main__.MON58Regressions.test_G3_evaluate_not_public) ... ok
+test_G4_overlap_and_window_errors (__main__.MON58Regressions.test_G4_overlap_and_window_errors) ... ok
+test_G4_short_declared_training_cannot_win (__main__.MON58Regressions.test_G4_short_declared_training_cannot_win)
+manip_probe2：同一風險漂移序列，訓練段宣告成 84 日（2017-08-31 起）或 103 日（2017-08-04 起）＋宣告 σ*。 ... ok
 test_rf_no_lookahead (__main__.NoLookahead.test_rf_no_lookahead) ... ok
 test_shuffle_future (__main__.NoLookahead.test_shuffle_future) ... ok
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:219: RuntimeWarning: Degrees of freedom <= 0 for slice
+  ret = _var(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:178: RuntimeWarning: invalid value encountered in divide
+  arrmean = um.true_divide(arrmean, div, out=arrmean,
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:211: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+test_ex_post_only_stricter (__main__.NoTrainingSegment.test_ex_post_only_stricter)
+ex_post 組是額外必要條件：拿掉它的結果（只看 declared）打贏 ⇐ 全部打贏。 ... ok
+test_h_does_not_change_verdict (__main__.NoTrainingSegment.test_h_does_not_change_verdict)
+h 只進 d̃ 報告欄（GOV-02 取 d 與 d̃ 較大 p → 只會更嚴）；W1～W3 與分支不受 h 影響。 ... ok
+test_h_proxy_finite_and_no_lookahead (__main__.NoTrainingSegment.test_h_proxy_finite_and_no_lookahead) ... ok
+test_variants_and_sigma (__main__.NoTrainingSegment.test_variants_and_sigma) ... ok
 test_excess_frame_format (__main__.RatesAndStats.test_excess_frame_format) ... ok
 test_hac_reduces_to_iid (__main__.RatesAndStats.test_hac_reduces_to_iid) ... ok
 test_lw_identical_and_sign (__main__.RatesAndStats.test_lw_identical_and_sign) ... ok
@@ -36,6 +62,8 @@ test_static_k_matches (__main__.RealSeries.test_static_k_matches) ... ok
 test_lw_size (__main__.SlowSize.test_lw_size) ... ok
 test_judge_floor_real_calendar (__main__.StrictnessVsV12.test_judge_floor_real_calendar) ... ok
 test_rule_level_random (__main__.StrictnessVsV12.test_rule_level_random) ... ok
+test_judge_level (__main__.StrictnessVsV13.test_judge_level) ... ok
+test_rule_level_random (__main__.StrictnessVsV13.test_rule_level_random) ... ok
 test_choose_branch_table (__main__.V13Routing.test_choose_branch_table) ... ok
 test_ex_post_info_only (__main__.V13Routing.test_ex_post_info_only) ... ok
 test_h1_beats_b0050_but_loses_sharpe_to_bvol (__main__.V13Routing.test_h1_beats_b0050_but_loses_sharpe_to_bvol)
@@ -53,6 +81,6 @@ D-016 G-M2：對 B-VOL 全面打贏，但 Sharpe 輸 B-VOL(σ_ref) → 未打贏
 test_stricter_p (__main__.V13Routing.test_stricter_p) ... ok
 
 ----------------------------------------------------------------------
-Ran 44 tests in 18.325s
+Ran 63 tests in 37.395s
 
 OK
