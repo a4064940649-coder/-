@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """DATA-09 official-source fetcher (single process, sequential).
-Usage: python3 -I -B fetch_official.py <source_name> <url> <out_filename> [--date YYYYMMDD]
+Usage: python3 -I -B fetch_official.py <source_name> <url> <out_filename> [--date YYYYMMDD] [--post-json '<json>']
 - Saves raw bytes unchanged to raw/official/<source_name>/<UTC download date>/<out_filename>
 - Never overwrites an existing file (refuses).
 - Enforces >= 3.5 s between any two requests (global timestamp file).
@@ -20,7 +20,9 @@ BLOCK_MARKERS = [b'captcha', b'CAPTCHA', b'Request Rejected', b'The requested UR
 
 def main():
     a = sys.argv[1:]
-    date = None
+    date = None; post = None
+    if '--post-json' in a:
+        i = a.index('--post-json'); post = a[i+1].encode('utf-8'); del a[i:i+2]
     if '--date' in a:
         i = a.index('--date'); date = a[i+1]; del a[i:i+2]
     src, url, fname = a
@@ -41,7 +43,10 @@ def main():
     if wait > 0:
         time.sleep(wait)
     open(STAMP, 'w').write(str(time.time()))
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': '*/*'})
+    hdr = {'User-Agent': UA, 'Accept': '*/*'}
+    if post is not None:
+        hdr['Content-Type'] = 'application/json; charset=utf-8'
+    req = urllib.request.Request(url, data=post, headers=hdr)
     t0 = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
     status, body, err, ctype, final = None, b'', None, '', url
     try:
@@ -52,7 +57,7 @@ def main():
     except Exception as e:
         err = repr(e)
     blocked = status in (403, 405, 407, 429, 451) or any(m in body[:20000] for m in BLOCK_MARKERS) or (err and ('407' in err or 'Tunnel' in err))
-    rec = dict(url=url, final_url=final, utc=t0, status=status, bytes=len(body), sha256=hashlib.sha256(body).hexdigest(),
+    rec = dict(url=url, post_body=(post.decode('utf-8') if post else None), final_url=final, utc=t0, status=status, bytes=len(body), sha256=hashlib.sha256(body).hexdigest(),
                content_type=ctype, file=fname, error=err, blocked=bool(blocked), user_agent=UA)
     with open(os.path.join(outdir, '_fetch_log.jsonl'), 'a') as f:
         f.write(json.dumps(rec, ensure_ascii=False) + '\n')
