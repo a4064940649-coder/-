@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BENCH-01 基準程式庫（風險相近基準 B-VOL、B-0050、B-STATIC；統一績效指標與「打贏」檢定）。
 一律 python3 -I -B 執行。只讀既有檔、不連網、不呼叫 git；本檔本身不寫任何檔（寫檔只在 run_bench.py）。
-規格＝benchmark/BENCHMARK_SPEC.txt（v1.4，2026-12-07 依 DECISIONS D-004／D-005／D-006／D-015／D-016／D-019 修訂）；成本＝benchmark/COST_RULES.txt。所有參數為下方常數，事先寫死，不得依策略結果修改。
+規格＝benchmark/BENCHMARK_SPEC.txt（v1.5，2026-12-07 依 DECISIONS D-004／D-005／D-006／D-015／D-016／D-019／D-024 修訂）；成本＝benchmark/COST_RULES.txt。所有參數為下方常數，事先寫死，不得依策略結果修改。
 
 資料（唯讀）：
   0050 含息收盤指數＝agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv（MIX-05 經 swinglib.E50_SPLICED 引用的同一檔）
@@ -54,17 +54,62 @@ def _read_lines(path):
         return [ln.rstrip('\r\n') for ln in f if ln.strip()]
 
 
+_ISO_RE = r'^\d{4}-\d{2}-\d{2}$'
+
+
+def _iso_date(txt, where):
+    """v1.5（D-024 H1）：日期只接受 YYYY-MM-DD，且須是有效日期；回傳 Timestamp。"""
+    import re
+    t = txt.strip()
+    if not re.match(_ISO_RE, t):
+        raise BenchInputError(f'{where}：日期不是 ISO 格式 YYYY-MM-DD：{t!r}')
+    try:
+        return pd.Timestamp(pd.to_datetime(t, format='%Y-%m-%d'))
+    except (ValueError, TypeError):
+        raise BenchInputError(f'{where}：無效日期 {t!r}')
+
+
+def _parse_rows(lines, where, has_value):
+    """逐列解析（日期, 原列文字）；日期須 ISO、嚴格遞增（不得重複、不得亂序）；有值者須為正的有限數。"""
+    out, prev = [], None
+    for ln in lines:
+        parts = ln.split(',')
+        if has_value and len(parts) != 2:
+            raise BenchInputError(f'{where}：欄數錯誤：{ln!r}')
+        if not has_value and len(parts) != 1:
+            raise BenchInputError(f'{where}：交易日檔每列只能有一個日期：{ln!r}')
+        d = _iso_date(parts[0], where)
+        if prev is not None and d <= prev:
+            raise BenchInputError(f'{where}：日期重複或亂序（{prev.date()} 之後出現 {d.date()}）')
+        if has_value:
+            try:
+                v = float(parts[1])
+            except ValueError:
+                raise BenchInputError(f'{where}：價格不是數值：{ln!r}')
+            if not (np.isfinite(v) and v > 0):
+                raise BenchInputError(f'{where}：價格非正或非有限：{ln!r}')
+        out.append((d, ln)); prev = d
+    return out
+
+
 def load_extension(manifest):
-    """F 段延伸資料（D-019 C3-H(b)）。manifest＝JSON 檔路徑，內容
-    {"version": "...", "e50": {"path": "...", "sha256": "..."}, "trading_days": {"path": "...", "sha256": "..."}}（兩項至少一項；
-    相對路徑以 research/tw_stock_selection 為根）。規則：檔案 sha256 必須相符；版本檔與原檔重疊的日期段「逐字相同」（整列文字）、
-    重疊段內日期集合相同、至少重疊 1 日；版本檔只能在原檔最後一日之後新增日期。原檔（e50_spliced.csv、trading_days.txt）一律不改。
-    回傳 dict(e50_lines=[新增列], td_lines=[新增列], info=…)。"""
+    """F 段延伸資料（D-019 C3-H(b)；v1.5 依 D-024 H1／H7 加嚴）。manifest＝JSON 檔路徑：
+    {"version": "...", "e50": {"path": "...", "sha256": "..."}, "trading_days": {"path": "...", "sha256": "..."},
+     "halt_days": ["YYYY-MM-DD", ...]（選填：延伸期間 0050 停牌日，須明列）}（e50／trading_days 至少一項；相對路徑以 research/tw_stock_selection 為根）。
+    規則（任一不符即 BenchInputError）：
+      (1) 檔案 sha256 與清單相符；(2) 原檔與版本檔每列日期一律以 ISO YYYY-MM-DD 嚴格解析為日期型別，非 ISO、無效日期、重複、亂序皆報錯；
+      (3) 重疊段（版本檔首日～原檔末日）以「解析後日期」比對：日期集合相同、整列文字逐字相同，至少重疊 1 日；
+      (4) 新增列日期必須嚴格晚於原檔最後一日；
+      (5) e50 新增日必須是市場交易日（原＋延伸交易日檔），且延伸期間（原 e50 末日之後～延伸 e50 末日）的每個交易日都必須有 e50 列，
+          除非列在 halt_days（D-024 H7：漏交易日不得當停牌）；halt_days 須 ISO、在延伸期間內、是交易日且無 e50 列。
+    回傳 dict(e50_rows=[(日期, 價格)], td_days=[日期], halt_days=[日期], info=…)。原檔一律不改。"""
     mp = Path(manifest)
     m = json.loads(mp.read_text(encoding='utf-8'))
+    if not isinstance(m, dict):
+        raise BenchInputError('延伸清單必須是 JSON 物件')
     info = dict(manifest=str(mp), manifest_sha256=file_sha256(mp), version=m.get('version'))
-    out = dict(e50_lines=[], td_lines=[], info=info)
-    for key, orig, has_header in (('e50', E50_FILE, True), ('trading_days', TD_FILE, False)):
+    out = dict(e50_rows=[], td_days=[], halt_days=[], info=info)
+    for key, orig, has_value in (('e50', E50_FILE, True), ('trading_days', TD_FILE, False)):
         if key not in m:
             continue
         fp = Path(m[key]['path']); fp = fp if fp.is_absolute() else ROOT / fp
@@ -72,14 +117,15 @@ def load_extension(manifest):
         if sha != m[key].get('sha256'):
             raise BenchInputError(f'延伸資料 {key} 的 sha256 與清單不符（{sha[:12]}…）')
         a, b = _read_lines(orig), _read_lines(fp)
-        if has_header:
+        if has_value:
             if a[0] != b[0]:
                 raise BenchInputError(f'延伸資料 {key} 欄名列與原檔不同')
             a, b = a[1:], b[1:]
-        da = {ln.split(',')[0].strip(): ln for ln in a}; db = {ln.split(',')[0].strip(): ln for ln in b}
-        if len(db) != len(b):
-            raise BenchInputError(f'延伸資料 {key} 日期重複')
-        a_end = max(da); lo = min(db)
+        ra = _parse_rows(a, f'原檔 {key}', has_value); rb = _parse_rows(b, f'延伸資料 {key}', has_value)
+        if not rb:
+            raise BenchInputError(f'延伸資料 {key} 無資料列')
+        da = dict(ra); db = dict(rb)
+        a_end = ra[-1][0]; lo = rb[0][0]
         ov_a = {d for d in da if d >= lo}; ov_b = {d for d in db if d <= a_end}
         if not ov_b:
             raise BenchInputError(f'延伸資料 {key} 與原檔沒有重疊日，無法核對銜接')
@@ -87,11 +133,35 @@ def load_extension(manifest):
             raise BenchInputError(f'延伸資料 {key} 在重疊段的日期集合與原檔不同（原 {len(ov_a)}、新 {len(ov_b)}）')
         bad = [d for d in sorted(ov_b) if da[d] != db[d]]
         if bad:
-            raise BenchInputError(f'延伸資料 {key} 在重疊段與原檔不逐字相同（{len(bad)} 日，首例 {bad[0]}）')
-        new = [db[d] for d in sorted(db) if d > a_end]
-        out['e50_lines' if key == 'e50' else 'td_lines'] = new
+            raise BenchInputError(f'延伸資料 {key} 在重疊段與原檔不逐字相同（{len(bad)} 日，首例 {bad[0].date()}）')
+        new = [(d, ln) for d, ln in rb if d > a_end]
+        if has_value:
+            out['e50_rows'] = [(d, float(ln.split(',')[1])) for d, ln in new]
+        else:
+            out['td_days'] = [d for d, _ in new]
         info[key] = dict(path=str(fp), sha256=sha, overlap_days=len(ov_b), new_days=len(new),
-                         new_first=new[0].split(',')[0] if new else None, new_last=new[-1].split(',')[0] if new else None)
+                         new_first=str(new[0][0].date()) if new else None, new_last=str(new[-1][0].date()) if new else None)
+    # (5) 交易日一致性
+    halts = [_iso_date(str(x), '清單 halt_days') for x in (m.get('halt_days') or [])]
+    if len(set(halts)) != len(halts):
+        raise BenchInputError('清單 halt_days 重複')
+    if out['e50_rows'] or halts:
+        e_orig_end = _parse_rows(_read_lines(E50_FILE)[-1:], '原檔 e50', True)[0][0]
+        td_all = pd.DatetimeIndex(sorted({d for d, _ in _parse_rows(_read_lines(TD_FILE), '原檔 trading_days', False)} | set(out['td_days'])))
+        new_e = [d for d, _ in out['e50_rows']]
+        e_end = new_e[-1] if new_e else e_orig_end
+        notd = [d for d in new_e if d not in td_all]
+        if notd:
+            raise BenchInputError(f'延伸 e50 含非交易日 {notd[0].date()}（共 {len(notd)} 日）')
+        span = td_all[(td_all > e_orig_end) & (td_all <= e_end)]
+        missing = sorted(set(span) - set(new_e) - set(halts))
+        if missing:
+            raise BenchInputError(f'延伸 e50 漏交易日 {missing[0].date()}（共 {len(missing)} 日）；停牌須在清單 halt_days 明列')
+        for h in halts:
+            if not (e_orig_end < h <= e_end) or h not in td_all or h in set(new_e):
+                raise BenchInputError(f'halt_days {h.date()} 不在延伸期間、不是交易日或已有 e50 列')
+        out['halt_days'] = halts
+        info['halt_days'] = [str(h.date()) for h in halts]
     return out
 
 
@@ -111,12 +181,11 @@ def load_calendar_and_e50(e50_file=E50_FILE, td_file=TD_FILE, ext=None):
         td = pd.DatetimeIndex(pd.read_csv(td_file, header=None)[0].astype(str).str.strip().pipe(pd.to_datetime))
         if ext:
             X = load_extension(ext)
-            if X['e50_lines']:
-                add = pd.Series([float(l.split(',')[1]) for l in X['e50_lines']],
-                                index=pd.to_datetime([l.split(',')[0] for l in X['e50_lines']]))
+            if X['e50_rows']:
+                add = pd.Series([v for _, v in X['e50_rows']], index=pd.DatetimeIndex([d for d, _ in X['e50_rows']]))
                 s = pd.concat([s, add]).sort_index()
-            if X['td_lines']:
-                td = td.union(pd.to_datetime([l.strip() for l in X['td_lines']]))
+            if X['td_days']:
+                td = td.union(pd.DatetimeIndex(X['td_days']))
         if s.index.has_duplicates or not np.isfinite(s.to_numpy(float)).all() or (s <= 0).any():
             raise BenchInputError('0050 含息指數有重複日期或非正／非有限值')
         end = s.index[-1]
@@ -570,13 +639,12 @@ def risk_match(s, b):
 
 
 def _padj_value(v):
-    """D-019 G1：校正 p 的單一值。None 或 NaN → None（缺值，判定只能「暫定」）；非數值、inf 或不在 [0,1] → 報錯。"""
+    """D-019 G1／D-024 H8：校正 p 的單一值。None 或 NaN → None（缺值，判定只能「暫定」）；非 float（含 bool、int、字串）、inf 或不在 [0,1] → 報錯。"""
     if v is None:
         return None
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        raise BenchInputError(f'p_adj 不是數值：{v!r}')
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (float, np.floating)):      # v1.5（D-024 H8）：只收 float
+        raise BenchInputError(f'p_adj 必須是 float（不收 bool、int、字串）：{v!r}')
+    f = float(v)
     if math.isnan(f):
         return None
     if not (0.0 <= f <= 1.0):
@@ -771,7 +839,7 @@ def _sigma_star_simple_v12(r):
 ALPHA = 0.05                  # 判定顯著水準（D-019 G2：固定、不可由參數改）
 P_KEYS = ('BVOL', 'B0050', 'BVOL_REF')
 HERE = Path(__file__).resolve().parent
-_FROZEN = {'v1.3': 'benchlib_v13.py', 'v1.2': 'benchlib_v12.py'}
+_FROZEN = {'v1.4': 'benchlib_v14.py', 'v1.3': 'benchlib_v13.py', 'v1.2': 'benchlib_v12.py'}
 
 
 def _load_frozen(tag, ext=None):
@@ -830,9 +898,66 @@ def _h_value(sig, builder, base, train_start, train_end, Dfull):
     return float(sig) / v, src
 
 
-def judge(strategy_ret, train_start, train_end, oos_start, oos_end, declared_sigma=None, p_adj=None,
-          with_sensitivity=True, data_ext=None):
-    """v1.4 判定唯一入口（SPEC 4.6；D-019）。不接受外部基準序列、σ*（宣告值除外）、alpha 或底線開關。
+def _verify_padj_source(p_adj_clean, pcomplete, src, core_sha):
+    """D-024 H3：p_adj 必須來自 GOV-02 p_adj_pipeline 的「定版」輸出 JSON，且綁定本次 judge。回傳 (ok, 原因列表, 資訊)。
+    src＝{'path': JSON 路徑, 'sha256': 該檔 sha256}。檢查：檔案 sha256 相符；status＝'定版'；p_adj_final 三鍵皆為 float 且與 p_adj 逐值相同；
+    judge_core_sha256 欄＝本次 judge 的 judge_core_sha256。任一不符 → 只能「暫定」（不報錯）。"""
+    reasons, info = [], {}
+    if not pcomplete:
+        reasons.append('p_adj 不完整')
+    if src is None:
+        reasons.append('未附 p_adj_pipeline 輸出（p_adj_source）')
+        return False, reasons, info
+    if not isinstance(src, dict) or set(src) != {'path', 'sha256'}:
+        raise BenchInputError("p_adj_source 必須是 {'path':…, 'sha256':…}")
+    fp = Path(src['path']); info.update(path=str(fp), sha256_declared=src['sha256'])
+    try:
+        sha = file_sha256(fp); info['sha256_actual'] = sha
+        doc = json.loads(fp.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        reasons.append(f'p_adj_pipeline 輸出無法讀取（{type(e).__name__}）')
+        return False, reasons, info
+    if sha != src['sha256']:
+        reasons.append('p_adj_pipeline 輸出 sha256 與宣告不符')
+    if not isinstance(doc, dict):
+        reasons.append('p_adj_pipeline 輸出不是 JSON 物件'); return False, reasons, info
+    if doc.get('status') != '定版':
+        reasons.append(f"p_adj_pipeline 狀態＝{doc.get('status')!r}（非定版）")
+    fin = doc.get('p_adj_final')
+    if not isinstance(fin, dict) or set(fin) != set(P_KEYS):
+        reasons.append('p_adj_final 缺或鍵不全')
+    else:
+        for k in P_KEYS:
+            v = fin[k]
+            if isinstance(v, bool) or not isinstance(v, float):
+                reasons.append(f'p_adj_final[{k}] 不是 float')
+            elif k not in p_adj_clean or p_adj_clean[k] != v:
+                reasons.append(f'p_adj[{k}] 與 p_adj_final 不逐值相同')
+    bound = doc.get('judge_core_sha256')
+    info['judge_core_sha256_in_pipeline'] = bound
+    if bound != core_sha:
+        reasons.append('p_adj_pipeline 未綁定本次 judge（judge_core_sha256 不符或缺）')
+    return not reasons, reasons, info
+
+
+def judge_core(out):
+    """與 p_adj 無關的 judge 核心（D-024 H3）：規格版本、策略綁定、窗、宣告 σ*、全部序列／程式／資料 sha256、各 variant 的 σ*、來源、原始 p、日數。
+    judge_core_sha256＝其正規 JSON（sort_keys、無空白）的 sha256。p_adj_pipeline 須把此值寫入輸出 JSON 的 judge_core_sha256 欄。"""
+    core = dict(spec_version=out['spec_version'], strategy_start=out['strategy_start'], strategy_sha256=out['strategy_sha256'],
+                windows={k: list(v) for k, v in out['windows'].items()}, declared_sigma=out['declared_sigma'],
+                sha256=dict(out['sha256']), data_ext_manifest_sha256=(out.get('data_ext') or {}).get('manifest_sha256'),
+                variants={k: dict(sigma_star=float(v['sigma_star']), sigma_source=v['sigma_source'],
+                                  p_raw={x: float(y) for x, y in v['p_raw'].items()},
+                                  n_days={x: int(v['detail'][x]['n_days']) for x in P_KEYS}) for k, v in out['variants'].items()})
+    txt = json.dumps(core, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+    return core, hashlib.sha256(txt.encode('utf-8')).hexdigest()
+
+
+def judge(strategy_ret, train_start, train_end, oos_start, oos_end, *, strategy_start, strategy_sha256, declared_sigma=None,
+          p_adj=None, p_adj_source=None, with_sensitivity=True, data_ext=None):
+    """v1.5 判定唯一入口（SPEC 4.6；D-019、D-024）。不接受外部基準序列、σ*（宣告值除外）、alpha 或底線開關。
+    v1.5：strategy_start／strategy_sha256（PREREG 凍結的首日與完整序列 sha256，必要）；p_adj_source＝{'path','sha256'}（p_adj_pipeline 定版輸出，
+    須綁定本次 judge_core_sha256），缺或不符只能「暫定」。底線＝benchlib_v14.judge（內含 v1.3、v1.2）。
     strategy_ret＝策略自基期次一交易日起、扣全部成本的日簡單報酬（市場日曆，不得缺日）。基期＝第一日的前一個市場交易日。
     窗：(train_start, train_end] 為訓練段；[oos_start, oos_end] 為評估窗；必須 train_start < train_end < oos_start ≤ oos_end，
         評估窗必須在策略序列內（D-019 G4）。
@@ -844,6 +969,12 @@ def judge(strategy_ret, train_start, train_end, oos_start, oos_end, declared_sig
     _check_series('strategy_ret', strategy_ret)
     if len(strategy_ret) < 3:
         raise BenchInputError('策略序列過短')
+    # v1.5（D-024 H2）：策略序列必須是 PREREG 凍結的完整序列（首日與 sha256 皆相符），不得截短換 σ* 組
+    s_start = _iso_date(str(strategy_start)[:10], 'strategy_start') if isinstance(strategy_start, str) else pd.Timestamp(strategy_start)
+    if strategy_ret.index[0] != s_start:
+        raise BenchInputError(f'策略序列首日 {strategy_ret.index[0].date()} ≠ PREREG 凍結首日 {s_start.date()}（截短或延長歷史一律退件）')
+    if not isinstance(strategy_sha256, str) or series_sha256(strategy_ret) != strategy_sha256:
+        raise BenchInputError('策略序列 sha256 與 PREREG 凍結值不符，退件')
     pclean, pcomplete, pstatus = _clean_padj(p_adj)
     if declared_sigma is not None:
         declared_sigma = float(declared_sigma)
@@ -890,7 +1021,7 @@ def judge(strategy_ret, train_start, train_end, oos_start, oos_end, declared_sig
         variants.append(('ex_post', log_vol(s_oos), 'ex_post_oos'))
     b0050_full = b_0050(Db)['ret'].iloc[1:]
     oos_base = cal[int(np.searchsorted(cal.values, np.datetime64(s_oos.index[0]), 'left')) - 1]
-    out = dict(spec_version='v1.4', alpha=ALPHA, base=str(base.date()), n_train_days=n_train, n_preoos_days=n_pre,
+    out = dict(spec_version='v1.5', alpha=ALPHA, strategy_start=str(s_start.date()), strategy_sha256=strategy_sha256, base=str(base.date()), n_train_days=n_train, n_preoos_days=n_pre,
                windows=dict(train=(str(ts.date()), str(te.date())), oos=(str(s_oos.index[0].date()), str(s_oos.index[-1].date()))),
                declared_sigma=declared_sigma, sigma_0050_train=s50_tr, sigma_0050_preoos=s50_pre,
                p_adj_input=pstatus, variants={}, sha256={})
@@ -920,49 +1051,34 @@ def judge(strategy_ret, train_start, train_end, oos_start, oos_end, declared_sig
         out['variants'][lab] = ev
         sh[f'{lab}:bvol'] = series_sha256(win(bv)); sh[f'{lab}:bvol_ref'] = series_sha256(win(bref))
     beat14 = all(v['beat'] for v in out['variants'].values())
-    # ---- 底線：v1.3（其內 v1.2 底線關閉，改由下方 v1.2 直接執行；資料同源）
-    floors = {}
-    V13 = _load_frozen('v1.3', data_ext)
-    _orig_h = V13.vol_ratio_h; used_fallback = []
-    def _safe_h(*a, **k):
-        try:
-            v = _orig_h(*a, **k)
-        except Exception:
-            v = float('nan')
-        if not np.isfinite(v):
-            used_fallback.append(1); return 1.0
-        return v
-    V13.vol_ratio_h = _safe_h                     # h 只影響報告欄（d̃），不影響 v1.3 判定
+    # ---- 底線（v1.5，D-024）：凍結 benchlib_v14.judge 原樣執行；其內含 v1.3（benchlib_v13）與 v1.2（benchlib_v12）底線。
+    V14 = _load_frozen('v1.4', data_ext)
     try:
-        j13 = V13.judge(strategy_ret, ts, te, os_, oe, declared_sigma=declared_sigma, p_adj=dict(pclean),
-                        with_sensitivity=False, with_v12_floor=False)
+        j14 = V14.judge(strategy_ret, ts, te, os_, oe, declared_sigma=declared_sigma, p_adj=dict(pclean),
+                        with_sensitivity=False, data_ext=data_ext)
     except Exception as e:
-        raise BenchInputError(f'v1.3 底線無法執行（{type(e).__name__}: {e}）')
-    floors['v1.3'] = dict(beat=bool(j13['beat']), verdict=j13['verdict'], h_fallback=bool(used_fallback),
-                          branches={k: v['branch'] for k, v in j13['variants'].items()})
-    V12 = _load_frozen('v1.2', data_ext)
-    tr = strategy_ret[(strategy_ret.index > ts) & (strategy_ret.index <= te)]
-    sig12 = _sigma_star_simple_v12(tr) if n_train >= MIN_TRAIN_DAYS else declared_sigma
-    D12 = V12.Data(base)
-    try:
-        ev12 = V12.evaluate(s_oos, win(V12.b_vol(D12, sig12)['ret'].iloc[1:]), win(V12.b_0050(D12)['ret'].iloc[1:]),
-                            pd.Series(D12.rf, index=D12.IDX), oos_base, sig12, V12.sigma_0050(D12, ts, te),
-                            p_adj={k: v for k, v in pclean.items() if k in ('BVOL', 'B0050')}, alpha=ALPHA)
-    except Exception as e:
-        raise BenchInputError(f'v1.2 底線無法執行（{type(e).__name__}: {e}）')
-    floors['v1.2'] = dict(beat=('打贏' in ev12['verdict'] and '未打贏' not in ev12['verdict']), verdict=ev12['verdict'],
-                          branch=ev12['branch'], sigma_star_v12=sig12)
-    beat_all = bool(beat14 and floors['v1.3']['beat'] and floors['v1.2']['beat'])
-    v = '打贏' if beat_all else '未打贏'
-    out.update(floors=dict(enabled=True, rule='最終打贏＝v1.4 全部 variants ∧ v1.3 ∧ v1.2', **floors), beat_v14_rules=beat14, final=pcomplete,
-               beat=beat_all if pcomplete else None, beat_provisional=beat_all,
-               verdict=v if pcomplete else f'暫定{v}（GOV-02 校正 p 未完整併入：{pstatus}）')
-    files = {'benchlib.py': HERE / 'benchlib.py', 'benchlib_v13.py': HERE / 'benchlib_v13.py', 'benchlib_v12.py': HERE / 'benchlib_v12.py',
+        raise BenchInputError(f'v1.4 底線無法執行（{type(e).__name__}: {e}）')
+    floors = {'v1.4': dict(beat=bool(j14['beat_provisional']), beat_v14_rules=bool(j14['beat_v14_rules']), verdict=j14['verdict'],
+                           branches={k: v['branch'] for k, v in j14['variants'].items()}),
+              'v1.3': j14['floors']['v1.3'], 'v1.2': j14['floors']['v1.2']}
+    beat_all = bool(beat14 and floors['v1.4']['beat'] and floors['v1.3']['beat'] and floors['v1.2']['beat'])
+    out.update(floors=dict(enabled=True, rule='最終打贏＝v1.5 全部 variants ∧ v1.4（benchlib_v14.judge）∧ v1.3 ∧ v1.2', **floors),
+               beat_v15_rules=beat14)
+    files = {'benchlib.py': HERE / 'benchlib.py', 'benchlib_v14.py': HERE / 'benchlib_v14.py', 'benchlib_v13.py': HERE / 'benchlib_v13.py',
+             'benchlib_v12.py': HERE / 'benchlib_v12.py',
              'e50': E50_FILE, 'trading_days': TD_FILE, 'rate': RATE_FILE}
     for k, f in files.items():
         sh[k] = file_sha256(f)
     if data_ext:
         out['data_ext'] = load_extension(data_ext)['info']
+    core, core_sha = judge_core(out)
+    out['judge_core_sha256'] = core_sha
+    ok_src, src_reasons, src_info = _verify_padj_source(pclean, pcomplete, p_adj_source, core_sha)
+    final = bool(pcomplete and ok_src)
+    v = '打贏' if beat_all else '未打贏'
+    out.update(p_adj_input=pstatus, p_adj_source=dict(verified=ok_src, reasons=src_reasons, **src_info), final=final,
+               beat=beat_all if final else None, beat_provisional=beat_all,
+               verdict=v if final else f'暫定{v}（p_adj 未定版或未綁定：{"；".join(src_reasons)}）')
     return out
 
 

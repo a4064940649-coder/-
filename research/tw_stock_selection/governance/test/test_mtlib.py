@@ -2,7 +2,7 @@
 """mtlib 合成資料單元測試（GOV-02）。只用合成資料；結果寫入本資料夾 test_results.json、test_log.txt。
 用法：python3 -I -B research/tw_stock_selection/governance/test/test_mtlib.py
 """
-import json, math, sys, time
+import json, math, sys
 from pathlib import Path
 import numpy as np
 
@@ -16,7 +16,6 @@ def check(name, ok, **info):
     line = f"[{'PASS' if ok else 'FAIL'}] {name} " + ' '.join(f'{k}={v:.4g}' if isinstance(v, (float, np.floating)) else f'{k}={v}' for k, v in info.items())
     LOG.append(line); print(line, flush=True)
 
-t0 = time.time()
 # ---------------------------------------------------------------- PSR／DSR
 check('T01 PSR(sr=0, sr0=0)＝0.5', abs(M.psr(0.0, 500) - 0.5) < 1e-12, psr=M.psr(0.0, 500))
 r = M.dsr(0.05, 500, 1, 0.01)
@@ -128,8 +127,8 @@ except ValueError:
     ok = True
 check('T21 含缺值輸入必須報錯（不得默默當不存在）', ok)
 
-summary = dict(n_tests=len(RES), n_passed=sum(r['passed'] for r in RES), seconds=round(time.time() - t0, 1), numpy=np.__version__)
+summary = dict(n_tests=len(RES), n_passed=sum(r["passed"] for r in RES), numpy=np.__version__)
 (HERE / 'test_results.json').write_text(json.dumps(dict(summary=summary, results=RES), ensure_ascii=False, indent=1), encoding='utf8')
-(HERE / 'test_log.txt').write_text('\n'.join(LOG + [f"總結：{summary['n_passed']}/{summary['n_tests']} 通過，{summary['seconds']} 秒"]) + '\n', encoding='utf8')
+(HERE / 'test_log.txt').write_text('\n'.join(LOG + [f"總結：{summary['n_passed']}/{summary['n_tests']} 通過"]) + '\n', encoding='utf8')
 print(summary)
 sys.exit(0 if summary['n_passed'] == summary['n_tests'] else 1)

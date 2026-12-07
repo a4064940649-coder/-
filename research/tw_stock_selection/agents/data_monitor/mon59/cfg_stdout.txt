@@ -1,0 +1,16 @@
+[通過] C01 基準：真實 repo 的 .git/config 形式 → v7 pass；git 採用的危險鍵 無
+[通過] C02 同行寫法 [core] hooksPath（MON-57 F4） → v7 rc5；git 採用的危險鍵 ['core.hookspath']
+[通過] C03 [include] path（同行） → v7 rc5；git 採用的危險鍵 ['core.hookspath', 'diff.x.textconv', 'include.path']
+[★Y] C04 UTF-8 BOM 開頭的 [include]（git 會略過檔首 BOM） → v7 pass；git 採用的危險鍵 ['core.hookspath', 'diff.x.textconv', 'include.path']
+[通過] C05 CRLF 換行的 [includeIf] → v7 rc5；git 採用的危險鍵 ['core.hookspath', 'diff.x.textconv', 'includeif.gitdir:/.path']
+[★誤擋] C06 值的反斜線續行把 [alias] 包進值（git 視為值；v7 若視為區段 → 誤擋） → v7 rc5；git 採用的危險鍵 無
+[通過] C07 子區段名含 ] 與 # 的 [diff "a]#"] textconv → v7 rc5；git 採用的危險鍵 ['diff.a]#.textconv']
+[通過] C08 舊式子區段 [diff.x] textconv → v7 rc5；git 採用的危險鍵 ['diff.x.textconv']
+[通過] C09 無值布林鍵 [core] fsmonitor（＝true） → v7 rc5；git 採用的危險鍵 ['core.fsmonitor']
+[通過] C10 extensions.worktreeConfig = 1 → v7 rc5；git 採用的危險鍵 ['extensions.worktreeconfig']
+[通過] C11 [filter "lfs"]（若日後啟用 git-lfs → 誤擋？） → v7 rc5；git 採用的危險鍵 ['filter.lfs.clean', 'filter.lfs.smudge']
+[通過] C12 鍵名大小寫 HooksPATH → v7 rc5；git 採用的危險鍵 ['core.hookspath']
+[通過] C13 區段標頭前有 Tab → v7 rc5；git 採用的危險鍵 ['core.hookspath', 'diff.x.textconv', 'include.path']
+[通過] C14 remote.origin.uploadpack／receivepack（只在 fetch／push 執行） → v7 pass；git 採用的危險鍵 無
+[通過] C15 [core] 同行接 ; 註解後的鍵（git 視為註解） → v7 pass；git 採用的危險鍵 無
+完成 15 項

@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
-"""GOV-03：trial_registry.csv 只增不改的追加與驗證工具（D-013、D-018 Q4、D-019；MON-58 G9）。
+"""GOV-03／GOV-05：trial_registry.csv 只增不改的追加與驗證工具（D-013、D-018 Q4、D-019、D-024；MON-58 G9、MON-58R H5、H6）。
 
 用法（python3 -I -B）：
-  gov03_registry.py verify            驗證 PREFIX（第 1～275 行）＋逐列鏈式雜湊（registry_chain.txt）；不符即非零結束
-  gov03_registry.py chain             只在「既有鏈與檔案一致」時，為檔尾新增列補寫鏈（首次建立時以 PREFIX 驗證為前提）
-  gov03_registry.py append-gov03      追加 GOV-03 的更正列（CORR-D016、CORR-D018-*）；先驗證、後追加、再補鏈；重複執行會拒絕
+  gov03_registry.py verify            完整驗證（見下）；不符即非零結束
+  gov03_registry.py tail              驗證後印出帳尾 N、N_upper（mtlib.p_adj_pipeline 由此讀，不接受呼叫端填值）
+  gov03_registry.py chain             只在「既有鏈與檔案一致、錨點全符」時，為檔尾新增列補寫鏈
+  gov03_registry.py append-gov03      追加 GOV-03 的更正列（歷史用；重複執行會拒絕）
 
-設計
-- 舊列不得改：PREFIX＝head -n 275 的 sha256（FREEZE.sha256 記載）；另以逐列鏈式雜湊 c_i＝sha256(c_{i-1} ∥ 第 i 行原始位元組)，
-  c_0＝sha256("GOV-03 registry chain v1")。registry_chain.txt 每行「行號<TAB>c_i」。任何舊行被改，自該行起的鏈全部不符。
-- 追加一律以檔案 'ab' 模式、CRLF、與 build_registry.py 相同的 csv 方言寫入；不重寫整檔。
-- 只讀 governance/ 內檔案；不讀 agents/。
+verify 的檢查（GOV-05 起；MON-58R H5、H6）
+  (1) PREFIX：head -n 275 的 sha256＝PREFIX_SHA。
+  (2) 逐列算術：表頭＝COLS；序＝1,2,…；計入試驗數為非負整數；累計N＝前列累計N＋本列計入試驗數；實跑格數非負。
+  (3) 逐列鏈：c_0＝sha256("GOV-03 registry chain v1")，c_i＝sha256(c_{i-1} ∥ sha256(第 i 行原始位元組))；registry_chain.txt 行號連續、
+      每值與重算相符，且鏈長＝檔案行數（截短或未補鏈即失敗）。
+  (4) 外部錨點：程式內 ANCHORS（AUDIT_MON58R 2.5 節與其後各次追加）＋FREEZE.sha256 的全部「# PREFIX」「# CHAIN」行；
+      每個錨點的前 n 行 sha256 與第 n 行鏈值都必須相符；鏈檔長度不得短於最大錨點（刪鏈檔後重建、截短鏈檔一律失敗）。
+  (5) 帳尾已凍結：檔案行數＝FREEZE 最大 CHAIN 行號（append 與 gov03_freeze 之間的過渡期以 allow_unfrozen_tail＝True 呼叫）。
+  (6) git 歷史（正本預設開啟）：自 FREEZE.sha256 進版後，每個 commit 的帳本必須是現檔的逐位元前綴；每版鏈檔的每個鏈值必須與現鏈相同；
+      每版 FREEZE 的 PREFIX／CHAIN 錨點仍須成立。git 只讀（log、show、cat-file）。
+- 追加一律以檔案 'ab' 模式、CRLF、與 build_registry.py 相同的 csv 方言寫入；不重寫整檔；計入試驗數與實跑格數不得為負（只增不減）。
+- 只讀 governance/ 內檔案（與唯讀 git）；不讀 agents/。
 """
-import csv, hashlib, io, sys
+import csv, hashlib, io, re, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,6 +32,14 @@ PREFIX_SHA = 'c4a175121ff8f5719da93afcb80d8e944707a8a3c7821aff600f2ba9c6ea271e'
 SEED = hashlib.sha256('GOV-03 registry chain v1'.encode()).hexdigest()
 COLS = ['序', '題目代號', '日期', '家族', '家族名稱', '事前登記', 'PREREG_sha256', '計入試驗數', '實跑格數', '累計N', '帳上累計記錄值',
         '來源檔', '結論', 'MON稽核', '保存序列數估', '序列覆蓋', '序列檔', '對帳備註']
+
+# 外部錨點（行數, 第 n 行鏈值, 前 n 行 sha256）。285：AUDIT_MON58R 2.5 節（GOV-03 帳尾）；325：GOV-04 帳尾；337：GOV-05 帳尾。
+# 之後每次追加由 gov03_freeze.py 把新錨點寫入 FREEZE.sha256（逐次累加，不刪舊行）；MON 依 D-024 K4 核對。
+ANCHORS = [
+    (285, '0516dac00db26a3123e9d4b46b212557c72c346cadb287ff74ae4e982606dd13', 'd1ebd1372481bb4cae28924d61f0ac67ee9bff3730308c5add47e8366e47d2e8'),
+    (325, '20d7594641027312567edfddc53016f3b06387da707022be6205526db089bd32', '9c397bb72595517c7bad0861026c9eccbbda8dd6d51871ff335b17999587744c'),
+    (337, '3c882710819a0aee64600ffecf9b34a4b644fcc8635ae43ab5c7759612548d58', '8a06d99fe84821e83fea89110ee294dde89ea2450e3bc2cf54010b9f34c9a83c'),
+]
 
 
 class RegistryError(RuntimeError):
@@ -45,45 +61,174 @@ def chain_of(lines):
     return out
 
 
-def read_chain(path=CHAIN):
-    if not Path(path).exists():
-        return []
+def _parse_chain_text(txt):
     rows = []
-    for s in Path(path).read_text(encoding='utf8').splitlines():
-        if not s or s.startswith('#'):
+    for ln in txt.splitlines():
+        if not ln or ln.startswith('#'):
             continue
-        i, h = s.split('\t')
+        i, h = ln.split('\t')
         rows.append((int(i), h))
     return rows
 
 
-def verify(reg=REG, chain=CHAIN, require_chain=True):
-    """回傳 dict(lines, prefix_ok, chain_ok, chain_len)。任何不符即 RegistryError。"""
+def read_chain(path=CHAIN):
+    if not Path(path).exists():
+        return []
+    return _parse_chain_text(Path(path).read_text(encoding='utf8'))
+
+
+def freeze_anchors(text):
+    """FREEZE 文字 → (prefixes [(n, sha)], chains [(n, head)])。"""
+    pre, ch = [], []
+    for ln in text.splitlines():
+        m = re.match(r'^# PREFIX ([0-9a-f]{64})\s+trial_registry\.csv\[行1-(\d+)\]', ln)
+        if m:
+            pre.append((int(m.group(2)), m.group(1)))
+        m = re.match(r'^# CHAIN (\d+) ([0-9a-f]{64})\b', ln)
+        if m:
+            ch.append((int(m.group(1)), m.group(2)))
+    return pre, ch
+
+
+def check_rows(lines):
+    """逐列算術（MON-58R H6）。回傳 (N, rows)。"""
+    rows = list(csv.reader(io.StringIO(b''.join(lines).decode('utf8'), newline='')))
+    if rows[0] != COLS:
+        raise RegistryError('表頭欄位與 COLS 不符')
+    cum = 0
+    for k, r in enumerate(rows[1:], start=1):
+        d = dict(zip(COLS, r))
+        if len(r) != len(COLS):
+            raise RegistryError(f'第 {k} 列欄數 {len(r)} ≠ {len(COLS)}')
+        try:
+            seq, inc, tot = int(d['序']), int(d['計入試驗數']), int(d['累計N'])
+            run = int(d['實跑格數']) if d['實跑格數'].strip() else 0
+        except ValueError:
+            raise RegistryError(f'第 {k} 列 序／計入試驗數／累計N／實跑格數 不是整數')
+        if seq != k:
+            raise RegistryError(f'第 {k} 列序號為 {seq}（不連續）')
+        if inc < 0 or run < 0:
+            raise RegistryError(f'第 {k} 列計入試驗數或實跑格數為負（帳本只增不減）')
+        cum += inc
+        if tot != cum:
+            raise RegistryError(f'第 {k} 列累計N {tot} ≠ 前列累計＋增量 {cum}')
+    return cum, rows
+
+
+def _git(args):
+    r = subprocess.run(['git', '-C', str(HERE)] + args, capture_output=True, timeout=60)
+    if r.returncode != 0:
+        raise RegistryError('git 讀取失敗：' + ' '.join(args) + '：' + r.stderr.decode('utf8', 'replace')[:200])
+    return r.stdout
+
+
+def git_history():
+    """唯讀 git：自 FREEZE.sha256 進版起，帳本、鏈檔、FREEZE 的歷次版本（bytes／text）。"""
+    prefix = _git(['rev-parse', '--show-prefix']).decode().strip()
+    out = {'registry': [], 'chain': [], 'freeze': []}
+    for key, name in (('registry', 'trial_registry.csv'), ('chain', 'registry_chain.txt'), ('freeze', 'FREEZE.sha256')):
+        for c in _git(['log', '--format=%H', '--', name]).decode().split():
+            fz = subprocess.run(['git', '-C', str(HERE), 'cat-file', '-e', f'{c}:{prefix}FREEZE.sha256'], capture_output=True).returncode == 0
+            if not fz:                     # 凍結（GOV-02，D-013）之前的建置版不在只增不改範圍
+                continue
+            b = _git(['show', f'{c}:{prefix}{name}'])
+            out[key].append((c[:8], b))
+    return out
+
+
+def check_history(lines, stored, calc, hist):
+    """MON-58R H5：歷次 git 版本必須是現況的前綴／子集。"""
+    cur = b''.join(lines)
+    for c, b in hist.get('registry', []):
+        if not cur.startswith(b):
+            raise RegistryError(f'git {c} 的 trial_registry.csv 不是現檔前綴（舊列被改或刪）')
+    sd = dict(stored)
+    for c, b in hist.get('chain', []):
+        for i, h in _parse_chain_text(b.decode('utf8')):
+            if sd.get(i) != h or calc[i - 1] != h:
+                raise RegistryError(f'git {c} 的 registry_chain.txt 第 {i} 行鏈值與現鏈不符（鏈被重建）')
+    for c, b in hist.get('freeze', []):
+        pre, ch = freeze_anchors(b.decode('utf8'))
+        _check_anchors(lines, calc, pre, ch, f'git {c} FREEZE')
+    return len(hist.get('registry', [])) + len(hist.get('chain', [])) + len(hist.get('freeze', []))
+
+
+def _check_anchors(lines, calc, prefixes, chains, src):
+    for n, sha in prefixes:
+        if len(lines) < n or hashlib.sha256(b''.join(lines[:n])).hexdigest() != sha:
+            raise RegistryError(f'{src} 錨點 PREFIX 1～{n} 不符（舊列被改或刪）')
+    for n, h in chains:
+        if len(lines) < n or calc[n - 1] != h:
+            raise RegistryError(f'{src} 錨點 CHAIN 第 {n} 行不符（舊列被改、鏈被重建）')
+
+
+def verify(reg=REG, chain=CHAIN, require_chain=True, freeze=None, allow_unfrozen_tail=False, git=None, history=None):
+    """回傳 dict(lines, prefix_ok, chain_ok, chain_len, head, N, anchors, git_versions)。任何不符即 RegistryError。
+    freeze：FREEZE 路徑（預設與 reg 同資料夾）；git：None＝只對正本查 git；history：測試用，直接給 git_history() 形式的歷史。"""
+    reg, chain = Path(reg), Path(chain)
     lines = raw_lines(reg)
     if len(lines) < PREFIX_LINES:
         raise RegistryError(f'行數 {len(lines)} < {PREFIX_LINES}（舊列遺失）')
     pre = hashlib.sha256(b''.join(lines[:PREFIX_LINES])).hexdigest()
     if pre != PREFIX_SHA:
         raise RegistryError(f'PREFIX 不符：{pre}（舊列被改）')
-    stored = read_chain(chain)
-    if not stored:
-        if require_chain:
-            raise RegistryError('registry_chain.txt 不存在或為空')
-        return dict(lines=len(lines), prefix_ok=True, chain_ok=None, chain_len=0)
+    N, _ = check_rows(lines)
     calc = chain_of(lines)
+    fz = Path(freeze) if freeze else reg.parent / 'FREEZE.sha256'
+    if not fz.exists():
+        raise RegistryError('FREEZE.sha256 不存在（外部錨點遺失）')
+    fpre, fch = freeze_anchors(fz.read_text(encoding='utf8'))
+    if not fch:
+        raise RegistryError('FREEZE.sha256 沒有 CHAIN 錨點')
+    _check_anchors(lines, calc, [(n, s) for n, _, s in ANCHORS] + fpre, [(n, h) for n, h, _ in ANCHORS] + fch, '外部')
+    max_anchor = max([n for n, _, _ in ANCHORS] + [n for n, _ in fch])
+    stored = read_chain(chain)
+    if len(stored) < max_anchor:
+        raise RegistryError(f'鏈檔只有 {len(stored)} 行，短於錨點 {max_anchor} 行（鏈檔被截短或刪除重建）')
     if len(stored) > len(lines):
         raise RegistryError(f'鏈長 {len(stored)} > 檔案行數 {len(lines)}（列被刪）')
+    if [i for i, _ in stored] != list(range(1, len(stored) + 1)):
+        raise RegistryError('鏈檔行號不連續')
     for i, h in stored:
         if calc[i - 1] != h:
             raise RegistryError(f'第 {i} 行鏈式雜湊不符（該行或其前某行被改）')
-    if [i for i, _ in stored] != list(range(1, len(stored) + 1)):
-        raise RegistryError('鏈檔行號不連續')
-    return dict(lines=len(lines), prefix_ok=True, chain_ok=True, chain_len=len(stored), head=calc[len(stored) - 1])
+    if require_chain and len(stored) != len(lines):
+        raise RegistryError(f'鏈長 {len(stored)} ≠ 檔案行數 {len(lines)}（鏈檔被截短或新增列未補鏈）')
+    frozen_n = max(n for n, _ in fch)
+    if not allow_unfrozen_tail and len(lines) != frozen_n:
+        raise RegistryError(f'帳尾 {len(lines)} 行未凍結（FREEZE 最大 CHAIN＝{frozen_n}）；追加後須執行 gov03_freeze.py')
+    if git is None:
+        git = reg.resolve() == REG.resolve()
+    nv = 0
+    if history is not None or git:
+        nv = check_history(lines, stored, calc, history if history is not None else git_history())
+    return dict(lines=len(lines), prefix_ok=True, chain_ok=True, chain_len=len(stored), head=calc[len(stored) - 1], N=N,
+                anchors=len(ANCHORS) + len(fpre) + len(fch), frozen_lines=frozen_n, git_versions=nv)
+
+
+def tail(reg=REG, chain=CHAIN, **kw):
+    """帳尾（驗證後）：N＝最後一列累計N；N_upper＝第 275 列起更正列對帳備註「N_upper：a→b」鏈的最後 b。"""
+    v = verify(reg, chain, **kw)
+    _, rows = last_row(reg)
+    nu = None
+    for r in rows[274:]:
+        m = re.search(r'N_upper：([\d,]+)→([\d,]+)', r['對帳備註'])
+        if m:
+            prev = int(m.group(1).replace(',', ''))
+            if nu is not None and prev != nu:
+                raise RegistryError(f'第 {r["序"]} 列 N_upper 前值 {prev:,} 不接續上一列 {nu:,}')
+            nu = int(m.group(2).replace(',', ''))
+            if nu < prev:
+                raise RegistryError(f'第 {r["序"]} 列 N_upper 減少（只增不減）')
+    if nu is None or nu < v['N']:
+        raise RegistryError('無法自帳本讀出 N_upper')
+    return dict(N=v['N'], N_upper=nu, lines=v['lines'], last_seq=int(rows[-1]['序']), last_code=rows[-1]['題目代號'],
+                registry_sha256=hashlib.sha256(Path(reg).read_bytes()).hexdigest(), chain_head=v['head'])
 
 
 def write_chain(reg=REG, chain=CHAIN):
-    """先驗證既有鏈（或首次：只驗 PREFIX），再寫完整鏈。"""
-    verify(reg, chain, require_chain=False)
+    """先驗證既有鏈前綴與全部錨點（鏈檔不得短於錨點），再寫完整鏈。"""
+    verify(reg, chain, require_chain=False, allow_unfrozen_tail=True, git=False)
     lines = raw_lines(reg)
     calc = chain_of(lines)
     txt = '# GOV-03 逐列鏈式雜湊（MON-58 G9）。c_0＝sha256("GOV-03 registry chain v1")；c_i＝sha256(c_{i-1} ∥ sha256(第 i 行含 CRLF))。\n' \
@@ -99,10 +244,14 @@ def last_row(reg=REG):
 
 def append_rows(new_rows, reg=REG, chain=CHAIN):
     """new_rows：dict 清單（不含 序、累計N、帳上累計記錄值；由此處依上一列計算）。"""
-    verify(reg, chain, require_chain=False)
+    verify(reg, chain, require_chain=True, allow_unfrozen_tail=True)
     last, rows = last_row(reg)
     codes = {r['題目代號'] for r in rows}
     for r in new_rows:
+        for k in ('計入試驗數', '實跑格數'):
+            v = r.get(k, 0)
+            if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+                raise RegistryError(f'{r.get("題目代號")} 的 {k}＝{v!r} 不是非負整數（帳本只增不減；MON-58R H6）')
         if r['題目代號'] in codes:
             raise RegistryError(f'{r["題目代號"]} 已存在，拒絕重複追加')
     seq, cum = int(last['序']), int(last['累計N'])
@@ -187,6 +336,8 @@ def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'verify'
     if cmd == 'verify':
         print(verify())
+    elif cmd == 'tail':
+        print(tail())
     elif cmd == 'chain':
         print(write_chain())
     elif cmd == 'append-gov03':

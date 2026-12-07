@@ -389,20 +389,23 @@ if 'E' in GROUPS:
     daily(r, DAYS, N, start_idx=d_i + 1, over_from={d_i + 1: FORGE})
     st, m, _ = snap(r, D[N - 2])
     rec('E1', 'MON-57 E1-E1：竄改當天夾帶 2 個虛構未來市場日', 'rc5', st, st != 'rc5', str(m)[:200])
-    # E2 commit 時間早於父 599 秒／601 秒
+    # E2 commit 時間早於父 599／601 秒：父＝他組「進行中快照」commit（時間 T），tsd 每日 commit 由時鐘慢的容器在其後做出（時間 T−lag）
     for lag, exp in ((599, 'rc0'), (601, 'rc5')):
         r = new_repo(f'f5_skew{lag}'); daily(r, DAYS, N - 1)
-        at_day(DAYS[N]); write_tsd(r, DAYS[:N + 1]); commit(r, 'daily last', when=CLOCK[0] - pd.Timedelta(seconds=lag + 30))
+        at_day(DAYS[N]); (r / 'other.txt').write_text('wip'); T = CLOCK[0]; commit(r, 'WIP snapshot by other session', files=('other.txt',))
+        write_tsd(r, DAYS[:N + 1]); commit(r, 'daily last (container clock behind)', when=T - pd.Timedelta(seconds=lag))
         st, m, _ = snap(r, D[N - 2])
-        rec(f'E2_{lag}', f'最後一個每日 commit 的時間比父早 {lag} 秒（跨容器時鐘誤差）', exp, st, st != exp, str(m)[:200])
-    # E3 F5 rc5 沒有放行途徑：歷史中一個時間錯的 commit（例：容器時鐘慢 15 分）→ 該月往後所有使用都 rc5
+        rec(f'E2_{lag}', f'最後一個每日 commit 的時間比父（他組 commit）早 {lag} 秒（跨容器時鐘誤差）', exp, st, st != exp, str(m)[:200])
+    # E3 F5 rc5 沒有放行途徑：歷史中一個時間錯的 commit（容器時鐘慢 16 分、父為他組 commit）→ 涵蓋該月的往後每一次使用都 rc5
     r = new_repo('f5_brick'); daily(r, DAYS, N - 6)
-    at_day(DAYS[N - 5]); write_tsd(r, DAYS[:N - 4]); commit(r, 'daily (clock -15min)', when=CLOCK[0] - pd.Timedelta(minutes=16))
+    at_day(DAYS[N - 5]); (r / 'other.txt').write_text('wip'); T = CLOCK[0]; commit(r, 'WIP snapshot by other session', files=('other.txt',))
+    write_tsd(r, DAYS[:N - 4]); commit(r, 'daily (clock -16min)', when=T - pd.Timedelta(minutes=16))
     daily(r, DAYS, N, start_idx=N - 4)
     st, m, _ = snap(r, D[N - 2])
-    rec('E3', '一個每日 commit 的時鐘慢 16 分（早於父 commit）：之後每一次登錄／驗收／評估', 'rc5（設計）；但應有查明後的放行途徑', st,
-        'Y' if st == 'rc5' else '', 'F5 rc5 訊息與 SPEC P4 皆「不放行、須另出版本」；resolve_release 只支援 TSD-LATE／REFLOG。git 歷史不可改，一次時鐘錯誤即永久拒跑'
-        f'（涵蓋該月的每一組快照與 forward_eval）。{str(m)[:150]}')
+    st_b, m_b, _ = snap(r, D[N - 12])
+    rec('E3', '一個每日 commit 的時鐘慢 16 分（早於父＝他組 commit）：之後登錄（含終點在該 commit 之前很久的快照）', 'rc5（設計）；但應有查明後的放行途徑', f'{st}／{st_b}',
+        'Y' if st == 'rc5' and st_b == 'rc5' else '', 'F5 rc5 訊息與 SPEC P4 皆「不放行、須另出版本」；resolve_release 只支援 TSD-LATE／REFLOG。git 歷史不可改，一次時鐘錯誤即永久拒跑'
+        f'（涵蓋該月檔的每一組快照、驗收、閘門與 forward_eval）。{str(m)[:150]}')
     # E4 2027 真實情境：春節長假（工作日休市）、颱風停市（平日無資料）、補班週六（例行照跑、無新資料）、例行次日清晨 commit
     cal = list(pd.bdate_range('2026-12-01', '2027-03-05'))
     holidays = {'2027-01-01', '2027-02-03', '2027-02-04', '2027-02-05', '2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11', '2027-03-01'}   # 推定；颱風日另計
@@ -474,7 +477,7 @@ if 'G' in GROUPS:
     x2['volume'] = x2['volume'].astype('int64')
     x2.to_parquet(p, index=False)
     st, m, _ = snap(r, D[N - 2])
-    rec('G4', '例行未 commit、新列附加但 volume 欄型別由 float 變 int（值相同）', 'rc2（期望）', st, 'Y' if st == 'rc5' else '',
+    rec('G4', '例行未 commit、新列附加但 volume 欄型別由 float 變 int（值相同）', 'rc2（期望）', st, '觀察' if st == 'rc5' else '',
         '_wip_only 以 DataFrame.equals 比對，型別改變即判為「改了舊列」→ rc5；屬過嚴、會誤擋（只在例行改寫出格式時）' if st == 'rc5' else str(m)[:200])
 
 # ================================================================ P 效能與大量 merge（至 2027-12-31 的長歷史）

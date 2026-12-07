@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""GOV-03 單元測試（MON-58 G5～G9、G14；D-018 Q4、D-019）。只用合成資料與 governance/ 內檔案；不讀 agents/、不看任何候選報酬。
+"""GOV-03／GOV-05 單元測試（MON-58 G5～G9、G14；MON-58R H4～H6、H9、H10；D-018 Q4、D-019、D-023、D-024）。
+只用合成資料與 governance/ 內檔案；另讀 o5 族群檔的 member_id／F_long 兩欄（p_adj_pipeline 的 trial_ids 綁定），不看任何候選報酬。
 結果寫入本資料夾 gov03_test_results.json、gov03_test_log.txt（內容確定性：不含耗時，重跑雜湊不變）。
 用法：python3 -I -B research/tw_stock_selection/governance/test/test_gov03.py
 """
@@ -43,6 +44,29 @@ def ar_noise(rng, T, K, ar=0.2, sd=0.01):
     return e
 
 
+_MEM = list(csv.DictReader(M.MEMBERS_FILE.read_text(encoding='utf8').splitlines()))
+IDS_T = [r['member_id'] for r in _MEM if r['F_long'] == 'True'][:8]
+IDS_F = [r['member_id'] for r in _MEM if r['F_long'] == 'False'][:3]
+TAIL = GR.tail()
+
+
+def seal(judge, cand, prereg):
+    """模擬 judge（BENCH-01 v1.5 契約）在 sha256 欄記錄各版本與候選序列指紋，並把 judge 指紋與版本清單寫入 prereg（MT_SPEC v1.3 10.2）。"""
+    sh = {}
+    for v in judge.get('variants', {}):
+        sh[f'{v}:bvol'] = 'x' * 64; sh[f'{v}:bvol_ref'] = 'x' * 64
+        for X in M.BENCHES:
+            cX = (cand.get(v) or {}).get(X) or {}
+            for fk, suf in (('D', ''), ('M', '_M')):
+                for t in ('d', 'dtilde'):
+                    a = (cX.get(fk) or {}).get(t)
+                    if a is not None:
+                        sh[f'{v}:{t}{suf}:{X}'] = M.excess_sha256(a)
+    judge['sha256'] = sh
+    prereg['judge_sha256'] = M.judge_sha256(judge); prereg['variants'] = list(judge.get('variants', {}))
+    return judge, cand, prereg
+
+
 def make_inputs(T=1200, K=8, seed=1, cand_mu=0.0, cand_mu_tilde=None, freq_m=False):
     rng = np.random.default_rng(seed)
     cand = {}
@@ -51,23 +75,32 @@ def make_inputs(T=1200, K=8, seed=1, cand_mu=0.0, cand_mu_tilde=None, freq_m=Fal
         dt = ar_noise(rng, T, 1)[:, 0] + (cand_mu if cand_mu_tilde is None else cand_mu_tilde)
         cand[X] = {'D': {'d': d, 'dtilde': dt}}
     vers = {X: {'d': ar_noise(rng, T, K), 'dtilde': ar_noise(rng, T, K)} for X in M.BENCHES}
-    fam = [dict(name='F_daily', freq='D', window='full', trial_ids=[f'c{i}' for i in range(K)], in_N=[i < 5 for i in range(K)], versions=vers)]
+    fam = [dict(name='F_daily', freq='D', window='full', trial_ids=IDS_T[:5] + IDS_F[:K - 5], in_N=[i < 5 for i in range(K)], versions=vers)]
     if freq_m:
-        fam.append(dict(name='F_month', freq='M', window='full', trial_ids=[f'm{i}' for i in range(K)], in_N=[True] * K,
+        fam.append(dict(name='F_month', freq='M', window='full', trial_ids=IDS_T[:K], in_N=[True] * K,
                         versions={X: {'d': ar_noise(rng, 60, K), 'dtilde': ar_noise(rng, 60, K)} for X in M.BENCHES}))
     judge = {'variants': {'realized': {'p_raw': {X: 0.004 for X in M.BENCHES},
                                        'detail': {X: {'h': 1.1, 'n_days': T} for X in M.BENCHES}}}}
-    prereg = dict(N=5676, N_upper=10741, V=0.25 / 252, B=10000, seed=7, alpha=0.05)
-    return judge, {'realized': cand}, fam, prereg
+    prereg = dict(V=0.25 / 252, B=10000, seed=7, alpha=0.05)
+    J, C, P = seal(judge, {'realized': cand}, prereg)
+    return J, C, fam, P
 
 
 # ================================================================ G5：MT_SPEC v1.2 與 CORR-D016
 spec = (GOV / 'MULTIPLE_TESTING_SPEC.txt').read_text(encoding='utf8')
-body = spec[:spec.index('附錄 B：v1.1 原文')]
-v11 = spec[spec.index('附錄 B：v1.1 原文'):].split('\n', 2)[2]
-check('G5-01 MT_SPEC 現行版為 v1.2，v1.1 全文逐字在附錄 B（sha256 與 v1.1 定版相同）',
-      spec.startswith('GOV-02／GOV-03 多重測試與過度擬合檢定方法規格（MULTIPLE_TESTING_SPEC）v1.2')
+MARK_C = '\n附錄 C：v1.2 原文（逐字保留，2026-12-07 GOV-03 定版；FREEZE 歷史 sha256 cabe976f…）\n'
+body13 = spec[:spec.index(MARK_C)]
+v12 = spec[spec.index(MARK_C) + len(MARK_C):]
+body = v12[:v12.index('附錄 B：v1.1 原文')]          # v1.2 本文（G5-02、G5-03、G8-06 的歷史斷言沿用）
+v11 = v12[v12.index('附錄 B：v1.1 原文'):].split('\n', 2)[2]
+check('G5-01 MT_SPEC 現行版為 v1.3；v1.2 全文逐字在附錄 C（sha256＝v1.2 定版 cabe976f…）；v1.1 全文仍在其附錄 B（b7224f61…）',
+      spec.startswith('GOV-02／GOV-03／GOV-05 多重測試與過度擬合檢定方法規格（MULTIPLE_TESTING_SPEC）v1.3')
+      and hashlib.sha256(v12.encode('utf8')).hexdigest() == 'cabe976f76544a6104a14a3ca72a03980169035b6eeb9f14ee9b0a7a0ccb50f9'
       and hashlib.sha256(v11.encode('utf8')).hexdigest() == 'b7224f615409b93c015fa0a261fc1daf972a8cb0836c26161622a8616ed6967c')
+check('G5-08 v1.3 本文：帳尾 6,334／11,734、GOV-04（＋612／＋901）與 GOV-05（＋46／＋92）增量、D-023(4) 模型內估計不計（1,624）',
+      all(x in body13 for x in ('6,334', '11,734', '＋612', '＋901', '＋46', '＋92', '1,624', 'D-023(4)')))
+check('G5-09 H9：v1.3 本文不再有「回填 benchlib.evaluate」「evaluate(p_adj」「兩個檔」等舊敘述',
+      not any(x in body13 for x in ('回填 benchlib.evaluate', 'evaluate(p_adj', '兩個檔')))
 check('G5-02 v1.2 本文含 D-016 N_upper 9,857、現行 N 5,676／N_upper 10,741、BVOL_REF 三欄 p_adj、對數口徑 h、第十節管線',
       all(x in body for x in ('9,857', '5,676', '10,741', "{'BVOL', 'B0050', 'BVOL_REF'}", 'benchlib.vol_ratio_h', '十、一站式判定管線')))
 check('G5-03 9.2「NaN 落入 L 分支」與 4.4c「交集版」舊敘述已標為 v1.2 BENCH 行為並更新',
@@ -80,14 +113,22 @@ check('G5-04 registry 有 CORR-D016 更正列：N 增量 0、結論以「更正�
 cum, ok_chain = 0, True
 for r in rows:
     cum += int(r['計入試驗數']); ok_chain &= int(r['累計N']) == cum
-check('G5-05 registry 逐列累計 N 無誤、最後一列＝5,676、序號連續', ok_chain and cum == 5676 and [int(r['序']) for r in rows] == list(range(1, len(rows) + 1)),
-      N=cum, rows=len(rows))
-nu = None
+check('G5-05 registry 逐列累計 N 無誤、序號連續；第 285 行（序 284，GOV-03 帳尾）快照＝5,676，帳尾 ≥ 5,676（D-023(1)）',
+      ok_chain and int(rows[283]['累計N']) == 5676 and rows[283]['序'] == '284' and cum >= 5676
+      and [int(r['序']) for r in rows] == list(range(1, len(rows) + 1)), N=cum, rows=len(rows))
+nu, nu284, nu_ok = None, None, True
 for r in rows[274:]:
     s = r['對帳備註']
     if 'N_upper：' in s:
-        nu = int(s.split('N_upper：')[1].split('→')[1].split('（')[0].split('；')[0].replace(',', ''))
-check('G5-06 更正列對帳備註的 N_upper 鏈終值＝10,741（＝9,857＋754＋14＋116）', nu == 10741 == 9857 + 754 + 14 + 116, N_upper=nu)
+        a_, b_ = s.split('N_upper：')[1].split('（')[0].split('；')[0].split('→')
+        a_, b_ = int(a_.replace(',', '')), int(b_.replace(',', ''))
+        nu_ok &= (nu is None or a_ == nu) and b_ >= a_
+        nu = b_
+    if r['序'] == '284':
+        nu284 = nu
+check('G5-06 N_upper 鏈連續且只增不減；第 285 行快照＝10,741（＝9,857＋754＋14＋116），帳尾 ≥ 10,741（D-023(1)）',
+      nu_ok and nu284 == 10741 == 9857 + 754 + 14 + 116 and nu >= 10741, N_upper=nu)
+check('G5-10 gov03_registry.tail 讀出的帳尾＝逐列重算（N、N_upper）', TAIL['N'] == cum and TAIL['N_upper'] == nu, N=TAIL['N'], N_upper=TAIL['N_upper'])
 gov03 = [r for r in rows if r['題目代號'].startswith('CORR-D018-')]
 check('G5-07 GOV-03 更正列 8 列，計入合計 754、全部 帳上累計記錄值＝累計N', len(gov03) == 8 and sum(int(r['計入試驗數']) for r in gov03) == 754
       and all(r['帳上累計記錄值'] == r['累計N'] for r in gov03))
@@ -122,7 +163,7 @@ check('G6-06 評估窗 <1,000 日 → p_used＝max(p_c, p_u)', abs(a3['p_used'] 
 # 多 σ* 版本取最大
 J4, C4, F4, P4 = make_inputs(T=400, seed=5)
 J4['variants']['declared'] = json.loads(json.dumps(J4['variants']['realized'])); J4['variants']['declared']['p_raw'] = {X: 0.2 for X in M.BENCHES}
-C4['declared'] = C4['realized']
+C4['declared'] = C4['realized']; seal(J4, C4, P4)
 o4 = M.p_adj_pipeline(J4, C4, F4, P4)
 check('G6-07 多個 σ* 版本（宣告／實現）→ 各欄取跨版最大', all(o4['p_adj_final'][X] == max(o4['per_variant'][v][X]['p_adj'] for v in o4['per_variant'])
                                                        for X in M.BENCHES) and o4['p_adj_final']['BVOL'] >= o4['per_variant']['declared']['BVOL']['p_adj'])
@@ -136,6 +177,7 @@ J5['variants'] = {
 rng5 = np.random.default_rng(81)
 C5 = {v: {X: {'D': {'d': ar_noise(rng5, 400, 1)[:, 0], 'dtilde': ar_noise(rng5, 400, 1)[:, 0]}} for X in M.BENCHES} for v in J5['variants']}
 del C5['ex_post']['BVOL']['D']['dtilde']
+seal(J5, C5, P5)
 o5 = M.p_adj_pipeline(J5, C5, F5, P5)
 ep = o5['per_variant']['ex_post']['BVOL']
 check('G6-10 D-021：ex_post 無 h → 不暫定、h＝1、d̃＝d（兩版 DSR 相同）', o5['status'] == '定版' and ep['h_used'] == 1.0
@@ -144,25 +186,29 @@ check('G6-11 D-021：每個 variant 的 excess 都進族群（每次 SPA 另含�
       all(o5['per_variant'][v][X]['p_spa_argmax']['n_sibling_variants'] == 2 for v in o5['per_variant'] for X in M.BENCHES))
 check('G6-12 D-021：各基準鍵 p_adj 取三個 variants 的最大值',
       all(o5['p_adj_final'][X] == max(o5['per_variant'][v][X]['p_adj'] for v in o5['per_variant']) for X in M.BENCHES))
-J6 = json.loads(json.dumps(J5)); J6['variants']['realized_preoos']['h'] = None
-check('G6-13 非 ex_post 版本缺 h 仍暫定', M.p_adj_pipeline(J6, C5, F5, P5)['status'] == '暫定')
-check('G6-08 judge 以 JSON 字串輸入亦可', M.p_adj_pipeline(json.dumps(J), C, F, P)['p_adj_final'] == out['p_adj_final'])
+J6 = json.loads(json.dumps(J5)); J6['variants']['realized_preoos']['h'] = None; P6 = dict(P5); seal(J6, C5, P6)
+check('G6-13 非 ex_post 版本缺 h 仍暫定', M.p_adj_pipeline(J6, C5, F5, P6)['status'] == '暫定')
+Js = json.dumps(J, ensure_ascii=False)
+check('G6-08 judge 以原始 JSON 字串輸入（prereg 記錄該字串的 sha256）結果相同',
+      M.p_adj_pipeline(Js, C, F, dict(P, judge_sha256=hashlib.sha256(Js.encode('utf8')).hexdigest()))['p_adj_final'] == out['p_adj_final'])
 # 暫定條件
 prov = {}
 Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Px['B'] = 2000; prov['B<10000'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
 Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Px['alpha'] = 0.5; prov['alpha≠0.05'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); del Px['N_upper']; prov['缺 N_upper'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Px['B'] = '10000'; prov['B 為字串'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
 Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Px['V'] = None; prov['缺 V'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Jx['variants']['realized']['p_raw']['BVOL_REF'] = float('nan'); prov['p_raw NaN'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Jx['variants']['realized']['detail']['B0050']['h'] = None; prov['缺 h'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Jx['variants']['realized']['p_raw']['BVOL_REF'] = float('nan'); seal(Jx, Cx, Px); prov['p_raw NaN'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Jx['variants']['realized']['detail']['B0050']['h'] = None; seal(Jx, Cx, Px); prov['缺 h'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
 Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); prov['族群為空'] = M.p_adj_pipeline(Jx, Cx, [], Px)
 Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); del Fx[0]['versions']['BVOL_REF']; prov['族群缺 BVOL_REF 近似'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Cx['realized']['BVOL']['D']['d'][10] = np.nan; prov['候選含缺值'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Cx['realized']['BVOL']['D']['d'] = Cx['realized']['BVOL']['D']['d'][:-5]; prov['長度≠n_days'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); del Cx['realized']['BVOL_REF']; prov['候選缺 BVOL_REF'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Cx['realized']['BVOL']['D']['d'][10] = np.nan; seal(Jx, Cx, Px); prov['候選含缺值'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Cx['realized']['BVOL']['D']['d'] = Cx['realized']['BVOL']['D']['d'][:-5]; seal(Jx, Cx, Px); prov['長度≠n_days'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); del Cx['realized']['BVOL_REF']; seal(Jx, Cx, Px); prov['候選缺 BVOL_REF'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
 Jx, Cx, Fx, Px = make_inputs(T=300, seed=6, freq_m=True); prov['月頻族群但候選缺月頻'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
 Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Fx[0]['trial_ids'] = Fx[0]['trial_ids'][:-1]; Fx[0]['in_N'] = Fx[0]['in_N'][:-1]; prov['trial_ids 不符'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
-prov['judge 無 variants'] = M.p_adj_pipeline({}, C, F, P)
+prov['judge 無 variants'] = M.p_adj_pipeline({}, C, F, dict(P, judge_sha256=M.judge_sha256({}), variants=[]))
+Jx, Cx, Fx, Px = make_inputs(T=300, seed=6); Jx['sha256'] = {k: v for k, v in Jx['sha256'].items() if ':d' not in k}
+Px['judge_sha256'] = M.judge_sha256(Jx); prov['judge 未記錄候選 sha（BENCH v1.4 舊輸出）'] = M.p_adj_pipeline(Jx, Cx, Fx, Px)
 for k, o in prov.items():
     check(f'G6-09 缺漏「{k}」→ 暫定且 p_adj_final＝None', o['status'] == '暫定' and o['p_adj_final'] is None and len(o['reasons']) >= 1,
           first_reason=o['reasons'][0] if o['reasons'] else '')
@@ -204,7 +250,8 @@ check('G8-02 MON-58：N_upper 9,857 → 1,501；LONG-S32 200 條入族群 → 1,
 check('G8-03 v1.2 定版估計：N 5,676、N_upper 10,741、族群 3,804＋4,553 → 2,384（N_upper 口徑較嚴）',
       e['n_missing'] == 2384 and e['chosen'] == 'N_upper' and e['caliber_N'] == 1872)
 check('G8-04 管線以實際 trial_ids 計算 N_missing（合成族群 8 條、其中 5 條屬 N）',
-      out['n_missing']['n_missing'] == max(5676 - 5, 10741 - 8) and out['n_family_trials'] == 8 and out['n_family_trials_in_N'] == 5)
+      out['n_missing']['n_missing'] == max(TAIL['N'] - 5, TAIL['N_upper'] - 8) and out['n_family_trials'] == 8 and out['n_family_trials_in_N'] == 5
+      and out['N'] == TAIL['N'] and out['N_upper'] == TAIL['N_upper'])
 check('G8-05 輸入矛盾報錯：N_upper<N、族群屬 N 數 > 總數', raises(lambda: M.n_missing(10, 5, 0, 0), ValueError) and raises(lambda: M.n_missing(10, 20, 5, 3), ValueError))
 check('G8-06 MT_SPEC v1.2 寫明 1,298 停用、1,501 與 2,384', all(x in body for x in ('1,298 停用', '1,501', '2,384')))
 
@@ -231,6 +278,7 @@ try:
     check('G9-04 前 275 行被改 → guard 拒絕', raises(lambda: br.refuse_if_frozen(cp), br.FrozenRegistryError))
     # 逐列鏈
     shutil.copy(GOV / 'trial_registry.csv', cp / 'trial_registry.csv'); shutil.copy(GOV / 'registry_chain.txt', cp / 'registry_chain.txt')
+    shutil.copy(GOV / 'FREEZE.sha256', cp / 'FREEZE.sha256')
     v = GR.verify(cp / 'trial_registry.csv', cp / 'registry_chain.txt')
     check('G9-05 正本 verify 通過（PREFIX＋全鏈）', v['prefix_ok'] and v['chain_ok'] and v['chain_len'] == v['lines'], lines=v['lines'])
     raw = (cp / 'trial_registry.csv').read_bytes(); L_ = raw.split(b'\r\n')
@@ -245,18 +293,118 @@ try:
           and (cp / 'trial_registry.csv').read_bytes() == (GOV / 'trial_registry.csv').read_bytes())
     newr = dict(dup[0]); newr['題目代號'] = 'CORR-TEST-ONLY'; newr['計入試驗數'] = 3
     (head, n), seq, cumN = GR.append_rows([newr], cp / 'trial_registry.csv', cp / 'registry_chain.txt')
-    v2 = GR.verify(cp / 'trial_registry.csv', cp / 'registry_chain.txt')
+    v2 = GR.verify(cp / 'trial_registry.csv', cp / 'registry_chain.txt', allow_unfrozen_tail=True)
     check('G9-09 合法追加（副本）：累計 N＋3、鏈延長且驗證通過、舊行位元組不變',
-          cumN == 5679 and v2['chain_len'] == n == v['lines'] + 1 and (cp / 'trial_registry.csv').read_bytes().startswith((GOV / 'trial_registry.csv').read_bytes()))
+          cumN == TAIL['N'] + 3 and v2['chain_len'] == n == v['lines'] + 1 and (cp / 'trial_registry.csv').read_bytes().startswith((GOV / 'trial_registry.csv').read_bytes()))
+    check('G16-01 H5：追加後未執行 gov03_freeze → 嚴格 verify 拒絕（帳尾未凍結）',
+          raises(lambda: GR.verify(cp / 'trial_registry.csv', cp / 'registry_chain.txt'), GR.RegistryError))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
+
+# ================================================================ G15：H4 管線輸入綁定（MON-58R P3b／P3c／P4／P5／P6b／P7）
+PE = M.PipelineInputError
+Jb, Cb, Fb, Pb = make_inputs(T=300, seed=21)
+ob = M.p_adj_pipeline(Jb, Cb, Fb, Pb)
+check('G15-01 綁定完整 → 定版；N、N_upper 取自帳尾；輸出記錄 judge、prereg、候選、族群、帳本、族群檔、mtlib 的 sha',
+      ob['status'] == '定版' and ob['N'] == TAIL['N'] and ob['N_upper'] == TAIL['N_upper']
+      and ob['inputs_sha256']['judge'] == Pb['judge_sha256'] and ob['inputs_sha256']['registry']['sha256'] == TAIL['registry_sha256']
+      and ob['inputs_sha256']['mtlib'] == hashlib.sha256((GOV / 'mtlib.py').read_bytes()).hexdigest()
+      and len(ob['inputs_sha256']['candidate']) == 6 and 'F_daily' in ob['inputs_sha256']['families'] and ob['inputs_sha256']['members']['sha256'])
+check('G15-02 MON-58R P5：prereg 填 N＝1 → 拒絕（PipelineInputError）', raises(lambda: M.p_adj_pipeline(Jb, Cb, Fb, dict(Pb, N=1)), PE))
+check('G15-03 prereg 填 N_upper≠帳尾 → 拒絕；填與帳尾相同則照常', raises(lambda: M.p_adj_pipeline(Jb, Cb, Fb, dict(Pb, N_upper=10741)), PE)
+      and M.p_adj_pipeline(Jb, Cb, Fb, dict(Pb, N=TAIL['N'], N_upper=TAIL['N_upper']))['p_adj_final'] == ob['p_adj_final'])
+Fz = [dict(Fb[0])]; Tz = len(Cb['realized']['BVOL']['D']['d'])
+Fz[0]['trial_ids'] = Fb[0]['trial_ids'] + [f'fake_{i}' for i in range(280)]; Fz[0]['in_N'] = Fb[0]['in_N'] + [True] * 280
+Fz[0]['versions'] = {X: {t: np.column_stack([Fb[0]['versions'][X][t], np.full((Tz, 280), -0.05)]) for t in ('d', 'dtilde')} for X in M.BENCHES}
+check('G15-04 MON-58R P6b：族群灌入 280 個假 trial_id → 拒絕', raises(lambda: M.p_adj_pipeline(Jb, Cb, Fz, Pb), PE))
+Fw = [dict(Fb[0])]; Fw[0]['in_N'] = [True] * len(Fb[0]['in_N'])
+Fd = [dict(Fb[0])]; Fd[0]['trial_ids'] = [Fb[0]['trial_ids'][0]] * len(Fb[0]['trial_ids'])
+check('G15-05 真 trial_id 但 in_N 與族群檔 F_long 不符 → 拒絕；同族群重複 id → 拒絕',
+      raises(lambda: M.p_adj_pipeline(Jb, Cb, Fw, Pb), PE) and raises(lambda: M.p_adj_pipeline(Jb, Cb, Fd, Pb), PE))
+J7 = json.loads(json.dumps(Jb)); J7['variants']['realized']['p_raw']['BVOL'] = 0.01
+check('G15-06 MON-58R P7：改 judge JSON 的 p_raw（sha 未變）→ 拒絕', raises(lambda: M.p_adj_pipeline(J7, Cb, Fb, Pb), PE))
+Jv, Cv, Fv, Pv = make_inputs(T=300, seed=22)
+Jv['variants']['declared'] = json.loads(json.dumps(Jv['variants']['realized'])); Cv['declared'] = {X: {'D': {k: a + 0.001 for k, a in Cv['realized'][X]['D'].items()}} for X in M.BENCHES}
+seal(Jv, Cv, Pv)
+Jdel = json.loads(json.dumps(Jv)); del Jdel['variants']['declared']; Cdel = {'realized': Cv['realized']}
+check('G15-07 MON-58R P3b：刪 judge 一個 variant、只給剩下的候選（PREREG 不變）→ 拒絕', raises(lambda: M.p_adj_pipeline(Jdel, Cdel, Fv, Pv), PE))
+Pdel = dict(Pv, judge_sha256=M.judge_sha256(Jdel), variants=['realized'])
+check('G15-08 MON-58R P3c：刪 variant 並同步改 prereg 的 sha 與版本清單 → judge 自身 sha256 欄仍記錄被刪版本 → 拒絕',
+      raises(lambda: M.p_adj_pipeline(Jdel, Cdel, Fv, Pdel), PE))
+check('G15-09 judge variants 與 PREREG 凍結清單不同 → 拒絕', raises(lambda: M.p_adj_pipeline(Jv, Cv, Fv, dict(Pv, variants=['realized'])), PE))
+C8 = json.loads(json.dumps({v: {X: {'D': {k: list(a) for k, a in Cb[v][X]['D'].items()}} for X in M.BENCHES} for v in Cb}))
+C8['realized']['BVOL']['D']['d'][0] += 0.001
+check('G15-10 MON-58R P4：候選超額序列與 judge 記錄的 sha 不同（長度相同）→ 拒絕', raises(lambda: M.p_adj_pipeline(Jb, C8, Fb, Pb), PE))
+J9 = json.loads(json.dumps(Jb)); del J9['variants']['realized']['p_raw']['B0050']; P9 = dict(Pb); seal(J9, Cb, P9)
+check('G15-11 judge 缺某基準的 p_raw 鍵 → 拒絕', raises(lambda: M.p_adj_pipeline(J9, Cb, Fb, P9), PE))
+check('G15-12 prereg 缺 judge_sha256 → 暫定（不得定版）', M.p_adj_pipeline(Jb, Cb, Fb, {k: v for k, v in Pb.items() if k != 'judge_sha256'})['status'] == '暫定')
+
+# ================================================================ G16：H5 鏈式雜湊洗白（MON-58R R2、R3）＋ G17：H6 逐列算術
+tmp = Path(tempfile.mkdtemp(prefix='gov05_', dir=str(Path(tempfile.gettempdir()))))
+try:
+    cp = tmp / 'governance'; cp.mkdir()
+    def fresh():
+        for f in ('trial_registry.csv', 'registry_chain.txt', 'FREEZE.sha256'):
+            shutil.copy(GOV / f, cp / f)
+    R_, C_ = cp / 'trial_registry.csv', cp / 'registry_chain.txt'
+    def mod_row(lineno, old=b',', new=b',', n=1):
+        L = R_.read_bytes().split(b'\r\n'); L[lineno - 1] = L[lineno - 1].replace(old, new, n); R_.write_bytes(b'\r\n'.join(L))
+    fresh()
+    check('G16-02 副本未改 → verify 通過（含程式內錨點 285／325／337 與 FREEZE 錨點）', GR.verify(R_, C_)['anchors'] >= 6)
+    fresh(); mod_row(281, b',6,6,', b',1,6,')
+    txt = C_.read_text(encoding='utf8').splitlines(); C_.write_text('\n'.join(txt[:2 + 275]) + '\n', encoding='utf8')
+    check('G16-03 R2：改第 281 行＋把鏈檔截到 275 行 → verify 拒絕', raises(lambda: GR.verify(R_, C_), GR.RegistryError))
+    fresh(); txt = C_.read_text(encoding='utf8').splitlines(); C_.write_text('\n'.join(txt[:2 + 330]) + '\n', encoding='utf8')
+    check('G16-04 只截短鏈檔（帳本未改）→ verify 拒絕', raises(lambda: GR.verify(R_, C_), GR.RegistryError))
+    fresh(); mod_row(300, b'CORR-D022', b'CORR-D099'); C_.unlink()
+    check('G16-05 R3：改列＋刪鏈檔＋write_chain 重建 → 拒絕（錨點）', raises(lambda: GR.write_chain(R_, C_), GR.RegistryError)
+          and raises(lambda: GR.verify(R_, C_, require_chain=False), GR.RegistryError))
+    # 完全洗白嘗試：改列、手工重建全鏈、重寫 FREEZE 的 PREFIX／CHAIN 錨點 → 程式內 ANCHORS 與 git 歷史仍抓到
+    fresh(); mod_row(330, b'CORR-D023', b'CORR-D098')
+    Lc = GR.raw_lines(R_); cc = GR.chain_of(Lc)
+    C_.write_text('#\n#\n' + ''.join(f'{i + 1}\t{h}\n' for i, h in enumerate(cc)), encoding='utf8')
+    fzt = [ln for ln in (cp / 'FREEZE.sha256').read_text(encoding='utf8').splitlines() if not ln.startswith(('# PREFIX', '# CHAIN'))]
+    fzt += [f'# PREFIX {GR.PREFIX_SHA}  trial_registry.csv[行1-275]', f'# CHAIN {len(Lc)} {cc[-1]}  forged']
+    (cp / 'FREEZE.sha256').write_text('\n'.join(fzt) + '\n', encoding='utf8')
+    check('G16-06 改第 330 行＋重建全鏈＋重寫 FREEZE 錨點 → 程式內 ANCHORS 拒絕', raises(lambda: GR.verify(R_, C_), GR.RegistryError))
+    hist = GR.git_history()
+    Lg = GR.raw_lines(GOV / 'trial_registry.csv'); Lm = list(Lg); Lm[300] = Lm[300].replace(b'CORR-D022', b'CORR-D097', 1)
+    check('G16-07 git 歷史：正本與各版一致；改任一已進版列 → check_history 拒絕',
+          GR.check_history(Lg, GR.read_chain(GOV / 'registry_chain.txt'), GR.chain_of(Lg), hist) >= 3
+          and raises(lambda: GR.check_history(Lm, list(enumerate(GR.chain_of(Lm), 1)), GR.chain_of(Lm), hist), GR.RegistryError))
+    check('G16-08 正本 verify 有查 git 歷史（版本數 ≥ 3）', GR.verify()['git_versions'] >= 3)
+    # G17：H6
+    fresh(); bad = dict(GR.gov03_rows()[0][0]); bad['題目代號'] = 'CORR-TEST-NEG'; bad['計入試驗數'] = -700
+    check('G17-01 R4b：append_rows 拒絕負的計入試驗數（檔案不變）', raises(lambda: GR.append_rows([bad], R_, C_), GR.RegistryError)
+          and R_.read_bytes() == (GOV / 'trial_registry.csv').read_bytes())
+    bad2 = dict(bad); bad2['計入試驗數'] = '3'
+    check('G17-02 計入試驗數非整數型別（字串）→ 拒絕', raises(lambda: GR.append_rows([bad2], R_, C_), GR.RegistryError))
+    fresh()
+    import io as _io
+    buf = _io.StringIO(newline=''); w = csv.writer(buf, lineterminator='\r\n')
+    w.writerow(['999', 'CORR-FAKE', '2026-12-07', '—', '—', '—', '', '-700', '0', '1', '1', '', '', '', '0', '', '', ''])
+    with open(R_, 'ab') as fh:
+        fh.write(buf.getvalue().encode('utf8'))
+    check('G17-03 R4：手寫不一致列（序 999、計入 −700、累計N 1）→ write_chain 拒絕補鏈、verify 拒絕',
+          raises(lambda: GR.write_chain(R_, C_), GR.RegistryError) and raises(lambda: GR.verify(R_, C_, allow_unfrozen_tail=True), GR.RegistryError))
+    fresh(); mod_row(337, b',6334,6334,', b',6335,6335,')
+    check('G17-04 累計N 與前列＋增量不符（第 337 行）→ 拒絕', raises(lambda: GR.check_rows(GR.raw_lines(R_)), GR.RegistryError))
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+# ================================================================ G18：H10 只凍結決定性輸出
+det_ok = True
+for f in ('test/test_results.json', 'test/test_log.txt', 'test/demo_results.json'):
+    t_ = (GOV / f).read_text(encoding='utf8')
+    det_ok &= not any(x in t_ for x in ('"seconds"', ' 秒', 'elapsed', 'UTC'))
+check('G18-01 H10：FREEZE 內 test_mtlib／demo 輸出不含耗時或時間戳（重跑逐位元相同）', det_ok)
 
 # ================================================================ G14：FREEZE 涵蓋
 fz = (GOV / 'FREEZE.sha256').read_text(encoding='utf8')
 listed = {ln.split('  ', 1)[1] for ln in fz.splitlines() if ln and not ln.startswith('#')}
 need = {'build_registry.py', 'mtlib.py', 'reconciliation.csv', 'strategy_families.csv', 'MULTIPLE_TESTING_SPEC.txt', 'demo_mtlib.py',
         'test/test_mtlib.py', 'test/test_results.json', 'test/test_log.txt', 'test/demo_results.json', 'test/test_gov03.py',
-        'gov03_registry.py', 'registry_chain.txt', 'GOV03_RECON.txt'}
+        'gov03_registry.py', 'registry_chain.txt', 'GOV03_RECON.txt', 'GOV05_append.py', 'GOV05_RECON.csv', 'GOV05_RECON.txt'}
 check('G14-01 FREEZE 列入 MON-58 指出的 test/、demo_mtlib.py 與 GOV-03 新檔', need <= listed, missing=sorted(need - listed))
 bad = []
 for ln in fz.splitlines():

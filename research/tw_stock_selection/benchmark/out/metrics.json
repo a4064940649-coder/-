@@ -601,13 +601,21 @@
    "n_days": 4637
   }
  },
- "v14_judge_demo": {
+ "v15_judge_demo": {
   "pseudo_BSTATIC10": {
-   "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）",
+   "verdict": "暫定未打贏（p_adj 未定版或未綁定：p_adj 不完整；未附 p_adj_pipeline 輸出（p_adj_source））",
    "beat": null,
    "floors": {
     "enabled": true,
-    "rule": "最終打贏＝v1.4 全部 variants ∧ v1.3 ∧ v1.2",
+    "rule": "最終打贏＝v1.5 全部 variants ∧ v1.4（benchlib_v14.judge）∧ v1.3 ∧ v1.2",
+    "v1.4": {
+     "beat": false,
+     "beat_v14_rules": false,
+     "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）",
+     "branches": {
+      "realized": "S"
+     }
+    },
     "v1.3": {
      "beat": false,
      "verdict": "暫定未打贏（GOV-02 校正 p 未併入）",
@@ -682,11 +690,19 @@
    }
   },
   "pseudo_BSTATIC15": {
-   "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）",
+   "verdict": "暫定未打贏（p_adj 未定版或未綁定：p_adj 不完整；未附 p_adj_pipeline 輸出（p_adj_source））",
    "beat": null,
    "floors": {
     "enabled": true,
-    "rule": "最終打贏＝v1.4 全部 variants ∧ v1.3 ∧ v1.2",
+    "rule": "最終打贏＝v1.5 全部 variants ∧ v1.4（benchlib_v14.judge）∧ v1.3 ∧ v1.2",
+    "v1.4": {
+     "beat": false,
+     "beat_v14_rules": false,
+     "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）",
+     "branches": {
+      "realized": "S"
+     }
+    },
     "v1.3": {
      "beat": false,
      "verdict": "暫定未打贏（GOV-02 校正 p 未併入）",
@@ -761,11 +777,19 @@
    }
   },
   "pseudo_BVOL20": {
-   "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）",
+   "verdict": "暫定未打贏（p_adj 未定版或未綁定：p_adj 不完整；未附 p_adj_pipeline 輸出（p_adj_source））",
    "beat": null,
    "floors": {
     "enabled": true,
-    "rule": "最終打贏＝v1.4 全部 variants ∧ v1.3 ∧ v1.2",
+    "rule": "最終打贏＝v1.5 全部 variants ∧ v1.4（benchlib_v14.judge）∧ v1.3 ∧ v1.2",
+    "v1.4": {
+     "beat": false,
+     "beat_v14_rules": false,
+     "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）",
+     "branches": {
+      "realized": "S"
+     }
+    },
     "v1.3": {
      "beat": false,
      "verdict": "暫定未打贏（GOV-02 校正 p 未併入）",
@@ -839,5 +863,5 @@
    }
   }
  },
- "spec_version": "v1.4"
+ "spec_version": "v1.5"
 }

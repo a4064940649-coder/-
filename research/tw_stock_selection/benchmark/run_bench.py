@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BENCH-01 示範序列產生器：B-0050、B-VOL（示範目標 10%/15%/20%）、B-STATIC（全期波動相符，參考用）。
 一律 python3 -I -B benchmark/run_bench.py。只寫 benchmark/out/。不看、不算任何候選策略。"""
-import sys, json, math, time
+import sys, json, math
 from pathlib import Path
 import numpy as np, pandas as pd
 
@@ -24,7 +24,7 @@ def r4(x):
 
 def main():
     D = B.Data()
-    log('BENCH-01 run', time.strftime('%Y-%m-%d %H:%M:%S'))
+    log('BENCH-01 run（規格 v1.5；輸出為決定性，不記執行時間，D-024 H10）')
     log(f'日曆 {D.IDX[0].date()}～{D.IDX[-1].date()}（{len(D.IDX)} 日）；基期 {D.IDX[D.t0].date()}；判斷日 {len(D.dec)} 個（{D.IDX[D.dec[0]].date()}～{D.IDX[D.dec[-1]].date()}）')
     log(f'利率：{B.RATE_BANK} {B.RATE_COL}，牌告最後月 {D.rate_last}（之後沿用）；0050 停牌日（日曆有、檔無）：{[str(d.date()) for d in D.IDX[D.t0:][~D.TRADED[D.t0:]]]}')
     runs = {'B0050': B.b_0050(D)}
@@ -82,12 +82,13 @@ def main():
     for n in [k for k in runs if k.startswith('BVOL')]:
         c = B.compare(runs['B0050']['ret'].iloc[1:], runs[n]['ret'].iloc[1:], rf, base)
         demo[f'B0050_vs_{n}'] = {k: (r4(v) if isinstance(v, float) else v) for k, v in c.items() if k not in ('strategy', 'benchmark')}
-    # ---- v1.4 一站式判定示範（D-015／D-016／D-019，B.judge）：以「基準本身」當假想策略，訓練段 2008～2018、樣本外 2019～；非任何候選策略
+    # ---- v1.5 一站式判定示範（D-015／D-016／D-019／D-024，B.judge）：以「基準本身」當假想策略，訓練段 2008～2018、樣本外 2019～；非任何候選策略
     route = {}; judge_demo = {}
     tr_end = pd.Timestamp('2018-12-31'); oos_start = D.IDX[D.IDX > tr_end][0]
     for pseudo in ('BSTATIC10', 'BSTATIC15', 'BVOL20'):
         rs = runs[pseudo]['ret'].iloc[1:]
-        out = B.judge(rs, D.IDX[D.t0], tr_end, oos_start, D.IDX[-1], with_sensitivity=True)
+        out = B.judge(rs, D.IDX[D.t0], tr_end, oos_start, D.IDX[-1], strategy_start=rs.index[0], strategy_sha256=B.series_sha256(rs),
+                      with_sensitivity=True)
         judge_demo[pseudo] = json.loads(B.judge_json(out))
         rr = dict(verdict=out['verdict'], beat=out['beat'], floors=out['floors'], variants={})
         for lab, ev in out['variants'].items():
@@ -101,8 +102,8 @@ def main():
                                        risk_match={k: {kk: r4(vv) for kk, vv in d['risk_match'].items()} for k, d in ev['detail'].items()})
         route[f'pseudo_{pseudo}'] = rr
         v0 = rr['variants'][next(iter(rr['variants']))]
-        log('v1.4 判定示範', pseudo, dict(verdict=rr['verdict'], variants=list(rr['variants']), branch=v0['branch'], failed=v0['failed'],
-                                       vr=v0['vol_ratio_bvol'], v13=rr['floors']['v1.3']['verdict'], v12=rr['floors']['v1.2']['verdict'],
+        log('v1.5 判定示範', pseudo, dict(verdict=rr['verdict'], variants=list(rr['variants']), branch=v0['branch'], failed=v0['failed'],
+                                       vr=v0['vol_ratio_bvol'], v14=rr['floors']['v1.4']['verdict'], v13=rr['floors']['v1.3']['verdict'], v12=rr['floors']['v1.2']['verdict'],
                                        sens=v0['sensitive_to_benchmark_params']))
     (OUT / 'judge_demo.json').write_text(json.dumps(judge_demo, ensure_ascii=False, indent=1), encoding='utf-8')
     cc = B.calendar_crosscheck(); cc.to_csv(OUT / 'calendar_crosscheck_tpex.csv', index=False)
@@ -114,7 +115,7 @@ def main():
     json.dump(dict(spec=dict(ANN=B.ANN, L_VOL=B.L_VOL, CAP=B.CAP, LAG=B.LAG, START=str(B.START.date()), CAPITAL=B.CAPITAL,
                              ETF_FEE=B.ETF_FEE, ETF_MINFEE=B.ETF_MINFEE, ETF_TAX=B.ETF_TAX, ETF_SLIP=B.ETF_SLIP,
                              rate=f'{B.RATE_BANK} {B.RATE_COL}', rate_last=D.rate_last, end=str(D.IDX[-1].date())),
-                   metrics=clean, sensitivity_info_only=sens, test_demo=demo, v14_judge_demo=route, spec_version='v1.4'),
+                   metrics=clean, sensitivity_info_only=sens, test_demo=demo, v15_judge_demo=route, spec_version='v1.5'),
               open(OUT / 'metrics.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     cols = ['cagr', 'vol', 'sharpe', 'mdd_daily', 'mdd_monthend', 'calmar', 'pos12_share', 'n_loss_years', 'worst_year', 'avg_exposure', 'n_trades', 'ann_turnover_oneway']
     lines = ['名稱        ' + ' '.join(f'{c:>12s}' for c in cols)]

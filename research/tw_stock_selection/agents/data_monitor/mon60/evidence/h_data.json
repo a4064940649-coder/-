@@ -1,0 +1,122 @@
+{
+ "files": {
+  "agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv": "54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7",
+  "agents/integrate_o6/data/etf_0050.csv": "771fabfbe0a3165cd1729f8023992acff7bb61a16f078fa082f027ae422bcdab",
+  "agents/audit_v2_recalc/s75/e50_spliced_audit.csv": "dd1e51c6e8ca5c843b5bd488bbf88eb570b29f85d7dfbd7dcf7ebbcb64455679",
+  "agents/integrate_o6/data/taiex_twii.csv": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20"
+ },
+ "format": {
+  "n_rows": 5754,
+  "first": "2003-07-01",
+  "last": "2026-11-20",
+  "dup_dates": 0,
+  "monotonic": true,
+  "nan": 0,
+  "nonpos": 0,
+  "bad_date_strings": 0
+ },
+ "window": {
+  "n_rows": 1122,
+  "first": "2003-07-01",
+  "last": "2007-12-31",
+  "weekend_rows": [
+   "2006-10-14",
+   "2007-03-03",
+   "2007-04-14",
+   "2007-06-23",
+   "2007-09-29"
+  ],
+  "n_H_eval_days_2004_08_02_to_2007_12_31": 848,
+  "has_2004_07_30": true,
+  "has_2003_07_31": true,
+  "has_2007_12_31": true
+ },
+ "splice": {
+  "same_dates_as_old": true,
+  "k_first": 0.7199241023675023,
+  "k_rel_range": 3.418820782030707e-12,
+  "max_abs_ret_diff_vs_old": 3.1581404158487203e-12,
+  "max_rel_diff_vs_audit": 1.7389423234703827e-12,
+  "same_dates_as_audit": true,
+  "old_value_decimals_max": 4
+ },
+ "returns": {
+  "n": 1121,
+  "n_zero": 51,
+  "longest_zero_run": 2,
+  "n_abs_gt_7pct": 1,
+  "gt_6pct": [
+   [
+    "2004-03-22",
+    -7.0
+   ],
+   [
+    "2004-05-17",
+    -6.984
+   ],
+   [
+    "2004-05-19",
+    6.978
+   ]
+  ],
+  "min_tick_check": "只有還原價，無原始收盤，無法核對升降單位"
+ },
+ "calendar": {
+  "taiex_rows": 1122,
+  "e50_rows": 1122,
+  "missing_in_e50": [],
+  "extra_in_e50": []
+ },
+ "vs_taiex": {
+  "n": 1121,
+  "corr": 0.9375,
+  "beta": 0.9817,
+  "res_std_pct": 0.429,
+  "days_abs_res_gt_2pct": [
+   {
+    "date": "2004-06-04",
+    "r0050": -1.421,
+    "rTAIEX": 0.942,
+    "res": -2.363
+   }
+  ],
+  "stale_zero_while_taiex_moves_gt_1pct": [],
+  "reversal_pairs_gt_1_5pct": [
+   [
+    "2004-04-30",
+    "2004-05-03",
+    1.998,
+    -1.824
+   ]
+  ],
+  "most_negative_res_by_year": {
+   "2003": {
+    "date": "2003-11-28",
+    "res": -1.599
+   },
+   "2004": {
+    "date": "2004-06-04",
+    "res": -2.363
+   },
+   "2005": {
+    "date": "2005-04-28",
+    "res": -0.821
+   },
+   "2006": {
+    "date": "2006-05-15",
+    "res": -1.199
+   },
+   "2007": {
+    "date": "2007-12-24",
+    "res": -1.762
+   }
+  },
+  "may_aug_res_min_by_year": {
+   "2003": -1.41,
+   "2004": -2.363,
+   "2005": -0.64,
+   "2006": -1.199,
+   "2007": -0.878
+  }
+ }
+}

@@ -1,7 +1,9 @@
 {
  "BSTATIC10": {
-  "spec_version": "v1.4",
+  "spec_version": "v1.5",
   "alpha": 0.05,
+  "strategy_start": "2008-01-02",
+  "strategy_sha256": "57a0f21543614c76bf0e0f45f22bc8eee0776ebaaf5d0119fc90db66236376e8",
   "base": "2007-12-31",
   "n_train_days": 2723,
   "n_preoos_days": 2723,
@@ -339,7 +341,8 @@
    "b0050": "105802498a80b6b5c935546e776e5dc76c1ea24c49d5f6987763cc0db3d808ae",
    "realized:bvol": "d7c373e0cf20af4cc9bb342b487a990dd8b036a65725419e272a7dfa1e59d38c",
    "realized:bvol_ref": "d7c373e0cf20af4cc9bb342b487a990dd8b036a65725419e272a7dfa1e59d38c",
-   "benchlib.py": "9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900",
+   "benchlib.py": "063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9",
+   "benchlib_v14.py": "9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900",
    "benchlib_v13.py": "2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c",
    "benchlib_v12.py": "83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e",
    "e50": "54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7",
@@ -348,7 +351,15 @@
   },
   "floors": {
    "enabled": true,
-   "rule": "最終打贏＝v1.4 全部 variants ∧ v1.3 ∧ v1.2",
+   "rule": "最終打贏＝v1.5 全部 variants ∧ v1.4（benchlib_v14.judge）∧ v1.3 ∧ v1.2",
+   "v1.4": {
+    "beat": false,
+    "beat_v14_rules": false,
+    "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）",
+    "branches": {
+     "realized": "S"
+    }
+   },
    "v1.3": {
     "beat": false,
     "verdict": "暫定未打贏（GOV-02 校正 p 未併入）",
@@ -364,15 +375,25 @@
     "sigma_star_v12": 0.09506979560746269
    }
   },
-  "beat_v14_rules": false,
+  "beat_v15_rules": false,
+  "judge_core_sha256": "0c6ddd3b283031e64c74c5a7eb2d8fec95171ba31e6f1f558c26acee1ca0d417",
+  "p_adj_source": {
+   "verified": false,
+   "reasons": [
+    "p_adj 不完整",
+    "未附 p_adj_pipeline 輸出（p_adj_source）"
+   ]
+  },
   "final": false,
   "beat": null,
   "beat_provisional": false,
-  "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）"
+  "verdict": "暫定未打贏（p_adj 未定版或未綁定：p_adj 不完整；未附 p_adj_pipeline 輸出（p_adj_source））"
  },
  "BSTATIC15": {
-  "spec_version": "v1.4",
+  "spec_version": "v1.5",
   "alpha": 0.05,
+  "strategy_start": "2008-01-02",
+  "strategy_sha256": "f4be7fea8865db29be24269f35579f36ab6cbebc68d294e1b22c0a9eaafda245",
   "base": "2007-12-31",
   "n_train_days": 2723,
   "n_preoos_days": 2723,
@@ -710,7 +731,8 @@
    "b0050": "105802498a80b6b5c935546e776e5dc76c1ea24c49d5f6987763cc0db3d808ae",
    "realized:bvol": "501876f9713add8f23009a9f4d2298f161eeda09d0e75a5ffa82b66eed99ec6f",
    "realized:bvol_ref": "501876f9713add8f23009a9f4d2298f161eeda09d0e75a5ffa82b66eed99ec6f",
-   "benchlib.py": "9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900",
+   "benchlib.py": "063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9",
+   "benchlib_v14.py": "9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900",
    "benchlib_v13.py": "2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c",
    "benchlib_v12.py": "83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e",
    "e50": "54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7",
@@ -719,7 +741,15 @@
   },
   "floors": {
    "enabled": true,
-   "rule": "最終打贏＝v1.4 全部 variants ∧ v1.3 ∧ v1.2",
+   "rule": "最終打贏＝v1.5 全部 variants ∧ v1.4（benchlib_v14.judge）∧ v1.3 ∧ v1.2",
+   "v1.4": {
+    "beat": false,
+    "beat_v14_rules": false,
+    "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）",
+    "branches": {
+     "realized": "S"
+    }
+   },
    "v1.3": {
     "beat": false,
     "verdict": "暫定未打贏（GOV-02 校正 p 未併入）",
@@ -735,15 +765,25 @@
     "sigma_star_v12": 0.14282141565525053
    }
   },
-  "beat_v14_rules": false,
+  "beat_v15_rules": false,
+  "judge_core_sha256": "b4573e00a104b6b479cfb2f1f5941b81c5c646fe55d01e35780b30e0e63157be",
+  "p_adj_source": {
+   "verified": false,
+   "reasons": [
+    "p_adj 不完整",
+    "未附 p_adj_pipeline 輸出（p_adj_source）"
+   ]
+  },
   "final": false,
   "beat": null,
   "beat_provisional": false,
-  "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）"
+  "verdict": "暫定未打贏（p_adj 未定版或未綁定：p_adj 不完整；未附 p_adj_pipeline 輸出（p_adj_source））"
  },
  "BVOL20": {
-  "spec_version": "v1.4",
+  "spec_version": "v1.5",
   "alpha": 0.05,
+  "strategy_start": "2008-01-02",
+  "strategy_sha256": "70f8fec05407486c7ea2a762531ce051300a05d980722937c37fd6d4c64e6511",
   "base": "2007-12-31",
   "n_train_days": 2723,
   "n_preoos_days": 2723,
@@ -1080,7 +1120,8 @@
    "b0050": "105802498a80b6b5c935546e776e5dc76c1ea24c49d5f6987763cc0db3d808ae",
    "realized:bvol": "194e5282628f072037c51783c400f2363ef58a3698e66452298083aec26ffaac",
    "realized:bvol_ref": "87a70ef6d196170aa6661d48999349305c529dff8301ac806b7b6535d64ab454",
-   "benchlib.py": "9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900",
+   "benchlib.py": "063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9",
+   "benchlib_v14.py": "9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900",
    "benchlib_v13.py": "2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c",
    "benchlib_v12.py": "83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e",
    "e50": "54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7",
@@ -1089,7 +1130,15 @@
   },
   "floors": {
    "enabled": true,
-   "rule": "最終打贏＝v1.4 全部 variants ∧ v1.3 ∧ v1.2",
+   "rule": "最終打贏＝v1.5 全部 variants ∧ v1.4（benchlib_v14.judge）∧ v1.3 ∧ v1.2",
+   "v1.4": {
+    "beat": false,
+    "beat_v14_rules": false,
+    "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）",
+    "branches": {
+     "realized": "S"
+    }
+   },
    "v1.3": {
     "beat": false,
     "verdict": "暫定未打贏（GOV-02 校正 p 未併入）",
@@ -1105,10 +1154,18 @@
     "sigma_star_v12": 0.16204009410245704
    }
   },
-  "beat_v14_rules": false,
+  "beat_v15_rules": false,
+  "judge_core_sha256": "9cd66698e96072d93f1071062a0f38ab71c1cbdb8beebb8c06df307719d90d15",
+  "p_adj_source": {
+   "verified": false,
+   "reasons": [
+    "p_adj 不完整",
+    "未附 p_adj_pipeline 輸出（p_adj_source）"
+   ]
+  },
   "final": false,
   "beat": null,
   "beat_provisional": false,
-  "verdict": "暫定未打贏（GOV-02 校正 p 未完整併入：{'BVOL': 'missing', 'B0050': 'missing', 'BVOL_REF': 'missing'}）"
+  "verdict": "暫定未打贏（p_adj 未定版或未綁定：p_adj 不完整；未附 p_adj_pipeline 輸出（p_adj_source））"
  }
 }

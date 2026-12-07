@@ -24,6 +24,18 @@ test_preoos_sigma (__main__.LogConventionAndOutputs.test_preoos_sigma) ... ok
 test_sigma_0050_log_manual (__main__.LogConventionAndOutputs.test_sigma_0050_log_manual) ... ok
 test_sigma_star_log (__main__.LogConventionAndOutputs.test_sigma_star_log) ... ok
 test_voladj_and_risk_match (__main__.LogConventionAndOutputs.test_voladj_and_risk_match) ... ok
+/home/user/-/research/tw_stock_selection/benchmark/test_benchlib.py:847: ResourceWarning: unclosed file <_io.TextIOWrapper name='/home/user/-/research/tw_stock_selection/agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv' mode='r' encoding='utf-8'>
+  cls.E = [l.rstrip('\r\n') for l in open(B.E50_FILE, encoding='utf-8') if l.strip()]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/user/-/research/tw_stock_selection/benchmark/test_benchlib.py:848: ResourceWarning: unclosed file <_io.TextIOWrapper name='/home/user/-/research/tw_stock_selection/raw/ext_ownership/trading_days.txt' mode='r' encoding='utf-8'>
+  cls.TDL = [l.rstrip('\r\n') for l in open(B.TD_FILE, encoding='utf-8') if l.strip()]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_H10_deterministic_outputs (__main__.MON58RRegressions.test_H10_deterministic_outputs) ... ok
+test_H1_date_format_injection_rejected (__main__.MON58RRegressions.test_H1_date_format_injection_rejected) ... ok
+test_H2_truncated_history_rejected_and_honest_loses (__main__.MON58RRegressions.test_H2_truncated_history_rejected_and_honest_loses) ... ok
+test_H3_padj_source_binding (__main__.MON58RRegressions.test_H3_padj_source_binding) ... ok
+test_H7_missing_trading_day_is_error_unless_listed_halt (__main__.MON58RRegressions.test_H7_missing_trading_day_is_error_unless_listed_halt) ... ok
+test_H8_padj_only_float (__main__.MON58RRegressions.test_H8_padj_only_float) ... ok
 test_G10_fullcal_limits (__main__.MON58Regressions.test_G10_fullcal_limits) ... ok
 test_G12_calendar_crosscheck (__main__.MON58Regressions.test_G12_calendar_crosscheck) ... ok
 test_G13_rf_previous_month_only (__main__.MON58Regressions.test_G13_rf_previous_month_only) ... ok
@@ -36,6 +48,12 @@ test_G4_short_declared_training_cannot_win (__main__.MON58Regressions.test_G4_sh
 manip_probe2：同一風險漂移序列，訓練段宣告成 84 日（2017-08-31 起）或 103 日（2017-08-04 起）＋宣告 σ*。 ... ok
 test_rf_no_lookahead (__main__.NoLookahead.test_rf_no_lookahead) ... ok
 test_shuffle_future (__main__.NoLookahead.test_shuffle_future) ... ok
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:219: RuntimeWarning: Degrees of freedom <= 0 for slice
+  ret = _var(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:178: RuntimeWarning: invalid value encountered in divide
+  arrmean = um.true_divide(arrmean, div, out=arrmean,
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:211: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
 /usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:219: RuntimeWarning: Degrees of freedom <= 0 for slice
   ret = _var(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
 /usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:178: RuntimeWarning: invalid value encountered in divide
@@ -64,6 +82,7 @@ test_judge_floor_real_calendar (__main__.StrictnessVsV12.test_judge_floor_real_c
 test_rule_level_random (__main__.StrictnessVsV12.test_rule_level_random) ... ok
 test_judge_level (__main__.StrictnessVsV13.test_judge_level) ... ok
 test_rule_level_random (__main__.StrictnessVsV13.test_rule_level_random) ... ok
+test_judge_level (__main__.StrictnessVsV14.test_judge_level) ... ok
 test_choose_branch_table (__main__.V13Routing.test_choose_branch_table) ... ok
 test_ex_post_info_only (__main__.V13Routing.test_ex_post_info_only) ... ok
 test_h1_beats_b0050_but_loses_sharpe_to_bvol (__main__.V13Routing.test_h1_beats_b0050_but_loses_sharpe_to_bvol)
@@ -81,6 +100,6 @@ D-016 G-M2：對 B-VOL 全面打贏，但 Sharpe 輸 B-VOL(σ_ref) → 未打贏
 test_stricter_p (__main__.V13Routing.test_stricter_p) ... ok
 
 ----------------------------------------------------------------------
-Ran 63 tests in 37.395s
+Ran 70 tests
 
 OK
