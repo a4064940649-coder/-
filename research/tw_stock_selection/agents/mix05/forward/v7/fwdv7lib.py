@@ -1523,7 +1523,7 @@ def load_e50_events(anchor=None, events_path=None, twt_dir=None, start=None, end
                  + (f'，缺 {miss[:4]}' if miss else '') + '）')
 
 
-def etf_tick(p):
+def tick_0050(p):
     """F3：ETF 升降單位（價格 <50：0.01；≥50：0.05）。"""
     return 0.01 if p < 50 else 0.05
 
@@ -1582,14 +1582,14 @@ def e50_fwd_check(e50, ref_last, src, events=None, tol=RATIO_TOL, raw=None):
             # F3 (a)：事件必須與 tsd 相符
             if plain and abs(ch) > 1e-9:
                 evbad.append(f'{x.date()}（{ev["src"]} 有 {ev["kind"]} 事件，但 tsd 當日 change {ch:+g}＝收盤差 {cx - cp:+g}，顯示一般交易日：事件與 tsd 矛盾）'); continue
-            if np.isfinite(ch) and abs(ch) > 1e-9 and abs((cx - ch) - rp) > etf_tick(rp) + 1e-9:
+            if np.isfinite(ch) and abs(ch) > 1e-9 and abs((cx - ch) - rp) > tick_0050(rp) + 1e-9:
                 evbad.append(f'{x.date()}（tsd close_x−change＝{cx - ch:g} ≠ 事件參考價 {rp}）'); continue
             if not abs(ev['prev_close'] - cp) <= 1e-9 * max(1.0, cp):
                 evbad.append(f'{x.date()}（事件前收 {ev["prev_close"]} ≠ tsd 前一成交日 {p.date()} 收盤 {cp}）'); continue
             if ev['kind'] == '息':
                 if not (np.isfinite(v) and 0 < v < cp):
                     evbad.append(f'{x.date()}（息值 {v} 不合理）'); continue
-                if abs(rp - (cp - v)) > etf_tick(cp) + 1e-9:
+                if abs(rp - (cp - v)) > tick_0050(cp) + 1e-9:
                     evbad.append(f'{x.date()}（參考價 {rp} ≠ 前收 {cp} − 息 {v}（±1 檔位））'); continue
                 if not ev.get('in_twt'):
                     if f'{x.year}-{x.month:02d}' not in twt_months:
@@ -1600,7 +1600,7 @@ def e50_fwd_check(e50, ref_last, src, events=None, tol=RATIO_TOL, raw=None):
                 if ev.get('in_twt'):
                     evbad.append(f'{x.date()}（分割事件卻出現在 TWT49U：種類矛盾）'); continue
                 k = round(ev['prev_close'] / rp) if rp > 0 else 0
-                if k < 2 or abs(rp - ev['prev_close'] / k) > etf_tick(rp) + 1e-9:
+                if k < 2 or abs(rp - ev['prev_close'] / k) > tick_0050(rp) + 1e-9:
                     evbad.append(f'{x.date()}（分割前收／參考價 {ev["prev_close"]}／{rp} 不合理）'); continue
                 exp, how = cx * k / cp, f'分割 1→{k}'
             else:

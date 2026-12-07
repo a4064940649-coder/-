@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
-"""MIX-05 前推每月檢查 v7（FWD-05；monthly_check_v4.py、monthly_check_v5.py 原檔不改）。規則（環境公式、格權重、判斷時點）完全不變：
-decide、execution、norm、month_rows、write_rows、_mis_key 與 v4／v5 逐 AST 相同（test_v7/test_v7_rules_ast.py）；同一份資料寫出的判斷與 v5 逐欄相同（test_v7_v5v7.py）。
-2026-12-31 首判與 2027-01-04 執行仍以 monthly_check_v5 為準（MON-56）；v7 生效後（總監 commit＋MON-57＋ERRATA）自下一個月份起接手。
-v5 的程序全部保留（N1～N15、D1、D6、D7、D11、D12、D13、D16、D8～D10、R13），另修 MON-56：
-  E2  含息檔前推段的除權息日：依 git HEAD 已 commit 的事件檔（raw/e50_tr_official/etf_0050_events.csv；TWT49U 封存核對）精確核對
-      adj_x／adj_p＝close_x／(close_p − 息值)（分割依倍數）；tsd 顯示除權息而事件檔沒有該日 → rc 2（待事件檔 commit）。取代 v5 的 10% 寬鬆界限。
-  E3  非除權息日的容差改為相對 1e-6（與 ≥4 位小數的交付相容；交付規格見 SPEC_v7 四-1）；rc 4 訊息會指出新增列小數位數不足。
-  E4～E7 git 核對見 fwdv7lib。
-  既有列 tool_version 接受 monthly_check_v7、monthly_check_v5、monthly_check_v4（12-31 首判由 v5〔或 v4〕寫入，v7 照常比對、不重寫），
-  及 counted≠True 的 monthly_check_v3 列。
+"""MIX-05 前推每月檢查 v7（FWD-06；monthly_check_v4～v6 原檔不改）。規則（環境公式、格權重、判斷時點）完全不變：
+decide、execution、norm、month_rows、write_rows、_mis_key 與 v4／v5／v6 逐 AST 相同（test_v7/test_v7_rules_ast.py）；同一份資料寫出的判斷與 v6 逐欄相同（test_v7_v6v7.py）。
+2026-12-31 首判與 2027-01-04 執行以 monthly_check_v5、2027-01 起以 monthly_check_v6（MON-57）；v7 生效後（總監 commit＋MON-58＋ERRATA）自下一個月份起接手。
+v6 的程序全部保留（N1～N15、D1、D6、D7、D11、D12、D13、D16、D8～D10、R13、E2～E8），另修 MON-57：
+  F3  除權息事件須與 tsd 相符（tsd 顯示一般交易日 → rc 4）、參考價＝前收−息、息事件須在已 commit 的 TWT49U 月檔有該日（月檔未 commit → rc 2；無該日 → rc 4）；
+      單一來源偽造事件不再能在一般交易日放入假股利。
+  F2  D10／E6 的倒帶解除須 ERRATA 固定章節＋單獨 commit＋本次命令列 --accept（見 fwdv7lib）。F4、F5 見 fwdv7lib。
+  既有列 tool_version 接受 monthly_check_v7、monthly_check_v6、monthly_check_v5、monthly_check_v4（v7 照常比對、不重寫），及 counted≠True 的 monthly_check_v3 列。
 用法（在 agents/mix05/ 下）：
-  python3 -I -B -W ignore forward/v7/monthly_check_v7.py --month 2027-01 --e50 <0050 含息檔 date,adj> [--ohlc <0050 OHLC date,open,high,low,close>] [--assume-last]
-      2>&1 | tee -a forward/monthly_check_v7_log.txt
-  測試：另加 --tracker <測試 tracker（不得在 forward/）> 與 --calendar／--cross-calendar／--now-utc／--code-file／--tsd-daily／--e50-ref／--events（正式 tracker 一律不接受）。
+  python3 -I -B -W ignore forward/v7/monthly_check_v7.py --month 2027-02 --e50 <0050 含息檔 date,adj> [--ohlc <0050 OHLC date,open,high,low,close>] [--assume-last]
+      [--accept <id 前綴>] 2>&1 | tee -a forward/monthly_check_v7_log.txt
+  測試：另加 --tracker <測試 tracker（不得在 forward/）> 與 --calendar／--cross-calendar／--now-utc／--code-file／--tsd-daily／--e50-ref／--events／--twt-dir（正式 tracker 一律不接受）。
 回傳碼：0＝已寫或已存在且一致；2＝資料不足（未寫）；3＝與既有紀錄不一致（mismatch 已記）；4＝輸入資料錯誤（未寫）；5＝程式 sha 不符／程序拒絕（未寫）。"""
 import sys
 sys.pycache_prefix = '/nonexistent/fwd_v7_no_pyc'          # 不讀任何舊 .pyc（只從原始碼編譯）
@@ -65,7 +63,7 @@ KEYS = ['decision_date', 'regime', 'M3_ws', 'M3_we', 'M4_ws', 'M4_we', 'e50_tr_c
 EXKEYS = ['exec_date', 'e50_open_raw', 'e50_close_raw']
 FWD0 = M.FWD_START
 TOOL_VERSION = 'monthly_check_v7'
-PREV_OK = ('monthly_check_v5', 'monthly_check_v4')   # v5（12-31 首判正式工具）與 v4 寫的列全部接受（判斷逐欄相同，B7／test_v7_v5v7）
+PREV_OK = ('monthly_check_v6', 'monthly_check_v5', 'monthly_check_v4')   # v6（2027-01 起）、v5（12-31 首判）、v4 寫的列全部接受（判斷逐欄相同，test_v7_v6v7）
 OLD_OK = 'monthly_check_v3'                 # 只接受 counted≠True 的 v3 列（定版前月份）
 N15_DATE = pd.Timestamp('2026-12-31')
 
@@ -149,12 +147,13 @@ def month_rows(rows, per, types):
 
 
 def run(month, e50_path, ohlc_path, tracker, calendar=None, assume_last=False, dry=False, now_utc=None, code_file=None, cross_calendar=None,
-        tsd_daily=None, e50_ref=None, events=None):
+        tsd_daily=None, e50_ref=None, events=None, twt_dir=None, accept=()):
+    F.set_operator(accept)
     per = pd.Period(month, 'M')
     official = F.is_official_tracker(tracker)
     if official and (calendar is not None or now_utc is not None or code_file is not None or cross_calendar is not None
-                     or tsd_daily is not None or e50_ref is not None or events is not None):
-        print('[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考、事件檔，不接受 --now-utc／替代 CODE 檔'); return 5
+                     or tsd_daily is not None or e50_ref is not None or events is not None or twt_dir is not None):
+        print('[拒絕] 正式 tracker 只接受預設交易日曆、交叉日曆、tsd、凍結含息參考、事件檔、TWT49U，不接受 --now-utc／替代 CODE 檔'); return 5
     if not str(tracker).endswith('.csv'):
         print('[拒絕] tracker 必須是 .csv'); return 5
     if not official and Path(tracker).name == F.OFFICIAL_TRACKER.name:
@@ -199,7 +198,7 @@ def run(month, e50_path, ohlc_path, tracker, calendar=None, assume_last=False, d
         src = F.live_tsd(tsd_daily)
         hist = F.e50_ref_check(e50, ref, e50_raw, ref_raw)                  # N2＋D13
         evs, emsg = ({}, '') if e50.index[-1] <= ref.index[-1] else \
-            F.load_e50_events(anchor, events, None, ref.index[-1] + pd.Timedelta(days=1), e50.index[-1])     # E2：已 commit 的事件檔
+            F.load_e50_events(anchor, events, twt_dir, ref.index[-1] + pd.Timedelta(days=1), e50.index[-1])     # E2／F3：已 commit 的事件檔＋TWT49U
         fwdc = F.e50_fwd_check(e50, ref.index[-1], src, evs, raw=e50_raw)   # D1＋E2＋E3
         dec, why = decide(e50, cal, per, assume_last, now_utc)
         if dec is None:
@@ -328,9 +327,12 @@ def main():
     ap.add_argument('--code-file', default=None, help='只限測試（正式 tracker 不接受）')
     ap.add_argument('--tsd-daily', default=None, help='只限測試：替代 tsd 上市日 K 資料夾（N1／D1／D11）')
     ap.add_argument('--e50-ref', default=None, help='只限測試：替代凍結含息參考檔（N2／D1／D13；預設＝git HEAD 的 e50_spliced.csv）')
-    ap.add_argument('--events', default=None, help='只限測試：替代 0050 除權息事件檔（E2；預設＝git HEAD 的 raw/e50_tr_official/etf_0050_events.csv＋TWT49U）')
+    ap.add_argument('--events', default=None, help='只限測試：替代 0050 除權息事件檔（E2；預設＝git HEAD 的 raw/e50_tr_official/etf_0050_events.csv）')
+    ap.add_argument('--twt-dir', default=None, help='只限測試：替代 TWT49U 封存資料夾（F3；預設＝git HEAD 的 raw/twt49u/twse-exright）')
+    ap.add_argument('--accept', action='append', default=[], help='F2：確認放行（ERRATA 已有的 FWD7-ACCEPT-REFLOG 記號 commit id 前 12 碼以上；可多次）')
     a = ap.parse_args()
-    sys.exit(run(a.month, a.e50, a.ohlc, a.tracker, a.calendar, a.assume_last, a.dry, a.now_utc, a.code_file, a.cross_calendar, a.tsd_daily, a.e50_ref, a.events))
+    sys.exit(run(a.month, a.e50, a.ohlc, a.tracker, a.calendar, a.assume_last, a.dry, a.now_utc, a.code_file, a.cross_calendar, a.tsd_daily, a.e50_ref, a.events,
+                 a.twt_dir, a.accept))
 
 
 if __name__ == '__main__':

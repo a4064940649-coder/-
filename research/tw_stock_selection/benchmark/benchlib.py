@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BENCH-01 基準程式庫（風險相近基準 B-VOL、B-0050、B-STATIC；統一績效指標與「打贏」檢定）。
 一律 python3 -I -B 執行。只讀既有檔、不連網、不呼叫 git；本檔本身不寫任何檔（寫檔只在 run_bench.py）。
-規格＝benchmark/BENCHMARK_SPEC.txt；成本＝benchmark/COST_RULES.txt。所有參數為下方常數，事先寫死，不得依策略結果修改。
+規格＝benchmark/BENCHMARK_SPEC.txt（v1.1，2026-12-07 依 DECISIONS D-004／D-005 修訂）；成本＝benchmark/COST_RULES.txt。所有參數為下方常數，事先寫死，不得依策略結果修改。
 
 資料（唯讀）：
   0050 含息收盤指數＝agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv（MIX-05 經 swinglib.E50_SPLICED 引用的同一檔）
@@ -267,8 +267,10 @@ def excess_frame(strategy_ret, bench_ret, rf=None):
     return df
 
 
-def compare(strategy_ret, bench_ret, rf, base_date, alpha=0.05, mdd_tol=0.05, vol_band=(0.8, 1.25)):
-    """策略對基準的比較與「打贏」判定（BENCHMARK_SPEC 第四節）。報酬為日簡單報酬 Series。"""
+def compare(strategy_ret, bench_ret, rf, base_date, alpha=0.05, mdd_tol=0.05, vol_band=(0.8, 1.25), p_adj=None):
+    """單一「策略 vs 一個基準」比較（BENCHMARK_SPEC v1.1 第四節 W1～W3）。報酬為日簡單報酬 Series。
+    p_adj＝GOV-02 多重測試校正後 p（無則 None）；W1 用 p_eff＝max(原始 p, 校正 p)（取較嚴者，D-005）。
+    v1.1 起本函式不再輸出「無法判定」：風險相近與否只記錄（risk_similar），基準選擇由 evaluate() 決定（D-004）。"""
     df = excess_frame(strategy_ret, bench_ret, rf)
     ms = metrics(df['strategy_ret'], df['rf'], base_date); mb = metrics(df['benchmark_ret'], df['rf'], base_date)
     m, se, t = hac_mean_t(df['excess'].to_numpy())
@@ -278,14 +280,70 @@ def compare(strategy_ret, bench_ret, rf, base_date, alpha=0.05, mdd_tol=0.05, vo
     s_me = ns.groupby(ns.index.to_period('M')).last(); b_me = nb.groupby(nb.index.to_period('M')).last()
     win12 = ((s_me / s_me.shift(12)) > (b_me / b_me.shift(12)))[s_me.shift(12).notna()]
     vr = ms['vol'] / mb['vol']
-    c1 = bool(lw['p_one'] < alpha)
+    p_raw = lw['p_one']
+    p_eff = p_raw if p_adj is None else max(p_raw, float(p_adj))
+    c1 = bool(p_eff < alpha)
     c2 = bool(ms['cagr'] > mb['cagr'])
     c3 = bool(abs(ms['mdd_daily']) <= abs(mb['mdd_daily']) + mdd_tol)
-    rs = bool(vol_band[0] <= vr <= vol_band[1])
-    verdict = ('無法判定（風險不相近）' if not rs else ('打贏' if (c1 and c2 and c3) else '未打贏'))
-    return dict(strategy=ms, benchmark=mb, verdict=verdict,
+    beat = bool(c1 and c2 and c3)
+    return dict(strategy=ms, benchmark=mb, verdict='打贏' if beat else '未打贏',
                 excess_ann_mean=m * ANN, excess_hac_se_ann=se * ANN, excess_t_hac=t, nw_lag=nw_lag(len(df)),
                 win12_share=float(win12.mean()) if len(win12) else float('nan'),
-                sharpe_ann_diff=lw['diff'] * math.sqrt(ANN), lw_z=lw['z'], lw_p_one=lw['p_one'], lw_p_two=lw['p_two'],
-                jk_memmel_z=jk['z'], vol_ratio=vr, risk_similar=rs,
-                cond_sharpe=c1, cond_cagr=c2, cond_mdd=c3, beat=bool(rs and c1 and c2 and c3))
+                sharpe_ann_diff=lw['diff'] * math.sqrt(ANN), lw_z=lw['z'], lw_p_one=p_raw, lw_p_two=lw['p_two'],
+                p_adj=None if p_adj is None else float(p_adj), p_eff=p_eff,
+                jk_memmel_z=jk['z'], vol_ratio=vr, risk_similar=bool(vol_band[0] <= vr <= vol_band[1]),
+                cond_sharpe=c1, cond_cagr=c2, cond_mdd=c3, beat=beat)
+
+
+# ================================================================ v1.1 基準選擇與最終判定（D-004、D-005）
+VOL_BAND = (0.8, 1.25)
+
+
+def sigma_0050(D, start, end):
+    """0050 含息在 (start, end] 實際成交日的日簡單報酬標準差（ddof=1）×√252（與策略 σ* 同一算法：日簡單報酬）。"""
+    e = D.e50
+    r = e.pct_change()
+    r = r[(r.index > pd.Timestamp(start)) & (r.index <= pd.Timestamp(end))].dropna()
+    return float(r.std(ddof=1) * math.sqrt(ANN))
+
+
+def choose_branch(vr_bvol, sigma_star, sigma_0050_train, band=VOL_BAND):
+    """回傳 (分支, 主要基準, 必須打贏的基準清單)。vr_bvol＝評估窗 策略÷B-VOL 年化波動比。
+    S ：band 內 → B-VOL。
+    H1：vr＞上界 且 σ*≥0050 訓練段波動 → B-0050（D-004）。
+    H2：vr＞上界 但 σ*＜0050 訓練段波動（樣本外風險高於自身訓練段）→ B-VOL 與 B-0050 都須打贏（不得免檢、不得挑較易者）。
+    L ：vr＜下界 → B-VOL（三條件照舊；W1 Sharpe 與規模無關，W2 對低風險策略較嚴，不降低門檻）。"""
+    lo, hi = band
+    if lo <= vr_bvol <= hi:
+        return 'S', 'BVOL', ['BVOL']
+    if vr_bvol > hi:
+        if sigma_star >= sigma_0050_train:
+            return 'H1', 'B0050', ['B0050']
+        return 'H2', 'BVOL', ['BVOL', 'B0050']
+    return 'L', 'BVOL', ['BVOL']
+
+
+def evaluate(strategy_ret, bvol_ret, b0050_ret, rf, base_date, sigma_star, sigma_0050_train, p_adj=None, alpha=0.05):
+    """v1.1 最終判定。strategy_ret、bvol_ret、b0050_ret 為同一評估窗（樣本外）日報酬；bvol_ret 必須是以 σ*（凍結值）建構的 B-VOL。
+    p_adj＝{'BVOL': p, 'B0050': p}（GOV-02 校正後；兩個檢定都在多重測試族群內，D-005）。缺值時判定標「暫定」。
+    結果永遠是「打贏」或「未打贏」（v1.1 取消「無法判定」）。"""
+    p_adj = p_adj or {}
+    res = {'BVOL': compare(strategy_ret, bvol_ret, rf, base_date, alpha=alpha, p_adj=p_adj.get('BVOL')),
+           'B0050': compare(strategy_ret, b0050_ret, rf, base_date, alpha=alpha, p_adj=p_adj.get('B0050'))}
+    branch, primary, required = choose_branch(res['BVOL']['vol_ratio'], sigma_star, sigma_0050_train)
+    beat = all(res[k]['beat'] for k in required)
+    final_ok = all(res[k]['p_adj'] is not None for k in res)
+    verdict = ('打贏' if beat else '未打贏')
+    return dict(branch=branch, primary=primary, required=required, sigma_star=float(sigma_star), sigma_0050_train=float(sigma_0050_train),
+                vol_ratio_bvol=res['BVOL']['vol_ratio'], vol_ratio_b0050=res['B0050']['vol_ratio'],
+                p_raw={k: res[k]['lw_p_one'] for k in res}, p_adj={k: res[k]['p_adj'] for k in res}, p_eff={k: res[k]['p_eff'] for k in res},
+                verdict=verdict if final_ok else f'暫定{verdict}（GOV-02 校正 p 未併入）', final=final_ok,
+                secondary_vs_B0050=res['B0050']['verdict'], detail=res)
+
+
+def b_vol_ex_post(D, strategy_oos_ret):
+    """只供資訊（v1.1 4.3 低風險情況 (3)）：以策略「樣本外實現波動」為 σ* 重建的事後 B-VOL。用到樣本外資訊，不得參與判定。"""
+    sig = float(strategy_oos_ret.std(ddof=1) * math.sqrt(ANN))
+    out = b_vol(D, sig)
+    out.attrs['note'] = f'事後 B-VOL（σ*＝策略樣本外實現波動 {sig:.4f}），只供資訊'
+    return out

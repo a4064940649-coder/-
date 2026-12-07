@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""MIX-05 前推載入層 v7（FWD-05；loader_v4.py、loader_v5.py 原檔不改）。不改任何凍結程式。由 fwdv7lib.load_module('loader_v7') 依明確路徑載入（N11／D16）。
-configure、restore、load、panel_info、usable_last、input_files、hist_digests、verify_hist、verify_loaded_set 與 v4／v5 逐 AST 相同（test_v7/test_v7_rules_ast.py）。
-v5 的修正（MON-55 D2～D5、D1 的 A6）全部保留；v7 修正（MON-56）：
-  E1  set_snapshot()：登錄快照除核 sha 外，另依 manifest 記錄的 git commit／blob 由已 commit 的 tsd 重建、逐值比對，並重做定案核對（fwdv7lib.verify_snapshot_git）。
-      閘門的事後修正比對改對 git HEAD 已 commit 的 tsd（E8：不再因 tsd 正在更新而略過）。
-  E2  a6_check()：含息檔前推段的除權息日依已 commit 的事件檔精確核對（fwdv7lib.e50_fwd_check＋load_e50_events）。
+"""MIX-05 前推載入層 v7（FWD-06；loader_v4～v6 原檔不改）。不改任何凍結程式。由 fwdv7lib.load_module('loader_v7') 依明確路徑載入（N11／D16）。
+configure、restore、load、panel_info、usable_last、input_files、hist_digests、verify_hist、verify_loaded_set 與 v4／v5／v6 逐 AST 相同（test_v7/test_v7_rules_ast.py）。
+v6 的修正（E1、E2、E8）全部保留；v7 修正（MON-57）：
+  F1／F2  set_snapshot() 的 git 重建核對改用 v7 規則（--full-history、每一個定案版本、F5 時間核對）；定案後修正每次使用都須依 F2 放行。
+  F3      a6_check() 的除權息事件須與 tsd 相符、息事件須 TWT49U 有該日（fwdv7lib.e50_fwd_check／load_e50_events）。
+  接續    輸入組登錄、驗收沿用 v6 檔名（inputs_registry_v6.csv、acceptance_v6_ledger.csv…）；v6 寫的登錄／驗收列照讀（驗收 JSON 的程式 sha 依 CODE_v6），
+          但快照與含息檔一律以 v7 規則重做核對；同一 ledger 中 v6 列出現在 v7 列之後（v7 生效後又以 v6 寫入）→ 拒。
 一律 python3 -I -B；本檔不寫任何檔（事後修正紀錄由呼叫端寫）。"""
 import sys, json
 from pathlib import Path
@@ -155,7 +156,7 @@ def set_snapshot(out, anchor, r, Jm=None, tg=None):
     return F.TsdSource(snapshot=snap), Jm
 
 
-def a6_check(e50_path, src, anchor=None, e50_ref=None, events_path=None):
+def a6_check(e50_path, src, anchor=None, e50_ref=None, events_path=None, twt_dir=None):
     """A6（D1＋D13＋E2）：輸入組含息檔＝凍結檔逐字＋其後新增列，凍結檔最後一日之後各列日報酬＝tsd（快照）0050 收盤比，除權息日依已 commit 的事件檔精確核對。
     回傳 dict(ok, msg)。事件檔缺該日（tsd 顯示除權息）→ NotReady 往上拋（rc 2：待事件檔 commit）。events_path 只限測試。"""
     an = anchor if (anchor is not None and anchor.kind == 'git') else None
@@ -164,7 +165,7 @@ def a6_check(e50_path, src, anchor=None, e50_ref=None, events_path=None):
     try:
         e50 = F.read_strict(e50_path, ['adj'], data=raw)
         m1 = F.e50_ref_check(e50, ref, raw, ref_raw)
-        evs, emsg = F.load_e50_events(an, events_path, None, ref.index[-1] + pd.Timedelta(days=1), e50.index[-1])
+        evs, emsg = F.load_e50_events(an, events_path, twt_dir, ref.index[-1] + pd.Timedelta(days=1), e50.index[-1])
         m2 = F.e50_fwd_check(e50, ref.index[-1], src, evs, raw=raw)
         return dict(ok=True, msg=f'{m1}；{m2}；{emsg}', e50_sha256=h, ref=ref_src)
     except F.DataError as e:
@@ -172,7 +173,8 @@ def a6_check(e50_path, src, anchor=None, e50_ref=None, events_path=None):
 
 
 def _check_acc_json(out, anchor, r, a, want_status, exp):
-    """驗收 ledger 列 a（組 r）對應的 JSON：存在於 out、sha＝ledger＝HEAD、內容與登錄／CODE_v7 相符。回傳 JSON。"""
+    """驗收 ledger 列 a（組 r）對應的 JSON：存在於 out、sha＝ledger＝HEAD、內容與登錄／CODE 檔相符。回傳 JSON。
+    接續：tool_version＝acceptance_check_v6 的列，程式 sha 依 CODE_v6.sha256（DATA 依賴，sha 入 CODE_v7）；acceptance_check_v7 依 CODE_v7。"""
     jp = Path(out) / a['json_file']
     if Path(a['json_file']).name != a['json_file'] or not jp.exists() or F.is_symlink(jp):
         raise F.Refused(f'驗收 JSON {a["json_file"]}（組 #{r["set_id"]}，{a["status"]}）不在 forward/（或為符號連結）')
@@ -189,8 +191,16 @@ def _check_acc_json(out, anchor, r, a, want_status, exp):
         probs.append('JSON 的輸入組或 manifest 與登錄不符')
     if J.get('nav_hist_sha256') != F.sha(F.NAV_HIST) or J.get('nav_hist_sha256') != exp.get('nav_hist.csv.gz'):
         probs.append('JSON 的 nav_hist sha 與現檔／CODE_v7 不符')
-    if J.get('code', {}).get('script_sha256') != exp.get('forward/v7/acceptance_check_v7.py'):
-        probs.append('JSON 的 acceptance_check_v7 sha 與 CODE_v7 不符')
+    tv = a.get('tool_version', '')
+    if tv == 'acceptance_check_v6':
+        want = F.read_code(F.CODE_V6_PRED).get('forward/v6/acceptance_check_v6.py')
+    elif tv == 'acceptance_check_v7':
+        want = exp.get('forward/v7/acceptance_check_v7.py')
+    else:
+        want = None
+        probs.append(f'驗收 ledger 列的 tool_version {tv!r} 不是 acceptance_check_v6／v7')
+    if want is None or J.get('code', {}).get('script_sha256') != want or J.get('tool') != tv:
+        probs.append(f'JSON 的程式 sha／tool 與 {tv} 的 CODE 檔登記不符')
     if J.get('hist_ref_sha256') != exp.get('forward/hist_ref_v3.json'):
         probs.append('JSON 的 hist_ref sha 與 CODE_v7 不符')
     if J.get('tsd_snapshot_sha256', '') != r.get('tsd_snapshot_sha256', ''):
@@ -203,7 +213,7 @@ def _check_acc_json(out, anchor, r, a, want_status, exp):
     return J
 
 
-def reproduce_fail(r, J, ref, out=None, anchor=None, Jm=None, src=None, e50_ref=None, events_path=None):
+def reproduce_fail(r, J, ref, out=None, anchor=None, Jm=None, src=None, e50_ref=None, events_path=None, twt_dir=None):
     """N5＋D3＋D4：重算 FAIL JSON 所列的項目（A1／A2／A3／A5／A6）。回傳 (重現的項目清單, 說明)。
     D4：JSON 逐檔 manifest 重算 sha 必須＝登錄 manifest_sha256＝JSON 值，且＝已 commit 的 inputs_manifest_v6_<組號>.json 逐檔；輸入檔現檔 sha 必須仍＝登錄值。
     D3：A5 一律以該組面板可用最後一日為終點；JSON 的 A5.end 不等於它 → 拒。"""
@@ -251,13 +261,26 @@ def reproduce_fail(r, J, ref, out=None, anchor=None, Jm=None, src=None, e50_ref=
         if not seg['ok']:
             got.append('A5'); why.append(f'A5 不符 {seg["n_mismatch"]} 筆（終點 {ul.date()}，{src.desc}）')
     if 'A6' in kinds and 'A6' not in got:
-        a6 = a6_check(r['e50'], src, anchor, e50_ref, events_path)
+        a6 = a6_check(r['e50'], src, anchor, e50_ref, events_path, twt_dir)
         if not a6['ok']:
             got.append('A6'); why.append(f'A6 不符：{a6["msg"][:120]}')
     return got, '；'.join(why)
 
 
-def real_gate(out, anchor, need_end, ref, now_utc=None, tsd_root=None, e50_ref=None, tg=None, events_path=None, tsd_sim=None, tsd_git_repo=None):
+def _version_order(rows, col, old, new, label):
+    """接續：v6 與 v7 共用的 ledger 中，v6 寫的列不得出現在 v7 寫的列之後（v7 生效後不得再以 v6 寫入）；未知 tool_version → 拒。"""
+    seen_new = False
+    for r in rows:
+        tv = r.get(col, '')
+        if tv not in (old, new):
+            raise F.Refused(f'{label} 有 tool_version {tv!r} 的列（只接受 {old}／{new}），拒跑；須總監查明')
+        if tv == new:
+            seen_new = True
+        elif seen_new:
+            raise F.Refused(f'{label} 中 {old} 寫的列出現在 {new} 寫的列之後（v7 生效後又以 v6 寫入），拒跑；須總監查明並記入 ERRATA')
+
+
+def real_gate(out, anchor, need_end, ref, now_utc=None, tsd_root=None, e50_ref=None, tg=None, events_path=None, tsd_sim=None, tsd_git_repo=None, twt_dir=None):
     """真實模式閘門（picks_snapshot_v7、forward_eval_v7 共用）。回傳 (選定輸入組 row, 驗收 row, 驗收 JSON, 前推區段核對 dict)。不符 → Refused。
       (a) 正式紀錄全部與 git HEAD 相同（check_records；含 D8／D10）。
       (b) 選組（FORWARD_SPEC_v7 三-1，寫死）：依 inputs_registry_v6.csv（已 commit）登錄順序，第一個涵蓋 need_end 的組：尚未驗收 → 拒；
@@ -274,6 +297,8 @@ def real_gate(out, anchor, need_end, ref, now_utc=None, tsd_root=None, e50_ref=N
     if not reg:
         raise F.Refused(f'{REG} 沒有已 commit 的輸入組登錄（資料組交付後先以 register_inputs_v7.py 登錄並由總監 commit）')
     acc = F.committed_rows(out, anchor, ACC_LEDGER)
+    _version_order(reg, 'tool_version', 'register_inputs_v6', 'register_inputs_v7', REG)
+    _version_order(acc, 'tool_version', 'acceptance_check_v6', 'acceptance_check_v7', ACC_LEDGER)
     exp = F.read_code()
     need = pd.Timestamp(need_end)
     chosen, skipped = None, []
@@ -290,7 +315,7 @@ def real_gate(out, anchor, need_end, ref, now_utc=None, tsd_root=None, e50_ref=N
             J = _check_acc_json(out, anchor, r, ar[0], 'FAIL', exp)
             Jm = registered_manifest(out, anchor, r)
             src, _ = set_snapshot(out, anchor, r, Jm, tg)
-            got, why = reproduce_fail(r, J, ref, out, anchor, Jm, src, e50_ref, events_path)
+            got, why = reproduce_fail(r, J, ref, out, anchor, Jm, src, e50_ref, events_path, twt_dir)
             if not got:
                 raise F.Refused(f'輸入組 #{r["set_id"]} 驗收紀錄為 FAIL（{J.get("fail_reasons")}），但閘門重算後一項都無法重現（N5：疑似偽造或執行中被干擾），'
                                 '拒跑；須總監查明，不得改選後登錄的組')
@@ -309,7 +334,7 @@ def real_gate(out, anchor, need_end, ref, now_utc=None, tsd_root=None, e50_ref=N
     if not seg['ok']:
         raise F.Refused(f'N4：選定輸入組 #{r["set_id"]} 的面板 {seg["start"]}～{seg["end"]} 與該組 tsd 快照不符 {seg["n_mismatch"]} 筆'
                         f'（例 {seg["mismatch"][:3]}）；面板在驗收後被改動，拒跑，退回資料組並由總監查明')
-    a6 = a6_check(r['e50'], src, anchor, e50_ref, events_path)
+    a6 = a6_check(r['e50'], src, anchor, e50_ref, events_path, twt_dir)
     if not a6['ok']:
         raise F.Refused(f'A6：選定輸入組 #{r["set_id"]} 的含息檔核對不符（{a6["msg"][:300]}）；拒跑，退回資料組並由總監查明')
     seg['a6'] = a6['msg']

@@ -309,6 +309,13 @@ def coverage(folder, n, scan, label):
     if label in ('S77',): lvl = '部分（訓練／驗證摘要）'
     return (s, lvl, best['f'])
 
+CONCL_FIX = {
+    'S42': '實盤可預期報酬描述（中性約 42%），不測新規則', 'S70': '不通過（獲利能力確認未改善）', 'S81': '不通過（192 格 0 格全過）',
+    'S129': '未跑策略（改做美股資料收集）', 'S130': '未跑策略（只做期交所資料收集）', 'S133': '未通過（兩凍結候選驗證期輸原版 SURGE，DSR 0.22～0.23）',
+    'S136': '未通過（不建議把事件部位放進 SURGE 組合）', 'MON-48事後': 'MON-48 事後描述 12 變體，非研究格、保守計入',
+    'LONG-S32': '中止，無結果', 'LONG-S56': '中止，只有 PREREG', 'LONG-S50': '判定維持 E0（+0 格）',
+}
+
 # ------------------------------------------------------------------ 主程式
 def main():
     scan = json.load(open(sys.argv[1])) if len(sys.argv) > 1 else scan_series()
@@ -342,8 +349,9 @@ def main():
         s, lvl, sf = coverage(folder, r['n'], scan, lbl)
         concl = r['concl'] if r['concl'] is not None else concl_from(fl[1] if fl else '', lbl)
         if lbl in [x['題目'] for x in led]:
-            concl = re.findall(r'(不通過[^；]*|結論待[^；]*|判定待[^；]*|非研究格[^；]*|描述[^；]*)', [x for x in led if x['題目'] == lbl][0]['備註'])
-            concl = concl[-1] if concl else concl
+            lst = re.findall(r'(不通過[^；]*|結論待[^；]*|判定待[^；]*|非研究格[^；]*|描述[^；]*)', [x for x in led if x['題目'] == lbl][0]['備註'])
+            if lst: concl = lst[-1]
+        concl = CONCL_FIX.get(lbl, concl)
         mons = mon.get(lbl, [])
         out.append({
             '序': len(out) + 1, '題目代號': lbl, '日期': date, '家族': r['fam'], '家族名稱': FAM_NAME[r['fam']],

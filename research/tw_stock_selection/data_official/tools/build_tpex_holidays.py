@@ -30,6 +30,18 @@ def expand_md(text, year):
                 pass
     return out
 
+CELLDATE = re.compile(r'(?:(\d{2,3})年)?(\d{1,2})月(\d{1,2})日(?:\s*[（(](\d{2,3})年[）)])?')
+def cell_dates(text, year):
+    out = []
+    for m in CELLDATE.finditer(text):
+        roc = m.group(1) or m.group(4)
+        y = int(roc) + 1911 if roc else year
+        out.append(datetime.date(y, int(m.group(2)), int(m.group(3))))
+    return out
+
+MAKEUP = re.compile(r'(?:(\d{2,3})\s*年)?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(]\s*星期六\s*[）)]\s*補行(交易|上班)([^。]*)')
+makeup = {}
+
 rows_out = []
 for f in sorted(glob.glob(os.path.join(raw_dir, 'tpex_tradingDate_*.json'))):
     year = int(re.search(r'(\d{4})\.json$', f).group(1))
@@ -52,7 +64,12 @@ for f in sorted(glob.glob(os.path.join(raw_dir, 'tpex_tradingDate_*.json'))):
             rows_out.append(dict(year=year, date='', weekday_official='', weekday_calc='', name=name,
                                  description='', row_kind='name_only_rowspan'))
             continue
-        dates = expand_md(rest[0], year)
+        dates = cell_dates(rest[0], year)
+        for m in MAKEUP.finditer(desc_all := ' '.join(rest[2:])):
+            y = int(m.group(1)) + 1911 if m.group(1) else year
+            dt0 = datetime.date(y, int(m.group(2)), int(m.group(3)))
+            flag = 'yes' if m.group(4) == '交易' else ('no' if '不交易' in m.group(5) else 'unspecified')
+            makeup[dt0] = dict(date=dt0.isoformat(), weekday=WD[dt0.weekday()], table_year=year, trading=flag, text=m.group(0))
         wds = rest[1].split() if len(rest) > 1 else []
         desc = rest[2] if len(rest) > 2 else ''
         if '開始交易' in name or '最後交易' in name:
@@ -84,7 +101,13 @@ with open(os.path.join(out_dir, 'tpex_closed_weekdays_2008_2027.csv'), 'w', newl
     for dt in sorted(closed):
         w.writerow([dt.isoformat(), WD[dt.weekday()], '；'.join(dict.fromkeys(closed[dt]))])
 
+with open(os.path.join(out_dir, 'tpex_makeup_saturdays_2008_2027.csv'), 'w', newline='', encoding='utf-8') as fo:
+    w = csv.DictWriter(fo, fieldnames=['date', 'weekday', 'table_year', 'trading', 'text']); w.writeheader()
+    for k in sorted(makeup): w.writerow(makeup[k])
+
 def official_open(dt):
+    if dt in makeup:
+        return makeup[dt]['trading']   # 'yes' / 'no' / 'unspecified'
     return dt.weekday() < 5 and dt not in closed
 
 # ---------- existing calendars (read-only) ----------
@@ -111,26 +134,49 @@ detail = []
 summary = []
 for name, days in cals.items():
     lo, hi = max(min(days), datetime.date(2008, 1, 1)), max(days)
-    n = 0; extra = []; missing = []
+    n = 0; extra = []; missing = []; unspec_in = []; unspec_out = []
     dt = lo
     while dt <= hi:
         o = official_open(dt); e = dt in days
-        if e and not o:
-            extra.append(dt)
-        elif o and not e:
-            missing.append(dt)
+        if o == 'unspecified':
+            if e: unspec_in.append(dt)
+            else: unspec_out.append(dt)
+        else:
+            o = (o is True) or (o == 'yes')
+            if e and not o:
+                extra.append(dt)
+            elif o and not e:
+                missing.append(dt)
         dt += datetime.timedelta(days=1)
-    summary.append((name, lo, hi, len([d for d in days if lo <= d <= hi]), len(extra), len(missing)))
+    summary.append((name, lo, hi, len([d for d in days if lo <= d <= hi]), len(extra), len(missing), len(unspec_in), len(unspec_out)))
+    for d_ in unspec_in:
+        detail.append([name, d_.isoformat(), WD[d_.weekday()], 'makeup_saturday_trading_unspecified_present_in_existing', makeup[d_]['text']])
+    for d_ in unspec_out:
+        detail.append([name, d_.isoformat(), WD[d_.weekday()], 'makeup_saturday_trading_unspecified_absent_in_existing', makeup[d_]['text']])
     for d_ in extra:
-        detail.append([name, d_.isoformat(), WD[d_.weekday()], 'in_existing_not_open_per_official', '；'.join(closed.get(d_, ['週末']))])
+        detail.append([name, d_.isoformat(), WD[d_.weekday()], 'in_existing_not_open_per_official', '；'.join(closed.get(d_, [('補行上班不交易：' + makeup[d_]['text']) if d_ in makeup else '週末']))])
     for d_ in missing:
         detail.append([name, d_.isoformat(), WD[d_.weekday()], 'open_per_official_but_missing_in_existing', ''])
 with open(os.path.join(out_dir, 'calendar_crosscheck_detail.csv'), 'w', newline='', encoding='utf-8') as fo:
     w = csv.writer(fo); w.writerow(['existing_calendar', 'date', 'weekday', 'difference', 'official_reason']); w.writerows(detail)
 
+print('makeup saturdays', len(makeup), collections.Counter(v['trading'] for v in makeup.values()))
 print('rows', len(rows_out), 'closed weekdays', len(closed), 'weekday label mismatches', len(wd_mismatch))
 for r in wd_mismatch: print('  WD-MISMATCH', r)
 print('name_only rows:', [(r['year'], r['name']) for r in rows_out if r['row_kind'] == 'name_only_rowspan'])
 print('closed weekdays per year:', dict(collections.Counter(d.year for d in closed)))
 for s_ in summary: print('SUMMARY', *s_)
 for d_ in detail: print('DIFF', *d_)
+
+# scheduled-open calendar implied by the official tables only (does NOT include unscheduled closures such as typhoon days)
+with open(os.path.join(out_dir, 'tpex_scheduled_calendar_2008_2027.csv'), 'w', newline='', encoding='utf-8') as fo:
+    w = csv.writer(fo); w.writerow(['date', 'weekday', 'scheduled_status', 'note'])
+    dt = datetime.date(2008, 1, 1)
+    while dt <= datetime.date(2027, 12, 31):
+        o = official_open(dt)
+        if dt in makeup:
+            st = {'yes': 'open_makeup_saturday', 'no': 'closed_makeup_saturday_no_trading', 'unspecified': 'makeup_saturday_trading_not_stated'}[o]
+            w.writerow([dt.isoformat(), WD[dt.weekday()], st, makeup[dt]['text']])
+        elif dt.weekday() < 5:
+            w.writerow([dt.isoformat(), WD[dt.weekday()], 'open' if o else 'closed', '；'.join(dict.fromkeys(closed.get(dt, [])))])
+        dt += datetime.timedelta(days=1)

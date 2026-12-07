@@ -82,6 +82,21 @@ def main():
     for n in [k for k in runs if k.startswith('BVOL')]:
         c = B.compare(runs['B0050']['ret'].iloc[1:], runs[n]['ret'].iloc[1:], rf, base)
         demo[f'B0050_vs_{n}'] = {k: (r4(v) if isinstance(v, float) else v) for k, v in c.items() if k not in ('strategy', 'benchmark')}
+    # ---- v1.1 基準選擇示範（D-004／D-005）：以「基準本身」當假想策略，訓練段 2008～2018、樣本外 2019～；非任何候選策略
+    route = {}
+    tr_end = pd.Timestamp('2018-12-31'); oos_base = D.IDX[D.IDX <= tr_end][-1]
+    s0050_tr = B.sigma_0050(D, D.IDX[D.t0], tr_end)
+    for pseudo in ('B0050', 'BSTATIC10', 'BVOL15'):
+        rs = runs[pseudo]['ret'].iloc[1:]
+        sig = float(rs[rs.index <= tr_end].std(ddof=1) * math.sqrt(B.ANN))
+        bv = B.b_vol(D, sig)['ret'].iloc[1:]
+        oos = lambda x: x[x.index > tr_end]
+        ev = B.evaluate(oos(rs), oos(bv), oos(runs['B0050']['ret'].iloc[1:]), rf, oos_base, sig, s0050_tr)
+        route[f'pseudo_{pseudo}'] = {k: (r4(v) if isinstance(v, float) else ({kk: r4(vv) if isinstance(vv, float) else vv for kk, vv in v.items()} if isinstance(v, dict) and k != 'detail' else v))
+                                     for k, v in ev.items() if k != 'detail'}
+        route[f'pseudo_{pseudo}']['detail_conditions'] = {k: dict(cond_sharpe=d['cond_sharpe'], cond_cagr=d['cond_cagr'], cond_mdd=d['cond_mdd'],
+                                                                  sharpe_ann_diff=r4(d['sharpe_ann_diff'])) for k, d in ev['detail'].items()}
+        log('v1.1 分支示範', pseudo, {k: route[f'pseudo_{pseudo}'][k] for k in ('branch', 'required', 'sigma_star', 'sigma_0050_train', 'vol_ratio_bvol', 'p_raw', 'verdict')})
     ef = B.excess_frame(runs['B0050']['ret'].iloc[1:], runs['BVOL15']['ret'].iloc[1:], rf)
     ef.head(30).to_csv(OUT / 'excess_format_example.csv', float_format='%.10g')
     # ---- 存檔
@@ -89,7 +104,7 @@ def main():
     json.dump(dict(spec=dict(ANN=B.ANN, L_VOL=B.L_VOL, CAP=B.CAP, LAG=B.LAG, START=str(B.START.date()), CAPITAL=B.CAPITAL,
                              ETF_FEE=B.ETF_FEE, ETF_MINFEE=B.ETF_MINFEE, ETF_TAX=B.ETF_TAX, ETF_SLIP=B.ETF_SLIP,
                              rate=f'{B.RATE_BANK} {B.RATE_COL}', rate_last=D.rate_last, end=str(D.IDX[-1].date())),
-                   metrics=clean, sensitivity_info_only=sens, test_demo=demo),
+                   metrics=clean, sensitivity_info_only=sens, test_demo=demo, v11_routing_demo=route, spec_version='v1.1'),
               open(OUT / 'metrics.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     cols = ['cagr', 'vol', 'sharpe', 'mdd_daily', 'mdd_monthend', 'calmar', 'pos12_share', 'n_loss_years', 'worst_year', 'avg_exposure', 'n_trades', 'ann_turnover_oneway']
     lines = ['名稱        ' + ' '.join(f'{c:>12s}' for c in cols)]
@@ -100,7 +115,7 @@ def main():
         log(l)
     log('B-STATIC k：', {k: round(v, 4) for k, v in ks.items()})
     for k, v in demo.items():
-        log('示範檢定', k, {kk: v[kk] for kk in ('excess_ann_mean', 'excess_t_hac', 'sharpe_ann_diff', 'lw_z', 'lw_p_one', 'jk_memmel_z', 'vol_ratio', 'win12_share', 'verdict')})
+        log('示範檢定', k, {kk: v[kk] for kk in ('excess_ann_mean', 'excess_t_hac', 'sharpe_ann_diff', 'lw_z', 'lw_p_one', 'jk_memmel_z', 'vol_ratio', 'risk_similar', 'win12_share', 'verdict')})
     for k, v in sens.items():
         log('敏感度', k, {kk: v[kk] for kk in ('cagr', 'vol', 'sharpe', 'mdd_daily')})
     (OUT / 'run_log.txt').write_text('\n'.join(LOG) + '\n', encoding='utf-8')

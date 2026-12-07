@@ -1,0 +1,25 @@
+# FWD-06 v7 前推工具定版 UTC 2026-12-07T13:24:27Z（研究席；路徑相對 agents/mix05/）。
+# v7 程式在 forward/v7/（不放 forward/ 頂層：理由同 v5／v6）。執行前核對本檔：正在執行的程式、實際載入的每個模組、DATA 依賴；正式模式另要求本檔與所有列出檔＝git HEAD。
+# 【v7 新檔（執行鏈）】
+4627496060948028b06ff212aaf3cf79791994d819990eed269d46c1d6c60294  forward/v7/fwdv7lib.py
+273551a82bf04af247be3f68482d4ad92489d989d67b9e22ac7ab012cd44c890  forward/v7/loader_v7.py
+650da0e2b04df5604037ae08ab6afb540c19017e68390951dfd80cfd23c25153  forward/v7/monthly_check_v7.py
+03e5bfcefa2186012dede1994966fc4be6fc66f5444c9355bb8e7740f1e7c3c1  forward/v7/forward_eval_v7.py
+d62c07c7be80ac8d105fc2f5dabda3a0d813c876f29d2cacee238c9fbe8949f0  forward/v7/picks_snapshot_v7.py
+a6280f5e1b1add05a4e47e32dbba5aa694010de095be15962852a9b3b621b9f3  forward/v7/acceptance_check_v7.py
+3f305dfe8a086da5fe4560a1581272fb453c29a23347fb4c22c1bfadb5826415  forward/v7/register_inputs_v7.py
+# 事件來源（E2／F3）raw/e50_tr_official/etf_0050_events.csv 與 raw/twt49u、放行章節 ERRATA.txt 由 git HEAD 讀取，不列入本檔。
+# 【資料依賴（未改）：hist_ref_v3.json 沿用 v3；e50_spliced.csv＝N2／D13 凍結含息參考；CODE_v6.sha256＝v6 登錄／驗收紀錄的程式 sha 依據（接續用）】
+429b5bfb8f28164ab935fc6867967fe4c7fee993c526270313166f1bc524b1bb  forward/hist_ref_v3.json
+57ded5cacd560ca64f2fdbd6712470f5fdf1c894c43a1625407a6fa5b615a5e4  PREREG.txt
+33370507efaebca1fac4ebcf09e02857683f1fe345cbcadc6a3623362a5dc7e3  nav_hist.csv.gz
+54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7  ../s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv
+da1fda0565c6bdcac6d658db085299c1f35d1340240402fc51ce952799176518  forward/CODE_v6.sha256
+# 【凍結依賴（sha 與 CODE.sha256、CODE_v2～v6 相同，未改）】
+211eabf5ae269e50edcd562c3e5794311b246f5c3fa14147c24cd87a5234fa16  mix05lib.py
+fa53e800b3971240a0da7803974b0cdc743e8228eeb8f9c46a4bdcbe5f83bb8e  mix04lib_copy.py
+e6b3687d87494eae2d1c2c57f82fefbaf9cea12daf078b0ab142df16b11c7e6d  mix02_mixlib_copy.py
+7ef5f0b0a3c6cb43baf0443447445e97a5e3acbfcb3c62cbd52637ec8bb799c5  forward_eval.py
+d8824ab7ff04a82000b0ef26dcaa3c744a09cbf15e89f133e32dbb28eac22c73  ../swing02/swinglib.py
+201e9a101bbf269f15987bea3054afddad7a231108c289391f153e1405cf0358  ../o_ext_canslim_xs/cslib.py
+f58b2860e35f8c835df4c8b309a72ac074b8012f1807a6034fd74ba071093c8d  ../long_base_v3/longlib.py

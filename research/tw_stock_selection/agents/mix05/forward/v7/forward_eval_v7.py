@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""MIX-05 前推評估 v7（FWD-05；forward_eval.py、forward_eval_v2.py～v5.py 原檔不改；本檔原樣呼叫凍結 forward_eval.evaluate()）。
-判定規則（E1～E3、K1～K4、兩格擇一、延期）完全不變（keys_for、chain_check、check_window、picks_audit、finalize 等與 v4／v5 逐 AST 相同，見 test_v7）。
-v5 的程序全部保留，另修 MON-56：
-  E1  閘門使用快照前依登錄記錄的 git commit／blob 重建核對並重做定案核對；E2／E3 A6 含息檔除權息日依事件檔精確核對、相對容差 1e-6；
-  E8  登錄後 tsd 的修正對已 commit 的 tsd 比對，記入 tsd_revisions_v6.csv（不阻擋、不會略過）。
-  forward_tracker.csv 與 v3～v5 共用：凍結 evaluate 讀 decision 列（不分 tool_version），v5 寫的 12-31 首判列照常使用。
-  紀錄檔名改 v7：forward_eval_v7_ledger.csv、forward_eval_v7_<評估日>.json（v2～v5 檔名只鎖定）。
+"""MIX-05 前推評估 v7（FWD-06；forward_eval.py、forward_eval_v2.py～v6.py 原檔不改；本檔原樣呼叫凍結 forward_eval.evaluate()）。
+判定規則（E1～E3、K1～K4、兩格擇一、延期）完全不變（keys_for、chain_check、check_window、picks_audit、finalize 等與 v4／v5／v6 逐 AST 相同，見 test_v7）。
+v6 的程序全部保留，另修 MON-57（首次正式使用 2027-12-31；須 F1～F3 修好並經 MON-58 稽核）：
+  F1／F5  閘門重建快照時以 --full-history 檢查每一個定案版本（合併 commit 不能繞過），並核對 tsd commit 時間；
+  F2      定案後修正、分支倒帶的放行須 ERRATA 固定章節＋單獨 commit＋本次命令列 --accept；用到的放行寫入評估 JSON 的 releases；
+  F3      A6 含息檔的除權息事件須與 tsd 相符、息事件須 TWT49U 有該日。
+  forward_tracker.csv 與 v3～v6 共用：凍結 evaluate 讀 decision 列（不分 tool_version）。輸入組登錄／驗收沿用 v6 檔名（v6 寫的列照讀，以 v7 規則重做核對）。
+  紀錄檔名：forward_eval_v7_ledger.csv、forward_eval_v7_<評估日>.json（v2～v6 檔名只鎖定）。
 期限（FORWARD_SPEC_v7 三-3）：窗末後第 20 個交易日內執行；逾期照跑，JSON 記 late＝true 並須揭露。
 用法（在 agents/mix05/ 下）：
-  python3 -I -B -W ignore forward/v7/forward_eval_v7.py --real --eval-date 2027-12-31 2>&1 | tee -a forward/forward_eval_v7_log.txt
+  python3 -I -B -W ignore forward/v7/forward_eval_v7.py --real --eval-date 2027-12-31 [--accept <id 前綴>] 2>&1 | tee -a forward/forward_eval_v7_log.txt
   測試：python3 -I -B -W ignore forward/v7/forward_eval_v7.py --synthetic --eval-date 2022-12-31 --out-dir <測試資料夾> [--anchor-sim <模擬提交資料夾>]
 回傳碼：0＝已寫；5＝拒跑（未寫 JSON）。"""
 import sys
@@ -169,8 +170,9 @@ def finalize(R, key, keys, prev, pending):
     return final, overall
 
 
-def run(mode, key, out, calendar=None, code_file=None, synth_end=None, synth_seed=5, D_synth=None, anchor_sim=None, cross_calendar=None, now_utc=None):
-    """D_synth：只限合成測試（測試程式直接傳入合成資料；正式資料夾一律拒絕）。"""
+def run(mode, key, out, calendar=None, code_file=None, synth_end=None, synth_seed=5, D_synth=None, anchor_sim=None, cross_calendar=None, now_utc=None, accept=()):
+    """D_synth：只限合成測試（測試程式直接傳入合成資料；正式資料夾一律拒絕）。accept：命令列 --accept（F2 放行確認）。"""
+    F.set_operator(accept)
     out = Path(out)
     keys, start = keys_for(mode)
     official = F.is_official_dir(out)
@@ -264,6 +266,7 @@ def run(mode, key, out, calendar=None, code_file=None, synth_end=None, synth_see
              notes=[NOTE_E, '中期檢視結果不對外發布（只存 forward/）。' if keys.index(key) == 0 else '', 'C_SEL 為對照、不判定。',
                     '逾期執行（late）：結果照寫，須在 ERRATA／FINDINGS 揭露。' if late else ''],
              picks_audit=picks_audit(R['picks'], out), mode=mode, run_utc=base['run_utc'], tool='forward_eval_v7')
+    R['releases'] = list(F.RELEASES_USED)                              # F2：本次用到的放行
     fn = json_path(out, key)
     out.mkdir(parents=True, exist_ok=True)
     js = F.write_json_new(fn, R)
@@ -297,9 +300,10 @@ def main():
     ap.add_argument('--anchor-sim', default=None, help='只限測試：以快照資料夾模擬 git 提交歷史')
     ap.add_argument('--synth-end', default=None, help='合成測試：資料結束日')
     ap.add_argument('--synth-seed', type=int, default=5, help='合成測試：make_synth 種子')
+    ap.add_argument('--accept', action='append', default=[], help='F2：確認放行（ERRATA 已有的 FWD7-ACCEPT 記號 id 前綴；可多次）')
     a = ap.parse_args()
     sys.exit(run('real' if a.real else 'synthetic', a.eval_date, a.out_dir, a.calendar, a.code_file, a.synth_end, a.synth_seed,
-                 anchor_sim=a.anchor_sim, cross_calendar=a.cross_calendar))
+                 anchor_sim=a.anchor_sim, cross_calendar=a.cross_calendar, accept=a.accept))
 
 
 if __name__ == '__main__':

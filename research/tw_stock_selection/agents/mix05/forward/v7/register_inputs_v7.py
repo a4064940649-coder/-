@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""MIX-05 前推輸入組登錄 v7（FWD-05；register_inputs_v4.py、register_inputs_v5.py 原檔不改）。程序同 v5（FORWARD_SPEC_v7 三-1 (a'')）：
+"""MIX-05 前推輸入組登錄 v7（FWD-06；register_inputs_v4～v6 原檔不改）。程序同 v6（FORWARD_SPEC_v7 三-1）：
 資料組每交付一組延伸輸入，研究席以本程式登錄：以 loader_v7 載入（END＝面板可用最後一日），記錄實際解析的每一個輸入檔路徑與 sha（manifest；D16），
-新建 forward/tsd_snapshot_v6_<組號>.parquet（D5＋E1）與 forward/inputs_manifest_v6_<組號>.json，追加 forward/inputs_registry_v6.csv 一列（組號 1, 2, 3…）；總監立即 commit。
-E1（MON-56）：快照範圍＝2026-10-23～max(面板可用最後一日, 含息檔最後一日)，只由 git HEAD 已 commit 的 tsd blob 建立（不讀工作目錄內容）：
-  快照涵蓋的 tsd 月檔（另加下一個月）工作目錄必須＝HEAD（未 commit／被暫改 → rc5，未寫）；
-  終點須已定案（HEAD 的 tsd 在終點之後已有 2 個市場日，否則 rc2，未寫）；
-  每一日的列必須＝該日在 git 歷史中第一個定案版本的列（定案後被改 → rc5，除非 ERRATA.txt 已寫 FWD6-ACCEPT-TSD-LATE <摘要>）；
-  HEAD commit 與每個月檔的 blob id 寫入 manifest 與登錄列（tsd_git_commit），驗收與閘門依此由 git 重建核對。
-  E8：不讀正在原地更新的工作目錄，因此不再有 v5 的「建快照期間 tsd 被改 → rc5」。
+新建 forward/tsd_snapshot_v6_<組號>.parquet 與 forward/inputs_manifest_v6_<組號>.json，追加 forward/inputs_registry_v6.csv 一列（組號接續 v6；檔名與 v6 共用，
+tool_version＝register_inputs_v7；code_v6_sha256 欄記 CODE_v7 的 sha）；總監立即 commit。
+E1＋F1＋F5＋F7（MON-57）：快照範圍＝2026-10-23～max(面板可用最後一日, 含息檔最後一日)，只由 git HEAD 已 commit 的 tsd blob 建立：
+  快照涵蓋的 tsd 月檔（另加下一個月）工作目錄必須＝HEAD（未 commit／被暫改 → rc5；只多出 HEAD 最後市場日之後的列＝每日例行尚未 commit → rc2）；
+  終點須已定案（HEAD 的 tsd 在終點之後已有 2 個市場日，否則 rc2）；
+  每一日的列必須＝git 歷史（--full-history）中該日的每一個定案版本（定案後被改 → rc5，除非依 F2 放行）；tsd commit 含晚於 commit 時間的市場日 → rc5。
+F2：放行＝ERRATA「==== FWD7 放行 ====」章節的整行記號＋只改 ERRATA 的單獨 commit＋本次命令列 --accept <摘要前 16 碼>；
+    rc5 訊息只給摘要前 16 碼；完整摘要與差異明細以同一指令加 --explain 印出（不寫檔）。
 用法（在 agents/mix05/ 下；執行前 git status --porcelain research/tw_stock_selection/raw/tsd_extra/daily 須為空）：
-  python3 -I -B -W ignore forward/v7/register_inputs_v7.py --panel-cache <延伸面板快取> --e50 <延伸含息檔> [--note <資料組交付說明>] 2>&1 | tee -a forward/register_inputs_v7_log.txt
-回傳碼：0＝已登錄；2＝tsd 未 commit 到足夠日期／終點未定案（未寫）；5＝拒絕（未寫）。"""
+  python3 -I -B -W ignore forward/v7/register_inputs_v7.py --panel-cache <延伸面板快取> --e50 <延伸含息檔> [--note <資料組交付說明>] [--accept <前 16 碼>] [--explain]
+      2>&1 | tee -a forward/register_inputs_v7_log.txt
+回傳碼：0＝已登錄；2＝tsd 未 commit 到足夠日期／終點未定案／每日例行尚未 commit（未寫）；5＝拒絕（未寫）。"""
 import sys
 sys.pycache_prefix = '/nonexistent/fwd_v7_no_pyc'          # 不讀任何舊 .pyc（只從原始碼編譯）
 import hashlib as _hl
@@ -57,8 +59,10 @@ REG_COLS = ['set_id', 'run_utc', 'panel_cache', 'e50', 'panel_last_date', 'innov
             'manifest_file', 'manifest_file_sha256', 'tsd_snapshot_file', 'tsd_snapshot_sha256', 'tsd_git_commit', 'code_v6_sha256', 'script_sha256', 'note', 'tool_version']
 
 
-def run(panel_cache, e50, out_dir=None, note='', code_file=None, anchor_sim=None, tsd_daily=None, tsd_sim=None, tsd_git_repo=None):
-    """tsd_daily、tsd_sim、tsd_git_repo：只限測試（替代 tsd 資料夾、模擬 tsd 提交歷史、另一個暫存 git repo；見 fwdv7lib.make_tsd_git）。"""
+def run(panel_cache, e50, out_dir=None, note='', code_file=None, anchor_sim=None, tsd_daily=None, tsd_sim=None, tsd_git_repo=None, accept=(), explain=False):
+    """tsd_daily、tsd_sim、tsd_git_repo：只限測試（替代 tsd 資料夾、模擬 tsd 提交歷史、另一個暫存 git repo；見 fwdv7lib.make_tsd_git）。
+    accept：命令列 --accept（F2 放行確認）；explain：--explain（印出定案後修正明細與完整摘要，不寫檔）。"""
+    F.set_operator(accept, explain)
     out = Path(out_dir) if out_dir else F.FWD
     official = F.is_official_dir(out)
     try:
@@ -109,7 +113,7 @@ def run(panel_cache, e50, out_dir=None, note='', code_file=None, anchor_sim=None
                                        panel_last_date=str(info['panel_last'].date()), innov_last_date=str(info['innov_last'].date()),
                                        e50_last_date=str(e50.index[-1].date()), **man, note=note,
                                        tsd_snapshot=dict(snap_meta, file=sf.name) if snap_raw is not None else {},
-                                       tool='register_inputs_v7'))
+                                       tool='register_inputs_v7', releases=list(F.RELEASES_USED)))
         made.append(mf)
         F.append_row(out / REG, REG_COLS, dict(set_id=sid, run_utc=F.utc_now(), panel_cache=str(pc), e50=str(e), panel_last_date=str(info['panel_last'].date()),
                                                innov_last_date=str(info['innov_last'].date()), e50_last_date=str(e50.index[-1].date()), n_files=man['n_files'],
@@ -145,8 +149,10 @@ def main():
     ap.add_argument('--tsd-daily', default=None, help='只限測試：替代 tsd 上市日 K 資料夾（模擬工作目錄）')
     ap.add_argument('--tsd-sim', default=None, help='只限測試：模擬 tsd 提交歷史資料夾（c0001、c0002…）')
     ap.add_argument('--tsd-git-repo', default=None, help='只限測試：另一個暫存 git repo（tsd 資料夾＝--tsd-daily）')
+    ap.add_argument('--accept', action='append', default=[], help='F2：確認放行（ERRATA 已有的 FWD7-ACCEPT 記號 id 前 16 碼以上；可多次）')
+    ap.add_argument('--explain', action='store_true', help='F2：定案後修正時印出明細與完整摘要（不寫檔）')
     a = ap.parse_args()
-    sys.exit(run(a.panel_cache, a.e50, a.out_dir, a.note, a.code_file, a.anchor_sim, a.tsd_daily, a.tsd_sim, a.tsd_git_repo))
+    sys.exit(run(a.panel_cache, a.e50, a.out_dir, a.note, a.code_file, a.anchor_sim, a.tsd_daily, a.tsd_sim, a.tsd_git_repo, a.accept, a.explain))
 
 
 if __name__ == '__main__':

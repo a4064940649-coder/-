@@ -138,6 +138,84 @@ class RatesAndStats(unittest.TestCase):
         np.testing.assert_allclose(f['excess'].to_numpy(), [0.01, 0.01, -0.01])
 
 
+class V11Routing(unittest.TestCase):
+    """v1.1（DECISIONS D-004／D-005）：基準選擇分支、取消「無法判定」、原始 p 與校正 p 取較嚴者。"""
+
+    def _syn(self, scale, seed=0, edge=0.0):
+        rng = np.random.default_rng(seed); T = 2500
+        idx = pd.bdate_range('2015-01-01', periods=T)
+        mkt = rng.normal(0.0004, 0.012, T)
+        bvol = pd.Series(0.7 * mkt, idx); b0050 = pd.Series(mkt, idx)
+        strat = pd.Series(scale * mkt + rng.normal(edge, 0.004, T), idx)
+        rf = pd.Series(0.00004, idx)
+        return strat, bvol, b0050, rf, idx[0] - pd.Timedelta(days=3)
+
+    def test_choose_branch_table(self):
+        self.assertEqual(B.choose_branch(1.0, 0.15, 0.20)[0], 'S')
+        self.assertEqual(B.choose_branch(0.8, 0.15, 0.20)[0], 'S')          # 邊界含
+        self.assertEqual(B.choose_branch(1.25, 0.30, 0.20)[0], 'S')
+        self.assertEqual(B.choose_branch(1.30, 0.25, 0.20), ('H1', 'B0050', ['B0050']))
+        self.assertEqual(B.choose_branch(1.30, 0.20, 0.20)[0], 'H1')        # σ*＝0050 訓練段波動 → H1（≥）
+        self.assertEqual(B.choose_branch(1.30, 0.15, 0.20), ('H2', 'BVOL', ['BVOL', 'B0050']))
+        self.assertEqual(B.choose_branch(0.70, 0.05, 0.20), ('L', 'BVOL', ['BVOL']))
+
+    def test_never_undetermined(self):
+        for scale in (0.2, 0.7, 1.5, 3.0):
+            for ss in (0.05, 0.30):
+                ev = B.evaluate(*self._syn(scale), sigma_star=ss, sigma_0050_train=0.2, p_adj={'BVOL': 0.01, 'B0050': 0.01})
+                self.assertIn(ev['verdict'], ('打贏', '未打贏'))
+                self.assertNotIn('無法判定', str(ev['verdict']))
+                for k in ('BVOL', 'B0050'):
+                    self.assertIn(ev['detail'][k]['verdict'], ('打贏', '未打贏'))
+
+    def test_high_risk_routes(self):
+        st, bv, b0, rf, base = self._syn(2.0, edge=0.0008)
+        ev1 = B.evaluate(st, bv, b0, rf, base, sigma_star=0.40, sigma_0050_train=0.20, p_adj={'BVOL': 0.0, 'B0050': 0.0})
+        self.assertGreater(ev1['vol_ratio_bvol'], 1.25)
+        self.assertEqual(ev1['branch'], 'H1'); self.assertEqual(ev1['required'], ['B0050'])
+        self.assertEqual(ev1['verdict'], ev1['detail']['B0050']['verdict'])
+        ev2 = B.evaluate(st, bv, b0, rf, base, sigma_star=0.10, sigma_0050_train=0.20, p_adj={'BVOL': 0.0, 'B0050': 0.0})
+        self.assertEqual(ev2['branch'], 'H2')
+        self.assertEqual(ev2['verdict'] == '打贏', ev2['detail']['BVOL']['beat'] and ev2['detail']['B0050']['beat'])
+
+    def test_low_risk_routes_bvol(self):
+        ev = B.evaluate(*self._syn(0.2), sigma_star=0.05, sigma_0050_train=0.2)
+        self.assertLess(ev['vol_ratio_bvol'], 0.8); self.assertEqual(ev['branch'], 'L'); self.assertEqual(ev['required'], ['BVOL'])
+
+    def test_stricter_p(self):
+        st, bv, b0, rf, base = self._syn(0.7, edge=0.0006)
+        raw = B.compare(st, bv, rf, base)
+        self.assertTrue(raw['cond_sharpe'])                                  # 合成資料原始 p 顯著
+        hard = B.compare(st, bv, rf, base, p_adj=0.2)
+        self.assertFalse(hard['cond_sharpe']); self.assertEqual(hard['p_eff'], 0.2)
+        soft = B.compare(st, bv, rf, base, p_adj=1e-9)
+        self.assertEqual(soft['p_eff'], max(raw['lw_p_one'], 1e-9))          # 校正 p 較小不得放寬（取 max）
+        self.assertEqual(soft['cond_sharpe'], raw['cond_sharpe'])
+        st2, bv2, _, rf2, base2 = self._syn(0.7, seed=5, edge=-0.0001)
+        weak = B.compare(st2, bv2, rf2, base2)
+        self.assertGreater(weak['lw_p_one'], 0.05)                            # 原始 p 不顯著時，再小的校正 p 也不能讓它通過
+        self.assertFalse(B.compare(st2, bv2, rf2, base2, p_adj=1e-6)['cond_sharpe'])
+        hard2 = B.compare(st, bv, rf, base, p_adj=raw['lw_p_one'] * 0.5)
+        self.assertEqual(hard2['cond_sharpe'], raw['cond_sharpe'])
+
+    def test_provisional_without_padj(self):
+        ev = B.evaluate(*self._syn(0.7), sigma_star=0.1, sigma_0050_train=0.2, p_adj={'BVOL': 0.01})
+        self.assertFalse(ev['final']); self.assertTrue(ev['verdict'].startswith('暫定'))
+        ev2 = B.evaluate(*self._syn(0.7), sigma_star=0.1, sigma_0050_train=0.2, p_adj={'BVOL': 0.01, 'B0050': 0.5})
+        self.assertTrue(ev2['final'])
+
+    def test_ex_post_info_only(self):
+        D = real(); r = pd.Series(np.random.default_rng(3).normal(0, 0.005, 300), index=D.IDX[-300:])
+        o = B.b_vol_ex_post(D, r)
+        self.assertIn('只供資訊', o.attrs['note'])
+        self.assertAlmostEqual(o['x'].max(), min(1.0, o['x'].max()))
+
+    def test_sigma_0050_manual(self):
+        D = real(); v = B.sigma_0050(D, '2007-12-31', '2018-12-31')
+        r = D.e50.pct_change(); r = r[(r.index > '2007-12-31') & (r.index <= '2018-12-31')]
+        self.assertAlmostEqual(v, r.std(ddof=1) * math.sqrt(252), places=12)
+
+
 class RealSeries(unittest.TestCase):
     def test_b0050_matches_index(self):
         """B-0050 扣掉一次買進成本後，淨值比例應等於 0050 含息指數比例（2008-01-02 收盤起）。"""

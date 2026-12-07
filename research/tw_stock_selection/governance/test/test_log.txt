@@ -1,0 +1,24 @@
+[PASS] T01 PSR(sr=0, sr0=0)＝0.5 psr=0.5
+[PASS] T02 N＝1 時 SR0＝0、DSR＝PSR dsr=0.8678
+[PASS] T03 已知答案（BLdP 2014 例）DSR≈0.9004、SR0≈0.1132 dsr=0.9004 sr0=0.1132
+[PASS] T04 E[max] 公式 vs 模擬（N＝10）相對誤差 <3% formula=1.575 mc=1.536
+[PASS] T04 E[max] 公式 vs 模擬（N＝100）相對誤差 <3% formula=2.531 mc=2.504
+[PASS] T04 E[max] 公式 vs 模擬（N＝1000）相對誤差 <3% formula=3.255 mc=3.241
+[PASS] T05 無效策略（噪音中挑最大）DSR≥0.95 比率 ≤ 8% rate=0
+[PASS] T06 真有效策略 DSR ≥ 0.95 dsr=0.9953 sr=0.2324
+[PASS] T07 雙口徑：N 越大 SR0 越高、全帳口徑較嚴 dsr_full=0.851 dsr_eff=0.9953
+[PASS] T08 20 條相同序列 → 有效數≈1 nyholt=1 li_ji=2 participation=1 clusters=1
+[PASS] T09 50 條獨立序列 → 有效數≈50 nyholt=49.99 li_ji=50 participation=49.55 clusters=50
+[PASS] T10 5 群×10 條（群內 ρ≈0.95）→ 群數 5、參與比 4～8 nyholt=41.87 li_ji=10 participation=5.475 clusters=5
+[PASS] T11 全部無效（噪音）→ PBO 平均≈0.5（0.40～0.60） pbo_mean=0.5142 pbo_min=0.1795 pbo_max=0.799
+[PASS] T12 一條真有效（每期 SR 0.4）→ PBO < 0.05 pbo=0 n_combos=12870
+[PASS] T13 名次在任何切法都不變 → PBO＝0（已知答案） pbo=0 n_combos=70
+[PASS] T14 平穩拔靴平均區塊長度≈8（±5%）且索引合法 mean_run=7.931
+[PASS] T15 最適區塊：iid 小（≤4）、AR(1) φ0.8 大（≥10） b_iid=1 b_ar=34.83
+[PASS] T16 虛無（20 條皆無超額）RC 拒絕率 ≤ 9% rate=0.08667
+[FAIL] T17 虛無（20 條皆無超額）SPA_c 拒絕率 ≤ 9% rate=0.1067
+[PASS] T18 一條真有效（每期 0.25σ）→ RC、SPA_c p < 0.01 p_rc=0 p_spa=0 L=3.141
+[PASS] T19 加入大量差策略時 SPA_c 平均 p 低於 RC（SPA 較不受無關差策略稀釋） p_rc_mean=0.6891 p_spa_mean=0.231
+[PASS] T20 全部比基準差 → SPA p_l ≤ p_c ≤ p_u 且 p_c 大 p_l=1 p_c=1 p_u=1
+[PASS] T21 含缺值輸入必須報錯（不得默默當不存在） 
+總結：22/23 通過，9.4 秒

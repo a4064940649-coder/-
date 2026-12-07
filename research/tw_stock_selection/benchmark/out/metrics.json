@@ -505,7 +505,7 @@
  },
  "test_demo": {
   "B0050_vs_BVOL10": {
-   "verdict": "無法判定（風險不相近）",
+   "verdict": "未打贏",
    "excess_ann_mean": 0.0591,
    "excess_hac_se_ann": 0.0257,
    "excess_t_hac": 2.2963,
@@ -515,6 +515,8 @@
    "lw_z": -0.6278,
    "lw_p_one": 0.7349,
    "lw_p_two": 0.5301,
+   "p_adj": null,
+   "p_eff": 0.7349,
    "jk_memmel_z": -0.6154,
    "vol_ratio": 1.9408,
    "risk_similar": false,
@@ -524,7 +526,7 @@
    "beat": false
   },
   "B0050_vs_BVOL15": {
-   "verdict": "無法判定（風險不相近）",
+   "verdict": "未打贏",
    "excess_ann_mean": 0.0303,
    "excess_hac_se_ann": 0.0179,
    "excess_t_hac": 1.6902,
@@ -534,6 +536,8 @@
    "lw_z": -0.6539,
    "lw_p_one": 0.7434,
    "lw_p_two": 0.5132,
+   "p_adj": null,
+   "p_eff": 0.7434,
    "jk_memmel_z": -0.6314,
    "vol_ratio": 1.3902,
    "risk_similar": false,
@@ -553,6 +557,8 @@
    "lw_z": -0.4353,
    "lw_p_one": 0.6683,
    "lw_p_two": 0.6633,
+   "p_adj": null,
+   "p_eff": 0.6683,
    "jk_memmel_z": -0.4076,
    "vol_ratio": 1.188,
    "risk_similar": true,
@@ -561,5 +567,128 @@
    "cond_mdd": false,
    "beat": false
   }
- }
+ },
+ "v11_routing_demo": {
+  "pseudo_B0050": {
+   "branch": "S",
+   "primary": "BVOL",
+   "required": [
+    "BVOL"
+   ],
+   "sigma_star": 0.2013,
+   "sigma_0050_train": 0.2014,
+   "vol_ratio_bvol": 1.1302,
+   "vol_ratio_b0050": 1.0,
+   "p_raw": {
+    "BVOL": 0.2924,
+    "B0050": null
+   },
+   "p_adj": {
+    "BVOL": null,
+    "B0050": null
+   },
+   "p_eff": {
+    "BVOL": 0.2924,
+    "B0050": null
+   },
+   "verdict": "暫定未打贏（GOV-02 校正 p 未併入）",
+   "final": false,
+   "secondary_vs_B0050": "未打贏",
+   "detail_conditions": {
+    "BVOL": {
+     "cond_sharpe": false,
+     "cond_cagr": true,
+     "cond_mdd": true,
+     "sharpe_ann_diff": 0.0359
+    },
+    "B0050": {
+     "cond_sharpe": false,
+     "cond_cagr": false,
+     "cond_mdd": true,
+     "sharpe_ann_diff": 0.0
+    }
+   }
+  },
+  "pseudo_BSTATIC10": {
+   "branch": "S",
+   "primary": "BVOL",
+   "required": [
+    "BVOL"
+   ],
+   "sigma_star": 0.0951,
+   "sigma_0050_train": 0.2014,
+   "vol_ratio_bvol": 0.9909,
+   "vol_ratio_b0050": 0.4758,
+   "p_raw": {
+    "BVOL": 0.5345,
+    "B0050": 0.0929
+   },
+   "p_adj": {
+    "BVOL": null,
+    "B0050": null
+   },
+   "p_eff": {
+    "BVOL": 0.5345,
+    "B0050": 0.0929
+   },
+   "verdict": "暫定未打贏（GOV-02 校正 p 未併入）",
+   "final": false,
+   "secondary_vs_B0050": "未打贏",
+   "detail_conditions": {
+    "BVOL": {
+     "cond_sharpe": false,
+     "cond_cagr": false,
+     "cond_mdd": true,
+     "sharpe_ann_diff": -0.0097
+    },
+    "B0050": {
+     "cond_sharpe": false,
+     "cond_cagr": false,
+     "cond_mdd": true,
+     "sharpe_ann_diff": 0.0149
+    }
+   }
+  },
+  "pseudo_BVOL15": {
+   "branch": "S",
+   "primary": "BVOL",
+   "required": [
+    "BVOL"
+   ],
+   "sigma_star": 0.1433,
+   "sigma_0050_train": 0.2014,
+   "vol_ratio_bvol": 1.0358,
+   "vol_ratio_b0050": 0.7277,
+   "p_raw": {
+    "BVOL": 0.5805,
+    "B0050": 0.3633
+   },
+   "p_adj": {
+    "BVOL": null,
+    "B0050": null
+   },
+   "p_eff": {
+    "BVOL": 0.5805,
+    "B0050": 0.3633
+   },
+   "verdict": "暫定未打贏（GOV-02 校正 p 未併入）",
+   "final": false,
+   "secondary_vs_B0050": "未打贏",
+   "detail_conditions": {
+    "BVOL": {
+     "cond_sharpe": false,
+     "cond_cagr": true,
+     "cond_mdd": true,
+     "sharpe_ann_diff": -0.0015
+    },
+    "B0050": {
+     "cond_sharpe": false,
+     "cond_cagr": false,
+     "cond_mdd": true,
+     "sharpe_ann_diff": 0.033
+    }
+   }
+  }
+ },
+ "spec_version": "v1.1"
 }

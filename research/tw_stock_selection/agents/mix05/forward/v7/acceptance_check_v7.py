@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""MIX-05 載入層驗收 v7（FWD-05；acceptance_check_v4.py、acceptance_check_v5.py 原檔不改）。延伸輸入組登錄後、用於 picks_snapshot_v7／forward_eval_v7 之前執行。
-PASS 的條件（事前寫死，全部成立；與 v5 相同）：
+"""MIX-05 載入層驗收 v7（FWD-06；acceptance_check_v4～v6 原檔不改）。延伸輸入組登錄後、用於 picks_snapshot_v7／forward_eval_v7 之前執行。
+PASS 的條件（事前寫死，全部成立；與 v5／v6 相同）：
   A1 nav：END＝2026-10-22 以延伸輸入載入，凍結引擎重算 nav_hist 15 欄，與 agents/mix05/nav_hist.csv.gz 逐位元組相同。
   A2 載入後陣列：逐位元組 sha 與 hist_ref_v3.json 相同。
   A3 原始面板 ≤2026-10-22：O、C、AMT、CHG、MK 與 innov A 逐位元組 sha 與 hist_ref_v3.json 相同。
   A5 前推區段（N4＋D2＋D5）：面板 2026-10-23～面板可用最後一日的 C、O、CHG、H、L、VOL、AMT 與 MK，與該組登錄時存下的 tsd 快照逐值相同（容差 0）。
   A6 含息檔（D1＋D13＋E2＋E3）：輸入組含息檔＝凍結 e50_spliced.csv 原檔逐字＋其後新增列；其後各列日報酬＝快照 0050 收盤比（相對容差 1e-6），
-     除權息日依 git HEAD 已 commit 的事件檔精確核對（E2）。
-  A4 輸入檔 manifest：正式模式＝inputs_registry_v6.csv 已 commit 的登錄值（manifest＝實際解析的位元組，D16）。
-E1（MON-56）：使用快照前先依登錄記錄的 git commit／blob 由已 commit 的 tsd 重建、逐值比對並重做定案核對；不符 → rc5（未寫）。
+     除權息日依 git HEAD 已 commit 的事件來源精確核對，且事件須與 tsd 相符、息事件須 TWT49U 有該日（E2／F3）。
+  A4 輸入檔 manifest：正式模式＝inputs_registry_v6.csv（v6／v7 共用）已 commit 的登錄值（manifest＝實際解析的位元組，D16）。v6 登錄的組可由本程式驗收。
+E1＋F1（MON-56／57）：使用快照前先依登錄記錄的 git commit／blob 由已 commit 的 tsd 重建、逐值比對，並以 v7 規則（--full-history、每一個定案版本）重做定案核對；
+不符 → rc5（未寫）。定案後修正須依 F2 放行（本次命令列 --accept）；放行內容寫入 JSON 的 releases。
 E8：登錄後 tsd 的修正一律對 git HEAD 已 commit 的 tsd 比對、記入 JSON 與 tsd_revisions_v6.csv（不阻擋、不會略過）。
 N6：執行前後重算 manifest；執行期間任何輸入檔（或 tsd 快照）被改動 → rc 5 拒絕，不寫 JSON、不寫 ledger，可重跑。
 B（診斷，不作門檻）：END＝延伸面板可用最後一日，只比 ≤2026-10-22 的 nav。
-正式模式（輸出資料夾＝forward/）：寫 forward/acceptance_v6_<組號>.json（只新建）並追加 forward/acceptance_v6_ledger.csv；每組只驗收一次。
+正式模式（輸出資料夾＝forward/）：寫 forward/acceptance_v6_<組號>.json（只新建；檔名與 v6 共用）並追加 forward/acceptance_v6_ledger.csv（tool_version＝acceptance_check_v7）；每組只驗收一次。
 測試模式：只寫 --out 指定的 JSON（不得在 forward/），A5／A6 對現行 tsd（--tsd-daily 只限測試）；加 --anchor-sim 時照正式流程（快照）寫入測試資料夾。
 用法（在 agents/mix05/ 下）：
-  python3 -I -B -W ignore forward/v7/acceptance_check_v7.py --panel-cache <延伸面板快取> --e50 <延伸含息檔> 2>&1 | tee -a forward/acceptance_v6_log.txt
+  python3 -I -B -W ignore forward/v7/acceptance_check_v7.py --panel-cache <延伸面板快取> --e50 <延伸含息檔> [--accept <前 16 碼>] 2>&1 | tee -a forward/acceptance_v7_log.txt
 回傳碼：0＝PASS；1＝FAIL（已記錄）；2＝tsd／事件檔未涵蓋（未寫）；5＝拒絕（未寫）。"""
 import sys
 sys.pycache_prefix = '/nonexistent/fwd_v7_no_pyc'          # 不讀任何舊 .pyc（只從原始碼編譯）
@@ -117,10 +118,11 @@ def compare(nd, ref_text, upto=None):
 
 
 def run(panel_cache, e50, out_dir=None, out=None, skip_b=False, code_file=None, anchor_sim=None, tsd_daily=None, _hook=None, e50_ref=None,
-        tsd_sim=None, tsd_git_repo=None, events=None):
+        tsd_sim=None, tsd_git_repo=None, events=None, twt_dir=None, accept=()):
     """_hook：只限測試（在 A1～A3、A5、A6 算完、最終 manifest 重算前呼叫，用來模擬執行中改檔）；正式資料夾一律拒絕。
     tsd_daily：只限測試（測試模式 A5／A6 的現行 tsd；登錄流程中＝模擬 tsd 工作目錄）。e50_ref、tsd_sim、tsd_git_repo、events：只限測試。"""
     t_start = time.time()
+    F.set_operator(accept)
     out_dir = Path(out_dir) if out_dir else (Path(out).parent if out else F.FWD)
     official = F.is_official_dir(out_dir)
     if out is not None and F.is_official_dir(Path(out).parent) and not official:
@@ -128,7 +130,7 @@ def run(panel_cache, e50, out_dir=None, out=None, skip_b=False, code_file=None, 
     registered = official or anchor_sim is not None
     try:
         if official and (code_file is not None or anchor_sim is not None or out is not None or tsd_daily is not None or _hook is not None
-                         or e50_ref is not None or tsd_sim is not None or tsd_git_repo is not None or events is not None):
+                         or e50_ref is not None or tsd_sim is not None or tsd_git_repo is not None or events is not None or twt_dir is not None):
             raise F.Refused('正式資料夾 forward/ 只接受預設 CODE_v7、預設 tsd、不接受 --anchor-sim、輸出檔名由程式決定')
         anchor = F.make_anchor(out_dir, anchor_sim, official) if registered else None
         shas = F.verify_code(__file__, code_file, official=official, anchor=anchor, script_sha=_SELF_SHA)
@@ -140,6 +142,8 @@ def run(panel_cache, e50, out_dir=None, out=None, skip_b=False, code_file=None, 
             if not regs:
                 raise F.Refused(f'{LD.REG} 沒有已 commit 的輸入組登錄；先以 register_inputs_v7.py 登錄並 commit')
             done = {r['set_id'] for r in F.ever_rows(anchor, LEDGER)}
+            LD._version_order(regs, 'tool_version', 'register_inputs_v6', 'register_inputs_v7', LD.REG)
+            LD._version_order(F.committed_rows(out_dir, anchor, LEDGER), 'tool_version', 'acceptance_check_v6', 'acceptance_check_v7', LEDGER)
         files = LD.input_files(panel_cache, e50)
         for k, v in files.items():
             if not v.exists():
@@ -201,7 +205,7 @@ def run(panel_cache, e50, out_dir=None, out=None, skip_b=False, code_file=None, 
     print(f"A4 輸入檔 {man['n_files']} 檔，manifest {man['manifest_sha256'][:16]}…" + (f"（登錄組 #{reg['set_id']}）" if reg else ''), flush=True)
     try:
         seg = F.segment_compare(panel_cache, last, src)
-        a6 = LD.a6_check(e50, src, anchor, e50_ref, events)
+        a6 = LD.a6_check(e50, src, anchor, e50_ref, events, twt_dir)
     except F.NotReady as e:
         print(f'未寫（資料不足）：{e}'); return 2
     except F.Refused as e:
@@ -230,6 +234,7 @@ def run(panel_cache, e50, out_dir=None, out=None, skip_b=False, code_file=None, 
         except F.Refused as e:
             print(f'拒絕：{e}'); return 5
     R['tsd_revisions'] = dict(msg=rmsg, n=None if revs is None else len(revs), rows=(revs or [])[:50])
+    R['releases'] = list(F.RELEASES_USED)                                  # F2：本次用到的放行（ERRATA 行、引入 commit、命令列確認）
     print(f'D5 事後修正比對：{rmsg}', flush=True)
     if _hook is not None:
         _hook()
@@ -295,9 +300,11 @@ def main():
     ap.add_argument('--tsd-sim', default=None, help='只限測試：模擬 tsd 提交歷史資料夾')
     ap.add_argument('--tsd-git-repo', default=None, help='只限測試：另一個暫存 git repo（tsd 資料夾＝--tsd-daily）')
     ap.add_argument('--events', default=None, help='只限測試：替代 0050 除權息事件檔（E2；格式同 raw/e50_tr_official/etf_0050_events.csv）')
+    ap.add_argument('--twt-dir', default=None, help='只限測試：替代 TWT49U 封存資料夾（F3；預設＝git HEAD 的 raw/twt49u/twse-exright）')
+    ap.add_argument('--accept', action='append', default=[], help='F2：確認放行（ERRATA 已有的 FWD7-ACCEPT 記號 id 前綴；可多次）')
     a = ap.parse_args()
     sys.exit(run(a.panel_cache, a.e50, a.out_dir, a.out, a.skip_b, a.code_file, a.anchor_sim, a.tsd_daily, e50_ref=a.e50_ref, tsd_sim=a.tsd_sim,
-                 tsd_git_repo=a.tsd_git_repo, events=a.events))
+                 tsd_git_repo=a.tsd_git_repo, events=a.events, twt_dir=a.twt_dir, accept=a.accept))
 
 
 if __name__ == '__main__':

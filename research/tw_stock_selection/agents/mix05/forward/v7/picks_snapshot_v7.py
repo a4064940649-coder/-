@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""MIX-05 季選股名單當期留存 v7（FWD-05；picks_snapshot_v4.py、picks_snapshot_v5.py 原檔不改）。規則不變：名單＝凍結分數 mix04lib_copy.sel_scores(MX.prepare(D))
-在季底訊號日的前 10 名（compute_picks、check_signal 與 v4／v5 逐 AST 相同，見 test_v7/test_v7_rules_ast.py）。v5 程序全部保留，另修 MON-56：
-  E1  閘門（loader_v7.real_gate）使用選定組（及 FAIL 重現組）的 tsd 快照前，依登錄記錄的 git commit／blob 由已 commit 的 tsd 重建、逐值比對並重做定案核對；
-      不符 → 拒。面板 2026-10-23～訊號日與快照比對（七欄＋MK，容差 0；D2），A6 含息檔核對（D1＋D13＋E2＋E3）。
-  E8  登錄後 tsd 的修正一律對 git HEAD 已 commit 的 tsd 比對，追加到 tsd_revisions_v6.csv（不阻擋、不會略過）。
-  D3／D4、D8～D10、R13、D14、D16 同 v5；E4～E7 git 核對見 fwdv7lib。
-名單檔 picks_<訊號日>.csv 與 picks_ledger.csv 與 v4／v5 共用（欄名不變；code_v2_sha256 欄記 CODE_v7 sha，tool_version＝picks_snapshot_v7）。
+"""MIX-05 季選股名單當期留存 v7（FWD-06；picks_snapshot_v4～v6 原檔不改）。規則不變：名單＝凍結分數 mix04lib_copy.sel_scores(MX.prepare(D))
+在季底訊號日的前 10 名（compute_picks、check_signal、write_snapshot 與 v4／v5／v6 逐 AST 相同，見 test_v7/test_v7_rules_ast.py）。v6 程序全部保留，另修 MON-57：
+  F1／F5  閘門（loader_v7.real_gate）重建選定組（及 FAIL 重現組）的 tsd 快照時，以 --full-history 檢查每一個定案版本並核對 tsd commit 時間；
+  F2      放行須 ERRATA 固定章節＋單獨 commit＋本次命令列 --accept；F3 A6 含息檔除權息事件須與 tsd 相符、息事件須 TWT49U 有該日。
+  輸入組登錄／驗收沿用 v6 檔名（v6 寫的列照讀，以 v7 規則重做核對）；tsd 事後修正追加到 tsd_revisions_v6.csv（v6／v7 共用）。
+名單檔 picks_<訊號日>.csv 與 picks_ledger.csv 與 v4～v6 共用（欄名不變；code_v2_sha256 欄記 CODE_v7 sha，tool_version＝picks_snapshot_v7）。
 期限（FORWARD_SPEC_v7 三-2）：訊號日後第 15 個交易日內產生；逾期照樣產生，列內 late＝True、lag_trading_days，須揭露。
 用法（在 agents/mix05/ 下）：
-  python3 -I -B -W ignore forward/v7/picks_snapshot_v7.py --real --signal-date 2026-12-31 2>&1 | tee -a forward/picks_v7_log.txt
+  python3 -I -B -W ignore forward/v7/picks_snapshot_v7.py --real --signal-date 2027-03-31 [--accept <id 前綴>] 2>&1 | tee -a forward/picks_v7_log.txt
 回傳碼：0＝已寫或已存在且相同；3＝與既有版本不同（已追加新版本）；5＝拒絕（未寫）。"""
 import sys
 sys.pycache_prefix = '/nonexistent/fwd_v7_no_pyc'          # 不讀任何舊 .pyc（只從原始碼編譯）
@@ -113,7 +112,8 @@ def write_snapshot(picks, n_scored, s, out, meta, mode):
     return rc, ver, note
 
 
-def run(mode, signal_date, out, calendar=None, code_file=None, D=None, now_utc=None, anchor_sim=None, cross_calendar=None):
+def run(mode, signal_date, out, calendar=None, code_file=None, D=None, now_utc=None, anchor_sim=None, cross_calendar=None, accept=()):
+    F.set_operator(accept)
     s = pd.Timestamp(signal_date)
     out = Path(out)
     official = F.is_official_dir(out)
@@ -161,6 +161,8 @@ def run(mode, signal_date, out, calendar=None, code_file=None, D=None, now_utc=N
             inputs = dict(set_id=set_row['set_id'], manifest_sha256=set_row['manifest_sha256'], acceptance_json_sha256=acc_row['json_sha256'],
                           fwdseg=dict(end=seg['end'], n_days=seg['n_days'], n_cmp=seg['n_cmp'], skipped=seg['skipped'],
                                      tsd_snapshot_sha256=set_row.get('tsd_snapshot_sha256', ''), a6=seg['a6'][:200]))
+            if F.RELEASES_USED:                                         # F2：用到放行時記入（ledger 的 inputs_sha256 欄）
+                inputs['releases'] = [dict(kind=x['kind'], id=x['id'], commit=x['commit'], ack=x['ack']) for x in F.RELEASES_USED]
         led['inputs_sha256'] = json.dumps(inputs, sort_keys=True)
         check_signal(cal, s, D)
         picks, n_scored = compute_picks(D, s)
@@ -202,8 +204,10 @@ def main():
     ap.add_argument('--cross-calendar', default=None, help='只限合成測試')
     ap.add_argument('--code-file', default=None, help='只限測試')
     ap.add_argument('--anchor-sim', default=None, help='只限測試')
+    ap.add_argument('--accept', action='append', default=[], help='F2：確認放行（ERRATA 已有的 FWD7-ACCEPT 記號 id 前綴；可多次）')
     a = ap.parse_args()
-    sys.exit(run('real' if a.real else 'synthetic', a.signal_date, a.out_dir, a.calendar, a.code_file, anchor_sim=a.anchor_sim, cross_calendar=a.cross_calendar))
+    sys.exit(run('real' if a.real else 'synthetic', a.signal_date, a.out_dir, a.calendar, a.code_file, anchor_sim=a.anchor_sim, cross_calendar=a.cross_calendar,
+                 accept=a.accept))
 
 
 if __name__ == '__main__':
