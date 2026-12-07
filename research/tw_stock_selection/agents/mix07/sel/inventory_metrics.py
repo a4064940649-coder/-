@@ -91,7 +91,8 @@ def metrics(nav, a, b, with_years=False):
     roll = (me / me.shift(12) - 1).dropna()
     ye = w.groupby(w.index.year).last()
     yb = pd.concat([pd.Series([w.iloc[0]], index=[w.index[0].year - 1]), ye]).shift(1).loc[ye.index]
-    yr = ye / yb - 1
+    yr = (ye / yb - 1)
+    yr = yr[yr.index >= w.index[1].year]  # 去掉只含起點基準日的年份（例：2007-12-31）
     # 第一個日曆年若窗口不是從 1 月開始，只是部分年
     vol = float(r.std(ddof=1) * math.sqrt(ANN))
     # 同波動 0050
