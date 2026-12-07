@@ -1,0 +1,34 @@
+MON-60G FINDINGS（摘要；全文見同目錄 AUDIT_MON60G.txt）  2026-12-07（UTC）
+標的（git 444c3ba7，工作樹逐位元相同）：agents/c3/PREREG_DRAFT.txt v3.5（b9acae8f…f7）；agents/c3/code/ c3_rules.py（15abb130…2225）、c3_simulate_slip.py（bb313d6c…9e27）、
+      test_c3.py（36373e3d…5e84）、EXPECTED.txt（4985ea61…c45e）
+==========================================================================================
+結論：**現在不可填 code sha、不可定版（否）**。阻擋 3 項，都是會讓判定變寬或條文無法照字面執行的問題，修法都小；修完出 v3.6 並修碼後送 MON 複核，只核 diff。
+
+[阻擋] G-B1 F-4 的條件式（「若 BENCH-01 規定以 judge 輸出…兩法都須 ＞0」）依 BS v1.5 4.6「PREREG 與 MON 只接受 judge_json 輸出、compare 只輸出統計量」已成立；
+       程式 eval_F4 只收 compare 一組差值 → 比條文寬。修法：F-4 刪條件式、明定兩法都要（judge 取 variants['realized']['detail']['BVOL']['sharpe_ann_diff']）；
+       eval_F4 收兩組、皆須三格 ＞0；加測試。
+[阻擋] G-B2 eval_F5 的分支由呼叫端傳入：真分支 H1 判不過，誤傳 'S' 或未知字串 'XX' 卻判過（未知一律用較寬的 W3）。修法：由 j15['variants']['realized']['branch']／['primary']
+       取分支與主要基準，未知分支報錯，壓力版 compare 須標明比的是主要基準；加測試。
+[阻擋] G-B3 D-036(c)（PBO 由 MON 用 mtlib 算）與 D-036(d)（7.4 改引 v1.1）未入條文；依據止於 D-035。另 F-3 寫「T＝4,637…全算」，但 mtlib.pbo_cscv 丟掉前
+       T mod 16＝13 列，實際 T_used＝4,624。修法：F-3 點名 mtlib.pbo_cscv(M, S＝16, metric＝'sharpe', max_combos＝None)、M＝pbo_matrix（4,637×4）、T_used 4,624、
+       n_combos 12,870、MON 計算；7.4 改引 C3_V_VALUES_v11.txt；依據加 D-036。定版當下除填 sha 外不得另改字。
+
+[填 sha 的必要條件] G-P1 第九節寫明 code sha＝c3_rules.py、c3_simulate_slip.py、test_c3.py、EXPECTED.txt 四檔各自 sha256（壓力版複製版＝c3_simulate_slip.py）。
+                    G-P2 c3_simulate_slip 改以絕對路徑載入（不經 sys.path）。
+
+[通過] D-035 B1～B3、C1～C6、C9 已入文；C7、C8 已記錄；B4 程式已交付；D-036(a) 含 NEW-06-POST、(b)、(e)（REVIEW_QUESTIONS）已處理。v3.4→v3.5 diff 只動所列處。
+[通過] 7 格規則、2.6 執行、3.2 壓力版、2.7 驗收、2.8(b)(c)(d)、4.1 σ*、6.1 G1～G7、6.2 H-a（含 4·p_raw，兩份 judge 輸出都核）、H-b（含 B1 補計）、F-1～F-3、最終判定：
+       不等號方向、邊界日、月底、執行日（d＋1、停牌順延）、成本（含 ×2 全項、slip 0.003）都與條文字面一致。
+       以自寫、不呼叫 benchlib 的模擬器，在 3 組含月底停牌、順延、週六月底、連續停牌的合成資料上重算 7 格＋2 壓力版（27 條），最大差 4.4e-16。
+[通過] c3_simulate_slip 對 benchlib_v14.simulate 只有宣稱的兩處 diff（函式名加 slip 參數；etf_trade_cost 加 slip=slip）。
+[通過] test_c3.py 重跑 24/24 OK。EXPECTED 全部預期值獨立驗算相符（T01 自建日曆：4,637／4,632／停牌 5 日／848；T10 13,990／33,990；T12 110/260/260/261 日與各冪值）。
+       僅 T12(c) 的 0.0565260921825079 是 float64 冪運算值（真值 0.0565260921825142…），測試以 12 位比較不受影響（G-C3）。
+[通過] governance/FREEZE 29／29 OK；benchmark/FREEZE 31／31 OK；gov03_registry verify：338 行、prefix_ok、chain_ok、錨點 13、鏈頭 590de83e…、N 6,341。
+       benchlib 四檔、mtlib、MT、e50、trading_days、A13Rate sha256sum 實測與第九節全同。
+[記錄] 授權閘門可繞過：C3_STAGE_AUTHORIZED 任意 'D:…' 即過；sha 核的是磁碟檔而非已執行程式（記憶體內換 simulate 仍全 OK）；未核 C3 程式、slip 檔、資料檔 sha；
+       直接呼叫 run_cell 可不經閘門。條文未規定此閘門，且 2.8(e) MON 獨立重跑才是控制點，故不阻擋；修法見 G-C1。
+
+同一修訂應處理（不阻擋）：G-C1 閘門強化；G-C2 F 段執行程式未實作（現在補，或條文寫明另審另記 sha）；G-C3 EXPECTED 精度標註；G-C4 test 說明檔名；
+  G-C5 PREREG 第 13 行加註 D-036(e)；G-C6 D-036(a) 的 p_bonf 抵銷只在案 B 成立，採案 A 須重處理；G-C7 排除後層二 F14 成員為 0，寫明並揭露；
+  G-C8 run_stage 加核末日；G-C9 1.2 表 mtlib 列改字；G-C10 A13Rate 原地更新會使 F 前綴必失敗，1.3 加鎖定說明。
+紀律：只新增本目錄兩檔；未改既有檔、未 commit；未讀 live_tracking、禁區、NEW-06*／MIX-07 序列；未以真實資料計算任何 C3 格報酬或績效；無新 __pycache__。
