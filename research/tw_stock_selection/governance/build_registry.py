@@ -204,16 +204,27 @@ def read_text(p):
 BL = [l for l in read_text(TS / 'BACKLOG.md').split('\n')] + [l for l in read_text(AG / 'BACKLOG.md').split('\n')]
 
 def find_line(label):
-    pat = re.compile(r'(?<![A-Za-z0-9_-])' + re.escape(label) + r'(?![0-9A-Za-z])')
-    best = None
+    """先找「日期後 30 字內出現代號」的行（該題本身的紀錄），偏好含結論字樣者；找不到才退而求其次。"""
+    pat = re.compile(r'(?<![A-Za-z0-9_-])' + re.escape(label) + r'(?![0-9A-Za-z～、／])')
+    near, far = [], []
     for l in BL:
-        md = re.match(r'^\s*-\s*\**\s*(2026-\d\d-\d\d)', l)
-        if md and pat.search(l):
-            if best is None or md.group(1) < best[0]:
-                best = (md.group(1), l)
-            if re.search(r'完成|不通過|通過|不可用|結案|不成立', l):
-                return md.group(1), l
-    return best
+        md = re.match(r'^\s*-\s*\**\s*(2026-\d\d-\d\d)[^\n]{0,8}?', l)
+        if not md: continue
+        m = pat.search(l)
+        if not m: continue
+        (near if m.start() - md.end() <= 30 else far).append((md.group(1), l))
+    for group in (near, far if not near else []):
+        good = [x for x in group if re.search(r'完成|不通過|通過|不可用|結案|不成立|維持', x[1])]
+        if good: return min(good)
+        if group: return min(group)
+    return None
+
+def first_date(folder):
+    if not folder: return ''
+    for nm in ('FINDINGS.txt', 'FINDINGS.md', 'PREREG.txt', 'PREREG.json'):
+        m = re.search(r'2026-\d\d-\d\d', read_text(AG / folder / nm)[:3000])
+        if m: return m.group(0) + '（檔內）'
+    return ''
 
 def concl_from(line, label):
     if not line: return ''
@@ -323,16 +334,16 @@ def main():
         folder = r['folder'] if r['folder'] is not None else s_folder(lbl)
         fl = find_line(lbl if not lbl.startswith('FAM-') else '@@none')
         date = r['date'] or (fl[0] if fl else '')
-        if not date and folder and (AG / folder).exists():
-            date = '（無 BACKLOG 日期）'
+        if not date:
+            date = first_date(folder) or '不明'
         pre, sha = (r['prereg'], '') if r['prereg'] else prereg_info(folder)
         if lbl in ('NEW-06-POST', 'MON-48事後'): pre, sha = '否（事後）', ''
         cum += r['n']
         s, lvl, sf = coverage(folder, r['n'], scan, lbl)
         concl = r['concl'] if r['concl'] is not None else concl_from(fl[1] if fl else '', lbl)
-        if not concl and lbl in [x['題目'] for x in led]:
+        if lbl in [x['題目'] for x in led]:
             concl = re.findall(r'(不通過[^；]*|結論待[^；]*|判定待[^；]*|非研究格[^；]*|描述[^；]*)', [x for x in led if x['題目'] == lbl][0]['備註'])
-            concl = concl[-1] if concl else ''
+            concl = concl[-1] if concl else concl
         mons = mon.get(lbl, [])
         out.append({
             '序': len(out) + 1, '題目代號': lbl, '日期': date, '家族': r['fam'], '家族名稱': FAM_NAME[r['fam']],

@@ -19,9 +19,9 @@ def cells_of(row):
 
 DATECELL = re.compile(r'^(\d{1,2}月\d{1,2}日\s*)+$')
 def expand_md(text, year):
-    """'2月4、5日' / '2月11日、2月12日及2月13日' -> dates"""
+    """'2月7日 2月8日' / '2月4、5日' / '2月11日、2月12日及2月13日' -> list of dates"""
     out = []
-    for m in re.finditer(r'(\d{1,2})月((?:\s*\d{1,2}\s*日?\s*[、及和與,，]?\s*)+)', text):
+    for m in re.finditer(r'(\d{1,2})月(\d{1,2}日?(?:\s*[、及和]\s*\d{1,2}(?!\d|\s*月)日?)*)', text):
         mo = int(m.group(1))
         for dd in re.findall(r'\d{1,2}', m.group(2)):
             try:
