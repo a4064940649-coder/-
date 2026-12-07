@@ -1,0 +1,10 @@
+id,scenario,expect,observed,defect,detail
+A1,誠實每日 commit（committer 時間＝台北 22:00），終點＝最後一日前 2 個市場日,rc0,rc0,,1.9s；history_commits_all=31；full_history=True
+A2,驗收重建核對,rc0,rc0,,快照＝git 141c479ac156 的 tsd 重建（3 個月檔、580 列）；定案核對 29 日（--full-history 31 個 commit）
+A3,終點後只有 1 個市場日,rc2,rc2,,E1：快照終點 2026-12-03 尚未定案（git HEAD 的 tsd 在其後只有 1 個市場日，須 ≥2）；上游常在當天或隔天修正，須等 tsd 再 commit 1 個市場日後重跑登錄（未寫任何紀錄）
+A4,每日例行在次日台北 06:54 commit 前一日資料（真實 a0029918 的時點）,rc0,rc0,,
+C1,MON-57 型：偽造分支 merge 進來後再採用其 tsd（v6 rc0）,rc5,rc5,,"E1／F1：快照（git HEAD d94568738e81 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', '0050', 'high', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', '0050', 'low', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06',"
+C2,merge commit 直接採用偽造側的 tsd（git 預設歷史簡化只走偽造側）,rc5,rc5,,"E1／F1：快照（git HEAD 28bdc938dbee 的 tsd）有 8 筆與 git 歷史中該日的某個定案版本不同（定案後被改過，含合併 commit 的另一側）：[('2026-11-06', '0050', 'close', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', '0050', 'high', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06', '0050', 'low', '66.66', '51.08', '3bc392fcd38c'), ('2026-11-06',"
+C3,歷史改寫：自 d 前一日重放全部 commit（只改 d 的 tsd、正式紀錄逐字相同）＋force push；誠實定案 commit 仍在 reflog,rc5（期望：reflog／不可達 commit 的 tsd 定案版本也比對）,check_records rc0；登錄 rc0,Y,改寫前登錄 rc0；誠實 commit 82e560b614e8 物件仍在（commit）、在 reflog；v7 reflog_check 只看正式紀錄檔（RECORD_PATTERNS），commits_touching 只取 HEAD 可達。SPEC R3''(c) 寫「force push 改寫…後重新 clone」，實際不需重新 clone
+C4,差異摘要只涵蓋前 500 筆：上游大修正（540 筆欄位差）放行後，再夾帶一筆 close 竄改，摘要不變、同一放行通過,rc5（期望：摘要涵蓋全部差異）,大修正 rc5（500 筆、摘要 aa846c04d9b7c70f）；夾帶後摘要 aa846c04d9b7c70f；放行後登錄 rc0,Y,快照中 2026-11-18 S0003 close＝[12.34]（竄改值 12.34）；--explain 只印前 200 筆、late 上限 500、_diff_rows 每欄上限 500 且達上限即跳出（close 欄根本未比）
+C4b,同一快照驗收重建（重做定案核對）,rc5（期望）,rc0,Y,快照＝git 6d1b82703c02 的 tsd 重建（3 個月檔、580 列）；定案核對 29 日（--full-history 33 個 commit）；已放行定案後修正 500 筆
