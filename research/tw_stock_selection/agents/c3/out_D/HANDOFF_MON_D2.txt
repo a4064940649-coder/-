@@ -1,0 +1,17 @@
+C3 Stage 1（D 段）2.7／4.1(a)／6.1 結果交 MON  C3-H  2026-12-07（UTC）
+==========================================================================================
+依據：PREREG 定版版（498ef346…2c36d）8.2、2.7、4.1(a)、6.1；MON-61 收件（RECEIPT_MON61.txt 78706f2f…）；D-040。
+輸入：凍結序列 series_D_returns_daily.csv（7b590641…），讀入後 7 格 series_sha256 先核＝FREEZE_C3.txt；FREEZE_C3.sha256 五檔先核 OK。
+     資料以 benchlib_v14.Data('2007-12-31') 載入（rf、B-VOL、B-0050）；只評估 D 窗 2008-01-02～2026-11-20（4,637 日）。計算 UTC 2026-12-07T18:38:11Z。
+
+2.7 引擎驗收：C3-V 對 benchlib_v14.b_vol(D, 0.15)['ret'].iloc[1:] 最大 |差|＝0.0（容差 1e-12）→ 通過。
+4.1(a) σ*（sigma_star_from_returns(...)[0]，[1]＝4,637 已核）：見 sigma_star_D_rows.txt。依 D-040「凍結物不改」未追加 FREEZE_C3.txt，
+  請 MON／總監決定是否照 8.2 追加（PREREG 原文「σ*_k、ρ 寫凍結檔」）。
+ρ：PREREG 未寫明算法；metrics_D.json 的 rho_vs_own_BVOL 為「r_k 與 B-VOL(σ*_k) D 窗日報酬 Pearson 相關」，C3-H 自行解讀，只供 7.1 MDE 參考，不入判定。
+6.1 G1～G7：c3_rules.gate_P0 原樣（輸入值見 metrics_D.json gate_inputs）。G 項均不需 p_adj／DSR／PBO，無「待 MON」項。P0 由總監判（D-040）。
+p_adj、DSR、PBO：未計算，依 6.5 由 MON 以 mtlib 產生（PBO 輸入＝凍結 CSV 的 M1～M4 四欄，經 c3_rules.pbo_matrix）。
+
+檔案（sha256）
+  metrics_D.json（7 格與 B-0050 指標、對 B-VOL(σ*_k)／B-0050 差、σ*、2.7、G1～G7）  2012a33d401955a87f1cdf3fa503fa1b511bb75a047df64993ef541a0335c956
+  sigma_star_D_rows.txt（σ* 凍結列草稿）                                          467567387af4febfdc1db2c5ddba4a87ba745bb15665dc41655097dc6136aeca
+  run_D_metrics.py（本次程式；只呼叫 benchlib_v14 與 c3_rules 既有函式）            340fdd8333e20b4f2ee1f6578ab1b9a1ea3436d760cc9ae5741d546b425ff679
