@@ -1,0 +1,34 @@
+MON-A2 複核紀錄：MIX-05 治理標準附帶報告 v2.1 → v2.2（只審 diff）
+UTC 2026-12-07T23:50Z；git HEAD b8e2295f（「MIX-05 附帶報告 v2.2 草案（D-049）」）；依據 D-049、AUDIT_MON_A.txt（ec88ba4d…，git 中與 MON-A 交件位元相同）。
+範圍：git diff 718e44f0..b8e2295f（4 檔：附帶報告、DECISIONS 新增 D-049 一列、MON-A 兩檔原樣入庫）。附帶報告共 68 行增刪，全部落在下列條次，第一節 sha 表、4.1～4.4(b)、5.3、第九節（除 9.2(b)）、第十節未動。
+python3 -I -B；未 commit、未改既有檔；未讀前推序列與禁區。
+
+結論：是，可定版。
+  v2.2 實測 sha256＝8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b（agents/mix05/GOV_ADDENDUM_PREREG.txt，於 b8e2295f）。
+  governance/FREEZE 33/33 OK；benchmark/FREEZE 31/31 OK；gov03_registry verify 通過（342 行、鏈頭 352fb4c7…、N 6,350）。
+
+一、阻擋項
+  A-B1 已完全修正：
+    - 8.4 改名「未完成（輸入不符／序列不一致）」，明定非終局、修正後依 6.2 逾期照跑、不設期限；修正前在 5.5 與對外一律視同未達標（fail-closed）✓。
+    - 0.2(3)、3.2 窗不符、rf 缺值、13.7 日曆不一致都改導向「未完成」✓；6.1 改為只有「無法評估（樣本不足）」不延長，「未完成」須補跑完成才算產出 ✓。
+    - 新增 8.7「未能驗證」，禁止「未被否證／未見不利證據／達標」表述 ✓；5.5 狀態值封閉清單 ✓；5.2「任一未達標或未完成＝未全部達標」✓。
+    - T4：評估日前合成演練＋MON 核格式；正式 MANIFEST_D 評估日後 10 個交易日內交付；逾期不免檢 ✓。
+  A-B2 已完全修正：
+    (a) 5.2 rf 建構式照 C3 6.1 寫死，缺值→未完成、不得補值 ✓。
+    (b) S3 補計：y1、NAV1 定義與加項條件「y1 不在 m['yearly'] 內」逐情形核對——基期為年底（2026-12-31）時 y1＝2027 在 yearly 內，加項 0；
+        基期落在 y1 年中時 benchlib.metrics 的 yr_ret 會丟 y1，加項生效；基期在前一年非年底時 y1 在 yearly 內、yearly 以基期 1 為分母，正確。Y 計入 y1 ✓。與 C3 6.2 H-b S3 同式。
+    (c) 3.2 t0／tE 改取 JSON window.start／end，並加 IDX[t0]＝W_start、IDX[tE]＝W_end 檢查；載入順序與 forward_eval_v7 第 225～230 行逐步相同
+        （real_gate → load → verify_loaded_set → verify_hist → 重新 load → verify_loaded_set）✓。loader_v7 全檔無寫檔動作，T1 呼叫不違反 0.2(1) ✓。
+
+二、非阻擋建議
+  A-N1 ✓ 0.2(2)、6.3 統一為「已 commit 且 origin 含該 commit（git branch -r --contains）」（6.2 舊字「commit＋push」與此同義，不構成衝突）。
+  A-N2 ✓ 4.4(c) 寫明以 v2.0 位元組（bf29ad41，git 4052c8e0）代入，並禁止日後循環輸入；與 MON-A 3.1 實際做法相同。
+  A-N3 ✓ 記於 D-049 揭露欄（「已向產品擁有者揭露」）。
+  A-N4 ✓ T1 增訂。 A-N5 ✓ 9.2(b) 改引 P2「變體」＋D-030。 A-N6 ✓ T2 改為「第 1.4 節所列 sha；MT_SPEC v1.3」。
+  A-N7 ✓ 3.2 改 E／D 記號，並說明他節 _D／<D> 指評估日。 A-N8 ✓ 8.5 增修正程序：新檔名另存、MON 稽核、DECISIONS 事前記入、舊 sha 版同跑作附加底線（取嚴）、已產出報告不覆蓋。
+
+三、新漏洞或放寬：未發現放寬。三點提醒（不阻擋，交 MON-B 核 T1／T2 時處理）：
+  N2-1 3.2 由 LD.real_gate 選輸入組，但 G_D 定義為 JSON inputs 的 set_id；若事後有新組登錄，real_gate 可能選到別組。T1 須核 set_row['set_id']、manifest_sha256
+       與 JSON inputs 相同，不同即「未完成（序列不一致）」——結果是 fail-closed，不是漏洞，但應寫進 T1 測試。
+  N2-2 8.5「舊 sha 版同跑作附加底線」：若舊版的錯誤本身使執行報錯，該格會停在「未完成」（視同未達標）。方向較嚴，可接受；屆時由總監在 DECISIONS 記錄處理。
+  N2-3 8.1(b)「judge 因評估窗內策略資料過少報錯」屬 BenchInputError，與 8.4 的 BenchInputError→未完成 並存；以 8.1(b) 的特定訊息優先即可（且 n≥400 時不會發生）。

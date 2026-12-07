@@ -1,0 +1,6 @@
+MON-A2 發現（附帶報告 v2.1→v2.2 diff 複核）UTC 2026-12-07T23:50Z；git b8e2295f；細節見 AUDIT2_MON_A.txt
+結論：是，可定版。v2.2 實測 sha256＝8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b。
+F-A2-1 A-B1 完全修正：「未完成」非終局、逾期照跑無期限、對外視同未達標；最終樣本不足寫「未能驗證」；T4 期限。
+F-A2-2 A-B2 完全修正：rf 建構式寫死；S3 首年部分年補計逐情形正確；t0／tE 取 JSON 窗並重現 v7 載入順序（loader_v7 無寫檔）。
+F-A2-3 A-N1～N8 處理正確（A-N3 見 D-049 揭露欄）。未發現新放寬。
+F-A2-4（提醒，交 MON-B）T1 須核 real_gate 選到的 set_id／manifest 與 JSON inputs 相同；舊 benchlib 底線報錯時格停在「未完成」；8.1(b) 與 8.4 的 BenchInputError 以特定訊息優先。
