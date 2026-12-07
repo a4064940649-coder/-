@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""FWD-05：MON-55 D1～D16、R13 的逐項「修正證明」。
+"""FWD-05：MON-55 D1～D16、R13 的逐項「修正證明」（自 test_v6 移植到 v7；FWD-06 預期改變：D5f／D5g 改用 v7 F2 放行（--explain 取完整摘要、FWD7 章節、--accept）；
+D1c5 事件表以 EventTable.derive 保留 TWT49U 月份資訊；D14c CODE_v7 19 列（加 CODE_v6.sha256）；D15 的 settled_history 改名 settled_check）。
 本檔直接證明（函式層以 importlib 依明確路徑載入 forward/v7/fwdv7lib.py；子程序呼叫 v7 程式；真實資料只讀）：
   D1  （v7：E2／E3）真實凍結含息檔 2025-01～2026-11-20 對真實 tsd 0050＋git HEAD 事件檔：非除權息日日報酬＝收盤比（相對容差 1e-6），除權息日依事件檔股利精確核對 → 通過；
       1e-8 擾動 → 通過（E3 預期改變）、2e-6 → rc4；除息日 ×1.2、×1.05、×1.002、漏算股利 → DataError；事件檔缺該日 → NotReady；含息檔有 tsd 尚無的日期 → NotReady；子程序 rc4。
@@ -255,7 +256,7 @@ rec('D14', 'D14b', 'shadow_names 含 numpy、pandas、mix05lib、fwdv7lib、os�
     {'numpy', 'pandas', 'mix05lib', 'fwdv7lib', 'os'} <= sn and not ({'run', 'monthly_check_v4'} & sn), f'{len(sn)} 名')
 code_txt = (FWD / 'CODE_v7.sha256').read_text(encoding='utf-8')
 listed = [l.split()[1] for l in code_txt.splitlines() if l.strip() and not l.startswith('#')]
-rec('D14', 'D14c', 'CODE_v7 只登記 v7 執行鏈 7 檔＋4 個資料依賴＋7 個凍結模組（不再登記他組 run.py 等非執行鏈檔）', '18 列', len(listed) == 18 and not any('run.py' in x or 'dryrun' in x or 'build_base' in x for x in listed),
+rec('D14', 'D14c', 'CODE_v7 只登記 v7 執行鏈 7 檔＋5 個資料依賴（FWD-06 加 CODE_v6.sha256）＋7 個凍結模組（不再登記他組 run.py 等非執行鏈檔）', '19 列', len(listed) == 19 and not any('run.py' in x or 'dryrun' in x or 'build_base' in x for x in listed),
     f'{len(listed)} 列')
 
 # ================================================================ D15
@@ -264,18 +265,18 @@ for ym in ('2026-10', '2026-11'):
     (TC2 / '2026').mkdir(parents=True, exist_ok=True); shutil.copy2(TSD / '2026' / f'{ym}.parquet', TC2 / '2026' / f'{ym}.parquet')
 H2 = SCR / 'tsd_hist2'; F.sim_tsd_commit(TC2, H2)
 ref_raw, _ = F.make_tsd_snapshot(F.SimTsd(H2, worktree=TC2), '2026-10-23', '2026-11-20', codes)
-orig_sh = F.settled_history
+orig_sh = F.settled_check
 
 
 def sh_then_edit(*a, **k):                                   # 工作目錄 tsd 在 HEAD 核對通過之後、快照完成之前被改內容（模擬每晚更新）
     f = TC2 / '2026' / '2026-11.parquet'
     y = pd.read_parquet(f); y.loc[y.index[:50], 'close'] = y.loc[y.index[:50], 'close'] + 1.0; y.to_parquet(f, index=False)
     return orig_sh(*a, **k)
-F.settled_history = sh_then_edit
+F.settled_check = sh_then_edit
 try:
     st, out15 = catch(lambda: F.make_tsd_snapshot(F.SimTsd(H2, worktree=TC2), '2026-10-23', '2026-11-20', codes))
 finally:
-    F.settled_history = orig_sh
+    F.settled_check = orig_sh
 st2, msg2 = catch(lambda: F.make_tsd_snapshot(F.SimTsd(H2, worktree=TC2), '2026-10-23', '2026-11-20', codes))
 rec('D15', 'D15a', '建立 tsd 快照期間（HEAD 核對之後）工作目錄 tsd 月檔被改內容；之後再登錄一次',
     'v7（E1）：快照內容取自 git blob，與未改時逐位元組相同；工作目錄≠HEAD 的下一次登錄 → Refused（rc5）',

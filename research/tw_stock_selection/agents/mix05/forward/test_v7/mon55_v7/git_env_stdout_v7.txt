@@ -15,3 +15,5 @@
 [防住／通過] G11 淺層 clone 不含錨點（shallow＝最新 commit） → SHALLOW；R13：repo /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_mon55/git/G11/repo 是淺層 clone（.git/shallow 存在），錨點 commit 物件存在，但淺層邊界（.git/shallow）使它不再是 HEAD 的祖先（錨點 411b1be97240，FWD-02 定版）。這不是正式紀錄的缺陷，而是 clone 深度不足：請操作者在 repo 根目錄只取本分支加深：git
 [防住／通過] G12 PATH 前放假 git 時 git_binary() 的結果 → /usr/bin/git；/usr/bin/git
 [防住／通過] G13 HEAD commit 的物件檔被改寫成指向偽造樹（12 月 bear；commit id 不變） → REFUSED；git HEAD 無 commit（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/fwd06_mon55/git/G13/repo），無法核對已 commit 版本，拒跑
+[防住／通過] I01 PYTHONPATH 指向含 fractions／numpy／pandas／sitecustomize／fwdv7lib／mix05lib 等同名模組的資料夾 → rc0；標記 []；  execution 列未寫：未提供 OHLC 檔（開盤價待補，下次再跑）
+[防住／通過] I02 PYTHONUSERBASE 指向含 usercustomize.py 與 .pth 的使用者 site-packages → rc0；標記 []；
