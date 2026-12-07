@@ -1,19 +1,22 @@
-C3 VOL-TREND 事前登記草案（PREREG_DRAFT）v3.1  任務代號 C3-H  草案 2026-12-07（UTC）
+C3 VOL-TREND 事前登記草案（PREREG_DRAFT）v3.2  任務代號 C3-H  草案 2026-12-07（UTC）
 ==========================================================================================
-狀態：**草案 v3.1，未定版**。依總監裁決 D-025（MON-60 必補清單 P1～P13 全部採納）與 D-026（BENCH-01 v1.5 為附加底線）修訂；
+狀態：**草案 v3.2，未定版**。依總監裁決 D-025（MON-60 必補清單 P1～P13 全部採納）與 D-026（BENCH-01 v1.5 為附加底線）修訂；
 v3.1 依 D-027／D-028 抄入 GOV 治理參數（governance/C3_PREREG_PARAMS.txt）並更新帳尾數字，規則、門檻、格點、期間、成本、benchlib 鎖定均未改。
+v3.2 依 D-029～D-032 與 MON-60R（agents/data_monitor/mon60r/AUDIT_MON60R.txt 表 1.3 共 15 處）修訂：MT 改鎖 v1.3、H-a 加 4 選 1 Bonferroni 條件、
+鍵名統一 judge_core_sha256、第九節填入 V_F／V_H 與 V 程式 sha、F 段 DSR 數字改抄 C3_V_VALUES.txt；其他門檻、格點定義、期間、成本、benchlib 鎖定均未改。
 v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末「附錄 B」，僅供追溯，不得引用為現行規則。
-本檔不是正式 PREREG，沒有計算 sha256，不得作為執行依據；下一步依 D-025：總監定版 → GOV 追加 D 段登記列 → D 段閘門。
-撰寫 v1～v3 期間都沒有跑任何回測，沒有讀取或計算任何 C3 格（含控制格）的報酬，沒有 commit。
-依據（版本與 sha256 以 git HEAD 33b1a2d6 為準；審查單位 MON-60）：
-  GOVERNANCE.md；governance/DECISIONS.md D-001～D-028；governance/C3_PREREG_PARAMS.txt（GOV-05，D-027 採用；v3.1 抄入第九節）；governance/MULTIPLE_TESTING_SPEC.txt v1.2（MT，sha256 cabe976f76544a6104a14a3ca72a03980169035b6eeb9f14ee9b0a7a0ccb50f9）；
+本檔不是正式 PREREG，沒有計算 sha256，不得作為執行依據；下一步依 D-025、D-032：GOV 出 c3_v_calc v1.1 → MON 最後一致性核對 → 總監定版 → GOV 追加 D 段登記列 → D 段閘門。
+撰寫 v1～v3.2 期間都沒有跑任何回測，沒有讀取或計算任何 C3 格（含控制格）的報酬，沒有 commit。
+依據（版本與 sha256 以 git HEAD 33b1a2d6 為準；v3.2 新引之 governance 檔 sha256 以 2026-12-07 sha256sum 實測（git HEAD 27865555）並與 governance/FREEZE.sha256 相符；審查單位 MON-60、MON-60R）：
+  GOVERNANCE.md；governance/DECISIONS.md D-001～D-032；governance/C3_PREREG_PARAMS.txt（GOV-05，D-027 採用；v3.1 抄入第九節）；governance/MULTIPLE_TESTING_SPEC.txt v1.3（MT，D-029(a)；sha256 9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b）；
+  governance/C3_V_VALUES.txt 與 governance/c3_v_calc.py（V 值與其程式，D-029(g)、D-030～D-032；sha 見第九節）；
   benchmark/BENCHMARK_SPEC.txt v1.4（BS，判定規則所鎖版本；be1559a7 版 sha256 eea71bc8cee59cfb0a34cd1331fd9ce76243bb78710636940668727fc53184bf）＋ v1.5（附加底線，D-026）；
   benchmark/COST_RULES.txt v1.3（CR，be1559a7 版 sha256 ad927a3bb9f4e27e2c088d002c424a2a33f523e23c94bfc0cc1d0a9b3d6249f3）；agents/mix07/SUCCESS_CRITERIA.md（S1～S6）；
-  agents/data_monitor/mon60/AUDIT_MON60.txt（P1～P13）。
+  agents/data_monitor/mon60/AUDIT_MON60.txt（P1～P13）；agents/data_monitor/mon60r/AUDIT_MON60R.txt（表 1.3 共 15 處，D-032 採納）。
 帳本錨點（K4，D-024）：trial_registry 的錨點以 agents/data_monitor/mon58r/AUDIT_MON58R.txt 第 2.5 節為準
   （head-275 c4a175121ff8f5719da93afcb80d8e944707a8a3c7821aff600f2ba9c6ea271e、head-285 d1ebd1372481bb4cae28924d61f0ac67ee9bff3730308c5add47e8366e47d2e8）；
   本題每次追加登記列（D、H、F、結案）後由 MON 核對鏈頭與錨點連續，不連續即停止，該段不得執行。
-假設與文獻見 HYPOTHESIS.txt（其中「全帳 N＝4,922」為 v1 當時帳面，現行起算值見 3.4）；審查問題見 REVIEW_QUESTIONS.txt（已由 D-018 裁決）。
+假設與文獻見 HYPOTHESIS.txt（其中「全帳 N＝4,922」為 v1 當時帳面，現行起算值見 3.4）；審查問題見 REVIEW_QUESTIONS.txt（第 1～5 點已由 D-018 裁決；第 6 點由 D-029 裁決；第 7 點為 v3.2 新發現、待裁）。
 
 修訂記錄（v2 → v3；全部依 D-025／D-026；只會更嚴或更明確，規則、格點、期間、成本未改）
   P1  第 2.8 節：各段策略首日（D、F＝2008-01-02；H＝2004-08-02）；7 格＋4 條壓力版序列 sha256 於跑完、任何指標與 judge 之前寫入凍結檔；
@@ -34,6 +37,12 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
   P12 第 1.4 節：H 段資料「未經第二來源核對」；凍結 e50 sha；列 3 個暖機期異常日；事前寫定核對不符的處理規則。
   P13 過期引用更正（MON-59→MON-60、D-001～D-026、HEAD 33b1a2d6、HYPOTHESIS 的 N＝4,922 加註）；加 K4 帳本錨點一句（見上）。
   v3.1（v3 → v3.1，2026-12-07，依 D-027／D-028）：第九節抄入 C3_PREREG_PARAMS 的 GOV prereg 參數與 B1 實作狀態；3.4、7.3 帳尾改為 verify 值（338 行、N 6,341、N_upper 11,734、鏈頭 590de83e…3e7b）；6.0 寫明 D-020 兩案門檻與「未裁決即預設 B」；3.3、6.3 加指向第九節的註記；規則、門檻、格點、期間、成本、benchlib 鎖定未改（PARAMS 與 v3 的出入列於 REVIEW_QUESTIONS 第 6 點）。
+  v3.2（v3.1 → v3.2，2026-12-07，依 D-029～D-032、AUDIT_MON60R 表 1.3 第 1～15 處）：標頭依據改 D-001～D-032、MT 改鎖 v1.3（#1、#2；1.2 表與第九節加 MT 列）；
+      6.2 H-a 加 min(1,4·p_raw[X])≤0.05，違反記「H 段未通過」（#3，D-032(2)；效力疑義見 REVIEW_QUESTIONS 第 7 點）；6.0、6.3、第九節「4 選 1」改為 H-a 與 F-3 各加（#4）；
+      6.0、8.1 引 D-029(c)（#5）；第九節 V_fam 引 D-029(d)（#6）；6.5、第九節鍵名統一 judge_core_sha256、不得傳 'judge_sha256'（#7）；7.1 N_missing 估值加註（#8）；
+      第九節填 V_F、V_H、V 程式／輸入清單／輸出檔 sha 與 144 讀法摘要、註 c3_v_calc v1.1（#9～#11，D-032(4)）；6.0、7.3、7.4 F 段數字改抄 C3_V_VALUES.txt（#12、#14）；
+      6.2 H-b S6、6.3 F-2 S6、F-3 寫明 H 用 V_H、F 用 V_F（#13）；第九節「V_fam×3」改「三種口徑的 V_fam」（#15）；6.5 加 V 值位元核對與 benchlib sha 證據（D-032(5)）。
+      D-020 仍未裁決：6.0 兩案並列、預設案 B 條文不變。其他門檻、格點定義、日期窗、成本、benchlib 鎖定未改；附錄逐字未動。
 
 〇、摘要
 ------------------------------------------------------------------------------------------
@@ -59,6 +68,7 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
   | benchlib_v12.py | v1.4 內含底線 | 83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e |
   | benchlib.py（v1.5） | **附加底線**（D-026）；其內以 _load_frozen 原樣執行 benchlib_v14.judge | 063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9 |
   | governance/mtlib.py | p_adj_pipeline、n_missing、judge_core_sha256（MON 執行） | 定版時寫入第九節 |
+  | governance/MULTIPLE_TESTING_SPEC.txt（MT v1.3） | 多重測試規格（所鎖版本，D-029(a)；v3.2） | 9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b |
   規則：(a) C3 的「打贏」＝ v1.4 規則判打贏（含其 v1.3、v1.2 底線）∧ v1.5 判打贏（v1.5 的 final 本身亦要求 v1.4∧v1.3∧v1.2）。任一不打贏或只能「暫定」即不打贏。
   (b) 2030 年 F 判定沿用上表所鎖檔案與 sha；屆時 benchmark/ 若有更新版本，只能**另加為底線**（新版也須打贏），不得取代或放寬上表任何一版。
   (c) 執行方式：自 benchmark/ 目錄載入；v1.4 規則直接呼叫 benchlib_v14.judge（H 段）或取 v1.5 輸出的 floors['v1.4']（F 段，見 2.8(d)）。
@@ -193,6 +203,7 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
 6.0 門檻口徑（P4，D-020、D-025）：H、F 段門檻口徑（是否在未看過資料段套用全帳 N 的 S6／DSR／p_bonf）須在 Stage 2（H 段）登記前由產品擁有者決定；
   屆時未決，則現行條款（全帳 N 之 S6／DSR／p_bonf，即本節 6.2、6.3 原文）對 C3 終局有效，之後任何變更不適用本題。
   若產品擁有者在 Stage 2 登記前決定改口徑，須以 PREREG 修訂（新 sha、MON 審）寫入後才可登記 H；D 段閘門不受影響。
+  （v3.2：D-029(c)——若採案 A，須另出 PREREG 修訂並經 MON 重審；本節內容不變，只補依據。）
   v3.1 明列兩案（D-020 截至 2026-12-07 仍「待產品擁有者」；本草案不選案）：
   **H 段（Stage 2）登記前若未裁決，預設案 B（全 N）永久適用於 C3（H、F 兩段），之後任何裁決或規則變更都不適用本題。**
   - 案 B（現行條款，預設）：
@@ -200,7 +211,8 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
       · F-3：DSR_full、DSR_upper（d 與 d̃ 取較小）≥0.95；p_bonf＝min(1, N_missing×p_raw＋p_SPA)（N_missing 由 mtlib.n_missing 執行時計算）；
         p_adj[X]＝max(p_SPA, p_bonf, 1−min(DSR_N, DSR_N_upper))，每鍵取各 variant 最大；W1 以 p_eff＝max(原始 p, p_adj) 對 alpha 0.05；
         H-a 經 W1 使用同一 p_adj（P_H）；SPA 為層一∪層二∪層三（第九節）；
-      · 量級（7.3，常態、V 年化 0.25）：DSR 0.95 約需年化 Sharpe H 2.78～2.85、F 2.71～2.79。
+      · 量級（7.3，常態；抄 governance/C3_V_VALUES.txt 第二節）：DSR 0.95 約需年化 Sharpe H（V_H 年化 0.25、T＝848）2.78～2.85；
+        F（V_F 年化 0.796、T＝980）4.1932～4.3302（v3.2 更正；不抄 D-031 原文的 4.16～4.29，見 D-032(1)）。
   - 案 A（總監建議，D-020 原文；未裁決，不得適用）：
       · 未看過資料段（H、F）的判定改用「預先指定候選（M1）對基準的檢定＋本題 7 格族群校正」（即層一 C3_L1 校正）；
       · 全帳 N 的 DSR（S6、DSR_full／DSR_upper）與 p_bonf 改用在已看過資料段（D 段），並照實揭露；
@@ -208,7 +220,8 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
       · D-020 未寫明的細節（S6 在 H、F 是刪除或改用 7 格 N、D 段 DSR 是閘門或只揭露、層二／層三 SPA 是否保留）須於採用時以 PREREG 修訂
         （新 sha、MON 審）寫定；本草案不代為決定。
   - 兩案共同、不受 D-020 影響：H-a／F-1 judge（v1.4 所鎖規則＋v1.5 附加底線）、S1～S5、PBO＜0.5、F-4、F-5、6.1 閘門 P0，
-    以及第九節「4 選 1」Bonferroni 必要條件 4·p_raw[X] ≤0.05（C3_PREREG_PARAMS 第四節：p_bonf 若被移除此條仍有效）。
+    以及第九節「4 選 1」Bonferroni 條件 4·p_raw[X] ≤0.05——H-a 與 F-3 各加必要條件（D-029(b)；H-a 違反的記法依 6.2、D-032(2)）
+    （C3_PREREG_PARAMS 第四節：p_bonf 若被移除此條仍有效）。
 6.1 閘門 P0（Stage 1，D 段，M1；只能淘汰；P8 點名函式）
   記號：m＝benchlib_v14.metrics(r_M1^D, rf^D, '2007-12-31')；rf^D＝pd.Series(Data('2007-12-31').rf, index＝IDX) 切至 D 窗；
   B-VOL(σ*_M1)＝benchlib_v14.b_vol(Data('2007-12-31'), σ*_M1)['ret'].iloc[1:]。judge 不用於 D 段（D 非樣本外）。
@@ -221,26 +234,32 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
   任一不成立 → 停止，結論「不通過（D 段閘門）」，H、F 不執行、不登記。全部成立也**不構成任何通過證據**，只允許進入 Stage 2。
 6.2 H 段（Stage 2，一次性；不得失敗）。以下任一成立 → 整題「不通過（H 段失敗）」，F 不執行：
   H-a 2.8(d) 的 H 段兩個 judge 任一未判「打贏」（v1.4 規則：declared 與 ex_post 兩 variant 皆須打贏，含 v1.3、v1.2 底線；v1.5 附加底線亦須打贏）。
+      H-a 另加必要條件（v3.2，D-029(b)、D-032(2)）：對 declared、ex_post 每個 variant、每個 X∈{BVOL, B0050, BVOL_REF}，min(1, 4·p_raw[X]) ≤0.05
+      （p_raw 取自 MON 自跑 judge 輸出）。違反即記「H 段未通過」；依 D-032(2)，H 段仍依 v3 設計只報告，本條違反不能使題目失敗。
+      （本條與本節首句「任一成立 → 整題不通過（H 段失敗）」的關係有疑義，已列 REVIEW_QUESTIONS 第 7 點待總監確認；本草案不自行裁決，
+       H-a 原有條件與 H-b 的效力不變。）
   H-b S 底線任一不過（M1，H 窗；以 benchlib_v14.metrics(r_H, rf^H, '2004-07-30') 計算）：S1 cagr ≥6%；S2 |mdd_monthend| ≤20%；
       S3 n_loss_years＝0（P9：848／4,632×3≈0.55，**向下取整為 0**）且 worst_year ≥−10%（2004 為 8～12 月部分年，計入）；
       S4 pos12_share ≥80%（滾動起點：基期月 2004-07，第一個窗止於 2005-07）；S5 sharpe ≥0.8；
-      S6 策略本身 Sharpe 的 DSR ≥0.95（N＝判定當時正式 N 與 N_upper 兩口徑都要；口徑依 6.0）。
+      S6 策略本身 Sharpe 的 DSR ≥0.95（N＝判定當時正式 N 與 N_upper 兩口徑都要；口徑依 6.0；V 一律用 V_H（第九節值，位元相同））。
   H 段只報告（不能讓題目通過）：多重測試全套數字；M2～M4 對各自 B-VOL 的 Sharpe 差；M1 對 C3-T2／C3-V；壓力版（M1 成本×2、+0.2% 滑價對 declared 組
       B-VOL 的 W2、W3）。它們不單獨造成失敗，但 p_adj 經 W1 進入 H-a。
   執行時機：閘門通過且 Stage 2 登記列寫入、6.0 已確定後一次跑完；不得等到 F 結束再跑，也不得重跑（8.3 除外）。
 6.3 F 段（Stage 3，主要判定；以 1.3 前提成立為條件）。全部成立才「C3 通過」：
   F-1 2.8(d) 的 F 段 judge 判「打贏」：v1.5 final＝True 且 verdict 打贏，floors['v1.4']、['v1.3']、['v1.2'] 皆 beat；realized 與 realized_preoos 兩 variant 皆打贏。
   F-2 S1～S6（M1，F 窗；benchlib.metrics(r_F 截 F 窗, rf^F, F 基準日＝F_start 前一市場交易日)）：S1、S2、S4、S5 同 H；
-      S3 n_loss_years＝0（980／4,632×3＝0.63，向下取整為 0）且 worst_year ≥−10%；S4 第一個滾動窗止於 F 起第 12 個月底；S6 兩口徑 DSR ≥0.95（口徑依 6.0）。
-  F-3 多重測試（MT v1.2 全文；p_adj 依 6.5 產生）：
-      - DSR_full、DSR_upper（對 B-VOL 的 d 與 d̃ 取較小）≥0.95；V 依 MT 2.3 各口徑取最大，F07 序列 <30 條 → 至少年化 0.25。
+      S3 n_loss_years＝0（980／4,632×3＝0.63，向下取整為 0）且 worst_year ≥−10%；S4 第一個滾動窗止於 F 起第 12 個月底；S6 兩口徑 DSR ≥0.95（口徑依 6.0；V 一律用 V_F（第九節值，位元相同））。
+  F-3 多重測試（MT v1.3 全文（sha 同標頭，D-029(a)）；p_adj 依 6.5 產生）：
+      - DSR_full、DSR_upper（對 B-VOL 的 d 與 d̃ 取較小）≥0.95；V 一律用 V_F（第九節值，位元相同；依 MT 2.3 各口徑取最大且至少年化 0.25 之結果）；
+        S6 與 DSR 用同一 V（H 段用 V_H、F 段用 V_F）。
       - 4 選 1：PBO 以 M1～M4 四格 D 段日報酬計算（T＝4,632、S＝16、12,870 組全算），須 <0.5；另報 F 窗四格 OOS 名次。
       - SPA／RC 層一＝本題 7 格，層二＝F07（不可算時以 F05＋F14 代理，代理只能使 p 變大），層三＝全帳；d 與 d̃、區塊長度 0.5L／L／2L、月／日頻、
         競爭者兩版近似取最大；B≥10,000；T＜1,000 用 max(p_u, p_c)。
       - p_bonf＝min(1, N_missing×p_raw＋p_SPA)，N_missing 由 mtlib.n_missing 於執行時計算（v2 的 1,298 停用）；
         p_adj[X]＝max(p_SPA, p_bonf, 1−min(DSR_N, DSR_N_upper))，X∈{BVOL, B0050, BVOL_REF}，**每鍵取各 variant 最大值**（D-021）；W1 用 p_eff＝max(原始 p, p_adj)。
         4 選 1 是否另乘 4，由 GOV 在定版前寫入（未寫則不乘，PBO 與 SPA 層一已涵蓋）。
-        （v3.1 註：GOV 已寫入、D-027 採用——p_adj 不另乘 4；另加必要條件：對每個 variant、每個 X，min(1, 4·p_raw[X]) ≤0.05，p_raw 取自 MON 自跑 judge；見第九節。）
+        （v3.1 註：GOV 已寫入、D-027 採用——p_adj 不另乘 4；另加必要條件：對每個 variant、每個 X，min(1, 4·p_raw[X]) ≤0.05，p_raw 取自 MON 自跑 judge；見第九節。
+         v3.2：H-a 與 F-3 各加此必要條件（D-029(b)）；F-3 違反即「C3 不通過」，H-a 違反的記法見 6.2。）
   F-4 穩健性與機制隔離（點估計，P8）：k∈{M2, M3, M4}：benchlib.compare(r_k^F, b_vol(Data('2007-12-31', ext＝延伸), σ*_k)['ret'] 截 F 窗, rf^F, F 基準日,
       calendar＝IDX_ext)['sharpe_ann_diff'] ＞0（σ*_k 取 4.1(a) 凍結值）；M1 sharpe ＞ C3-T2 與 C3-V 的 sharpe（同 F-2 的 metrics）。
       （若 BENCH-01 規定 F 段一律以 judge 輸出取這些比較，則改取各格 judge 輸出 variants['realized'] 的 Sharpe 差，兩法都須 ＞0。）
@@ -251,7 +270,13 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
 6.5 p_adj 的產生與綁定（P2、D-024 K3、D-026）
   - p_adj **只**由 MON 獨立執行 mtlib.p_adj_pipeline(judge, candidate, families, prereg) 產生：MON 以 2.8(e) 自行重建序列、自行呼叫 judge 取得 judge JSON
     與 d、d̃；N、N_upper、trial_ids 由管線讀帳本（gov03_registry.tail），不得手填。研究組不得計算、提供或回填任何 p_adj。
-  - prereg 參數（judge_sha256、variants、V、B≥10,000、seed、alpha、族群）由 GOV 在定版前寫入第九節；GOV 只負責這些事前定義，不產生 p_adj。
+  - prereg 參數（judge_core_sha256、variants、V、B≥10,000、seed、alpha、族群）由 GOV 在定版前寫入第九節；GOV 只負責這些事前定義，不產生 p_adj。
+    鍵名一律為 'judge_core_sha256'（D-029(e)）；**不得傳 'judge_sha256' 鍵**（mtlib.judge_sha256 是整個 judge JSON 的指紋，與 judge_core_sha256 不同，
+    回填 p_adj 後重算必不同，易造成誤拒或誤用）。
+  - V 值位元核對（v3.2，D-032(5)）：MON 每次執行 p_adj_pipeline 前，核對傳入的 prereg['V'] 與第九節該段日值位元相同
+    （H 段＝V_H 日 0.000992063492063492；F 段＝V_F 日 0.003159757214867193）；不同即停止（mtlib 只檢查 V 為正有限值，不檢查此項）。
+  - benchlib sha 證據（v3.2，D-032(5)）：Stage 1～3 每次執行前，MON 依 1.2(c) 以 sha256sum 核對 benchlib_v14／v13／v12／benchlib.py（v1.5）四檔，
+    並將核對輸出（UTC、四檔 sha）留存為證據；不符即依 1.2(c) 停止。
   - 回填：最終 judge 的 p_adj＝管線輸出 p_adj_final，三鍵逐值相等（位元相同）；v1.5 另附 p_adj_source＝{'path': 管線輸出 JSON 路徑, 'sha256': 該檔 sha256}，
     該 JSON 須含與本次 judge 相同的 judge_core_sha256；缺、不符或管線判「暫定」→ 本段只能「暫定」，不得宣稱打贏。
   - H 段同樣適用（P_H／SRC_H），variant 為 declared＋ex_post；F 段（P_F／SRC_F）為 realized＋realized_preoos。
@@ -259,7 +284,8 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
 七、最小可偵測差與先驗（MT 4.6(e)；揭露，不是放寬）
 ------------------------------------------------------------------------------------------
 7.1 方法同 v2：SE 取自 benchmark/out/review/lw_mde.csv（SE×√T 常數；ρ 0.8、0.95 以 SE² 對 ρ 內插）；MDE＝(z_α＋0.842)×SE；
-  W1：z＝1.645；p_bonf：N_missing 依 mtlib.n_missing 執行時計算，以現行帳估約 2,384 → z≈4.096（v2 的 1,298 停用）。ρ 以 D 段估計，事前推估 0.8～0.9。
+  W1：z＝1.645；p_bonf：N_missing 依 mtlib.n_missing 執行時計算，以現行帳估約 2,384 → z≈4.096（v2 的 1,298 停用）
+  （v3.2 註：2,384 為估值，依 D-029(f) 不改；以執行時 mtlib.n_missing 計算為準）。ρ 以 D 段估計，事前推估 0.8～0.9。
 7.2 年化 Sharpe 差 MDE（80% 檢定力；只 W1／加 p_bonf）
   | 窗 | T | ρ0.5 | ρ0.7 | ρ0.8 | ρ0.9 | ρ0.95 |
   | F 主判定（4 年） | 980 | 1.26／2.51 | 0.98／1.94 | 0.80／1.58 | 0.56／1.12 | 0.40／0.79 |
@@ -274,18 +300,28 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
   | 11,765 | 0.04 | 0.78 | 1.68 | 1.62 |
   | 11,765 | 0.25 | 1.95 | 2.85 | 2.79 |
   | 11,765 | 0.50 | 2.76 | 3.67 | 3.60 |
+  | 6,341 | 0.796259（V_F） | 3.3443 | —（H 用 V_H） | 4.1932 |
+  | 6,366 | 0.796259（V_F） | 3.3452 | —（H 用 V_H） | 4.1941 |
+  | 11,734 | 0.796259（V_F） | 3.4797 | —（H 用 V_H） | 4.3296 |
+  | 11,765 | 0.796259（V_F） | 3.4803 | —（H 用 V_H） | 4.3302 |
+  （v3.2：V_F 四列抄自 governance/C3_V_VALUES.txt 第二節（mtlib.dsr，T＝980；6,341／11,734＝現行帳尾，6,366／11,765＝F 登記後示意）。
+   判定時 H 段用 V_H（年化 0.25，即上表 V 0.25 列的 T＝848 欄）、F 段用 V_F（上表 V_F 列）；V 0.25 列的 T＝980 欄與 V 0.04、0.50 列只作對照與敏感度，不判定。
+   F 段 DSR 0.95 所需年化 Sharpe 為 4.1932～4.3302（D-032(1) 更正 D-031 的 4.16～4.29）。）
   （v3.1：N 改為以帳尾 6,341／11,734 起算的 F 登記後最大值 6,366／11,765（3.4）；同一公式重算 v3 舊表 6,313／11,673 逐值相符。
    與 v3 相比只有 6,366、V 0.50、T＝980 一格由 3.49 變 3.50，其餘不變。判定一律以執行時帳尾與第九節 V 計算。）
 7.4 誠實評估（v3）
   - 可期待效果 ΔSharpe 約 0～0.4。ΔSharpe＝0.4、ρ 0.8～0.9 時加 p_bonf 的檢定力：H 約 0.17%～0.7%、F 約 0.22%～1.0%。
   - 在 6.0 現行條款下，H-a（p_eff 含 p_bonf 與 1−DSR）與 H-b（S6、S3＝0 虧損年）在 T＝848 下幾乎必然不過；閘門通過後幾乎確定以「H 段失敗」結案。
+  - v3.2（依 C3_V_VALUES.txt）：F 段 S6 與 DSR 用 V_F（年化 0.796），T＝980 時需策略本身（S6）或對 B-VOL 的資訊比率（DSR_full／DSR_upper）年化 Sharpe
+    約 4.19～4.33（4.1932～4.3302）；H 段用 V_H（0.25）仍為 2.78～2.85。先驗結論不變（只會更低）。
   - 先驗通過可能性：**<0.1%（實質為 0）**。最可能結果是 D 段閘門不過（N ＋7）；其次 H 段失敗（N ＋16）。
     若產品擁有者在 Stage 2 前依 D-020 改採「預先指定候選對基準＋本題 7 格族群校正」，H、F 的 W1 MDE 降為 7.2 的「只 W1」欄，先驗仍低（本草案不另估數值）。
 
 八、執行順序、停止條件、不得事後改動
 ------------------------------------------------------------------------------------------
 8.1 Stage 0（無任何報酬計算；完成才可定版）：
-  (a) MON 確認 v3 已修正 P1～P13（MON-60 後續）；(b) GOV 寫入第九節 prereg 參數（V、種子、族群、4 選 1 處理、6.4 計數）；
+  (a) MON 確認 v3 已修正 P1～P13（MON-60 後續），並確認 v3.2 已落實 AUDIT_MON60R 表 1.3 共 15 處（D-032(3)；v3.2＋c3_v_calc v1.1 完成後之最後一致性核對）；
+      D-020 若採案 A，須另出 PREREG 修訂並經 MON 重審（D-029(c)）；(b) GOV 寫入第九節 prereg 參數（V、種子、族群、4 選 1 處理、6.4 計數）；
   (c) 程式以合成資料通過單元測試（含趨勢格、壓力版複製版 slip＝0.001 逐位一致、2.8(c) 前綴比對），記錄 code sha；
   (d) MON 核對 1.1、1.2 全部 sha；(e) 總監定版（PREREG sha、UTC）；(f) GOV 追加 D 段登記列（＋7／＋9），MON 核對 K4 錨點。
 8.2 Stage 1（D 閘門）：跑 7 格 → 2.8(b) 凍結序列 sha（MON 收件）→ 引擎驗收 → σ*_k、ρ 寫凍結檔（UTC）→ 判 P0。不過即寫 FINDINGS 與結案列並停止。
@@ -303,30 +339,54 @@ v2 全文（其文末附有 v1 全文＝附錄 A）逐字保留於本檔文末�
   不得：看了 D 或 H 結果後改用 M2～M4；改用其他基準、敏感度版本或較新 benchlib 取代所鎖版本判定；延長、縮短、切段或換起點；以檢定力不足為由放寬門檻；
   以家族分類或相關性降低 N；讓 MAC-HOLD 或任何他題使用 H 段結果作為其保留段。
 
-九、定版時才填的欄位（v3.1：「GOV prereg 參數」與帳尾現值已依 D-027／D-028 抄入；其餘留空，不得預填）
+九、定版時才填的欄位（v3.1：「GOV prereg 參數」與帳尾現值已依 D-027／D-028 抄入；v3.2：V_F、V_H 與 V 程式 sha 依 D-029(g)、D-030～D-032 抄入；其餘留空，不得預填）
 ------------------------------------------------------------------------------------------
 PREREG_sha256＝；定版 UTC＝；registry 起算列（已裁決帳尾列號）＝；正式 N＝；N_upper（來源欄）＝；K4 鏈頭＝；
   （現值，2026-12-07 verify，供定版時核對；定版時以當時已裁決帳尾重讀，不得沿用：第 337 列／trial_registry.csv 第 338 行 CORR-D027-BT_REVENUE_DAY15；
    正式 N 6,341；N_upper 11,734（該列對帳備註；D-028）；verify 338 行、錨點 13、鏈頭 590de83e5fbc15354a68f019253f573e0f41bb6029a3073bd68cb243c0f63e7b。）
 程式 sha：benchlib_v14.py＝9a2ff471…（1.2 完整值，定版時 MON 再核）；benchlib_v13.py＝；benchlib_v12.py＝；benchlib.py（v1.5）＝；mtlib.py＝；C3 程式 code sha＝；壓力版複製版 sha＝；
+  MULTIPLE_TESTING_SPEC.txt（MT v1.3，D-029(a)）＝9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b（2026-12-07 實測，與 governance/FREEZE.sha256 相符；定版時 MON 再核）；
 資料 sha：e50_spliced＝；trading_days＝；A13Rate＝；
 GOV prereg 參數（v3.1 抄自 governance/C3_PREREG_PARAMS.txt，sha256 51d1afe497bf06b9f62ba92362be9c560c849565745171ba375819a542a58595；
   D-027 採用、D-028 驗收；PARAMS 依據 MT v1.3。p_adj 一律由 MON 以 mtlib.p_adj_pipeline 產生，GOV 與研究組都不產生、不回填）：
-  V（各口徑與取值）＝ V＝max(年化 0.25, V_IR0050, V_IRBVOL, V_abs, V_fam×3)，管線用每期（日）單位＝年化值／252；年化 0.25 → 日 9.920634920634921e-04。
+  V（各口徑與取值）＝ V＝max(年化 0.25, V_IR0050, V_IRBVOL, V_abs, 三種口徑的 V_fam)，管線用每期（日）單位＝年化值／252；年化 0.25 → 日 9.920634920634921e-04。
+      （v3.2：PARAMS 原文「V_fam×3」指 F07 家族的 V_IR0050、V_IRBVOL、V_abs 三種口徑，不是乘 3。）
       第九節的 V 不得低於年化 0.25（日 9.920634920634921e-04）。V_IRBVOL 取 d 與 d̃ 兩版較大。
       · F 段：評估窗定義時無任何試驗序列（MT 2.3(d) 下限年化 0.25）；另以代理窗 1（D 段窗 2008-01-02～2026-11-20）與代理窗 2（2022-11-21～2026-11-20）
-        依 MT 2.3(a)(b) 計算；V_F＝max(年化 0.25, 代理窗 1 各口徑, 代理窗 2 各口徑)＝（Stage 0 由 GOV 凍結程式算出後填）。
+        依 MT 2.3(a)(b) 計算；V_F＝max(年化 0.25, 代理窗 1 各口徑, 代理窗 2 各口徑)：
+        **V_F 年化＝0.7962588181465327；管線每期（日）V＝0.003159757214867193**（D-029(g)、D-030、D-031；抄自 governance/C3_V_VALUES.txt 第一節）。
+        取 max 的來源讀法：W2（代理窗 2）／min_obs24／(i)策略報酬欄／月／V_IRBVOL_d＝0.796259（1,654 條）。
+        讀法規則摘要（D-030；共 144 種＝窗 2 × 覆蓋 3 × 成員 2 × 頻率組 3 × 口徑 4，V_F＝max(年化 0.25, 全部可估讀法)）：
+          窗：W1＝代理窗 1（2008-01-02～2026-11-20）、W2＝代理窗 2（2022-11-21～2026-11-20）；
+          覆蓋：完整（窗內每個網格交易日都有觀測）／≥98%（有觀測交易日 ≥0.98·T）／min_obs24（≥24 期，mtlib 預設）；
+          成員：(i) 策略報酬欄、(ii) 全部報酬類欄（只去部位與訊號欄）；
+          頻率組：日（×252）／月（o5 及其他月頻以月 Sharpe 變異 ×12 換算）／日＋月；
+          口徑：V_abs、V_IR0050、V_IRBVOL_d、V_IRBVOL_dt（V_IRBVOL 取 d 與 d̃ 兩版較大；用代理窗內實現波動，rf 用 B-VOL 網格 rf 欄）；
+          排除：基準欄、部位欄、資金規模路徑重複、S77 與 pre_holiday（非序列）、NEW-10（基準）、NEW-06／NEW-06R（MIX-07 隔離優先）；S103 只用 nav；
+          GOV 自加三條判欄規則（非報酬欄判定、窗內恆定序列不估、o5 訊號窗對齊），經 MON-60R 複審（D-032）。
+        c3_v_calc v1.1（D-032(4)）：GOV 將出 c3_v_calc v1.1（判欄改白名單，修正 MON-60R 2.2 所列 25 欄漏判與成員 (i) 未去除的基準類欄），與 v1.0 並列凍結、不覆寫；
+        MON-60R 以修正後判欄重跑 144 讀法，證實 V_F 逐位元不變（最大值來自 o5 月頻 family_ret，不經此判欄）。**定版時以凍結檔的值為準**；
+        第九節所引程式 sha 是否換為 v1.1 由總監定，不論何者 V_F 數值不得與上列不同（不同即停止、查因）。
       · H 段：只採完整覆蓋 H 窗（2004-08-02～2007-12-31）的已保存試驗序列；可用 <30 條時 V_H＝max(年化 0.25, 可用條數算出的各口徑)；
-        條數＝；各口徑數值＝；V_H＝（Stage 0 由 GOV 填）。
-      · V_fam（F07）：16 題、計入 182 試驗，已保存序列只有 1 條部分序列（CORR-D018-W12_FOREIGN_FLOW_BOLLINGER 主版）→ 不可估計，以年化 0.25 代入；
+        條數＝0（可用序列 0 條；最早已保存序列起於 2005-02-01，B-VOL 網格起於 2008-01-02）；各口徑數值＝三口徑皆不可估；
+        **V_H 年化＝0.25；管線每期（日）V＝9.920634920634921e-04（＝0.000992063492063492）**（D-030、D-031）。
+      · V_fam（F07）：16 題、計入 182 試驗，已保存序列只有 1 條部分序列（CORR-D018-W12_FOREIGN_FLOW_BOLLINGER 主版）→ 不可估計，以年化 0.25 代入
+        （D-029(d)：取 PARAMS 的 1 條部分序列，保守；REVIEW_QUESTIONS 第 4 點「F07 保存序列 0 條」已由此取代）；
         不得改用 F05／F14 的 V 壓低 V（代理族群只用於 SPA；若其 V 較大則照取）。
-      · S6 與 F-3 DSR 用同一個 V；另報 0.5×、2× 與年化 0.04 敏感度（只報告，不判定）。
-      · V 計算程式（governance/ 下凍結程式，不讀任何 C3 或 MIX-07 序列）sha＝；輸入清單 sha＝；（B3，定版前完成）。
+      · S6 與 DSR 用同一個 V：H 段一律用 V_H、F 段一律用 V_F（本節值，位元相同）；另報 0.5×、2× 與年化 0.04 敏感度（只報告，不判定）。
+      · V 計算程式（governance/ 下凍結程式，不讀任何 C3 或 MIX-07 序列；B3）：
+        governance/c3_v_calc.py（v1.0）sha256＝5449dc028c6ea846f5f691dfe43d995fe008d782688809b762075a1229a2f354；
+        輸入清單 sha256＝38bb32d4e11497e7b2d6ed7b943ffbf5f1086e16b2ac17fbc00f65a8b042e1d2（C3_V_VALUES.txt 第六節 92 行「sha256  路徑」以 \n 連接）；
+        輸出 governance/C3_V_VALUES.txt sha256＝0b8eb2eea8eac1703a54b2caeb68be84148b6e0431d4bf879ad200c34d97f00a；
+        mtlib.py sha256＝6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b。
+        （以上 2026-12-07 由 C3-H 以 sha256sum 實測，與 governance/FREEZE.sha256 相符；輸入清單 sha 以 C3_V_VALUES.txt 所列行重算相符，未重讀各序列檔；
+         c3_v_calc v1.1 的 sha 待 GOV 交付後由總監定是否加列。）
   拔靴種子＝ 20261207（H、F 兩段相同；mtlib 內各 SPA 子跑種子由此決定性衍生）；
   B＝ 10000（int；MT 下限 B_MIN_JUDGE）；alpha＝ 0.05；
   variants＝ H：['declared', 'ex_post']；F：['realized', 'realized_preoos']（與 judge 輸出逐一相符）；
   傳給 mtlib.p_adj_pipeline 的 prereg dict＝ {'V': V_段, 'B': 10000, 'seed': 20261207, 'alpha': 0.05, 'variants': <該段兩個 variant>,
-      'judge_core_sha256': <MON 自跑 judge 輸出的 judge_core_sha256>}；不得傳 N、N_upper（管線一律讀帳尾；傳入且與帳尾不同即拒絕，D-024 K3）。
+      'judge_core_sha256': <MON 自跑 judge 輸出的 judge_core_sha256>}；不得傳 N、N_upper（管線一律讀帳尾；傳入且與帳尾不同即拒絕，D-024 K3）；
+      不得傳 'judge_sha256' 鍵（D-029(e)，見 6.5）；V_段＝H 段 V_H 日值、F 段 V_F 日值，MON 執行前核對位元相同（6.5，D-032(5)）。
   族群清單＝（每族群依 MT 4.4b 給 BVOL、B0050、BVOL_REF 三近似版本的 d 與 d̃，日頻 'D'；H 窗 window＝'oosH'、F 窗 window＝'oosF' 各一條目；
       競爭者矩陣與候選逐日對齊、無缺值；不完整覆蓋該窗者不補值、不進族群，計入 N_missing；F 窗競爭者序列由 MON 以凍結程式及延伸資料重跑原規則，
       無法重跑者不進族群、計入 N_missing；成員 in_N 須等於帳本是否計入正式 N）
@@ -347,8 +407,9 @@ GOV prereg 參數（v3.1 抄自 governance/C3_PREREG_PARAMS.txt，sha256 51d1afe
         H、F 各段登記列入帳並依 2.8(b) 凍結序列後，GOV 將該段 7 個 id 改為「在帳」並填題目代號、序列路徑與 sha256，再重新凍結（FREEZE），
         之後該段管線才可能判「定版」。層二代理成員（LONG-*、NEW-06* 等）依同法追加（題目代號、序列路徑、sha）。
       · 其他前置：B2 層二、層三 F 窗序列由 MON 重跑原規則（Stage 3 之前）；B3 V 計算程式定版前凍結。
-  4 選 1 處理＝ p_adj（進 judge 的三鍵）不另乘 4（judge p_adj 須與管線 p_adj_final 位元相同，D-026）；F-3 另加必要條件：對每個 variant、
-      每個 X∈{BVOL, B0050, BVOL_REF}，min(1, 4·p_raw[X]) ≤0.05（p_raw 取自 MON 自跑 judge 輸出）；兩者擇嚴；交集檢定（M1～M4 都須顯著）不採用。
+  4 選 1 處理＝ p_adj（進 judge 的三鍵）不另乘 4（judge p_adj 須與管線 p_adj_final 位元相同，D-026）；H-a 與 F-3 各加必要條件（v3.2，D-029(b)）：
+      對該段每個 variant、每個 X∈{BVOL, B0050, BVOL_REF}，min(1, 4·p_raw[X]) ≤0.05（p_raw 取自 MON 自跑 judge 輸出）；兩者擇嚴；
+      H-a 違反記「H 段未通過」（D-032(2)，見 6.2）；交集檢定（M1～M4 都須顯著）不採用。
   6.4 計數（0 或 ＋2／段）＝ 正式 N ＋0；N_upper ＋2／段（D、H、F 各段，合計 ＋6）；與 3.3 表相同，數字不變。
       6.4 另做的子期間切片（市場環境、分年）不計；不得新增其他條件曝險，否則依同法加入 N_upper。
 D-020 口徑（Stage 2 登記前填）＝ （2026-12-07 未裁決。兩案門檻見 6.0；H 段登記前若未裁決，預設案 B（全 N）永久適用於 C3。）；
