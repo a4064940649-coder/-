@@ -3,7 +3,7 @@ MIX-05 附帶報告工具 T1／T2／T4：待裁決問題（OPEN_QUESTIONS）
 依據：agents/mix05/GOV_ADDENDUM_PREREG.txt v2.2（實測 sha256 8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b＝D-050 定版值）；
       DECISIONS D-044～D-051；MON-A2（agents/data_monitor/mon_a/AUDIT2_MON_A.txt）。撰寫 2026-12-08（UTC）。
 原則：條文沒寫到的地方不自行發明；有歧義時程式先採「取嚴」讀法實作，並在此列出，待總監／MON-B 裁決。裁決若與現行實作不同，依 14.3 改程式並重審。
-共 28 題。Q1～Q18 已裁決 D-061（2026-12-08，採取嚴建議）；各題下方「→ 已裁決 D-061」列記裁決與工具處理。Q19～Q23 為 D-063 落實時新增（見文末），已裁決 D-064；Q24 為 D-064 衍生（交 MON）；Q25～Q28 為 D-065 落實說明。
+共 30 題。Q1～Q18 已裁決 D-061（2026-12-08，採取嚴建議）；各題下方「→ 已裁決 D-061」列記裁決與工具處理。Q19～Q23 為 D-063 落實時新增（見文末），已裁決 D-064；Q24 為 D-064 衍生（交 MON）；Q25～Q28 為 D-065 落實說明；Q29～Q30 為 D-066 落實說明。
 
 【版本與口徑】
 Q1  benchlib 版本鎖的方向（任務指示與定版文字相反）　［已裁決 D-061］
@@ -142,3 +142,11 @@ Q27 --verify 的重跑次數比對　［說明］
     版本表比對只取 k ≤ REPORT 揭露的最大 k；之後新增的版本不影響覆核。
 Q28 次要 1、2　［已修］
     次要 1（未 fetch）由 ls-remote 比對涵蓋；次要 2 write_refusal 同一 utc 重複時改加序號 _2、_3…（Q23 原「維持」改為已修）。
+
+【D-066（MON-B4 AUDIT4.txt sha b51b97cb…）落實說明】
+Q29 覆核 3a 與 4 的實作　［說明］
+    3a：origin_main_commit 須＝start_commit，且 rev-list <tip> ^<start> 減去 rev-list --ancestry-path <start>..<tip> 須為空（含 merge 帶入的平行 commit）。
+    4：clone 中加入 commit 是 start_commit 祖先的版本須全部逐值出現在 REPORT 揭露（不以 kmax 截斷）。不存在的 commit（被 force-push 抹掉）一律視為非祖先。
+    AUDIT4 所提「必要時再要求 start 到 REPORT commit 之間只動 gov_addendum 輸出檔與 RUNLOG」未實作（3a 已排除平行推送；START 之後的一般推送 T2 本身拒跑）。
+Q30 代理與 CA 環境變數（MON-B4 第五節 3）　［維持，記為限制］
+    ls-remote 仍帶入 HTTPS_PROXY 與 CA 變數（本環境對外連線必經），第一層僅提高門檻；README 第十節已寫明，最終防線為 MON-C 覆核＋總監重跑。

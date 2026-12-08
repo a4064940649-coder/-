@@ -18,8 +18,10 @@ import math
 import os
 import pkgutil
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -456,16 +458,29 @@ def _git_env(net=False):
 
 
 def default_ls_remote(git_bin, url, ref, timeout=60):
-    """唯讀：git ls-remote <url> <ref> → commit；查不到、逾時、無網路 → None。"""
+    """唯讀：git ls-remote <url> <ref> → commit；查不到、逾時、無網路 → None。
+    D-066：在新建的空暫存目錄執行，GIT_DIR＝/nonexistent、GIT_CEILING_DIRECTORIES＝暫存目錄的上層——不讀任何 repo 的設定
+    （執行者 cd 到自建 repo 設 insteadOf 也無效）；全域與系統設定本來就不讀。"""
+    tmp = tempfile.mkdtemp(prefix='govadd_lsremote_')
+    env = _git_env(net=True)
+    env.update(GIT_DIR='/nonexistent', GIT_CEILING_DIRECTORIES=os.path.dirname(tmp))
     try:
-        r = subprocess.run([git_bin, 'ls-remote', '--', url, ref], capture_output=True, env=_git_env(net=True), timeout=timeout)
+        r = subprocess.run([git_bin, 'ls-remote', '--', url, ref], capture_output=True, env=env, timeout=timeout, cwd=tmp)
     except (subprocess.TimeoutExpired, OSError):
         return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
     if r.returncode != 0:
         return None
     hits = [ln.split('\t') for ln in r.stdout.decode('utf-8', 'replace').splitlines() if ln.strip()]
     hits = [h[0] for h in hits if len(h) == 2 and h[1] == ref and re.fullmatch(r'[0-9a-f]{40}', h[0])]
     return hits[0] if len(hits) == 1 else None
+
+
+def norm_url(u):
+    """D-066 重要 2：URL 比對前正規化——去前後空白、結尾的「/」與一個「.git」（https://github.com/x/- 與 …/-.git 視為相同）。"""
+    u = (u or '').strip().rstrip('/')
+    return u[:-4] if u.endswith('.git') else u
 
 
 class GitRepo:
@@ -496,9 +511,12 @@ class GitRepo:
         r = self._run('config', '--get-regexp', r'^url\..*\.(insteadof|pushinsteadof)$', check=False)
         if r.stdout.strip():
             raise Refused('git 設定有 url.*.insteadOf／pushInsteadOf（可把遠端改指他處；D-065），拒跑')
+        r = self._run('config', '--name-only', '--get-regexp', r'^(http\..*|core\.gitproxy)$', check=False)
+        if r.stdout.strip():
+            raise Refused(f'git 設定有 http.*／core.gitProxy（{r.stdout.decode("utf-8", "replace").split()[:5]}；可改導連線；D-066），拒跑')
         url = self._run('config', '--get', 'remote.origin.url', check=False).stdout.decode('utf-8', 'replace').strip()
         want = url if self.remote_url is ORIGIN_CONFIGURED else self.remote_url
-        if not url or url != want:
+        if not url or norm_url(url) != norm_url(want):
             raise Refused(f'remote.origin.url（{url or "未設定"}）與固定遠端 {want} 不同（D-065），拒跑')
         ref = 'refs/heads/' + MAINLINE_BRANCH
         rc = self._ls_remote(want, ref)
@@ -507,8 +525,6 @@ class GitRepo:
         self.last_remote = dict(url=want, ref=ref, commit=rc)
         return rc
 
-    def rel(self, p):
-        return str(Path(os.path.abspath(p)).relative_to(self.root))
     def rel(self, p):
         return str(Path(os.path.abspath(p)).relative_to(self.root))
 
@@ -572,10 +588,20 @@ class GitRepo:
         return local
 
     def is_ancestor(self, a, b):
+        for x in (a, b):                              # 不存在的 commit（例如被 force-push 抹掉）→ 不是祖先
+            if not x or self._run('cat-file', '-e', f'{x}^{{commit}}', check=False).returncode != 0:
+                return False
         r = self._run('merge-base', '--is-ancestor', a, b, check=False)
         if r.returncode not in (0, 1):
             raise Refused(f'git merge-base --is-ancestor 失敗：{r.stderr.decode("utf-8", "replace")[:300]}')
         return r.returncode == 0
+
+    def parallel_since(self, start, tip):
+        """D-066 阻擋 1 a：tip 上「不是 start 的祖先、也不是 start 的後代」的 commit（與 START 平行的推送）。
+        ＝ rev-list tip ^start 減去 rev-list --ancestry-path start..tip。"""
+        a = set(self._run('rev-list', tip, '^' + start).stdout.decode().split())
+        b = set(self._run('rev-list', '--ancestry-path', f'{start}..{tip}').stdout.decode().split())
+        return sorted(a - b)
 
     def blob_at(self, commit, p):
         r = self._run('show', f'{commit}:{self.rel(p)}', check=False)
@@ -638,7 +664,10 @@ class SimGit:
         return bool(self.history.get(self.rel(p)) or self.removed.get(self.rel(p)))
 
     def origin_main(self):
-        return 'simorigin'
+        return self.tip or 'simorigin'
+
+    def parallel_since(self, start, tip):
+        return list(getattr(self, 'parallel', []))
 
     def verify_remote_mainline(self):
         self.last_remote = dict(url='sim', ref='refs/heads/' + MAINLINE_BRANCH, commit='simorigin')
@@ -653,8 +682,11 @@ class SimGit:
     def is_ancestor(self, a, b):
         if a == b:
             return True
-        if (a, b) == ('simorigin', 'simhead'):
+        if b == 'simhead' and a == self.origin_main():
             return bool(self.origin_is_ancestor)
+        m, n = re.fullmatch(r'sim(\d+)', str(a)), re.fullmatch(r'sim(\d+)', str(b))
+        if m and n:                                   # SimRepo 的線性歷史：編號小者為祖先
+            return a in self.pushed and int(m.group(1)) <= int(n.group(1))
         return a in self.pushed
 
     def on_origin_main(self, commit):

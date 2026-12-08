@@ -3,7 +3,8 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
 依據：agents/mix05/GOV_ADDENDUM_PREREG.txt v2.2（sha256 8a3b32d3…，D-050）；DECISIONS D-051（S6 口徑）、D-061（Q1～Q18 裁決）、
       D-062（MON-B 稽核 B1、B2、I1～I3、m1～m5 全部採納；B2 更正 D-061 Q4／Q5 的固定檔名為帶版本序號）、
       D-063（MON-B2 稽核阻擋 1、2，重要 1、2(b)，次要 MON 核可列，全部採納；見第十～十二節）、D-064（Q19～Q23 維持；主線 ref 固定）、
-      D-065（MON-B3：ls-remote 比對遠端、MON-C 全新 clone 覆核、兩段式 START、次要 2 項；見第十、十二、十三節）。
+      D-065（MON-B3：ls-remote 比對遠端、MON-C 全新 clone 覆核、兩段式 START、次要 2 項；見第十、十二、十三節）、
+      D-066（MON-B4：覆核加 3a、改 4；ls-remote 不讀任何 repo 設定、拒 http.*／core.gitProxy；URL 正規化；總監重跑覆核；見第十、十三節）。
 程式：govadd_common.py（共用）、govadd_t1_export.py（T1）、govadd_t2_calc.py（T2）、govadd_t4_manifest.py（T4）；測試 test_govadd.py。
 執行一律 python3 -I -B -W ignore；正式模式只寫 agents/mix05/gov_addendum/，且須先有 MON-B 寫入的 gov_addendum/CODE_GOVADD.sha256
 （每列「64 位小寫 sha256、兩個半形空白、檔名」，# 開頭為註解；格式不符或檔名重複一律拒跑，D-062 m3）。
@@ -138,10 +139,14 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
   6. D-065 阻擋 1 修法 1（本機 remote-tracking ref 可用 git update-ref 偽造，故不得只信本機）：
      - 遠端固定為常數 govadd_common.REMOTE_URL＝https://github.com/a4064940649-coder/-（在 govadd_common.py 內，隨 CODE_GOVADD 鎖定）。
      - 所有 git 指令在乾淨環境執行：GIT_CONFIG_NOSYSTEM＝1、GIT_CONFIG_GLOBAL＝/dev/null，不帶 GIT_CONFIG_COUNT 等環境設定；ls-remote 另帶代理與 CA 環境變數。
-     - 主線 ref 每次被採信前：repo 設定有任何 url.*.insteadOf／pushInsteadOf → 拒跑；remote.origin.url ≠ REMOTE_URL → 拒跑；
+     - ls-remote 在新建的空暫存目錄執行，GIT_DIR＝/nonexistent、GIT_CEILING_DIRECTORIES＝其上層：不讀任何 repo 的設定
+       （cd 到自建 repo 設 insteadOf 無效；D-066 第一層 1）。
+     - 主線 ref 每次被採信前：受審 repo 設定有任何 url.*.insteadOf／pushInsteadOf，或任何 http.*、core.gitProxy → 拒跑（D-066 第一層 2）；
+       remote.origin.url 與 REMOTE_URL 正規化後不同 → 拒跑（正規化：去結尾「/」與一個「.git」；D-066 重要 2）；
        git ls-remote REMOTE_URL refs/heads/<研究分支> 查不到（含無網路）→ 拒跑；查得的 commit ≠ 本機 MAINLINE_REF → 拒跑。
        這同時解決「執行前未 fetch」（次要 1）：本機落後也一律拒跑。
      - 正式模式需要網路；不能連網時只能拒跑（不降級）。
+     - 限制（MON-B4 第五節 3）：代理與 CA 環境變數屬執行環境的信任根，工具照帶；第一層只能提高偽造門檻，最終防線是第十三節 MON-C 覆核。
 
 十一、DECISIONS 的 MON 核可列（D-063 次要）
   T2 採用的收件檔（第二節）與核對檔（第三節）各須在 governance/DECISIONS.md 有一列，整列固定為（單一半形空白分隔、行首起、無行尾空白）：
@@ -174,18 +179,30 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
 
 十三、MON-C 全新 clone 覆核與 DECISIONS 覆核列（D-065 阻擋 1 修法 2）
   程序（每份 REPORT_<D>.json 發布前；MON-C 以自己的帳號、在自己的環境執行）：
-    1. git clone --branch claude/trusting-thompson-f9wa47 https://github.com/a4064940649-coder/- <新資料夾>（不得沿用既有工作目錄）。
+    1. clone 指令（固定；不得沿用既有工作目錄，不得用 --depth）：
+         git -c core.fsmonitor=false clone --branch claude/trusting-thompson-f9wa47 https://github.com/a4064940649-coder/- <新資料夾>
+       URL 寫成 https://github.com/a4064940649-coder/-.git 亦可（比對前正規化）。執行前確認無全域 insteadOf／http.* 設定影響 clone。
     2. 確認 clone 內 tools/ 各檔 sha＝gov_addendum/CODE_GOVADD.sha256 登記值。
     3. 在 clone 內執行（唯讀，不寫任何檔）：
          python3 -I -B -W ignore <clone>/research/tw_stock_selection/agents/mix05/tools/govadd_t2_calc.py --verify <clone> --eval-date <D>
-       覆核內容（任一項 NG → rc＝4、result＝FAIL）：
+       覆核內容（共 9 項，任一項 NG → rc＝4、result＝FAIL）：
          1 本機主線＝ls-remote 遠端研究分支，且為 HEAD 的祖先；
          2 REPORT_<D>.json 已在遠端研究分支（已 commit、在主線上、未改過）；
          3 clone 內所有 REPORT*.json 記錄的 origin_main_commit 都是遠端研究分支的祖先（未被 force-push 抹掉）；
-         4 重跑 list_versions 的三張版本表（收件檔、核對檔、清單）＝REPORT 揭露（k、檔名、sha、狀態）；
+         3a REPORT 的 origin_main_commit＝start_d065.start_commit，且遠端研究分支上「不是 start_commit 祖先」的 commit 全部是其後代
+            （git rev-list <遠端 tip> ^<start> ＝ git rev-list --ancestry-path <start>..<遠端 tip>；START 之後沒有平行推送，含合併推送；D-066 a）；
+         4 三張版本表（收件檔、核對檔、清單）：clone 中凡加入 commit 是 start_commit 祖先的版本，必須全部且逐值（k、檔名、sha、狀態）出現在 REPORT 揭露中，
+            不以 REPORT 的最大 k 截斷；START 之後才新增的版本忽略（D-066 b）；
          5 以 REPORT 所在 commit 的 RUNLOG（截至該日 REPORT 列之前）與 REPORT 執行時間之前的紀錄檔重算重跑次數＝REPORT 揭露（含 discarded_starts）；
          6 RUNLOG 只追加核對通過，且恰有一列該日 REPORT 列、其 sha＝REPORT 位元組 sha。
     4. 全部 OK 時，工具印出覆核列草稿；MON-C 填入自己的代號後寫入 governance/DECISIONS.md，commit 並推送。
   DECISIONS 覆核列固定格式（單一半形空白分隔、行首起、無行尾空白）：
     MON-VERIFY report=REPORT_<D>.json sha256=<REPORT 位元組 sha256> report_commit=<40hex> mainline=<覆核時遠端研究分支 commit 40hex> result=PASS auditor=MON-<代號> date=YYYY-MM-DD
   沒有 result=PASS 覆核列的 REPORT 不得對外引用；FAIL 時照 8.4 視同未完成並請總監／MON 查明。研究分支設定為禁止 force-push（D-065）。
+
+  總監發布前重跑（D-066 重要 1；MON-VERIFY 列只是文字，任何有推送權者都能寫，故須可重現）：
+    1. 發布任何 REPORT 前，總監依上面第 1 步自行 clone（不得用 MON-C 的 clone 或既有工作目錄），對 DECISIONS 中該 REPORT 的 MON-VERIFY 列重跑 --verify。
+    2. 核對：工具輸出 result＝PASS；印出的 sha256、report_commit 與 MON-VERIFY 列相同；印出的 mainline 為 MON-VERIFY 列 mainline 的後代或相同。
+    3. 結果寫入 governance/DECISIONS.md（commit 並推送），固定格式（單一半形空白分隔、行首起、無行尾空白）：
+         DIRECTOR-REVERIFY report=REPORT_<D>.json sha256=<64hex> report_commit=<40hex> mainline=<重跑時遠端研究分支 commit 40hex> verify_row_date=<MON-VERIFY 列的 date> result=PASS|FAIL date=YYYY-MM-DD
+    4. 對外引用 REPORT 須同時有 result=PASS 的 MON-VERIFY 列與 DIRECTOR-REVERIFY 列；任一 FAIL → 不得引用，照 8.4 視同未完成並請 MON 查明。

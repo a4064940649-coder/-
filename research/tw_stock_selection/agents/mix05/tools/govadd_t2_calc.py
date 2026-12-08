@@ -895,13 +895,17 @@ def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None):
                 if c and not git.is_ancestor(c, om):
                     bad.append((n, c))
         ck('3 各 REPORT 的 origin_main_commit 皆為遠端研究分支的祖先', not bad, bad or inp['git_d063']['origin_main_commit'])
+        omc, stc = inp['git_d063'].get('origin_main_commit'), (inp.get('start_d065') or {}).get('start_commit')
+        par = git.parallel_since(stc, om) if (omc and stc and omc == stc and git.is_ancestor(stc, om)) else None
+        ck('3a origin_main_commit＝start_commit，且遠端研究分支在 START 之後沒有平行推送（D-066）', par == [],
+           f'origin_main={omc}；start={stc}；平行 commit {par}')
         mc = inp.get('manifest_check_q5') or {}
         for kind, got in (('receipt', inp['freeze_receipt_q4'].get('versions')), ('mcheck', mc.get('check_versions')),
                           ('manifest', mc.get('manifest_versions'))):
             now = C.list_versions(git, out, kind, E)
-            kmax = max([v['k'] for v in got or []] or [0])
-            ck(f'4 版本表 {kind}', _vt(got) == _vt([v for v in now if v['k'] <= kmax]),
-               f'REPORT {_vt(got)}；clone {_vt(now)}')
+            need = [v for v in now if stc and v.get('commit') and git.is_ancestor(v['commit'], stc)]   # D-066 b：START 時已存在者全部要揭露
+            ck(f'4 版本表 {kind}（START 時已存在的版本須全部揭露，不以 kmax 截斷）', _vt(got) == _vt(need),
+               f'REPORT {_vt(got)}；clone 中 START 時已存在 {_vt(need)}；clone 全部 {_vt(now)}')
         rl_at = git.blob_at(rcommit, out.root / C.RUNLOG_NAME)
         rows = C.parse_runlog(rl_at.decode('utf-8')) if rl_at else []
         cut = [i for i, r in enumerate(rows) if r['eval_date'] == E and r['outcome'] == 'REPORT']

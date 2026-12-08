@@ -1621,6 +1621,172 @@ class TestD065(unittest.TestCase):
         self.assertEqual(C.count_prior_runs(out, E63)['n_prior_runs'], 3)
 
 
+# ================================================================ D-066（MON-B4 阻擋 1：verify_clone a、b；第一層 1、2；重要 2、3）
+class TestD066(unittest.TestCase):
+    E = '2027-12-31'
+
+    def _scenario(self, mode):
+        """遠端 R：c1（收件 v1、清單 v1、核對 v1＝PASS、RUNLOG 表頭）→ c2（MON 推送核對 v2＝FAIL）。
+        mode＝'merge'：執行者 reset 回 c1、START（c3）、REPORT（c4，只揭露 v1），再 merge 遠端後一般推送。
+        mode＝'honest'：不藏 v2，START 與 REPORT 直接接在 c2 之後推送（REPORT 揭露 v1、v2）。
+        mode＝'force'：honest 推送後，又 force-push 把遠端改回 c2 之上另一條歷史（舊 REPORT 的 origin_main_commit 不再是祖先），REPORT 檔仍在。"""
+        d = tmpdir('d066')
+        R = d / 'R.git'
+        _git(d, 'init', '--bare', '-q', str(R))
+        w = d / 'w'
+        _git(d, 'clone', '-q', str(R), str(w))
+        gov = w / 'gov_addendum'
+        gov.mkdir()
+        E, files = self.E, {}
+
+        def put(name, b):
+            (gov / name).write_bytes(b)
+            files[name] = b
+
+        def push(msg):
+            _git(w, 'add', '-A')
+            _git(w, 'commit', '-qm', msg)
+            _git(w, 'push', '-q', 'origin', 'HEAD:' + ML)
+            return _git(w, 'rev-parse', 'HEAD')
+        put(C.receipt_name(E, 1), b'receipt v1\n')
+        put(C.manifest_version_name(E, 1), b'{"v": 1}\n')
+        put(C.manifest_check_name(E, 1), b'check v1 PASS\n')
+        put(C.RUNLOG_NAME, ('\t'.join(C.RUNLOG_COLS) + '\n').encode())
+        c1 = push('c1')
+        put(C.manifest_check_name(E, 2), b'check v2 FAIL\n')
+        c2 = push('c2 MON FAIL')
+        if mode == 'merge':
+            _git(w, 'reset', '-q', '--hard', c1)
+            del files[C.manifest_check_name(E, 2)]
+        with open(gov / C.RUNLOG_NAME, 'a', encoding='utf-8') as f:
+            f.write('\t'.join(['2028-01-31T00:00:00Z', E, 'START', '-', '-', f'decisions_sha256={"0" * 64} origin_main=x']) + '\n')
+        _git(w, 'add', '-A')
+        _git(w, 'commit', '-qm', 'c3 START')
+        c3 = _git(w, 'rev-parse', 'HEAD')
+        if mode != 'merge':
+            _git(w, 'push', '-q', 'origin', 'HEAD:' + ML)
+        adding = {C.manifest_check_name(E, 2): c2}
+        vt = lambda n, k: dict(k=k, file=n, sha256=C.sha_bytes(files[n]), status='pushed', commit=adding.get(n, c1))   # noqa: E731
+        checks = [vt(C.manifest_check_name(E, k), k) for k in (1, 2) if C.manifest_check_name(E, k) in files]
+        run_utc = '2028-02-01T00:00:00Z'
+        rep = dict(run_utc=run_utc, inputs=dict(
+            git_d063=dict(origin_main_commit=c3, head_commit=c3), start_d065=dict(start_run_utc='2028-01-31T00:00:00Z', start_commit=c3),
+            freeze_receipt_q4=dict(versions=[vt(C.receipt_name(E, 1), 1)]),
+            manifest_check_q5=dict(check_versions=checks, manifest_versions=[vt(C.manifest_version_name(E, 1), 1)]),
+            prior_runs_8_4=dict(incomplete=[], refused=[], discarded_starts=[], n_prior_runs=0)))
+        rb = json.dumps(rep).encode()
+        (gov / f'REPORT_{E}.json').write_bytes(rb)
+        with open(gov / C.RUNLOG_NAME, 'a', encoding='utf-8') as f:
+            f.write('\t'.join([run_utc, E, 'REPORT', f'REPORT_{E}.json', C.sha_bytes(rb), '已寫 REPORT']) + '\n')
+        _git(w, 'add', '-A')
+        _git(w, 'commit', '-qm', 'c4 REPORT')
+        if mode == 'merge':
+            _git(w, 'fetch', '-q', 'origin')
+            _git(w, 'merge', '-q', '--no-edit', 'origin/' + ML)
+        _git(w, 'push', '-q', 'origin', 'HEAD:' + ML)
+        if mode == 'force':
+            keep = {n: (gov / n).read_bytes() for n in os.listdir(gov)}
+            _git(w, 'reset', '-q', '--hard', c2)                                     # 另起歷史：同樣的檔案，但不含 c3／c4
+            for n, b in keep.items():
+                (gov / n).write_bytes(b)
+            _git(w, 'add', '-A')
+            _git(w, 'commit', '-qm', 'rewritten')
+            _git(w, 'push', '-q', '--force', 'origin', 'HEAD:' + ML)
+        clone = d / 'mon_c_clone'
+        _git(d, 'clone', '-q', '--branch', ML, f'file://{R}', str(clone))
+        return T2.verify_clone(clone, E, git=C.GitRepo(clone, remote_url=C.ORIGIN_CONFIGURED), gov_rel='gov_addendum', today='2028-02-02')
+
+    def _ok(self, r, prefix):
+        return [c['ok'] for c in r['checks'] if c['check'].startswith(prefix)]
+
+    def test_c_merge_push_hidden_v2_fails(self):
+        r = self._scenario('merge')
+        self.assertEqual(r['result'], 'FAIL')
+        self.assertEqual(self._ok(r, '3a'), [False])                                 # a：START 之後有平行推送（c2）
+
+    def test_c_honest_passes_a_b(self):
+        r = self._scenario('honest')
+        self.assertEqual(self._ok(r, '3a'), [True], r['checks'])
+        self.assertEqual(self._ok(r, '4 版本表'), [True, True, True], r['checks'])
+
+    def test_c_force_push_fails(self):
+        r = self._scenario('force')
+        self.assertEqual(r['result'], 'FAIL')
+        self.assertEqual(self._ok(r, '3 各 REPORT'), [False])                         # 舊 origin_main_commit 已不是祖先
+
+    def test_b_hidden_version_without_parallel(self):
+        """b 單獨：START 時已存在的 v2 未揭露（REPORT 表只有 v1）→ 第 4 項 NG（不以 kmax 截斷）。以 SimGit 模擬。"""
+        d = tmpdir('b066')
+        gov = d / 'gov_addendum'
+        gov.mkdir()
+        out = C.OutDir(gov, official=False)
+        h = {}
+        for k in (1, 2):
+            n = C.manifest_check_name(self.E, k)
+            (gov / n).write_bytes(f'v{k}\n'.encode())
+            h[f'gov_addendum/{n}'] = [(f'sim00{k}', f'v{k}\n'.encode())]
+        g = C.SimGit(d, h, ('sim001', 'sim002', 'sim003'), tip='sim003')
+        need = [v for v in C.list_versions(g, out, 'mcheck', self.E) if g.is_ancestor(v['commit'], 'sim003')]
+        self.assertEqual([v['k'] for v in need], [1, 2])
+        self.assertEqual([v['k'] for v in C.list_versions(g, out, 'mcheck', self.E) if g.is_ancestor(v['commit'], 'sim001')], [1])
+
+    def test_l1_cwd_repo_insteadof_ignored(self):
+        """第一層 1：cwd 落在自建 repo（設 insteadOf 把 REMOTE_URL 改到假遠端）時，ls-remote 不得讀到該設定。不連外網（代理指 127.0.0.1:9）。"""
+        d = tmpdir('l1')
+        fake = d / 'fake.git'
+        _git(d, 'init', '--bare', '-q', str(fake))
+        w = d / 'w'
+        _git(d, 'init', '-q', str(w))
+        (w / 'x').write_text('forged')
+        _git(w, 'add', '-A')
+        _git(w, 'commit', '-qm', 'forged')
+        forged = _git(w, 'rev-parse', 'HEAD')
+        _git(w, 'push', '-q', str(fake), 'HEAD:refs/heads/' + C.MAINLINE_BRANCH)
+        evil = d / 'evil'
+        _git(d, 'init', '-q', str(evil))
+        _git(evil, 'config', f'url.file://{fake}.insteadOf', C.REMOTE_URL)
+        cwd, env = os.getcwd(), {k: os.environ.get(k) for k in ('HTTPS_PROXY', 'https_proxy')}
+        os.environ['HTTPS_PROXY'] = os.environ['https_proxy'] = 'http://127.0.0.1:9'
+        try:
+            os.chdir(evil)
+            got = C.default_ls_remote('/usr/bin/git', C.REMOTE_URL, 'refs/heads/' + C.MAINLINE_BRANCH, timeout=20)
+            ok_local = C.default_ls_remote('/usr/bin/git', f'file://{fake}', 'refs/heads/' + C.MAINLINE_BRANCH, timeout=20)
+        finally:
+            os.chdir(cwd)
+            for k, v in env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        self.assertNotEqual(got, forged)
+        self.assertIsNone(got)                                                        # 真遠端連不到（代理指 127.0.0.1:9）→ None＝拒跑
+        self.assertEqual(ok_local, forged)                                            # 正常 URL 照常可查
+
+    def test_l1_http_config_refused_and_url_normalized(self):
+        d = tmpdir('l1b')
+        r = d / 'r'
+        _git(d, 'init', '-q', str(r))
+        _git(r, 'config', 'remote.origin.url', C.REMOTE_URL + '.git')                 # 重要 2：結尾 .git 視為相同
+        g = lambda: C.GitRepo(r, remote_url=C.REMOTE_URL, ls_remote=lambda url, ref: 'f' * 40)   # noqa: E731
+        self.assertEqual(g().verify_remote_mainline(), 'f' * 40)
+        self.assertEqual(C.norm_url(C.REMOTE_URL + '.git/'), C.REMOTE_URL)
+        for key, val in (('http.sslVerify', 'false'), ('http.curloptResolve', 'github.com:443:127.0.0.1'), ('http.proxy', 'http://x'),
+                         ('http.https://github.com/.sslCAInfo', '/x'), ('core.gitProxy', 'evil')):
+            _git(r, 'config', key, val)
+            with self.assertRaises(C.Refused) as cm:
+                g().verify_remote_mainline()
+            self.assertIn('http.*', str(cm.exception))
+            _git(r, 'config', '--unset', key)
+        _git(r, 'config', 'remote.origin.url', C.REMOTE_URL + '-other')
+        with self.assertRaises(C.Refused):
+            g().verify_remote_mainline()
+
+    def test_i3_no_duplicate_rel(self):
+        src = (HERE / 'govadd_common.py').read_text(encoding='utf-8')
+        cls = src[src.index('class GitRepo:'):src.index('class SimGit:')]
+        self.assertEqual(cls.count('    def rel(self, p):'), 1)
+
+
 class TestD062Chain(unittest.TestCase):
     """D-062 B1／B2 串接：2027（中期）→ 2028（收件檔誤植、核對 FAIL 後補件）→ 2029（M4 已定案，Q10 SPA 競爭欄；中途改帳本被擋後重跑）。
     每一步都走實際路徑：T1.run_real（forward 載入層以合成替身代入，其餘照實）→ T4.run_official → MON 收件／核對檔 → T2.run_real；
@@ -1872,7 +2038,7 @@ class TestD062Chain(unittest.TestCase):
         self.assertIn('hist_s6r_D020', rep)
         self.assertEqual(rep['hist_s6r_D020']['source_sha256'], C.sha_file(self.navh))
         inp = rep['inputs']                                                         # D-063
-        self.assertEqual(inp['git_d063']['origin_main_commit'], 'simorigin')
+        self.assertEqual(inp['git_d063']['origin_main_commit'], inp['start_d065']['start_commit'])   # D-066：主線＝START commit
         self.assertEqual(inp['runlog_d063']['n_rows'], 5)                           # 之前兩次（START＋拒跑）與本次 START 已記在 RUNLOG 並 commit
         self.assertEqual(inp['start_d065']['effective_date'], '2028-01-12')
         self.assertTrue(inp['mon_approval_d063']['receipt'].startswith('MON-APPROVE file=FREEZE_RECEIPT_2027-12-31_v1.txt'))
@@ -1883,7 +2049,7 @@ class TestD062Chain(unittest.TestCase):
         for E in ('2027-12-31', '2028-12-31', '2029-12-31'):
             r = T2.verify_clone(self.d, E, git=self.repo.git(), gov_rel='gov_addendum', today='2030-02-01')
             self.assertEqual(r['result'], 'PASS', r['checks'])
-            self.assertEqual(len(r['checks']), 8)
+            self.assertEqual(len(r['checks']), 9)
             self.assertTrue(r['row'].startswith(f'MON-VERIFY report=REPORT_{E}.json sha256='))
         x = self.gov / 'REFUSED_T2_2028-12-31_20290101T000000Z.json'
         x.write_text('{}', encoding='utf-8')
