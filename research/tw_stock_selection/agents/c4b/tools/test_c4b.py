@@ -413,7 +413,9 @@ def real_ef15_header():
 
 class TestApprovalB1(Base):
     def test_default_path_refuses_while_pin_empty(self):
-        self.assertEqual(S._load_pin(HERE), '')
+        with self.assertRaises(S.Refuse) as cm:
+            S._load_pin(HERE)
+        self.assertIn('未填', str(cm.exception))
         with self.assertRaises(S.Refuse):
             S.verify_approval()
         write_vintage(self.d, base_rows())
@@ -446,7 +448,7 @@ class TestApprovalB1(Base):
 
     def test_code_change_refused(self):
         d2 = os.path.join(self.d, 'tools'); os.makedirs(d2)
-        for fn in ('c4b_signal.py', 'c4b_t1.py', 'approval_pin.py'):
+        for fn in ('c4b_signal.py', 'c4b_t1.py', 'approval_pin.txt'):
             with open(os.path.join(HERE, fn), encoding='utf-8') as f:
                 src = f.read()
             with open(os.path.join(d2, fn), 'w', encoding='utf-8') as f:
@@ -573,6 +575,186 @@ class TestScenarios(Base):
         self.assertFalse(mods & {'pandas', 'numpy', 'benchlib', 'benchlib_v14'}, mods)
         names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} | {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         self.assertFalse(names & {'pct_change', 'simulate', 'nav'})
+
+
+PROBE = r"""
+import sys
+sys.path.insert(0, sys.argv[4])
+import c4b_signal as S
+fake, sha = sys.argv[1:3]
+paths = {'real': [S.DEFAULT_LEDGER, S.DEFAULT_VINTAGE], 'none': []}[sys.argv[3]]
+try:
+    S.verify_approval(fake, sha, data_paths=paths)
+    print('PASSED', S.in_tmp(S.DEFAULT_LEDGER))
+except S.Refuse as e:
+    print('REFUSED', S.in_tmp(S.DEFAULT_LEDGER), e)
+"""
+
+
+class TestD072(Base):
+    """D-072：N1（暫存根收緊、approval_mode）、N2（pin 純文字）、J1（DECISIONS 最後一列、可撤銷）、J2（揭露編號）、J3（正式路徑）、s1、s2。"""
+
+    # ---- 正式路徑沙盒（J3）：工具副本＋核准檔＋pin＋DECISIONS 都在暫存目錄；模組常數暫時指向沙盒
+    def sandbox(self):
+        import shutil
+        code = os.path.join(self.d, 'prod_tools'); os.makedirs(code)
+        for fn in ('c4b_signal.py', 'c4b_t1.py'):
+            shutil.copy(os.path.join(HERE, fn), code)
+        self.saved = (S.APPROVAL_PATH, S.DECISIONS_PATH)
+        self.addCleanup(lambda: (setattr(S, 'APPROVAL_PATH', self.saved[0]), setattr(S, 'DECISIONS_PATH', self.saved[1])))
+        S.APPROVAL_PATH = os.path.join(self.d, 'prod_CODE_C4B.sha256')
+        S.DECISIONS_PATH = os.path.join(self.d, 'prod_DECISIONS.md')
+        lines = ['%s  %s' % (S.sha256_file(os.path.join(code, os.path.basename(r))), r) for r in S.CODE_FILES]
+        write_lines(self.d, 'prod_CODE_C4B.sha256', lines)
+        pin = S.sha256_file(S.APPROVAL_PATH)
+        with open(os.path.join(code, 'approval_pin.txt'), 'wb') as f:
+            f.write(b"APPROVAL_FILE_SHA256 = '" + pin.encode() + b"'\n")
+        return code, pin, S.sha256_file(os.path.join(code, 'approval_pin.txt'))
+
+    def dec(self, rows):
+        write_lines(self.d, 'prod_DECISIONS.md', ['# 總監裁決紀錄', '', '| 日期 | 編號 | 議題 |', '|---|---|---|'] + rows)
+
+    def test_J3_production_path_positive_and_negative(self):
+        code, pin, psha = self.sandbox()
+        ok_row = '| 2026-12-20 | D-080 | C4-B 核准 | CODE_C4B.sha256 %s；approval_pin %s |' % (pin, psha)
+        self.dec([ok_row])
+        self.assertEqual(S.verify_approval(code_dir=code), pin)
+        self.dec(['| 2026-12-20 | D-080 | C4-B 核准 | CODE_C4B.sha256 %s |' % pin])                 # 缺 approval_pin
+        with self.assertRaises(S.Refuse):
+            S.verify_approval(code_dir=code)
+        self.dec(['說明：CODE_C4B.sha256 %s；approval_pin %s（非表格列）' % (pin, psha)])          # 非表格列不算
+        with self.assertRaises(S.Refuse):
+            S.verify_approval(code_dir=code)
+        self.dec([ok_row])
+        with open(os.path.join(code, 'c4b_t1.py'), 'a') as f:
+            f.write('\n# changed\n')
+        with self.assertRaises(S.Refuse):
+            S.verify_approval(code_dir=code)                                                        # 程式改動
+
+    def test_J1_revocation_CE13(self):
+        code, pin, psha = self.sandbox()
+        ok_row = '| 2026-12-20 | D-080 | C4-B 核准 | CODE_C4B.sha256 %s；approval_pin %s |' % (pin, psha)
+        self.dec([ok_row, '| 2027-02-01 | D-090 | **撤銷**核准 | CODE_C4B.sha256 %s 有誤，停用 |' % pin])   # MON CE13 的寫法
+        with self.assertRaises(S.Refuse):
+            S.verify_approval(code_dir=code)
+        self.dec([ok_row, '| 2027-02-01 | D-090 | 撤銷 C4-B 核准 | CODE_C4B.sha256 不再有效 |'])        # 追加不含 pin 的列＝撤銷
+        with self.assertRaises(S.Refuse):
+            S.verify_approval(code_dir=code)
+        self.dec(['| 2027-02-01 | D-090 | 撤銷 | CODE_C4B.sha256 不再有效 |', ok_row])                   # 重新核定（最後一列）
+        self.assertEqual(S.verify_approval(code_dir=code), pin)
+
+    def test_N2_pin_is_data_not_code_CE12(self):
+        code, pin, psha = self.sandbox()
+        self.dec(['| 2026-12-20 | D-080 | C4-B 核准 | CODE_C4B.sha256 %s；approval_pin %s |' % (pin, psha)])
+        marker = os.path.join(self.d, 'executed.flag')
+        with open(os.path.join(code, 'approval_pin.py'), 'w') as f:                                 # 舊式可執行 pin：不讀、不執行
+            f.write("open(%r, 'w').write('x')\nAPPROVAL_FILE_SHA256 = %r\n" % (marker, pin))
+        self.assertEqual(S.verify_approval(code_dir=code), pin); self.assertFalse(os.path.exists(marker))
+        pp = os.path.join(code, 'approval_pin.txt')
+        for bad in (b"APPROVAL_FILE_SHA256 = '" + pin.encode() + b"'\nimport os\n",
+                    b"APPROVAL_FILE_SHA256 = '" + pin.encode() + b"'",
+                    b"APPROVAL_FILE_SHA256 = '" + pin.upper().encode() + b"'\n",
+                    b"APPROVAL_FILE_SHA256='" + pin.encode() + b"'\n"):
+            with open(pp, 'wb') as f:
+                f.write(bad)
+            with self.assertRaises(S.Refuse):
+                S.verify_approval(code_dir=code)
+        os.remove(pp)
+        with self.assertRaises(S.Refuse):
+            S.verify_approval(code_dir=code)
+
+    def test_production_engine_rejects_test_rows(self):
+        self.assertEqual(self.cli(base_rows()), 0)
+        self.assertEqual(self.ledger()[0]['approval_mode'], S.MODE_TEST)
+        code, pin, psha = self.sandbox()
+        self.dec(['| 2026-12-20 | D-080 | C4-B 核准 | CODE_C4B.sha256 %s；approval_pin %s |' % (pin, psha)])
+        with self.assertRaises(T.RefuseRun) as cm:                                                   # 正式模式只收 production 列
+            T.f_records(SynthD('2026-12-31', f_calendar()).IDX, self.led, self.vp, '2027-01', S.MODE_PROD)
+        self.assertIn('approval_mode', str(cm.exception))
+        D = SynthD('2026-12-31', f_calendar())
+        sim = self.run_f(D, '2027-01')
+        self.assertEqual((sim.attrs['approval_mode'], T.export_series(sim, D, '2027-01-29', 'F')['approval_mode']), ('test', 'test'))
+        D.ext = os.path.join(self.d, 'manifest.json'); write_lines(self.d, 'manifest.json', ['{}'])   # 帶 MANIFEST → 測試模式拒跑
+        with self.assertRaises(T.RefuseRun):
+            self.run_f(D, '2027-01', manifest_sha256=S.sha256_file(D.ext))
+
+    def test_mode_mixing_refused(self):
+        self.assertEqual(self.cli(base_rows()), 0)
+        with self.assertRaises(S.Refuse):
+            S.append_ledger(self.led, S.run_sequence(['2027-01-05'], load(self.d, base_rows())), 'v', 't', approval_mode=S.MODE_PROD)
+
+    def test_N1_tmpdir_override_CE11(self):
+        import shutil
+        code = os.path.join(self.d, 'mod'); os.makedirs(code)
+        for fn in ('c4b_signal.py', 'c4b_t1.py', 'approval_pin.txt'):
+            shutil.copy(os.path.join(HERE, fn), code)
+        with open(os.path.join(code, 'c4b_signal.py'), 'a') as f:
+            f.write('\n# unapproved change\n')
+        fake = write_lines(self.d, 'fake.sha256', ['%s  %s' % (S.sha256_file(os.path.join(code, os.path.basename(r))), r) for r in S.CODE_FILES])
+        probe = write_lines(self.d, 'probe.py', [PROBE])
+        base = [sys.executable, '-I', '-B', probe, fake, S.sha256_file(fake)]
+        for tmpdir in ('/', S.ROOT, os.path.dirname(S.ROOT), os.path.join(S.ROOT, 'agents')):
+            env = dict(os.environ, TMPDIR=tmpdir)
+            for paths in ('real', 'none'):
+                out = subprocess.run(base + [paths, code], capture_output=True, text=True, env=env).stdout
+                self.assertTrue(out.startswith('REFUSED False'), (tmpdir, paths, out))
+        out = subprocess.run(base + ['real', code], capture_output=True, text=True).stdout          # 正常 TMPDIR：真實路徑仍擋
+        self.assertTrue(out.startswith('REFUSED'), out)
+        with self.assertRaises(S.Refuse):
+            S.verify_approval(self.ap, self.apsha, data_paths=[S.DEFAULT_LEDGER])
+        with self.assertRaises(S.Refuse):
+            S.verify_approval(self.ap, self.apsha, data_paths=[os.path.join(S.ROOT, 'agents/c4b/tools/x.csv')])
+
+    def test_J2_disclosed_requires_decisions_row_CE14(self):
+        dec = write_lines(self.d, 'dec.md', ['| 2027-01-10 | D-081 | C4-B SIGNAL_LEDGER 2027-01 揭露 | x |',
+                                             '| 2027-01-10 | D-082 | C4-B 2027-01 揭露 | 缺帳名 |',
+                                             '說明 D-083 C4-B SIGNAL_LEDGER 2027-01（非表格列）'])
+        self.assertTrue(S.check_disclosure('D-081', '2027-01', dec)[0])
+        for ref, ym in (('D-99999', '2027-01'), ('D-082', '2027-01'), ('D-083', '2027-01'), ('D-081', '2027-02')):
+            self.assertFalse(S.check_disclosure(ref, ym, dec)[0], (ref, ym))
+        rc = S.main(['--through', '2027-01', '--calendar', self.calp, '--t3', 'fixed', '--vintage', self.vp, '--ledger', self.led,
+                     '--as-of', '2027-01-05', '--decisions', dec])                                          # --decisions 只限測試模式
+        self.assertEqual(rc, 1)
+
+    def test_s1_chain_prefix_CE15(self):
+        self.ledger_through(more_rows(), ['2027-01', '2027-02'])
+        with open(self.led, encoding='utf-8', newline='') as f:
+            rows = list(csv.reader(f))
+        rows[1][rows[0].index('as_of')] = '2026-12-01'                                                   # 改舊列
+        with open(self.led, 'w', encoding='utf-8', newline='') as f:
+            csv.writer(f, lineterminator='\n').writerows(rows)
+        with open(S.chain_path(self.led), 'a') as f:                                                      # 補一行正確的 ok
+            f.write('ok 2027-02-03T00:00:00+00:00 %s %d 2\n' % (S.sha256_file(self.led), os.path.getsize(self.led)))
+        with self.assertRaises(S.Refuse):
+            S.read_ledger(self.led)
+        with open(S.chain_path(self.led), 'a') as f:                                                      # MON CE15 的舊格式行
+            f.write('2027-02-03T00:00:00+00:00 %s rows=2\n' % S.sha256_file(self.led))
+        with self.assertRaises(S.Refuse):
+            S.read_ledger(self.led)
+
+    def test_s2_interrupted_append_recoverable(self):
+        self.assertEqual(self.cli(base_rows()), 0)
+        cp = S.chain_path(self.led)
+        b_led, b_chain = _rb(self.led), _rb(cp)
+        # (a) 中斷於寫帳前：只有 pending
+        with open(cp, 'ab') as f:
+            f.write(b'pending 2027-02-02T00:00:00+00:00 ' + b'0' * 64 + b' 999999 2\n')
+        self.assertEqual(len(self.ledger()), 1)
+        self.ledger_through(more_rows(), ['2027-02'])
+        self.assertEqual(len(self.ledger()), 2)
+        # (b) 帳已寫完、未收尾 ok：可讀，下次追加先補 ok
+        with open(cp, 'rb') as f:
+            lines = f.read().split(b'\n')
+        with open(cp, 'wb') as f:
+            f.write(b'\n'.join(lines[:-2]) + b'\n')                                                     # 拿掉最後的 ok 行
+        self.assertEqual(len(self.ledger()), 2)
+        self.ledger_through(more_rows(), ['2027-03'])
+        self.assertEqual(len(self.ledger()), 3)
+        # (c) 半途：帳與 pending、前一 ok 都不符 → 拒跑
+        with open(self.led, 'ab') as f:
+            f.write(b'partial')
+        with self.assertRaises(S.Refuse):
+            self.ledger()
 
 
 if __name__ == '__main__':

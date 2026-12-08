@@ -4,6 +4,7 @@ C4-B 工具組，2026-12-08（UTC）。依據 agents/c4b/PREREG_v1.2.txt（sha25
 原則：不自行發明規則。凡 PREREG 字面不足以決定者，程式先採下列「現行實作」（一律取嚴、fail-closed），待總監裁決後再改程式（改程式須重新送 MON-C4B-B）。
 OQ-01～OQ-10 已由 D-070 全部裁決（採取嚴建議；OQ-03 另由 D-071 I1 改判為 0 起算，OQ-09 由 D-071 I3 改為可追加揭露列）。
 D-071 修正後新增 OQ-11～OQ-13，見文末。編號 OQ-xx，以免與 agents/c4b/OPEN_QUESTIONS.txt 的 Q-xx（PREREG 草案題，已由 D-054 裁決）混淆。
+D-072（MON-C4B-B2）：OQ-11 依 N2／J1 改為純文字 pin＋DECISIONS 最後一列規則（並更正第 2 版文字）；OQ-13 依 AUDIT2 第七節條件接受並實作。
 
 OQ-01 vintage 表 note 為「解析：table_only」（數字只出現在新聞稿附表、內文文字沒有）
   出處：R-01「以新聞稿內文字為準，表格只作核對」；同條又說 MON「只在同一則官方新聞稿（含附表）內認定」；「新聞稿內確實沒有該數字者，視同未公布」。
@@ -69,12 +70,16 @@ OQ-10 agents/c4b/CODE_C4B.sha256 由誰建立　【已裁決 D-070 Q10、D-071 B
 D-071 修正（B1、I1～I5、m1～m8）後新增，2026-12-09（UTC）
 ------------------------------------------------------------------------------------------
 
-OQ-11 核准檔 sha 常數放在哪裡（B1）
+OQ-11 核准檔 sha 常數放在哪裡（B1）——已由 D-072 N2／J1 裁決，本條依 AUDIT2 s4 更正
   出處：D-071「核准檔本身的 sha 由總監記入 DECISIONS，程式核對寫死值」；同時核准檔要列出兩支程式的 sha。
   問題：常數若寫在 c4b_signal.py 或 c4b_t1.py 裡，填入常數會改變該程式的 sha，核准檔就要重寫，核准檔 sha 又會變，兩者無法同時成立。
-  現行實作：常數放在另一個檔 agents/c4b/tools/approval_pin.py（APPROVAL_FILE_SHA256，現為空白 → 一律拒跑），這個檔不列入核准檔。
-    另外要求這個值必須出現在 governance/DECISIONS.md 中提到 CODE_C4B.sha256 的那一列，否則拒跑。也就是說，改 pin 檔不夠，DECISIONS 也要有紀錄。
-  取嚴建議：維持。總監填 pin 時，把 approval_pin.py 的 sha 一起記入 DECISIONS；MON 每月抽核時核對（13.4）。
+  更正（s4）：第 2 版寫「改 pin 檔不夠，DECISIONS 也要有紀錄」，這句不成立。當時 pin 是可執行的 approval_pin.py，程式會 import 它，
+    改 pin 檔就能改寫核准函式本身（MON CE12），DECISIONS 的核對可被繞過。
+  現行實作（D-072）：pin 改為純文字 agents/c4b/tools/approval_pin.txt，程式只讀位元組、不執行；內容須整檔完全符合
+    APPROVAL_FILE_SHA256 = '<64 位小寫 hex>'＋LF（現為空字串 → 一律拒跑）。approval_pin.py 已刪除，即使存在也不讀。
+    DECISIONS：只看表格列（| 日期 | D-xxx | …），取「最後一列提到 CODE_C4B.sha256 的列」；該列須含「CODE_C4B.sha256 <pin>」與
+    「approval_pin <approval_pin.txt 的 sha256>」，且不得含「撤銷」「停用」。撤銷方式：追加一列提到 CODE_C4B.sha256 但不含該 pin（或註明撤銷）。
+  取嚴建議：維持。總監核定時同列記 pin 值與 approval_pin.txt 的 sha；MON 每月抽核時核對（13.4）。
 
 OQ-12 MON 原始測試檔（agents/data_monitor/mon_c4b_b/test_mon_c4b_b.py）無法直接沿用
   現況：照 I4、I2 的修法，run_t1 不再接受呼叫端的訊號紀錄，parse_attest 改成必須給 as_of 和證據 sha，所以原檔有 7 項在呼叫階段就報錯（TypeError）。
@@ -82,8 +87,13 @@ OQ-12 MON 原始測試檔（agents/data_monitor/mon_c4b_b/test_mon_c4b_b.py）�
   現行實作：agents/c4b/tools/test_mon_c4b_b_converted.py 逐項轉寫（fuzz、真實表介面、引擎時序、CE1～CE10），14 項全部通過。
   取嚴建議：MON-C4B-B2 審轉寫是否忠實，或由 MON 自行改寫原檔。
 
-OQ-13 測試豁免的範圍（B1「測試只能在系統暫存目錄用自產核准檔」）
+OQ-13 測試豁免的範圍（B1「測試只能在系統暫存目錄用自產核准檔」）——已依 AUDIT2 第七節條件實作
   現況：測試核准要求核准檔、vintage 表、訊號帳（H 段則是 EF15 檔）都在 tempfile.gettempdir() 下，而且 D 不得是 benchlib.Data 或 benchlib_v14.Data。
-  殘餘風險：有人把真實資料複製到暫存目錄，再自己建一個 D 物件，就能繞過核准。程式無法分辨合成與真實的數字。
-  取嚴建議：接受這個殘餘風險（程式層面已沒有可判別的依據），並在紀律上規定：MON 抽核時，以 FREEZE_C4B.txt 的 approval_sha256 欄必須等於 DECISIONS 核定值為驗收條件；
-    測試核准產生的序列，approval_sha256 不同，一律不收件。
+    D-072 N1 收緊：暫存根（realpath）為 /、repo 根、repo 上層或位於 repo 內 → 拒跑；預設真實路徑（訊號帳、vintage、EF15、CODE_C4B.sha256、
+    DECISIONS）一律不得用於測試核准；路徑在 repo 內者不算暫存；測試模式不得帶 MANIFEST（D.ext）。
+  殘餘風險：有人把真實資料複製到暫存目錄，再自己建一個 D 物件，仍能以測試核准執行。程式無法分辨合成與真實的數字。
+  處置（第七節條件，已實作）：
+    (1) 測試核准寫出的帳列 approval_mode＝test，引擎 sim.attrs 與 export_series 皆帶 approval_mode；同一本帳不得混用兩種模式；
+        正式模式引擎只收 production 列。
+    (2) MON 收件條件：approval_sha256＝DECISIONS 核定值、approval_mode＝production、code_sha256／tool_sha256＝核定 sha，三者缺一不收。
+    (3) TEST_LOG 聲明：測試核准下未對任何真實價格執行（見 TEST_LOG 第 3 版「資料使用聲明」）。

@@ -1,28 +1,52 @@
-C4-B T1 工具組 TEST_LOG（第 2 版：依 MON-C4B-B AUDIT.txt 第四節與 D-071 修正）
+C4-B T1 工具組 TEST_LOG（第 3 版：依 MON-C4B-B2 AUDIT2.txt 第五、七節與 D-072 修正；第 2 版的修正對照保留於下）
 ==========================================================================================================
-執行時間（UTC）：2026-12-08T23:24:11Z　　Python 3.13.18、pandas 3.0.5、numpy 2.5.3
-依據：PREREG v1.2 sha 34ecae74…e18f（開工前重測相符）；agents/data_monitor/mon_c4b_b/AUDIT.txt sha 6b5039fe268ca022f642571f12efea5abfd17fe7754aff9572b27d61225c23bf（相符）；D-070、D-071。
-指令：cd research/tw_stock_selection && TMPDIR=<scratchpad> python3 -I -B -W error::ResourceWarning agents/c4b/tools/<測試檔>.py
+執行時間（UTC）：2026-12-08T23:35:23Z　　Python 3.13.18、pandas 3.0.5、numpy 2.5.3
+依據：PREREG v1.2 sha 34ecae74…e18f；agents/data_monitor/mon_c4b_b/AUDIT2.txt sha fa25d04c28f33a82d3b3c1ef8b83af585054bca4b8c495de6d5db1269475b84c（相符）；D-070、D-071、D-072。
+指令：cd research/tw_stock_selection && TMPDIR=<scratchpad> python3 -I -B -W error::ResourceWarning <測試檔>
 
 結果
-  test_c4b.py                     Ran 41 tests — OK（結束碼 0，無 ResourceWarning）
-  test_mon_c4b_b_converted.py     Ran 14 tests — OK（結束碼 0）
-                                  fuzz：14,800 個執行月與 MON 獨立實作逐月相符（平手 983、R-06 358、未完成 2,166）
-                                  真實 vintage（D-060 程式離線重建，sha a29a0076…，232 列至 2026-10）：231 個執行月逐月相符（只有總經數字）
-  MON 原檔 test_mon_c4b_b.py（未改動，sha b0050516…）：3 項通過（fuzz、方向／邊界、真實表介面）。
-    CE1～CE10 原本斷言的是缺陷行為，修好後全部改為斷言失敗：CE4、CE5、CE8、CE10 為 FAIL（工具已拒跑或改為正確行為）；
-    CE1、CE2、CE3、CE6、CE7、CE9 與引擎時序測試為 ERROR，原因是 I2／I4 改了介面（舊的 run_t1(D, recs, …)、parse_attest 不帶 as_of）。
-    以上都已在轉寫版逐項改為「被擋下」或「新的正確行為」並通過（OPEN_QUESTIONS OQ-12）。
+  agents/c4b/tools/test_c4b.py                    Ran 50 tests — OK（結束碼 0，無 ResourceWarning；含 D-072 新增 9 項 TestD072）
+  agents/c4b/tools/test_mon_c4b_b_converted.py    Ran 14 tests — OK（結束碼 0，無 ResourceWarning）
+  MON 新反例 test_mon_c4b_b2.py（未改動，sha 1a9197a6…857c）：6 項全部未過＝全部被擋下（結束碼 1）
+    CE11 TMPDIR 覆寫        ERROR：approval_pin.py 已不存在（N2）；改寫版 test_c4b TestD072.test_N1_tmpdir_override_CE11：TMPDIR＝/、repo、repo 上層、repo 內 → 全部拒跑
+    CE12 pin 可執行改寫     ERROR：approval_pin.py 已刪；改寫版 test_N2_pin_is_data_not_code_CE12：放入可執行 .py 不被執行，pin 檔多一行、缺 LF、大寫、格式變動 → 拒跑
+    CE13 撤銷列仍算數       ERROR（同上）；改寫版 test_J1_revocation_CE13：最後一列含撤銷／停用或不含 pin → 拒跑；重新核定列在最後 → 通過
+    CE14 揭露編號不核對     FAIL（工具回 2、不寫該月）；改寫版 test_J2_disclosed_requires_decisions_row_CE14 與轉寫版 CE7：D-99999、缺 SIGNAL_LEDGER、非表格列、月份不符 → 不採用
+    CE15 只核對鏈最後一筆   ERROR：read_ledger 拋 Refuse（sha 鏈第 1 行與帳的前綴不符）；改寫版 test_s1_chain_prefix_CE15
+    正式路徑正向測試        ERROR：MON 用舊格式（approval_pin.py、「CODE_C4B.sha256 sha256 <pin>」）；改寫版 test_J3_production_path_positive_and_negative
+                            以沙盒 code_dir、APPROVAL_PATH、DECISIONS_PATH 走正式分支：正向通過；缺 approval_pin 欄、非表格列、程式改動 → 拒跑
+  MON 第一輪原檔 test_mon_c4b_b.py：依 AUDIT2 第三節僅為紀錄，不列為通過條件，本版未重跑。
 
 檔案 sha256（本次測試所用版本）
-  907dcfcdfeb0ef765fe189f39785ec87cbc7223223464fe26f1c0b01414c0123  agents/c4b/tools/c4b_signal.py
-  02d4ee074b2fe5fef3289331212fcf0ced35885381eb1e3f3f8acf919c16fae3  agents/c4b/tools/c4b_t1.py
-  ef2efab1b15669a96dc05d8b4e0d8507b4c58a19697bd4e4b34b2f6cb29a75c8  agents/c4b/tools/approval_pin.py
-  872be7238f346d9bd2dc415944100b563612972f4325d60649445aef7ef038e2  agents/c4b/tools/test_c4b.py
-  8667bb05e80f3ba857b083bdaaab11353282697ae9aa9fc8e61176714478615c  agents/c4b/tools/test_mon_c4b_b_converted.py
-  9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900  benchmark/benchlib_v14.py（所鎖；c4b_t1 載入與每次執行時核對）
+  a007b0ebd3008c73714114115d36d1c76f912214abdbb40f290130426f1854d7  agents/c4b/tools/c4b_signal.py
+  c55af2689dd9ec46e5e7ebd5230ddd3c2a3d221cfb5d7c0510396fe952ad4a34  agents/c4b/tools/c4b_t1.py
+  fc369d0bfc250d3ecad97846b6999f2557f6eb58ce101697b741a2c14411551a  agents/c4b/tools/approval_pin.txt（純文字，APPROVAL_FILE_SHA256 = '' → 一律拒跑）
+  c79ea02de855fab809c7ecb3713231632c06930147a5a5e459bbe860a8d0041c  agents/c4b/tools/test_c4b.py
+  9312c5bc5996c2e5725d1595cf4e0856cac2a8e8594f4a98624a270ef4b89e57  agents/c4b/tools/test_mon_c4b_b_converted.py
+  9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900  benchmark/benchlib_v14.py（所鎖）
   063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9  benchmark/benchlib.py（v1.5）
+  （agents/c4b/tools/approval_pin.py 已刪除，工作樹顯示為 D，未動 git index。）
 
+修正對照（AUDIT2 第五節、D-072）
+  N1  tmp_root_ok()：暫存根 realpath 為 /、repo 根、repo 上層或在 repo 內 → 測試核准一律拒跑；in_tmp() 對 repo 內路徑回 False。
+      測試核准禁止預設真實路徑（訊號帳、vintage、EF15、CODE_C4B.sha256、DECISIONS，realpath 比對）；測試模式不得帶 MANIFEST，D 不得為 benchlib Data。
+      帳新增 approval_mode 欄（production／test），同一本帳不得混用；引擎 sim.attrs 與 export_series 輸出 approval_mode，正式模式只收 production 列。
+  N2  pin 改為純文字 approval_pin.txt，只讀位元組、整檔 fullmatch；不 import、不執行；approval_pin.py 刪除。
+  J1  DECISIONS 只看表格列，取最後一列提到 CODE_C4B.sha256 者；須含「CODE_C4B.sha256 <pin>」與「approval_pin <pin 檔 sha>」，不得含撤銷／停用。
+      追加不含 pin 的列即撤銷。
+  J2  --disclosed 的編號須為 DECISIONS 表格列且同列含 C4-B、SIGNAL_LEDGER 與該執行月，否則不採用（該月不寫，結束碼 2）；--decisions 僅限測試模式。
+  J3  test_c4b 新增正式分支沙盒正向／負向測試（見上）。
+  s1  sha 鏈每行「ok <UTC> <sha> <位元組數> <列數>」，讀帳時逐行核對帳的前綴（改舊列再補鏈尾也會被擋）；舊格式行拒收。
+  s2  追加流程：鏈寫 pending → 帳寫入 → 鏈寫 ok，各步 fsync；中斷後帳等於 pending 前綴者補 ok、等於前一 ok 者視為未寫，其餘拒跑。
+  s3  OQ-13 依第七節條件實作（見 OPEN_QUESTIONS OQ-13）。
+  s4  OQ-11 文字更正（見 OPEN_QUESTIONS OQ-11）。
+
+轉寫版調整（test_mon_c4b_b_converted.py）
+  CE3  偽造的整條鏈改用新格式單行 ok，仍被重算核對擋下。
+  CE7  --disclosed 須附 --decisions 沙盒檔；D-998（列不含 SIGNAL_LEDGER）、D-12345（不存在）→ 不採用、不寫列。
+  CE8  改過的工具副本放在暫存目錄時，其 ROOT 落在暫存根內，由 N1 先擋（或報程式已改動），皆拒跑。
+
+========== 以下為第 2 版內容（保留供對照）==========
 修正對照（AUDIT 第四節）
   B1  c4b_signal.verify_approval() 兩支程式共用：路徑寫死 agents/c4b/CODE_C4B.sha256；格式嚴格（恰好兩行、LF、ASCII、依序列 c4b_signal.py、c4b_t1.py、
       兩個空白）；兩個 sha 須等於正在執行的程式檔；核准檔 sha 須等於 approval_pin.APPROVAL_FILE_SHA256（現為空白 → 一律拒跑），且該值須出現在
@@ -59,7 +83,9 @@ C4-B T1 工具組 TEST_LOG（第 2 版：依 MON-C4B-B AUDIT.txt 第四節與 D-
   CE9  刪列、刪整本 → sha 鏈察覺，拒跑                                             被擋下
   CE10 真實表頭 0 起算第 28／30 欄＝年增率（只讀表頭）                              正確行為
 
-資料使用聲明
+資料使用聲明（第 3 版重申）
+  * 測試核准（approval_mode＝test）下未對任何真實價格、nav 或報酬執行；引擎只以 SynthD 亂數價格測試。
+  * AUDIT2.txt 第 142 行含 NEW-06 字樣，閱讀時已略過。
   * 測試只用合成 vintage、合成日曆、合成價格（亂數）、合成 EF15 數值。真實檔只有：D-060 程式離線重建 vintage 表（只有總經數字，沿用 MON 測試）、
     EF15M01 的檔案 sha 與第一行表頭（不讀數值列）。
   * 沒有讀取：任何價格、nav、報酬序列（含 H 段與 2026-12 之後）、live_tracking、MIX-07 序列、trading_days.txt、e50_spliced；也沒有建立 benchlib.Data（只用型別）。

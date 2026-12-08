@@ -12,8 +12,10 @@
 
 核准（B1；D-070 Q10、D-071）：main() 在讀任何輸入前呼叫 verify_approval()。核准檔路徑寫死為 agents/c4b/CODE_C4B.sha256，
   恰好兩行 sha256sum 格式（c4b_signal.py、c4b_t1.py），兩個 sha 都須等於正在執行的程式檔；核准檔本身的 sha256 須等於
-  approval_pin.APPROVAL_FILE_SHA256（總監於 MON 通過後依 DECISIONS 填入），且該值須出現在 governance/DECISIONS.md 提及 CODE_C4B.sha256 的列。
-  常數未填 → 一律拒跑。唯一例外是測試：核准檔、vintage 表、訊號帳都在系統暫存目錄（tempfile.gettempdir()）內，並由呼叫端給核准檔 sha。
+  approval_pin.txt（純文字資料，只讀、不執行；D-072 N2）所記之值；governance/DECISIONS.md 提及 CODE_C4B.sha256 的表格列中，
+  最後一列須含「CODE_C4B.sha256 <pin>」與「approval_pin <pin 檔 sha>」且不含「撤銷」「停用」（D-072 J1；撤銷＝追加不含 pin 的列）。
+  pin 未填 → 一律拒跑。唯一例外是測試（approval_mode＝test；D-072 N1）：系統暫存根不得是 /、repo 本身或其上層；核准檔與所有輸入輸出檔
+  須在暫存目錄內、不得在 repo 內，也不得是正式帳、表、核准檔；呼叫端給核准檔 sha。測試模式寫出的帳列與 sim.attrs 一律標 approval_mode＝test。
 
 本檔：
   * 只讀央行 vintage 表（總經數字）、市場日曆（日期）、停牌日（日期）、資料組未取得事件、MON 認定；不讀任何價格、nav 或報酬，不 import pandas／benchlib。
@@ -21,7 +23,7 @@
   * 訊號帳只追加，並以 <帳>.sha256chain 鏈核對前版（m3）；以 exec_month 為鍵（I3）。
 結束碼：0＝全部終局；2＝有「未完成（輸入不符）」或有月份與帳上終局列不符（該月未寫）；3＝有「待定」；1＝拒跑。
 """
-import csv, hashlib, io, gzip, json, os, re, sys, datetime, tempfile, importlib.util
+import csv, hashlib, io, gzip, json, os, re, sys, datetime, tempfile
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
 PREREG_SHA256 = '34ecae74f0bb215a25047f11086ba4744783fe21b1fbb0dc94d312fe47b7e18f'
@@ -33,6 +35,11 @@ DEFAULT_EF15 = os.path.join(ROOT, 'raw/ext_macro/cbc/6024_貨幣總計數/EF15M0
 APPROVAL_REL = 'agents/c4b/CODE_C4B.sha256'                     # B1：寫死
 APPROVAL_PATH = os.path.join(ROOT, APPROVAL_REL)
 DECISIONS_PATH = os.path.join(ROOT, 'governance/DECISIONS.md')
+PIN_NAME = 'approval_pin.txt'                                       # D-072 N2：純文字資料，不執行
+PIN_RX = re.compile(rb"APPROVAL_FILE_SHA256 = '([0-9a-f]{64})'\n")
+PIN_EMPTY = b"APPROVAL_FILE_SHA256 = ''\n"
+DEC_ROW_RX = re.compile(r'^\| \d{4}-\d{2}-\d{2} \| (D-\d{3,}) \|')
+MODE_PROD, MODE_TEST = 'production', 'test'
 CODE_FILES = ('agents/c4b/tools/c4b_signal.py', 'agents/c4b/tools/c4b_t1.py')
 F_FIRST_EXEC_MONTH = '2027-01'          # 第六節：F 段首個執行日＝2027-01 第 2 個市場交易日（L＝2026-11、L−3＝2026-08）
 H_FIRST_EXEC_MONTH, H_LAST_EXEC_MONTH = '2004-07', '2007-11'   # 第六節 H 段
@@ -56,7 +63,7 @@ LEDGER_HEADER = ['recorded_utc', 'as_of', 'segment', 'exec_month', 'x', 'L', 'L_
                  'status', 'r06_event', 'r12_event', 'r12_exec_date', 'attest', 'attest_evidence_sha256',
                  'events', 'reason', 'supersedes_row', 'disclosure_ref',
                  'vintage_sha256', 'calendar_sha256', 'halt_days_sha256', 'unfetched_sha256',
-                 'tool_sha256', 'approval_sha256', 'prereg_sha256']
+                 'tool_sha256', 'approval_sha256', 'approval_mode', 'prereg_sha256']
 
 NUM_RX = re.compile(r'^-?\d{1,3}(\.\d{1,2})?$')    # 新聞稿印 2 位小數；表上末位 0 可能被省略（D-070 OQ-02）
 YM_RX = re.compile(r'^(\d{4})-(\d{2})$')
@@ -81,13 +88,24 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def _under(child, parent):
+    return os.path.commonpath([child, parent]) == parent
+
+
+def tmp_root_ok():
+    """D-072 N1：暫存根（realpath）不得是 /、repo 根（ROOT）本身、ROOT 的上層，或位於 ROOT 內。"""
+    t = os.path.realpath(tempfile.gettempdir())
+    r = os.path.realpath(ROOT)
+    return t != os.path.dirname(t) and not _under(r, t) and not _under(t, r)
+
+
 def in_tmp(path):
-    """path 是否位於系統暫存目錄內（realpath 比對）。"""
-    if not path:
+    """path 是否位於系統暫存目錄內、且不在 repo 內（realpath 比對）；暫存根不合格時一律 False（D-072 N1）。"""
+    if not path or not tmp_root_ok():
         return False
     t = os.path.realpath(tempfile.gettempdir())
     p = os.path.realpath(path)
-    return os.path.commonpath([t, p]) == t and p != t
+    return _under(p, t) and p != t and not _under(p, os.path.realpath(ROOT))
 
 
 def ym_add(ym, k):
@@ -135,14 +153,56 @@ def taipei_today():
 
 # ---------------------------------------------------------------- 核准（B1）
 def _load_pin(code_dir):
-    p = os.path.join(code_dir, 'approval_pin.py')
-    if not os.path.exists(p):
-        raise Refuse('找不到 approval_pin.py（核准檔 sha 常數），拒跑')
-    spec = importlib.util.spec_from_file_location('c4b_approval_pin', p)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    v = getattr(mod, 'APPROVAL_FILE_SHA256', '')
-    return v if isinstance(v, str) else ''
+    """D-072 N2：approval_pin.txt 以 bytes 讀入，整檔須完全等於 APPROVAL_FILE_SHA256 = '<64 hex>'\\n；不 import、不執行。
+    回 (pin, pin 檔 sha256)。未填（APPROVAL_FILE_SHA256 = ''）或格式不符 → Refuse。"""
+    p = os.path.join(code_dir, PIN_NAME)
+    if not os.path.isfile(p):
+        raise Refuse('找不到 %s（核准檔 sha），拒跑' % PIN_NAME)
+    with open(p, 'rb') as f:
+        raw = f.read()
+    if raw == PIN_EMPTY:
+        raise Refuse('%s 未填（MON-C4B-B 尚未通過或總監尚未記入 DECISIONS），一律拒跑' % PIN_NAME)
+    m = PIN_RX.fullmatch(raw)
+    if not m:
+        raise Refuse('%s 格式不符（整檔須為 APPROVAL_FILE_SHA256 = \'<64 位小寫 hex>\' 加換行），拒跑' % PIN_NAME)
+    return m.group(1).decode('ascii'), hashlib.sha256(raw).hexdigest()
+
+
+def decision_rows(path=None):
+    """DECISIONS.md 的表格列（^| YYYY-MM-DD | D-xxx |）→ [(編號, 整列文字)]。"""
+    path = path or DECISIONS_PATH
+    if not os.path.isfile(path):
+        raise Refuse('找不到 DECISIONS（%s）' % path)
+    out = []
+    with open(path, encoding='utf-8') as f:
+        for ln in f:
+            m = DEC_ROW_RX.match(ln)
+            if m:
+                out.append((m.group(1), ln.rstrip('\n')))
+    return out
+
+
+def check_decisions_approval(pin, pin_file_sha, path=None):
+    """D-072 J1：提到 CODE_C4B.sha256 的表格列中以最後一列為準；須含「CODE_C4B.sha256 <pin>」「approval_pin <pin 檔 sha>」且不含撤銷／停用。"""
+    rows = [(i, ln) for i, ln in decision_rows(path) if 'CODE_C4B.sha256' in ln]
+    if not rows:
+        raise Refuse('DECISIONS 沒有任何 CODE_C4B.sha256 核定列，拒跑')
+    did, ln = rows[-1]
+    if ('CODE_C4B.sha256 %s' % pin) not in ln or ('approval_pin %s' % pin_file_sha) not in ln:
+        raise Refuse('DECISIONS 最後一個 CODE_C4B.sha256 列（%s）不是本核准檔與 pin 的核定（或已被後列取代／撤銷），拒跑' % did)
+    if '撤銷' in ln or '停用' in ln:
+        raise Refuse('DECISIONS 最後一個 CODE_C4B.sha256 列（%s）含撤銷／停用，拒跑' % did)
+    return did
+
+
+def check_disclosure(ref, exec_month, path=None):
+    """D-072 J2：--disclosed 的編號須為 DECISIONS 表格列，且該列同時含 C4-B、SIGNAL_LEDGER 與該執行月。回 (ok, 原因)。"""
+    for did, ln in decision_rows(path):
+        if did == ref:
+            if 'C4-B' in ln and 'SIGNAL_LEDGER' in ln and exec_month in ln:
+                return True, ''
+            return False, '%s 列未同時含 C4-B、SIGNAL_LEDGER、%s' % (ref, exec_month)
+    return False, 'DECISIONS 沒有 %s 表格列' % ref
 
 
 def parse_approval_file(raw):
@@ -171,23 +231,23 @@ def verify_approval(approval_path=None, approval_sha=None, code_dir=None, data_p
     code_dir = code_dir or HERE
     if approval_path is None and approval_sha is None:
         path = APPROVAL_PATH
-        pin = _load_pin(code_dir)
-        if not SHA_RX.match(pin or ''):
-            raise Refuse('approval_pin.APPROVAL_FILE_SHA256 未填（MON-C4B-B 尚未通過或總監尚未記入 DECISIONS），一律拒跑')
-        if not os.path.exists(DECISIONS_PATH):
-            raise Refuse('找不到 governance/DECISIONS.md，無法核對核准檔 sha')
-        with open(DECISIONS_PATH, encoding='utf-8') as f:
-            if not any(pin in ln and 'CODE_C4B.sha256' in ln for ln in f):
-                raise Refuse('DECISIONS.md 沒有記載核准檔 sha %s（須與 CODE_C4B.sha256 同列），拒跑' % pin)
+        pin, pin_sha = _load_pin(code_dir)
+        check_decisions_approval(pin, pin_sha)
         expect = pin
     else:
         if not (approval_path and approval_sha):
             raise Refuse('測試核准須同時給 approval_path 與 approval_sha')
-        if not in_tmp(approval_path):
-            raise Refuse('非預設核准檔只限系統暫存目錄（測試用）：%s' % approval_path)
-        for p in data_paths:
-            if p is not None and not in_tmp(p):
-                raise Refuse('使用測試核准時，輸入／輸出檔也必須在系統暫存目錄：%s' % p)
+        if not tmp_root_ok():
+            raise Refuse('暫存根 %s 為 /、repo 本身、repo 上層或在 repo 內，不得使用測試核准（D-072 N1）'
+                         % os.path.realpath(tempfile.gettempdir()))
+        forbidden = {os.path.realpath(x) for x in (DEFAULT_LEDGER, DEFAULT_VINTAGE, DEFAULT_EF15, APPROVAL_PATH, DECISIONS_PATH)}
+        for p in [approval_path] + list(data_paths):
+            if p is None:
+                continue
+            if os.path.realpath(p) in forbidden:
+                raise Refuse('測試模式不得使用正式帳、表、核准檔或 DECISIONS：%s' % p)
+            if not in_tmp(p):
+                raise Refuse('測試核准的核准檔與輸入／輸出檔須在系統暫存目錄內、且不在 repo 內：%s' % p)
         path, expect = approval_path, approval_sha
     if not os.path.exists(path):
         raise Refuse('核准檔 %s 不存在（MON-C4B-B 尚未通過），拒跑' % path)
@@ -539,8 +599,46 @@ def chain_path(ledger_path):
     return ledger_path + '.sha256chain'
 
 
+CHAIN_OK_RX = re.compile(r'^ok (\S+) ([0-9a-f]{64}) (\d+) (\d+)$')
+CHAIN_PEND_RX = re.compile(r'^pending (\S+) ([0-9a-f]{64}) (\d+) (\d+)$')
+
+
+def verify_chain(raw, chain_text):
+    """s1／s2：sha 鏈逐筆核對前綴。行格式：
+         ok <utc> <sha> <長度> <列數>        帳的前 <長度> 位元組 sha＝<sha>（長度不減）
+         pending <utc> <sha> <長度> <列數>   追加前先記；若為最後一行：帳＝該前綴（寫入完成、未收尾）或＝前一 ok（中斷、未寫入）都可接受
+       回 (是否需收尾, 收尾行)；不符 → Refuse。"""
+    lines = chain_text.split('\n')
+    if lines and lines[-1] == '':
+        lines = lines[:-1]
+    if not lines:
+        raise Refuse('sha 鏈為空，拒跑')
+    prev_len, prev_sha, pend = 0, hashlib.sha256(b'').hexdigest(), None
+    for k, ln in enumerate(lines):
+        m, mp = CHAIN_OK_RX.match(ln), CHAIN_PEND_RX.match(ln)
+        if mp:
+            pend = mp                                    # 後面接 ok＝正常；接 pending＝前次中斷於寫帳前
+            continue
+        if not m:
+            raise Refuse('sha 鏈第 %d 行格式不符，拒跑' % (k + 1))
+        n = int(m.group(3))
+        if n < prev_len or n > len(raw) or hashlib.sha256(raw[:n]).hexdigest() != m.group(2):
+            raise Refuse('sha 鏈第 %d 行與帳的前 %d 位元組不符（舊列被改動或刪列），拒跑' % (k + 1, n))
+        prev_len, prev_sha, pend = n, m.group(2), None
+    if pend is not None:
+        n = int(pend.group(3))
+        if n == len(raw) and hashlib.sha256(raw).hexdigest() == pend.group(2):
+            return True, 'ok %s %s %s %s' % pend.groups()
+        if len(raw) == prev_len:
+            return False, ''                                   # 中斷於寫帳前：帳未變
+        raise Refuse('sha 鏈 pending 與帳不符（寫入中斷於半途），須人工修復並記入 DECISIONS，拒跑')
+    if prev_len != len(raw):
+        raise Refuse('帳長度 %d ≠ sha 鏈最後一筆 %d（帳在工具外被改動），拒跑' % (len(raw), prev_len))
+    return False, ''
+
+
 def read_ledger(path, check_chain=True):
-    """讀訊號帳；check_chain 時核對 sha 鏈最後一行等於帳的現 sha（m3：刪列、改列可察覺）。"""
+    """讀訊號帳；check_chain 時逐筆核對 sha 鏈（s1：前綴性質；刪列、改舊列、刪整本都可察覺）。"""
     if not os.path.exists(path):
         if check_chain and os.path.exists(chain_path(path)):
             raise Refuse('訊號帳不存在但 sha 鏈存在（帳被刪？），拒跑')
@@ -552,9 +650,7 @@ def read_ledger(path, check_chain=True):
         if not os.path.exists(cp):
             raise Refuse('訊號帳存在但缺 sha 鏈 %s，拒跑' % cp)
         with open(cp, encoding='utf-8') as f:
-            last = [ln for ln in f.read().splitlines() if ln.strip()]
-        if not last or last[-1].split()[1] != hashlib.sha256(raw).hexdigest():
-            raise Refuse('訊號帳 sha 與 sha 鏈最後一筆不符（帳在工具外被改動或刪列），拒跑')
+            verify_chain(raw, f.read())
     rd = csv.reader(io.StringIO(raw.decode('utf-8'), newline=''))
     hdr = next(rd, None)
     if hdr != LEDGER_HEADER:
@@ -573,12 +669,24 @@ def latest_by_month(ledger_rows):
 latest_by_x = latest_by_month     # 相容舊名（I3 起以 exec_month 為鍵）
 
 
-def append_ledger(path, recs, vintage_sha, tool_sha, now_utc=None, disclosed=None, approval_sha='', file_shas=None):
+def _append_fsync(path, data):
+    with open(path, 'ab') as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def append_ledger(path, recs, vintage_sha, tool_sha, now_utc=None, disclosed=None, approval_sha='', file_shas=None,
+                  approval_mode=MODE_TEST):
     """依 4.3 只追加。回 (寫入列數, 訊息清單, 不符月份清單)。
     I3：x 改變（臨時休市）→ 新列 supersedes 舊列並記 x_changed；終局列與重算不符 → 只拒寫該月並列出差異，
         其他月份照常追加；該月有 --disclosed（DECISIONS 編號）時追加揭露列（disclosure_ref），不覆寫原列。
     R-07：同一資料月已入帳的初值不得與新列不同（不符 → 該月不寫、列為不符）。"""
+    if approval_mode not in (MODE_PROD, MODE_TEST):
+        raise Refuse('approval_mode 不符')
     old = read_ledger(path)
+    if any(r['approval_mode'] != approval_mode for r in old):
+        raise Refuse('訊號帳既有列的 approval_mode 與本次（%s）不同，不得混寫（D-072 N1）' % approval_mode)
     disclosed = disclosed or {}
     file_shas = file_shas or {}
     now_utc = now_utc or datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
@@ -629,24 +737,33 @@ def append_ledger(path, recs, vintage_sha, tool_sha, now_utc=None, disclosed=Non
             mism.append(ym)
             msgs.append('%s R-07 不符，該月不寫：%s' % (ym, r07)); continue
         row = dict(rec, recorded_utc=now_utc, vintage_sha256=vintage_sha, tool_sha256=tool_sha, approval_sha256=approval_sha,
-                   prereg_sha256=PREREG_SHA256, **file_shas, **extra)
+                   approval_mode=approval_mode, prereg_sha256=PREREG_SHA256, **file_shas, **extra)
         new.append({k: row.get(k, '') for k in LEDGER_HEADER})
         msgs.append('%s 追加：%s %s' % (ym, rec['status'], rec.get('target_state', '')))
     if new:
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        exists = os.path.exists(path) and os.path.getsize(path) > 0
-        if exists:
+        cp = chain_path(path)
+        before = b''
+        if os.path.exists(path):
             with open(path, 'rb') as f:
-                f.seek(-1, os.SEEK_END)
-                if f.read(1) != b'\n':
-                    raise Refuse('訊號帳末行未以換行結尾（可能被截斷），拒絕追加')
-        with open(path, 'a', newline='', encoding='utf-8') as f:
-            w = csv.DictWriter(f, fieldnames=LEDGER_HEADER, lineterminator='\n')
-            if not exists:
-                w.writeheader()
-            w.writerows(new)
-        with open(chain_path(path), 'a', encoding='utf-8') as f:
-            f.write('%s %s rows=%d\n' % (now_utc, sha256_file(path), len(old) + len(new)))
+                before = f.read()
+            if before and not before.endswith(b'\n'):
+                raise Refuse('訊號帳末行未以換行結尾（可能被截斷），拒絕追加')
+            with open(cp, encoding='utf-8') as f:
+                fin, line = verify_chain(before, f.read())
+            if fin:                                              # s2：上次寫入完成但未收尾 → 先補 ok 行
+                _append_fsync(cp, (line + '\n').encode('utf-8'))
+        buf = io.StringIO(newline='')
+        w = csv.DictWriter(buf, fieldnames=LEDGER_HEADER, lineterminator='\n')
+        if not before:
+            w.writeheader()
+        w.writerows(new)
+        data = buf.getvalue().encode('utf-8')
+        after = before + data
+        sha_after, n_rows = hashlib.sha256(after).hexdigest(), len(old) + len(new)
+        _append_fsync(cp, ('pending %s %s %d %d\n' % (now_utc, sha_after, len(after), n_rows)).encode('utf-8'))   # s2：先記 pending
+        _append_fsync(path, data)
+        _append_fsync(cp, ('ok %s %s %d %d\n' % (now_utc, sha_after, len(after), n_rows)).encode('utf-8'))
     return len(new), msgs, mism
 
 
@@ -674,10 +791,15 @@ def main(argv=None):
     ap.add_argument('--approval', default=None, help='僅測試：系統暫存目錄內的核准檔')
     ap.add_argument('--approval-sha', default=None, help='僅測試：上項核准檔的 sha256')
     ap.add_argument('--ef15-sha', default=None, help='僅測試：暫存目錄內合成 EF15 檔的 sha256')
+    ap.add_argument('--decisions', default=None, help='僅測試：暫存目錄內的 DECISIONS（核對 --disclosed）')
     a = ap.parse_args(argv)
     try:
-        data_paths = [a.vintage, a.ledger, a.calendar, a.unfetched, a.halt_days] if a.segment == 'F' else [a.ef15, a.calendar]
+        data_paths = [a.vintage, a.ledger, a.calendar, a.unfetched, a.halt_days, a.decisions] if a.segment == 'F' else [a.ef15, a.calendar]
         appr = verify_approval(a.approval, a.approval_sha, data_paths=data_paths)       # B1：讀任何輸入前
+        mode = MODE_TEST if a.approval is not None else MODE_PROD
+        if a.decisions is not None and mode != MODE_TEST:
+            raise Refuse('--decisions 只限測試模式')
+        dec_path = a.decisions or DECISIONS_PATH
         cal = load_calendar(a.calendar)
         if a.segment == 'H':
             if a.ef15_sha and not (a.approval and in_tmp(a.ef15)):
@@ -705,7 +827,11 @@ def main(argv=None):
             m = re.match(r'^(\d{4}-\d{2})=(D-\d{3,})$', it)
             if not m:
                 raise FormatError('--disclosed 格式不符：%r' % it)
-            disc[m.group(1)] = m.group(2)
+            ok, why = check_disclosure(m.group(2), m.group(1), dec_path)       # D-072 J2
+            if ok:
+                disc[m.group(1)] = m.group(2)
+            else:
+                print('--disclosed %s 不採用：%s（該月不寫）' % (it, why))
         xs = months_to_process(cal, a.through, as_of)
         recs = run_sequence(xs, rows, unf, att, as_of, a.t3 == 'fixed', halts, cal, table_error=table_error)
         for r in recs:
@@ -716,7 +842,7 @@ def main(argv=None):
             fs = dict(calendar_sha256=sha256_file(a.calendar), halt_days_sha256=_sha_or_empty(a.halt_days),
                       unfetched_sha256=_sha_or_empty(a.unfetched))
             n, msgs, mism = append_ledger(a.ledger, recs, vsha, sha256_file(os.path.abspath(__file__)), disclosed=disc,
-                                          approval_sha=appr, file_shas=fs)
+                                          approval_sha=appr, file_shas=fs, approval_mode=mode)
             for m in msgs:
                 print(m)
     except (FormatError, Refuse) as e:

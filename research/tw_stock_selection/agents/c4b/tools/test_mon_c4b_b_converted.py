@@ -269,8 +269,8 @@ class TestCounterExamples(Base):
         D = SynthD('2026-12-31', cal)
         with self.assertRaises(T.RefuseRun):                    # sha 鏈不符
             self.run_f(D, '2027-02')
-        with open(S.chain_path(self.led), 'a') as f:            # 連鏈一起偽造：仍被重算核對擋下
-            f.write('2027-02-02T00:00:00+00:00 %s rows=2\n' % S.sha256_file(self.led))
+        with open(S.chain_path(self.led), 'w') as f:            # 整條鏈一起偽造（D-072 s1 格式）：仍被重算核對擋下
+            f.write('ok 2027-02-02T00:00:00+00:00 %s %d 2\n' % (S.sha256_file(self.led), os.path.getsize(self.led)))
         with self.assertRaises(T.RefuseRun) as cm:
             self.run_f(D, '2027-02')
         self.assertIn('重算不符', str(cm.exception))
@@ -315,7 +315,13 @@ class TestCounterExamples(Base):
         D = SynthD('2026-12-31', cal)
         with self.assertRaises(T.RefuseRun):                     # 未揭露前，引擎重算不符 → 未完成
             self.run_f(D, '2027-03')
-        self.assertEqual(self.cli(cal, '2027-03', '2027-03-02', ['--disclosed', '2027-01=D-999']), 2)   # 2027-03 本身缺 L＝2027-01 → 未完成
+        dec = write_lines(self.d, 'DECISIONS.md', ['| 2027-03-01 | D-998 | 其他 | 無關 |',
+                                                   '| 2027-03-01 | D-999 | C4-B SIGNAL_LEDGER 2027-01 揭露 | 認定錯誤 |'])
+        n0 = len(S.read_ledger(self.led))
+        self.assertEqual(self.cli(cal, '2027-03', '2027-03-02', ['--disclosed', '2027-01=D-998', '--decisions', dec]), 2)  # J2：編號列不合 → 不採用
+        self.assertEqual(self.cli(cal, '2027-03', '2027-03-02', ['--disclosed', '2027-01=D-12345', '--decisions', dec]), 2)
+        self.assertEqual(len(S.read_ledger(self.led)), n0)
+        self.assertEqual(self.cli(cal, '2027-03', '2027-03-02', ['--disclosed', '2027-01=D-999', '--decisions', dec]), 2)   # 2027-03 本身缺 L＝2027-01 → 未完成
         L = S.read_ledger(self.led)
         self.assertEqual((L[-1]['exec_month'], L[-1]['disclosure_ref'], L[-1]['supersedes_row'], L[-1]['status']), ('2027-01', 'D-999', '1', S.ST_DONE))
         self.assertEqual(len(self.run_f(D, '2027-02')), len(D.IDX))      # 揭露列後 2027-01～02 與重算一致
@@ -325,7 +331,7 @@ class TestCounterExamples(Base):
     def test_CE8_modified_signal_tool_refused(self):
         cal = weekday_cal('2026-12-01', '2027-03-31')
         d2 = os.path.join(self.d, 'tools'); os.makedirs(d2)
-        for fn in ('c4b_signal.py', 'c4b_t1.py', 'approval_pin.py'):
+        for fn in ('c4b_signal.py', 'c4b_t1.py', 'approval_pin.txt'):
             with open(os.path.join(HERE, fn), encoding='utf-8') as f:
                 src = f.read() + ('\n# modified\n' if fn == 'c4b_signal.py' else '')
             with open(os.path.join(d2, fn), 'w', encoding='utf-8') as f:
@@ -337,7 +343,8 @@ class TestCounterExamples(Base):
         cp = subprocess.run(base, capture_output=True, text=True, cwd=self.d)                       # 預設核准：pin 未填
         self.assertEqual(cp.returncode, 1, cp.stderr); self.assertIn('拒跑', cp.stderr)
         cp = subprocess.run(base + ['--approval', self.ap, '--approval-sha', self.apsha], capture_output=True, text=True, cwd=self.d)
-        self.assertEqual(cp.returncode, 1, cp.stderr); self.assertIn('程式已改動', cp.stderr)        # 核准檔記的是原程式 sha
+        self.assertEqual(cp.returncode, 1, cp.stderr)                                                 # 核准檔記的是原程式 sha；
+        self.assertTrue('程式已改動' in cp.stderr or '暫存根' in cp.stderr, cp.stderr)                # 副本置於暫存目錄時 ROOT 落在暫存根內，N1 先擋
         self.assertFalse(os.path.exists(self.led))
 
     def test_CE9_deleted_row_detected(self):

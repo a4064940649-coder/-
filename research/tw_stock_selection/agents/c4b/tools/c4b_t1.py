@@ -2,9 +2,10 @@
 """C4-B T1 引擎：把訊號轉成持倉目標，經所鎖 benchlib_v14.simulate 產生 nav，並依 7.1 切出 r。
 
 依據：agents/c4b/PREREG_v1.2.txt（定版 sha256 34ecae74…e18f）4.2、7.1、R-08～R-14、13.3；DECISIONS D-070、D-071。
-核准（B1）：每次 run_t1() 先呼叫 c4b_signal.verify_approval()，路徑寫死 agents/c4b/CODE_C4B.sha256、核對核准檔 sha 與兩支程式 sha；
-  沒有任何依資料型別的豁免（SYNTHETIC 屬性已拿掉）。測試只能用系統暫存目錄內自產的核准檔，且此時：
-  D 不得是 benchlib.Data／benchlib_v14.Data，訊號帳、vintage 表、EF15 檔也都必須在暫存目錄內。
+核准（B1；D-072）：每次 run_t1() 先呼叫 c4b_signal.verify_approval()，路徑寫死 agents/c4b/CODE_C4B.sha256、核對核准檔 sha、
+  pin（純文字）、DECISIONS 最後一個核定列與兩支程式 sha；沒有任何依資料型別的豁免。測試只能用系統暫存目錄內自產的核准檔，且此時：
+  approval_mode＝test；D 不得是 benchlib.Data／benchlib_v14.Data、不得帶 ext（MANIFEST）；訊號帳、vintage 表、EF15 檔都須在暫存目錄、不在 repo 內。
+  正式模式（production）只收 approval_mode＝production 的訊號帳列；測試模式只收 test 列。sim.attrs 與 export_series 都輸出 approval_mode。
 訊號（I4）：引擎不接受呼叫端給的訊號紀錄。
   F 段：讀訊號帳（含 sha 鏈核對）→ 每個執行月取最後一列 → 以 vintage 表與帳上記載的 MON 認定、as_of 依 R-01～R-07 重算，
         KEY_FIELDS 逐月相符才產生 targets；不符 →「未完成（輸入不符）」拒跑（12.3）。
@@ -64,9 +65,10 @@ def _authorize(D, approval_path, approval_sha, data_paths):
         appr = S.verify_approval(approval_path, approval_sha, data_paths=data_paths)
     except S.Refuse as e:
         raise RefuseRun(str(e))
-    if approval_path is not None and isinstance(D, (B15.Data, B14.Data)):
-        raise RefuseRun('測試核准不得用於 benchlib.Data（真實資料），拒跑')
-    return appr
+    mode = S.MODE_TEST if approval_path is not None else S.MODE_PROD
+    if mode == S.MODE_TEST and (isinstance(D, (B15.Data, B14.Data)) or getattr(D, 'ext', None) is not None):
+        raise RefuseRun('測試核准不得用於 benchlib.Data 或帶 MANIFEST 的資料（真實資料），拒跑')
+    return appr, mode
 
 
 def exec_dates_from_index(IDX, first_month, last_month):
@@ -105,7 +107,7 @@ def build_targets(IDX, t0, recs):
     return targets
 
 
-def f_records(IDX, ledger_path, vintage_path, through_month):
+def f_records(IDX, ledger_path, vintage_path, through_month, mode):
     """I4：F 段訊號——讀訊號帳、依 vintage 表重算核對。回 (recs, ledger_sha, vintage_sha)。"""
     try:
         L = S.latest_by_month(S.read_ledger(ledger_path))
@@ -118,6 +120,9 @@ def f_records(IDX, ledger_path, vintage_path, through_month):
     if have != months:
         raise RefuseRun('未完成（輸入不符）：訊號帳缺月或多月（需 %s～%s，帳有 %s；12.3）' % (months[0], months[-1], have))
     L = [r for r in L if r['exec_month'] <= through_month]
+    bad = [r['exec_month'] for r in L if r['approval_mode'] != mode]
+    if bad:
+        raise RefuseRun('訊號帳列 approval_mode 不是 %s：%s（D-072 N1；正式判定只收 production）' % (mode, bad))
     cal = [d.strftime('%Y-%m-%d') for d in pd.DatetimeIndex(IDX)]
     xs = [S.exec_date(cal, ym) for ym in months]
     for r, x in zip(L, xs):
@@ -152,7 +157,7 @@ def run_t1(D, segment, *, ledger_path=S.DEFAULT_LEDGER, vintage_path=S.DEFAULT_V
     if segment not in SEG:
         raise RefuseRun('segment 須為 F 或 H')
     dp = [ledger_path, vintage_path] if segment == 'F' else [ef15_path]
-    appr = _authorize(D, approval_path, approval_sha, dp)
+    appr, mode = _authorize(D, approval_path, approval_sha, dp)
     if cost_mult not in COST_MULTS:
         raise RefuseRun('cost_mult 只限 1.0（判定）或 2.0（只報告）')
     IDX = pd.DatetimeIndex(D.IDX)
@@ -165,7 +170,7 @@ def run_t1(D, segment, *, ledger_path=S.DEFAULT_LEDGER, vintage_path=S.DEFAULT_V
     if segment == 'F':
         if not through_month:
             raise RefuseRun('F 段須給 through_month（評估窗最後一個執行月）')
-        recs, lsha, vsha = f_records(IDX, ledger_path, vintage_path, through_month)
+        recs, lsha, vsha = f_records(IDX, ledger_path, vintage_path, through_month, mode)
         sig = dict(signal_ledger_sha256=lsha, vintage_sha256=vsha)
     else:
         if ef15_sha is not None and not (approval_path is not None and S.in_tmp(ef15_path)):
@@ -181,7 +186,7 @@ def run_t1(D, segment, *, ledger_path=S.DEFAULT_LEDGER, vintage_path=S.DEFAULT_V
     sim = B14.simulate(IDX, np.asarray(D.C, float), np.asarray(D.TRADED, bool), np.asarray(D.rf, float), targets,
                        lag=LAG, t0=D.t0, capital=CAPITAL, cost_mult=cost_mult)
     sim.attrs.update(exec_dates=sorted(r['x'] for r in recs), segment=segment, cost_mult=cost_mult, manifest_sha256=msha,
-                     approval_sha256=appr, code_sha256=code_sha(), pandas_version=pd.__version__, numpy_version=np.__version__, **sig)
+                     approval_sha256=appr, approval_mode=mode, code_sha256=code_sha(), pandas_version=pd.__version__, numpy_version=np.__version__, **sig)
     return sim
 
 
@@ -217,4 +222,5 @@ def export_series(sim, D, eval_date, segment):
                 series_sha256=B15.series_sha256(r), manifest_sha256=a.get('manifest_sha256'),
                 signal_ledger_sha256=a.get('signal_ledger_sha256'), vintage_sha256=a.get('vintage_sha256'),
                 ef15_sha256=a.get('ef15_sha256'), code_sha256=a.get('code_sha256'), approval_sha256=a.get('approval_sha256'),
+                approval_mode=a.get('approval_mode'),
                 cost_mult=a.get('cost_mult'), pandas_version=a.get('pandas_version'), numpy_version=a.get('numpy_version'))
