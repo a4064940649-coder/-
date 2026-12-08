@@ -1,0 +1,229 @@
+MON-B 稽核報告：MIX-05 治理標準附帶報告工具 T1／T2／T4
+==========================================================================================================
+稽核：台股研究中心數據監控組（MON），任務 MON-B。日期 2026-12-08（UTC）。
+依據：agents/mix05/GOV_ADDENDUM_PREREG.txt v2.2（定版 sha 8a3b32d3…a67b）；DECISIONS D-044～D-051、D-061；benchlib v1.5（底線 v1.4／v1.3／v1.2）；
+      mtlib.py；MIX05_V_VALUES_v11.txt（V 值只核常數，未重跑）；MON-A2（agents/data_monitor/mon_a/AUDIT2_MON_A.txt）三點提醒。
+資料紀律：只用合成資料（日期全部 ≤ 2026-11-30）。沒有讀 live_tracking、NEW-06*、MIX-07 序列、任何前推報酬或 2026-12 之後的報酬。
+          nav_hist.csv.gz 只讀了日期欄與欄名，用來核 hist_s6r 的日曆，沒有讀報酬值。沒有改工具、帳本、governance，沒有 commit，沒有連外網。
+本稽核的測試：agents/data_monitor/mon_b/test_mon_b.py（sha256 478f51dd3592aa667f1e2e3d752fb6f74408651c8484cfc119631a37fd576357），32 項全部通過
+      （這些測試用來證明缺陷存在，所以「通過」代表缺陷確實重現）。
+      數值逐值表：agents/data_monitor/mon_b/NUMCHECK.tsv（sha256 225ece567468c4cfaf16dcee53904c37e5298de710751d3ef001b3817b32e3a6），共 435 列，0 列不符。
+      執行方式：TMPDIR=<scratchpad> python3 -I -B -W ignore agents/data_monitor/mon_b/test_mon_b.py -v
+      工具組自己的測試（test_govadd.py）也在本環境重跑：56/56 OK，rc＝0，執行後 agents/mix05/gov_addendum/ 不存在。
+
+一、結論
+------------------------------------------------------------------------------------------
+目前不可登記 CODE_GOVADD.sha256，因此正式模式不可使用。共有 2 個阻擋項、3 個重要項、5 個次要項。
+- 條文落實程度：
+  - 附帶報告各條大體照字面實作。
+  - D-061 的 18 項裁決逐項落實（見第三節）。
+  - S1～S6、DSR（N＝14、2、全帳 N／N_upper、4,766、4,759）、LW p、p_B、p_B2、p_SPA_L1、p_A 都經獨立重算，與工具逐值相同（第五節）。
+- Q10：已定案格內部 judge 的判讀欄被改寫後，報告位元組完全不變（run_utc 除外）。沒有捨棄結果流進報告的情形。
+- 沒有發現「無法評估」或「未完成」被變成免檢或通過的路徑。
+- 但兩個阻擋項都會讓報告卡死：
+  - B1：2028-12-31 主評估起，T2 必然而且永遠拒跑。
+  - B2：任何一份已 commit 的收件檔、清單或核對檔有誤，都無法補件。這違反 8.4「未完成不是終局」。而且依 6.3 的依序規則，2027 首次報告卡在未完成，就會讓 2028 年的 T1 永遠拒跑。
+- MON-B 3 規定程式 sha 登記後就不能改。所以這兩項必須在登記前修好。
+- 至於 2027-12-31 中期本身：在所有輸入一次就正確的前提下，工具可以產出「中期只描述」報告（B1 在 2027 年不會觸發）。
+  但 2027 年的任何補件需求，都會因 B2 永久卡住，並經 6.3 連鎖擋住 2028 年。
+修正 B1、B2（以及建議一併處理的 I1～I3）之後，只需審 diff，並重跑本檔測試加上 test_govadd.py。
+
+〇、sha 核對（逐檔實測）
+------------------------------------------------------------------------------------------
+- GOV_ADDENDUM_PREREG.txt：8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b，等於 D-050 定版值，也等於 GOV_ADDENDUM.sha256 的內容。
+- TEST_LOG.txt：3bdc8479754195d2d8097c3e8d50bbbd84c778547fe683abde712d2d09a98f70（與任務所給前綴相符）。
+- TEST_LOG 第六節列出 7 檔，逐檔實測全部相同；tools/ 內沒有其他檔案：
+    c1846c6f…b266 govadd_common.py｜260271d1…0d0f govadd_t1_export.py｜e94a22fa…ac20 govadd_t2_calc.py｜eca34a4a…814e govadd_t4_manifest.py
+    bdc86b44…0e12 test_govadd.py｜8c2f85a0…bd25 README.txt｜4181463e…1935 OPEN_QUESTIONS.txt
+- 工作樹乾淨，tools/ 與 HEAD d59df97f 相同。
+- 第一節凍結檔（C.LOCKS，共 37 檔）實測全部相符（check_locks()＝[]）。
+
+二、問題清單
+------------------------------------------------------------------------------------------
+【阻擋】
+
+B1 FREEZE_GOVADD.txt「只追加」與 T2「只准新建一次」互相衝突：第二個評估日起 T2 永遠拒跑
+  位置：govadd_t2_calc.py 第 682 行
+        C.require_committed_and_pushed(git, out.root / C.FREEZE_NAME, …)
+  問題：
+    - require_committed_and_pushed（govadd_common.py 第 526～528 行）要求檔案在 git 歷史中的每個版本都等於現檔，任何一版不同就丟 Refused。
+    - 但 3.4 規定 FREEZE_GOVADD.txt 只追加，T1 每個評估日都會追加凍結列。
+    - 結果：2027 年 commit 一版，2028 年追加後再 commit，歷史就有兩版，2028／2029／2030 年的 T2 一律 rc＝5。
+    - 而且不存在任何合法操作可以通過。
+    - forward 工具自己的 check_records 就區分了「JSON 不改」與「CSV 只追加」，T2 卻把只追加檔當成只新建檔處理。
+  重現：test_mon_b.T1_AppendOnlyVsOnce 以 T2.run_real 的實際路徑驗證（路徑常數指到暫存區，git 用 SimGit）：
+    - 2027 年：通過 FREEZE 關卡，停在下一關（收件檔不存在）。
+    - 2028 年：拒跑，訊息為「FREEZE_GOVADD.txt 在 git 歷史中被改過或刪過」。
+  工具組 56 項測試只模擬單一 commit，也沒有跨評估日的串接測試，所以沒有抓到。
+  修法（二選一，由總監裁定）：
+    (a) FREEZE_GOVADD.txt 改用「只追加」核對：
+        - 依 commit 由舊到新，每一版都必須是下一版的位元組前綴，且現檔等於 HEAD；
+        - 最後一個改動它的 commit 必須已在 origin；
+        - 本評估日的凍結列必須出現在某個已推送的 commit 裡。
+    (b) 或者每個評估日各用一檔 FREEZE_GOVADD_<D>.txt，每檔只新建一次。這需要在 DECISIONS 記錄檔名變更，因為 3.4 寫的是單一只追加檔，(a) 較貼近字面。
+  另須補一個串接測試：2027 → 2028（其中一格已定案，走 Q10）→ 2029。每一步都用多版本的 SimGit 歷史，走 T1 → T4 → 收件 → T2 的實際路徑。
+
+B2 固定檔名加上「只准新建一次」：8.4 規定的補件或修正後重跑走不通，未完成實際上變成終局
+  位置：
+    - govadd_common.check_manifest_mon 與 check_freeze_receipt：都經 require_committed_and_pushed；
+    - govadd_t4_manifest.build：用 write_new，不能覆寫；
+    - 檔名固定為 MANIFEST_MIX05GOVADD_<D>.json、MANIFEST_CHECK_<D>.txt、FREEZE_RECEIPT_<D>.txt。
+  問題：
+    - 8.4 明定「未完成」不是終局，可以由資料組「修正來源、交新版 MANIFEST」或修正程式後重跑（這正是 A-B1 的修法）。
+    - 現行實作下，只要有任何一份已 commit 的上述檔案有誤，就沒有任何合法操作可以通過：
+      - MON 核對檔 result＝FAIL：未完成；改成 PASS 再 commit：拒跑，因為歷史中被改過。
+      - 清單要換新版：T4 不能覆寫；手動覆寫後 commit：拒跑。
+      - MON 收件檔誤植：未完成（序列不一致）；更正後 commit：拒跑。
+    - 連鎖效應：T1 依 6.3 要求前一評估日的 REPORT_<前一日>.json 已 commit（require_prev_report）。
+      所以 2027 年卡在未完成，2028 年 T1 就會永遠拒跑。結果是主評估的治理附帶報告永遠無法產出。
+    - 這是 fail-closed（視同未達標），不是免檢。但它違反 8.4 字面，也讓 A-B1 的修法失效。
+  重現：test_mon_b.T2_NoReissuePath（test_fail_check_is_permanent、test_new_manifest_version_impossible、test_receipt_typo_is_permanent）。
+  修法：
+    - 三種交接檔改成帶版本序號的檔名：
+        MANIFEST_MIX05GOVADD_<D>_v<k>.json、MANIFEST_CHECK_<D>_v<k>.txt（內含 manifest_file＝對應版本）、FREEZE_RECEIPT_<D>_v<k>.txt。
+    - 每個版本檔仍然只新建一次，也必須已推送。
+    - T2 採用規則：取 k 最大且已推送的核對檔；它必須是 PASS，並且指向一個已推送的清單版本。收件檔也取 k 最大者。
+    - 舊版本全部保留，並在 REPORT 的 inputs 揭露全部版本與重跑次數（8.4 要求揭露）。
+    - 清單內的 version 欄維持 7.2 規定的 MIX05GOVADD_<D>，只有檔名帶版本。
+    - T4 --build 加 --rev k。
+    - 由於 D-061 Q4／Q5 核准的是固定檔名，改名須由總監在 DECISIONS 記錄。
+
+【重要】
+
+I1 0.2(1)「執行前後第一節全部檔案的 sha 逐一相同」只做了「執行前」
+  位置：
+    - T1 run_real 第 375 行與 T2 run_real 第 684 行只在執行前呼叫 C.check_locks()；
+    - 執行後只比對 ledger_paths（8 個帳本與 forward 紀錄）；
+    - T2 在 write_outputs 之後完全沒有再核。
+  修法：
+    - T1、T2 在計算後、寫檔後各再跑一次 check_locks()，並再比對一次 ledger snapshot；
+    - 不符時視同 0.2(1) 違規：Refused 加上警告訊息，或寫入未完成紀錄，並要求 MON 查明；
+    - 補一個測試：執行中途改動某個 LOCKS 檔，必須被擋下。
+
+I2 MON-A2 N2-2 的範圍被讀窄了：缺 8.5（A-N8）「修正版 benchlib＋舊 sha 版同跑作附加底線」的執行路徑
+  問題：
+    - MON-A2 N2-2 指的是 8.5：benchlib v1.5 稽核（T5）後若需修正，修正版要以新檔名、新 sha 為準，舊 sha 版同時執行作附加底線；舊版本身報錯時，該格停在「未完成」。
+    - 工具的 N2-2 測試（6 項）測的是「把舊版放成 benchlib.py 或換掉底線檔時，會以 BenchVersionError 拒用」。
+      這是另一項有效的保護，但不是 N2-2 的原意。
+    - 本稽核補測：凍結的 v1.4 底線拋出例外時，v1.5 judge 包成 BenchInputError，再被分類為「未完成（輸入不符）」，行為正確
+      （test_n22_floor_error_is_incomplete）。
+    - 然而 load_benchlib 只認 063fab08 這一個 sha。若 T5（期限 2027-12-31 前）判定要修正，工具沒有辦法執行「新 sha 版＋舊 sha 版附加底線」，
+      必須在首次報告前臨時改程式並重審。
+  修法：
+    - 預先實作附加底線：由 DECISIONS 中固定格式的列宣告修正版檔名與 sha（格式比照 T5-AUDIT 列）。
+    - 有這一列時，judge 用修正版，另外用 063fab08 版再跑一次作附加底線；兩者取嚴（任一 beat_provisional＝False 即未打贏）；任一報錯即「未完成（輸入不符）」。
+    - 補一個測試：舊版附加底線報錯時，結果必須是「未完成」。
+    - 或者，若總監裁定「修正版須改工具並重審」，就在 DECISIONS 記錄此程序與時程，並在 README 寫明。
+
+I3 層一 SPA 在日期不一致時，會靜默丟掉他格競爭欄（偏寬，而且不報錯）
+  位置：govadd_t2_calc.spa_layer1 第 240 行
+        if s.index.equals(...): comps.append(...)
+  問題：
+    - 日期不同時，該競爭欄直接略過，不報錯。
+    - 沒有任何競爭欄時，改跑「（無他格序列）」。
+    - 但 info['family'] 仍然列出 M4，報告上看起來族群包含 M4，實際的 p_SPA_L1 卻比較小。
+  影響：現行流程中兩格共用同一個 IDX 窗，所以目前觸發不到；但這是靜默放寬的路徑（MT 9.1、BENCH 4.1 禁止以取交集等方式繞過）。
+  重現：test_spa_competitor_silently_dropped_on_index_mismatch。
+  修法：日期不同或沒有任何他格競爭欄時（族群名義上含他格），一律丟 IncompleteSeries，結果為「未完成（序列不一致）」。
+
+【次要】
+
+m1 Q17：benchlib 未稽核時，「未打贏（確定）」的欄狀態會被改寫成「暫定」
+  - 照 8.5 與 MON-B 2「一律暫定」的字面，這不算放寬。
+  - 但 5.1(d) 對「暫定」的定義是「原始 p 下全部成立」，摘要表上一個確定未打贏的格會顯示成「暫定」。
+  - 原判讀文字保留在 bvol_reading_text、desc_*_text，所以資訊沒有遺失。
+  - 重現：test_q17_override_turns_definite_fail_into_provisional。
+  - 修法：摘要列的 note 加一句「暫定（benchlib v1.5 未經 T5 稽核；計算結果：<原判讀>）」；README 規定對外說明必須一併引用原判讀。
+
+m2 「未 commit」的處理是拒跑（rc 5、不留任何紀錄），而不是寫「未完成」紀錄
+  - 8.4 把「MANIFEST_D 未備妥或未經 MON 核對」列為「未完成（輸入不符）」。
+  - 但現行處理不一致：清單不存在時寫 REPORT_INCOMPLETE；存在但未 commit 時則拒跑，不留紀錄。
+  - 兩者都會使報告無法產出，屬 fail-closed，但沒有留下證據。
+  - 修法：拒跑時也寫一份 REFUSED_<D>_<utc>.json（或 REPORT_INCOMPLETE），作為逾期揭露（6.2、8.4）的依據。
+
+m3 非工具定義的例外沒有被收斂成「未完成」紀錄
+  - compute 中若 mtlib 拋 ValueError，或 pandas 出錯，T2 run_real 會直接崩潰，不留紀錄。
+  - verify_code_govadd 遇到格式錯的 CODE 檔時拋 ValueError，未被處理（test_version_sha_mismatch_paths）。
+  - 修法：run_real 外層攔截所有 Exception，寫成「未完成（輸入不符）」紀錄並保留型別；CODE 檔逐列檢查格式，不符即 Refused。
+
+m4 dsr_safe 依賴 mtlib.moments，而後者會靜默丟棄非有限值
+  - 序列含 NaN 時，DSR 會用少一筆的資料照算，狀態仍是「ok」（test_dsr_safe_nan）。
+  - caliber_status 遇到 NaN 會當成達標，因為 NaN < 0.95 為假。
+  - 現行流程中，上游的 T1 有限值檢查與 excess_frame 驗證已經擋住，所以目前觸發不到。
+  - 修法：dsr_safe 先檢查輸入全部有限，否則回傳「無法評估（數值）」；caliber_status 以 math.isfinite 判斷。
+
+m5 交接檔的 commit 與 sha 核對不一致
+  - T4 正式模式（--build／--check）不核 CODE_GOVADD，也不要求 T1 紀錄已 commit。
+  - T2 load_series 不核序列 CSV 的 file_sha256：只核報酬的 series_sha256，nav 欄沒有核（nav 未被使用）。
+  - 修法：補上這些核對。
+
+三、D-061 18 項裁決落實核對
+------------------------------------------------------------------------------------------
+| 裁決 | 落實位置與核對方式 | 結果 |
+| Q1 | judge 一律用 v1.5，底線為 v1.4／v1.3／v1.2。load_benchlib 鎖四檔，check_judge_versions 在 judge 輸出層再核一次 | 落實。另以一位元組差異與 sha 欄改寫補測，都會被擋 |
+| Q2 | 摘要 S6 欄等於 S6_B；結論句用 C.S6_RULING（D-051） | 落實（數值表核了 S6 口徑 B 狀態） |
+| Q3 | bvol_reading 取當日全部 judge；per_cell_reading_reference 只列參考 | 落實（數值表 B-VOL 判讀 2/2） |
+| Q4 | FREEZE_RECEIPT_<D>.txt 須已 commit 且推送，逐值核對 | 落實；但無法補件，見 B2 |
+| Q5 | MANIFEST_CHECK_<D>.txt 與清單都須已 commit 且推送，result 須為 PASS | 落實；但無法補件，見 B2 |
+| Q6 | 檔名照裁決；T1_INCOMPLETE、REPORT_INCOMPLETE 另存新檔 | 落實 |
+| Q7 | 工具不 commit；GitRepo 只用 log、show、branch -r、rev-parse 等讀取指令 | 落實 |
+| Q8 | excess 檔浮點格式 %.17g | 落實。讀檔時須 float_precision＝'round_trip' 才能逐位元還原，本稽核即以此讀回 |
+| Q9 | 層一 SPA 族群組成維持現行 | 落實（本稽核自行組欄重算 48/48 相同） |
+| Q10 | spa_only 序列與內部 judge 結果捨棄 | 落實（見第五節 Q10 核對） |
+| Q11 | S6-d 跨宣告全部取最小 | 落實（24/24 相同；最小值落在另一宣告時也取得到） |
+| Q12 | W1 鍵取 v1.5 與各底線分支的聯集，v1.2 只在 σ* 相同時對應 | 落實（描述性結論 holds 12/12，以自寫鍵集合判定） |
+| Q13 | 完整日曆年的定義 | 落實 |
+| Q14 | S1～S5 非有限值一律未達標 | 落實（test_q14_nonfinite_s1_s5_fail） |
+| Q15 | 只有特定訊息算樣本不足，其餘一律未完成 | 落實（含夾帶字樣、前後空格、非 BenchInputError 型別；一格樣本不足、另一格輸入錯時整份未完成） |
+| Q16 | 「未完成」優先於「中期只描述」 | 落實（另做優先序矩陣測試） |
+| Q17 | 讀 DECISIONS 固定格式的 T5-AUDIT 列 | 落實（sha 須完全等於鎖值）；附註 m1 |
+| Q18(a) | 本次放行須等於 JSON 記錄的 releases | 落實 |
+| Q18(b) | 5.0 抄本以 JSON sha 比對原檔 | 落實（prereg_copy.json_sha256） |
+
+四、MON-A2 三點提醒與指定反例
+------------------------------------------------------------------------------------------
+| 項目 | 工具測試 | 本稽核補測 | 結論 |
+| N2-1 real_gate 組號核對 | TestMonA2_N2_1_GateSet（6 項） | 組號不同、同組號但 manifest 不同、"7" 與 "07" 型別混用：都在載入前就是「未完成（序列不一致）」，不會呼叫 load | 有測試，確實會擋 |
+| N2-2 舊版 benchlib 報錯 | TestMonA2_N2_2（6 項，測的是拒用錯誤版本） | 底線報錯時為未完成；一位元組差異的底線、judge 記錄的 sha 被改都會被擋 | 拒用錯誤版本：會擋。8.5 附加底線路徑缺，見 I2 |
+| N2-3 BenchInputError 優先序 | TestMonA2_N2_3（3 項） | 夾帶字樣、前後空格、非 BenchInputError 型別一律為未完成；一格樣本不足、另一格輸入錯時整份未完成 | 有測試，確實會擋 |
+| 無法評估或未完成變成免檢、通過 | — | 優先序矩陣（未完成 > 中期 > 樣本不足／未能驗證）；s15_all；caliber_status；整份未完成時摘要每一欄都是未完成 | 未發現免檢或通過路徑。偏寬但不可達的路徑見 I3、m4；顯示問題見 m1 |
+| 版本 sha 不符 | 有 | 改 LOCKS 檔、CODE_GOVADD 不符、mtlib 多一位元組、T5 列中的 sha 不是鎖值 | 都會擋（CODE 檔格式錯時拋未處理例外，見 m3） |
+| 收件檔未 commit | 有 | 不存在、未 commit、未推送、工作目錄與 HEAD 不同：check_freeze_receipt_refusing 直接 Refused，不會回傳後再計算 | 會擋；但無法補件，見 B2 |
+| 非有限值 | 部分 | 序列含 inf 或 NaN 時 judge 為未完成；S1～S5 遇 NaN、−inf 為未達標；DSR 遇 NaN 會被靜默丟棄 | 會擋（m4 為潛在問題） |
+| 跨宣告取最小 | 有 | 兩種合成情境的 24 個 S6-d 最小值，以自算 DSR 全部比對 | 正確 |
+
+五、數值核對表（獨立重算；完整逐列見 NUMCHECK.tsv）
+------------------------------------------------------------------------------------------
+合成設定：
+  - 兩種情境：weak（M3 μ＝0.0007、σ＝0.008；M4 μ＝0.0004、σ＝0.012）與 strong（M3 μ＝0.0022、σ＝0.007；M4 μ＝0.0016、σ＝0.010）。
+  - 序列期間 2023-01-03～2026-11-20，n＝937 日，使用 benchlib 市場日曆。
+  - 評估日標籤 2028-12-31，狀態為 pending；benchlib_audited＝True，讓計算出的狀態直接顯示。
+  - 參數：PRE 訓練窗改為 2022-12-30；σ* 用正式值；N 與 N_upper 用現行帳尾 6,353／11,748；SPA B＝400，種子 20261231。
+獨立重算的方法：
+  - 自寫的部分：CAGR（365.25 日）、月底 MDD、年度報酬與 S3、S4 滾動 12 個月、S5 Sharpe（√252、扣臺銀 rf）、動差（ddof＝1 的 SR、偏態峰態）、
+    DSR（SR0 用 statistics.NormalDist）、LW HAC Sharpe 差 p（Bartlett 核，floor(4(T/100)^(2/9))）。
+  - d 與 d̃ 由工具輸出的 excess 檔讀回 strategy_ret、benchmark_ret、rf 後自算。讀回時同時核對 strategy_ret 等於合成序列、rf 等於 benchlib.Data 的 rf，兩者都逐位元相同。
+  - SPA：以鎖定的 mtlib.spa 與 block_length 為拔靴引擎，欄位依 Q9 自行組裝，0.5L／L／2L 取最大；T＜1,000 時取 max(p_c, p_u)。
+| 類別 | 比對數 | 相符 | 最大絕對差 | 說明 |
+| S1～S5 數值（cagr、mdd_monthend、n_loss*、worst*、floor(3Y/19)、pos12、窗數、sharpe） | 32 | 32 | 0 | 逐位元相同 |
+| S1～S5 狀態 | 20 | 20 | — | strong 情境兩格五項全部達標；weak 情境含達標與未達標 |
+| S6-r DSR（N＝6,353、11,748、4,766、4,759、14、2） | 24 | 24 | 1.7e-16 | 差異來自 NormalDist 與 scipy 的 cdf；例：strong M3 N＝14 為 0.99961226102612（S6-r 單項 ≥0.95） |
+| S6-r 年化 SR、SR0 | 48 | 48 | 1.8e-15 | SR0：N＝14 為 3.2477、N＝2 為 0.9710、N＝6,353 為 7.0023（與附帶報告 5.3 附表的 3.25、0.97、7.00 一致） |
+| S6-d 跨宣告最小 DSR（Q11） | 24 | 24 | 5.6e-17 | 工具所選最小值的鍵，其 DSR 也逐一相符（24/24）；B0050 的 d 與 σ*、宣告無關，同值並列時鍵名可能不同 |
+| S6 口徑 A／口徑 B 狀態 | 8 | 8 | — | strong M3：S6-r 的 DSR_B 0.9996 達到門檻，但 S6-d 最小值 8.5e-7，所以口徑 B 未達標，符合 5.3「S6-r 與 S6-d 皆 ≥0.95」的字面 |
+| p_raw（LW） | 48 | 48 | 0 | 例：strong M3/PRE/declared/BVOL 為 8.627628133028864e-07 |
+| p_B（N＝14）、p_B2（N＝2） | 96 | 96 | 0 | |
+| p_SPA_L1（層一） | 48 | 48 | 0 | 例：strong M4/TRAIN/declared/B0050 為 0.11（未飽和） |
+| p_A（口徑 A） | 48 | 48 | 0 | 等於 max(p_raw, min(1, N_missing·p_raw＋p_SPA), 1−min DSR_A)，N_missing＝11,746 |
+| 描述性結論 holds（A、B、B2） | 12 | 12 | — | strong M3：口徑 B、B2 成立，口徑 A 不成立；判讀為「暫定：原始 p 下全部成立」 |
+| B-VOL 判讀（4 次 judge 合併） | 2 | 2 | — | weak 為未打贏（確定），strong 為暫定 |
+| Q10 捨棄 | 1 | 1 | — | 已定案格 M4 的內部 judge 被改寫 verdict、final、beat、beat_provisional、beat_v15_rules、floors.beat、failed、branch、p_raw 後：
+|      |   |   |   | REPORT（去掉 run_utc、files）、judge 檔、excess 檔全部逐位元相同；報告與檔名中不出現 M4 的 judge、excess 或判讀 |
+合計 435 列，0 列不符。
+
+六、建議的後續程序
+------------------------------------------------------------------------------------------
+1. 工具組修正 B1、B2（建議一併修 I1～I3、m1～m5），依 14.3 揭露修正前後的 sha；B2 的檔名變更交總監在 DECISIONS 裁定。
+2. MON-B 只審 diff，重跑 test_mon_b.py（T1_AppendOnlyVsOnce、T2_NoReissuePath 須改為「可通過」的預期）與 test_govadd.py，並審新增的跨評估日串接測試。
+3. 通過後，由 MON-B 寫入 gov_addendum/CODE_GOVADD.sha256（MON-B 3）。在此之前，正式模式依設計拒跑（rc 5），不影響 forward 工具與 PREREG 判定。
+4. T5（benchlib v1.5 稽核）的結果若需修正 benchlib，依 I2 的程序處理，並在 2027-12-31 資料產生前記入 DECISIONS。
