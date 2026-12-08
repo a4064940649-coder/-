@@ -1,0 +1,709 @@
+#!/usr/bin/env python3
+"""T2（GOV_ADDENDUM_PREREG v2.2 第十一節）：附帶報告計算工具。
+4.2 的 judge（每評估日、每格、每個宣告各一次）、5.1(c) excess 輸出、5.1(d) B-VOL 判讀、5.1(e) 兩種口徑描述性 p（含 mtlib.spa 層一）、
+5.2 S1～S5、5.3 S6 DSR 兩口徑（S6 以口徑 B 為準，D-051；口徑 A 並列）與 D-020 配套欄、5.4 PBO 不適用、5.5 摘要。
+只用 benchlib v1.5（底線 v1.4／v1.3／v1.2）與 mtlib（第 1.4 節 sha；MT_SPEC v1.3）。只寫 agents/mix05/gov_addendum/。
+
+正式：python3 -I -B -W ignore agents/mix05/tools/govadd_t2_calc.py --real --eval-date 2027-12-31 \
+        --manifest-mon-ok <MON 已核對的 MANIFEST_D sha256> --freeze-receipt "<MON 收件紀錄（3.4）>" [--benchlib-mon-audited]
+回傳碼：0＝已寫 REPORT_<D>.json；3＝未完成（已寫 REPORT_INCOMPLETE 紀錄，視同未達標，修正後補跑）；5＝拒跑。
+MON-A2：N2-2 舊版 benchlib → BenchVersionError（未完成（輸入不符））；N2-3 judge 例外分類 → govadd_common.classify_bench_error。
+"""
+import sys
+sys.pycache_prefix = '/nonexistent/govadd_t2_no_pyc'
+import argparse
+import json
+import math
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import govadd_common as C  # noqa: E402
+import govadd_t1_export as T1  # noqa: E402
+import govadd_t4_manifest as T4  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+SQ = math.sqrt(C.ANN)
+PREREG_CELL_KEYS = ('strict', 'x2', 'n_switch', 'evaluable', 'K', 'K_x2', 'verdict', 'sharpe_diff_ci90', 'vs_C_SEL')
+
+
+class Params:
+    """4.1／4.2／4.5 寫死的參數。正式執行只准用預設值（is_official）；合成測試可替換訓練窗與 σ*（合成資料不可能有 2027 以後的日期）。"""
+
+    def __init__(self, train_start=None, train_end=None, sigma=None, spa_B=None, label='official'):
+        self.train_start = train_start or C.TRAIN_START
+        self.train_end = dict(train_end or C.TRAIN_END)
+        self.sigma = dict(sigma or C.SIGMA_STAR)
+        self.spa_B = int(spa_B or C.SPA_B)
+        self.label = label
+
+    def is_official(self):
+        return (self.train_start == C.TRAIN_START and self.train_end == dict(C.TRAIN_END) and self.sigma == dict(C.SIGMA_STAR)
+                and self.spa_B == C.SPA_B)
+
+
+class Ctx:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+# ================================================================ 數值小工具
+def _finite(*xs):
+    return all(x is not None and isinstance(x, (int, float, np.floating, np.integer)) and math.isfinite(float(x)) for x in xs)
+
+
+def dsr_safe(MT, x, n_trials):
+    """4.4(d)／8.3：SR̂、γ3、γ4、T＝mtlib.moments(日序列)；V＝每期 V；T ≤ 1、分母 ≤ 0 或結果非有限 → 無法評估（數值）。"""
+    sr, g3, g4, T = MT.moments(np.asarray(x, float))
+    base = dict(N=float(n_trials), T=int(T), gamma3=g3, gamma4=g4, V_ann=C.V_ANN, V_per=C.V_PER, sr_per=sr,
+                sr_ann=sr * SQ if _finite(sr) else float('nan'))
+    if T <= 1 or not _finite(sr, g3, g4):
+        return dict(base, dsr=None, status=C.ST_NUMERIC, why='T ≤ 1 或動差非有限')
+    den = 1.0 - g3 * sr + (g4 - 1.0) / 4.0 * sr * sr
+    if not (den > 0):
+        return dict(base, dsr=None, status=C.ST_NUMERIC, why=f'DSR 分母 {den} ≤ 0')
+    r = MT.dsr(sr, T, n_trials, C.V_PER, g3, g4)
+    if not _finite(r['dsr'], r['sr0']):
+        return dict(base, dsr=None, status=C.ST_NUMERIC, why='DSR 非有限')
+    return dict(base, dsr=float(r['dsr']), sr0_per=float(r['sr0']), sr0_ann=float(r['sr0']) * SQ, z=float(r['z']), status='ok')
+
+
+def caliber_status(entries, threshold=C.DSR_THRESHOLD):
+    """一組必須全部 ≥ 門檻的 DSR：任一有限值 < 門檻 → 未達標；否則任一數值問題 → 無法評估（數值）；否則達標。"""
+    vals = [e['dsr'] for e in entries]
+    if any(v is not None and v < threshold for v in vals):
+        return C.ST_FAIL
+    if any(v is None for v in vals):
+        return C.ST_NUMERIC
+    return C.ST_PASS
+
+
+# ================================================================ judge（4.2）
+def run_judges(ctx):
+    """每格、每個宣告各一次（參數寫死）。例外依 MON-A2 N2-3 分類；回傳 {(格, 宣告): dict(ok, out|status, error)}。"""
+    res = {}
+    for c in ctx.cells:
+        s = ctx.series[c]
+        r = s['r']
+        for k in C.DECLS:
+            try:
+                out = ctx.B.judge(r, ctx.p.train_start, ctx.p.train_end[k], r.index[0], r.index[-1],
+                                  strategy_start=r.index[0], strategy_sha256=s['sha'], declared_sigma=ctx.p.sigma[(c, k)],
+                                  p_adj=None, p_adj_source=None, with_sensitivity=True, data_ext=ctx.manifest)
+                C.check_judge_versions(out)
+                res[(c, k)] = dict(ok=True, out=out)
+            except Exception as e:                       # noqa: BLE001 — 一律 fail-closed 分類，不吞掉
+                st, msg = C.classify_bench_error(e)
+                res[(c, k)] = dict(ok=False, status=st, error=msg)
+    return res
+
+
+def bench_series(ctx, c, out):
+    """以 judge 輸出的 σ*、σ_ref、基期重建三基準評估窗序列（BENCH 4.5／MT 1.4），並以 judge sha256 欄逐一核對；不符＝未完成（序列不一致）。"""
+    B = ctx.B
+    base = pd.Timestamp(out['base'])
+    Db = B.Data(base, ext=ctx.manifest)
+    rf = pd.Series(Db.rf, index=Db.IDX)
+    sh = out['sha256']
+    if B.series_sha256(rf) != sh['rf']:
+        raise C.IncompleteSeries(f'{c}：重建 rf 與 judge sha256 不符')
+    os_, oe = (pd.Timestamp(x) for x in out['windows']['oos'])
+    win = lambda x: x[(x.index >= os_) & (x.index <= oe)]   # noqa: E731
+    b0 = win(B.b_0050(Db)['ret'].iloc[1:])
+    if B.series_sha256(b0) != sh['b0050']:
+        raise C.IncompleteSeries(f'{c}：重建 B-0050 與 judge sha256 不符')
+    res = {}
+    for lab, v in out['variants'].items():
+        bv = win(B.b_vol(Db, v['sigma_star'])['ret'].iloc[1:])
+        br = win(B.b_vol(Db, v['sigma_ref'])['ret'].iloc[1:])
+        if B.series_sha256(bv) != sh[f'{lab}:bvol'] or B.series_sha256(br) != sh[f'{lab}:bvol_ref']:
+            raise C.IncompleteSeries(f'{c}／{lab}：重建 B-VOL 或 B-VOL_REF 與 judge sha256 不符')
+        res[lab] = {'BVOL': bv, 'B0050': b0, 'BVOL_REF': br}
+    return Db, rf, win, res
+
+
+def h_of(v, X):
+    """MT 1.6／5.6(b2)：h 讀 variants[v].detail[X].h，無則 variants[v].h[X]；ex_post 無 h → None（d̃＝d，即 h＝1）。"""
+    h = (v.get('detail') or {}).get(X, {}).get('h')
+    if h is None:
+        h = (v.get('h') or {}).get(X)
+    return None if h is None else float(h)
+
+
+def excess_and_d(ctx, c, k, out):
+    """5.1(c) excess 檔與 d、d̃（同一 judge、同一 variant、同一基準）。回傳 {(v, X): dict(frame, d, dt, h)}。"""
+    B = ctx.B
+    Db, rf, win, bser = bench_series(ctx, c, out)
+    s_oos = win(ctx.series[c]['r'])
+    res = {}
+    for lab, v in out['variants'].items():
+        for X in C.BENCH_KEYS:
+            h = h_of(v, X)
+            fr = B.excess_frame(s_oos, bser[lab][X], rf, h=h, calendar=Db.IDX)
+            d = fr['excess']
+            dt = fr['excess_voladj'] if h is not None else fr['excess']
+            res[(lab, X)] = dict(frame=fr, d=d, dt=dt, h=h)
+    return res, rf
+
+
+# ================================================================ 5.1(b) 必報、5.1(d) 判讀
+def required_table(out):
+    rows = []
+    for lab, v in out['variants'].items():
+        for X in C.BENCH_KEYS:
+            d = v['detail'][X]
+            rows.append(dict(variant=lab, bench=X, sigma_source=v['sigma_source'], sigma_star=v['sigma_star'], sigma_ref=v['sigma_ref'],
+                             branch=v['branch'], primary=v['primary'], failed=v['failed'], h1_threshold=v['h1_threshold'],
+                             sensitive_to_benchmark_params=v['sensitive_to_benchmark_params'], sensitivity_w1_p=v['sensitivity_w1_p'],
+                             p_raw_lw=d['lw_p_one'], vol_ratio=d['vol_ratio'], excess_t_hac=d['excess_t_hac'],
+                             dtilde_t_hac=d.get('excess_voladj_t_hac'), h=d.get('h'), win12_share=d['win12_share'], risk_match=d['risk_match'],
+                             strategy={k: d['strategy'][k] for k in ('cagr', 'vol', 'sharpe', 'mdd_daily', 'mdd_monthend', 'calmar')},
+                             benchmark={k: d['benchmark'][k] for k in ('cagr', 'vol', 'sharpe', 'mdd_daily', 'mdd_monthend', 'calmar')}))
+    return rows
+
+
+def judge_summary(out):
+    return dict(verdict=out['verdict'], final=out['final'], beat=out['beat'], beat_provisional=out['beat_provisional'],
+                beat_v15_rules=out['beat_v15_rules'], floors=out['floors'], judge_core_sha256=out['judge_core_sha256'],
+                p_adj_source=out['p_adj_source'], variants={k: dict(branch=v['branch'], failed=v['failed'], sigma_source=v['sigma_source'])
+                                                           for k, v in out['variants'].items()})
+
+
+R_NOT_BEAT = '未打贏（確定）'
+R_PROV = '暫定：原始 p 下全部成立'
+R_BEAT = '打贏'
+
+
+def bvol_reading(outs):
+    """5.1(d)：任一 judge beat_provisional＝False → 未打贏（確定）；全部 final＝True 且 beat＝True → 打贏；否則暫定。"""
+    if any(not o['beat_provisional'] for o in outs):
+        return R_NOT_BEAT
+    if all(o['final'] is True and o['beat'] is True for o in outs):
+        return R_BEAT
+    return R_PROV
+
+
+READING_STATUS = {R_NOT_BEAT: C.ST_FAIL, R_PROV: C.ST_PROV, R_BEAT: C.ST_PASS}
+
+
+# ================================================================ 5.1(e) 描述性 p
+def w1_keys(B, branch):
+    req = getattr(B, '_REQ', {}).get(branch)
+    if req is None:
+        return None
+    return {X for X, cs in req.items() if 'W1' in cs}
+
+
+def required_w1_keys(B, out, v):
+    """v1.5 分支與各底線分支所要求 W1 鍵的聯集；任一底線取不到該 variant 的分支 → 三鍵全部要求（5.1(e) 較嚴）。
+    v1.2 底線只有單一分支，只在其 σ*＝該 variant σ* 時視為同一 variant 的分支。"""
+    fl = out.get('floors') or {}
+    vv = out['variants'][v]
+    br = [('v1.5', vv.get('branch')),
+          ('v1.4', ((fl.get('v1.4') or {}).get('branches') or {}).get(v)),
+          ('v1.3', ((fl.get('v1.3') or {}).get('branches') or {}).get(v)),
+          ('v1.2', (fl.get('v1.2') or {}).get('branch') if C.f64_equal((fl.get('v1.2') or {}).get('sigma_star_v12'), vv.get('sigma_star')) else None)]
+    keys, missing = set(), []
+    for tag, b in br:
+        kb = w1_keys(B, b) if b is not None else None
+        if kb is None:
+            missing.append(tag)
+        else:
+            keys |= kb
+    if missing:
+        return set(C.BENCH_KEYS), dict(branches=dict(br), missing=missing, rule='取不到底線分支 → 三鍵全部要求')
+    return keys, dict(branches=dict(br), missing=[])
+
+
+def spa_layer1(ctx, c, k, lab, X, dd):
+    """4.5／5.1(e)：層一族群 {M3, M4} 的 SPA（mtlib.spa，B＝10,000，種子 20261231）。候選欄＝本格 (宣告, variant, X) 的 d／d̃；
+    競爭欄＝他格同一 (宣告, variant) 對三種基準的同版序列（MT 4.4b(3)：三版各跑取最大）＋本格其他 variants 同版序列（MT 5.6(b2)）。
+    區塊長度 L0＝mtlib.block_length(D, cand_col＝0)，0.5L／L／2L（下限 1）取最大 p；T＜1,000 時 p＝max(p_c, p_u)（MT 4.5(a)）。"""
+    MT = ctx.MT
+    runs = []
+    others = [o for o in ctx.cells if o != c and (o, k) in dd]
+    for t in ('d', 'dt'):
+        cand = dd[(c, k)][(lab, X)][t].to_numpy(float)
+        sib = [dd[(c, k)][(v2, X)][t].to_numpy(float) for (v2, X2) in dd[(c, k)] if X2 == X and v2 != lab]
+        comps = []
+        for o in others:
+            for cv in C.BENCH_KEYS:
+                if (lab, cv) in dd[(o, k)]:
+                    s = dd[(o, k)][(lab, cv)][t]
+                    if s.index.equals(dd[(c, k)][(lab, X)][t].index):
+                        comps.append((f'{o}:{cv}', s.to_numpy(float)))
+        groups = comps if comps else [('（無他格序列）', None)]
+        for name, comp in groups:
+            cols = [cand] + ([comp] if comp is not None else []) + sib
+            D_ = np.column_stack(cols)
+            L0 = MT.block_length(D_, cand_col=0)
+            for mult in C.SPA_MULTS:
+                L = max(1.0, mult * L0)
+                r = MT.spa(D_, B=ctx.p.spa_B, mean_block=L, seed=C.SPA_SEED, chunk=2000)
+                p = max(r['p_c'], r['p_u']) if len(cand) < C.SPA_T_CONSERVATIVE else r['p_c']
+                runs.append(dict(version=t, competitor=name, n_sibling=len(sib), K=D_.shape[1], T=len(cand), L_base=L0, L=L,
+                                 p_c=r['p_c'], p_u=r['p_u'], p_used=p))
+    top = max(runs, key=lambda z: z['p_used'])
+    return top['p_used'], dict(n_runs=len(runs), argmax=top, family=sorted([c] + others), note='p 為下界（層一族群，MT 4.6(a)）')
+
+
+def descriptive_p(ctx, dd, outs_ok):
+    """5.1(e) 每格、每 variant、每基準：口徑 A p_A、口徑 B p_B（N＝14）、敏感度 p_B2（N＝2）。只報告，不交給 judge。"""
+    N, NU = ctx.N, ctx.N_upper
+    NM = max(N - C.N_FAMILY, NU - C.N_FAMILY)
+    rows = {}
+    for (c, k), out in outs_ok.items():
+        for lab, v in out['variants'].items():
+            for X in C.BENCH_KEYS:
+                p_raw = float(v['p_raw'][X])
+                e = dd[(c, k)][(lab, X)]
+                dsrs = {f'{t}:{nm}': dsr_safe(ctx.MT, e[t], n) for t in ('d', 'dt') for nm, n in (('N', N), ('N_upper', NU))}
+                p_spa, spa_info = spa_layer1(ctx, c, k, lab, X, dd)
+                if any(x['dsr'] is None for x in dsrs.values()):
+                    p_A, why = None, '口徑 A 的 DSR 無法評估（數值），p_A 不可得（W1 描述視為不成立）'
+                else:
+                    dmin = min(x['dsr'] for x in dsrs.values())
+                    p_A = max(p_raw, min(1.0, NM * p_raw + p_spa), 1.0 - dmin)
+                    why = ''
+                p_B = min(1.0, C.N_B * p_raw)
+                p_B2 = min(1.0, C.N_B_SENS * p_raw)
+                rows[(c, k, lab, X)] = dict(cell=c, decl=k, variant=lab, bench=X, p_raw=p_raw, N=N, N_upper=NU, N_missing=NM,
+                                            p_spa_l1=p_spa, spa=spa_info, dsr_A={kk: vv['dsr'] for kk, vv in dsrs.items()},
+                                            p_A=p_A, p_B=p_B, p_B2=p_B2,
+                                            w1_A=bool(p_A is not None and max(p_raw, p_A) < C.ALPHA),
+                                            w1_B=bool(max(p_raw, p_B) < C.ALPHA), w1_B2=bool(max(p_raw, p_B2) < C.ALPHA), note=why)
+    return rows
+
+
+def descriptive_conclusion(ctx, c, reading, prow, outs_ok):
+    """「口徑 X 下打贏（未經管線定版）」：(d) 為暫定，且本格所有 judge 的所有 variant 在要求鍵聯集上 W1 描述皆成立。"""
+    out = {}
+    keysets = {}
+    for (cc, k), o in outs_ok.items():
+        if cc != c:
+            continue
+        for lab in o['variants']:
+            ks, info = required_w1_keys(ctx.B, o, lab)
+            keysets[f'{k}/{lab}'] = dict(keys=sorted(ks), **info)
+    for cal in ('A', 'B', 'B2'):
+        ok = reading == R_PROV
+        fails = []
+        for (cc, k), o in outs_ok.items():
+            if cc != c:
+                continue
+            for lab in o['variants']:
+                for X in keysets[f'{k}/{lab}']['keys']:
+                    if not prow[(c, k, lab, X)][f'w1_{cal}']:
+                        ok = False
+                        fails.append(f'{k}/{lab}/{X}')
+        out[cal] = dict(holds=bool(ok), text=(f'口徑 {cal} 下打贏（未經管線定版）' if ok else f'口徑 {cal} 下未打贏'), failed_keys=fails)
+    out['required_keys'] = keysets
+    return out
+
+
+# ================================================================ 5.2 S1～S5
+def rf_for(ctx, base, idx):
+    """A-B2(a)：rf＝pd.Series(benchlib.Data(IDX[t0], ext＝MANIFEST_D).rf, index＝該 Data 的 IDX).reindex(r_c.index)；缺值即未完成（輸入不符），不補值。"""
+    D0 = ctx.B.Data(base, ext=ctx.manifest)
+    rf = pd.Series(D0.rf, index=D0.IDX).reindex(idx)
+    if rf.isna().any():
+        raise C.IncompleteInput(f'5.2：rf 在評估窗缺 {int(rf.isna().sum())} 日（不得補值）')
+    return rf, D0.IDX
+
+
+def complete_years(cal, base, end, end_is_year_end, years):
+    """S3 可評估條件「至少 1 個完整日曆年」：該年全部市場交易日都在 (基期, oos_end] 內。最後一年只有在 oos_end 為該年最後交易日
+    （forward_eval_v7 窗末規則；end_is_year_end）時才算完整（日曆可能只延伸到 oos_end，無法自行確認）。"""
+    out = []
+    for y in years:
+        dy = cal[cal.year == y]
+        if len(dy) == 0 or dy.min() <= base:
+            continue
+        if y < end.year:
+            out.append(y)
+        elif y == end.year and end_is_year_end and dy.max() == end:
+            out.append(y)
+    return out
+
+
+def rolling12_count(r, base):
+    nav0 = pd.concat([pd.Series([1.0], index=[pd.Timestamp(base)]), (1 + r).cumprod()])
+    me = nav0.groupby(nav0.index.to_period('M')).last()
+    return int((me / me.shift(12) - 1).dropna().size)
+
+
+def s1_s5(ctx, c):
+    s = ctx.series[c]
+    r, base = s['r'], s['base']
+    rf, cal = rf_for(ctx, base, r.index)
+    m = ctx.B.metrics(r, rf, base)
+    y1 = int(r.index[0].year)
+    nav = (1 + r).cumprod()
+    NAV1 = float(nav[nav.index.year == y1].iloc[-1])
+    in_y = y1 in m['yearly']
+    n_loss_star = int(m['n_loss_years'] + (1 if (not in_y and NAV1 < 1) else 0))
+    if in_y:
+        worst_star = m['worst_year']
+    else:
+        cand = [x for x in (m['worst_year'], NAV1 - 1) if _finite(x)]
+        worst_star = min(cand) if cand else float('nan')
+    years = sorted(set(int(y) for y in r.index.year))
+    Y = len(years)
+    allowed = (3 * Y) // 19
+    comp = complete_years(cal, base, r.index[-1], ctx.end_is_year_end, years)
+    n12 = rolling12_count(r, base)
+    ge = lambda v, th: bool(_finite(v) and v >= th)   # noqa: E731（非有限值 → 不成立，取嚴）
+    st = {}
+    st['S1'] = C.ST_PASS if ge(m['cagr'], C.S_TH['S1']) else C.ST_FAIL
+    st['S2'] = C.ST_PASS if ge(m['mdd_monthend'], C.S_TH['S2']) else C.ST_FAIL
+    st['S3'] = C.ST_SAMPLE if not comp else (C.ST_PASS if (n_loss_star <= allowed and ge(worst_star, C.S_TH['S3_WORST'])) else C.ST_FAIL)
+    st['S4'] = C.ST_SAMPLE if n12 < C.S4_MIN_WINDOWS else (C.ST_PASS if ge(m['pos12_share'], C.S_TH['S4']) else C.ST_FAIL)
+    st['S5'] = C.ST_PASS if ge(m['sharpe'], C.S_TH['S5']) else C.ST_FAIL
+    vals = dict(S1=m['cagr'], S2=m['mdd_monthend'], S3=dict(n_loss_years_star=n_loss_star, worst_year_star=worst_star, allowed_loss_years=allowed, Y=Y,
+                                                           years=years, complete_years=comp, y1=y1, NAV1=NAV1, y1_in_yearly=in_y, yearly=m['yearly']),
+                S4=dict(pos12_share=m['pos12_share'], n_windows=n12), S5=m['sharpe'])
+    return dict(metrics=m, values=vals, status=st), rf
+
+
+def s15_all(st):
+    v = [st[k] for k in ('S1', 'S2', 'S3', 'S4', 'S5')]
+    if len(set(v)) == 1 and v[0] in (C.ST_INTERIM, C.ST_SAMPLE, C.ST_UNVERIFIED):
+        return v[0]
+    if all(x == C.ST_PASS for x in v):
+        return '全部達標'
+    if any(x in (C.ST_FAIL, C.ST_INC_INPUT, C.ST_INC_SERIES) for x in v):
+        return '未全部達標'
+    return '無法全部評估'
+
+
+def bench_s15_values(outs_ok, c):
+    """5.2 另報（不判）：同期 B-0050、B-VOL（與 B-VOL_REF）的 S1～S5 數值（取自各 judge 的 declared variant）。"""
+    res = {}
+    for (cc, k), o in outs_ok.items():
+        if cc != c:
+            continue
+        v = o['variants'].get('declared') or next(iter(o['variants'].values()))
+        res[k] = {X: {kk: v['detail'][X]['benchmark'][kk] for kk in ('cagr', 'mdd_monthend', 'n_loss_years', 'worst_year', 'pos12_share', 'sharpe')}
+                  for X in C.BENCH_KEYS}
+    return res
+
+
+# ================================================================ 5.3 S6
+S6_COLS = (('DSR_A_full', 'N'), ('DSR_A_upper', 'N_upper'), ('DSR_A_hist', 'hist'), ('DSR_A_prereg', 'prereg'), ('DSR_B', 'B'), ('DSR_B_sens', 'B_sens'))
+
+
+def s6_ns(ctx):
+    return dict(N=ctx.N, N_upper=ctx.N_upper, hist=C.N_HIST, prereg=C.N_PREREG, B=C.N_B, B_sens=C.N_B_SENS)
+
+
+def s6(ctx, c, rf, dd):
+    ns = s6_ns(ctx)
+    x = ctx.series[c]['r'] - rf
+    s6r = {col: dsr_safe(ctx.MT, x, ns[n]) for col, n in S6_COLS}
+    s6d = {}
+    for col, n in S6_COLS:
+        ents = []
+        for (cc, k), e in dd.items():
+            if cc != c:
+                continue
+            for (lab, X), z in e.items():
+                for t in ('d', 'dt'):
+                    q = dsr_safe(ctx.MT, z[t], ns[n])
+                    ents.append(dict(key=f'{k}/{lab}/{X}/{t}', **q))
+        fin = [q for q in ents if q['dsr'] is not None]
+        mn = min(fin, key=lambda q: q['dsr']) if fin else None
+        s6d[col] = dict(min=mn, n_series=len(ents), n_numeric_fail=len(ents) - len(fin), all=ents)
+    need_A = [s6r['DSR_A_full'], s6r['DSR_A_upper']] + [q for col in ('DSR_A_full', 'DSR_A_upper') for q in s6d[col]['all']]
+    need_B = [s6r['DSR_B']] + s6d['DSR_B']['all']
+    return dict(S6_r=s6r, S6_d={k: dict(min=v['min'], n_series=v['n_series'], n_numeric_fail=v['n_numeric_fail']) for k, v in s6d.items()},
+                S6_d_all={k: v['all'] for k, v in s6d.items()},
+                status_A=caliber_status(need_A), status_B=caliber_status(need_B),
+                status_B_sens=caliber_status([s6r['DSR_B_sens']] + s6d['DSR_B_sens']['all']),
+                conclusion=C.S6_RULING)
+
+
+def hist_s6r(ctx, path):
+    """5.3 D-020 配套（只報告，標「非盲、描述」）：歷史診斷 nav_hist（2008-01～2026-10）M3、M4 的 S6-r，同一 V、報告時帳尾 N／N_upper。"""
+    df = pd.read_csv(path, parse_dates=['date']).set_index('date').sort_index()
+    out = dict(label='非盲、描述（D-020 配套；只報告）', source=str(path), source_sha256=C.sha_file(path))
+    for c in C.CELLS:
+        nav = df[c].astype(float)
+        r = nav.pct_change().iloc[1:]
+        D0 = ctx.B.Data(nav.index[0])
+        rf = pd.Series(D0.rf, index=D0.IDX).reindex(r.index)
+        if rf.isna().any() or r.isna().any():
+            out[c] = dict(status='無法計算（rf 或報酬在歷史段有缺日；描述欄不補值）', n_rf_missing=int(rf.isna().sum()))
+            continue
+        x = r - rf
+        out[c] = dict(window=[str(r.index[0].date()), str(r.index[-1].date())],
+                      DSR_A_full=dsr_safe(ctx.MT, x, ctx.N), DSR_A_upper=dsr_safe(ctx.MT, x, ctx.N_upper))
+    return out
+
+
+# ================================================================ 5.5 狀態彙整
+def cell_flags(ctx, c):
+    fin = ((ctx.J.get('final') or {}).get(c) or {})
+    interim = (ctx.E == C.INTERIM_DATE) or fin.get('status') == 'interim'
+    final = fin.get('status') in ('settled', 'closed_unverified') and fin.get('settled_on') == ctx.E
+    return interim, final
+
+
+GOV_COLS = ('BVOL', 'DESC_A', 'DESC_B', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6_A', 'S6_B')
+
+
+def statuses(ctx, c, computed, sample):
+    """優先序：未完成（另由呼叫端處理）＞中期只描述（6.1）＞樣本不足（8.1；最終報告→未能驗證，8.7）＞項目判讀；
+    benchlib v1.5 未經 MON 稽核時 B-VOL 相關欄一律「暫定」（8.5、MON-B 2）。"""
+    interim, final = cell_flags(ctx, c)
+    if interim:
+        return {k: C.ST_INTERIM for k in GOV_COLS}, '中期只描述（6.1）'
+    if sample:
+        st = C.ST_UNVERIFIED if final else C.ST_SAMPLE
+        return {k: st for k in GOV_COLS}, ('未能驗證（8.7：最終附帶報告仍樣本不足）' if final else '無法評估（樣本不足）（8.1）')
+    st = dict(computed)
+    if not ctx.benchlib_audited:
+        for k in ('BVOL', 'DESC_A', 'DESC_B'):
+            st[k] = C.ST_PROV
+    return st, ''
+
+
+def summary_row(ctx, c, st, note, extra):
+    fin = ((ctx.J.get('final') or {}).get(c) or {})
+    s15 = {k: st[k] for k in ('S1', 'S2', 'S3', 'S4', 'S5')}
+    return dict(cell=c, prereg_verdict_copy=fin.get('verdict'), prereg_cells_verdict_copy=((ctx.J.get('cells') or {}).get(c) or {}).get('verdict'),
+                **{k: st[k] for k in GOV_COLS}, S1_S5_all=s15_all(s15), S6=st['S6_B'], S6_rule=C.S6_RULING, note=note, **(extra or {}))
+
+
+# ================================================================ 主計算
+def compute(ctx):
+    """回傳 (report dict, judge 輸出, excess 檔)。未完成一律丟 IncompleteInput／IncompleteSeries（呼叫端寫 REPORT_INCOMPLETE）。"""
+    jres = run_judges(ctx)
+    inc = {kk: v for kk, v in jres.items() if not v['ok'] and v['status'] in (C.ST_INC_INPUT, C.ST_INC_SERIES)}
+    if inc:
+        raise C.IncompleteInput('judge：' + '；'.join(f'{c}/{k}：{v["error"]}' for (c, k), v in inc.items()))
+    sample_cells = {c for (c, k), v in jres.items() if not v['ok'] and v['status'] == C.ST_SAMPLE}
+    outs_ok = {kk: v['out'] for kk, v in jres.items() if v['ok']}
+    dd, excess_files, rfs = {}, {}, {}
+    for (c, k), out in outs_ok.items():
+        dd[(c, k)], _ = excess_and_d(ctx, c, k, out)
+        for (lab, X), e in dd[(c, k)].items():
+            fn = ctx.B.excess_filename(C.STRATEGY_CODE[c], C.BENCH_FILE_CODE[X], f'oosF{ctx.E[:4]}')
+            excess_files[f'excess_{ctx.E}/{c}_{k}_{lab}/{fn}'] = e['frame'].to_csv(float_format='%.17g')
+    reading = bvol_reading(list(outs_ok.values())) if outs_ok else None
+    per_cell_reading = {c: bvol_reading([o for (cc, k), o in outs_ok.items() if cc == c]) for c in ctx.cells
+                        if any(cc == c for (cc, _) in outs_ok)}
+    prow = descriptive_p(ctx, dd, outs_ok) if outs_ok else {}
+    cells_rep, summary = {}, []
+    for c in ctx.cells:
+        n = int(len(ctx.series[c]['r']))
+        sample = (n < C.E1_MIN_DAYS) or (c in sample_cells)
+        rep = dict(n_days=n, sample_insufficient_8_1=dict(a_n_lt_400=bool(n < C.E1_MIN_DAYS), b_judge_sample_error=bool(c in sample_cells)))
+        s15, rf = s1_s5(ctx, c)
+        rep['S1_S5'] = s15
+        rep['S1_S5_bench_values'] = bench_s15_values(outs_ok, c)
+        if c in sample_cells:
+            rep['S6'] = dict(note='judge 因評估窗內策略資料過少報錯（8.1(b)），S6-d 不可得', S6_r={col: dsr_safe(ctx.MT, ctx.series[c]['r'] - rf, s6_ns(ctx)[nn])
+                                                                                       for col, nn in S6_COLS})
+            st6A = st6B = C.ST_SAMPLE
+            desc = None
+        else:
+            rep['S6'] = s6(ctx, c, rf, {kk: v for kk, v in dd.items() if kk[0] == c})
+            st6A, st6B = rep['S6']['status_A'], rep['S6']['status_B']
+            desc = descriptive_conclusion(ctx, c, reading, prow, outs_ok)
+        rep['descriptive_conclusion'] = desc
+        computed = dict(BVOL=READING_STATUS.get(reading, C.ST_SAMPLE), DESC_A=(C.ST_PROV if desc and desc['A']['holds'] else C.ST_FAIL),
+                        DESC_B=(C.ST_PROV if desc and desc['B']['holds'] else C.ST_FAIL), S6_A=st6A, S6_B=st6B, **s15['status'])
+        st, note = statuses(ctx, c, computed, sample)
+        rep['status'] = st
+        rep['computed_before_overrides'] = computed
+        cells_rep[c] = rep
+        summary.append(summary_row(ctx, c, st, note, dict(bvol_reading_text=reading, desc_A_text=(desc or {}).get('A', {}).get('text'),
+                                                           desc_B_text=(desc or {}).get('B', {}).get('text'),
+                                                           desc_B2_sens_text=(desc or {}).get('B2', {}).get('text'))))
+    report = dict(
+        header=C.SUMMARY_HEADER, addendum_sha256=C.ADDENDUM_SHA, eval_date=ctx.E, run_utc=ctx.run_utc, params=ctx.p.label,
+        official_params=ctx.p.is_official(),
+        prereg_copy=dict(json_sha256=ctx.jsha, window=ctx.J.get('window'), e50=ctx.J.get('e50'),
+                         cells={c: ({k: ctx.J['cells'][c].get(k) for k in PREREG_CELL_KEYS} if not ctx.J['cells'][c].get('locked') else ctx.J['cells'][c])
+                                for c in C.CELLS if c in (ctx.J.get('cells') or {})},
+                         overall=ctx.J.get('overall'), interim=ctx.J.get('interim'), final=ctx.J.get('final'), note='5.0：只抄、不算'),
+        inputs=ctx.inputs_info,
+        bvol=dict(reading_5_1_d=reading, reading_status=READING_STATUS.get(reading), per_cell_reading_reference=per_cell_reading,
+                  rule='5.1(d)：當日全部 judge 合併取嚴（字面「4 次 judge 全部合併」）；per_cell_reading_reference 只供參考（見 OPEN_QUESTIONS Q1）',
+                  benchlib_v15_mon_audited=bool(ctx.benchlib_audited),
+                  judges={f'{c}_{k}': (judge_summary(v['out']) if v['ok'] else dict(status=v['status'], error=v['error'])) for (c, k), v in jres.items()},
+                  required_5_1_b={f'{c}_{k}': required_table(o) for (c, k), o in outs_ok.items()}),
+        descriptive_p_5_1_e=[dict(v, spa=v['spa']) for v in prow.values()],
+        cells=cells_rep,
+        pbo_5_4='不適用／樣本不足（5.4）',
+        trials=dict(N=ctx.N, N_upper=ctx.N_upper, N_hist=C.N_HIST, N_prereg=C.N_PREREG, N_B=C.N_B, N_B_sens=C.N_B_SENS,
+                    N_missing=max(ctx.N - C.N_FAMILY, ctx.N_upper - C.N_FAMILY), V_ann=C.V_ANN, V_per=C.V_PER, registry=ctx.registry_info),
+        s6_ruling=C.S6_RULING,
+        summary_header=C.SUMMARY_HEADER, summary=summary,
+        notes=['「未完成」在摘要表與任何對外說明中一律視同「未達標」（8.4）。',
+               '不得寫成「MIX-05 經治理標準通過／不通過」；MIX-05 結論一律先寫 PREREG 判定（0.2(4)）。',
+               '本報告不新增候選，N＋0（第九節）；禁止任何「任一基準／任一口徑／任一 σ* 過即算」的讀法（9.3(a)）。'])
+    if ctx.E == C.EVAL_DATES[0] and ctx.nav_hist is not None:
+        report['hist_s6r_D020'] = hist_s6r(ctx, ctx.nav_hist)
+    judge_files = {f'judge_{c}_{k}_{ctx.E}.json': ctx.B.judge_json(v['out']) for (c, k), v in jres.items() if v['ok']}
+    return report, judge_files, excess_files
+
+
+def incomplete_report(ctx_like, err):
+    st = err.status if isinstance(err, C.GovAddError) and err.status else C.ST_INC_INPUT
+    rows = [dict(cell=c, **{k: st for k in GOV_COLS}, S6=st, S1_S5_all='未全部達標', note=f'未完成：{err}（8.4：視同未達標，修正後補跑）')
+            for c in getattr(ctx_like, 'cells', C.CELLS)]
+    return dict(header=C.SUMMARY_HEADER, addendum_sha256=C.ADDENDUM_SHA, eval_date=ctx_like.E, run_utc=ctx_like.run_utc,
+                status=st, error=f'{type(err).__name__}：{err}', summary_header=C.SUMMARY_HEADER, summary=rows,
+                rule='8.4：未完成不是終局；修正來源、交新版 MANIFEST 或修正程式（14.3）後依 6.2 逾期照跑（late＝true），重跑次數與原因全部揭露。')
+
+
+def write_outputs(out, ctx, report, judge_files, excess_files):
+    for name, txt in judge_files.items():
+        report.setdefault('files', {})[name] = out.write_new(name, txt)
+    for name, txt in excess_files.items():
+        report.setdefault('files', {})[name] = out.write_new(name, txt)
+    report['files']['REPORT'] = f'REPORT_{ctx.E}.json'
+    return out.write_new(f'REPORT_{ctx.E}.json', C.dumps(report))
+
+
+def write_incomplete(out, ctx_like, err):
+    rep = incomplete_report(ctx_like, err)
+    name = f'REPORT_INCOMPLETE_{ctx_like.E}_{ctx_like.run_utc.replace(":", "").replace("-", "")}.json'
+    out.write_new(name, C.dumps(rep))
+    return name, rep
+
+
+# ================================================================ 序列載入（3.4 凍結列核對）
+def load_series(out, E, rec, B):
+    rows = [x for x in C.parse_freeze(out.read_text(C.FREEZE_NAME)) if x['eval_date'] == E]
+    series = {}
+    for c in rec['cells']:
+        rr = [x for x in rows if x['cell'] == c]
+        if len(rr) != 1:
+            raise C.IncompleteSeries(f'{c}：FREEZE_GOVADD.txt 中評估日 {E} 的凍結列數 {len(rr)} ≠ 1（3.4）')
+        txt = out.read_text(T1.series_name(E, c))
+        if txt is None:
+            raise C.IncompleteSeries(f'{c}：序列檔不存在')
+        base, nav, r = T1.read_series_csv(txt)
+        sha = B.series_sha256(r)
+        row = rr[0]
+        if sha != row['series_sha256'] or sha != rec['series'][c]['series_sha256']:
+            raise C.IncompleteSeries(f'{c}：序列 sha {sha[:16]}… 與凍結列／T1 紀錄不同')
+        if str(r.index[0].date()) != row['strategy_start'] or str(r.index[-1].date()) != row['end'] or int(row['n']) != len(r):
+            raise C.IncompleteSeries(f'{c}：序列首日／末日／筆數與凍結列不同')
+        if str(base.date()) != rec['base_date']:
+            raise C.IncompleteSeries(f'{c}：序列基期與 T1 紀錄不同')
+        series[c] = dict(base=base, nav=nav, r=r, sha=sha)
+    return series
+
+
+def load_registry():
+    """7.4：帳尾 N／N_upper（gov03_registry.tail()，其內先 verify）。"""
+    p = C.GOV_DIR / 'gov03_registry.py'
+    m = C._load_by_path('gov03_registry', p) if 'gov03_registry' not in sys.modules else sys.modules['gov03_registry']
+    try:
+        t = m.tail()
+    except Exception as e:                           # noqa: BLE001
+        raise C.IncompleteInput(f'7.4：gov03_registry verify／tail 不通過：{e}')
+    return int(t['N']), int(t['N_upper']), dict(t, gov03_registry_sha256=C.sha_file(p))
+
+
+# ================================================================ 正式執行
+def run_real(E, manifest_mon_ok, freeze_receipt, benchlib_audited=False, git=None, now_utc=None):
+    if E not in C.EVAL_DATES:
+        raise C.Refused(f'評估日只能是 {C.EVAL_DATES}（6.1）')
+    run_utc = now_utc or C.utc_now()
+    out = C.OutDir(C.GOVADD, official=True)
+    git = git or C.GitRepo()
+    code_info = C.verify_code_govadd(official=True)
+    if out.exists(f'REPORT_{E}.json') or any(b is not None for _, b in git.commits_touching(out.root / f'REPORT_{E}.json')):
+        raise C.Refused(f'REPORT_{E}.json 已產出過（同一評估日只寫一次）')
+    if not (freeze_receipt or '').strip():
+        raise C.Refused('3.4：須 MON 確認收件凍結列後才可計算指標（--freeze-receipt）')
+    jpath = C.FWD / f'forward_eval_v7_{E}.json'
+    jb, _ = C.require_committed_and_pushed(git, jpath, jpath.name)
+    J = C.json_loads_strict(jb, jpath.name)
+    recb, _ = C.require_committed_and_pushed(git, out.root / T1.record_name(E), T1.record_name(E))
+    rec = C.json_loads_strict(recb, T1.record_name(E))
+    if rec.get('forward_json', {}).get('sha256') != C.sha_bytes(jb):
+        raise C.Refused('T1 紀錄引用的 forward JSON sha 與現檔不同')
+    C.require_committed_and_pushed(git, out.root / C.FREEZE_NAME, C.FREEZE_NAME)
+    bad = C.check_locks()
+    if bad:
+        raise C.Refused(f'第一節凍結檔 sha 不符：{bad[:3]}')
+    pre = C.snapshot(C.ledger_paths(E))
+    ctx = Ctx(E=E, J=J, jsha=C.sha_bytes(jb), cells=list(rec['cells']), run_utc=run_utc, p=Params(), benchlib_audited=bool(benchlib_audited),
+              end_is_year_end=None, nav_hist=C.MIX5 / 'nav_hist.csv.gz', manifest=None)
+    try:
+        ctx.B = C.load_benchlib()
+        ctx.MT = C.load_mtlib()
+        mpath = out.root / T4.manifest_name(E)
+        v = T4.validate_manifest(ctx.B, mpath, E, rec)
+        if not v['ok']:
+            raise C.IncompleteInput('MANIFEST_D：' + '；'.join(v['errors']))
+        if v['info']['manifest_sha256'] != (manifest_mon_ok or ''):
+            raise C.IncompleteInput('MANIFEST_D 未經 MON 核對（--manifest-mon-ok 與清單 sha 不同或未給；7.2、8.4）')
+        ctx.manifest = str(mpath)
+        ctx.N, ctx.N_upper, reg = load_registry()
+        ctx.registry_info = reg
+        ctx.series = load_series(out, E, rec, ctx.B)
+        ctx.end_is_year_end = bool(rec['oos_end'] == J['window']['end'])     # forward_eval_v7 窗末＝該年證交所最後交易日
+        ctx.inputs_info = dict(forward_json_sha256=ctx.jsha, t1_record_sha256=C.sha_bytes(recb), manifest=v['info'], manifest_mon_ok=manifest_mon_ok,
+                               freeze_receipt=freeze_receipt, code=code_info, ledger_sha_pre=pre,
+                               deadline_6_2=dict(t1_lag_trading_days=rec.get('lag_trading_days'), late=rec.get('late'),
+                                                 rule='窗末後第 20 個交易日內；逾期照跑並揭露（late＝true）'))
+        report, jf, ef = compute(ctx)
+        post = C.snapshot(C.ledger_paths(E))
+        if C.diff_snapshot(pre, post):
+            raise C.Refused(f'0.2(1)：執行期間帳本或 forward 紀錄被改動：{C.diff_snapshot(pre, post)}')
+        report['inputs']['ledger_sha_post'] = post
+    except (C.IncompleteInput, C.IncompleteSeries) as e:
+        name, _ = write_incomplete(out, ctx, e)
+        print(f'[{E}] 未完成：{e}（已寫 {name}；視同未達標，修正後補跑）')
+        return 3
+    sha = write_outputs(out, ctx, report, jf, ef)
+    for r in report['summary']:
+        print(r)
+    print(f'已寫 REPORT_{E}.json（sha256 {sha}）；請 MON-C 獨立重算後發布，並請總監 commit gov_addendum/')
+    return 0
+
+
+# ================================================================ 合成執行（測試與 MON-B 示範；不得用真實前推資料）
+def run_synthetic(folder, E, J, jsha, series, N, N_upper, params, manifest=None, end_is_year_end=True, benchlib_audited=False,
+                  nav_hist=None, write=True, B=None, MT=None):
+    out = C.OutDir(Path(folder) / 'gov_addendum', official=False) if write else None
+    ctx = Ctx(E=E, J=J, jsha=jsha, cells=[c for c in C.CELLS if c in series], series=series, N=int(N), N_upper=int(N_upper),
+              registry_info=dict(source='synthetic（注入）'), p=params, manifest=manifest, end_is_year_end=end_is_year_end,
+              benchlib_audited=benchlib_audited, nav_hist=nav_hist, run_utc=C.utc_now(), inputs_info=dict(synthetic=True),
+              B=B or C.load_benchlib(), MT=MT or C.load_mtlib())
+    try:
+        report, jf, ef = compute(ctx)
+    except (C.IncompleteInput, C.IncompleteSeries) as e:
+        rep = incomplete_report(ctx, e)
+        if write:
+            write_incomplete(out, ctx, e)
+        return rep, None, None
+    if write:
+        write_outputs(out, ctx, report, jf, ef)
+    return report, jf, ef
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--real', action='store_true', required=True)
+    ap.add_argument('--eval-date', required=True)
+    ap.add_argument('--manifest-mon-ok', default='')
+    ap.add_argument('--freeze-receipt', default='')
+    ap.add_argument('--benchlib-mon-audited', action='store_true', help='benchlib v1.5 已通過 MON 稽核（D-026／T5）；未給時 B-VOL 相關欄一律「暫定」')
+    a = ap.parse_args()
+    try:
+        sys.exit(run_real(a.eval_date, a.manifest_mon_ok, a.freeze_receipt, a.benchlib_mon_audited))
+    except C.Refused as e:
+        print(f'拒跑：{e}')
+        sys.exit(5)
+
+
+if __name__ == '__main__':
+    main()

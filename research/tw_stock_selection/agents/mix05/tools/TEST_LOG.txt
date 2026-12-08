@@ -1,0 +1,97 @@
+MIX-05 附帶報告工具 T1／T2／T4 測試紀錄（TEST_LOG）
+==========================================================================================
+執行 UTC 開始 2026-12-08T05:23:24Z；python 3.13.18、numpy 2.5.3、pandas 3.0.5、scipy 1.18.1；python3 -I -B -W ignore
+命令：TMPDIR=<scratchpad>/tt3 python3 -I -B -W ignore agents/mix05/tools/test_govadd.py   （測試輸出全寫在 TMPDIR，不寫 agents/mix05/）
+定版核對：GOV_ADDENDUM_PREREG.txt sha256 實測 8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b（＝D-050 定版值）；第一節凍結檔 37 項 sha 全部相符（test_locks_all_match）。
+資料紀律：只用合成資料（凍結 make_synth、numpy 亂數）；合成報酬日期全部 ≤ 2026-11-30；未讀 live_tracking、NEW-06*、MIX-07 序列、被排除資料夾、
+          MIX-05 前推序列與 nav_hist 真實內容（D-020 配套欄以合成淨值檔測試）；未改任何帳本或 governance 檔；未 commit。
+結果：45 項全部通過（OK），結束碼 0。
+
+一、MON-A2 三點提醒對應的測試
+  N2-1 real_gate 組號核對：TestMonA2_N2_1_GateSet（6 項：同組通過且載入順序＝forward_eval_v7；組號不同→未完成（序列不一致）且未呼叫任何 load；manifest 不同；inputs 缺欄；loader 拒絕→未完成（輸入不符）；F2 放行不同）
+  N2-2 舊版 benchlib 報錯：TestMonA2_N2_2_OldBenchlib（6 項：v1.4 當 benchlib.py、底線被換、底線缺檔、judge 輸出 spec_version／sha／底線缺項、mtlib 舊版 → BenchVersionError＝未完成（輸入不符））
+  N2-3 BenchInputError 優先順序：TestMonA2_N2_3_ErrorPriority（3 項：訊息分類；真實 judge 遇非交易日→未完成；n＜400 且輸入錯誤→整份未完成，優先於樣本不足）
+
+二、unittest 逐項輸出
+test_load_series_tamper (__main__.TestChain.test_load_series_tamper) ... ok
+test_t1_to_t4_to_t2_calendar_mismatch (__main__.TestChain.test_t1_to_t4_to_t2_calendar_mismatch)
+合成引擎日曆（工作日）與 benchlib 市場日曆不同 → T4 核對與 T2 judge 都必須得到「未完成（輸入不符）」（13.7），不得取交集。 ... ok
+test_addendum_sha (__main__.TestCommon.test_addendum_sha) ... ok
+test_constants_literal (__main__.TestCommon.test_constants_literal) ... ok
+test_f64_equal (__main__.TestCommon.test_f64_equal) ... ok
+test_git_rules (__main__.TestCommon.test_git_rules) ... ok
+test_locks_all_match (__main__.TestCommon.test_locks_all_match) ... ok
+test_outdir_guards (__main__.TestCommon.test_outdir_guards) ... ok
+test_loader_refusal_is_incomplete_input (__main__.TestMonA2_N2_1_GateSet.test_loader_refusal_is_incomplete_input) ... ok
+test_missing_inputs (__main__.TestMonA2_N2_1_GateSet.test_missing_inputs) ... ok
+test_other_manifest_is_incomplete_series (__main__.TestMonA2_N2_1_GateSet.test_other_manifest_is_incomplete_series) ... ok
+test_other_set_id_is_incomplete_series_before_load (__main__.TestMonA2_N2_1_GateSet.test_other_set_id_is_incomplete_series_before_load) ... ok
+test_release_mismatch (__main__.TestMonA2_N2_1_GateSet.test_release_mismatch) ... ok
+test_same_set_ok_and_load_order (__main__.TestMonA2_N2_1_GateSet.test_same_set_ok_and_load_order) ... ok
+test_judge_output_version_check (__main__.TestMonA2_N2_2_OldBenchlib.test_judge_output_version_check) ... ok
+test_locked_loads (__main__.TestMonA2_N2_2_OldBenchlib.test_locked_loads) ... ok
+test_missing_floor_rejected (__main__.TestMonA2_N2_2_OldBenchlib.test_missing_floor_rejected) ... ok
+test_mtlib_lock (__main__.TestMonA2_N2_2_OldBenchlib.test_mtlib_lock) ... ok
+test_swapped_floor_rejected (__main__.TestMonA2_N2_2_OldBenchlib.test_swapped_floor_rejected) ... ok
+test_v14_as_benchlib_rejected (__main__.TestMonA2_N2_2_OldBenchlib.test_v14_as_benchlib_rejected) ... ok
+test_classify (__main__.TestMonA2_N2_3_ErrorPriority.test_classify) ... ok
+test_incomplete_beats_sample (__main__.TestMonA2_N2_3_ErrorPriority.test_incomplete_beats_sample)
+n＜400（8.1(a) 樣本不足）且 judge 報輸入錯誤 → 整份報告「未完成（輸入不符）」（8.4 fail-closed 優先）。 ... ok
+test_real_judge_calendar_error_is_incomplete (__main__.TestMonA2_N2_3_ErrorPriority.test_real_judge_calendar_error_is_incomplete)
+策略序列含非市場交易日 → benchlib 報 BenchInputError（日曆不符）→ 未完成（輸入不符），不是樣本不足。 ... ok
+test_export_and_freeze (__main__.TestT1.test_export_and_freeze) ... ok
+test_identity_mismatch_one_ulp (__main__.TestT1.test_identity_mismatch_one_ulp) ... ok
+test_locked_cell_skipped (__main__.TestT1.test_locked_cell_skipped) ... ok
+test_n_switch_and_window_mismatch (__main__.TestT1.test_n_switch_and_window_mismatch) ... ok
+test_prefix_check (__main__.TestT1.test_prefix_check) ... ok
+test_refusals (__main__.TestT1.test_refusals) ... ok
+test_synthetic_demo (__main__.TestT1.test_synthetic_demo) ... ok
+test_audited_flag (__main__.TestT2Full.test_audited_flag) ... ok
+test_bvol_reading_literal (__main__.TestT2Full.test_bvol_reading_literal) ... ok
+test_descriptive_p_formulas (__main__.TestT2Full.test_descriptive_p_formulas) ... ok
+test_files (__main__.TestT2Full.test_files) ... ok
+test_required_keys_union (__main__.TestT2Full.test_required_keys_union) ... ok
+test_s3_s4_partial_last_year (__main__.TestT2Full.test_s3_s4_partial_last_year) ... ok
+test_s6_independent (__main__.TestT2Full.test_s6_independent) ... ok
+test_statuses_closed_list (__main__.TestT2Full.test_statuses_closed_list) ... ok
+test_dsr_numeric (__main__.TestT2Statuses.test_dsr_numeric) ... ok
+test_interim_and_sample_and_unverified (__main__.TestT2Statuses.test_interim_and_sample_and_unverified) ... ok
+test_s1_s5_rules (__main__.TestT2Statuses.test_s1_s5_rules) ... ok
+test_spa_official_B (__main__.TestT2Statuses.test_spa_official_B)
+4.5：官方 B＝10,000、種子 20261231、T＜1,000 取 max(p_c, p_u)、三檔區塊長度取最大。 ... ok
+test_with_synthetic_manifest (__main__.TestT2Statuses.test_with_synthetic_manifest)
+官方參數＋合成 MANIFEST_D（延伸至 2026-11-30）：judge 經 data_ext 執行，rf 依 A-B2(a) 建構。 ... ok
+test_build_and_keys (__main__.TestT4.test_build_and_keys) ... ok
+test_drill (__main__.TestT4.test_drill) ... ok
+
+----------------------------------------------------------------------
+Ran 45 tests in 98.704s
+
+OK
+
+三、命令列檢查（正式模式在 MON-B 登記 CODE_GOVADD.sha256 前一律拒跑，且不建立 gov_addendum/）
+  govadd_t1_export.py --real --eval-date 2027-12-31 → rc=5 拒跑：/home/user/-/research/tw_stock_selection/agents/mix05/gov_addendum/CODE_GOVADD.sha256 不存在：工具未經 MON-B 稽核登記，不得以正式模式執行（MON-B 3）
+  govadd_t1_export.py --real --eval-date 2027-06-30 → rc=5 拒跑：評估日只能是 ('2027-12-31', '2028-12-31', '2029-12-31', '2030-12-31')（6.1）
+  govadd_t2_calc.py --real --eval-date 2027-12-31 --freeze-receipt x → rc=5 拒跑：/home/user/-/research/tw_stock_selection/agents/mix05/gov_addendum/CODE_GOVADD.sha256 不存在：工具未經 MON-B 稽核登記，不得以正式模式執行（MON-B 3）
+  govadd_t4_manifest.py --check --eval-date 2027-12-31 → rc=5 拒跑：T1 紀錄不存在：須先完成 T1（MANIFEST_D 的 e50 與引擎日曆核對依據）
+  執行後 agents/mix05/gov_addendum/ 不存在；git status 只有 agents/mix05/tools/ 未追蹤。
+
+四、T4 合成演練（--drill；合成延伸 2026-11-23～2026-11-30）
+  正常（無停牌）：預期 通過，實得 通過 → OK
+  漏交易日 2026-11-25 未列停牌：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
+  2026-11-25 停牌並明列 halt_days：預期 通過，實得 通過 → OK
+  清單 sha 不符：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
+  非 ISO 日期列：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
+  e50 不是 G_D 的延伸含息檔：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
+  引擎 IDX 多一日（日曆不一致）：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
+  version 字串錯：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
+  延伸未涵蓋 oos_end：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
+
+五、受測程式 sha256
+  0401123730cb7ecd57eb151affe6f41df042cdd4d741fc8bd66834b979045251  govadd_common.py
+  ad85299f2299b17178caacd71a8a5483955fd3d14a7398efe1c351fdd894b982  govadd_t1_export.py
+  02bbc82224706d7cd1a9e3dac7beb114d692e50aaea8cb095fd1a647c4b4cf5c  govadd_t2_calc.py
+  eca34a4aced6185de05165f7ca0741f0b66f2c6cf3cd0835de133eeb79f7814e  govadd_t4_manifest.py
+  65498dc5689add9c594805ed6503f96106f093b826b7ab99c2633057c5bbbbb0  test_govadd.py
+  d6cef2268848dda309b35bb815140a054127c7f6b8472fef966da79fee0af319  OPEN_QUESTIONS.txt
+  （CODE_GOVADD.sha256 依 MON-B 3 由 MON-B 稽核後寫入 gov_addendum/，本工具不寫。）

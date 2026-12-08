@@ -1,0 +1,89 @@
+MIX-05 附帶報告工具 T1／T2／T4：待裁決問題（OPEN_QUESTIONS）
+==========================================================================================
+依據：agents/mix05/GOV_ADDENDUM_PREREG.txt v2.2（實測 sha256 8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b＝D-050 定版值）；
+      DECISIONS D-044～D-051；MON-A2（agents/data_monitor/mon_a/AUDIT2_MON_A.txt）。撰寫 2026-12-08（UTC）。
+原則：條文沒寫到的地方不自行發明；有歧義時程式先採「取嚴」讀法實作，並在此列出，待總監／MON-B 裁決。裁決若與現行實作不同，依 14.3 改程式並重審。
+共 18 題。
+
+【版本與口徑】
+Q1  benchlib 版本鎖的方向（任務指示與定版文字相反）
+    任務指示寫「benchlib v1.4 鎖定、v1.5 作為底線」；附帶報告 1.4／1.6 寫「本報告鎖 benchlib v1.5（其內建 v1.4、v1.3、v1.2 底線）」，T2 條也寫「只用 benchlib v1.5」。
+    實作：照定版字面——judge 一律用 v1.5（063fab08…），v1.5 judge 自動執行 v1.4（9a2ff471…）＋v1.3＋v1.2 底線，四檔 sha 任一不符即 BenchVersionError（MON-A2 N2-2）。
+    取嚴建議：維持現行。v1.5 judge 的最終打贏本來就要求 v1.4 底線同時成立（兩版都要過），比「只鎖 v1.4」嚴。請總監確認任務文字為筆誤。
+
+Q2  S6 結論句：5.3 原文與 D-051 的銜接
+    5.3 寫「結論句固定寫『S6 以何口徑為準待 D-020 裁決』」「裁決前只能引用口徑 A」；D-051 已裁決 MIX-05 以口徑 B（N＝14）為準、N＝2 只報告、口徑 A 並列揭露。
+    附帶報告已定版、未出新版（14.2：定版後任何修改須另出新版）。
+    實作：摘要表 S6 欄＝口徑 B 狀態，S6_A、S6_B 兩欄並列；結論句改寫為 D-051 文字（govadd_common.S6_RULING）。
+    取嚴建議：請總監在 DECISIONS 明記「附帶報告 5.3 的結論句依 D-051 適用，不另出新版」或出 v2.3 只改此句；在此之前若需單一 S6 結論，對外仍並列口徑 A。
+
+Q3  5.1(d)「每格；4 次 judge 全部合併」
+    字面是當日 4 次 judge（兩格×兩宣告）全部合併，等於 M3 的 B-VOL 判讀也受 M4 的 judge 影響；但同節又說「任一宣告下未打贏即該格未打贏」，像是每格只看自己的 2 次。
+    實作：摘要採字面（當日全部 judge 合併，較嚴）；另列 per_cell_reading_reference（每格只看自己 2 次）供參考，不入摘要。2029／2030 只有一格待評時，「全部」＝當日實際執行的 judge。
+    取嚴建議：維持字面；若本意是每格 2 次，請裁定後改為每格判讀。
+
+【MON 核對與資料交接的機制（條文只寫要求、未寫形式）】
+Q4  3.4「MON 確認收件後才可計算指標」的形式
+    實作：T2 正式模式要求 FREEZE_GOVADD.txt 已 commit 且在 origin，並要求命令列 --freeze-receipt 非空（原文記入報告）。
+    取嚴建議：改由 MON 提交一個收件檔（例 gov_addendum/FREEZE_RECEIPT_<D>.txt，內含各格 series_sha256），T2 逐值核對並要求已 commit；需裁定檔名與格式。
+
+Q5  7.2「MANIFEST_D 由資料組產生、總監 commit、MON 核對後才可用」的形式
+    實作：T2 要求 --manifest-mon-ok 等於清單檔 sha256，否則「未完成（輸入不符）」；T4 另做全部格式／內容核對。T2 尚未要求清單檔已 commit。
+    取嚴建議：同 Q4，以 MON 提交的核對檔取代命令列，且要求 MANIFEST_D 已 commit 且在 origin。
+
+Q6  序列與引擎日曆的保存位置（規格只規定 FREEZE 列內容）
+    實作：T1 另寫 gov_addendum/series_<D>_<格>.csv（date,nav,ret；浮點 repr，可逐位元還原）與 T1_RECORD_<D>.json（含 G_D 延伸含息檔路徑與 sha、
+    引擎 IDX 在 (2026-11-20, oos_end] 的日期，供 T4 依 7.2 核對）；T4 清單寫 gov_addendum/MANIFEST_MIX05GOVADD_<D>.json；T2 報告寫 REPORT_<D>.json。
+    取嚴建議：核准上述檔名；未完成紀錄一律另檔（T1_INCOMPLETE_*、REPORT_INCOMPLETE_*），不覆寫。
+
+Q7  工具程式的位置
+    任務指示放 agents/mix05/tools/；0.2(1) 規定「本附帶報告與其工具只寫 gov_addendum/」、報告 commit 只能觸及 gov_addendum/，MON-A 6 只核過 gov_addendum/ 不觸發 forward rc。
+    實作：程式在 tools/（無 __init__.py；測試中 forward/v7 import_guard 照常通過）；程式執行時只寫 gov_addendum/（OutDir 強制）。
+    取嚴建議：MON-B 確認 tools/ 不觸發 forward v5～v7 任何 rc 後，工具程式另一次 commit（不與報告同 commit）；或依裁定移入 gov_addendum/。
+
+Q8  excess 檔的浮點格式
+    5.1(c)「檔名照 benchlib.excess_filename，不改格式」；benchlib 範例（run_bench）用 %.10g。實作：欄位照 benchlib.excess_frame，浮點用 %.17g（可逐位元重算）。
+    取嚴建議：維持 %.17g（MON／GOV 重算不受截斷影響）；若「格式」含小數位數，請裁定。
+
+【計算細節】
+Q9  p_SPA_L1 的族群組成（5.1(e)「層一族群 {M3, M4}」）
+    實作照 mtlib.p_adj_pipeline 的既有慣例：候選欄＝本格 (宣告, variant, X) 的 d／d̃；競爭欄＝他格同一 (宣告, variant) 對三種基準的同版序列，三版各跑取最大（MT 4.4b(3)）；
+    另加本格其他 variants 的同版序列（MT 5.6(b2)）；L0＝mtlib.block_length(D, cand_col＝0)，0.5L／L／2L（下限 1）取最大；T＜1,000 取 max(p_c, p_u)；d 與 d̃ 取大。
+    未納入：他格的另一宣告（TRAIN↔PRE）序列。
+    取嚴建議：維持現行；如要更嚴，可把另一宣告的序列也列為競爭欄（只會使 p 變大）。
+
+Q10 一格已定案時（2029／2030）的層一族群
+    6.1 規定已定案格不重算，JSON 中該格為 locked，T1 不產生其序列；此時層一族群只剩待評格（＋其 sibling variants），p_SPA_L1 為更小的下界。
+    實作：照此計算並在 spa.family 標明。取嚴建議：裁定是否允許 T1 為「SPA 競爭欄」重算已定案格的序列（不報告、不判定），或該日口徑 A 描述一律標不可得。
+
+Q11 S6-d 取最小值的範圍
+    5.3「每個 variant 各算，取最小 DSR」。實作：本格兩次 judge（TRAIN、PRE）× 各 variant × 三基準 × {d, d̃} 全部取最小（較嚴）。請確認是否跨宣告。
+
+Q12 W1 鍵聯集中 v1.2 底線的對應
+    v1.2 底線只輸出單一分支（以 sigma_star_v12 計）。實作：只在 sigma_star_v12＝該 variant σ* 時（即 declared）視為該 variant 的底線分支；其他 variant 視為「取不到底線分支」→ 三鍵全部要求。
+    v1.3 底線沒有 ex_post 分支 → ex_post 一律三鍵。取嚴建議：維持。
+
+Q13 S3「完整日曆年」的定義
+    實作：該年全部市場交易日都在 (基期, oos_end]；最後一年只有在 oos_end＝該年證交所最後交易日（T1 紀錄 oos_end＝JSON window.end，forward_eval_v7 窗末規則）時才算完整。
+    基期 2026-12-31 時，2027 中期報告 Y＝1、完整年＝[2027]。取嚴建議：維持。
+
+Q14 S1～S5 數值非有限（例：超額報酬標準差≈0 使 Sharpe 為 NaN）
+    8.3 只規定 DSR 的「無法評估（數值）」。實作：S1～S5 非有限值一律「未達標」（取嚴，不給中性狀態）。請確認。
+
+【狀態優先序】
+Q15 8.1(b) 與 8.4 的優先（MON-A2 N2-3）
+    實作：只有 benchlib 原訊息「評估窗內策略資料過少」或 v1.5 對 v1.4 底線同一訊息的固定包裝才算樣本不足；其他 BenchInputError（含夾帶此字樣者）及任何非 BenchInputError 例外
+    一律「未完成（輸入不符）」。另：任一 judge 為未完成 → 當日兩格全部欄「未完成」、不寫 REPORT_<D>.json（只寫 REPORT_INCOMPLETE_*），比「只標該格」嚴（因 5.1(d) 合併全部 judge）。
+    附註：評估窗＝整段策略序列，judge 的「過少」只在序列 <3 日時可能，而 v1.5 先以「策略序列過短」報錯（＝未完成）；8.1(b) 實務上不會觸發，8.1(a) n＜400 已涵蓋。
+    取嚴建議：維持。
+
+Q16 中期報告遇到「未完成」
+    6.1 規定中期報告狀態一律「中期只描述」；8.4 規定未完成視同未達標。實作：未完成優先於中期只描述（fail-closed）。請確認。
+
+Q17 8.5／MON-B 2「benchlib v1.5 未通過 MON 稽核時 B-VOL 欄一律暫定」
+    實作：B-VOL、口徑 A 描述、口徑 B 描述三欄狀態一律「暫定」（即使計算結果為「未打贏（確定）」），判讀文字原樣保留於 bvol_reading_text。
+    T2 以 --benchlib-mon-audited 旗標表示 T5 已完成；工具無法自行讀 DECISIONS 確認。取嚴建議：改為讀取 DECISIONS 中 T5 稽核記錄的固定格式列；在此之前由 MON-C 核對旗標。
+
+Q18 forward_eval_v7 的 F2 放行與 5.0 抄本
+    (a) T1 重跑 real_gate 須帶與 forward_eval_v7 該次相同的 --accept；實作核對本次實際用到的放行（kind, id）＝JSON releases，不同即「未完成（輸入不符）」。
+    (b) 5.0「逐字抄錄」：實作抄錄解析後的值（數值逐值相同）並附 JSON 檔 sha256，不嵌入原始位元組。取嚴建議：MON-D 以 sha 比對原檔；如需位元組層級抄本，請裁定。

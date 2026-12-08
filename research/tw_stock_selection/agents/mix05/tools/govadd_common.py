@@ -1,0 +1,568 @@
+#!/usr/bin/env python3
+"""MIX-05 治理標準附帶報告工具共用層（T1、T2、T4 共用）。
+規格：agents/mix05/GOV_ADDENDUM_PREREG.txt v2.2（定版 sha256 8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b，D-050）；
+S6 口徑依 DECISIONS D-051（以「口徑 B」N＝14 為準，N＝2 只報告，「口徑 A」全帳並列揭露）。
+本檔只定義常數、檢查與寫檔防護；不讀任何前推序列、不連網、不呼叫 git 寫入指令。一律 python3 -I -B 執行。
+
+MON-A2 三點提醒（D-050）在本層的落點：
+  N2-1 real_gate 組號核對      → check_gate_set()（T1 呼叫；不符＝未完成（序列不一致））
+  N2-2 舊版 benchlib 報錯       → load_benchlib()／check_judge_versions()（sha 不是第 1.4 節所列 v1.5 與 v1.4／v1.3／v1.2 底線即 BenchVersionError）
+  N2-3 BenchInputError 優先順序 → classify_bench_error()（8.1(b) 特定訊息優先＝樣本不足；其餘 BenchInputError＝未完成（輸入不符））
+"""
+import csv
+import hashlib
+import importlib.util
+import io
+import json
+import math
+import os
+import pkgutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+# ================================================================ 路徑（寫死；正式輸出資料夾只有一個）
+REPO = Path('/home/user/-')
+RS = REPO / 'research' / 'tw_stock_selection'
+MIX5 = RS / 'agents' / 'mix05'
+FWD = MIX5 / 'forward'
+GOVADD = MIX5 / 'gov_addendum'          # 0.2(1)：本報告與其工具只寫此資料夾
+BENCH_DIR = RS / 'benchmark'
+GOV_DIR = RS / 'governance'
+TOOLS = Path(__file__).resolve().parent
+
+ADDENDUM = MIX5 / 'GOV_ADDENDUM_PREREG.txt'
+ADDENDUM_SHA = '8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b'
+
+# ================================================================ 第三～六節寫死的參數
+EVAL_DATES = ('2027-12-31', '2028-12-31', '2029-12-31', '2030-12-31')      # 6.1
+INTERIM_DATE = '2027-12-31'
+CELLS = ('M3', 'M4')                                                         # 3.1
+DECLS = ('TRAIN', 'PRE')                                                     # 4.1
+SIGMA_STAR = {                                                               # 4.1（float64 repr，逐字）
+    ('M3', 'TRAIN'): 0.15859703531989602, ('M3', 'PRE'): 0.1673450263083397,
+    ('M4', 'TRAIN'): 0.24121800427210255, ('M4', 'PRE'): 0.22426143186981407,
+}
+TRAIN_START = '2007-12-31'                                                   # 4.2
+TRAIN_END = {'TRAIN': '2016-12-30', 'PRE': '2026-10-22'}                     # 4.2 TE_k
+STRATEGY_CODE = {'M3': 'MIX05-M3', 'M4': 'MIX05-M4'}                         # 4.2
+BENCH_KEYS = ('BVOL', 'B0050', 'BVOL_REF')
+BENCH_FILE_CODE = {'BVOL': 'BVOL', 'B0050': 'B0050', 'BVOL_REF': 'BVOLREF'}  # 5.1(c) 檔名代號
+V_ANN = 3.48997654194804                                                     # 4.4(c)
+V_PER = 0.013849113261698572                                                 # 4.4(c) 每期＝V_ann／252
+ANN = 252
+N_B, N_B_SENS = 14, 2                                                        # 4.4(b)；D-051 以 N＝14 為準
+N_HIST, N_PREREG = 4766, 4759                                                # 4.4(a) 只報告
+N_FAMILY = 2                                                                 # 5.1(e) N_missing＝max(N−2, N_upper−2)
+DSR_THRESHOLD = 0.95                                                         # 4.4(d)
+ALPHA = 0.05
+SPA_B, SPA_SEED, SPA_MULTS = 10000, 20261231, (0.5, 1.0, 2.0)                # 4.5
+SPA_T_CONSERVATIVE = 1000                                                    # 4.5：T＜1,000 取 max(p_c, p_u)
+S_TH = dict(S1=0.06, S2=-0.20, S3_WORST=-0.10, S4=0.80, S5=0.8)              # 4.6
+E1_MIN_DAYS = 400                                                            # 8.1(a)
+S4_MIN_WINDOWS = 12                                                          # 5.2 S4
+SAMPLE_ERR_MSG = '評估窗內策略資料過少'                                      # 8.1(b)：benchlib.judge 的特定訊息
+EXT_ORIG_END = '2026-11-20'                                                  # 7.2：延伸交易日須與引擎 IDX 在 (2026-11-20, oos_end] 逐日相同
+MANIFEST_DEADLINE_TD = 10                                                    # T4：評估日後 10 個交易日內交付
+REPORT_DEADLINE_TD = 20                                                      # 6.2
+
+SUMMARY_HEADER = '治理標準附帶報告（只報告，不構成 MIX-05 判定；MIX-05 判定以 PREREG 第七節為準）'
+S6_RULING = 'S6 以口徑 B（D-020 替代口徑，N＝14）為準（D-051 產品擁有者裁決）；N＝2 只報告；口徑 A（全帳 N 與 N_upper）並列揭露'
+
+# 5.5 狀態值封閉清單
+ST_PASS = '達標'
+ST_FAIL = '未達標'
+ST_PROV = '暫定'
+ST_INTERIM = '中期只描述'
+ST_SAMPLE = '無法評估（樣本不足）'
+ST_NUMERIC = '無法評估（數值）'
+ST_INC_INPUT = '未完成（輸入不符）'
+ST_INC_SERIES = '未完成（序列不一致）'
+ST_UNVERIFIED = '未能驗證'
+STATUSES = (ST_PASS, ST_FAIL, ST_PROV, ST_INTERIM, ST_SAMPLE, ST_NUMERIC, ST_INC_INPUT, ST_INC_SERIES, ST_UNVERIFIED)
+
+# ================================================================ 第一節逐字引用的凍結檔（0.2(1)：執行前後逐一相同）
+LOCKS = {
+    # 1.1
+    'agents/mix05/PREREG.txt': '57ded5cacd560ca64f2fdbd6712470f5fdf1c894c43a1625407a6fa5b615a5e4',
+    'agents/mix05/PREREG.sha256': 'ff57d84715287994acf72a3d3d700a7ddc039467b2a55efd39eb5475ff3fa3b6',
+    'agents/mix05/PREREG_N.json': '7cdb6bb462b73b3fea3de4fba2899ecd25ad60639336c5e8e9fb8dc442f2618f',
+    # 1.2
+    'agents/mix05/CODE.sha256': '6c1cb6ee783377d8f4d67e50c63cc98c66798e7dc5f643f7df00f62a5a7bfd0f',
+    'agents/mix05/mix04lib_copy.py': 'fa53e800b3971240a0da7803974b0cdc743e8228eeb8f9c46a4bdcbe5f83bb8e',
+    'agents/mix05/mix02_mixlib_copy.py': 'e6b3687d87494eae2d1c2c57f82fefbaf9cea12daf078b0ab142df16b11c7e6d',
+    'agents/mix05/mix05lib.py': '211eabf5ae269e50edcd562c3e5794311b246f5c3fa14147c24cd87a5234fa16',
+    'agents/mix05/run.py': '91685e546c9e690fccd3f4ece652b0c808f953a24ce9b6f352a3963c2efd40b7',
+    'agents/mix05/dryrun_checks.py': 'b3247788e7ad39565840c10cfe101917835af29721b272b61cdf521ce35983d9',
+    'agents/mix05/monthly_check.py': '2efd4715dd67785d5bf0aeefc8a20c13281525c1137ed95e68a41607cb7410d0',
+    'agents/mix05/forward_eval.py': '7ef5f0b0a3c6cb43baf0443447445e97a5e3acbfcb3c62cbd52637ec8bb799c5',
+    # 1.3
+    'agents/mix05/forward/FORWARD_SPEC_v5.txt': 'a29a2646b7b874da2def3be6e10b91e3ce50504be07491d5704d2da922b31980',
+    'agents/mix05/forward/FORWARD_SPEC_v6.txt': 'dc6765ec9acd353254df7113cd13a58e8133e4f5243e5aec9c62ada8225f5d57',
+    'agents/mix05/forward/FORWARD_SPEC_v7.txt': 'c3a378eeabf763cc82f08b8ac2d23b2095892214a91d6fdc89f6ee0067c860ef',
+    'agents/mix05/forward/CODE_v5.sha256': '9eed143091fe6388ff5abf62fcc431bcc2cf4b85decf8ec9ae23a842e4b18837',
+    'agents/mix05/forward/CODE_v6.sha256': 'da1fda0565c6bdcac6d658db085299c1f35d1340240402fc51ce952799176518',
+    'agents/mix05/forward/CODE_v7.sha256': 'dbec619b4443393ca69cd644f32677bb4d930961dfd9c145ee22760111da6f4f',
+    'agents/mix05/forward/v7/forward_eval_v7.py': '03e5bfcefa2186012dede1994966fc4be6fc66f5444c9355bb8e7740f1e7c3c1',
+    'agents/mix05/forward/v7/loader_v7.py': '273551a82bf04af247be3f68482d4ad92489d989d67b9e22ac7ab012cd44c890',
+    'agents/mix05/forward/v7/fwdv7lib.py': '7092212573dbb8be29dd86521a8f4c21408c127010c4b11e457cd448ffb88b3c',
+    # 1.4
+    'benchmark/BENCHMARK_SPEC.txt': '1ae448eb36980b949d59460f3651dbbd9b9aae46bd92ecae83b6566a8c67c200',
+    'benchmark/benchlib.py': '063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9',
+    'benchmark/benchlib_v14.py': '9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900',
+    'benchmark/benchlib_v13.py': '2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c',
+    'benchmark/benchlib_v12.py': '83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e',
+    'benchmark/COST_RULES.txt': 'ad927a3bb9f4e27e2c088d002c424a2a33f523e23c94bfc0cc1d0a9b3d6249f3',
+    'governance/MULTIPLE_TESTING_SPEC.txt': '9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b',
+    'governance/mtlib.py': '6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b',
+    'agents/mix07/SUCCESS_CRITERIA.md': 'af6c42a6e977de9a39b93b4fc425ffd350cc829ec36bf10357b1f01d65f406f5',   # 只核 sha，不讀內容
+    'governance/C3_V_VALUES_v11.txt': '8c58cedd076b4998b838d86d9b42bf0f0bbecf83991396c15ae258dae7f80634',
+    'governance/MIX05_V_VALUES.txt': '39d951af6923c6a48dd5eba4267d6b6701db400e14143999da72fe663fe9cc32',
+    'governance/mix05_v_calc.py': '4fbd5d6f17847d407e92ad8602ca5b499a17cb0723c85339a56a523e734e6144',
+    'governance/MIX05_V_VALUES_v11.txt': '1a23a29d06cc190d5eb6880ebca8cd88e1c591e9398068ccfb88165cf77ef209',
+    'governance/mix05_v_calc_v11.py': '2bc223f6bf2430786d2968dba5dec9ea287d800a8a711df20fd99514f947a0df',
+    'governance/c3_v_calc_v11.py': 'd0acab841a61137f0201a0a01a157f476f399e5e2d5cf372732357915a780ef9',
+    'agents/mix05/nav_hist.csv.gz': '33370507efaebca1fac4ebcf09e02857683f1fe345cbcadc6a3623362a5dc7e3',
+    # 定版本身（D-050）
+    'agents/mix05/GOV_ADDENDUM_PREREG.txt': ADDENDUM_SHA,
+}
+BENCHLIB_LOCK = {k.split('/')[-1]: v for k, v in LOCKS.items() if k.startswith('benchmark/benchlib')}
+MTLIB_LOCK = LOCKS['governance/mtlib.py']
+
+
+def ledger_paths(eval_date):
+    """0.2(1)：執行前後須逐位元相同的帳本與 forward 紀錄（不存在者記 None，前後都須不存在）。"""
+    return [FWD / f'forward_eval_v7_{eval_date}.json', FWD / 'forward_eval_v7_ledger.csv', FWD / 'forward_tracker.csv',
+            FWD / 'inputs_registry_v6.csv', FWD / 'acceptance_v6_ledger.csv', FWD / 'picks_ledger.csv',
+            GOV_DIR / 'trial_registry.csv', GOV_DIR / 'registry_chain.txt']
+
+
+# ================================================================ 例外與狀態
+class GovAddError(Exception):
+    """所有附帶報告工具的錯誤基底。status＝5.5 封閉清單中的狀態值。"""
+    status = ST_INC_INPUT
+
+
+class Refused(GovAddError):
+    """6.3／0.2 拒跑：不寫任何報告檔（與「未完成」不同：拒跑代表條件未到，不是報告結果）。"""
+    status = None
+
+
+class IncompleteInput(GovAddError):
+    """8.4 未完成（輸入不符）。"""
+    status = ST_INC_INPUT
+
+
+class IncompleteSeries(GovAddError):
+    """8.4 未完成（序列不一致）。"""
+    status = ST_INC_SERIES
+
+
+class BenchVersionError(IncompleteInput):
+    """MON-A2 N2-2：benchlib（或其底線、mtlib）不是第 1.4 節鎖定的版本。視同「未完成（輸入不符）」，不得以舊版產生任何數字。"""
+
+
+def classify_bench_error(exc):
+    """MON-A2 N2-3：benchlib 例外 → (狀態, 訊息)。
+    8.1(b) 的特定訊息（judge 因「評估窗內策略資料過少」報錯）優先 → 無法評估（樣本不足）；
+    其他任何 BenchInputError（日期不一致、延伸資料檢查失敗、停牌未列、rf 缺值等）→ 未完成（輸入不符）（8.4）；
+    非 BenchInputError 的例外（含 AssertionError，例如基期不是交易日）同樣 fail-closed → 未完成（輸入不符），並保留型別與訊息。
+    比對只認完全相同的訊息，或 v1.5 judge 把 v1.4 底線同一訊息包裝後的固定格式；不以子字串模糊比對（避免其他錯誤夾帶此字樣而改判樣本不足）。"""
+    msg = str(exc)
+    name = type(exc).__name__
+    if name == 'BenchInputError':
+        if msg == SAMPLE_ERR_MSG or msg == f'v1.4 底線無法執行（BenchInputError: {SAMPLE_ERR_MSG}）':
+            return ST_SAMPLE, msg
+        return ST_INC_INPUT, f'BenchInputError：{msg}'
+    if isinstance(exc, BenchVersionError):
+        return ST_INC_INPUT, f'BenchVersionError：{msg}'
+    return ST_INC_INPUT, f'{name}：{msg}'
+
+
+# ================================================================ sha 與鎖
+def sha_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def sha_file(p):
+    h = hashlib.sha256()
+    with open(p, 'rb') as f:
+        for blk in iter(lambda: f.read(1 << 20), b''):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def check_locks(root=RS, locks=None):
+    """回傳不符清單 [(相對路徑, 實測 sha 或 None, 登記 sha)]。"""
+    bad = []
+    for rel, want in (locks or LOCKS).items():
+        p = Path(root) / rel
+        got = sha_file(p) if p.is_file() else None
+        if got != want:
+            bad.append((rel, got, want))
+    return bad
+
+
+def snapshot(paths):
+    return {str(p): (sha_file(p) if Path(p).is_file() else None) for p in paths}
+
+
+def diff_snapshot(a, b):
+    return [k for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
+
+
+def utc_now():
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+# ================================================================ benchlib／mtlib 載入（版本鎖，MON-A2 N2-2）
+def _load_by_path(name, path):
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[name] = m
+    try:
+        spec.loader.exec_module(m)
+    except BaseException:
+        sys.modules.pop(name, None)
+        raise
+    return m
+
+
+def load_benchlib(bench_dir=BENCH_DIR, lock=None):
+    """以明確路徑載入 benchlib（v1.5）。載入前逐檔核 sha：benchlib.py 須＝v1.5（063fab08…），底線 benchlib_v14／v13／v12 須＝第 1.4 節所列；
+    任一不符（例如把舊版 v1.4 放成 benchlib.py、或底線被換）→ BenchVersionError，不載入。已載入的同名模組若路徑或 sha 不同也報錯。"""
+    lock = dict(lock or BENCHLIB_LOCK)
+    d = Path(bench_dir)
+    bad = []
+    for fn, want in sorted(lock.items()):
+        p = d / fn
+        got = sha_file(p) if p.is_file() else None
+        if got != want:
+            bad.append(f'{fn}：實測 {str(got)[:16]}…，鎖定 {want[:16]}…')
+    if bad:
+        raise BenchVersionError('benchlib 版本不符第 1.4 節版本鎖（v1.5＋v1.4／v1.3／v1.2 底線；舊版或未登記版本一律拒用）：' + '；'.join(bad))
+    p = (d / 'benchlib.py').resolve()
+    m = sys.modules.get('benchlib')
+    if m is not None:
+        if Path(getattr(m, '__file__', '') or '').resolve() != p or sha_file(p) != lock['benchlib.py']:
+            raise BenchVersionError(f'已載入的 benchlib 來自 {getattr(m, "__file__", None)}，不是鎖定的 {p}')
+    else:
+        m = _load_by_path('benchlib', p)
+    if getattr(m, '_FROZEN', {}) != {'v1.4': 'benchlib_v14.py', 'v1.3': 'benchlib_v13.py', 'v1.2': 'benchlib_v12.py'}:
+        raise BenchVersionError('benchlib 的底線對照表不是 v1.5 版（_FROZEN）')
+    return m
+
+
+def check_judge_versions(out, lock=None):
+    """judge 輸出層再核一次（防執行中被換檔）：spec_version＝v1.5、sha256 欄的四個 benchlib 檔＝版本鎖、底線 v1.4／v1.3／v1.2 都有輸出。"""
+    lock = dict(lock or BENCHLIB_LOCK)
+    bad = []
+    if out.get('spec_version') != 'v1.5':
+        bad.append(f'spec_version＝{out.get("spec_version")!r}（須 v1.5）')
+    sh = out.get('sha256') or {}
+    for fn, want in lock.items():
+        if sh.get(fn) != want:
+            bad.append(f'judge 記錄的 {fn} sha {str(sh.get(fn))[:16]}… ≠ 鎖定 {want[:16]}…')
+    fl = out.get('floors') or {}
+    for tag in ('v1.4', 'v1.3', 'v1.2'):
+        if tag not in fl:
+            bad.append(f'底線 {tag} 未執行')
+    if bad:
+        raise BenchVersionError('judge 輸出版本核對不符：' + '；'.join(bad))
+
+
+def load_mtlib(gov_dir=GOV_DIR, want=MTLIB_LOCK):
+    p = (Path(gov_dir) / 'mtlib.py').resolve()
+    got = sha_file(p) if p.is_file() else None
+    if got != want:
+        raise BenchVersionError(f'mtlib.py sha {str(got)[:16]}… ≠ 第 1.4 節鎖定 {want[:16]}…（MT_SPEC v1.3）')
+    m = sys.modules.get('mtlib')
+    if m is not None:
+        if Path(getattr(m, '__file__', '') or '').resolve() != p:
+            raise BenchVersionError(f'已載入的 mtlib 來自 {getattr(m, "__file__", None)}')
+        return m
+    return _load_by_path('mtlib', p)
+
+
+# ================================================================ 輸入組核對（MON-A2 N2-1）
+def check_gate_set(set_row, json_inputs):
+    """3.2：G_D＝forward_eval_v7_<E>.json 的 inputs（set_id、manifest_sha256）。real_gate 依登錄順序重新選組；若事後有新組登錄或驗收紀錄改變，
+    可能選到別組 → 組號或 manifest sha 不同即「未完成（序列不一致）」（fail-closed），不得改用 real_gate 選到的組。"""
+    if not isinstance(json_inputs, dict):
+        raise IncompleteSeries('JSON 沒有 inputs（無法確認 G_D）')
+    want_id, want_m = str(json_inputs.get('set_id', '')), str(json_inputs.get('manifest_sha256', ''))
+    got_id, got_m = str(set_row.get('set_id', '')), str(set_row.get('manifest_sha256', ''))
+    if not want_id or not want_m:
+        raise IncompleteSeries(f'JSON inputs 缺 set_id 或 manifest_sha256（{json_inputs!r:.200}）')
+    if got_id != want_id or got_m != want_m:
+        raise IncompleteSeries(f'real_gate 選到輸入組 #{got_id}（manifest {got_m[:16]}…），與 forward_eval_v7 JSON 的 G_D #{want_id}'
+                               f'（{want_m[:16]}…）不同；依 3.2 只能用 G_D，不得改組（MON-A2 N2-1）')
+    return dict(set_id=got_id, manifest_sha256=got_m)
+
+
+# ================================================================ 浮點逐值相等（0.2(3)）
+def f64_equal(a, b):
+    """float64 逐值相等；兩邊都是 NaN 視為相等（JSON 以 NaN 記錄時）。int 與 float 不混用。"""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, int) and isinstance(b, int):
+        return a == b
+    try:
+        fa, fb = float(a), float(b)
+    except (TypeError, ValueError):
+        return False
+    if math.isnan(fa) and math.isnan(fb):
+        return True
+    return fa == fb
+
+
+# ================================================================ 寫檔防護（0.2(1)、A-N4）
+_IMPORTABLE = tuple(sorted(set(importlib.machinery.all_suffixes()) | {'.pyc', '.pyo', '.pyw', '.so', '.pyd'}))
+
+
+def _shadow_names():
+    names = set(sys.stdlib_module_names) | set(sys.builtin_module_names)
+    names |= {m.name for m in pkgutil.iter_modules([x for x in sys.path if x])}
+    names |= {'fwdv7lib', 'loader_v7', 'mix05lib', 'mix04lib_copy', 'mix02_mixlib_copy', 'forward_eval', 'swinglib', 'cslib', 'longlib',
+              'benchlib', 'mtlib', 'gov03_registry', 'forward_eval_v7', 'monthly_check_v7', 'picks_snapshot_v7', 'acceptance_check_v7',
+              'register_inputs_v7'}
+    return names
+
+
+class OutDir:
+    """附帶報告唯一可寫的位置。official＝True 時只接受 agents/mix05/gov_addendum/（正式）；測試用 official＝False 時資料夾名稱也必須是 gov_addendum，
+    且不得位於 agents/mix05/ 之下（避免測試檔混入正式資料夾）。只新建、不覆寫；只追加的檔用 append_line。
+    A-N4：不得建立 __init__.py、任何可 import 副檔名的檔，或與可 import 模組同名的檔／資料夾（以免觸發 forward/v7 import_guard）。"""
+
+    def __init__(self, root, official):
+        self.root = Path(os.path.realpath(root))
+        self.official = bool(official)
+        if self.root.name != 'gov_addendum':
+            raise Refused(f'輸出資料夾名稱必須是 gov_addendum（{self.root}）')
+        inside_mix5 = str(self.root).startswith(os.path.realpath(MIX5) + os.sep)
+        if self.official and self.root != Path(os.path.realpath(GOVADD)):
+            raise Refused(f'正式模式只准寫 {GOVADD}')
+        if not self.official and inside_mix5:
+            raise Refused('測試／合成模式不得寫到 agents/mix05/ 之下（正式資料夾只供真實報告）')
+        self.written = []
+
+    def _path(self, rel):
+        rel = Path(rel)
+        if rel.is_absolute() or '..' in rel.parts:
+            raise Refused(f'只接受 gov_addendum 內的相對路徑：{rel}')
+        sn = _shadow_names()
+        for part in rel.parts:
+            stem = part.split('.')[0]
+            if part.startswith('__init__') or part.endswith(_IMPORTABLE) or stem in sn:
+                raise Refused(f'A-N4：檔名／資料夾名 {part!r} 可能被 import（或遮蔽可 import 的模組），不得建立')
+        p = self.root / rel
+        rp = Path(os.path.abspath(p))
+        rp.relative_to(Path(os.path.abspath(self.root)))
+        return p
+
+    def exists(self, rel):
+        return self._path(rel).exists()
+
+    def write_new(self, rel, data):
+        p = self._path(rel)
+        if p.exists():
+            raise Refused(f'{p} 已存在：附帶報告檔只新建、不覆寫')
+        p.parent.mkdir(parents=True, exist_ok=True)
+        b = data.encode('utf-8') if isinstance(data, str) else bytes(data)
+        with open(p, 'xb') as f:
+            f.write(b)
+        self.written.append(str(p))
+        return sha_bytes(b)
+
+    def append_line(self, rel, line, header=None):
+        p = self._path(rel)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        old = p.read_bytes() if p.exists() else b''
+        if old and not old.endswith(b'\n'):
+            raise Refused(f'{p} 結尾不是換行（只追加檔被改動？）')
+        add = ''
+        if not old and header:
+            add += header.rstrip('\n') + '\n'
+        add += line.rstrip('\n') + '\n'
+        with open(p, 'ab') as f:
+            f.write(add.encode('utf-8'))
+        self.written.append(str(p))
+        return sha_file(p)
+
+    def read_text(self, rel):
+        p = self._path(rel)
+        return p.read_text(encoding='utf-8') if p.exists() else None
+
+
+def dumps(obj):
+    """JSON 輸出（NaN 照記，與 benchlib.judge_json 一致；numpy 型別轉原生）。"""
+    def conv(o):
+        try:
+            import numpy as np
+            if isinstance(o, np.bool_):
+                return bool(o)
+            if isinstance(o, (np.floating, np.integer)):
+                return o.item()
+            if isinstance(o, np.ndarray):
+                return o.tolist()
+        except ImportError:
+            pass
+        if hasattr(o, 'isoformat'):
+            return str(o)[:10]
+        return str(o)
+    return json.dumps(obj, ensure_ascii=False, indent=1, default=conv, allow_nan=True, sort_keys=False)
+
+
+# ================================================================ FREEZE_GOVADD.txt（3.4，只追加）
+FREEZE_NAME = 'FREEZE_GOVADD.txt'
+FREEZE_COLS = ['utc', 'eval_date', 'cell', 'strategy_start', 'end', 'n', 'series_sha256', 'set_id', 'manifest_sha256', 'code_sha256']
+
+
+def parse_freeze(text):
+    if not text:
+        return []
+    rows = list(csv.DictReader(io.StringIO(text), delimiter='\t'))
+    for r in rows:
+        if list(r.keys()) != FREEZE_COLS:
+            raise IncompleteSeries(f'{FREEZE_NAME} 欄名不符：{list(r.keys())}')
+    return rows
+
+
+def freeze_line(row):
+    return '\t'.join(str(row[c]) for c in FREEZE_COLS)
+
+
+# ================================================================ git（唯讀；0.2(2)、6.3）
+class GitRepo:
+    """只用讀取指令（log、show、branch -r --contains、ls-files、status）。路徑一律相對 repo 根。"""
+
+    GIT = '/usr/bin/git'
+
+    def __init__(self, root=REPO):
+        self.root = Path(root)
+
+    def _run(self, *args, check=True):
+        env = dict(PATH='/usr/bin:/bin', GIT_CONFIG_NOSYSTEM='1', HOME='/nonexistent', LC_ALL='C', GIT_TERMINAL_PROMPT='0')
+        r = subprocess.run([self.GIT, '-C', str(self.root), '-c', 'core.quotePath=false', '-c', 'core.fsmonitor=false', *args],
+                           capture_output=True, env=env)
+        if check and r.returncode != 0:
+            raise Refused(f'git {" ".join(args)} 失敗：{r.stderr.decode("utf-8", "replace")[:300]}')
+        return r
+
+    def rel(self, p):
+        return str(Path(os.path.abspath(p)).relative_to(self.root))
+
+    def head_blob(self, p):
+        r = self._run('show', f'HEAD:{self.rel(p)}', check=False)
+        return r.stdout if r.returncode == 0 else None
+
+    def commits_touching(self, p):
+        """由新到舊：[(commit, 該 commit 的檔案位元組或 None＝刪除)]"""
+        r = self._run('log', '--format=%H', '--full-history', '--', self.rel(p))
+        out = []
+        for c in r.stdout.decode().split():
+            b = self._run('show', f'{c}:{self.rel(p)}', check=False)
+            out.append((c, b.stdout if b.returncode == 0 else None))
+        return out
+
+    def adding_commit(self, p):
+        r = self._run('log', '--format=%H', '--diff-filter=A', '--full-history', '--', self.rel(p))
+        cs = r.stdout.decode().split()
+        return cs[-1] if cs else None
+
+    def remote_contains(self, commit):
+        r = self._run('branch', '-r', '--contains', commit, check=False)
+        return [x.strip() for x in r.stdout.decode().splitlines() if x.strip()] if r.returncode == 0 else []
+
+    def head_commit(self):
+        return self._run('rev-parse', 'HEAD').stdout.decode().strip()
+
+
+class SimGit:
+    """測試用：以 dict 模擬 git（{相對路徑: [(commit, bytes)] 由新到舊}、HEAD 內容、已推送的 commit 集合）。"""
+
+    def __init__(self, root, history=None, pushed=()):
+        self.root = Path(root)
+        self.history = {k: list(v) for k, v in (history or {}).items()}
+        self.pushed = set(pushed)
+
+    def rel(self, p):
+        return str(Path(os.path.abspath(p)).relative_to(self.root))
+
+    def head_blob(self, p):
+        h = self.history.get(self.rel(p))
+        return h[0][1] if h else None
+
+    def commits_touching(self, p):
+        return list(self.history.get(self.rel(p), []))
+
+    def adding_commit(self, p):
+        h = self.history.get(self.rel(p))
+        return h[-1][0] if h else None
+
+    def remote_contains(self, commit):
+        return ['origin/sim'] if commit in self.pushed else []
+
+    def head_commit(self):
+        return 'simhead'
+
+
+def require_committed_and_pushed(git, path, label):
+    """0.2(2)／6.3：檔案「已 commit 且 origin 含該 commit」（git branch -r --contains），且工作目錄內容＝HEAD。回傳 (bytes, commit)。"""
+    p = Path(path)
+    if not p.is_file():
+        raise Refused(f'{label} 不存在：{p}')
+    w = p.read_bytes()
+    h = git.head_blob(p)
+    if h is None:
+        raise Refused(f'{label} 尚未 commit（git HEAD 沒有 {p.name}），拒跑')
+    if h != w:
+        raise Refused(f'{label} 工作目錄內容與 git HEAD 不同，拒跑')
+    c = git.adding_commit(p)
+    if not c:
+        raise Refused(f'{label} 找不到加入該檔的 commit，拒跑')
+    hist = git.commits_touching(p)
+    if any(b != w for _, b in hist):
+        raise Refused(f'{label} 在 git 歷史中被改過或刪過（只准新建一次），拒跑')
+    if not git.remote_contains(c):
+        raise Refused(f'{label} 的 commit {c[:12]} 尚未在 origin（git branch -r --contains 為空），拒跑')
+    return w, c
+
+
+def json_loads_strict(b, label):
+    try:
+        return json.loads(b.decode('utf-8'))
+    except (UnicodeDecodeError, ValueError) as e:
+        raise IncompleteInput(f'{label} 不是有效 JSON：{e}')
+
+
+def code_digest(files):
+    """工具程式 sha（3.4「程式 sha」）：各檔「sha  檔名」逐行以 \\n 連接後的 sha256；另回傳逐檔表。"""
+    rows = [f'{sha_file(p)}  {Path(p).name}' for p in sorted(files, key=lambda x: Path(x).name)]
+    return sha_bytes('\n'.join(rows).encode('utf-8')), rows
+
+
+def tool_files():
+    return [TOOLS / 'govadd_common.py', TOOLS / 'govadd_t1_export.py', TOOLS / 'govadd_t2_calc.py', TOOLS / 'govadd_t4_manifest.py']
+
+
+def verify_code_govadd(official, code_file=None):
+    """MON-B 3：正式模式要求 gov_addendum/CODE_GOVADD.sha256 存在且逐檔相符（由 MON-B 稽核後寫入，本工具不寫）。"""
+    files = tool_files()
+    dig, rows = code_digest(files)
+    if not official:
+        return dict(code_sha256=dig, files=rows, registered=False)
+    cf = Path(code_file or (GOVADD / 'CODE_GOVADD.sha256'))
+    if not cf.is_file():
+        raise Refused(f'{cf} 不存在：工具未經 MON-B 稽核登記，不得以正式模式執行（MON-B 3）')
+    reg = {}
+    for ln in cf.read_text(encoding='utf-8').splitlines():
+        ln = ln.strip()
+        if ln and not ln.startswith('#'):
+            h, f = ln.split()[:2]
+            reg[Path(f).name] = h
+    bad = [f'{Path(p).name}' for p in files if reg.get(Path(p).name) != sha_file(p)]
+    if bad:
+        raise Refused(f'工具程式 sha 與 CODE_GOVADD.sha256 不符：{bad}（14.3：修改須重審）')
+    return dict(code_sha256=dig, files=rows, registered=True, code_file_sha256=sha_file(cf))
