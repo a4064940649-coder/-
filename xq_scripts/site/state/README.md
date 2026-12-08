@@ -127,6 +127,7 @@
      - 產生預計下單清單 `state/orders/orders_2026-12_strategy.csv`、`orders_2026-12_new1m.csv`、`orders_2026-12.md`：先賣後買；每檔股數（整張＋零股）、以訊號日收盤估的約略金額、
        掛單價（買＝漲停價下一檔、賣＝跌停價上一檔，整股 ROD 限價，08:30～09:00 送出）、開盤沒成交立刻刪單。漲跌停價以訊號日收盤當參考價估（執行日除權息時以交易所公告為準）。
        產品擁有者從空手開始，用空倉 100 萬版（依自己的本金等比例，或用頁面的下單試算）。
+     - 處置股提醒（2026-12-08 加；只提醒、不改名單）：`python3 -I -B xq_scripts/site/disposal_alert.py --exec-date 2026-12-14 --list xq_scripts/site/state/orders/orders_2026-12_strategy.csv --list xq_scripts/site/state/orders/orders_2026-12_new1m.csv --holdings xq_scripts/site/state/holdings_after_2026-11.csv`：印出名單每檔執行日是否在處置期間（起訖、撮合間隔與預收款券只依公告文字，沒有寫「需查證」）與會賣出的處置中持股，寫 `state/orders/disposal_alert_2026-12-14.json`；資料＝每日流程的 screener `warnings_hist.csv.gz`，開頭會寫涵蓋到哪天的公告，沒涵蓋到執行日前一交易日就照提示到證交所／櫃買公告確認。測試：`python3 -I -B xq_scripts/site/test_disposal_alert.py`。
   2. 網站資料（名單是「預計」）：
      `python3 -I -B xq_scripts/site/build_site_data.py <lists>/2026-12.csv <lists>/2026-12_strategy.csv <lists>/2026-12_strategy.json xq_scripts/site/profit.json 2026-12-11 2027-01-12 2027-01-13 xq_scripts/site/data <暫存>/tsd xq_scripts/site/state/segments.csv -`
      （2027-01-12／01-13 是 make_list 的預估，只扣週末，請對照行事曆；`<lists>`＝`research/tw_stock_selection/agents/s18_live_list/lists`。）
