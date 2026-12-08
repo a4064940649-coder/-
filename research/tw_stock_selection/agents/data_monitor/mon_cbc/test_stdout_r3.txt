@@ -1,0 +1,86 @@
+== 第 5 點
+PASS 5a monthly_snapshot 註解：EF15M01＝日平均、EF17M01＝月底數，無反寫
+PASS 5b 第 2 節註解與實際 URL：EF15M01＝日平均、EF17M01＝月底數  | # ---------------- 2. 央行開放資料全歷史（當月版本）：EF15M01＝日平均、EF17M01＝月底數（先抓，供第 1 節核對口徑）
+PASS 5c 獨立資料核對：2012 起新聞稿初值合 EF15（日平均）178/178 月、合 EF17（月底數）0 月
+== 第 6 點
+PASS 6a 正常稿：table=sentence、EF15 核對 ok、無錯誤  | (6.9, 7.02, 'ok：EF15 6.90123/7.01876')
+PASS 6b 表 M1B 與文字不同（6.90 vs 6.99） → 錯誤、不產生列  | ('MISMATCH', 6.9, 7.02, '新聞稿文字與表不一致（文字 6.9/7.02；表 6.99/7.02），未經人工裁定')
+PASS 6c 表 M2 與文字不同（7.02 vs 7.20） → 錯誤、不產生列  | ('MISMATCH', 6.9, 7.02, '新聞稿文字與表不一致（文字 6.9/7.02；表 6.9/7.2），未經人工裁定')
+PASS 6d 表兩欄對調（文字 6.90/7.02，表 7.02/6.90） → 錯誤、不產生列  | ('MISMATCH', 6.9, 7.02, '新聞稿文字與表不一致（文字 6.9/7.02；表 7.02/6.9），未經人工裁定')
+PASS 6e 無「日平均」（改為「11月月底貨幣總計數」） → 錯誤、不產生列  | ('table=sentence', 6.9, 7.02, '貨幣總計數段未見「日平均」字樣，口徑不能確認為日平均')
+PASS 6f 「日平均」只出現在放款段、不在貨幣總計數段 → 錯誤、不產生列  | ('table=sentence', 6.9, 7.02, '貨幣總計數段未見「日平均」字樣，口徑不能確認為日平均')
+PASS 6g 句子先給月底數再給日平均（文字 5.40/6.20 在前）、表為日平均 → 不得寫入月底數（報錯或取日平均皆可）  | ('table_only', 6.9, 7.02, '')
+PASS 6h 數字為月底數（合 EF17）但印「日平均」，EF15 已含該月 → eop 錯誤  | eop：新聞稿 5.4/6.2 合 EF17（月底數）5.40000/6.20000、不合 EF15（日平均）6.90123/7.01876
+PASS 6i 同上、無 EF17 → mismatch 錯誤  | mismatch：新聞稿 5.4/6.2 與 EF15（日平均）6.90123/7.01876 不合
+NOTE 6j 殘餘風險：同上但 EF15 尚未含 2026-11（只記 log）  | 寫表=True ef_check=missing：EF15M01 尚未含 2026-11
+NOTE 6k 殘餘風險：文字句改寫無法解析→table_only（無互核）、EF15 未含該月  | check=table_only 寫表=True
+PASS 6l monthly 與 build 都只經 cbc_parse.release_record／build_row 取值組列（無各自的 parse/choose 呼叫）
+PASS 6m monthly 全流程（文字≠表）：errors 非空、現表逐位元組不變；build --out exit 3  | (2, '錯誤 央行 2026-11 未寫表（原始檔已存）： 2026-11 snapshots/20261223/cp-302-199999-aaa', 3)
+PASS 6n monthly 全流程（無日平均）：errors 非空、現表逐位元組不變；build --out exit 3  | (2, '錯誤 央行 2026-11 未寫表（原始檔已存）： 2026-11 snapshots/20261223/cp-302-199999-aaa', 3)
+PASS 6o monthly 全流程（月底數）：errors 非空、現表逐位元組不變；build --out exit 3  | (2, '錯誤 央行 2026-11 未寫表（原始檔已存）： 2026-11 snapshots/20261223/cp-302-199999-aaa', 3)
+== 第 7 點／第 4 項 vintage
+PASS 7a monthly 追加 2026-11（6.9/7.02、公布日 2026-12-23、note 以 monthly_snapshot 20261223 開頭）、自動 --verify 通過  | {'data_month': '2026-11', 'release_date': '2026-12-23', 'm1b_yoy': '6.9', 'm2_yoy': '7.02', '口徑': '日平均', 'source_url': 'https://www.cbc.gov.tw/tw/cp-302-199999-aaaaa-1.html', 'source_file_sha256': '8f950b5384bc3bb92c950c5ea8a54df5654b3c2629aed145b4b9e05893835d17', 'note': 'monthly_snapshot 20261223'}
+PASS 7b 新版 build 預設模式（整檔重建）：exit 0、追加列保留、現表逐位元組不變  | 已寫入：新增 0 列 []
+PASS 7c --verify exit 0（233 列逐列相同）  | --verify：重建結果與現表 233 列逐列相同。
+PASS 7d --out 重建結果與追加後現表逐位元組相同
+NOTE 7e 對照：data08/before 版 build 重建是否含追加列  | exit 0；含 2026-11 列=True（DATA-08 版已讀 snapshots/）
+PASS 7f 追加列的快照原始檔遺失 → build exit 2 拒絕覆寫、現表不變  | 2
+PASS 7g 同上 --verify exit 4  | 4
+PASS 4a 次月再跑：清單上有更正稿、原網址內容也被改 → 「已在表上，略過」、不請求、2026-11 列不變  | ('6.9', '7.02')
+PASS 4b 更正稿（12-28、6.95/7.05）進入快照後重建：仍取最早公布 12-23 初值 6.9/7.02，更正值只列在 note  | {'data_month': '2026-11', 'release_date': '2026-12-23', 'm1b_yoy': '6.9', 'm2_yoy': '7.02', '口徑': '日平均', 'source_url': 'https://www.cbc.gov.tw/tw/cp-302-199999-aaaaa-1.html', 'source_file_sha256': '8f950b5384bc3bb92c950c5ea8a54df5654b3c2629aed145b4b9e05893835d17', 'note': 'monthly_snapshot 20261223；同資料月另有 1 則：2026-12-28 6.95/7.05'}
+PASS 4c 同上預設模式：note 會變 → exit 2 拒絕覆寫、現表不變（初值列不被改寫）  | 2
+PASS 4d 原地改寫（同網址、同公布日）存在較晚快照 → 重建仍取最早快照（6.9/7.02）  | {'data_month': '2026-11', 'release_date': '2026-12-23', 'm1b_yoy': '6.9', 'm2_yoy': '7.02', '口徑': '日平均', 'source_url': 'https://www.cbc.gov.tw/tw/cp-302-199999-aaaaa-1.html', 'source_file_sha256': '8f950b5384bc3bb92c950c5ea8a54df5654b3c2629aed145b4b9e05893835d17', 'note': 'monthly_snapshot 20261223；同資料月另有 1 則：2026-12-23 6.95/7.05'}
+PASS 4e 首跑時清單已有原稿＋更正稿 → 追加原稿初值 6.9/7.02（12-23），更正值列 note；--verify 通過  | monthly_snapshot 20261230；同資料月另有 1 則：2026-12-28 6.95/7.05
+NOTE 4f 同上但 EF15 已含 2026-11（合原稿）：更正稿 EF15 核對不合 → 整月報錯不寫表（須人工裁定）  | 寫表=False；errors=2
+== 第 8 點／網路行為
+PASS 8a 清單含 8 種非白名單／停止主機連結 → 0 次請求、各記「拒絕」  | (['ws.ndc.gov.tw', 'www.cbc.gov.tw'], 8)
+PASS 8b 轉址到 www.ndc.gov.tw → 該主機 0 次請求、記 rejected_host、未寫表  | (1, '已知被擋主機（Cloudflare 403），依規則不請求（重導目的地）')
+PASS 8c 轉址到 index.ndc.gov.tw → 該主機 0 次請求、記 rejected_host、未寫表  | (1, '已知被擋主機（Cloudflare 403），依規則不請求（重導目的地）')
+PASS 8d 轉址到 evil.example → 該主機 0 次請求、記 rejected_host、未寫表  | (1, "主機不在白名單 ('www.cbc.gov.tw', 'ws.ndc.gov.tw')（重導目的地）")
+PASS 8e 轉址到 www.cbc.gov.tw → 該主機 0 次請求、記 rejected_host、未寫表  | (1, '非 https（http）（重導目的地）')
+PASS 8f 兩跳轉址（cbc→cbc→www.ndc.gov.tw）→ 第二跳不發、ndc 0 次  | ['https://www.cbc.gov.tw/tw/cp-302-199999-aaaaa-1.html', 'https://www.cbc.gov.tw/tw/mid.html']
+PASS 8g 轉址迴圈 → 最多 3 跳後放棄（不無限重試）、未寫表  | 3
+PASS 8h 新聞稿 403 → 該站停止（之後同主機 0 次請求、同網址只請求 1 次、寫入 .stopped_hosts.json）  | (0, 1, ['www.cbc.gov.tw'])
+PASS 8h′ 被擋後下次再跑：該主機 0 次請求（不重試、不繞過）  | ['ws.ndc.gov.tw']
+PASS 8i EF15 429 → 該站停止（之後同主機 0 次請求、同網址只請求 1 次、寫入 .stopped_hosts.json）  | (0, 1, ['www.cbc.gov.tw'])
+PASS 8i′ 被擋後下次再跑：該主機 0 次請求（不重試、不繞過）  | ['ws.ndc.gov.tw']
+PASS 8j 清單頁挑戰頁 → 該站停止（之後同主機 0 次請求、同網址只請求 1 次、寫入 .stopped_hosts.json）  | (0, 1, ['www.cbc.gov.tw'])
+PASS 8j′ 被擋後下次再跑：該主機 0 次請求（不重試、不繞過）  | ['ws.ndc.gov.tw']
+PASS 8k 國發會清單 403 → 該站停止（之後同主機 0 次請求、同網址只請求 1 次、寫入 .stopped_hosts.json）  | (0, 1, ['ws.ndc.gov.tw'])
+PASS 8k′ 被擋後下次再跑：該主機 0 次請求（不重試、不繞過）  | ['www.cbc.gov.tw']
+PASS 8l EF15 回 404：不重試（EF15 只請求 1 次）
+PASS 8l′ EF15 回 404：依設計應「只記 log」並照常處理新聞稿（不應當掉）  | 例外=None；2026-11 寫表=True；log 檔存在=True
+PASS 8m EF15 回 500：不重試（EF15 只請求 1 次）
+PASS 8m′ EF15 回 500：依設計應「只記 log」並照常處理新聞稿（不應當掉）  | 例外=None；2026-11 寫表=True；log 檔存在=True
+PASS 8r EF15 回 200 但為 HTML 維護頁：不應當掉、應只記 log 照常寫表  | 例外=None；維護頁已存成快照 EF15M01.csv=False；同日重跑（網站已恢復）例外=None、寫表=True；build --verify exit 0（--verify：重建結果與現表 233 列逐列相同。）
+== 間隔／不並行
+PASS 8n fetchlib.GAP（模組原值）≥3.2；monthly 啟動時 assert  | 3.2
+PASS 8o monthly 全流程（正式 GAP）8 次請求，fetchlib 記錄之相鄰開始間隔最小 3.200 秒 ≥3.2；請求逐一、無重疊  | 22.4
+NOTE 8o′ 以假 curl 被呼叫時刻量的間隔  | 最小 3.1996 秒（行程啟動抖動約毫秒；規則 ≥3 秒、程式 3.2 留 0.2 秒餘裕）
+PASS 8p 兩程序並發 6 次請求：fetchlib 記錄之相鄰開始間隔最小 3.200 ≥3.2；假 curl 執行期間無重疊（跨程序鎖整段持有）
+NOTE 8p′ 以假 curl 被呼叫時刻量的跨程序間隔  | 最小 3.200 秒（鎖內記錄開始時刻到實際發出之間的排程延遲；仍 ≥3 秒規則）
+PASS 8q 靜態：無 thread／asyncio／multiprocessing／concurrent；curl 無 -L、無 --retry；無 sleep 後重試迴圈
+== 第 9 點
+PASS 9a 同期（202502）兩份都未抓 → 兩份都抓（_1、_2）、兩個資料月都追加  | (['202403', '202502'], ['2024-12', '2025-01'])
+PASS 9b 同期第 1 份已抓、第 2 份未抓 → 抓第 2 份存 202502_2.pdf、追加 1 個資料月（不因「同期號已有檔」略過）  | ['2025-01']
+PASS 9c 未抓 7 份（上限 6）：無任何一期被拆開抓一半  | ['202503_1.pdf', '202504_1.pdf', '202505_1.pdf', '202506_1.pdf', '202507_1.pdf']
+PASS 9d 未抓 7 份（上限 6）：無任何一期被拆開抓一半  | ['202502_1.pdf', '202502_2.pdf', '202503_1.pdf', '202504_1.pdf', '202505_1.pdf']
+PASS 9e 未抓 6 份（上限 6）：無任何一期被拆開抓一半  | ['202502_1.pdf', '202502_2.pdf', '202503_1.pdf', '202504_1.pdf', '202505_1.pdf', '202506_1.pdf']
+== 全表離線重建
+PASS R0 before/ 的整理表 sha＝現表 sha（a29a0076…）
+PASS R1 新版程式由 cbc/news/＋cbc/snapshots/ 整檔重建：exit 0、232 列、與修改前現表逐位元組相同  | a29a0076eb627139f9a4800ed4813502d2c5904202b124ee5060657610d75b4e
+PASS R2 修改前程式（before/）重建結果＝新版重建結果
+PASS R3 新版 --verify 對現表 exit 0  | --verify：重建結果與現表 232 列逐列相同。
+PASS R4 新版 --check：exit 0、不寫現表  | --check：可安全寫入（只新增 0 列：[]；problems 會更新），未寫。
+PASS R5 problems：新版與原檔同筆數、同資料月；差異只有 adjudicated 欄  | [('2011-01', 'sentence')]
+== C4-B 欄位
+PASS C1 欄位 data_month、release_date、m1b_yoy、m2_yoy、口徑、source_url、source_file_sha256 齊全；資料月 2007-07～2026-10 連續無重複  | ('2007-07', '2026-10')
+PASS C2 年增率字串皆為 ≤2 位小數十進位（可直接 Decimal，不經浮點；R-02）
+PASS C3 口徑全為「日平均」（R-01）
+PASS C4 release_date 皆為 ISO 日期且晚於資料月（R-05 可做「嚴格早於 x」比較）
+PASS C5 gap＝M1B−M2、margin＝gap(L)−gap(L−3) 以 Decimal 精確計算，229 個 L 月可算；首個 F 段執行（L＝2026-11、L−3＝2026-08）所需 2026-08 列在表
+NOTE C6 公布延遲（release_date − 資料月末）  | 最晚公布日相對資料月 = M+1
+PASS C7 每列 note 無「清單日期」差異（公布日＝清單日；或有則列出）  | 0
+== 真實資料夾未變
+PASS Z1 真實 csv／json／scripts sha 全未變、未新增快照目錄、未呼叫 curl
+合計 69 項，PASS 69，FAIL 0 []

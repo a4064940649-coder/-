@@ -8,8 +8,11 @@ exec(compile(_src[:_src.index('# ===============================================
 LINK = [('2026-12-23', '/tw/cp-302-199999-aaaaa-1.html', NOVT)]
 HTML = '<html><head><title>系統維護中</title></head><body>本行網站系統維護中，請稍後再試。</body></html>'.encode()
 EF15 = EFURL + 'EF15M01.csv'; EF17 = EFURL + 'EF17M01.csv'
-def exit_code():   # 與 monthly_snapshot.py __main__ 相同規則
-    return 1 if M.run.errors else 2 if getattr(M.run, 'unfetched', []) else 0
+def exit_code():   # 與 monthly_snapshot.py __main__ 相同規則（MON-CBC3：錯誤 1 ＞ 被擋 3 ＞ 未取得 2 ＞ 0）
+    return 1 if M.run.errors else 3 if getattr(M.run, 'blocked', []) else 2 if getattr(M.run, 'unfetched', []) else 0
+MAIN_SRC = MSRC[MSRC.index("if __name__ == '__main__':"):]
+check('X0 exit_code() 與 monthly __main__ 規則一致（errors→1、blocked→3、unfetched→2）',
+      MAIN_SRC.index('run.errors') < MAIN_SRC.index('run.blocked') < MAIN_SRC.index('run.unfetched') and 'sys.exit(3)' in MAIN_SRC and 'sys.exit(1)' in MAIN_SRC and 'sys.exit(2)' in MAIN_SRC)
 def qfiles(w): return sorted(os.path.relpath(p, w) for p in glob.glob(os.path.join(w, 'quarantine/**/*'), recursive=True) if os.path.isfile(p))
 def unf(w):
     p = os.path.join(w, 'snapshots/unfetched_events.jsonl')
@@ -103,12 +106,38 @@ for nm, url, code in (('D1', NOV_URL, '403'), ('D2', NOV_URL, '429'), ('D3', EF1
     check('%s %s 回 %s：同網址 1 次、之後 cbc 0 次、寫 .stopped_hosts.json、不當掉、未寫表' % (nm, 'EF15' if url == EF15 else '新聞稿', code),
           exc is None and urls.count(url) == 1 and not later and 'www.cbc.gov.tw' in st and not nov_row(w), (urls.count(url), len(later)))
     u = unf(w)
-    check('%s′ 該月記「未取得」且結束碼非 0（被擋不得當成全部正常）' % nm, any('2026-11' in e['what'] or 'www.cbc.gov.tw' in e.get('reason', '') or '被擋' in e.get('reason', '') for e in u) and exit_code() != 0,
+    want = (lambda e: '2026-11' in e['what']) if url == NOV_URL else (lambda e: 'EF15' in e['what'] or '新聞稿清單' in e['what'])
+    check('%s′ 記「未取得（403／429）」（新聞稿被擋須指名 2026-11）、寫入 unfetched_events.jsonl、結束碼 3' % nm,
+          any(want(e) and '403' in e['reason'] for e in u) and exit_code() == 3,
           '未取得事件=%s；errors=%d；結束碼=%d；log 提及「被擋」=%s' % ([e['what'] for e in u], len(errs), exit_code(), '被擋' in out))
     fk2 = site(inject=LINK, pages={NOV_URL: release()}, ef15=EF15_NOV)
     out2, errs2, exc2 = run_monthly('20261224')
     check('%s″ 次日再跑：cbc 0 次請求（停站持續，不重試、不繞過）' % nm, not any('www.cbc.gov.tw' in u for u, _ in fk2.calls))
-    note('%s‴ 次日再跑（停站中）結束碼與記錄' % nm, '結束碼=%d；未取得事件=%s；寫表=%s' % (exit_code(), [e['what'] for e in M.run.unfetched], bool(nov_row(w))))
+    check('%s‴ 次日再跑（停站中）：0 次 cbc 請求、仍記未取得（403／429）、結束碼 3、未寫表' % nm,
+          exit_code() == 3 and any('403' in e['reason'] for e in M.run.unfetched) and not nov_row(w),
+          '結束碼=%d；未取得事件=%s' % (exit_code(), [e['what'] for e in M.run.unfetched]))
+
+w = make_work('wD5')
+fk = site(inject=LINK, pages={NOV_URL: release(), NDC_LIST_URL: ('429', b'x', '')}, ef15=EF15_NOV, ef17=EF17_NOV)
+out, errs, exc = run_monthly('20261223')
+check('D5 只有國發會被擋（429）：央行 2026-11 照常寫表、國發會記未取得、結束碼 3、ws 後續 0 次',
+      exc is None and len(nov_row(w)) == 1 and any('國發會' in e['what'] for e in M.run.unfetched) and exit_code() == 3
+      and [u for u, _ in fk.calls if 'ws.ndc.gov.tw' in u][-1] == NDC_LIST_URL, (exit_code(), [e['what'] for e in M.run.unfetched]))
+w = make_work('wD6')
+fk = site(inject=LINK, pages={NOV_URL: release(), 'https://www.cbc.gov.tw/tw/lp-302-1-2-20.html': ('429', b'x', '')}, ef15=EF15_NOV)
+out, errs, exc = run_monthly('20261223')
+check('D6 清單第 2 頁 429：2026-11 未寫表、記清單階段未取得、結束碼 3（清單頁 1 已取得也不得繼續抓新聞稿）',
+      exc is None and not nov_row(w) and any('清單' in e['what'] for e in M.run.unfetched) and exit_code() == 3
+      and NOV_URL not in [u for u, _ in fk.calls], [e['what'] for e in M.run.unfetched])
+# 被擋前已追加的月份：保留且不被誤報；被擋的是較晚的月份
+w = make_work('wD7')
+DEC_URL = 'https://www.cbc.gov.tw/tw/cp-302-200000-ccccc-1.html'
+fk = site(inject=[('2027-01-22', '/tw/cp-302-200000-ccccc-1.html', '115年12月金融情況')] + LINK, pages={NOV_URL: release(), DEC_URL: ('403', b'x', '')}, ef15=EF15_NOV)
+out, errs, exc = run_monthly('20270123')
+check('D7 同次執行 2026-11 已追加後 2026-12 被 403：2026-11 列保留、只記 2026-12 未取得、結束碼 3',
+      exc is None and len(nov_row(w)) == 1 and [e['what'] for e in M.run.unfetched if '新聞稿' in e['what']] == ['央行 2026-12 新聞稿'] and exit_code() == 3,
+      [e['what'] for e in M.run.unfetched])
+note('D7′ 被擋時跳過 --verify', '本次 log 含「重建核對」=%s；改用 build --verify 補驗 exit %d' % ('重建核對' in out, build(w, '--verify')[0]))
 
 # ---------------------------------------------------------------- E. 新問題掃描
 print('== E. 回歸')

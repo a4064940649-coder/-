@@ -1,0 +1,74 @@
+PASS X0 exit_code() 與 monthly __main__ 規則一致（errors→1、blocked→3、unfetched→2）
+== A. EF15 異常
+PASS A1 EF15 回 404：不當掉、2026-11 照常寫表、EF15 只請求 1 次、不留在 snapshots/、記未取得、結束碼 2  | ('None', 1, 1, False, ['央行 EF15M01.csv'], 2, [])
+PASS A1″ 之後 build --verify exit 0  | --verify：重建結果與現表 233 列逐列相同。
+PASS A1‴ 同日重跑（網站恢復）：EF15 重新請求 1 次並存入快照、2026-11 不重複追加  | (1, 1)
+PASS A2 EF15 回 500（HTML）：不當掉、2026-11 照常寫表、EF15 只請求 1 次、不留在 snapshots/、記未取得、結束碼 2  | ('None', 1, 1, False, ['央行 EF15M01.csv'], 2, [])
+PASS A2″ 之後 build --verify exit 0  | --verify：重建結果與現表 233 列逐列相同。
+PASS A2‴ 同日重跑（網站恢復）：EF15 重新請求 1 次並存入快照、2026-11 不重複追加  | (1, 1)
+PASS A3 EF15 回 200（HTML）：不當掉、2026-11 照常寫表、EF15 只請求 1 次、不留在 snapshots/、記未取得、結束碼 2  | ('None', 1, 1, False, ['央行 EF15M01.csv'], 2, ['quarantine/cbc/snapshots/20261223/EF15M01.csv', 'quarantine/cbc/snapshots/20261223/EF15M01.csv.fetched_at', 'quarantine/cbc/snapshots/20261223/EF15M01.csv.sha256'])
+PASS A3′ 200 壞檔進 quarantine/cbc/snapshots/20261223/（連同 .sha256、.fetched_at），不在 cbc/snapshots/  | ['quarantine/cbc/snapshots/20261223/EF15M01.csv', 'quarantine/cbc/snapshots/20261223/EF15M01.csv.fetched_at', 'quarantine/cbc/snapshots/20261223/EF15M01.csv.sha256']
+PASS A3″ 之後 build --verify exit 0  | --verify：重建結果與現表 233 列逐列相同。
+PASS A3‴ 同日重跑（網站恢復）：EF15 重新請求 1 次並存入快照、2026-11 不重複追加  | (1, 1)
+PASS A4 EF15 回 200（空檔）：不當掉、2026-11 照常寫表、EF15 只請求 1 次、不留在 snapshots/、記未取得、結束碼 2  | ('None', 1, 1, False, ['央行 EF15M01.csv'], 2, [])
+PASS A4′ 200 空檔：fetchlib 不存檔（snapshots/ 與 quarantine/ 皆無）  | []
+PASS A4″ 之後 build --verify exit 0  | --verify：重建結果與現表 233 列逐列相同。
+PASS A4‴ 同日重跑（網站恢復）：EF15 重新請求 1 次並存入快照、2026-11 不重複追加  | (1, 1)
+PASS A5 EF15 回 200（表頭不符）：不當掉、2026-11 照常寫表、EF15 只請求 1 次、不留在 snapshots/、記未取得、結束碼 2  | ('None', 1, 1, False, ['央行 EF15M01.csv'], 2, ['quarantine/cbc/snapshots/20261223/EF15M01.csv', 'quarantine/cbc/snapshots/20261223/EF15M01.csv.fetched_at', 'quarantine/cbc/snapshots/20261223/EF15M01.csv.sha256'])
+PASS A5′ 200 壞檔進 quarantine/cbc/snapshots/20261223/（連同 .sha256、.fetched_at），不在 cbc/snapshots/  | ['quarantine/cbc/snapshots/20261223/EF15M01.csv', 'quarantine/cbc/snapshots/20261223/EF15M01.csv.fetched_at', 'quarantine/cbc/snapshots/20261223/EF15M01.csv.sha256']
+PASS A5″ 之後 build --verify exit 0  | --verify：重建結果與現表 233 列逐列相同。
+PASS A5‴ 同日重跑（網站恢復）：EF15 重新請求 1 次並存入快照、2026-11 不重複追加  | (1, 1)
+== B. 新聞稿異常
+PASS B1 新聞稿回 404：不當掉、不寫表、記「2026-11 新聞稿」未取得、無錯誤、結束碼 2、請求 1 次  | ('None', ['央行 2026-11 新聞稿'], [], 2, 1)
+PASS B1″ build --verify exit 0（維護頁不參與重建）  | --verify：重建結果與現表 232 列逐列相同。
+PASS B1‴ 20261224 再跑（網站恢復）：補抓寫表 6.9/7.02、公布日 2026-12-23、note 標 20261224、--verify 通過、結束碼 0  | ('monthly_snapshot 20261224', 0)
+PASS B1⁗ 補抓後 build 預設模式 exit 0、現表不變  | 已寫入：新增 0 列 []
+PASS B2 新聞稿回 500（HTML）：不當掉、不寫表、記「2026-11 新聞稿」未取得、無錯誤、結束碼 2、請求 1 次  | ('None', ['央行 2026-11 新聞稿'], [], 2, 1)
+PASS B2″ build --verify exit 0（維護頁不參與重建）  | --verify：重建結果與現表 232 列逐列相同。
+PASS B2‴ 20261224 再跑（網站恢復）：補抓寫表 6.9/7.02、公布日 2026-12-23、note 標 20261224、--verify 通過、結束碼 0  | ('monthly_snapshot 20261224', 0)
+PASS B2⁗ 補抓後 build 預設模式 exit 0、現表不變  | 已寫入：新增 0 列 []
+PASS B3 新聞稿回 200（HTML）：不當掉、不寫表、記「2026-11 新聞稿」未取得、無錯誤、結束碼 2、請求 1 次  | ('None', ['央行 2026-11 新聞稿'], [], 2, 1)
+PASS B3′ 維護頁進 quarantine、cbc/snapshots/ 無 cp 檔  | ['quarantine/cbc/snapshots/20261223/cp-302-199999-aaaaa-1.html', 'quarantine/cbc/snapshots/20261223/cp-302-199999-aaaaa-1.html.fetched_at', 'quarantine/cbc/snapshots/20261223/cp-302-199999-aaaaa-1.html.sha256']
+PASS B3″ build --verify exit 0（維護頁不參與重建）  | --verify：重建結果與現表 232 列逐列相同。
+PASS B3‴ 20261223 再跑（網站恢復）：補抓寫表 6.9/7.02、公布日 2026-12-23、note 標 20261223、--verify 通過、結束碼 0  | ('monthly_snapshot 20261223', 0)
+PASS B3⁗ 補抓後 build 預設模式 exit 0、現表不變  | 已寫入：新增 0 列 []
+PASS B4 新聞稿回 200（HTML）：不當掉、不寫表、記「2026-11 新聞稿」未取得、無錯誤、結束碼 2、請求 1 次  | ('None', ['央行 2026-11 新聞稿'], [], 2, 1)
+PASS B4′ 維護頁進 quarantine、cbc/snapshots/ 無 cp 檔  | ['quarantine/cbc/snapshots/20261223/cp-302-199999-aaaaa-1.html', 'quarantine/cbc/snapshots/20261223/cp-302-199999-aaaaa-1.html.fetched_at', 'quarantine/cbc/snapshots/20261223/cp-302-199999-aaaaa-1.html.sha256']
+PASS B4″ build --verify exit 0（維護頁不參與重建）  | --verify：重建結果與現表 232 列逐列相同。
+PASS B4‴ 20261224 再跑（網站恢復）：補抓寫表 6.9/7.02、公布日 2026-12-23、note 標 20261224、--verify 通過、結束碼 0  | ('monthly_snapshot 20261224', 0)
+PASS B4⁗ 補抓後 build 預設模式 exit 0、現表不變  | 已寫入：新增 0 列 []
+== C. 既有壞快照
+PASS C1 快照目錄內有壞 EF15 與壞 cp（無清單頁）：build 不當掉、列出「略過」、重建 232 列與現表逐位元組相同  | ['略過的壞快照 2 個（不參與重建；請移到 quarantine/ 或刪除後重抓）：', '  略過 cbc/snapshots/20261223/EF15M01.csv：EF 檔不是預期 CSV 格式，不用於核對', '  略過 snapshots/20261223/cp-302-199999-aaaaa-1.html：不是金融情況新聞稿頁（壞快照，例如維護頁），略過']
+PASS C2 同上 --verify exit 0  | 0
+PASS C3 monthly 遇既有壞快照：兩檔先隔離、各重抓 1 次、2026-11 寫表、EF15 核對 ok、結束碼 0  | (['quarantine/cbc/snapshots/20261223/EF15M01.csv', 'quarantine/cbc/snapshots/20261223/cp-302-199999-aaaaa-1.html'], 0)
+PASS C4 真快照目錄放入空 EF17、截斷 EF15、亂碼 cp：build exit 0、略過並報告、重建與現表相同  | ['略過的壞快照 3 個（不參與重建；請移到 quarantine/ 或刪除後重抓）：', '略過 cbc/snapshots/20261206/EF15M01.csv：EF 檔不是預期 CSV 格式，不用於核對', '略過 cbc/snapshots/20261206/EF17M01.csv：EF 檔不是預期 CSV 格式，不用於核對', '略過 snapshots/20261206/cp-302-000001-zzzzz-1.html：不是金融情況新聞稿頁（壞快照，例如維護頁）']
+== D. 403／429
+PASS D1 新聞稿 回 403：同網址 1 次、之後 cbc 0 次、寫 .stopped_hosts.json、不當掉、未寫表  | (1, 0)
+PASS D1′ 記「未取得（403／429）」（新聞稿被擋須指名 2026-11）、寫入 unfetched_events.jsonl、結束碼 3  | 未取得事件=['央行 2026-11 新聞稿']；errors=0；結束碼=3；log 提及「被擋」=True
+PASS D1″ 次日再跑：cbc 0 次請求（停站持續，不重試、不繞過）
+PASS D1‴ 次日再跑（停站中）：0 次 cbc 請求、仍記未取得（403／429）、結束碼 3、未寫表  | 結束碼=3；未取得事件=['央行 EF15M01.csv', '央行 EF17M01.csv', '央行新聞稿清單（本次應抓的新資料月）']
+PASS D2 新聞稿 回 429：同網址 1 次、之後 cbc 0 次、寫 .stopped_hosts.json、不當掉、未寫表  | (1, 0)
+PASS D2′ 記「未取得（403／429）」（新聞稿被擋須指名 2026-11）、寫入 unfetched_events.jsonl、結束碼 3  | 未取得事件=['央行 2026-11 新聞稿']；errors=0；結束碼=3；log 提及「被擋」=True
+PASS D2″ 次日再跑：cbc 0 次請求（停站持續，不重試、不繞過）
+PASS D2‴ 次日再跑（停站中）：0 次 cbc 請求、仍記未取得（403／429）、結束碼 3、未寫表  | 結束碼=3；未取得事件=['央行 EF15M01.csv', '央行 EF17M01.csv', '央行新聞稿清單（本次應抓的新資料月）']
+PASS D3 EF15 回 403：同網址 1 次、之後 cbc 0 次、寫 .stopped_hosts.json、不當掉、未寫表  | (1, 0)
+PASS D3′ 記「未取得（403／429）」（新聞稿被擋須指名 2026-11）、寫入 unfetched_events.jsonl、結束碼 3  | 未取得事件=['央行 EF15M01.csv', '央行 EF17M01.csv', '央行新聞稿清單（本次應抓的新資料月）']；errors=0；結束碼=3；log 提及「被擋」=True
+PASS D3″ 次日再跑：cbc 0 次請求（停站持續，不重試、不繞過）
+PASS D3‴ 次日再跑（停站中）：0 次 cbc 請求、仍記未取得（403／429）、結束碼 3、未寫表  | 結束碼=3；未取得事件=['央行 EF15M01.csv', '央行 EF17M01.csv', '央行新聞稿清單（本次應抓的新資料月）']
+PASS D4 EF15 回 429：同網址 1 次、之後 cbc 0 次、寫 .stopped_hosts.json、不當掉、未寫表  | (1, 0)
+PASS D4′ 記「未取得（403／429）」（新聞稿被擋須指名 2026-11）、寫入 unfetched_events.jsonl、結束碼 3  | 未取得事件=['央行 EF15M01.csv', '央行 EF17M01.csv', '央行新聞稿清單（本次應抓的新資料月）']；errors=0；結束碼=3；log 提及「被擋」=True
+PASS D4″ 次日再跑：cbc 0 次請求（停站持續，不重試、不繞過）
+PASS D4‴ 次日再跑（停站中）：0 次 cbc 請求、仍記未取得（403／429）、結束碼 3、未寫表  | 結束碼=3；未取得事件=['央行 EF15M01.csv', '央行 EF17M01.csv', '央行新聞稿清單（本次應抓的新資料月）']
+PASS D5 只有國發會被擋（429）：央行 2026-11 照常寫表、國發會記未取得、結束碼 3、ws 後續 0 次  | (3, ['國發會月刊清單（及本次其後項目）'])
+PASS D6 清單第 2 頁 429：2026-11 未寫表、記清單階段未取得、結束碼 3（清單頁 1 已取得也不得繼續抓新聞稿）  | ['央行新聞稿清單（本次應抓的新資料月）']
+PASS D7 同次執行 2026-11 已追加後 2026-12 被 403：2026-11 列保留、只記 2026-12 未取得、結束碼 3  | ['央行 2026-12 新聞稿']
+NOTE D7′ 被擋時跳過 --verify  | 本次 log 含「重建核對」=False；改用 build --verify 補驗 exit 0
+== E. 回歸
+PASS E1 文字≠表的真新聞稿：不被 looks_like_release 吞成「未取得」，仍為錯誤（結束碼 1）、原始檔留在快照  | (2, 1, [])
+PASS E2 無「日平均」的真新聞稿：仍為錯誤（結束碼 1），非未取得
+NOTE E3 央行改版（段名「貨幣總計數」改字）  | 判為=未取得；結束碼=2；隔離=True
+PASS E4 正式 GAP 全流程：相鄰開始間隔最小 3.200 ≥3.2、逐一無重疊、正常結束碼 0
+PASS E5 --dry：0 次請求、不寫表、不寫快照
+PASS E6 fetchlib.py、cbc_fetch_releases.py 未改（sha 同第一輪）
+PASS Z1 真實 csv／json／scripts sha 全未變、未新增快照目錄、無 quarantine/、未呼叫 curl
+合計 66 項，PASS 66，FAIL 0 []
