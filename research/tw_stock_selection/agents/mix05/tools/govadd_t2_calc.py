@@ -549,7 +549,7 @@ def compute(ctx):
         dd[(c, k)], _ = excess_and_d(ctx, c, k, out)
         for (lab, X), e in dd[(c, k)].items():
             fn = ctx.B.excess_filename(C.STRATEGY_CODE[c], C.BENCH_FILE_CODE[X], f'oosF{ctx.E[:4]}')
-            excess_files[f'excess_{ctx.E}/{c}_{k}_{lab}/{fn}'] = e['frame'].to_csv(float_format='%.17g')
+            excess_files[f'excess_{ctx.E}{getattr(ctx, "report_suffix", "")}/{c}_{k}_{lab}/{fn}'] = e['frame'].to_csv(float_format='%.17g')
     reading = bvol_reading(list(outs_ok.values()) + list(extra_ok.values())) if outs_ok else None     # 8.5：修正版與舊版附加底線取嚴
     per_cell_reading = {c: bvol_reading([o for (cc, k), o in list(outs_ok.items()) + list(extra_ok.items()) if cc == c]) for c in ctx.cells
                         if any(cc == c for (cc, _) in outs_ok)}
@@ -609,9 +609,10 @@ def compute(ctx):
                '本報告不新增候選，N＋0（第九節）；禁止任何「任一基準／任一口徑／任一 σ* 過即算」的讀法（9.3(a)）。'])
     if ctx.E == C.EVAL_DATES[0] and ctx.nav_hist is not None:
         report['hist_s6r_D020'] = hist_s6r(ctx, ctx.nav_hist)
-    judge_files = {f'judge_{c}_{k}_{ctx.E}.json': ctx.B.judge_json(v['out']) for (c, k), v in jres.items() if v['ok']}
+    sfx = getattr(ctx, 'report_suffix', '')                                       # D-067：經授權重跑的第 n 版加 _v<n>，不覆寫前版
+    judge_files = {f'judge_{c}_{k}_{ctx.E}{sfx}.json': ctx.B.judge_json(v['out']) for (c, k), v in jres.items() if v['ok']}
     for (c, k), o in extra_ok.items():
-        judge_files[f'judge_{c}_{k}_{ctx.E}_extra_floor_{C.BENCHLIB_LOCK["benchlib.py"][:8]}.json'] = ctx.B_extra.judge_json(o)
+        judge_files[f'judge_{c}_{k}_{ctx.E}{sfx}_extra_floor_{C.BENCHLIB_LOCK["benchlib.py"][:8]}.json'] = ctx.B_extra.judge_json(o)
     return report, judge_files, excess_files
 
 
@@ -630,8 +631,9 @@ def write_outputs(out, ctx, report, judge_files, excess_files):
         report.setdefault('files', {})[name] = out.write_new(name, txt)
     for name, txt in excess_files.items():
         report.setdefault('files', {})[name] = out.write_new(name, txt)
-    report['files']['REPORT'] = f'REPORT_{ctx.E}.json'
-    return out.write_new(f'REPORT_{ctx.E}.json', C.dumps(report))
+    name = getattr(ctx, 'report_file', None) or C.report_name(ctx.E)
+    report['files']['REPORT'] = name
+    return out.write_new(name, C.dumps(report))
 
 
 def write_incomplete(out, ctx_like, err):
@@ -722,13 +724,13 @@ def run_real(E, git=None, now_utc=None):
         raise
 
 
-def _report_exists(E, out, git, runlog=None):
+def _report_exists(E, out, git, runlog=None, dec_text=None, run_date=None):
+    """D-063 阻擋 2（查 git 所有 ref 與 RUNLOG）＋D-067 重要 1：已有 REPORT 時只有總監 DIRECTOR-RERUN 授權者可重跑（新版本號）。回傳 next_report。"""
     rname = f'REPORT_{E}.json'
-    if (out.exists(rname) or any(b is not None for _, b in git.commits_touching(out.root / rname))
-            or rname in git.ever_added_all(out.root)):                              # D-063 阻擋 2：查 git 所有 ref
+    if (not out.exists(rname)) and (any(b is not None for _, b in git.commits_touching(out.root / rname))
+                                    or rname in git.ever_added_all(out.root)):
         raise C.Refused(f'{rname} 已產出過（同一評估日只寫一次；含 git 所有 ref）')
-    if runlog and any(r['eval_date'] == E and r['outcome'] == 'REPORT' for r in runlog['rows']):
-        raise C.Refused(f'{rname} 已產出過（{C.RUNLOG_NAME} 有紀錄）')
+    return C.next_report(git, out, E, (runlog or {}).get('rows', ()), dec_text, run_date)
 
 
 def start_real(E, git=None, now_utc=None):
@@ -744,8 +746,8 @@ def start_real(E, git=None, now_utc=None):
         _report_exists(E, out, git)
         om, _ = C.require_head_on_origin(git)
         runlog = C.check_runlog(git, out)
-        _report_exists(E, out, git, runlog)
         dec = C.read_decisions(git)
+        nxt = _report_exists(E, out, git, runlog, dec['text'], run_utc[:10])
     except C.Refused as e:
         name = C.write_refusal(out, 'T2START', E, run_utc, e)
         print(f'[{E}] START 拒跑：{e}（{"已寫 " + name if name else "拒跑紀錄寫不出"}）')
@@ -753,13 +755,18 @@ def start_real(E, git=None, now_utc=None):
     open_, _ = C.runlog_starts(runlog['rows'], E)
     if open_ is not None:
         print(f'[{E}] 注意：前一個 START（{open_["run_utc"]}）沒有結果列，將計為一次被丟棄的執行（D-065 重要 1 c）')
+    have = {(r['file'], r['sha256']) for r in runlog['rows'] if r['eval_date'] == E and r['outcome'] == C.VOID_OUTCOME}
+    for v in nxt['voided']:                                                           # D-067 重要 1：被平行推送打斷的前版記 VOID 列
+        if (v['file'], v['sha256']) not in have:
+            C.append_runlog(out, run_utc, E, C.VOID_OUTCOME, v['file'], v['sha256'], '未完成（平行推送）；' + v['authorization'])
     C.append_runlog(out, run_utc, E, 'START', None, None, f'decisions_sha256={dec["sha256"]} origin_main={om}')
-    print(f'[{E}] 已在 {C.RUNLOG_NAME} 附加 START；請 commit 並推到 origin 研究分支後，不再推送其他 commit，立即執行 --real')
+    print(f'[{E}] 已在 {C.RUNLOG_NAME} 附加 START（本次將寫 {nxt["file"]}）；請「只」commit RUNLOG、直接接在主線最新 commit 上推送，'
+          f'研究分支凍結到 REPORT 推送為止（README 第十四節），立即執行 --real')
     return 0
 
 
 def _run_real_registered(E, out, git, run_utc, code_info):
-    _report_exists(E, out, git)
+    _report_exists(E, out, git)                                                       # 早擋（DECISIONS 讀不到 → 不承認授權）
     origin_main, head = C.require_head_on_origin(git)                                # D-063 阻擋 2；D-065 ls-remote 比對
     jpath = C.FWD / f'forward_eval_v7_{E}.json'
     jb, _ = C.require_committed_and_pushed(git, jpath, jpath.name)
@@ -777,15 +784,22 @@ def _run_real_registered(E, out, git, run_utc, code_info):
     for kind, vs in versions.items():                                                 # D-063 重要 1
         C.refuse_unpushed_higher(vs, C.VERSIONED[kind][1].format(E=E) + '<k>')
     runlog = C.check_runlog(git, out)                                                 # D-063 重要 2
-    _report_exists(E, out, git, runlog)
     dec = C.read_decisions(git)                                                       # D-061 Q17／D-062 I2
     start = C.require_open_start(git, runlog, E, dec['sha256'], run_utc)             # D-065 重要 1：兩段式 START
     eff_date = start['run_utc'][:10]                                                  # 日期條件（T5、FIX、APPROVE）一律以 START 當日為準
+    nxt = _report_exists(E, out, git, runlog, dec['text'], eff_date)                 # D-067 重要 1：授權重跑 → 新版本號
+    have = {(r['file'], r['sha256']) for r in runlog['rows'] if r['eval_date'] == E and r['outcome'] == C.VOID_OUTCOME}
+    miss = [v['file'] for v in nxt['voided'] if (v['file'], v['sha256']) not in have]
+    if miss:
+        raise C.Refused(f'{C.RUNLOG_NAME} 沒有前版 {miss} 的 VOID 列：授權重跑須以 --start 重新開始（D-067），拒跑')
     guard = C.Guard02(C.ledger_paths(E))                                              # D-062 I1：執行前
-    prior = C.count_prior_runs(out, E, git=git, runlog=runlog)                        # D-063：工作目錄∪所有 ref∪RUNLOG
+    prior = C.count_prior_runs(out, E, git=git, runlog=runlog, voided=[v['file'] for v in nxt['voided']])   # D-063；D-067 作廢前版計入
     ctx = Ctx(E=E, J=J, jsha=C.sha_bytes(jb), cells=list(rec['cells']), spa_cells=sorted(rec.get('spa_only') or {}), run_utc=run_utc,
               p=Params(), benchlib_audited=False, t5=None, bench_fix=None, end_is_year_end=None, nav_hist=C.NAV_HIST, manifest=None)
-    ctx.inputs_info = dict(forward_json_sha256=ctx.jsha, t1_record_sha256=C.sha_bytes(recb), code=code_info, ledger_sha_pre=guard.pre,
+    ctx.report_file, ctx.report_suffix = nxt['file'], ('' if nxt['n'] == 1 else f'_v{nxt["n"]}')
+    ctx.inputs_info = dict(report_version_d067=dict(n=nxt['n'], file=nxt['file'], voided=nxt['voided'],
+                                                    rule='被平行推送打斷且經總監 DIRECTOR-RERUN 授權者以新版本號重跑；前版全部保留並揭露，計入重跑次數'),
+                           forward_json_sha256=ctx.jsha, t1_record_sha256=C.sha_bytes(recb), code=code_info, ledger_sha_pre=guard.pre,
                            freeze_append_only_b1=dict(last_commit=fcommit, n_versions=fversions),
                            freeze_receipt_q4=(receipt if not isinstance(receipt, C.GovAddError) else
                                               dict(error=str(receipt), versions=getattr(receipt, 'versions', None))),
@@ -850,31 +864,84 @@ def _run_real_registered(E, out, git, run_utc, code_info):
     report['inputs']['guard_0_2_1'] = guard.log
     sha = write_outputs(out, ctx, report, jf, ef)
     guard.check('寫檔後')                                                            # D-062 I1：不符 → Refused（REFUSED 紀錄＋MON 查明）
-    C.append_runlog(out, run_utc, E, 'REPORT', f'REPORT_{E}.json', sha, '已寫 REPORT')                # D-063 重要 2
+    C.append_runlog(out, run_utc, E, 'REPORT', ctx.report_file, sha, '已寫 REPORT')                # D-063 重要 2
     for r in report['summary']:
         print(r)
-    print(f'已寫 REPORT_{E}.json（sha256 {sha}）；請 MON-C 獨立重算後發布，並請總監 commit gov_addendum/')
+    print(f'已寫 {ctx.report_file}（sha256 {sha}）；請 MON-C 獨立重算後發布，並請總監 commit gov_addendum/')
     return 0
 
 
-# ================================================================ MON-C 全新 clone 覆核（D-065 阻擋 1 修法 2；README 第十三節）
+# ================================================================ MON-C 全新 clone 覆核（D-065 阻擋 1 修法 2；D-067；README 第十三、十四節）
 GOV_REL = 'research/tw_stock_selection/agents/mix05/gov_addendum'
+DEC_REL = 'research/tw_stock_selection/governance/DECISIONS.md'
 _STAMP = re.compile(r'_(\d{8}T\d{6}Z)')
+PARALLEL_VERDICT = '未完成（平行推送）'
 
 
 def _vt(vs):
     return [(v['k'], v['file'], v['sha256'], v['status']) for v in (vs or [])]
 
 
-def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None):
-    """唯讀覆核（不寫任何檔）：在直接取自遠端的全新 clone 上，比對 REPORT_<D>.json 揭露的內容。回傳 dict(result, checks, row)。
+def derive_start(git, out, E, rows, report_file, tip):
+    """D-067 a：不採信 REPORT 自報值，由 git 歷史推導 S。RUNLOG（HEAD 版，已核只追加）中 report_file 的 REPORT 列須恰有一列，
+    且緊接在本評估日的 START 列之後；S＝沿 RUNLOG 的 git 歷史（topo 順序，由舊到新）該 START 列首次出現的 commit。回傳 (S, START 列, 列號)。"""
+    cut = [i for i, r in enumerate(rows) if r['eval_date'] == E and r['outcome'] == 'REPORT' and r['file'] == report_file]
+    if len(cut) != 1:
+        raise C.Refused(f'{C.RUNLOG_NAME} 中 {report_file} 的 REPORT 列不是恰好一列（{len(cut)}）')
+    si = cut[0] - 1
+    if si < 0 or rows[si]['eval_date'] != E or rows[si]['outcome'] != 'START':
+        raise C.Refused(f'{C.RUNLOG_NAME} 中 {report_file} 的 REPORT 列前一列不是本評估日的 START')
+    srow, p = rows[si], out.root / C.RUNLOG_NAME
+    for c in git.history_topo(p, tip):
+        b = git.blob_at(c, p)
+        try:
+            rs = C.parse_runlog(b.decode('utf-8')) if b else []
+        except (C.Refused, UnicodeDecodeError):
+            continue
+        if len(rs) > si and rs[si] == srow:
+            return c, srow, si
+    raise C.Refused(f'git 歷史中找不到 {C.RUNLOG_NAME} 第 {si + 2} 列 START 首次出現的 commit')
+
+
+def _used_versions(git, out, E, S, inp, need):
+    """D-067 c：REPORT 實際採用的收件檔、核對檔＝S 時已推送的最大 k（檔名與 sha 相符），且該核對檔（S 時內容）result＝PASS、所指清單＝REPORT 所記。"""
+    errs = []
+    rq, mq = inp.get('freeze_receipt_q4') or {}, inp.get('manifest_check_q5') or {}
+    for label, used, vs in (('收件檔', rq, need['receipt']), ('核對檔', mq, need['mcheck'])):
+        top = vs[-1] if vs else None
+        got = (used.get('k'), used.get('file'), used.get('sha256'))
+        if top is None or got != (top['k'], top['file'], top['sha256']):
+            errs.append(f'{label}：REPORT 採用 {got[:2]}，S 時已推送的最大版本 {top and (top["k"], top["file"])}')
+    if need['mcheck']:
+        top = need['mcheck'][-1]
+        try:
+            b = git.blob_at(S, out.root / top['file'])
+            if b is None:
+                raise C.IncompleteInput(f'S 時沒有 {top["file"]}')
+            d = C.parse_tab_file(C._decode(b, top['file']), top['file'], 'check', C.MCHECK_TAG, E,
+                                 keys=('manifest_file', 'manifest_sha256', 'result', 'mon', 'utc'))
+            if C._one(d, 'result', 1, top['file'])[0] != 'PASS':
+                errs.append(f'{top["file"]}（S 時已推送的最大 k）result 不是 PASS')
+            if C._one(d, 'manifest_file', 1, top['file'])[0] != mq.get('manifest_file'):
+                errs.append(f'{top["file"]} 所指清單與 REPORT 的 manifest_file（{mq.get("manifest_file")}）不同')
+        except C.GovAddError as e:
+            errs.append(f'{top["file"]}：{e}')
+    return errs
+
+
+def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None, dec_rel=DEC_REL):
+    """唯讀覆核（不寫任何檔）：在直接取自遠端的全新 clone 上覆核本評估日最新一版 REPORT。回傳 dict(result, verdict, checks, row)。
+    D-067：凡拿來當基準的值一律由 verify 從 git 歷史自行推導，不採信 REPORT／RUNLOG 自報值。
     1 主線＝ls-remote 遠端研究分支且是 HEAD 的祖先；2 REPORT 已在遠端研究分支；3 本 clone 內所有 REPORT*.json 記錄的 origin_main_commit
-    都是遠端研究分支的祖先（未被 force-push 抹掉）；4 重跑 list_versions 的三張版本表＝REPORT 揭露；5 以 REPORT 所在 commit 的 RUNLOG
-    與 REPORT 執行時間之前的紀錄檔重算重跑次數＝REPORT 揭露；6 check_runlog 通過，且 RUNLOG 有該日 REPORT 列、sha 相符。"""
+    都是遠端研究分支的祖先；3b S（START 列首次出現的 commit）＝REPORT 自報的 start_commit＝origin_main_commit；3c START 列 origin_main＝S 的
+    第一個 parent；3a S 之後沒有平行推送；4 三張版本表＝S 時已存在的版本；4c 採用版本＝S 時已推送的最大 k 且核對檔 PASS；5 重跑次數；
+    6 RUNLOG 只追加且 REPORT 列 sha 相符；7 第 n≥2 版：前版皆被平行推送打斷、S 時的 DECISIONS 有總監授權列、新 START 前有 VOID 列。
+    只有 3a 因平行推送 NG、其餘全 OK → verdict＝未完成（平行推送）（result 仍為 FAIL；總監可依 README 第十四節授權重跑）。"""
     clone = Path(clone)
     git = git or C.GitRepo(clone, remote_url=C.REMOTE_URL)
     out = C.OutDir(clone / gov_rel, official=False)
     checks = []
+    rname, rb, rcommit, om, par = f'REPORT_{E}.json', b'', None, None, None
 
     def ck(name, ok, detail=''):
         checks.append(dict(check=name, ok=bool(ok), detail=str(detail)[:300]))
@@ -882,9 +949,16 @@ def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None):
     try:
         om, head = C.require_head_on_origin(git)
         ck('1 主線＝遠端研究分支且為 HEAD 祖先', True, f'{om}')
-        rp = out.root / f'REPORT_{E}.json'
+        rl = C.check_runlog(git, out)
+        rows_all = rl['rows']
+        vers = C.report_versions(git, out, E, rows_all)
+        if vers:
+            n_t, rname = vers[-1]
+        else:
+            n_t = 1
+        rp = out.root / rname
         rb, rcommit = C.require_committed_and_pushed(git, rp, rp.name)
-        ck('2 REPORT 已在遠端研究分支', True, rcommit)
+        ck('2 REPORT 已在遠端研究分支', True, f'{rname} {rcommit}')
         rep = C.json_loads_strict(rb, rp.name)
         inp = rep['inputs']
         bad = []
@@ -895,42 +969,80 @@ def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None):
                 if c and not git.is_ancestor(c, om):
                     bad.append((n, c))
         ck('3 各 REPORT 的 origin_main_commit 皆為遠端研究分支的祖先', not bad, bad or inp['git_d063']['origin_main_commit'])
-        omc, stc = inp['git_d063'].get('origin_main_commit'), (inp.get('start_d065') or {}).get('start_commit')
-        par = git.parallel_since(stc, om) if (omc and stc and omc == stc and git.is_ancestor(stc, om)) else None
-        ck('3a origin_main_commit＝start_commit，且遠端研究分支在 START 之後沒有平行推送（D-066）', par == [],
-           f'origin_main={omc}；start={stc}；平行 commit {par}')
+        S, srow, si = derive_start(git, out, E, rows_all, rname, om)
+        claim = (inp['git_d063'].get('origin_main_commit'), (inp.get('start_d065') or {}).get('start_commit'),
+                 (inp.get('start_d065') or {}).get('start_run_utc'))
+        ck('3b S＝git 歷史中 START 列首次出現的 commit；REPORT 自報的 start_commit、origin_main_commit、START 時間皆須相符，S 為主線祖先（D-067 a）',
+           claim == (S, S, srow['run_utc']) and git.is_ancestor(S, om), f'S={S}（START {srow["run_utc"]}）；REPORT 自報 {claim}')
+        m = C.START_DETAIL.fullmatch(srow['detail'])
+        fp = git.first_parent(S)
+        ck('3c START 列的 origin_main＝S 的第一個 parent（D-067 b）', bool(m) and fp is not None and m.group(2) == fp,
+           f'START origin_main={m and m.group(2)}；S^1={fp}')
+        par = git.parallel_since(S, om) if git.is_ancestor(S, om) else None
+        ck('3a 遠端研究分支在 S 之後沒有平行推送（以 git 推導的 S 為準；D-066、D-067 a）', par == [], f'S={S}；平行 commit {par}')
         mc = inp.get('manifest_check_q5') or {}
+        need = {}
         for kind, got in (('receipt', inp['freeze_receipt_q4'].get('versions')), ('mcheck', mc.get('check_versions')),
                           ('manifest', mc.get('manifest_versions'))):
             now = C.list_versions(git, out, kind, E)
-            need = [v for v in now if stc and v.get('commit') and git.is_ancestor(v['commit'], stc)]   # D-066 b：START 時已存在者全部要揭露
-            ck(f'4 版本表 {kind}（START 時已存在的版本須全部揭露，不以 kmax 截斷）', _vt(got) == _vt(need),
-               f'REPORT {_vt(got)}；clone 中 START 時已存在 {_vt(need)}；clone 全部 {_vt(now)}')
-        rl_at = git.blob_at(rcommit, out.root / C.RUNLOG_NAME)
-        rows = C.parse_runlog(rl_at.decode('utf-8')) if rl_at else []
-        cut = [i for i, r in enumerate(rows) if r['eval_date'] == E and r['outcome'] == 'REPORT']
-        rows = rows[:cut[0]] if cut else rows
+            need[kind] = [v for v in now if v.get('commit') and git.is_ancestor(v['commit'], S)]   # S 時已存在者全部要揭露
+            ck(f'4 版本表 {kind}（S 時已存在的版本須全部揭露，不以 kmax 截斷）', _vt(got) == _vt(need[kind]),
+               f'REPORT {_vt(got)}；S 時已存在 {_vt(need[kind])}；clone 全部 {_vt(now)}')
+        errs = _used_versions(git, out, E, S, inp, need)
+        ck('4c REPORT 採用的收件檔、核對檔＝S 時已推送的最大 k，且該核對檔 result＝PASS（D-067 c）', not errs, errs or 'OK')
+        rows = rows_all[:si + 1]
         stamp = rep['run_utc'].replace(':', '').replace('-', '')
-
-        pr = C.count_prior_runs(out, E, git=git, runlog=dict(rows=rows))
-        keep = lambda n: (not _STAMP.search(n)) or _STAMP.search(n).group(1) < stamp
+        voided = [n for k, n in vers if k < n_t]
+        pr = C.count_prior_runs(out, E, git=git, runlog=dict(rows=rows), voided=voided)
+        keep = lambda n: (not _STAMP.search(n)) or _STAMP.search(n).group(1) < stamp   # noqa: E731
         pr = dict(pr, incomplete=[n for n in pr['incomplete'] if keep(n)], refused=[n for n in pr['refused'] if keep(n)])
-        pr['n_prior_runs'] = len(pr['incomplete']) + len(pr['refused']) + len(pr['discarded_starts'])
+        pr['n_prior_runs'] = len(pr['incomplete']) + len(pr['refused']) + len(pr['discarded_starts']) + len(pr['voided_reports'])
         want = inp['prior_runs_8_4']
-        ck('5 重跑次數', (pr['n_prior_runs'], sorted(pr['incomplete']), sorted(pr['refused']), pr['discarded_starts']) ==
-           (want['n_prior_runs'], sorted(want['incomplete']), sorted(want['refused']), want.get('discarded_starts', [])),
-           f'REPORT {want["n_prior_runs"]}；clone {pr["n_prior_runs"]}')
-        rl = C.check_runlog(git, out)
-        rr = [r for r in rl['rows'] if r['eval_date'] == E and r['outcome'] == 'REPORT']
-        ck('6 RUNLOG 只追加且 REPORT 列 sha 相符', len(rr) == 1 and rr[0]['sha256'] == C.sha_bytes(rb), rr)
-    except (C.GovAddError, KeyError, ValueError, TypeError) as e:
+        ck('5 重跑次數', (pr['n_prior_runs'], sorted(pr['incomplete']), sorted(pr['refused']), pr['discarded_starts'], pr['voided_reports']) ==
+           (want['n_prior_runs'], sorted(want['incomplete']), sorted(want['refused']), want.get('discarded_starts', []),
+            sorted(want.get('voided_reports', []))), f'REPORT {want["n_prior_runs"]}；clone {pr["n_prior_runs"]}')
+        rr = [r for r in rows_all if r['eval_date'] == E and r['outcome'] == 'REPORT']
+        mine = [r for r in rr if r['file'] == rname]
+        ck('6 RUNLOG 只追加且 REPORT 列 sha 相符', len(mine) == 1 and mine[0]['sha256'] == C.sha_bytes(rb)
+           and all(r['file'] in {n for _, n in vers} for r in rr), rr)
+        if n_t == 1:
+            ck('7 重跑授權（D-067 重要 1）', True, '第 1 版，無重跑')
+        else:
+            errs = []
+            decb = git.blob_at(S, clone / dec_rel)
+            try:
+                auth = C.rerun_authorizations(decb.decode('utf-8', 'replace') if decb else '', E)
+            except C.Refused as e:
+                auth = {}
+                errs.append(str(e))
+            vrows = {(r['file'], r['sha256']) for r in rows_all[:si] if r['eval_date'] == E and r['outcome'] == C.VOID_OUTCOME}
+            for k, n in vers[:-1]:
+                try:
+                    b, _ = C.require_committed_and_pushed(git, out.root / n, n)
+                    sha = C.sha_bytes(b)
+                    a = auth.get((n, sha))
+                    if not a or a['date'] > srow['run_utc'][:10]:
+                        errs.append(f'{n}：S 時的 DECISIONS 沒有（日期不晚於新 START 的）DIRECTOR-RERUN 授權列')
+                    if (n, sha) not in vrows:
+                        errs.append(f'{n}：RUNLOG 在新 START 之前沒有 VOID 列')
+                    Sj, _, _ = derive_start(git, out, E, rows_all, n, om)
+                    if not (git.is_ancestor(Sj, om) and git.parallel_since(Sj, om)):
+                        errs.append(f'{n}：其 START（{Sj}）之後沒有平行推送，不屬「被平行推送打斷」，不得作廢重跑')
+                except C.GovAddError as e:
+                    errs.append(f'{n}：{e}')
+            ck('7 重跑授權：前版皆被平行推送打斷、S 時的 DECISIONS 有總監授權列、新 START 前有 VOID 列（D-067 重要 1）', not errs,
+               errs or [n for _, n in vers[:-1]])
+    except (C.GovAddError, KeyError, ValueError, TypeError, AttributeError) as e:
         ck('前置／格式', False, f'{type(e).__name__}：{e}')
         rcommit = om = None
         rb = b''
     ok = bool(checks) and all(c['ok'] for c in checks)
-    row = (f'MON-VERIFY report=REPORT_{E}.json sha256={C.sha_bytes(rb)} report_commit={rcommit} mainline={om} '
-           f'result={"PASS" if ok else "FAIL"} auditor=MON-<ID> date={today or C.utc_now()[:10]}')
-    return dict(result='PASS' if ok else 'FAIL', checks=checks, row=row)
+    ng = [c['check'] for c in checks if not c['ok']]
+    verdict = 'PASS' if ok else (PARALLEL_VERDICT if len(ng) == 1 and ng[0].startswith('3a') and par else 'FAIL')
+    tag = {'PASS': 'PASS', 'FAIL': 'FAIL', PARALLEL_VERDICT: 'INCOMPLETE-PARALLEL'}[verdict]
+    row = (f'MON-VERIFY report={rname} sha256={C.sha_bytes(rb)} report_commit={rcommit} mainline={om} '
+           f'result={tag} auditor=MON-<ID> date={today or C.utc_now()[:10]}')
+    return dict(result='PASS' if ok else 'FAIL', verdict=verdict, checks=checks, row=row)
 
 
 # ================================================================ 合成執行（測試與 MON-B 示範；不得用真實前推資料）
@@ -971,6 +1083,7 @@ def main():
             r = verify_clone(a.verify, a.eval_date)
             for c in r['checks']:
                 print(('OK  ' if c['ok'] else 'NG  ') + c['check'] + '：' + c['detail'])
+            print(f'判定：{r["verdict"]}')
             print(r['row'])
             sys.exit(0 if r['result'] == 'PASS' else 4)
         sys.exit(start_real(a.eval_date) if a.start else run_real(a.eval_date))

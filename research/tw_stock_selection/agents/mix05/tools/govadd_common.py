@@ -607,6 +607,16 @@ class GitRepo:
         r = self._run('show', f'{commit}:{self.rel(p)}', check=False)
         return r.stdout if r.returncode == 0 else None
 
+    def first_parent(self, commit):
+        """D-067 b：commit 的第一個 parent（無 → None）。"""
+        r = self._run('rev-parse', '--verify', '-q', f'{commit}^1^{{commit}}', check=False)
+        return r.stdout.decode().strip() if r.returncode == 0 and r.stdout.strip() else None
+
+    def history_topo(self, p, tip):
+        """D-067 a：tip 歷史中動過 p 的 commit，由舊到新（topo 順序：parent 一定在 child 之前，含平行分支上的 commit）。"""
+        r = self._run('log', '--topo-order', '--reverse', '--full-history', '--format=%H', tip, '--', self.rel(p))
+        return r.stdout.decode().split()
+
     def mainline_tip_is(self, commit):
         """D-065 重要 1：origin 主線（已與遠端比對）的最新 commit 是否就是 commit。"""
         return self.origin_main() == commit
@@ -667,17 +677,32 @@ class SimGit:
         return self.tip or 'simorigin'
 
     def parallel_since(self, start, tip):
-        return list(getattr(self, 'parallel', []))
+        p = getattr(self, 'parallel', [])                # dict＝{start: [平行 commit]}（D-067 重跑測試）；list＝一律
+        return list(p.get(start, [])) if isinstance(p, dict) else list(p)
 
     def verify_remote_mainline(self):
         self.last_remote = dict(url='sim', ref='refs/heads/' + MAINLINE_BRANCH, commit='simorigin')
         return 'simorigin'
 
     def blob_at(self, commit, p):
+        """SimRepo 線性歷史：commit 當時的內容（＝不晚於 commit 的最新版本）。"""
+        m = re.fullmatch(r'sim(\d+)', str(commit))
         for c, b in self.history.get(self.rel(p), []):
             if c == commit:
                 return b
+            n = re.fullmatch(r'sim(\d+)', str(c))
+            if m and n and int(n.group(1)) < int(m.group(1)):
+                return b
         return None
+
+    def first_parent(self, commit):
+        m = re.fullmatch(r'sim(\d+)', str(commit))
+        return f'sim{int(m.group(1)) - 1:03d}' if m and int(m.group(1)) > 1 else None
+
+    def history_topo(self, p, tip):
+        m = re.fullmatch(r'sim(\d+)', str(tip))
+        cs = [c for c, _ in reversed(self.history.get(self.rel(p), []))]
+        return [c for c in cs if not m or not re.fullmatch(r'sim(\d+)', c) or int(c[3:]) <= int(m.group(1))]
 
     def is_ancestor(self, a, b):
         if a == b:
@@ -1116,6 +1141,10 @@ def require_open_start(git, runlog, E, dec_sha, run_utc):
         raise Refused('DECISIONS.md 在 START 之後有變動：請重新 --start（舊 START 計為被丟棄的執行），拒跑')
     if not git.mainline_tip_is(runlog['last_commit']):
         raise Refused('START 之後主線已有其他推送：請重新 --start（舊 START 計為被丟棄的執行），拒跑')
+    fp = git.first_parent(runlog['last_commit'])
+    if m.group(2) != fp:
+        raise Refused(f'START 列的 origin_main（{m.group(2)[:12]}）不是 START commit 的第一個 parent（{str(fp)[:12]}）：START 須直接提交在當時的'
+                      f'主線最新 commit 上、單獨推送（D-067 b）；請重新 --start，拒跑')
     if run_utc < open_['run_utc']:
         raise Refused('執行時間早於 START，拒跑')
     return open_
@@ -1238,9 +1267,9 @@ def write_refusal(out, tool, E, run_utc, err, extra=None):
     return None
 
 
-def count_prior_runs(out, E, git=None, runlog=None):
+def count_prior_runs(out, E, git=None, runlog=None, voided=None):
     """8.4 重跑次數揭露：本評估日已有的未完成與拒跑紀錄。D-063 阻擋 2／重要 2：工作目錄 ∪ git 所有 ref 曾加入的檔名 ∪ RUNLOG 所列檔名
-    （git、runlog 未給時只看工作目錄）。"""
+    （git、runlog 未給時只看工作目錄）。D-067 重要 1：voided＝經總監授權作廢的前版 REPORT（未完成（平行推送）），一併計入。"""
     names = set(os.listdir(out.root)) if out.root.is_dir() else set()
     if git is not None:
         names |= set(git.ever_added_all(out.root))
@@ -1253,8 +1282,84 @@ def count_prior_runs(out, E, git=None, runlog=None):
     ref = [n for n in names if n.startswith('REFUSED_T2_' + E + '_') or (n.startswith('(RUNLOG') and 'REFUSED' in n)]
     inc += [n for n in names if n.startswith('(RUNLOG') and 'INCOMPLETE' in n]
     disc = [f'(RUNLOG START {r["run_utc"]} 無結果)' for r in runlog_starts(rows, E)[1]]          # D-065 重要 1 c
-    return dict(incomplete=inc, refused=ref, discarded_starts=disc, n_prior_runs=len(inc) + len(ref) + len(disc),
+    vd = sorted(voided or [])
+    return dict(incomplete=inc, refused=ref, discarded_starts=disc, voided_reports=vd, n_prior_runs=len(inc) + len(ref) + len(disc) + len(vd),
                 sources='工作目錄' + ('＋git 所有 ref' if git is not None else '') + ('＋RUNLOG_T2' if runlog else ''))
+
+
+# ================================================================ REPORT 版本與總監重跑授權（D-067 重要 1；格式見 README 第十四節）
+RERUN_PREFIX = 'DIRECTOR-RERUN'
+RERUN_ROW = re.compile(r'DIRECTOR-RERUN eval_date=(\d{4}-\d{2}-\d{2}) void=(REPORT_\d{4}-\d{2}-\d{2}(?:_v[0-9]+)?\.json) sha256=([0-9a-f]{64}) '
+                       r'reason=PARALLEL-PUSH decision=(D-[0-9]{3,}) date=(\d{4}-\d{2}-\d{2})')
+VOID_OUTCOME = 'VOID'
+
+
+def report_name(E, n=1):
+    """第 1 版 REPORT_<D>.json；經授權重跑者 REPORT_<D>_v<n>.json（n≥2）。"""
+    return f'REPORT_{E}.json' if n == 1 else f'REPORT_{E}_v{n}.json'
+
+
+def report_version_of(E, name):
+    m = re.fullmatch(r'REPORT_' + re.escape(E) + r'(?:_v([0-9]+))?\.json', str(name))
+    if not m:
+        return None
+    n = int(m.group(1)) if m.group(1) else 1
+    return n if (n == 1) == (m.group(1) is None) and name == report_name(E, n) else None
+
+
+def report_versions(git, out, E, rows=()):
+    """本評估日全部 REPORT 版本 [(n, 檔名)]（工作目錄 ∪ git 所有 ref ∪ RUNLOG 的 REPORT／VOID 列）。"""
+    names = set(os.listdir(out.root)) if out.root.is_dir() else set()
+    if git is not None:
+        names |= set(git.ever_added_all(out.root))
+    names |= {r['file'] for r in rows if r['eval_date'] == E and r['outcome'] in ('REPORT', VOID_OUTCOME)}
+    return sorted((report_version_of(E, n), n) for n in names if report_version_of(E, n))
+
+
+def rerun_authorizations(text, E):
+    """DECISIONS 中本評估日的總監重跑授權列 {(作廢檔名, sha256): 列}。任何以 DIRECTOR-RERUN 開頭但格式不符的列 → 不承認任何授權（取嚴）。"""
+    bad, ok = [], {}
+    for i, ln in enumerate(text.splitlines(), 1):
+        if not ln.lstrip().startswith(RERUN_PREFIX):
+            continue
+        m = RERUN_ROW.fullmatch(ln)
+        if not m:
+            bad.append(i)
+        elif m.group(1) == E:
+            ok[(m.group(2), m.group(3))] = dict(row=ln, decision=m.group(4), date=m.group(5))
+    if bad:
+        raise Refused(f'DECISIONS.md 有格式不符的 DIRECTOR-RERUN 列（第 {bad} 列）→ 不承認任何重跑授權（D-067）')
+    return ok
+
+
+def next_report(git, out, E, rows=(), dec_text=None, run_date=None):
+    """D-067 重要 1：決定本次 REPORT 的版本號。沒有任何版本 → 1。已有版本 → 序號須自 1 連續、每一版都仍在工作目錄、已推送，且
+    DECISIONS 有對應（檔名＋sha）的 DIRECTOR-RERUN 授權列（日期不晚於 run_date），否則 Refused（已產出過）。回傳 dict(n, file, voided)。"""
+    vs = report_versions(git, out, E, rows)
+    if not vs:
+        return dict(n=1, file=report_name(E, 1), voided=[])
+    ks = [k for k, _ in vs]
+    for _, n in vs:
+        if not (out.root / n).is_file():
+            raise Refused(f'{n} 已產出過（同一評估日只寫一次；含 git 所有 ref；工作目錄已無此檔）')
+    if ks != list(range(1, len(ks) + 1)):
+        raise Refused(f'REPORT_{E} 已產出過，且版本序號不連續（{ks}），拒跑')
+    if dec_text is None:
+        try:
+            dec_text = read_decisions(git)['text']
+        except (GovAddError, ValueError, OSError):
+            dec_text = ''
+    auth = rerun_authorizations(dec_text, E)
+    voided = []
+    for k, n in vs:
+        sha = sha_file(out.root / n)
+        a = auth.get((n, sha))
+        if not a or (run_date and a['date'] > run_date):
+            raise Refused(f'{n} 已產出過（同一評估日只寫一次）；只有被平行推送打斷、且 DECISIONS 有總監 DIRECTOR-RERUN 授權列者可重跑（D-067），拒跑')
+        _, c = require_committed_and_pushed(git, out.root / n, n)
+        voided.append(dict(k=k, file=n, sha256=sha, commit=c, authorization=a['row']))
+    m = len(vs) + 1
+    return dict(n=m, file=report_name(E, m), voided=voided)
 
 
 def json_loads_strict(b, label):
