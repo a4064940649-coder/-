@@ -1,0 +1,122 @@
+MON-C4B-B3：C4-B 工具 D-072 修正版複審
+==========================================================================================================
+數據監控組（MON），2026-12-08（UTC）。只讀稽核；未改工具、帳本、governance，未建立 CODE_C4B.sha256，未 commit。
+依據：PREREG v1.2（34ecae74…e18f）；DECISIONS D-070～D-072；本目錄 AUDIT.txt（6b5039fe…）、AUDIT2.txt（fa25d04c…）。
+
+結論：可用。阻擋項 0，重要項 1（K1，營運規則，不必改程式），次要項 2（n1、n2，營運收件條件）。
+  * N1、N2、J1～J3、s1～s4 都已落實；OQ-13 的附帶條件已實作。
+  * 新找到的問題都不需要改程式，只需要寫成營運規則。其中 K1 須在總監寫核定列時一併遵守。
+  * 第六節列出 CODE_C4B.sha256、approval_pin.txt、DECISIONS 核定列的確切內容。
+    本稽核已在暫存沙盒中，用「真實 DECISIONS.md 副本＋該核定列」驗證：現行程式在正式分支下核准通過。
+  * 由總監寫入。須在 2027-01-05（首個執行日）收盤前、首次正式寫帳前完成。
+
+一、版本（sha256sum 實測；git HEAD b5434747，工作區無未提交改動；approval_pin.py 已在該 commit 刪除）
+  a007b0ebd3008c73714114115d36d1c76f912214abdbb40f290130426f1854d7  agents/c4b/tools/c4b_signal.py
+  c55af2689dd9ec46e5e7ebd5230ddd3c2a3d221cfb5d7c0510396fe952ad4a34  agents/c4b/tools/c4b_t1.py
+  fc369d0bfc250d3ecad97846b6999f2557f6eb58ce101697b741a2c14411551a  agents/c4b/tools/approval_pin.txt（現為「APPROVAL_FILE_SHA256 = ''」→ 一律拒跑）
+  c79ea02de855fab809c7ecb3713231632c06930147a5a5e459bbe860a8d0041c  agents/c4b/tools/test_c4b.py
+  9312c5bc5996c2e5725d1595cf4e0856cac2a8e8594f4a98624a270ef4b89e57  agents/c4b/tools/test_mon_c4b_b_converted.py
+  f9cad621a79e030eb1cc718991d339421cd9f392a76775d320dddca68df61974  agents/c4b/tools/OPEN_QUESTIONS.txt
+  e6d3791221b9dc4c9661ea7e47b231a2a1ba60ead7d6ea06a35b97d97bb1e791  agents/c4b/tools/TEST_LOG.txt
+  a2294aea9c0eddb671d1f94426b0ddf3f2a2d84a477a7c5a016300a4677495ca  agents/data_monitor/mon_c4b_b/test_mon_c4b_b3.py（本次新增）
+  前兩個 sha 與工具組回報（a007b0eb…、c55af268…）及 TEST_LOG 第 3 版相符。benchlib_v14／v1.5 的 sha 不變。
+
+二、重跑結果（Python 3.13.18、pandas 3.0.5、numpy 2.5.3；TMPDIR＝scratchpad；加 -W error::ResourceWarning）
+  test_c4b.py                    50 項 OK
+  test_mon_c4b_b_converted.py    14 項 OK
+                                 fuzz 14,800 個執行月逐月相符；真實 vintage 表 231 個執行月相符，只算訊號
+  test_mon_c4b_b2.py（B2 反例）  6 項全部不過（1 FAIL、5 ERROR）＝反例全部被擋下，與工具組陳述一致
+                                 原檔斷言的是缺陷行為，且用舊的 approval_pin.py 格式
+  test_mon_c4b_b3.py（本次）     8 項 OK：
+    * 正式分支沙盒（現行兩支程式逐位元組複製、第六節擬議檔、真實 DECISIONS 副本）：
+      - 尚未追加核定列 → 拒跑；追加擬議列 → 通過；
+      - 格式陷阱都拒跑：寫成「approval_pin.txt <sha>」、全形冒號、同列含「停用」、日期寫成斜線；
+      - 後列順帶提到「CODE_C4B.sha256」→ 等同撤銷，拒跑；後列改寫成「C4-B 核准檔」→ 通過。
+    * 正式分支 --dry 冒煙：讀真實 vintage 表（到 2026-10），2027-01 的 L＝2026-11 尚未公布、表上沒有該列 → 記未完成（結束碼 2），不推定 R-06；
+      沒有建立正式帳。
+    * CE11：TMPDIR＝/、repo 根、repo 上層、repo 內 → tmp_root_ok 與 in_tmp 皆為 False。
+    * CE12：放入可執行的 approval_pin.py 不會被執行；pin 純文字檔多一行 → 拒跑。
+    * CE15：改舊列再補鏈尾 → 前綴核對拒跑。
+
+三、逐項落實情形
+  N1  已落實。
+      * tmp_root_ok()：暫存根取 realpath，為 /、repo 根、repo 上層或位於 repo 內者，拒絕測試核准。
+      * in_tmp() 對 repo 內路徑回 False；正式帳、vintage、EF15、核准檔、DECISIONS 以 realpath 明文禁止。
+      * 帳有 approval_mode 欄，同一本帳不得混用兩種模式；引擎正式模式只收 production 列；測試模式不得帶 MANIFEST、不得用 benchlib Data。
+      * 補充：硬連結可讓暫存路徑指向 repo 內的檔（同一檔案系統，已實測 /tmp 與 repo 同 device）。但影響有限：
+        正式帳一旦有 production 列，混模式檢查就會擋下寫入；目前正式帳尚不存在，無從連結；
+        讀取方面等同「把資料複製到暫存」，屬於 OQ-13 已接受的殘餘風險。
+  N2  已落實。approval_pin.txt 以 bytes 讀入，整檔 fullmatch，不 import、不執行；approval_pin.py 已刪除，存在也不讀（CE12 實測）。
+  J1  已落實。只看表格列，取最後一個提到 CODE_C4B.sha256 的列；須含「CODE_C4B.sha256 <pin>」「approval_pin <pin 檔 sha>」，不得含撤銷、停用。
+      營運陷阱見 K1。
+  J2  已落實。--disclosed 的編號須為表格列，且同列含 C4-B、SIGNAL_LEDGER、該執行月；否則不採用、該月不寫。--decisions 只限測試模式。
+  J3  已落實。test_c4b 有正式分支沙盒的正反向測試；本次再以真實 DECISIONS 副本與擬議值端到端驗證。
+  s1  已落實。sha 鏈每行記「ok <utc> <sha> <長度> <列數>」，逐行核對前綴，長度不減；舊格式行拒收。
+  s2  已落實。先寫 pending、再寫帳、再寫 ok，各步 fsync；中斷後可辨認並收尾，寫到一半則拒跑、須人工修復。
+  s3  已落實（見 OQ-13）。
+  s4  已落實（OPEN_QUESTIONS OQ-11 已更正）。
+  OQ-13 附帶條件：
+    (1) N1 已關閉。
+    (2) approval_mode 已入帳、入 sim.attrs、入 export_series。
+    (3) 收件條件已寫入 OPEN_QUESTIONS OQ-13，須另寫入 MON-C4B-C 程序，見 n1。
+    (4) TEST_LOG 第 3 版已聲明：測試核准下沒有對任何真實價格執行。
+    四項都成立，同意接受殘餘風險。
+  前輪 I1～I5、m1～m8：本版沒有退化（轉寫版 14 項與 test_c4b 50 項通過）。
+
+四、新發現
+【重要】
+K1 DECISIONS「最後一列為準」的營運陷阱（J1 設計的副作用，不必改程式）。
+   核定列之後，任何表格列只要出現字串「CODE_C4B.sha256」，就成為「最後一列」。
+   這種列不含 pin，等同撤銷：工具與引擎全部拒跑，當月訊號帳寫不進去，該月記未完成（本次測試 test_later_incidental_mention_revokes 已重現）。
+   例如 MON-C4B-C 的月抽核紀錄、揭露列寫到「已核對 CODE_C4B.sha256」。
+   規則（請總監在核定列同時宣告）：
+     (a) 核定列之後，DECISIONS 只有「重新核定」或「撤銷」列可以出現 CODE_C4B.sha256 這個字串。
+         其他列提到時，一律寫「C4-B 核准檔」。
+     (b) J2 的揭露列（含 C4-B、SIGNAL_LEDGER、執行月）也不得寫這個字串。
+     (c) 核定列本身不得含「撤銷」「停用」；pin 檔 sha 要寫成「approval_pin <sha>」，不是「approval_pin.txt <sha>」；
+         CODE_C4B.sha256 與 sha 之間是一個半形空白。
+     (d) 寫入後，由 MON 在 2027-01-05 前以 --dry 在正式分支跑一次核准（只核准、不寫帳）。
+
+【次要】
+n1 正式模式下，--ledger、--vintage（訊號工具）與 ledger_path、vintage_path（引擎）仍可指向其他檔。
+   這不能繞過核准，但可以讓評估改用另一本正式模式的帳或另一份 vintage 表。
+   收件條件（寫入 MON-C4B-C 程序）：FREEZE_C4B.txt 的 signal_ledger_sha256 必須等於 git 上 agents/c4b/forward/SIGNAL_LEDGER.csv 的 sha，
+   vintage_sha256 必須等於 git 上 raw/ext_macro_vintage/cbc_m1b_m2_vintage.csv 同一 commit 的 sha。
+   此外比照 OQ-13：approval_sha256 等於本核定的 pin、approval_mode＝production、tool_sha256 與 code_sha256 等於核准檔所列 sha。
+   任一不符不收件。
+n2 寫入順序：approval_pin.txt 填值會改變該檔 sha；核定列記的「approval_pin <sha>」必須是填值後的檔案 sha（第六節已算好）。
+   CODE_C4B.sha256、approval_pin.txt、DECISIONS 列三者須在同一個 commit 寫入並推送，之後才可以正式寫帳。
+
+五、2026-12-23 首筆資料的作業順序（建議）
+  1) 總監依第六節寫入三個檔與 DECISIONS 列，commit＋push。
+  2) MON 以 --dry 在正式分支跑核准（K1(d)）。
+  3) 12-23 之後跑 monthly_snapshot，取得 2026-11 列且 --verify 通過。
+  4) 2027-01-04 前備妥 2027 日曆版本檔（D-070 Q8）。
+  5) 2027-01-05 收盤前跑 c4b_signal（--t3 fixed、--as-of 當日），訊號帳連同 .sha256chain 一起 commit＋push。
+
+六、核准內容（由總監寫入；本稽核未寫入）
+  (A) agents/c4b/CODE_C4B.sha256：恰好兩行，ASCII，每行以 LF 結尾，sha 與路徑之間兩個半形空白，無 BOM、無 CR，共 190 位元組：
+a007b0ebd3008c73714114115d36d1c76f912214abdbb40f290130426f1854d7  agents/c4b/tools/c4b_signal.py
+c55af2689dd9ec46e5e7ebd5230ddd3c2a3d221cfb5d7c0510396fe952ad4a34  agents/c4b/tools/c4b_t1.py
+      該檔 sha256（＝pin）：fb17fd02f0150851c27254f2fff243f66015688f1c19770c51ba414d7298d710
+
+  (B) agents/c4b/tools/approval_pin.txt：整檔一行，以 LF 結尾，共 90 位元組：
+APPROVAL_FILE_SHA256 = 'fb17fd02f0150851c27254f2fff243f66015688f1c19770c51ba414d7298d710'
+      填值後該檔 sha256：b0219d672f5fa5e7baaacc57ff6064bbeaf60fdcc57e468604390ecf674d0ad5
+
+  (C) governance/DECISIONS.md：追加於表尾，必須是「最後一個提到 CODE_C4B.sha256 的表格列」。
+      格式要求：
+        * 以「| YYYY-MM-DD | D-xxx |」開頭；
+        * 同列含「CODE_C4B.sha256 fb17fd02f0150851c27254f2fff243f66015688f1c19770c51ba414d7298d710」；
+        * 同列含「approval_pin b0219d672f5fa5e7baaacc57ff6064bbeaf60fdcc57e468604390ecf674d0ad5」；
+        * 全列不得出現「撤銷」「停用」。
+      建議全文（編號、日期依實際；本稽核已以此列在真實 DECISIONS 副本上驗證通過）：
+| 2026-12-09 | D-073 | MON-C4B-B3：C4-B 訊號工具與 T1 引擎核准 | MON：可用，0 個阻擋項（AUDIT3）；三輪稽核 | 核准 CODE_C4B.sha256 fb17fd02f0150851c27254f2fff243f66015688f1c19770c51ba414d7298d710；approval_pin b0219d672f5fa5e7baaacc57ff6064bbeaf60fdcc57e468604390ecf674d0ad5；c4b_signal.py a007b0ebd3008c73714114115d36d1c76f912214abdbb40f290130426f1854d7、c4b_t1.py c55af2689dd9ec46e5e7ebd5230ddd3c2a3d221cfb5d7c0510396fe952ad4a34。此後除重新核定或解除核定的列外，一律寫「C4-B 核准檔」，不寫該檔名 | 核准機制經三輪稽核，無可執行旁路 | 總監同一 commit 寫入核准檔、pin、本列；MON 於 2027-01-05 前以 --dry 核對 |
+      撤銷方式：追加一列提到 CODE_C4B.sha256 且不含上述 pin（或含「撤銷」）。
+      重新核定方式：程式改動 → MON 複審 → 依新 sha 重算 (A)(B)，並追加新的核定列。
+
+七、資料使用聲明
+  * 讀過：tools 全部檔案（diff 3baaf5c9..b5434747）、DECISIONS D-072 列、TEST_LOG 第 3 版、OPEN_QUESTIONS OQ-11～13。
+  * 本次測試寫入的檔都在暫存沙盒。真實檔只讀：DECISIONS.md（複製到沙盒後追加擬議列）；vintage 表（正式分支 --dry，只有總經數字、只算訊號）。
+  * 沒有讀：live_tracking、任何含 NEW-06／new06 的檔、MIX-07 序列、任何 nav 或報酬序列、H 段價格、2026-12 以後的價格。沒有建立 benchlib.Data。
+  * 暫存已刪除。repo 只新增本目錄的 AUDIT3.txt、test_mon_c4b_b3.py。
