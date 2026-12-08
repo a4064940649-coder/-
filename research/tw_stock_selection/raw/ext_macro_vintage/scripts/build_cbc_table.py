@@ -51,22 +51,23 @@ for d in sorted(glob.glob(os.path.join(BASE, 'cbc/snapshots/*/'))):
             inputs.append(('snapshots/%s/%s' % (day, fn), os.path.join(d, fn), ix, 'monthly_snapshot %s' % day))
 
 VERIFY = '--verify' in args
-efcache = {}
+skipped = []
+efcache = {}   # 每個快照目錄的 EF15M01／EF17M01（壞檔一律在此先檢出並列入「略過」，不論該目錄有沒有新聞稿）
+for d in sorted(glob.glob(os.path.join(BASE, 'cbc/snapshots/*/'))):
+    pair = []
+    for fn in ('EF15M01.csv', 'EF17M01.csv'):
+        q = os.path.join(d, fn); b = open(q, 'rb').read() if os.path.exists(q) else None
+        if b is not None and not P.ef_valid(b):
+            skipped.append('%s：EF 檔不是預期 CSV 格式，不用於核對' % os.path.relpath(q, BASE)); b = None
+        pair.append(b)
+    efcache[os.path.normpath(d)] = (pair[0] or b'', pair[1])
 def ef_of(path):
     """快照來源：同一快照目錄的 EF15M01／EF17M01；news/ 來源回 (None, None)。"""
-    d = os.path.dirname(path)
+    d = os.path.normpath(os.path.dirname(path))
     if os.path.basename(os.path.dirname(d)) != 'snapshots': return None, None
-    if d not in efcache:
-        def rd(fn):
-            q = os.path.join(d, fn)
-            if not os.path.exists(q): return None
-            b = open(q, 'rb').read()
-            if not P.ef_valid(b): skipped.append('%s：EF 檔不是預期 CSV 格式，不用於核對' % os.path.relpath(q, BASE)); return None
-            return b
-        efcache[d] = (rd('EF15M01.csv') or b'', rd('EF17M01.csv'))
-    return efcache[d]
+    return efcache.get(d, (b'', None))
 
-recs = []; bad = []; seen_sha = set(); skipped = []
+recs = []; bad = []; seen_sha = set()
 for name, path, ix, tag in inputs:
     fn = os.path.basename(path)
     if ix.get(fn, ('', '', ''))[1].startswith('提前發布'): continue  # 說明稿，非金融情況新聞稿

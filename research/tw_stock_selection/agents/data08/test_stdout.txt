@@ -169,7 +169,7 @@ PASS 8c 停止主機的拒絕原因寫明「停止主機」
 拒絕（主機白名單），未請求： 停止主機 index.ndc.gov.tw（不請求） https://index.ndc.gov.tw/x.pdf
 拒絕（主機白名單），未請求： 停止主機 www.ndc.gov.tw（不請求） https://www.ndc.gov.tw/y.pdf
 國發會新聞稿清單最新： ('2026-10', '2026-11-27')
-PASS 8d 清單內 4 個站外／停止主機連結＋國發會清單 2 個停止主機 PDF：0 次請求  {'ws.ndc.gov.tw', 'www.cbc.gov.tw'}
+PASS 8d 清單內 4 個站外／停止主機連結＋國發會清單 2 個停止主機 PDF：0 次請求  {'www.cbc.gov.tw', 'ws.ndc.gov.tw'}
 PASS 8e 拒絕都有記錄  6
 PASS 8f 請求間隔 fetchlib.GAP 正式值 ≥3.2 秒、經跨程序鎖逐一發出
 == 勘誤九
@@ -235,7 +235,7 @@ EF15M01 未取得：本次新聞稿照常寫表，但不做 EF15 數值核對（
 200 snapshots/20261223/27543_press_list.csv 13845
 國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
 國發會新聞稿清單最新： ('2026-10', '2026-11-27')
-PASS F1-404 EF15 回 404：不當掉、不存檔、只請求 1 次、記「未取得」事件、新聞稿照常寫表、無錯誤  (None, [{'ts': '2026-12-08T04:44:12+00:00', 'run': '20261223', 'what': '央行 EF15M01.csv', 'reason': 'HTTP 404（fail），未存檔、不重試', 'url': 'https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv'}])
+PASS F1-404 EF15 回 404：不當掉、不存檔、只請求 1 次、記「未取得」事件、新聞稿照常寫表、無錯誤  (None, [{'ts': '2026-12-08T04:44:36+00:00', 'run': '20261223', 'what': '央行 EF15M01.csv', 'reason': 'HTTP 404（fail），未存檔、不重試', 'url': 'https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv'}])
 未取得 央行 EF15M01.csv ： HTTP 500（fail），未存檔、不重試
 EF15M01 未取得：本次新聞稿照常寫表，但不做 EF15 數值核對（只有「日平均」字樣檢查）
 200 snapshots/20261223/EF17M01.csv 144313
@@ -252,7 +252,7 @@ EF15M01 未取得：本次新聞稿照常寫表，但不做 EF15 數值核對（
 200 snapshots/20261223/27543_press_list.csv 13845
 國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
 國發會新聞稿清單最新： ('2026-10', '2026-11-27')
-PASS F1-500 EF15 回 500：不當掉、不存檔、只請求 1 次、記「未取得」事件、新聞稿照常寫表、無錯誤  (None, [{'ts': '2026-12-08T04:44:13+00:00', 'run': '20261223', 'what': '央行 EF15M01.csv', 'reason': 'HTTP 500（fail），未存檔、不重試', 'url': 'https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv'}])
+PASS F1-500 EF15 回 500：不當掉、不存檔、只請求 1 次、記「未取得」事件、新聞稿照常寫表、無錯誤  (None, [{'ts': '2026-12-08T04:44:37+00:00', 'run': '20261223', 'what': '央行 EF15M01.csv', 'reason': 'HTTP 500（fail），未存檔、不重試', 'url': 'https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv'}])
 隔離壞檔： cbc/snapshots/20261223/EF15M01.csv → quarantine/cbc/snapshots/20261223/EF15M01.csv （內容格式不符）
 未取得 央行 EF15M01.csv ： 回應內容不是預期格式（可能是維護頁），已隔離、不重試
 EF15M01 未取得：本次新聞稿照常寫表，但不做 EF15 數值核對（只有「日平均」字樣檢查）
@@ -366,14 +366,14 @@ PASS F4b 同日重跑：重新抓到正常稿 → 寫表、verify 通過
 國發會新聞稿清單最新： ('2026-10', '2026-11-27')
 PASS F5 既有快照是壞檔：先隔離再抓 1 次、EF15 核對 ok、寫表
 央行站被擋，停止： 403 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
-央行站被擋，停止： host stopped earlier: www.cbc.gov.tw 2026-12-08T04:44:16+00:00 403 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
+央行站被擋，停止： host stopped earlier: www.cbc.gov.tw 2026-12-08T04:44:40+00:00 403 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
 200 snapshots/20261223/31564_monthly_list.csv 6184
 200 snapshots/20261223/27543_press_list.csv 13845
 國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
 國發會新聞稿清單最新： ('2026-10', '2026-11-27')
 PASS F6-403 EF15 回 403：不當掉、www.cbc.gov.tw 停止（之後 0 次請求）、寫停站檔、不存檔  (None, 0)
 央行站被擋，停止： 429 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
-央行站被擋，停止： host stopped earlier: www.cbc.gov.tw 2026-12-08T04:44:16+00:00 429 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
+央行站被擋，停止： host stopped earlier: www.cbc.gov.tw 2026-12-08T04:44:40+00:00 429 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
 200 snapshots/20261223/31564_monthly_list.csv 6184
 200 snapshots/20261223/27543_press_list.csv 13845
 國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
@@ -394,11 +394,11 @@ PASS F6-429 EF15 回 429：不當掉、www.cbc.gov.tw 停止（之後 0 次請�
 200 snapshots/20261223/27543_press_list.csv 13845
 國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
 國發會新聞稿清單最新： ('2026-10', '2026-11-27')
-FAIL F7 重建遇既有壞快照（維護頁新聞稿、壞 EF15、壞 EF17）：跳過並列出、exit 0、現表不變  貨幣 1月準備貨幣日平均數為2兆5,979億元,較上月增加1,433億元或4.58%
-重建結果 sha256 b7c914bf42f2d249d1246d6a82a87193631ac473a210521af7ea0322c4408475
+PASS F7 重建遇既有壞快照（維護頁新聞稿、壞 EF15、壞 EF17）：跳過並列出、exit 0、現表不變  f42f2d249d1246d6a82a87193631ac473a210521af7ea0322c4408475
 EF15 核對 2026-10 snapshots/20261223/cp-302-195215-0cac3-1.html ok：EF15 7.07562/7.11456
-略過的壞快照 2 個（不參與重建；請移到 quarantine/ 或刪除後重抓）：
+略過的壞快照 3 個（不參與重建；請移到 quarantine/ 或刪除後重抓）：
   略過 cbc/snapshots/20261223/EF17M01.csv：EF 檔不是預期 CSV 格式，不用於核對
+  略過 cbc/snapshots/20261224/EF15M01.csv：EF 檔不是預期 CSV 格式，不用於核對
   略過 snapshots/20261224/cp-302-999999-zzzzz-1.html：不是金融情況新聞稿頁（壞快照，例如維護頁），略過
 已寫入：新增 0 列 []
 
@@ -411,4 +411,4 @@ PASS R4 problems：同 1 筆（2011-01），只多 adjudicated 欄
 PASS R5 C4-B 所需欄位：data_month、release_date、m1b_yoy、m2_yoy、口徑（全為日平均）
 PASS R6 真實資料夾整理表未被測試改動、未產生快照／鎖紀錄
 
-合計 58 項，PASS 57，FAIL 1
+合計 58 項，PASS 58，FAIL 0
