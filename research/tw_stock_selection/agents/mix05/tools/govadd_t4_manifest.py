@@ -7,16 +7,19 @@ MANIFEST_D 格式（BENCHMARK_SPEC v1.5 2.1）：{"version": "MIX05GOVADD_<D>", 
 期限：評估日後 10 個交易日內交付（A-B1(d)）；逾期照收、記 late，不使報告免檢（期間該格「未完成（輸入不符）」）。
 本工具只寫 gov_addendum/（正式）或使用者指定的合成資料夾（演練）；不改 e50_spliced.csv、trading_days.txt 原檔。
 
+檔名（D-062 B2）：gov_addendum/MANIFEST_MIX05GOVADD_<D>_v<k>.json，k＝1, 2, …；每版只新建一次，舊版全部保留；清單內 version 欄仍為 MIX05GOVADD_<D>（7.2）。
 用法：
-  產生：python3 -I -B agents/mix05/tools/govadd_t4_manifest.py --build --eval-date 2027-12-31 --trading-days <延伸交易日版本檔> [--halt-day YYYY-MM-DD ...]
-        （e50 版本檔一律取 T1 紀錄中的 G_D 延伸含息檔；寫 gov_addendum/MANIFEST_MIX05GOVADD_<D>.json）
-  核對：python3 -I -B agents/mix05/tools/govadd_t4_manifest.py --check --eval-date 2027-12-31
+  產生：python3 -I -B agents/mix05/tools/govadd_t4_manifest.py --build --eval-date 2027-12-31 --rev <k> --trading-days <延伸交易日版本檔> [--halt-day YYYY-MM-DD ...]
+        （e50 版本檔一律取 T1 紀錄中的 G_D 延伸含息檔；k 必須＝現有最大版本＋1）
+  核對：python3 -I -B agents/mix05/tools/govadd_t4_manifest.py --check --eval-date 2027-12-31 --rev <k>
+  正式模式（--build／--check）須 CODE_GOVADD.sha256 相符，且 T1_RECORD_<D>.json 已 commit 並推到 origin（D-062 m5）。
   演練：python3 -I -B agents/mix05/tools/govadd_t4_manifest.py --drill <資料夾>      （合成延伸資料，日期不超過 2026-11-30；供 MON 核格式）
 回傳碼：0＝通過；3＝未完成（輸入不符）；5＝拒跑。
 """
 import sys
 import argparse
 import json
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -27,8 +30,14 @@ import pandas as pd  # noqa: E402
 MANIFEST_KEYS = {'version', 'e50', 'trading_days', 'halt_days'}
 
 
-def manifest_name(E):
-    return f'MANIFEST_MIX05GOVADD_{E}.json'
+def manifest_name(E, k=1):
+    return C.manifest_version_name(E, k)
+
+
+def existing_revs(out, E):
+    rx = C.version_regex('manifest', E)
+    names = os.listdir(out.root) if out.root.is_dir() else []
+    return sorted(int(rx.fullmatch(n).group(1)) for n in names if rx.fullmatch(n))
 
 
 def version_of(E):
@@ -121,8 +130,12 @@ def delivery_lag(B, manifest_path, E, today=None):
     return dict(lag_trading_days=lag, late=bool(lag > C.MANIFEST_DEADLINE_TD))
 
 
-def build(out, E, td_path, halt_days, t1_record, B):
-    """寫 gov_addendum/MANIFEST_MIX05GOVADD_<D>.json（只新建），再跑全部核對。e50 版本檔取 T1 紀錄中的 G_D 延伸含息檔。"""
+def build(out, E, td_path, halt_days, t1_record, B, rev):
+    """寫 gov_addendum/MANIFEST_MIX05GOVADD_<D>_v<rev>.json（只新建；rev 須＝現有最大版本＋1），再跑全部核對。e50 版本檔取 T1 紀錄中的 G_D 延伸含息檔。"""
+    rev = int(rev)
+    have = existing_revs(out, E)
+    if rev != (have[-1] + 1 if have else 1) or have != list(range(1, len(have) + 1)):
+        raise C.Refused(f'--rev {rev} 不合法：現有版本 {have}，新版須為 {(have[-1] + 1) if have else 1}（D-062：版本序號自 1 連續、只新建）')
     gd = (t1_record or {}).get('g_d') or {}
     e50 = gd.get('e50')
     if not e50:
@@ -130,10 +143,11 @@ def build(out, E, td_path, halt_days, t1_record, B):
     e50p = Path(e50)
     e50p = e50p if e50p.is_absolute() else C.MIX5 / e50p
     m = manifest_dict(E, e50p, td_path, halt_days)
-    sha = out.write_new(manifest_name(E), json.dumps(m, ensure_ascii=False, indent=1) + '\n')
-    v = validate_manifest(B, out.root / manifest_name(E), E, t1_record)
+    sha = out.write_new(manifest_name(E, rev), json.dumps(m, ensure_ascii=False, indent=1) + '\n')
+    v = validate_manifest(B, out.root / manifest_name(E, rev), E, t1_record)
     v['manifest_sha256'] = sha
-    v['delivery'] = delivery_lag(B, out.root / manifest_name(E), E)
+    v['manifest_file'] = manifest_name(E, rev)
+    v['delivery'] = delivery_lag(B, out.root / manifest_name(E, rev), E)
     return v
 
 
@@ -180,7 +194,7 @@ def drill(folder, B=None):
             m['version'] = version
         if tamper == 'sha':
             m['e50']['sha256'] = '0' * 64
-        mp = d / manifest_name(E)
+        mp = d / manifest_name(E, 1)
         mp.write_text(json.dumps(m, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
         eng = list(days) + ([eng_extra] if eng_extra else [])
         rec = dict(g_d=dict(e50=str(e50), e50_sha256=gd_sha or C.sha_file(e50)), engine_idx_ext=dict(dates=sorted(eng)), oos_end=oos_end)
@@ -210,30 +224,47 @@ def main():
     ap.add_argument('--eval-date', default=None)
     ap.add_argument('--trading-days', default=None)
     ap.add_argument('--halt-day', action='append', default=[])
+    ap.add_argument('--rev', type=int, default=None, help='清單版本序號 k（D-062 B2；--build 時須＝現有最大版本＋1）')
     a = ap.parse_args()
     try:
-        B = C.load_benchlib()
         if a.drill:
+            B = C.load_benchlib()
             r = drill(a.drill, B)
             print(C.dumps(r))
             sys.exit(0 if all(x['pass_'] for x in r) else 3)
-        if a.eval_date not in C.EVAL_DATES:
-            raise C.Refused(f'評估日只能是 {C.EVAL_DATES}')
-        out = C.OutDir(C.GOVADD, official=True)
-        t1 = json.loads(out.read_text(f'T1_RECORD_{a.eval_date}.json') or 'null')
-        if t1 is None:
-            raise C.Refused('T1 紀錄不存在：須先完成 T1（MANIFEST_D 的 e50 與引擎日曆核對依據）')
-        if a.build:
-            if not a.trading_days:
-                ap.error('--build 需要 --trading-days')
-            v = build(out, a.eval_date, a.trading_days, a.halt_day, t1, B)
-        else:
-            v = validate_manifest(B, out.root / manifest_name(a.eval_date), a.eval_date, t1)
-        print(C.dumps(v))
-        sys.exit(0 if v['ok'] else 3)
+        sys.exit(run_official(a.eval_date, a.rev, a.build, a.trading_days, a.halt_day))
     except C.Refused as e:
         print(f'拒跑：{e}')
         sys.exit(5)
+
+
+def run_official(E, rev, do_build, trading_days, halt_days, git=None):
+    if E not in C.EVAL_DATES:
+        raise C.Refused(f'評估日只能是 {C.EVAL_DATES}')
+    if not rev or rev < 1:
+        raise C.Refused('須指定 --rev k（k ≥ 1；D-062 B2）')
+    if do_build and not trading_days:
+        raise C.Refused('--build 需要 --trading-days')
+    out = C.OutDir(C.GOVADD, official=True)
+    C.verify_code_govadd(official=True)                                       # D-062 m5
+    run_utc = C.utc_now()
+    try:
+        git = git or C.GitRepo()
+        recb, _ = C.require_committed_and_pushed(git, out.root / f'T1_RECORD_{E}.json', f'T1_RECORD_{E}.json')     # D-062 m5
+        t1 = C.json_loads_strict(recb, f'T1_RECORD_{E}.json')
+        B = C.load_benchlib()
+        if do_build:
+            v = build(out, E, trading_days, halt_days, t1, B, rev)
+        else:
+            v = validate_manifest(B, out.root / manifest_name(E, rev), E, t1)
+    except C.Refused as e:
+        C.write_refusal(out, 'T4', E, run_utc, e)
+        raise
+    except C.GovAddError as e:
+        print(f'未完成：{e}')
+        return 3
+    print(C.dumps(v))
+    return 0 if v['ok'] else 3
 
 
 if __name__ == '__main__':

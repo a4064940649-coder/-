@@ -422,13 +422,13 @@ class TestT4(unittest.TestCase):
         e50, td, days = T4._synthetic_files(B, d / 'src')
         out = C.OutDir(d / 'gov_addendum', official=False)
         rec = dict(g_d=dict(e50=str(e50), e50_sha256=C.sha_file(e50)), engine_idx_ext=dict(dates=days), oos_end=T4.DRILL_END)
-        v = T4.build(out, '2027-12-31', td, (), rec, B)
+        v = T4.build(out, '2027-12-31', td, (), rec, B, rev=1)
         self.assertTrue(v['ok'], v)
-        m = json.loads(out.read_text(T4.manifest_name('2027-12-31')))
+        m = json.loads(out.read_text(T4.manifest_name('2027-12-31', 1)))
         self.assertEqual(set(m), T4.MANIFEST_KEYS)
         self.assertEqual(m['version'], 'MIX05GOVADD_2027-12-31')
         with self.assertRaises(C.Refused):
-            T4.build(out, '2027-12-31', td, (), rec, B)               # 只新建、不覆寫
+            T4.build(out, '2027-12-31', td, (), rec, B, rev=1)        # 只新建、不覆寫
 
 
 # ================================================================ T2
@@ -577,7 +577,7 @@ class TestT2Statuses(unittest.TestCase):
         d = tmpdir('ext')
         e50, td, days = T4._synthetic_files(B, d)
         m = T4.manifest_dict('2028-12-31', e50, td, ())
-        mp = d / T4.manifest_name('2028-12-31')
+        mp = d / T4.manifest_name('2028-12-31', 1)
         mp.write_text(json.dumps(m), encoding='utf-8')
         IDX, _, _, _ = B.load_calendar_and_e50(ext=str(mp))
         base, r = synth_returns('2026-10-23', '2026-11-30', seed=4, cal=IDX)
@@ -772,28 +772,31 @@ class TestD061(unittest.TestCase):
             self.assertEqual(row['spa']['spa_only_competitors'], ['M4'])
 
     # ---------------- Q4
-    def _with_receipt(self, text, tag):
+    def _with_receipt(self, texts, tag):
+        """texts：{k: 內容}；寫 FREEZE_RECEIPT_<D>_v<k>.txt（D-062 B2）。"""
         d = tmpdir(tag)
         shutil.copytree(self.d / 'gov_addendum', d / 'gov_addendum')
         out = C.OutDir(d / 'gov_addendum', official=False)
-        (out.root / C.receipt_name('2028-12-31')).write_text(text, encoding='utf-8')
+        for k, text in texts.items():
+            (out.root / C.receipt_name('2028-12-31', k)).write_text(text, encoding='utf-8')
         return d, out
 
     def _git_for(self, d, out, names, pushed=True):
-        hist = {f'gov_addendum/{n}': [(f'c_{i}', (out.root / n).read_bytes())] for i, n in enumerate(names)}
-        return C.SimGit(d, hist, tuple(f'c_{i}' for i in range(len(names))) if pushed else ())
+        hist = {f'gov_addendum/{n}': [(f'c_{n}', (out.root / n).read_bytes())] for n in names}
+        return C.SimGit(d, hist, tuple(f'c_{n}' for n in names) if pushed else ())
 
     def test_q4_freeze_receipt(self):
         E, rec, recb = '2028-12-31', self.rec, self.recb
-        RN = C.receipt_name(E)
-        d, out = self._with_receipt(_receipt_text(E, rec, recb), 'q4ok')
+        RN = C.receipt_name(E, 1)
+        self.assertEqual(RN, 'FREEZE_RECEIPT_2028-12-31_v1.txt')
+        d, out = self._with_receipt({1: _receipt_text(E, rec, recb)}, 'q4ok')
         info = C.check_freeze_receipt(self._git_for(d, out, [RN]), out, E, rec, recb)
-        self.assertEqual(info['mon'], 'MON-C')
+        self.assertEqual((info['mon'], info['k']), ('MON-C', 1))
         with self.assertRaises(C.Refused):                                    # 未 commit
             C.check_freeze_receipt(C.SimGit(d, {}, ()), out, E, rec, recb)
         with self.assertRaises(C.Refused):                                    # 未推到 origin
             C.check_freeze_receipt(self._git_for(d, out, [RN], pushed=False), out, E, rec, recb)
-        with self.assertRaises(C.Refused):                                    # 檔案不存在
+        with self.assertRaises(C.Refused):                                    # 沒有任何版本
             C.check_freeze_receipt_refusing(C.SimGit(self.d, {}, ()), self.out, E, rec, recb)
         bad = {
             'q4drop': (_receipt_text(E, rec, recb, drop='M4'), C.IncompleteSeries),            # 少 spa_only 列
@@ -805,50 +808,106 @@ class TestD061(unittest.TestCase):
             'q4hdr': (_receipt_text(E, rec, recb).replace(E, '2027-12-31', 1), C.IncompleteInput),
         }
         for tag, (text, exc) in bad.items():
-            d, out = self._with_receipt(text, tag)
+            d, out = self._with_receipt({1: text}, tag)
             with self.assertRaises(exc, msg=tag):
                 C.check_freeze_receipt(self._git_for(d, out, [RN]), out, E, rec, recb)
             got = C.check_freeze_receipt_refusing(self._git_for(d, out, [RN]), out, E, rec, recb)
             self.assertIsInstance(got, exc, tag)
+            self.assertEqual([v['k'] for v in got.versions], [1])
         txt = _receipt_text(E, rec, recb).replace(rec['spa_only']['M4']['series_sha256'], 'a' * 64)
-        d, out = self._with_receipt(txt, 'q4spa')
+        d, out = self._with_receipt({1: txt}, 'q4spa')
         with self.assertRaises(C.IncompleteSeries):
             C.check_freeze_receipt(self._git_for(d, out, [RN]), out, E, rec, recb)
 
-    # ---------------- Q5
+    def test_b2_receipt_reissue(self):
+        """D-062 B2：v1 誤植（已推送）→ 未完成；MON 交 v2（已推送）→ 取 v2 通過，v1 保留並揭露；v3 未推送 → 不採用但揭露。"""
+        E, rec, recb = '2028-12-31', self.rec, self.recb
+        typo = _receipt_text(E, rec, b'typo')
+        good = _receipt_text(E, rec, recb)
+        d, out = self._with_receipt({1: typo}, 'b2r1')
+        R = [C.receipt_name(E, k) for k in (1, 2, 3)]
+        self.assertIsInstance(C.check_freeze_receipt_refusing(self._git_for(d, out, R[:1]), out, E, rec, recb), C.IncompleteSeries)
+        (out.root / R[1]).write_text(good, encoding='utf-8')
+        info = C.check_freeze_receipt(self._git_for(d, out, R[:2]), out, E, rec, recb)
+        self.assertEqual(info['k'], 2)
+        self.assertEqual([(v['k'], v['status']) for v in info['versions']], [(1, 'pushed'), (2, 'pushed')])
+        (out.root / R[2]).write_text(typo, encoding='utf-8')                  # v3 尚未 commit → 不採用
+        info = C.check_freeze_receipt(self._git_for(d, out, R[:2]), out, E, rec, recb)
+        self.assertEqual(info['k'], 2)
+        self.assertEqual(info['versions'][2]['status'], 'not_pushed')
+        # 舊版被刪（git 歷史曾有 v1，工作目錄沒有）→ 拒跑
+        (out.root / R[0]).unlink()
+        with self.assertRaises(C.Refused) as cm:
+            C.check_freeze_receipt(C.SimGit(d, {f'gov_addendum/{R[0]}': [('x1', typo.encode())], f'gov_addendum/{R[1]}': [('x2', good.encode())]},
+                                            ('x1', 'x2')), out, E, rec, recb)
+        self.assertIn('舊版全部保留', str(cm.exception))
+        # 序號不連續（只有 v2、v3）→ 拒跑
+        with self.assertRaises(C.Refused) as cm:
+            C.check_freeze_receipt(self._git_for(d, out, R[1:2]), out, E, rec, recb)
+        self.assertIn('連續', str(cm.exception))
+        # 已推送的版本在 git 歷史中被改過 → 拒跑（不可略過）
+        (out.root / R[0]).write_text(good, encoding='utf-8')
+        g = C.SimGit(d, {f'gov_addendum/{R[0]}': [('y2', good.encode()), ('y1', typo.encode())]}, ('y1', 'y2'))
+        with self.assertRaises(C.Refused) as cm:
+            C.list_versions(g, out, 'receipt', E)
+        self.assertIn('被改過', str(cm.exception))
+
+    # ---------------- Q5／B2
     def test_q5_manifest_check(self):
         E = '2028-12-31'
-        MN, CN = T4.manifest_name(E), C.manifest_check_name(E)
+        MN = [C.manifest_version_name(E, k) for k in (1, 2)]
+        CN = [C.manifest_check_name(E, k) for k in (1, 2)]
+        self.assertEqual((MN[0], CN[0]), ('MANIFEST_MIX05GOVADD_2028-12-31_v1.json', 'MANIFEST_CHECK_2028-12-31_v1.txt'))
+        self.assertEqual(T4.manifest_name(E, 1), MN[0])
 
-        def mk(tag, check_lines, manifest=b'{"synthetic": true}\n'):
-            d = tmpdir(tag)
-            root = d / 'gov_addendum'
-            root.mkdir()
-            (root / MN).write_bytes(manifest)
-            msha = C.sha_bytes(manifest)
-            txt = '\n'.join(x.replace('<SHA>', msha) for x in check_lines) + '\n'
-            (root / CN).write_text(txt, encoding='utf-8')
-            return d, C.OutDir(root, official=False), msha
-        ok = [f'check\t{C.MCHECK_TAG}\t{E}', f'manifest_file\t{MN}', 'manifest_sha256\t<SHA>', 'result\tPASS', 'mon\tMON-B',
-              'utc\t2029-01-10T00:00:00Z']
-        d, out, msha = mk('q5ok', ok)
-        info = C.check_manifest_mon(self._git_for(d, out, [MN, CN]), out, E, MN, msha)
-        self.assertEqual(info['mon'], 'MON-B')
-        with self.assertRaises(C.Refused):                                    # MANIFEST_D 未 commit
-            C.check_manifest_mon(self._git_for(d, out, [CN]), out, E, MN, msha)
-        with self.assertRaises(C.Refused):                                    # 核對檔未 commit
-            C.check_manifest_mon(self._git_for(d, out, [MN]), out, E, MN, msha)
-        with self.assertRaises(C.Refused):                                    # 未推
-            C.check_manifest_mon(self._git_for(d, out, [MN, CN], pushed=False), out, E, MN, msha)
-        with self.assertRaises(C.IncompleteInput):                            # 核對時的 sha 與已 commit 內容不同
-            C.check_manifest_mon(self._git_for(d, out, [MN, CN]), out, E, MN, 'b' * 64)
-        for tag, lines in (('q5fail', [x.replace('PASS', 'FAIL') for x in ok]),
-                           ('q5sha', [x.replace('<SHA>', 'c' * 64) for x in ok]),
-                           ('q5file', [x.replace(f'manifest_file\t{MN}', 'manifest_file\tother.json') for x in ok]),
-                           ('q5dup', ok + ['result\tPASS'])):
-            d, out, msha = mk(tag, lines)
+        def lines(mf, msha, result='PASS'):
+            return '\n'.join([f'check\t{C.MCHECK_TAG}\t{E}', f'manifest_file\t{mf}', f'manifest_sha256\t{msha}', f'result\t{result}',
+                              'mon\tMON-B', 'utc\t2029-01-10T00:00:00Z']) + '\n'
+        d = tmpdir('q5')
+        root = d / 'gov_addendum'
+        root.mkdir()
+        out = C.OutDir(root, official=False)
+        m1, m2 = b'{"v": 1}\n', b'{"v": 2}\n'
+        (root / MN[0]).write_bytes(m1)
+        (root / CN[0]).write_text(lines(MN[0], C.sha_bytes(m1), 'FAIL'), encoding='utf-8')
+        G = lambda names, pushed=True: self._git_for(d, out, names, pushed)   # noqa: E731
+        with self.assertRaises(C.IncompleteInput):                            # v1 核對 FAIL → 未完成
+            C.check_manifest_mon(G([MN[0], CN[0]]), out, E)
+        with self.assertRaises(C.Refused):                                    # 核對檔未推 → 拒跑
+            C.check_manifest_mon(G([MN[0], CN[0]], pushed=False), out, E)
+        # 資料組交新版清單 v2，MON 核對 v2 PASS → 可用；v1 全部保留並揭露
+        (root / MN[1]).write_bytes(m2)
+        (root / CN[1]).write_text(lines(MN[1], C.sha_bytes(m2)), encoding='utf-8')
+        info = C.check_manifest_mon(G(MN + CN), out, E)
+        self.assertEqual((info['k'], info['manifest_k'], info['manifest_sha256']), (2, 2, C.sha_bytes(m2)))
+        self.assertEqual([v['k'] for v in info['check_versions']], [1, 2])
+        self.assertEqual([v['k'] for v in info['manifest_versions']], [1, 2])
+        with self.assertRaises(C.IncompleteInput):                            # 所指清單版本未推
+            C.check_manifest_mon(G([MN[0]] + CN), out, E)
+        for tag, txt in (('sha', lines(MN[1], 'c' * 64)), ('file', lines('other.json', C.sha_bytes(m2))),
+                         ('dup', lines(MN[1], C.sha_bytes(m2)) + 'result\tPASS\n'), ('old', lines(MN[0], C.sha_bytes(m2)))):
+            (root / CN[1]).write_text(txt, encoding='utf-8')
             with self.assertRaises(C.IncompleteInput, msg=tag):
-                C.check_manifest_mon(self._git_for(d, out, [MN, CN]), out, E, MN, msha)
+                C.check_manifest_mon(G(MN + CN), out, E)
+
+    def test_b2_t4_rev(self):
+        B = stack()['B']
+        d = tmpdir('t4rev')
+        e50, td, days = T4._synthetic_files(B, d / 'src')
+        out = C.OutDir(d / 'gov_addendum', official=False)
+        rec = dict(g_d=dict(e50=str(e50), e50_sha256=C.sha_file(e50)), engine_idx_ext=dict(dates=days), oos_end=T4.DRILL_END)
+        with self.assertRaises(C.Refused):
+            T4.build(out, '2027-12-31', td, (), rec, B, rev=2)               # 須自 1 起
+        self.assertTrue(T4.build(out, '2027-12-31', td, (), rec, B, rev=1)['ok'])
+        with self.assertRaises(C.Refused):
+            T4.build(out, '2027-12-31', td, (), rec, B, rev=1)               # 只新建
+        with self.assertRaises(C.Refused):
+            T4.build(out, '2027-12-31', td, (), rec, B, rev=3)               # 不得跳號
+        v = T4.build(out, '2027-12-31', td, ('2026-11-25',), rec, B, rev=2)
+        self.assertEqual(v['manifest_file'], 'MANIFEST_MIX05GOVADD_2027-12-31_v2.json')
+        m = json.loads(out.read_text(v['manifest_file']))
+        self.assertEqual(m['version'], 'MIX05GOVADD_2027-12-31')            # 清單內 version 不帶版本序號（7.2）
+        self.assertEqual(T4.existing_revs(out, '2027-12-31'), [1, 2])
 
     # ---------------- Q17
     def test_q17_t5_audit_rows(self):
@@ -927,6 +986,487 @@ class TestD061(unittest.TestCase):
                                       manifest='/nonexistent/MANIFEST.json', write=True, B=S['B'], MT=S['MT'])
         self.assertIsNone(jf)
         self.assertEqual({row[k] for row in rep['summary'] for k in T2.GOV_COLS}, {C.ST_INC_INPUT})
+
+
+# ================================================================ D-062（MON-B 阻擋項 B1、B2 與 I1～I3、m1～m5）
+class SimRepo:
+    """多版本 SimGit 歷史：commit(檔案…) 把目前工作目錄位元組記成新版本（內容沒變的檔不記）；push＝True 表示該 commit 已在 origin。"""
+
+    def __init__(self, root):
+        self.root, self.hist, self.pushed, self.n = Path(root), {}, set(), 0
+
+    def commit(self, paths, push=True):
+        self.n += 1
+        cid = f'sim{self.n:03d}'
+        for p in paths:
+            rel = str(Path(p).relative_to(self.root))
+            b = Path(p).read_bytes()
+            h = self.hist.setdefault(rel, [])
+            if not h or h[0][1] != b:
+                h.insert(0, (cid, b))
+        if push:
+            self.pushed.add(cid)
+        return cid
+
+    def commit_dir(self, d, push=True):
+        return self.commit(sorted(p for p in Path(d).rglob('*') if p.is_file()), push)
+
+    def git(self):
+        return C.SimGit(self.root, self.hist, self.pushed)
+
+
+class TestD062Units(unittest.TestCase):
+    def test_b1_append_only(self):
+        d = tmpdir('b1')
+        root = d / 'gov_addendum'
+        root.mkdir()
+        f = root / C.FREEZE_NAME
+        repo = SimRepo(d)
+        f.write_bytes(b'h\na\n')
+        repo.commit([f])
+        f.write_bytes(b'h\na\nb\n')
+        repo.commit([f])
+        w, c, n = C.require_append_only(repo.git(), f, 'F', contains=lambda b: b'b\n' in b)
+        self.assertEqual(n, 2)
+        with self.assertRaises(C.Refused):                                   # 本日列不在任何已推送 commit
+            C.require_append_only(repo.git(), f, 'F', contains=lambda b: b'zz' in b)
+        f.write_bytes(b'h\na\nb\nc\n')
+        repo.commit([f], push=False)
+        with self.assertRaises(C.Refused):                                   # 最後修改未推
+            C.require_append_only(repo.git(), f, 'F')
+        f.write_bytes(b'h\nX\nb\nc\n')                                        # 刪改既有列
+        repo.commit([f])
+        with self.assertRaises(C.Refused) as cm:
+            C.require_append_only(repo.git(), f, 'F')
+        self.assertIn('只追加', str(cm.exception))
+        f.write_bytes(b'h\nX\nb\nc\nd\n')                                     # 工作目錄＝HEAD 不同
+        with self.assertRaises(C.Refused):
+            C.require_append_only(repo.git(), f, 'F')
+
+    def test_i1_guard_mid_run(self):
+        d = tmpdir('g')
+        (d / 'lock.txt').write_text('x')
+        (d / 'ledger.csv').write_text('a\n')
+        g = C.Guard02([d / 'ledger.csv', d / 'absent.csv'], root=d, locks={'lock.txt': C.sha_file(d / 'lock.txt')})
+        g.check('計算後')
+        (d / 'lock.txt').write_text('y')                                     # 執行中途改動鎖定檔
+        with self.assertRaises(C.Refused) as cm:
+            g.check('寫檔後')
+        self.assertIn('lock.txt', str(cm.exception))
+        (d / 'lock.txt').write_text('x')
+        (d / 'absent.csv').write_text('new')                                 # 帳本（原本不存在）被建立
+        with self.assertRaises(C.Refused):
+            g.check('寫檔後')
+        with self.assertRaises(C.Refused):
+            C.Guard02([], root=d, locks={'lock.txt': '0' * 64})
+
+    def test_i3_spa_index_mismatch_is_incomplete(self):
+        rng = np.random.default_rng(4)
+        idx = pd.bdate_range('2025-01-01', periods=300)
+        mk = lambda ix: pd.Series(rng.normal(0.0003, 0.01, len(ix)), index=ix)   # noqa: E731
+        dd = {('M3', 'TRAIN'): {(v, X): dict(d=mk(idx), dt=mk(idx)) for v in ('declared', 'ex_post') for X in C.BENCH_KEYS},
+              ('M4', 'TRAIN'): {(v, X): dict(d=mk(idx[1:]), dt=mk(idx[1:])) for v in ('declared', 'ex_post') for X in C.BENCH_KEYS}}
+        ctx = T2.Ctx(MT=stack()['MT'], cells=['M3', 'M4'], spa_cells=[], p=T2.Params(spa_B=100))
+        with self.assertRaises(C.IncompleteSeries):
+            T2.spa_layer1(ctx, 'M3', 'TRAIN', 'declared', 'BVOL', dd)
+        del dd[('M4', 'TRAIN')][('declared', 'B0050')]
+        dd[('M4', 'TRAIN')] = {k: dict(d=v['d'].reindex(idx).fillna(0.0), dt=v['dt'].reindex(idx).fillna(0.0)) for k, v in dd[('M4', 'TRAIN')].items()}
+        with self.assertRaises(C.IncompleteSeries) as cm:                    # 缺競爭欄
+            T2.spa_layer1(ctx, 'M3', 'TRAIN', 'declared', 'BVOL', dd)
+        self.assertIn('缺', str(cm.exception))
+
+    def test_m1_provisional_note(self):
+        ctx = T2.Ctx(E='2028-12-31', J=synth_J('2028-12-31', 'pending'), benchlib_audited=False)
+        comp = {k: C.ST_FAIL for k in T2.GOV_COLS}
+        st, note = T2.statuses(ctx, 'M3', comp, False)
+        self.assertEqual((st['BVOL'], st['DESC_A'], st['DESC_B']), (C.ST_PROV,) * 3)
+        self.assertIn('未經 T5 稽核', note)
+        self.assertIn(f'B-VOL {C.ST_FAIL}', note)
+
+    def test_m3_code_file_format(self):
+        d = tmpdir('code')
+        cf = d / 'CODE_GOVADD.sha256'
+        for txt in ('justone\n', f'{"0" * 64} {C.tool_files()[0].name}\n', '\n'.join(f'{C.sha_file(p)}  {p.name}' for p in C.tool_files()) + '\n' +
+                    f'{C.sha_file(C.tool_files()[0])}  {C.tool_files()[0].name}\n', b'\xff'.decode('latin-1')):
+            cf.write_text(txt, encoding='utf-8')
+            with self.assertRaises(C.Refused, msg=txt[:20]):
+                C.verify_code_govadd(True, cf)
+        cf.write_text('# MON-B\n' + '\n'.join(f'{C.sha_file(p)}  {p.name}' for p in C.tool_files()) + '\n', encoding='utf-8')
+        self.assertTrue(C.verify_code_govadd(True, cf)['registered'])
+
+    def test_m4_nonfinite(self):
+        MT = stack()['MT']
+        x = np.random.default_rng(0).normal(0.001, 0.01, 500)
+        for bad in (np.nan, np.inf):
+            q = T2.dsr_safe(MT, np.append(x, bad), 14)
+            self.assertEqual(q['status'], C.ST_NUMERIC)
+            self.assertIsNone(q['dsr'])
+        self.assertEqual(T2.caliber_status([dict(dsr=float('nan'))]), C.ST_NUMERIC)
+        self.assertEqual(T2.caliber_status([dict(dsr=float('nan')), dict(dsr=0.5)]), C.ST_FAIL)
+        self.assertEqual(T2.caliber_status([dict(dsr=float('inf'))]), C.ST_NUMERIC)
+
+    def test_m5_series_file_sha(self):
+        S = stack()
+        d = tmpdir('m5')
+        out = C.OutDir(d / 'gov_addendum', official=False)
+        D = synth_D('2023-12-29')
+        J, jsha = T1.synthetic_json(S['FE0'], D, '2021-12-31', '2023-12-29', '2028-12-31')
+        rec = T1.export(J, jsha, D, S['FE0'], S['B'], out, '2028-12-31', dict(set_id='SYN-1', manifest_sha256='0' * 64, e50='s', e50_sha256='s'),
+                        C.verify_code_govadd(False), 'u')
+        p = out.root / T1.series_name('2028-12-31', 'M3')
+        lines = p.read_text(encoding='utf-8').splitlines()
+        a, b, x = lines[5].split(',')
+        lines[5] = f'{a},{float(b) * 2!r},{x}'                                # 只改 nav 欄（報酬 sha 不變）
+        p.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        with self.assertRaises(C.IncompleteSeries) as cm:
+            T2.load_series(out, '2028-12-31', rec, S['B'])
+        self.assertIn('file_sha256', str(cm.exception))
+
+
+def _make_fix_bench(tag):
+    """合成 8.5 修正版：benchlib.py 的副本只改「judge 記錄自身檔案 sha」一處（sha 因而不同），底線檔照抄；
+    資料路徑以符號連結指回 research/tw_stock_selection（只讀，與 benchlib 原本讀的資料相同）。"""
+    root = tmpdir(tag)
+    bd = root / 'benchmark'
+    bd.mkdir()
+    for x in C.RS.iterdir():
+        if x.name != 'benchmark':
+            (root / x.name).symlink_to(x)
+    src = (C.BENCH_DIR / 'benchlib.py').read_text(encoding='utf-8')
+    old = "'benchlib.py': HERE / 'benchlib.py'"
+    assert src.count(old) == 1
+    (bd / 'benchlib_v15fix.py').write_text(src.replace(old, "'benchlib.py': Path(__file__).resolve()"), encoding='utf-8')
+    for fn in ('benchlib.py', 'benchlib_v14.py', 'benchlib_v13.py', 'benchlib_v12.py'):    # 正式時修正版與原 v1.5、底線同在 benchmark/
+        shutil.copyfile(C.BENCH_DIR / fn, bd / fn)
+    return bd
+
+
+class TestD062BenchFix(unittest.TestCase):
+    """D-062 I2（MON-A2 N2-2 原意、8.5／A-N8）：DECISIONS 宣告修正版 → judge 用修正版，舊 sha 版同跑作附加底線，兩者取嚴；任一報錯即未完成。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bd = _make_fix_bench('fix')
+        sha = C.sha_file(cls.bd / 'benchlib_v15fix.py')
+        cls.row = f'BENCHLIB-FIX file=benchlib_v15fix.py sha256={sha} replaces={C.BENCHLIB_LOCK["benchlib.py"]} decision=D-099 date=2027-06-30'
+        cls.fix = C.benchlib_fix_status('| 表格 |\n' + cls.row + '\n', '2027-12-31')
+
+    def test_rows(self):
+        self.assertEqual(self.fix['file'], 'benchlib_v15fix.py')
+        self.assertIsNone(C.benchlib_fix_status('沒有修正列\n', '2027-12-31'))
+        self.assertIsNone(C.benchlib_fix_status(self.row, '2027-06-29'))                 # 日期晚於執行日 → 不適用
+        for bad in (self.row + ' ', self.row.replace('D-099', 'D-9'), self.row.replace(C.BENCHLIB_LOCK['benchlib.py'], '0' * 64),
+                    self.row.replace('benchlib_v15fix.py', 'benchlib.py')):
+            with self.assertRaises(C.IncompleteInput, msg=bad[-30:]):
+                C.benchlib_fix_status(bad, '2027-12-31')
+        lk = C.effective_lock(self.fix)
+        self.assertEqual(lk['benchlib.py'], self.fix['sha256'])
+        t5 = 'T5-AUDIT ' + ' '.join(f'{f}={lk[f]}' for f in C.T5_FILES) + ' result=PASS auditor=MON-T5 date=2027-11-30'
+        self.assertTrue(C.t5_audit_status(t5, '2027-12-31', lock=lk)['audited'])
+        self.assertFalse(C.t5_audit_status(t5, '2027-12-31')['audited'])                # 稽核的是修正版，不是原鎖
+
+    def test_load_fix_guards(self):
+        Bf = C.load_benchlib_fix(self.fix, self.bd)
+        self.assertEqual(Path(Bf.__file__).name, 'benchlib_v15fix.py')
+        with self.assertRaises(C.BenchVersionError):
+            C.load_benchlib_fix(dict(self.fix, sha256='0' * 64), self.bd)
+        bd2 = _make_fix_bench('fix2')
+        with open(bd2 / 'benchlib_v13.py', 'ab') as fh:
+            fh.write(b'\n')
+        with self.assertRaises(C.BenchVersionError):
+            C.load_benchlib_fix(dict(self.fix, sha256=C.sha_file(bd2 / 'benchlib_v15fix.py')), bd2)
+
+    def test_fix_runs_with_extra_floor(self):
+        S = stack()
+        Bf = C.load_benchlib_fix(self.fix, self.bd)
+        base, r = synth_returns('2026-10-23', '2026-11-20', seed=41)
+        series = {c: series_entry(S['B'], base, r) for c in C.CELLS}
+        rep, jf, _ = T2.run_synthetic(tmpdir('fixrun'), '2028-12-31', synth_J('2028-12-31', 'pending'), 'j', series, 6350, 11745,
+                                      T2.Params(spa_B=200), write=True, B=Bf, MT=S['MT'], bench_fix=self.fix, B_extra=S['B'])
+        self.assertIsNotNone(jf, rep.get('error'))
+        extra = sorted(n for n in jf if '_extra_floor_' in n)
+        self.assertEqual(len(extra), 4)
+        self.assertTrue(all(n.endswith(f'_extra_floor_{C.BENCHLIB_LOCK["benchlib.py"][:8]}.json') for n in extra))
+        self.assertEqual(sorted(rep['bvol']['extra_floor_judges']), sorted(f'{c}_{k}' for c in C.CELLS for k in C.DECLS))
+        self.assertEqual(rep['bvol']['benchlib_fix_8_5']['sha256'], self.fix['sha256'])
+        o = json.loads(jf['judge_M3_TRAIN_2028-12-31.json'])
+        self.assertIn(self.fix['sha256'], o['sha256'].values())
+
+    def test_extra_floor_error_is_incomplete(self):
+        S = stack()
+        Bf = C.load_benchlib_fix(self.fix, self.bd)
+
+        class Boom:
+            @staticmethod
+            def judge(*a, **k):
+                raise ZeroDivisionError('舊版附加底線內部錯誤')
+        base, r = synth_returns('2026-10-23', '2026-11-20', seed=42)
+        series = {c: series_entry(S['B'], base, r) for c in C.CELLS}
+        rep, jf, _ = T2.run_synthetic(tmpdir('fixboom'), '2028-12-31', synth_J('2028-12-31', 'pending'), 'j', series, 6350, 11745,
+                                      T2.Params(spa_B=200), write=False, B=Bf, MT=S['MT'], bench_fix=self.fix, B_extra=Boom)
+        self.assertIsNone(jf)
+        self.assertEqual(rep['status'], C.ST_INC_INPUT)
+        self.assertIn('附加底線', rep['error'])
+
+
+class TestD062Chain(unittest.TestCase):
+    """D-062 B1／B2 串接：2027（中期）→ 2028（收件檔誤植、核對 FAIL 後補件）→ 2029（M4 已定案，Q10 SPA 競爭欄；中途改帳本被擋後重跑）。
+    每一步都走實際路徑：T1.run_real（forward 載入層以合成替身代入，其餘照實）→ T4.run_official → MON 收件／核對檔 → T2.run_real；
+    git 以 SimRepo 的多版本歷史模擬（FREEZE_GOVADD.txt 逐年追加）。路徑常數暫時指到暫存區；合成資料日期全部 ≤ 2026-11-30。"""
+
+    START, ENDS = '2024-12-31', {'2027-12-31': '2025-12-31', '2028-12-31': '2026-06-30', '2029-12-31': '2026-11-30'}
+
+    @classmethod
+    def setUpClass(cls):
+        S = stack()
+        cls.S = S
+        cls.d = tmpdir('chain3')
+        cls.gov = cls.d / 'gov_addendum'
+        cls.gov.mkdir()
+        cls.fwd = cls.d / 'fwd'
+        cls.fwd.mkdir()
+        (cls.d / 'governance').mkdir()
+        cls.dec = cls.d / 'governance' / 'DECISIONS.md'
+        cls.repo = SimRepo(cls.d)
+        B = S['B']
+        cls.e50, cls.td, _ = T4._synthetic_files(B, cls.d / 'src')
+        m = T4.manifest_dict('2029-12-31', cls.e50, cls.td, ())
+        mp = cls.d / 'src' / 'probe.json'
+        mp.write_text(json.dumps(m), encoding='utf-8')
+        IDXe, _, _, _ = B.load_calendar_and_e50(ext=str(mp))
+        MX = S['FE0'].MX
+        MX.END = MX.SL.END = pd.Timestamp('2026-10-22')
+        D0 = S['FE0'].L.make_synth(seed=5)
+        D0 = S['F'].truncate_synth(D0, pd.Timestamp('2024-09-30'))
+        n = len(D0['IDX'])
+        D0['IDX'] = pd.DatetimeIndex(IDXe[IDXe <= pd.Timestamp('2026-11-30')][-n:])   # 合成引擎改用 benchlib 市場日曆（標籤）
+        cls.D0 = D0
+        cal = bench_cal()
+        idx = cal[(cal >= '2007-12-31') & (cal <= '2026-10-22')]
+        rng = np.random.default_rng(9)
+        cls.navh = cls.d / 'src' / 'nav_hist_synthetic.csv'
+        pd.DataFrame({'date': idx, 'M3': 1e7 * np.cumprod(1 + rng.normal(0.0003, 0.008, len(idx))),
+                      'M4': 1e7 * np.cumprod(1 + rng.normal(0.0003, 0.012, len(idx)))}).to_csv(cls.navh, index=False)
+        L = C.BENCHLIB_LOCK
+        cls.dec.write_text('# DECISIONS（合成）\n| 日期 | 編號 |\n|---|---|\n' + 'T5-AUDIT ' + ' '.join(f'{f}={L[f]}' for f in C.T5_FILES)
+                           + ' result=PASS auditor=MON-T5 date=2026-12-01\n', encoding='utf-8')
+        cls.repo.commit([cls.dec])
+        cls.log = {}
+        cls.saved = dict(GOVADD=C.GOVADD, FWD=C.FWD, DECISIONS_PATH=C.DECISIONS_PATH, NAV_HIST=C.NAV_HIST, TRAIN_END=C.TRAIN_END, SPA_B=C.SPA_B)
+        cls.saved_stack = T1.load_forward_stack
+        C.GOVADD, C.FWD, C.DECISIONS_PATH, C.NAV_HIST = cls.gov, cls.fwd, cls.dec, cls.navh
+        C.TRAIN_END = {'TRAIN': '2016-12-30', 'PRE': cls.START}           # 測試接縫：正式值 PRE＝2026-10-22，合成窗無法在 2026-11-30 前湊足資料
+        C.SPA_B = 200
+        (cls.gov / 'CODE_GOVADD.sha256').write_text('\n'.join(f'{C.sha_file(p)}  {p.name}' for p in C.tool_files()) + '\n', encoding='utf-8')
+        cls.repo.commit([cls.gov / 'CODE_GOVADD.sha256'])
+        cwd = os.getcwd()
+        try:
+            cls._run_chain()
+        finally:
+            os.chdir(cwd)
+            for k, v in cls.saved.items():
+                setattr(C, k, v)
+            T1.load_forward_stack = cls.saved_stack
+
+    # ---------------- 合成 forward 載入層（只替換 real_gate／load；其餘 T1 路徑照實）
+    @classmethod
+    def _fake_stack(cls, end):
+        S, D0 = cls.S, cls.D0
+        MX = S['FE0'].MX
+        e50 = str(cls.e50)
+
+        class FakeF:
+            Refused = type('Refused', (Exception,), {})
+            DataError = type('DataError', (Exception,), {})
+            RELEASES_USED = []
+
+            def set_operator(self, a):
+                pass
+
+            def make_anchor(self, *a, **k):
+                return None
+
+            def load_hist_ref(self):
+                return {}
+
+            def load_calendar(self, x):
+                return None
+
+            def trading_lag(self, cal, tE, run_utc):
+                return 5
+
+        class FakeLD:
+            def real_gate(self, *a):
+                return dict(set_id='SYN-1', manifest_sha256='0' * 64, panel_cache='pc', e50=e50), dict(json_file='acc.json'), {}, {}
+
+            def load(self, pc, e50_, end=None):
+                D = S['F'].truncate_synth(D0, pd.Timestamp(end))
+                MX.END = MX.SL.END = pd.Timestamp(end)
+                return D, dict(manifest=dict(manifest_sha256='0' * 64))
+
+            def verify_loaded_set(self, meta, row):
+                pass
+
+            def verify_hist(self, *a):
+                pass
+        return lambda: (FakeF(), FakeLD(), S['FE0'])
+
+    @classmethod
+    def _fwd_json(cls, E, locked=()):
+        S = cls.S
+        end = cls.ENDS[E]
+        D = S['F'].truncate_synth(cls.D0, pd.Timestamp(end))
+        S['FE0'].MX.END = S['FE0'].MX.SL.END = pd.Timestamp(end)
+        J, _ = T1.synthetic_json(S['FE0'], D, cls.START, end, E, interim=(E == C.INTERIM_DATE))
+        J['mode'] = 'real'
+        for c in locked:
+            J['cells'][c] = dict(locked=True, note='已定案（合成）')
+            J['final'][c] = dict(status='settled', verdict='合成定案', settled_on='2028-12-31')
+        p = cls.fwd / f'forward_eval_v7_{E}.json'
+        p.write_text(json.dumps(J, ensure_ascii=False), encoding='utf-8')
+        cls.repo.commit([p])
+        return J
+
+    @classmethod
+    def _t1(cls, E, locked=()):
+        cls._fwd_json(E, locked)
+        T1.load_forward_stack = cls._fake_stack(cls.ENDS[E])
+        rc = T1.run_real(E, git=cls.repo.git(), now_utc=f'{int(E[:4]) + 1}-01-05T00:00:00Z')
+        cls.repo.commit_dir(cls.gov)
+        return rc, json.loads((cls.gov / T1.record_name(E)).read_text(encoding='utf-8'))
+
+    @classmethod
+    def _t4(cls, E, rev):
+        rc = T4.run_official(E, rev, True, str(cls.td), (), git=cls.repo.git())
+        cls.repo.commit_dir(cls.gov)
+        return rc
+
+    @classmethod
+    def _mcheck(cls, E, k, mk, result='PASS'):
+        mf = C.manifest_version_name(E, mk)
+        txt = (f'check\t{C.MCHECK_TAG}\t{E}\nmanifest_file\t{mf}\nmanifest_sha256\t{C.sha_file(cls.gov / mf)}\nresult\t{result}\n'
+               f'mon\tMON-B\nutc\t{int(E[:4]) + 1}-01-10T00:00:00Z\n')
+        (cls.gov / C.manifest_check_name(E, k)).write_text(txt, encoding='utf-8')
+        cls.repo.commit_dir(cls.gov)
+
+    @classmethod
+    def _receipt(cls, E, k, rec, typo=False):
+        recb = (cls.gov / T1.record_name(E)).read_bytes()
+        txt = _receipt_text(E, rec, recb if not typo else b'typo', utc=f'{int(E[:4]) + 1}-01-08T00:00:00Z')
+        (cls.gov / C.receipt_name(E, k)).write_text(txt, encoding='utf-8')
+        cls.repo.commit_dir(cls.gov)
+
+    @classmethod
+    def _t2(cls, E, utc):
+        try:
+            rc = T2.run_real(E, git=cls.repo.git(), now_utc=utc)
+        except C.Refused as e:
+            rc = f'refused: {e}'
+        cls.repo.commit_dir(cls.gov)
+        return rc
+
+    @classmethod
+    def _run_chain(cls):
+        L = cls.log
+        # ---- 2027（中期；兩格）
+        E = '2027-12-31'
+        L['t1_27'], rec = cls._t1(E)
+        L['t4_27'] = cls._t4(E, 1)
+        cls._mcheck(E, 1, 1)
+        L['t2_27_no_receipt'] = cls._t2(E, '2028-01-09T00:00:00Z')          # 收件檔尚未交 → 拒跑（留 REFUSED 紀錄）
+        cls._receipt(E, 1, rec)
+        L['t2_27'] = cls._t2(E, '2028-01-12T00:00:00Z')
+        # ---- 2028（FREEZE 追加後第二版；收件檔誤植 → v2；核對 FAIL → 清單 v2＋核對 v2）
+        E = '2028-12-31'
+        L['t1_28'], rec = cls._t1(E)
+        L['t4_28'] = cls._t4(E, 1)
+        cls._mcheck(E, 1, 1, result='FAIL')
+        cls._receipt(E, 1, rec, typo=True)
+        L['t2_28_typo'] = cls._t2(E, '2029-01-12T00:00:00Z')
+        cls._receipt(E, 2, rec)
+        L['t2_28_fail'] = cls._t2(E, '2029-01-13T00:00:00Z')
+        L['t4_28_v2'] = cls._t4(E, 2)
+        cls._mcheck(E, 2, 2)
+        L['t2_28'] = cls._t2(E, '2029-01-14T00:00:00Z')
+        # ---- 2029（M4 已定案 → SPA 競爭欄；中途改帳本 → 拒跑；重跑通過）
+        E = '2029-12-31'
+        L['t1_29'], rec = cls._t1(E, locked=('M4',))
+        L['rec_29'] = rec
+        L['t4_29'] = cls._t4(E, 1)
+        cls._mcheck(E, 1, 1)
+        cls._receipt(E, 1, rec)
+        tracker = cls.fwd / 'forward_tracker.csv'
+        tracker.write_text('a\n', encoding='utf-8')
+        orig = T2.compute
+
+        def compute_then_tamper(ctx):
+            res = orig(ctx)
+            tracker.write_text('a\nb\n', encoding='utf-8')
+            return res
+        T2.compute = compute_then_tamper
+        try:
+            L['t2_29_tamper'] = cls._t2(E, '2030-01-12T00:00:00Z')
+        finally:
+            T2.compute = orig
+        L['t2_29'] = cls._t2(E, '2030-01-13T00:00:00Z')
+
+    def _report(self, E):
+        return json.loads((self.gov / f'REPORT_{E}.json').read_text(encoding='utf-8'))
+
+    def test_2027(self):
+        L = self.log
+        self.assertEqual((L['t1_27'], L['t4_27']), (0, 0))
+        self.assertIn('FREEZE_RECEIPT_2027-12-31_v<k>', L['t2_27_no_receipt'])
+        self.assertEqual(L['t2_27'], 0)
+        rep = self._report('2027-12-31')
+        self.assertEqual({row[k] for row in rep['summary'] for k in T2.GOV_COLS}, {C.ST_INTERIM})
+        self.assertEqual(rep['inputs']['freeze_append_only_b1']['n_versions'], 1)
+        self.assertEqual(rep['inputs']['prior_runs_8_4']['n_prior_runs'], 1)
+        self.assertEqual(len(rep['inputs']['prior_runs_8_4']['refused']), 1)
+        self.assertTrue(rep['inputs']['t5_audit_q17']['audited'])
+        self.assertEqual([g['stage'] for g in rep['inputs']['guard_0_2_1']], ['執行前', '計算後'])
+        self.assertIn('hist_s6r_D020', rep)
+        self.assertEqual(rep['hist_s6r_D020']['source_sha256'], C.sha_file(self.navh))
+
+    def test_2028_reissue(self):
+        L = self.log
+        self.assertEqual(L['t1_28'], 0)
+        self.assertEqual((L['t2_28_typo'], L['t2_28_fail'], L['t2_28']), (3, 3, 0))
+        rep = self._report('2028-12-31')
+        inp = rep['inputs']
+        self.assertEqual(inp['freeze_append_only_b1']['n_versions'], 2)            # B1：只追加後的第二版仍可通過
+        self.assertEqual(inp['freeze_receipt_q4']['k'], 2)
+        self.assertEqual([v['k'] for v in inp['freeze_receipt_q4']['versions']], [1, 2])
+        self.assertEqual((inp['manifest_check_q5']['k'], inp['manifest_check_q5']['manifest_k']), (2, 2))
+        self.assertEqual([v['k'] for v in inp['manifest_check_q5']['manifest_versions']], [1, 2])
+        self.assertEqual(inp['prior_runs_8_4']['n_prior_runs'], 2)
+        self.assertEqual(len(inp['prior_runs_8_4']['incomplete']), 2)
+        names = sorted(os.listdir(self.gov))
+        for n in ('FREEZE_RECEIPT_2028-12-31_v1.txt', 'MANIFEST_CHECK_2028-12-31_v1.txt', 'MANIFEST_MIX05GOVADD_2028-12-31_v1.json'):
+            self.assertIn(n, names)                                                 # 舊版全部保留
+        inc = [json.loads((self.gov / n).read_text(encoding='utf-8')) for n in inp['prior_runs_8_4']['incomplete']]
+        self.assertEqual(sorted(x['status'] for x in inc), sorted([C.ST_INC_SERIES, C.ST_INC_INPUT]))
+        self.assertEqual({row['cell'] for row in rep['summary']}, {'M3', 'M4'})
+
+    def test_2029_locked_and_guard(self):
+        L = self.log
+        self.assertEqual(L['t1_29'], 0)
+        self.assertEqual(sorted(L['rec_29']['spa_only']), ['M4'])
+        self.assertIsInstance(L['t2_29_tamper'], str)
+        self.assertIn('0.2(1)', L['t2_29_tamper'])
+        self.assertEqual(L['t2_29'], 0)
+        rep = self._report('2029-12-31')
+        self.assertEqual(rep['inputs']['freeze_append_only_b1']['n_versions'], 3)
+        self.assertEqual([row['cell'] for row in rep['summary']], ['M3'])
+        self.assertEqual(sorted(rep['spa_competitors_q10']), ['M4'])
+        self.assertEqual(rep['inputs']['prior_runs_8_4']['n_prior_runs'], 1)
+        self.assertTrue(all('M4' in row['spa']['family'] for row in rep['descriptive_p_5_1_e']))
+        rows = C.parse_freeze((self.gov / C.FREEZE_NAME).read_text(encoding='utf-8'))
+        self.assertEqual([(r['eval_date'], r['cell']) for r in rows],
+                         [('2027-12-31', 'M3'), ('2027-12-31', 'M4'), ('2028-12-31', 'M3'), ('2028-12-31', 'M4'), ('2029-12-31', 'M3')])
+        hist = self.repo.hist[f'gov_addendum/{C.FREEZE_NAME}']
+        self.assertEqual(len(hist), 3)
+        self.assertTrue(all(b1.startswith(b0) for (_, b1), (_, b0) in zip(hist, hist[1:])))
 
 
 class TestChain(unittest.TestCase):

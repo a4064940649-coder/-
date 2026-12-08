@@ -364,6 +364,15 @@ def run_real(E, accept=(), git=None, now_utc=None):
     out = C.OutDir(C.GOVADD, official=True)
     git = git or C.GitRepo()
     code_info = C.verify_code_govadd(official=True)
+    try:
+        return _run_real_registered(E, accept, out, git, run_utc, code_info)
+    except C.Refused as e:
+        name = C.write_refusal(out, 'T1', E, run_utc, e)                     # D-062 m2
+        print(f'[{E}] 拒跑：{e}（{"已寫 " + name if name else "拒跑紀錄寫不出"}）')
+        raise
+
+
+def _run_real_registered(E, accept, out, git, run_utc, code_info):
     jpath = C.FWD / f'forward_eval_v7_{E}.json'
     jb, jcommit = C.require_committed_and_pushed(git, jpath, f'forward_eval_v7_{E}.json')
     J = C.json_loads_strict(jb, jpath.name)
@@ -372,11 +381,8 @@ def run_real(E, accept=(), git=None, now_utc=None):
         raise C.Refused(f'{jpath.name} 不是真實模式或評估日不符')
     refuse_if_written(out, E, git)
     prev_report_sha = require_prev_report(out, E, git)
-    bad = C.check_locks()
-    if bad:
-        raise C.Refused(f'第一節凍結檔 sha 不符：{bad[:3]}')
-    pre = C.snapshot(C.ledger_paths(E))
-    extra = dict(forward_json_commit=jcommit, prev_report_sha256=prev_report_sha, ledger_sha_pre=pre)
+    guard = C.Guard02(C.ledger_paths(E))                                     # D-062 I1：執行前
+    extra = dict(forward_json_commit=jcommit, prev_report_sha256=prev_report_sha, ledger_sha_pre=guard.pre)
     try:
         B = C.load_benchlib()
         F, LD, FE0 = load_forward_stack()
@@ -388,24 +394,27 @@ def run_real(E, accept=(), git=None, now_utc=None):
         cal = F.load_calendar(None)
         lag = F.trading_lag(cal, pd.Timestamp(J['window']['end']), run_utc)
         extra.update(lag_trading_days=lag, late=bool(lag > C.REPORT_DEADLINE_TD))
-        post = C.snapshot(C.ledger_paths(E))
-        if C.diff_snapshot(pre, post):
-            raise C.Refused(f'0.2(1)：執行期間帳本或 forward 紀錄被改動：{C.diff_snapshot(pre, post)}')
+        guard.check('計算後')                                                 # D-062 I1
+        extra['guard_0_2_1'] = guard.log
         rec = export(J, jsha, D, FE0, B, out, E, set_info, code_info, run_utc, extra)
+    except C.Refused:
+        raise
     except (C.IncompleteInput, C.IncompleteSeries) as e:
         name, _ = write_incomplete(out, E, run_utc, e, extra=extra)
         print(f'[{E}] 未完成：{e}（已寫 {name}；視同未達標，修正後補跑）')
         return 3
-    post2 = C.snapshot(C.ledger_paths(E))
-    if C.diff_snapshot(pre, post2):
-        print(f'[{E}] 警告：寫檔後帳本 sha 不同 {C.diff_snapshot(pre, post2)}；須由 MON 查明（0.2(1)）')
-        return 5
+    except Exception as e:                                                    # noqa: BLE001 — D-062 m3
+        err = C.IncompleteInput(f'未預期的例外 {type(e).__name__}：{e}')
+        name, _ = write_incomplete(out, E, run_utc, err, extra=extra)
+        print(f'[{E}] 未完成：{err}（已寫 {name}）')
+        return 3
+    guard.check('寫檔後')                                                     # D-062 I1：不符 → Refused（REFUSED 紀錄＋MON 查明）
     for c in rec['cells']:
         s = rec['series'][c]
         print(f'{c}：{s["strategy_start"]}～{s["end"]}，{s["n"]} 筆，series_sha256 {s["series_sha256"]}')
     for c, s in rec['spa_only'].items():
         print(f'{c}（SPA 競爭欄，只用於 p）：{s["n"]} 筆，series_sha256 {s["series_sha256"]}')
-    print(f'已寫 {C.FREEZE_NAME} 凍結列與 {record_name(E)}；請 MON 確認收件（3.4）後才可執行 T2，並請總監 commit gov_addendum/')
+    print(f'已寫 {C.FREEZE_NAME} 凍結列與 {record_name(E)}；請 MON 提交 FREEZE_RECEIPT_{E}_v<k>.txt（3.4）後才可執行 T2，並請總監 commit gov_addendum/')
     return 0
 
 

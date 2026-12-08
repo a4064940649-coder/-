@@ -30,11 +30,13 @@ Q4  3.4「MON 確認收件後才可計算指標」的形式　［已裁決 D-061
     實作：T2 正式模式要求 FREEZE_GOVADD.txt 已 commit 且在 origin，並要求命令列 --freeze-receipt 非空（原文記入報告）。
     取嚴建議：改由 MON 提交一個收件檔（例 gov_addendum/FREEZE_RECEIPT_<D>.txt，內含各格 series_sha256），T2 逐值核對並要求已 commit；需裁定檔名與格式。
     → 已裁決 D-061：採 MON 收件檔 gov_addendum/FREEZE_RECEIPT_<D>.txt，須已 commit 且推到 origin；已實作（check_freeze_receipt，格式見 README.txt 第二節），--freeze-receipt 已移除。
+    → D-062 更正：檔名改為 FREEZE_RECEIPT_<D>_v<k>.txt（帶版本序號，取已推送的最大 k；舊版保留並揭露）。
 
 Q5  7.2「MANIFEST_D 由資料組產生、總監 commit、MON 核對後才可用」的形式　［已裁決 D-061］
     實作：T2 要求 --manifest-mon-ok 等於清單檔 sha256，否則「未完成（輸入不符）」；T4 另做全部格式／內容核對。T2 尚未要求清單檔已 commit。
     取嚴建議：同 Q4，以 MON 提交的核對檔取代命令列，且要求 MANIFEST_D 已 commit 且在 origin。
     → 已裁決 D-061：採 MON 核對檔 gov_addendum/MANIFEST_CHECK_<D>.txt，MANIFEST_D 與核對檔都須已 commit 且推到 origin；已實作（check_manifest_mon，README.txt 第三節），--manifest-mon-ok 已移除。
+    → D-062 更正：檔名改為 MANIFEST_MIX05GOVADD_<D>_v<k>.json 與 MANIFEST_CHECK_<D>_v<j>.txt；T4 加 --rev。
 
 Q6  序列與引擎日曆的保存位置（規格只規定 FREEZE 列內容）　［已裁決 D-061］
     實作：T1 另寫 gov_addendum/series_<D>_<格>.csv（date,nav,ret；浮點 repr，可逐位元還原）與 T1_RECORD_<D>.json（含 G_D 延伸含息檔路徑與 sha、

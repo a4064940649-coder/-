@@ -29,6 +29,7 @@ RS = REPO / 'research' / 'tw_stock_selection'
 MIX5 = RS / 'agents' / 'mix05'
 FWD = MIX5 / 'forward'
 GOVADD = MIX5 / 'gov_addendum'          # 0.2(1)：本報告與其工具只寫此資料夾
+NAV_HIST = MIX5 / 'nav_hist.csv.gz'      # 5.3 D-020 配套欄（只在 2027-12-31 報告讀）
 BENCH_DIR = RS / 'benchmark'
 GOV_DIR = RS / 'governance'
 TOOLS = Path(__file__).resolve().parent
@@ -479,6 +480,17 @@ class GitRepo:
     def head_commit(self):
         return self._run('rev-parse', 'HEAD').stdout.decode().strip()
 
+    def ever_added(self, d):
+        """資料夾 d（不遞迴）中，git 歷史上曾經加入過的檔名（含之後被刪除者）。"""
+        rd = self.rel(d)
+        r = self._run('log', '--format=', '--name-only', '--diff-filter=A', '--full-history', '--', rd)
+        out = set()
+        for ln in r.stdout.decode('utf-8', 'replace').splitlines():
+            q = Path(ln.strip())
+            if ln.strip() and str(q.parent) == rd:
+                out.add(q.name)
+        return sorted(out)
+
 
 class SimGit:
     """測試用：以 dict 模擬 git（{相對路徑: [(commit, bytes)] 由新到舊}、HEAD 內容、已推送的 commit 集合）。"""
@@ -508,6 +520,10 @@ class SimGit:
     def head_commit(self):
         return 'simhead'
 
+    def ever_added(self, d):
+        rd = self.rel(d)
+        return sorted(Path(k).name for k in self.history if str(Path(k).parent) == rd)
+
 
 def require_committed_and_pushed(git, path, label):
     """0.2(2)／6.3：檔案「已 commit 且 origin 含該 commit」（git branch -r --contains），且工作目錄內容＝HEAD。回傳 (bytes, commit)。"""
@@ -529,6 +545,33 @@ def require_committed_and_pushed(git, path, label):
     if not git.remote_contains(c):
         raise Refused(f'{label} 的 commit {c[:12]} 尚未在 origin（git branch -r --contains 為空），拒跑')
     return w, c
+
+
+def require_append_only(git, path, label, contains=None):
+    """D-062 B1（3.4 只追加檔，如 FREEZE_GOVADD.txt）：工作目錄＝HEAD；git 歷史由舊到新每一版都是下一版的位元組前綴（只追加、未刪改）；
+    最後一個改動它的 commit 已在 origin；contains(bytes) 為真（本評估日的凍結列）須出現在某個已推送的 commit 版本中。
+    回傳 (bytes, 最後 commit, 版本數)；不符 → Refused。"""
+    p = Path(path)
+    if not p.is_file():
+        raise Refused(f'{label} 不存在：{p}')
+    w = p.read_bytes()
+    h = git.head_blob(p)
+    if h is None:
+        raise Refused(f'{label} 尚未 commit，拒跑')
+    if h != w:
+        raise Refused(f'{label} 工作目錄內容與 git HEAD 不同，拒跑')
+    hist = git.commits_touching(p)                      # 由新到舊
+    if not hist or hist[0][1] != w:
+        raise Refused(f'{label} 的 git 歷史與 HEAD 不一致，拒跑')
+    seq = list(reversed(hist))
+    for (c0, b0), (c1, b1) in zip(seq, seq[1:]):
+        if b0 is None or b1 is None or not b1.startswith(b0):
+            raise Refused(f'{label} 不是只追加：commit {str(c1)[:12]} 不是以前一版 {str(c0)[:12]} 為前綴（3.4 只追加；刪改一律拒跑）')
+    if not git.remote_contains(hist[0][0]):
+        raise Refused(f'{label} 最後一次修改的 commit {str(hist[0][0])[:12]} 尚未在 origin，拒跑')
+    if contains is not None and not any(b is not None and contains(b) and git.remote_contains(c) for c, b in hist):
+        raise Refused(f'{label}：本評估日的凍結列不在任何已推送的 commit 中，拒跑')
+    return w, hist[0][0], len(hist)
 
 
 def require_committed_pushed_mutable(git, path, label):
@@ -554,12 +597,69 @@ RECEIPT_TAG = 'MIX05GOVADD_FREEZE_RECEIPT'
 MCHECK_TAG = 'MIX05GOVADD_MANIFEST_CHECK'
 
 
-def receipt_name(E):
-    return f'FREEZE_RECEIPT_{E}.txt'
+# D-062 B2：三種交接檔一律帶版本序號 _v<k>（k＝1, 2, …，不補零），每版只新建一次；舊版全部保留。
+def receipt_name(E, k=1):
+    return f'FREEZE_RECEIPT_{E}_v{int(k)}.txt'
 
 
-def manifest_check_name(E):
-    return f'MANIFEST_CHECK_{E}.txt'
+def manifest_check_name(E, k=1):
+    return f'MANIFEST_CHECK_{E}_v{int(k)}.txt'
+
+
+def manifest_version_name(E, k=1):
+    return f'MANIFEST_MIX05GOVADD_{E}_v{int(k)}.json'
+
+
+VERSIONED = {'receipt': (receipt_name, 'FREEZE_RECEIPT_{E}_v', '.txt'),
+             'mcheck': (manifest_check_name, 'MANIFEST_CHECK_{E}_v', '.txt'),
+             'manifest': (manifest_version_name, 'MANIFEST_MIX05GOVADD_{E}_v', '.json')}
+
+
+def version_regex(kind, E):
+    _, pre, suf = VERSIONED[kind]
+    return re.compile(re.escape(pre.format(E=E)) + r'([1-9][0-9]*)' + re.escape(suf))
+
+
+def file_git_state(git, p):
+    """只新建檔的 git 狀態：('pushed', bytes, commit) 或 ('not_pushed', 原因)。git 歷史中被改過或刪過 → Refused（完整性違規，不可略過）。"""
+    p = Path(p)
+    try:
+        b, c = require_committed_and_pushed(git, p, p.name)
+        return ('pushed', b, c)
+    except Refused as e:
+        if '被改過' in str(e):
+            raise
+        return ('not_pushed', str(e))
+
+
+def list_versions(git, out, kind, E):
+    """列出某評估日某種交接檔的全部版本（工作目錄＋git 歷史曾加入者）。規則：
+    曾 commit 的版本必須仍在工作目錄（舊版全部保留）；序號須自 1 連續；被改過 → Refused。
+    回傳 [dict(k, file, status, sha256, commit, reason)]（依 k 由小到大）。"""
+    rx = version_regex(kind, E)
+    names = {n for n in (os.listdir(out.root) if out.root.is_dir() else []) if rx.fullmatch(n)}
+    gone = [n for n in git.ever_added(out.root) if rx.fullmatch(n) and n not in names]
+    if gone:
+        raise Refused(f'git 歷史中曾有的版本已不在工作目錄：{gone}（D-062：舊版全部保留）')
+    ks = sorted(int(rx.fullmatch(n).group(1)) for n in names)
+    if ks != list(range(1, len(ks) + 1)):
+        raise Refused(f'{VERSIONED[kind][1].format(E=E)}<k> 的版本序號須自 1 連續（實有 {ks}）')
+    res = []
+    for k in ks:
+        n = VERSIONED[kind][0](E, k)
+        st = file_git_state(git, out.root / n)
+        if st[0] == 'pushed':
+            res.append(dict(k=k, file=n, status='pushed', sha256=sha_bytes(st[1]), commit=st[2], reason=''))
+        else:
+            res.append(dict(k=k, file=n, status='not_pushed', sha256=sha_file(out.root / n), commit=None, reason=st[1]))
+    return res
+
+
+def pick_pushed_max(versions, label):
+    pushed = [v for v in versions if v['status'] == 'pushed']
+    if not pushed:
+        raise Refused(f'{label}：尚無已 commit 且已推到 origin 的版本（實有 {[v["file"] for v in versions]}）')
+    return pushed[-1]
 
 
 def parse_tab_file(text, label, first_key, tag, E, multi=(), keys=()):
@@ -601,63 +701,79 @@ def _common_mon(d, label, not_before):
     return mon, utc
 
 
-def check_freeze_receipt(git, out, E, rec, rec_bytes):
-    """D-061 Q4（3.4）：MON 提交的 gov_addendum/FREEZE_RECEIPT_<D>.txt 須已 commit 且在 origin，並逐值核對：
-    T1 紀錄 sha、每個報告格的 series_sha256（集合恰為 T1 紀錄的 cells）、每個 SPA 競爭欄格的 series_sha256（集合恰為 T1 紀錄的 spa_only）。
-    檔案不存在／未 commit／未推 → Refused；格式不符 → IncompleteInput；sha 不符 → IncompleteSeries。"""
-    name = receipt_name(E)
-    b, commit = require_committed_and_pushed(git, out.root / name, name)
+def _decode(b, label):
     try:
-        text = b.decode('utf-8')
+        return b.decode('utf-8')
     except UnicodeDecodeError as e:
-        raise IncompleteInput(f'{name} 不是 UTF-8：{e}')
-    d = parse_tab_file(text, name, 'receipt', RECEIPT_TAG, E, multi=('series', 'spa_only'),
+        raise IncompleteInput(f'{label} 不是 UTF-8：{e}')
+
+
+def check_freeze_receipt(git, out, E, rec, rec_bytes, versions=None):
+    """D-061 Q4／D-062 B2（3.4）：MON 收件檔 gov_addendum/FREEZE_RECEIPT_<D>_v<k>.txt。取已 commit 且已推到 origin 的最大 k，
+    逐值核對 T1 紀錄 sha、每個報告格的 series_sha256（集合恰為 T1 紀錄的 cells）、每個 SPA 競爭欄格的 series_sha256（集合恰為 spa_only）。
+    沒有已推送版本 → Refused；格式不符 → IncompleteInput；sha 不符 → IncompleteSeries。回傳 info（含全部版本）。"""
+    vs = versions if versions is not None else list_versions(git, out, 'receipt', E)
+    v = pick_pushed_max(vs, f'MON 收件檔 FREEZE_RECEIPT_{E}_v<k>.txt')
+    name = v['file']
+    info = dict(file=name, k=v['k'], sha256=v['sha256'], commit=v['commit'], versions=vs)
+    b = (out.root / name).read_bytes()
+    d = parse_tab_file(_decode(b, name), name, 'receipt', RECEIPT_TAG, E, multi=('series', 'spa_only'),
                        keys=('t1_record_sha256', 'series', 'spa_only', 'mon', 'utc'))
     rs = _one(d, 't1_record_sha256', 1, name, HEX64)[0]
     if rs != sha_bytes(rec_bytes):
         raise IncompleteSeries(f'{name}：t1_record_sha256 與 T1 紀錄不同')
     for key, want in (('series', {c: rec['series'][c]['series_sha256'] for c in rec['cells']}),
-                      ('spa_only', {c: v['series_sha256'] for c, v in (rec.get('spa_only') or {}).items()})):
+                      ('spa_only', {c: x['series_sha256'] for c, x in (rec.get('spa_only') or {}).items()})):
         got = {}
-        for v in d.get(key, []):
-            if len(v) != 2 or v[0] not in CELLS or not HEX64.fullmatch(v[1]) or v[0] in got:
-                raise IncompleteInput(f'{name} 鍵 {key} 的值格式不符或重複：{v}')
-            got[v[0]] = v[1]
+        for x in d.get(key, []):
+            if len(x) != 2 or x[0] not in CELLS or not HEX64.fullmatch(x[1]) or x[0] in got:
+                raise IncompleteInput(f'{name} 鍵 {key} 的值格式不符或重複：{x}')
+            got[x[0]] = x[1]
         if got != want:
             raise IncompleteSeries(f'{name}：{key} 列與 T1 紀錄不同（收件 {sorted(got)}、T1 {sorted(want)} 或 sha 不同）')
-    mon, utc = _common_mon(d, name, rec.get('run_utc'))
-    return dict(file=name, sha256=sha_bytes(b), commit=commit, mon=mon, utc=utc)
+    info['mon'], info['utc'] = _common_mon(d, name, rec.get('run_utc'))
+    return info
 
 
 def check_freeze_receipt_refusing(git, out, E, rec, rec_bytes):
-    """T2 用：收件檔不存在／未 commit／未推 → 立即 Refused（不得計算任何指標）；內容不符 → 回傳例外物件，由 T2 在計算區塊內丟出並寫未完成紀錄。"""
+    """T2 用：收件檔沒有已推送版本、或版本完整性違規 → 立即 Refused（不得計算任何指標）；
+    內容不符 → 回傳 (例外, 版本清單)，由 T2 在計算區塊內丟出並寫未完成紀錄。正常 → 回傳 info。"""
+    vs = list_versions(git, out, 'receipt', E)
+    pick_pushed_max(vs, f'MON 收件檔 FREEZE_RECEIPT_{E}_v<k>.txt')
     try:
-        return check_freeze_receipt(git, out, E, rec, rec_bytes)
+        return check_freeze_receipt(git, out, E, rec, rec_bytes, versions=vs)
     except (IncompleteInput, IncompleteSeries) as e:
+        e.versions = vs
         return e
 
 
-def check_manifest_mon(git, out, E, manifest_name, manifest_sha):
-    """D-061 Q5（7.2）：MANIFEST_D 與 MON 核對檔 gov_addendum/MANIFEST_CHECK_<D>.txt 都須已 commit 且在 origin；
-    核對檔的 manifest_file／manifest_sha256 須與清單檔相同、result＝PASS。不存在／未 commit／未推 → Refused；其餘不符 → IncompleteInput。"""
-    mb, mcommit = require_committed_and_pushed(git, out.root / manifest_name, manifest_name)
-    if sha_bytes(mb) != manifest_sha:
-        raise IncompleteInput(f'{manifest_name}：已 commit 內容的 sha 與核對時不同')
-    name = manifest_check_name(E)
-    b, commit = require_committed_and_pushed(git, out.root / name, name)
-    try:
-        text = b.decode('utf-8')
-    except UnicodeDecodeError as e:
-        raise IncompleteInput(f'{name} 不是 UTF-8：{e}')
-    d = parse_tab_file(text, name, 'check', MCHECK_TAG, E, keys=('manifest_file', 'manifest_sha256', 'result', 'mon', 'utc'))
-    if _one(d, 'manifest_file', 1, name)[0] != manifest_name:
-        raise IncompleteInput(f'{name}：manifest_file 不是 {manifest_name}')
-    if _one(d, 'manifest_sha256', 1, name, HEX64)[0] != manifest_sha:
-        raise IncompleteInput(f'{name}：manifest_sha256 與清單檔不同（7.2、8.4）')
+def check_manifest_mon(git, out, E):
+    """D-061 Q5／D-062 B2（7.2）：MON 核對檔 MANIFEST_CHECK_<D>_v<k>.txt 取已推送的最大 k；須 result＝PASS，
+    其 manifest_file 須是 MANIFEST_MIX05GOVADD_<D>_v<j>.json 且該清單版本已 commit 且已推到 origin、sha＝核對檔所列。
+    沒有已推送的核對檔 → Refused；其餘不符 → IncompleteInput。回傳 info（含兩種檔的全部版本與採用的清單路徑）。"""
+    cvs = list_versions(git, out, 'mcheck', E)
+    mvs = list_versions(git, out, 'manifest', E)
+    info = dict(check_versions=cvs, manifest_versions=mvs)
+    v = pick_pushed_max(cvs, f'MON 核對檔 MANIFEST_CHECK_{E}_v<k>.txt')
+    name = v['file']
+    info.update(file=name, k=v['k'], sha256=v['sha256'], commit=v['commit'])
+    d = parse_tab_file(_decode((out.root / name).read_bytes(), name), name, 'check', MCHECK_TAG, E,
+                       keys=('manifest_file', 'manifest_sha256', 'result', 'mon', 'utc'))
+    mf = _one(d, 'manifest_file', 1, name)[0]
+    m = version_regex('manifest', E).fullmatch(mf)
+    if not m:
+        raise IncompleteInput(f'{name}：manifest_file {mf!r} 不是 MANIFEST_MIX05GOVADD_{E}_v<k>.json')
+    mv = [x for x in mvs if x['file'] == mf]
+    if not mv or mv[0]['status'] != 'pushed':
+        raise IncompleteInput(f'{name}：所指清單 {mf} 不存在或尚未 commit 並推到 origin')
+    if _one(d, 'manifest_sha256', 1, name, HEX64)[0] != mv[0]['sha256']:
+        raise IncompleteInput(f'{name}：manifest_sha256 與 {mf} 已 commit 內容不同（7.2、8.4）')
     if _one(d, 'result', 1, name)[0] != 'PASS':
         raise IncompleteInput(f'{name}：result 不是 PASS（MON 未核可 MANIFEST_D）')
-    mon, utc = _common_mon(d, name, None)
-    return dict(file=name, sha256=sha_bytes(b), commit=commit, manifest_commit=mcommit, mon=mon, utc=utc)
+    info['mon'], info['utc'] = _common_mon(d, name, None)
+    info.update(manifest_file=mf, manifest_k=int(m.group(1)), manifest_sha256=mv[0]['sha256'], manifest_commit=mv[0]['commit'],
+                manifest_path=str(out.root / mf))
+    return info
 
 
 # ================================================================ T5 稽核列（D-061 Q17；格式見 tools/README.txt）
@@ -707,6 +823,122 @@ def t5_audit_from_decisions(git, run_date, path=None):
     return r
 
 
+def read_decisions(git, path=None):
+    """正式模式讀 DECISIONS.md（T5-AUDIT 列與 BENCHLIB-FIX 列的依據）：須工作目錄＝HEAD 且最後修改已推到 origin，否則 Refused。"""
+    p = Path(path or DECISIONS_PATH)
+    b, commit = require_committed_pushed_mutable(git, p, 'DECISIONS.md')
+    return dict(text=b.decode('utf-8', 'replace'), sha256=sha_bytes(b), commit=commit)
+
+
+# ================================================================ benchlib 修正版＋舊版附加底線（8.5／A-N8；MON-A2 N2-2；D-062 I2）
+FIX_PREFIX = 'BENCHLIB-FIX'
+FIX_ROW = re.compile(r'BENCHLIB-FIX file=(benchlib_[A-Za-z0-9_]+\.py) sha256=([0-9a-f]{64}) replaces=([0-9a-f]{64}) '
+                     r'decision=(D-[0-9]{3,}) date=(\d{4}-\d{2}-\d{2})')
+
+
+def benchlib_fix_status(text, run_date, lock=None):
+    """讀 DECISIONS 的 BENCHLIB-FIX 列（格式見 README 第六節）。沒有任何此類列 → None（照第 1.4 節只用 v1.5）。
+    以 BENCHLIB-FIX 開頭但格式不符、replaces 不是第 1.4 節鎖定的 benchlib.py、或檔名是四個鎖定檔名之一 → IncompleteInput（無法確定版本，fail-closed）。
+    date ≤ run_date 的最後一列為準。"""
+    lock = lock or BENCHLIB_LOCK
+    rows = []
+    for i, ln in enumerate(text.splitlines(), 1):
+        if not ln.lstrip().startswith(FIX_PREFIX):
+            continue
+        m = FIX_ROW.fullmatch(ln)
+        if not m:
+            raise IncompleteInput(f'DECISIONS 第 {i} 列 BENCHLIB-FIX 格式不符（8.5 修正版宣告無法判讀）')
+        f, sha, repl, dec, date = m.groups()
+        if repl != lock['benchlib.py'] or f in lock:
+            raise IncompleteInput(f'DECISIONS 第 {i} 列 BENCHLIB-FIX：replaces 須為第 1.4 節的 benchlib.py sha、檔名不得是鎖定檔名')
+        if date <= run_date:
+            rows.append(dict(line=i, file=f, sha256=sha, replaces=repl, decision=dec, date=date))
+    return rows[-1] if rows else None
+
+
+def effective_lock(fix):
+    return dict(BENCHLIB_LOCK) if not fix else dict(BENCHLIB_LOCK, **{'benchlib.py': fix['sha256']})
+
+
+def load_benchlib_fix(fix, bench_dir=BENCH_DIR):
+    """載入 BENCHLIB-FIX 宣告的修正版：檔案 sha＝宣告值、同資料夾的 v1.4／v1.3／v1.2 底線＝第 1.4 節鎖值、_FROZEN＝v1.5 對照表。不符 → BenchVersionError。"""
+    d = Path(bench_dir)
+    p = d / fix['file']
+    got = sha_file(p) if p.is_file() else None
+    if got != fix['sha256']:
+        raise BenchVersionError(f'benchlib 修正版 {fix["file"]} sha {str(got)[:16]}… ≠ DECISIONS 宣告 {fix["sha256"][:16]}…')
+    bad = [fn for fn in ('benchlib_v14.py', 'benchlib_v13.py', 'benchlib_v12.py')
+           if (sha_file(d / fn) if (d / fn).is_file() else None) != BENCHLIB_LOCK[fn]]
+    if bad:
+        raise BenchVersionError(f'benchlib 修正版所在資料夾的底線檔不符第 1.4 節：{bad}')
+    name = f'benchlib_fix_{fix["sha256"][:12]}'
+    m = sys.modules.get(name) or _load_by_path(name, p.resolve())
+    if getattr(m, '_FROZEN', {}) != {'v1.4': 'benchlib_v14.py', 'v1.3': 'benchlib_v13.py', 'v1.2': 'benchlib_v12.py'}:
+        raise BenchVersionError('benchlib 修正版的底線對照表不是 v1.5 版（_FROZEN）')
+    return m
+
+
+def check_judge_versions_fix(out, fix):
+    """修正版 judge 輸出：spec_version 以 v1.5 開頭；sha256 欄須含修正版 sha，且三個底線檔＝鎖值；三個底線都有輸出。"""
+    bad = []
+    if not str(out.get('spec_version', '')).startswith('v1.5'):
+        bad.append(f'spec_version＝{out.get("spec_version")!r}')
+    sh = out.get('sha256') or {}
+    if fix['sha256'] not in sh.values():
+        bad.append('judge 輸出的 sha256 欄沒有修正版 sha')
+    for fn in ('benchlib_v14.py', 'benchlib_v13.py', 'benchlib_v12.py'):
+        if sh.get(fn) != BENCHLIB_LOCK[fn]:
+            bad.append(f'{fn} sha 不符')
+    for tag in ('v1.4', 'v1.3', 'v1.2'):
+        if tag not in (out.get('floors') or {}):
+            bad.append(f'底線 {tag} 未執行')
+    if bad:
+        raise BenchVersionError('benchlib 修正版 judge 輸出核對不符：' + '；'.join(bad))
+
+
+# ================================================================ 0.2(1) 執行前後核對（D-062 I1）
+class Guard02:
+    """0.2(1)：執行前、計算後、寫檔後各核一次——第一節全部檔案 sha＝鎖值，且帳本與 forward 紀錄位元組不變。不符 → Refused（須由 MON 查明）。"""
+
+    def __init__(self, paths, root=None, locks=None):
+        self.root, self.locks, self.paths = (root or RS), (locks or LOCKS), list(paths)
+        bad = check_locks(self.root, self.locks)
+        if bad:
+            raise Refused(f'0.2(1) 執行前：第一節凍結檔 sha 不符：{[b[0] for b in bad][:5]}')
+        self.pre = snapshot(self.paths)
+        self.log = [dict(stage='執行前', ok=True)]
+
+    def check(self, stage):
+        bad = check_locks(self.root, self.locks)
+        post = snapshot(self.paths)
+        diff = diff_snapshot(self.pre, post)
+        ok = not bad and not diff
+        self.log.append(dict(stage=stage, ok=ok, locks_bad=[b[0] for b in bad], ledger_diff=diff))
+        if not ok:
+            raise Refused(f'0.2(1) {stage}：第一節檔案 sha 不符 {[b[0] for b in bad][:5]}、帳本或 forward 紀錄變動 {diff}；須由 MON 查明')
+        return post
+
+
+# ================================================================ 拒跑紀錄（D-062 m2；6.2、8.4 逾期揭露的依據）
+def write_refusal(out, tool, E, run_utc, err, extra=None):
+    """工具已通過 CODE_GOVADD 核對、評估日合法之後的任何拒跑，都另寫 REFUSED_<工具>_<D>_<utc>.json（只新建）；回傳檔名（寫不出時 None）。"""
+    name = f'REFUSED_{tool}_{E}_{run_utc.replace(":", "").replace("-", "")}.json'
+    try:
+        out.write_new(name, dumps(dict(tool=tool, eval_date=E, run_utc=run_utc, status='拒跑', error=f'{type(err).__name__}：{err}',
+                                       rule='8.4：拒跑視同未完成（視同未達標）；備妥後重跑，次數與原因全部揭露（6.2）', **(extra or {}))))
+        return name
+    except Exception:                                 # noqa: BLE001
+        return None
+
+
+def count_prior_runs(out, E):
+    """8.4 重跑次數揭露：本評估日已有的未完成與拒跑紀錄。"""
+    names = sorted(os.listdir(out.root)) if out.root.is_dir() else []
+    inc = [n for n in names if n.startswith(f'REPORT_INCOMPLETE_{E}_')]
+    ref = [n for n in names if n.startswith('REFUSED_T2_' + E + '_')]
+    return dict(incomplete=inc, refused=ref, n_prior_runs=len(inc) + len(ref))
+
+
 def json_loads_strict(b, label):
     try:
         return json.loads(b.decode('utf-8'))
@@ -734,11 +966,19 @@ def verify_code_govadd(official, code_file=None):
     if not cf.is_file():
         raise Refused(f'{cf} 不存在：工具未經 MON-B 稽核登記，不得以正式模式執行（MON-B 3）')
     reg = {}
-    for ln in cf.read_text(encoding='utf-8').splitlines():
-        ln = ln.strip()
-        if ln and not ln.startswith('#'):
-            h, f = ln.split()[:2]
-            reg[Path(f).name] = h
+    try:
+        text = cf.read_text(encoding='utf-8')
+    except UnicodeDecodeError as e:
+        raise Refused(f'{cf.name} 不是 UTF-8：{e}')
+    for i, ln in enumerate(text.splitlines(), 1):
+        if not ln.strip() or ln.startswith('#'):
+            continue
+        m = re.fullmatch(r'([0-9a-f]{64})  (\S+)', ln)
+        if not m:
+            raise Refused(f'{cf.name} 第 {i} 列格式不符（須為「64 位小寫 sha256、兩個空白、檔名」）')
+        if Path(m.group(2)).name in reg:
+            raise Refused(f'{cf.name} 第 {i} 列檔名重複')
+        reg[Path(m.group(2)).name] = m.group(1)
     bad = [f'{Path(p).name}' for p in files if reg.get(Path(p).name) != sha_file(p)]
     if bad:
         raise Refused(f'工具程式 sha 與 CODE_GOVADD.sha256 不符：{bad}（14.3：修改須重審）')

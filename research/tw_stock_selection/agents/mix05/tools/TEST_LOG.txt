@@ -1,26 +1,34 @@
-MIX-05 附帶報告工具 T1／T2／T4 測試紀錄（TEST_LOG）— D-061 裁決後修訂版
+MIX-05 附帶報告工具 T1／T2／T4 測試紀錄（TEST_LOG）— D-062 修正版（MON-B 阻擋項 B1、B2 與 I1～I3、m1～m5）
 ==========================================================================================
-執行 UTC 開始 2026-12-08T05:33:15Z；python 3.13.18、numpy 2.5.3、pandas 3.0.5、scipy 1.18.1；python3 -I -B -W ignore
-命令：TMPDIR=<scratchpad>/tt5 python3 -I -B -W ignore agents/mix05/tools/test_govadd.py   （測試輸出全寫在 TMPDIR，不寫 agents/mix05/）
-定版核對：GOV_ADDENDUM_PREREG.txt sha256 實測 8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b（＝D-050 定版值）；第一節凍結檔 sha 全部相符（test_locks_all_match）。
-資料紀律：只用合成資料；合成報酬日期全部 ≤ 2026-11-30；未讀 live_tracking、NEW-06*、MIX-07 序列、被排除資料夾、MIX-05 前推序列與 nav_hist 真實內容；
-          讀 governance/DECISIONS.md 只為 D-061 裁決與 T5-AUDIT 列（現行檔無 T5 列 → 未稽核）；未改任何帳本或 governance 檔；未 commit。
-結果：56 項全部通過（OK），結束碼 0（初版 45 項＋D-061 新增 11 項；test_locked_cell_skipped 依 Q10 改寫）。
+執行 UTC 開始 2026-12-08T06:15:00Z；python 3.13.18、numpy 2.5.3、pandas 3.0.5、scipy 1.18.1；python3 -I -B -W ignore
+命令：TMPDIR=<scratchpad>/tt9 python3 -I -B -W ignore agents/mix05/tools/test_govadd.py   （測試輸出全寫在 TMPDIR，不寫 agents/mix05/）
+定版核對：GOV_ADDENDUM_PREREG.txt sha256 實測 8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b（＝D-050 定版值）；第一節凍結檔 sha 全部相符。
+資料紀律：只用合成資料；合成報酬日期全部 ≤ 2026-11-30；未讀 live_tracking、NEW-06*、MIX-07 序列、被排除資料夾、MIX-05 前推序列與 nav_hist 真實內容
+          （串接測試的 D-020 配套欄用合成淨值檔；路徑常數暫時指到暫存區）；未改任何帳本或 governance 檔；未 commit。
+結果：工具測試 72 項全部通過（OK），結束碼 0（D-061 版 56 項＋D-062 新增 16 項；TestD061 的 Q4／Q5 測試改為版本檔名）。
 
-一、MON-A2 三點提醒對應的測試（未變）
-  N2-1 real_gate 組號核對：TestMonA2_N2_1_GateSet（6 項）
-  N2-2 舊版 benchlib 報錯：TestMonA2_N2_2_OldBenchlib（6 項）
-  N2-3 BenchInputError 優先順序：TestMonA2_N2_3_ErrorPriority（3 項）
+一、D-062 對應的測試
+  B1  TestD062Units.test_b1_append_only；TestD062Chain（2027→2028→2029，FREEZE_GOVADD.txt 在 SimRepo 歷史中逐年成 1／2／3 版，T2 每年都通過）
+  B2  TestD061.test_b2_receipt_reissue、test_q4_freeze_receipt、test_q5_manifest_check、test_b2_t4_rev；TestD062Chain.test_2028_reissue
+      （收件檔 v1 誤植→未完成、v2 補件；核對 v1 FAIL→未完成、清單 v2＋核對 v2→通過；REPORT 揭露全部版本與重跑次數 2）
+  I1  TestD062Units.test_i1_guard_mid_run；TestD062Chain.test_2029_locked_and_guard（計算後改帳本→拒跑並留 REFUSED，重跑通過）
+  I2  TestD062BenchFix（BENCHLIB-FIX 列解析與格式錯、修正版載入防護、修正版＋063fab08 附加底線同跑、附加底線報錯→未完成）
+  I3  TestD062Units.test_i3_spa_index_mismatch_is_incomplete
+  m1  test_m1_provisional_note；m2 TestD062Chain（REFUSED_T2_* 紀錄與 prior_runs_8_4）；m3 test_m3_code_file_format；m4 test_m4_nonfinite；m5 test_m5_series_file_sha
+  串接測試的走法：T1.run_real（forward 載入層 real_gate／load 以合成替身代入，其餘照實）→ T4.run_official → MON 收件／核對檔 → T2.run_real；
+    合成引擎改用 benchlib 市場日曆標籤；測試接縫：PRE 訓練窗末改 2024-12-31、SPA B＝200（正式值無法在 2026-11-30 前湊足合成資料）。
 
-二、D-061 裁決對應的測試（TestD061）
-  Q4  test_q4_freeze_receipt：通過；未 commit／未推／不存在→拒跑；少 spa_only 列、T1 紀錄 sha 不同、spa sha 不同→未完成（序列不一致）；未定義鍵、MON 代號、utc 早於 T1、前後空格、表頭評估日→未完成（輸入不符）
-  Q5  test_q5_manifest_check：通過；清單或核對檔未 commit／未推→拒跑；commit 內容 sha 不同、result＝FAIL、sha 不符、檔名不符、重複鍵→未完成（輸入不符）
-  Q10 test_q10_t1_spa_only_series／test_q10_t1_prefix_mismatch_refuses／test_q10_t2_load_spa_tamper／test_q10_t2_spa_layer1_competitor／test_q10_t2_report_excludes_spa_cell；TestT1.test_locked_cell_skipped（無前次凍結列→未完成且不寫檔）
-  Q11 test_q11_cross_declaration_min（最小值落在 PRE 時須被取到）
-  Q16 test_q16_incomplete_beats_interim（statuses 與整份報告兩層）
-  Q17 test_q17_t5_audit_rows（PASS／FAIL 先後、非鎖定 sha、日期晚於執行日、五種格式不符、DECISIONS 未 commit／未推、現行 DECISIONS 無列）；test_q17_synthetic_decisions_drives_status
+二、MON-B 測試 agents/data_monitor/mon_b/test_mon_b.py（sha256 478f51dd3592aa667f1e2e3d752fb6f74408651c8484cfc119631a37fd576357，未修改）
+  Ran 32 tests，FAILED (failures=4, errors=4)；數值核對表 435 列 DIFF 0：32 項中 24 項通過，8 項不通過。不通過者都是「證明缺陷存在」或寫舊檔名／舊 sha 的測試，缺陷修正後依設計翻轉：
+    舊檔名／舊簽名：T2_NoReissuePath.test_fail_check_is_permanent、test_new_manifest_version_impossible（T4.manifest_name(E)、check_manifest_mon 舊 5 參數）
+    舊 sha：T0_Sha.test_tool_files_match_test_log（TEST_LOG 前綴 3bdc8479 與 7 檔舊 sha）
+    缺陷已修（B1）：T1_AppendOnlyVsOnce.test_second_eval_date_always_refused（2028 已通過 FREEZE 關卡，停在收件檔）
+    缺陷已修（I3）：test_spa_competitor_silently_dropped_on_index_mismatch（現丟 IncompleteSeries）
+    缺陷已修（m3）：test_version_sha_mismatch_paths（格式錯的 CODE 檔現為 Refused，不是 ValueError）
+    缺陷已修（m4）：test_caliber_numeric_does_not_pass（NaN 現為無法評估（數值））、test_dsr_safe_nan（含 NaN 現為無法評估（數值））
+  其餘 24 項（含 T5 數值重算 435 項比對、Q10 捨棄、MON-A2 補測）全部通過。
 
-三、unittest 逐項輸出
+三、unittest 逐項輸出（工具測試；T4 建檔的 JSON 輸出略）
 test_load_series_tamper (__main__.TestChain.test_load_series_tamper) ... ok
 test_t1_to_t4_to_t2_calendar_mismatch (__main__.TestChain.test_t1_to_t4_to_t2_calendar_mismatch)
 合成引擎日曆（工作日）與 benchlib 市場日曆不同 → T4 核對與 T2 judge 都必須得到「未完成（輸入不符）」（13.7），不得取交集。 ... ok
@@ -30,6 +38,9 @@ test_f64_equal (__main__.TestCommon.test_f64_equal) ... ok
 test_git_rules (__main__.TestCommon.test_git_rules) ... ok
 test_locks_all_match (__main__.TestCommon.test_locks_all_match) ... ok
 test_outdir_guards (__main__.TestCommon.test_outdir_guards) ... ok
+test_b2_receipt_reissue (__main__.TestD061.test_b2_receipt_reissue)
+D-062 B2：v1 誤植（已推送）→ 未完成；MON 交 v2（已推送）→ 取 v2 通過，v1 保留並揭露；v3 未推送 → 不採用但揭露。 ... ok
+test_b2_t4_rev (__main__.TestD061.test_b2_t4_rev) ... ok
 test_q10_t1_prefix_mismatch_refuses (__main__.TestD061.test_q10_t1_prefix_mismatch_refuses) ... ok
 test_q10_t1_spa_only_series (__main__.TestD061.test_q10_t1_spa_only_series) ... ok
 test_q10_t2_load_spa_tamper (__main__.TestD061.test_q10_t2_load_spa_tamper) ... ok
@@ -41,6 +52,29 @@ test_q17_synthetic_decisions_drives_status (__main__.TestD061.test_q17_synthetic
 test_q17_t5_audit_rows (__main__.TestD061.test_q17_t5_audit_rows) ... ok
 test_q4_freeze_receipt (__main__.TestD061.test_q4_freeze_receipt) ... ok
 test_q5_manifest_check (__main__.TestD061.test_q5_manifest_check) ... ok
+test_extra_floor_error_is_incomplete (__main__.TestD062BenchFix.test_extra_floor_error_is_incomplete) ... ok
+test_fix_runs_with_extra_floor (__main__.TestD062BenchFix.test_fix_runs_with_extra_floor) ... ok
+test_load_fix_guards (__main__.TestD062BenchFix.test_load_fix_guards) ... ok
+test_rows (__main__.TestD062BenchFix.test_rows) ... ok
+M3：2025-01-02～2025-12-31，243 筆，series_sha256 edcbea7bd194713b8f2060d1665318daa314878c52aa6e906d4611ed6de3b5a2
+M4：2025-01-02～2025-12-31，243 筆，series_sha256 23a36dc31d8d71231f6c0881dcd3ecc82adb6f1749d3e9d4bf217da28ba3ae0e
+已寫 FREEZE_GOVADD.txt 凍結列與 T1_RECORD_2027-12-31.json；請 MON 提交 FREEZE_RECEIPT_2027-12-31_v<k>.txt（3.4）後才可執行 T2，並請總監 commit gov_addendum/
+[2027-12-31] 拒跑：MON 收件檔 FREEZE_RECEIPT_2027-12-31_v<k>.txt：尚無已 commit 且已推到 origin 的版本（實有 []）（已寫 REFUSED_T2_2027-12-31_20280109T000000Z.json）
+已寫 REPORT_2027-12-31.json（sha256 dfe602a3c1517a63806093732f26ee846472dfc9a5513f47025031bc22177bb1）；請 MON-C 獨立重算後發布，並請總監 commit gov_addendum/
+M3：2025-01-02～2026-06-30，359 筆，series_sha256 e0bcb770bc0c184a1210ad92c42e034d83cc284032552bda89ce57a03f5826a1
+M4：2025-01-02～2026-06-30，359 筆，series_sha256 aaface4615acd282bc4c962d48225d1cb8423fd6dc067e3822e0e74711a7d59b
+已寫 FREEZE_GOVADD.txt 凍結列與 T1_RECORD_2028-12-31.json；請 MON 提交 FREEZE_RECEIPT_2028-12-31_v<k>.txt（3.4）後才可執行 T2，並請總監 commit gov_addendum/
+[2028-12-31] 未完成：FREEZE_RECEIPT_2028-12-31_v1.txt：t1_record_sha256 與 T1 紀錄不同（已寫 REPORT_INCOMPLETE_2028-12-31_20290112T000000Z.json；視同未達標，修正後補跑）
+[2028-12-31] 未完成：MANIFEST_CHECK_2028-12-31_v1.txt：result 不是 PASS（MON 未核可 MANIFEST_D）（已寫 REPORT_INCOMPLETE_2028-12-31_20290113T000000Z.json；視同未達標，修正後補跑）
+test_2028_reissue (__main__.TestD062Chain.test_2028_reissue) ... ok
+test_2029_locked_and_guard (__main__.TestD062Chain.test_2029_locked_and_guard) ... ok
+test_b1_append_only (__main__.TestD062Units.test_b1_append_only) ... ok
+test_i1_guard_mid_run (__main__.TestD062Units.test_i1_guard_mid_run) ... ok
+test_i3_spa_index_mismatch_is_incomplete (__main__.TestD062Units.test_i3_spa_index_mismatch_is_incomplete) ... ok
+test_m1_provisional_note (__main__.TestD062Units.test_m1_provisional_note) ... ok
+test_m3_code_file_format (__main__.TestD062Units.test_m3_code_file_format) ... ok
+test_m4_nonfinite (__main__.TestD062Units.test_m4_nonfinite) ... ok
+test_m5_series_file_sha (__main__.TestD062Units.test_m5_series_file_sha) ... ok
 test_loader_refusal_is_incomplete_input (__main__.TestMonA2_N2_1_GateSet.test_loader_refusal_is_incomplete_input) ... ok
 test_missing_inputs (__main__.TestMonA2_N2_1_GateSet.test_missing_inputs) ... ok
 test_other_manifest_is_incomplete_series (__main__.TestMonA2_N2_1_GateSet.test_other_manifest_is_incomplete_series) ... ok
@@ -85,19 +119,60 @@ test_build_and_keys (__main__.TestT4.test_build_and_keys) ... ok
 test_drill (__main__.TestT4.test_drill) ... ok
 
 ----------------------------------------------------------------------
-Ran 56 tests in 115.457s
+Ran 72 tests in 211.684s
 
 OK
 
-四、命令列檢查（正式模式在 MON-B 登記 CODE_GOVADD.sha256 前一律拒跑，且不建立 gov_addendum/）
+已寫 REPORT_2028-12-31.json（sha256 25a4c21c9435d27515d17ccf786468ccfaae6bd8eea9ccc7f4c14903efbbb76c）；請 MON-C 獨立重算後發布，並請總監 commit gov_addendum/
+M3：2025-01-02～2026-11-30，462 筆，series_sha256 db1d64203689bf7998515d5ddc71806e5802fb6fd7a8750a2e9fe322dcb351fb
+M4（SPA 競爭欄，只用於 p）：462 筆，series_sha256 09942bcea2677fa825834738516f1b223b95bc9548c0c481aa111bab50551313
+已寫 FREEZE_GOVADD.txt 凍結列與 T1_RECORD_2029-12-31.json；請 MON 提交 FREEZE_RECEIPT_2029-12-31_v<k>.txt（3.4）後才可執行 T2，並請總監 commit gov_addendum/
+[2029-12-31] 拒跑：0.2(1) 計算後：第一節檔案 sha 不符 []、帳本或 forward 紀錄變動 ['/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/tt9/govadd_chain3_zs2yuc83/fwd/forward_tracker.csv']；須由 MON 查明（已寫 REFUSED_T2_2029-12-31_20300112T000000Z.json）
+已寫 REPORT_2029-12-31.json（sha256 c84931f43a868131cffc648a883937c8c46431d75838cc353ed9ea626b694377）；請 MON-C 獨立重算後發布，並請總監 commit gov_addendum/
+
+四、MON-B 測試逐項結果
+  test_addendum (__main__.T0_Sha.test_addendum) ... ok
+  test_tool_files_match_test_log (__main__.T0_Sha.test_tool_files_match_test_log) ... FAIL
+  test_first_eval_date_passes_freeze_gate (__main__.T1_AppendOnlyVsOnce.test_first_eval_date_passes_freeze_gate) ... ok
+  test_second_eval_date_always_refused (__main__.T1_AppendOnlyVsOnce.test_second_eval_date_always_refused) ... FAIL
+  test_fail_check_is_permanent (__main__.T2_NoReissuePath.test_fail_check_is_permanent) ... ERROR
+  test_new_manifest_version_impossible (__main__.T2_NoReissuePath.test_new_manifest_version_impossible) ... ERROR
+  test_receipt_typo_is_permanent (__main__.T2_NoReissuePath.test_receipt_typo_is_permanent) ... ok
+  test_n21_gate_set_blocks_before_load (__main__.T3_MonA2.test_n21_gate_set_blocks_before_load) ... ok
+  test_n22_altered_lock_files (__main__.T3_MonA2.test_n22_altered_lock_files) ... ok
+  MON-A2 N2-2 原意：底線（舊版）本身報錯 → 該格「未完成」，不得當樣本不足或略過。以凍結 v1.4 底線拋例外模擬。 ... ok
+  test_n23_priority (__main__.T3_MonA2.test_n23_priority) ... ok
+  test_caliber_numeric_does_not_pass (__main__.T4_Counterexamples.test_caliber_numeric_does_not_pass) ... FAIL
+  test_dsr_safe_nan (__main__.T4_Counterexamples.test_dsr_safe_nan) ... FAIL
+  test_nonfinite_series_judge_incomplete (__main__.T4_Counterexamples.test_nonfinite_series_judge_incomplete) ... ok
+  test_q14_nonfinite_s1_s5_fail (__main__.T4_Counterexamples.test_q14_nonfinite_s1_s5_fail) ... ok
+  記錄（照字面，非放寬）：benchlib 未稽核時「未打贏（確定）」的欄狀態被改寫為「暫定」——「暫定」在 5.1(d) 的定義是「原始 p 下全部成立」。 ... ok
+  test_receipt_uncommitted_refuses (__main__.T4_Counterexamples.test_receipt_uncommitted_refuses) ... ok
+  若他格 d 序列的日期與本格不同，spa_layer1 靜默略過該競爭欄（p 只會變小＝較寬），不報錯。 ... ERROR
+  test_statuses_priority_matrix (__main__.T4_Counterexamples.test_statuses_priority_matrix) ... ok
+  test_t5_audit_requires_exact_lock (__main__.T4_Counterexamples.test_t5_audit_requires_exact_lock) ... ok
+  test_version_sha_mismatch_paths (__main__.T4_Counterexamples.test_version_sha_mismatch_paths) ... ERROR
+  test_bvol_reading (__main__.T5_Numeric.test_bvol_reading) ... ok
+  test_descriptive_conclusion (__main__.T5_Numeric.test_descriptive_conclusion) ... ok
+  test_p_values (__main__.T5_Numeric.test_p_values) ... ok
+  test_s1_s5 (__main__.T5_Numeric.test_s1_s5) ... ok
+  test_s6 (__main__.T5_Numeric.test_s6) ... ok
+  test_bvol_reading (__main__.T5_NumericStrong.test_bvol_reading) ... ok
+  test_descriptive_conclusion (__main__.T5_NumericStrong.test_descriptive_conclusion) ... ok
+  test_p_values (__main__.T5_NumericStrong.test_p_values) ... ok
+  test_s1_s5 (__main__.T5_NumericStrong.test_s1_s5) ... ok
+  test_s6 (__main__.T5_NumericStrong.test_s6) ... ok
+  test_discard (__main__.T6_Q10Discard.test_discard) ... ok
+
+五、命令列檢查（正式模式在 MON-B 登記 CODE_GOVADD.sha256 前一律拒跑，且不建立 gov_addendum/）
   govadd_t1_export.py --real --eval-date 2027-12-31 → rc=5 拒跑：/home/user/-/research/tw_stock_selection/agents/mix05/gov_addendum/CODE_GOVADD.sha256 不存在：工具未經 MON-B 稽核登記，不得以正式模式執行（MON-B 3） 
   govadd_t1_export.py --real --eval-date 2027-06-30 → rc=5 拒跑：評估日只能是 ('2027-12-31', '2028-12-31', '2029-12-31', '2030-12-31')（6.1） 
   govadd_t2_calc.py --real --eval-date 2027-12-31 → rc=5 拒跑：/home/user/-/research/tw_stock_selection/agents/mix05/gov_addendum/CODE_GOVADD.sha256 不存在：工具未經 MON-B 稽核登記，不得以正式模式執行（MON-B 3） 
-  govadd_t4_manifest.py --check --eval-date 2027-12-31 → rc=5 拒跑：T1 紀錄不存在：須先完成 T1（MANIFEST_D 的 e50 與引擎日曆核對依據） 
-  govadd_t2_calc.py: error: unrecognized arguments: --benchlib-mon-audited
+  govadd_t4_manifest.py --check --eval-date 2027-12-31 --rev 1 → rc=5 拒跑：/home/user/-/research/tw_stock_selection/agents/mix05/gov_addendum/CODE_GOVADD.sha256 不存在：工具未經 MON-B 稽核登記，不得以正式模式執行（MON-B 3） 
+  govadd_t4_manifest.py --check --eval-date 2027-12-31 → rc=5 拒跑：須指定 --rev k（k ≥ 1；D-062 B2） 
   執行後 agents/mix05/gov_addendum/ 不存在。
 
-五、T4 合成演練（--drill；合成延伸 2026-11-23～2026-11-30）
+六、T4 合成演練（--drill；合成延伸 2026-11-23～2026-11-30）
   正常（無停牌）：預期 通過，實得 通過 → OK
   漏交易日 2026-11-25 未列停牌：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
   2026-11-25 停牌並明列 halt_days：預期 通過，實得 通過 → OK
@@ -108,12 +183,12 @@ OK
   version 字串錯：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
   延伸未涵蓋 oos_end：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
 
-六、受測程式 sha256
-  c1846c6f7dd8bfc1db1d43be49bc6480a71e70533380a60e327f628708fcb266  govadd_common.py
-  260271d1c6b3c2e94989997571d95fc5cfec23a792cd461f1a44d3c2b3514d0f  govadd_t1_export.py
-  e94a22faab96375634a4d3d9369603fba3d29a8f9d41de68a011025acdebac20  govadd_t2_calc.py
-  eca34a4aced6185de05165f7ca0741f0b66f2c6cf3cd0835de133eeb79f7814e  govadd_t4_manifest.py
-  bdc86b447d46b27f54a133029800d81870417162faa44563405307ac50700e12  test_govadd.py
-  8c2f85a0b7fb83fbc8ca305fdd1919a139c4c053cdd51c9175db7da30209bd25  README.txt
-  4181463ebc13f898573e7a0594b930927ffae3c4a34ddaaddf60776531781935  OPEN_QUESTIONS.txt
+七、受測程式 sha256
+  8f06778a37e70dd35d9b630289cb3dbcb950db2ad30af3f61a8dea4d4dc58841  govadd_common.py
+  a395f66036dee1ca7a9ea496c89e57013a02ae084f502e90f45b03971e9fc49c  govadd_t1_export.py
+  8e27988704ce0c13b4f73fbfaa9361b7df8d8bda6cbccf5ad607ed831fc2b376  govadd_t2_calc.py
+  02a2d17ccaad15786cf4541e09072b5aaf86291e145965682e03e37466632d78  govadd_t4_manifest.py
+  55bf973d50d3d9f0e2fde020dcf80a7a96ccd218631a637d65e625c62a94c274  test_govadd.py
+  44c99c793e06e7268401c803b4db5924fd0b145851f9238333c6b129695c4e15  README.txt
+  1fefca64b4d0c40009428e8d666f926165891c234739263d31d7ecce460f1ce5  OPEN_QUESTIONS.txt
   （CODE_GOVADD.sha256 依 MON-B 3 由 MON-B 稽核後寫入 gov_addendum/，本工具不寫。）
