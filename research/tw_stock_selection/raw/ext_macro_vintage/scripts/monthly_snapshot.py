@@ -4,21 +4,42 @@
 #   整理表只追加「表上沒有的資料月」，既有列一律不改。
 # 內容：
 #   1. 央行新聞稿清單第 1～3 頁 → 「N年N月金融情況」新聞稿 → 解析日平均 M1B／M2 年增率初值 → 追加 cbc_m1b_m2_vintage.csv
-#      取值規則與 build_cbc_table.py 相同（共用 cbc_parse.choose()）：文字句＞表；文字與表互核，不一致時取文字、note 寫明兩者數字並標
-#      「⚠待人工確認」；「貨幣總計數」段未見「日平均」字樣時 口徑 欄填「未確認」、note 標記。note 以「monthly_snapshot <YYYYMMDD>」開頭，
-#      與 build_cbc_table.py 由 cbc/snapshots/ 重建的列逐字相同。
+#      取值與組列和 build_cbc_table.py 共用同一段程式（cbc_parse.release_record()／build_row()）：文字句＞表；文字與表都有時互核，
+#      不一致 → 錯誤、不寫表（除非原始檔 sha256 已登錄於 cbc_parse.ADJUDICATED）；「貨幣總計數」段未見「日平均」字樣 → 錯誤、不寫表；
+#      另以同日快照 EF15M01（日平均）數值核對：合 EF17M01（月底數）或兩者都不合 → 錯誤、不寫表（EF15 尚未含該月時只記 log）。
+#      note 以「monthly_snapshot <YYYYMMDD>」開頭。追加後自動跑 build_cbc_table.py --verify（由 cbc/news/＋cbc/snapshots/ 重建，須與現表逐列相同）。
+#      有任何錯誤時程式結束碼 1，log 開頭列「錯誤」。（CBC-FIX 2026-12-08）
 #   2. 央行開放資料 EF15M01（日平均）、EF17M01（月底數）全歷史 CSV 當月版本（之後可比對逐月修正；EF17M01 是月底數初值的唯一保存管道）
 #      口徑依據：央行金融統計月報頁 EF15＝「A.日平均數」、EF17＝「B.月底數」；年資料結構；新聞稿日平均初值與 EF15 逐月吻合（MON-50）。
 #   3. 國發會（ws.ndc.gov.tw，data.gov.tw 31564／27543 清單）：31564 清單上尚未下載過的每一份「臺灣景氣指標月刊」PDF（同一期兩份也都抓；
 #      以網址判斷是否已抓，檔名 <期號>_<序號>.pdf 與 ndc_monthly_fetch.py 同規則）→ 初值分數 → 追加 ndc_signal_vintage.csv
 #      （www.ndc.gov.tw、index.ndc.gov.tw 為 Cloudflare 403，不在白名單，不抓）
-# 主機白名單：www.cbc.gov.tw、ws.ndc.gov.tw（fetchlib.ALLOWED_HOSTS）；清單內其他主機的連結一律拒絕、記錄、略過。
+# 主機白名單：www.cbc.gov.tw、ws.ndc.gov.tw（本檔 ALLOWED_HOSTS，須與 fetchlib.ALLOWED_HOSTS 相同，啟動時核對）；
+#   停止主機：www.ndc.gov.tw、index.ndc.gov.tw（本檔 STOP_HOSTS，Cloudflare 403，永不請求）。
+#   清單內其他主機的連結一律拒絕、記錄、略過；本檔先檢查一次、fetchlib.fetch() 發請求前（含每一跳重導）再檢查一次。
+# 請求：經 fetchlib 跨程序鎖逐一發出（不並行），相鄰請求開始間隔 ≥3.2 秒（fetchlib.GAP）。
+# 順序（CBC-FIX）：先抓 EF15M01／EF17M01，再抓新聞稿（新聞稿初值要和同日 EF15 核對）。
 # 用法（每月 25 日後、下個月第 2 個交易日前跑一次即可）：
 #   cd research/tw_stock_selection/raw/ext_macro_vintage && python3 -I -B scripts/monthly_snapshot.py [--dry]
 import sys, os, re, csv, json, hashlib, datetime, subprocess, tempfile, glob, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetchlib as F
 import cbc_parse as P
+
+ALLOWED_HOSTS = ('www.cbc.gov.tw', 'ws.ndc.gov.tw')
+STOP_HOSTS = ('www.ndc.gov.tw', 'index.ndc.gov.tw')
+assert tuple(F.ALLOWED_HOSTS) == ALLOWED_HOSTS and set(STOP_HOSTS) <= set(F.KNOWN_BLOCKED), 'fetchlib 白名單／停止主機與 monthly_snapshot 不一致'
+assert F.GAP >= 3.2, 'fetchlib.GAP 小於 3.2 秒'
+
+def host_ok(url):
+    """本檔的主機白名單（第一道）；回 (ok, 原因)。"""
+    import urllib.parse
+    try: u = urllib.parse.urlsplit(url); h = (u.hostname or '').lower()
+    except Exception as e: return False, 'URL 無法解析：%s' % e
+    if h in STOP_HOSTS: return False, '停止主機 %s（不請求）' % h
+    if u.scheme != 'https': return False, '非 https'
+    if h not in ALLOWED_HOSTS: return False, '主機 %s 不在白名單 %s' % (h, ALLOWED_HOSTS)
+    return True, ''
 
 MAX_NEW_PDF = 6     # 一次最多抓幾份新月刊 PDF（清單若突然大量變動，停下來人工看）
 LISTRX = re.compile(r'<time>([\d-]+)</time><a href="([^"]*)" title="([^"]*)"')
@@ -68,11 +89,16 @@ def append(path, row):
 def run(dry=False, today=None):
     TODAY = today or datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d')
     SNAP = 'snapshots/' + TODAY
-    LOG = []
+    LOG = []; ERR = []
     def say(*a):
         s = ' '.join(str(x) for x in a); print(s, flush=True); LOG.append(s)
+    def error(*a):
+        s = '錯誤 ' + ' '.join(str(x) for x in a); ERR.append(s); say(s)
     def get(url, source, rel):
         """回 (path, body)；白名單拒絕時回 (None, b'') 並記錄（不發請求）；被擋丟 F.Blocked。"""
+        ok0, why0 = host_ok(url)
+        if not ok0:
+            say('拒絕（主機白名單），未請求：', why0, url); return None, b''
         if dry:
             ok, host, why = F.check_url(url)
             say('[dry] 會抓' if ok else '[dry] 會拒絕（%s）' % why, url); return None, b''
@@ -84,6 +110,15 @@ def run(dry=False, today=None):
 
     CBC_CSV = os.path.join(F.BASE, 'cbc_m1b_m2_vintage.csv')
     NDC_CSV = os.path.join(F.BASE, 'ndc_signal_vintage.csv')
+
+    # ---------------- 2. 央行開放資料全歷史（當月版本）：EF15M01＝日平均、EF17M01＝月底數（先抓，供第 1 節核對口徑）
+    EF = {}
+    for fn in ('EF15M01.csv', 'EF17M01.csv'):
+        try:
+            p, b = get('https://www.cbc.gov.tw/public/data/OpenData/經研處/' + fn, 'cbc', SNAP + '/' + fn)
+            EF[fn] = b or None
+        except F.Blocked as e:
+            say('央行站被擋，停止：', e); break
 
     # ---------------- 1. 央行新聞稿
     try:
@@ -99,41 +134,40 @@ def run(dry=False, today=None):
             for d, h, t in sorted(L):
                 if not (h and re.search(r'\d{2,3}年\d{1,2}月(份)?金融情況', t)) or t.startswith('提前發布'): continue
                 m = re.search(r'(\d{2,3})年(\d{1,2})月', t); groups[P.roc2iso(m.group(1), m.group(2))].append((d, h, t))
+            appended = 0
             for dm in sorted(groups):
                 if dm in done: say('央行', dm, '已在表上，略過'); continue
                 recs = []
                 for d, h, t in groups[dm]:
                     url = h if h.startswith('http') else 'https://www.cbc.gov.tw' + h
-                    pp, bb = get(url, 'cbc', SNAP + '/' + F.safe_name(os.path.basename(url)))
+                    rel = SNAP + '/' + F.safe_name(os.path.basename(url))
+                    pp, bb = get(url, 'cbc', rel)
                     if not bb: continue
-                    o, _ = P.parse(bb.decode('utf-8', 'replace'))
-                    c = P.choose(o)
-                    if c['m1b'] is None or c['m2'] is None or o.get('data_month') != dm:
-                        say('央行', dm, '解析失敗，未寫表（原始檔已存）', os.path.basename(url)); continue
-                    recs.append(dict(c, url=url, list_date=d, release_date=o.get('release_date_text') or d, sha=hashlib.sha256(bb).hexdigest()))
+                    # 同一檔（sha 相同）若已存在較早的快照目錄，build_cbc_table.py 只算最早那份 → tag 用最早日期，兩邊 note 才會逐字相同
+                    sh = hashlib.sha256(bb).hexdigest(); day0 = TODAY
+                    for q in sorted(glob.glob(os.path.join(F.BASE, 'cbc/snapshots/*', os.path.basename(rel)))):
+                        if hashlib.sha256(open(q, 'rb').read()).hexdigest() == sh: day0 = min(day0, os.path.basename(os.path.dirname(q)))
+                    r = P.release_record(bb, t, d, url, name=rel, tag='monthly_snapshot %s' % day0,
+                                         ef15_bytes=EF.get('EF15M01.csv') or b'', ef17_bytes=EF.get('EF17M01.csv'))
+                    if r.get('ef_check'): say('央行', dm, 'EF15 核對', r['ef_check'])
+                    recs.append(r)
                 if not recs: continue
-                recs.sort(key=lambda r: r['release_date'])
-                r = recs[0]
-                note = ['monthly_snapshot %s' % TODAY]
-                if len(recs) > 1:
-                    note.append('同資料月另有 %d 則：%s' % (len(recs) - 1, '；'.join('%s %s/%s' % (x['release_date'], x['m1b'], x['m2']) for x in recs[1:])))
-                note += P.note_parts(r['check'], r['mismatch'], r['release_date'], r['list_date'], r['daily_avg'])
-                flag = r['check'] == 'MISMATCH' or not r['daily_avg']
-                if flag: note.append('⚠待人工確認')
-                append(CBC_CSV, {'data_month': dm, 'release_date': r['release_date'], 'm1b_yoy': r['m1b'], 'm2_yoy': r['m2'],
-                                 '口徑': '日平均' if r['daily_avg'] else '未確認',
-                                 'source_url': r['url'], 'source_file_sha256': r['sha'], 'note': '；'.join(note)})
-                done.add(dm)
-                say('央行', dm, '追加', r['m1b'], r['m2'], r['check'], ('⚠標記：' + '；'.join(note)) if flag else '')
+                row, errs = P.build_row(recs)
+                if errs:
+                    for e in errs: error('央行', dm, '未寫表（原始檔已存）：', e)
+                    continue
+                append(CBC_CSV, row)
+                done.add(dm); appended += 1
+                say('央行', dm, '追加', row['m1b_yoy'], row['m2_yoy'], row['口徑'], row['release_date'], row['note'])
+            if not dry:
+                # 兩支程式互相核對：由 cbc/news/＋cbc/snapshots/ 重建，須與（追加後的）現表逐列相同
+                cp = subprocess.run([sys.executable, '-I', '-B', os.path.join(F.BASE, 'scripts', 'build_cbc_table.py'), F.BASE, '--verify'],
+                                    capture_output=True, text=True)
+                last = (cp.stdout.strip().splitlines() or [''])[-1]
+                if cp.returncode != 0: error('build_cbc_table.py --verify 失敗（exit %d）：' % cp.returncode, cp.stdout[-1500:], cp.stderr[-500:])
+                else: say('重建核對：', last)
     except F.Blocked as e:
         say('央行站被擋，停止：', e)
-
-    # ---------------- 2. 央行開放資料全歷史（當月版本）：EF15M01＝日平均、EF17M01＝月底數
-    for fn in ('EF17M01.csv', 'EF15M01.csv'):
-        try:
-            get('https://www.cbc.gov.tw/public/data/OpenData/經研處/' + fn, 'cbc', SNAP + '/' + fn)
-        except F.Blocked as e:
-            say('央行站被擋，停止：', e); break
 
     # ---------------- 3. 國發會月刊
     try:
@@ -158,8 +192,14 @@ def run(dry=False, today=None):
             say('國發會月刊清單 %d 列（%d 期），已抓 %d 列，未抓 %d 列：%s' % (len(rows), len({r[1] for r in rows}), len(rows) - len(todo), len(todo),
                                                                [r[1] for r in todo]))
             if len(todo) > MAX_NEW_PDF:
-                say('未抓列數 > %d，只抓期號最新的 %d 列，其餘請人工確認清單' % (MAX_NEW_PDF, MAX_NEW_PDF))
-                todo = sorted(todo, key=lambda r: r[1])[-MAX_NEW_PDF:]
+                say('未抓列數 > %d，只抓期號最新、合計不超過 %d 列的整期（同期兩份不拆開），其餘請人工確認清單' % (MAX_NEW_PDF, MAX_NEW_PDF))
+                # 以「期」為單位截斷：同一期的兩份 PDF 不會被拆開（勘誤九）
+                keep, n = set(), 0
+                for per_no in sorted({r[1] for r in todo}, reverse=True):
+                    k = sum(1 for r in todo if r[1] == per_no)
+                    if n + k > MAX_NEW_PDF and keep: break
+                    keep.add(per_no); n += k
+                todo = [r for r in todo if r[1] in keep]
             ndc_done = have(NDC_CSV)
             for r in todo:
                 per[r[1]] += 1
@@ -187,8 +227,13 @@ def run(dry=False, today=None):
     if not dry:
         os.makedirs(os.path.join(F.BASE, 'snapshots'), exist_ok=True)
         with open(os.path.join(F.BASE, 'snapshots', 'monthly_snapshot_log.txt'), 'a', encoding='utf-8') as f:
-            f.write('== %s\n%s\n' % (datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), '\n'.join(LOG)))
+            f.write('== %s\n%s\n' % (datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+                                    '\n'.join((['錯誤 %d 筆（見下）' % len(ERR)] if ERR else []) + LOG)))
+    run.errors = ERR
     return LOG
 
 if __name__ == '__main__':
     run(dry='--dry' in sys.argv)
+    if run.errors:
+        print('有 %d 筆錯誤，結束碼 1：' % len(run.errors)); [print(' ', e) for e in run.errors]
+        sys.exit(1)
