@@ -17,6 +17,7 @@ import json
 import math
 import os
 import pkgutil
+import re
 import subprocess
 import sys
 import time
@@ -528,6 +529,182 @@ def require_committed_and_pushed(git, path, label):
     if not git.remote_contains(c):
         raise Refused(f'{label} 的 commit {c[:12]} 尚未在 origin（git branch -r --contains 為空），拒跑')
     return w, c
+
+
+def require_committed_pushed_mutable(git, path, label):
+    """可多次修改的檔（DECISIONS.md）：工作目錄＝HEAD，且最後一個改動它的 commit 已在 origin。回傳 (bytes, commit)；不符丟 Refused。"""
+    p = Path(path)
+    if not p.is_file():
+        raise Refused(f'{label} 不存在：{p}')
+    w = p.read_bytes()
+    h = git.head_blob(p)
+    if h is None or h != w:
+        raise Refused(f'{label} 未 commit 或工作目錄內容與 git HEAD 不同')
+    hist = git.commits_touching(p)
+    if not hist or not git.remote_contains(hist[0][0]):
+        raise Refused(f'{label} 最後一次修改的 commit 尚未在 origin')
+    return w, hist[0][0]
+
+
+# ================================================================ MON 收件檔與核對檔（D-061 Q4、Q5；格式見 tools/README.txt）
+HEX64 = re.compile(r'[0-9a-f]{64}')
+ISO_UTC = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
+MON_ID = re.compile(r'MON-[A-Z0-9][A-Z0-9-]*')
+RECEIPT_TAG = 'MIX05GOVADD_FREEZE_RECEIPT'
+MCHECK_TAG = 'MIX05GOVADD_MANIFEST_CHECK'
+
+
+def receipt_name(E):
+    return f'FREEZE_RECEIPT_{E}.txt'
+
+
+def manifest_check_name(E):
+    return f'MANIFEST_CHECK_{E}.txt'
+
+
+def parse_tab_file(text, label, first_key, tag, E, multi=(), keys=()):
+    """固定格式：UTF-8；每列「鍵<TAB>值[<TAB>值]」；# 開頭為註解、空列略過；第一個資料列必須是「first_key<TAB>tag<TAB>E」；
+    鍵只能是 keys；multi 以外的鍵恰好一列。回傳 {鍵: [值列,…]}。不符 → IncompleteInput。"""
+    rows = []
+    for i, ln in enumerate(text.splitlines(), 1):
+        if not ln.strip() or ln.startswith('#'):
+            continue
+        parts = ln.split('\t')
+        if any((not x) or x != x.strip() for x in parts):
+            raise IncompleteInput(f'{label} 第 {i} 列格式不符（欄位空白或前後有空格）')
+        rows.append(parts)
+    if not rows or rows[0] != [first_key, tag, E]:
+        raise IncompleteInput(f'{label} 第一列須為「{first_key}\\t{tag}\\t{E}」')
+    d = {}
+    for parts in rows[1:]:
+        if parts[0] not in keys:
+            raise IncompleteInput(f'{label} 有未定義的鍵 {parts[0]!r}')
+        d.setdefault(parts[0], []).append(parts[1:])
+    for k in keys:
+        if k not in multi and len(d.get(k, [])) != 1:
+            raise IncompleteInput(f'{label} 鍵 {k} 須恰好一列（實際 {len(d.get(k, []))}）')
+    return d
+
+
+def _one(d, k, n, label, rx=None):
+    v = d[k][0]
+    if len(v) != n or (rx is not None and not all(rx.fullmatch(x) for x in v[-1:])):
+        raise IncompleteInput(f'{label} 鍵 {k} 的值格式不符：{v}')
+    return v
+
+
+def _common_mon(d, label, not_before):
+    mon = _one(d, 'mon', 1, label, MON_ID)[0]
+    utc = _one(d, 'utc', 1, label, ISO_UTC)[0]
+    if not_before and utc < not_before:
+        raise IncompleteInput(f'{label} 的 utc {utc} 早於被核對檔的產生時間 {not_before}')
+    return mon, utc
+
+
+def check_freeze_receipt(git, out, E, rec, rec_bytes):
+    """D-061 Q4（3.4）：MON 提交的 gov_addendum/FREEZE_RECEIPT_<D>.txt 須已 commit 且在 origin，並逐值核對：
+    T1 紀錄 sha、每個報告格的 series_sha256（集合恰為 T1 紀錄的 cells）、每個 SPA 競爭欄格的 series_sha256（集合恰為 T1 紀錄的 spa_only）。
+    檔案不存在／未 commit／未推 → Refused；格式不符 → IncompleteInput；sha 不符 → IncompleteSeries。"""
+    name = receipt_name(E)
+    b, commit = require_committed_and_pushed(git, out.root / name, name)
+    try:
+        text = b.decode('utf-8')
+    except UnicodeDecodeError as e:
+        raise IncompleteInput(f'{name} 不是 UTF-8：{e}')
+    d = parse_tab_file(text, name, 'receipt', RECEIPT_TAG, E, multi=('series', 'spa_only'),
+                       keys=('t1_record_sha256', 'series', 'spa_only', 'mon', 'utc'))
+    rs = _one(d, 't1_record_sha256', 1, name, HEX64)[0]
+    if rs != sha_bytes(rec_bytes):
+        raise IncompleteSeries(f'{name}：t1_record_sha256 與 T1 紀錄不同')
+    for key, want in (('series', {c: rec['series'][c]['series_sha256'] for c in rec['cells']}),
+                      ('spa_only', {c: v['series_sha256'] for c, v in (rec.get('spa_only') or {}).items()})):
+        got = {}
+        for v in d.get(key, []):
+            if len(v) != 2 or v[0] not in CELLS or not HEX64.fullmatch(v[1]) or v[0] in got:
+                raise IncompleteInput(f'{name} 鍵 {key} 的值格式不符或重複：{v}')
+            got[v[0]] = v[1]
+        if got != want:
+            raise IncompleteSeries(f'{name}：{key} 列與 T1 紀錄不同（收件 {sorted(got)}、T1 {sorted(want)} 或 sha 不同）')
+    mon, utc = _common_mon(d, name, rec.get('run_utc'))
+    return dict(file=name, sha256=sha_bytes(b), commit=commit, mon=mon, utc=utc)
+
+
+def check_freeze_receipt_refusing(git, out, E, rec, rec_bytes):
+    """T2 用：收件檔不存在／未 commit／未推 → 立即 Refused（不得計算任何指標）；內容不符 → 回傳例外物件，由 T2 在計算區塊內丟出並寫未完成紀錄。"""
+    try:
+        return check_freeze_receipt(git, out, E, rec, rec_bytes)
+    except (IncompleteInput, IncompleteSeries) as e:
+        return e
+
+
+def check_manifest_mon(git, out, E, manifest_name, manifest_sha):
+    """D-061 Q5（7.2）：MANIFEST_D 與 MON 核對檔 gov_addendum/MANIFEST_CHECK_<D>.txt 都須已 commit 且在 origin；
+    核對檔的 manifest_file／manifest_sha256 須與清單檔相同、result＝PASS。不存在／未 commit／未推 → Refused；其餘不符 → IncompleteInput。"""
+    mb, mcommit = require_committed_and_pushed(git, out.root / manifest_name, manifest_name)
+    if sha_bytes(mb) != manifest_sha:
+        raise IncompleteInput(f'{manifest_name}：已 commit 內容的 sha 與核對時不同')
+    name = manifest_check_name(E)
+    b, commit = require_committed_and_pushed(git, out.root / name, name)
+    try:
+        text = b.decode('utf-8')
+    except UnicodeDecodeError as e:
+        raise IncompleteInput(f'{name} 不是 UTF-8：{e}')
+    d = parse_tab_file(text, name, 'check', MCHECK_TAG, E, keys=('manifest_file', 'manifest_sha256', 'result', 'mon', 'utc'))
+    if _one(d, 'manifest_file', 1, name)[0] != manifest_name:
+        raise IncompleteInput(f'{name}：manifest_file 不是 {manifest_name}')
+    if _one(d, 'manifest_sha256', 1, name, HEX64)[0] != manifest_sha:
+        raise IncompleteInput(f'{name}：manifest_sha256 與清單檔不同（7.2、8.4）')
+    if _one(d, 'result', 1, name)[0] != 'PASS':
+        raise IncompleteInput(f'{name}：result 不是 PASS（MON 未核可 MANIFEST_D）')
+    mon, utc = _common_mon(d, name, None)
+    return dict(file=name, sha256=sha_bytes(b), commit=commit, manifest_commit=mcommit, mon=mon, utc=utc)
+
+
+# ================================================================ T5 稽核列（D-061 Q17；格式見 tools/README.txt）
+DECISIONS_PATH = GOV_DIR / 'DECISIONS.md'
+T5_PREFIX = 'T5-AUDIT'
+T5_ROW = re.compile(r'T5-AUDIT benchlib\.py=([0-9a-f]{64}) benchlib_v14\.py=([0-9a-f]{64}) benchlib_v13\.py=([0-9a-f]{64}) '
+                    r'benchlib_v12\.py=([0-9a-f]{64}) result=(PASS|FAIL) auditor=(MON-[A-Z0-9][A-Z0-9-]*) date=(\d{4}-\d{2}-\d{2})')
+T5_FILES = ('benchlib.py', 'benchlib_v14.py', 'benchlib_v13.py', 'benchlib_v12.py')
+
+
+def t5_audit_status(text, run_date, lock=None):
+    """讀 DECISIONS 的 T5 稽核列。只認整列完全符合 T5_ROW 的列（行首 T5-AUDIT、單一空白分隔、無前後空白）。
+    規則（取嚴）：以 T5-AUDIT 開頭但格式不符的列存在 → 不承認任何稽核；四個 sha 與第 1.4 節鎖值不同的列略過；
+    其餘列中日期 ≤ run_date 的最後一列（檔案順序）為準，result＝PASS 才算已稽核。回傳 dict(audited, row, reason, malformed)。"""
+    lock = lock or BENCHLIB_LOCK
+    want = tuple(lock[f] for f in T5_FILES)
+    rows, bad = [], []
+    for i, ln in enumerate(text.splitlines(), 1):
+        if not ln.lstrip().startswith(T5_PREFIX):
+            continue
+        m = T5_ROW.fullmatch(ln)
+        if not m:
+            bad.append(i)
+            continue
+        rows.append((i, m.groups()))
+    if bad:
+        return dict(audited=False, row=None, malformed=bad, reason=f'DECISIONS 有格式不符的 T5-AUDIT 列（第 {bad} 列）→ 不承認稽核')
+    cand = [(i, g) for i, g in rows if tuple(g[:4]) == want and g[6] <= run_date]
+    if not cand:
+        return dict(audited=False, row=None, malformed=[], reason='DECISIONS 沒有針對第 1.4 節所鎖 benchlib v1.5／底線 sha 的 T5-AUDIT 列')
+    i, g = cand[-1]
+    row = dict(line=i, result=g[4], auditor=g[5], date=g[6])
+    if g[4] != 'PASS':
+        return dict(audited=False, row=row, malformed=[], reason='最後一筆 T5-AUDIT 列 result＝FAIL')
+    return dict(audited=True, row=row, malformed=[], reason='')
+
+
+def t5_audit_from_decisions(git, run_date, path=None):
+    """正式模式：DECISIONS.md 須工作目錄＝HEAD 且最後修改已在 origin；否則不承認稽核（B-VOL 相關欄維持「暫定」）。"""
+    p = Path(path or DECISIONS_PATH)
+    try:
+        b, commit = require_committed_pushed_mutable(git, p, 'DECISIONS.md')
+    except Refused as e:
+        return dict(audited=False, row=None, malformed=[], reason=f'{e} → 不承認稽核', decisions_sha256=None)
+    r = t5_audit_status(b.decode('utf-8', 'replace'), run_date)
+    r.update(decisions_sha256=sha_bytes(b), decisions_commit=commit)
+    return r
 
 
 def json_loads_strict(b, label):

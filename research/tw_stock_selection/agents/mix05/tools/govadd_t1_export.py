@@ -11,6 +11,8 @@ M3、M4 嚴成本（cost_k＝1.0）淨值；3.3 相同性核對；3.4 凍結列�
 回傳碼：0＝已匯出並凍結；3＝未完成（已寫 T1_INCOMPLETE 紀錄，視同未達標，修正後補跑）；5＝拒跑（未寫任何檔）。
 
 MON-A2 N2-1：real_gate 選到的組號與 manifest sha 必須＝JSON inputs（check_gate_set），不同即「未完成（序列不一致）」。
+D-061 Q10（SPA 競爭欄模式）：JSON 中已定案（locked）的格自動另行重算，寫 spa_only_series_<D>_<格>.csv 並記入 T1 紀錄 spa_only；
+  只供 T2 層一 SPA 競爭欄計算 p，不報告、不判定、不寫凍結列。核對：截至該格最近一次凍結列末日的前綴 sha 必須相同，否則未完成（序列不一致）。
 """
 import sys
 sys.pycache_prefix = '/nonexistent/govadd_t1_no_pyc'        # 與 forward_eval_v7 相同：不讀任何舊 .pyc（fwdv7lib.import_guard 會核對此設定）
@@ -64,7 +66,8 @@ def load_forward_stack():
 
 # ================================================================ 3.2 重算（純函式；真實與合成共用）
 def cells_to_export(J):
-    """6.1：只處理 JSON 中未鎖定的格（2029／2030 只重算前一評估日無法評估的格；已定案格 forward_eval_v7 記 locked，不重算）。"""
+    """6.1：報告只處理 JSON 中未鎖定的格（2029／2030 只重算前一評估日無法評估的格）。已定案（locked）格不報告、不判定；
+    D-061 Q10 准許 T1 另行重算其序列，只供 SPA 競爭欄（見 spa_only_series）。"""
     cells = []
     for c in C.CELLS:
         x = (J.get('cells') or {}).get(c)
@@ -198,6 +201,40 @@ def prefix_check(out, B, E, c, r):
                 status='相同' if same else '不同（只揭露差異與原因，不改前次報告）')
 
 
+SPA_ONLY_USE = '只用於 T2 層一 SPA 競爭欄計算 p（D-061 Q10）；不報告、不判定、不寫凍結列、不產生 judge／excess 檔'
+
+
+def spa_series_name(E, c):
+    return f'spa_only_series_{E}_{c}.csv'
+
+
+def spa_only_series(out, B, E, rb_locked):
+    """D-061 Q10：已定案（locked）格依同一 G_D 重算，只供 SPA 競爭欄。因 JSON 不再有該格 strict 值可做 3.3 核對，
+    改以「截至該格最近一次凍結列末日的前綴 sha＝該凍結列 series_sha256」核對（取嚴：找不到前次凍結列或前綴不同 → 未完成（序列不一致），不寫任何檔）。"""
+    rows = C.parse_freeze(out.read_text(C.FREEZE_NAME))
+    res = {}
+    for c, x in rb_locked.items():
+        nav = x['nav']
+        r = returns_of(nav)
+        if not np.isfinite(r.to_numpy(float)).all():
+            raise C.IncompleteSeries(f'{c}（SPA 競爭欄）：r_c 含非有限值')
+        prev = [p for p in rows if p['cell'] == c and p['eval_date'] < E]
+        if not prev:
+            raise C.IncompleteSeries(f'{c}（SPA 競爭欄）：找不到該格先前的凍結列，無法核對重算序列')
+        p = max(prev, key=lambda z: z['eval_date'])
+        pr = r[r.index <= pd.Timestamp(p['end'])]
+        got = B.series_sha256(pr)
+        if not (len(pr) and got == p['series_sha256'] and str(pr.index[0].date()) == p['strategy_start'] and len(pr) == int(p['n'])):
+            raise C.IncompleteSeries(f'{c}（SPA 競爭欄）：重算序列截至 {p["end"]} 的前綴與 {p["eval_date"]} 凍結列不同')
+        txt = series_csv(nav, r)
+        _, _, r2 = read_series_csv(txt)
+        if B.series_sha256(r2) != B.series_sha256(r):
+            raise C.IncompleteSeries(f'{c}（SPA 競爭欄）：序列檔寫出後無法逐位元還原')
+        res[c] = dict(nav=nav, r=r, sha=B.series_sha256(r), csv=txt,
+                      prefix=dict(against_eval_date=p['eval_date'], series_sha256=p['series_sha256'], prefix_n=int(len(pr)), same=True))
+    return res
+
+
 def refuse_if_written(out, E, git=None):
     """6.3：同一評估日只寫一次——工作目錄或 git 歷史中的 FREEZE_GOVADD.txt 已有該評估日的列，或 T1 紀錄檔已存在 → 拒跑。"""
     rows = C.parse_freeze(out.read_text(C.FREEZE_NAME))
@@ -231,8 +268,11 @@ def export(J, json_sha, D, FE0, B, out, E, set_info, code_info, run_utc, extra=N
         raise C.IncompleteSeries(f'JSON eval_key {J.get("eval_key")!r} ≠ 評估日 {E}')
     W_start, W_end, _ = window_of(J)
     cells = cells_to_export(J)
-    rb, t0, tE, IDX = rebuild(D, FE0, W_start, W_end, cells)
+    locked = [c for c in C.CELLS if c not in cells]
+    rb_all, t0, tE, IDX = rebuild(D, FE0, W_start, W_end, cells + locked)
+    rb = {c: rb_all[c] for c in cells}
     checks = identity_check(FE0, J, rb, t0, tE, IDX)
+    spa = spa_only_series(out, B, E, {c: rb_all[c] for c in locked})       # D-061 Q10：只為 SPA 競爭欄重算已定案格（寫檔前核對）
     ser = {}
     for c in cells:
         nav = rb[c]['nav']
@@ -247,7 +287,7 @@ def export(J, json_sha, D, FE0, B, out, E, set_info, code_info, run_utc, extra=N
     eng_ext = [str(d.date()) for d in IDX if ext_lo < d <= W_end]
     rec = dict(tool='govadd_t1_export', addendum_sha256=C.ADDENDUM_SHA, eval_date=E, run_utc=run_utc,
                forward_json=dict(file=f'forward_eval_v7_{E}.json', sha256=json_sha, window=J['window'], inputs=J.get('inputs')),
-               g_d=set_info, cells=cells, skipped_locked=[c for c in C.CELLS if c not in cells],
+               g_d=set_info, cells=cells, skipped_locked=locked, spa_only={},
                base_date=str(IDX[t0].date()), strategy_start=str(IDX[t0 + 1].date()), oos_end=str(IDX[tE].date()),
                identity_check=checks, engine_idx_ext=dict(rule='(2026-11-20, oos_end]（7.2；T4 核對 MANIFEST_D 延伸交易日用）', dates=eng_ext),
                code=code_info, series={}, prefix_check={})
@@ -259,6 +299,11 @@ def export(J, json_sha, D, FE0, B, out, E, set_info, code_info, run_utc, extra=N
         rec['series'][c] = dict(file=series_name(E, c), file_sha256=fsha, series_sha256=s['sha'], n=int(len(s['r'])),
                                 strategy_start=str(s['r'].index[0].date()), end=str(s['r'].index[-1].date()))
         rec['prefix_check'][c] = prefix_check(out, B, E, c, s['r'])
+    for c, x in spa.items():
+        fsha = out.write_new(spa_series_name(E, c), x['csv'])
+        rec['spa_only'][c] = dict(file=spa_series_name(E, c), file_sha256=fsha, series_sha256=x['sha'], n=int(len(x['r'])),
+                                  strategy_start=str(x['r'].index[0].date()), end=str(x['r'].index[-1].date()), prefix_check=x['prefix'],
+                                  use=SPA_ONLY_USE)
     for c in cells:
         s = rec['series'][c]
         row = dict(utc=run_utc, eval_date=E, cell=c, strategy_start=s['strategy_start'], end=s['end'], n=s['n'], series_sha256=s['series_sha256'],
@@ -358,6 +403,8 @@ def run_real(E, accept=(), git=None, now_utc=None):
     for c in rec['cells']:
         s = rec['series'][c]
         print(f'{c}：{s["strategy_start"]}～{s["end"]}，{s["n"]} 筆，series_sha256 {s["series_sha256"]}')
+    for c, s in rec['spa_only'].items():
+        print(f'{c}（SPA 競爭欄，只用於 p）：{s["n"]} 筆，series_sha256 {s["series_sha256"]}')
     print(f'已寫 {C.FREEZE_NAME} 凍結列與 {record_name(E)}；請 MON 確認收件（3.4）後才可執行 T2，並請總監 commit gov_addendum/')
     return 0
 

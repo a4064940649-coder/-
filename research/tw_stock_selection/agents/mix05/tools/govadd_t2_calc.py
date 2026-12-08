@@ -4,8 +4,13 @@
 5.2 S1～S5、5.3 S6 DSR 兩口徑（S6 以口徑 B 為準，D-051；口徑 A 並列）與 D-020 配套欄、5.4 PBO 不適用、5.5 摘要。
 只用 benchlib v1.5（底線 v1.4／v1.3／v1.2）與 mtlib（第 1.4 節 sha；MT_SPEC v1.3）。只寫 agents/mix05/gov_addendum/。
 
-正式：python3 -I -B -W ignore agents/mix05/tools/govadd_t2_calc.py --real --eval-date 2027-12-31 \
-        --manifest-mon-ok <MON 已核對的 MANIFEST_D sha256> --freeze-receipt "<MON 收件紀錄（3.4）>" [--benchlib-mon-audited]
+正式：python3 -I -B -W ignore agents/mix05/tools/govadd_t2_calc.py --real --eval-date 2027-12-31
+D-061 裁決後的前置條件（格式見 tools/README.txt）：
+  Q4  gov_addendum/FREEZE_RECEIPT_<D>.txt（MON 收件檔）已 commit 且在 origin，逐值核對 T1 紀錄 sha 與各格 series_sha256；
+  Q5  gov_addendum/MANIFEST_MIX05GOVADD_<D>.json 與 MANIFEST_CHECK_<D>.txt（MON 核對檔）都已 commit 且在 origin，sha 相同、result＝PASS；
+  Q17 benchlib v1.5 是否已經 MON 稽核，改讀 governance/DECISIONS.md 的固定格式 T5-AUDIT 列（不再有命令列旗標）。
+  Q10 T1 紀錄有 spa_only（已定案格）時，該序列只加入層一 SPA 競爭欄，不報告、不判定。
+  Q11 S6-d 跨宣告取最小；Q16「未完成」優先於「中期只描述」。
 回傳碼：0＝已寫 REPORT_<D>.json；3＝未完成（已寫 REPORT_INCOMPLETE 紀錄，視同未達標，修正後補跑）；5＝拒跑。
 MON-A2：N2-2 舊版 benchlib → BenchVersionError（未完成（輸入不符））；N2-3 judge 例外分類 → govadd_common.classify_bench_error。
 """
@@ -80,10 +85,10 @@ def caliber_status(entries, threshold=C.DSR_THRESHOLD):
 
 
 # ================================================================ judge（4.2）
-def run_judges(ctx):
+def run_judges(ctx, cells=None):
     """每格、每個宣告各一次（參數寫死）。例外依 MON-A2 N2-3 分類；回傳 {(格, 宣告): dict(ok, out|status, error)}。"""
     res = {}
-    for c in ctx.cells:
+    for c in (ctx.cells if cells is None else cells):
         s = ctx.series[c]
         r = s['r']
         for k in C.DECLS:
@@ -222,7 +227,8 @@ def spa_layer1(ctx, c, k, lab, X, dd):
     區塊長度 L0＝mtlib.block_length(D, cand_col＝0)，0.5L／L／2L（下限 1）取最大 p；T＜1,000 時 p＝max(p_c, p_u)（MT 4.5(a)）。"""
     MT = ctx.MT
     runs = []
-    others = [o for o in ctx.cells if o != c and (o, k) in dd]
+    spa_cells = list(getattr(ctx, 'spa_cells', None) or [])
+    others = [o for o in list(ctx.cells) + spa_cells if o != c and (o, k) in dd]
     for t in ('d', 'dt'):
         cand = dd[(c, k)][(lab, X)][t].to_numpy(float)
         sib = [dd[(c, k)][(v2, X)][t].to_numpy(float) for (v2, X2) in dd[(c, k)] if X2 == X and v2 != lab]
@@ -245,10 +251,13 @@ def spa_layer1(ctx, c, k, lab, X, dd):
                 runs.append(dict(version=t, competitor=name, n_sibling=len(sib), K=D_.shape[1], T=len(cand), L_base=L0, L=L,
                                  p_c=r['p_c'], p_u=r['p_u'], p_used=p))
     top = max(runs, key=lambda z: z['p_used'])
-    return top['p_used'], dict(n_runs=len(runs), argmax=top, family=sorted([c] + others), note='p 為下界（層一族群，MT 4.6(a)）')
+    fam = sorted([c] + others)
+    return top['p_used'], dict(n_runs=len(runs), argmax=top, family=fam, spa_only_competitors=[o for o in others if o in spa_cells],
+                               note='p 為下界（層一族群，MT 4.6(a)）' + ('；含已定案格的 SPA 競爭欄（D-061 Q10，只用於 p）' if
+                                                                     any(o in spa_cells for o in others) else ''))
 
 
-def descriptive_p(ctx, dd, outs_ok):
+def descriptive_p(ctx, dd, outs_ok, dd_spa=None):
     """5.1(e) 每格、每 variant、每基準：口徑 A p_A、口徑 B p_B（N＝14）、敏感度 p_B2（N＝2）。只報告，不交給 judge。"""
     N, NU = ctx.N, ctx.N_upper
     NM = max(N - C.N_FAMILY, NU - C.N_FAMILY)
@@ -259,7 +268,7 @@ def descriptive_p(ctx, dd, outs_ok):
                 p_raw = float(v['p_raw'][X])
                 e = dd[(c, k)][(lab, X)]
                 dsrs = {f'{t}:{nm}': dsr_safe(ctx.MT, e[t], n) for t in ('d', 'dt') for nm, n in (('N', N), ('N_upper', NU))}
-                p_spa, spa_info = spa_layer1(ctx, c, k, lab, X, dd)
+                p_spa, spa_info = spa_layer1(ctx, c, k, lab, X, {**dd, **(dd_spa or {})})
                 if any(x['dsr'] is None for x in dsrs.values()):
                     p_A, why = None, '口徑 A 的 DSR 無法評估（數值），p_A 不可得（W1 描述視為不成立）'
                 else:
@@ -393,6 +402,9 @@ def bench_s15_values(outs_ok, c):
 S6_COLS = (('DSR_A_full', 'N'), ('DSR_A_upper', 'N_upper'), ('DSR_A_hist', 'hist'), ('DSR_A_prereg', 'prereg'), ('DSR_B', 'B'), ('DSR_B_sens', 'B_sens'))
 
 
+S6D_SCOPE = '本格 TRAIN、PRE 兩次 judge（跨宣告）× 各 variant × 三基準 × {d, d̃} 全部取最小（D-061 Q11）'
+
+
 def s6_ns(ctx):
     return dict(N=ctx.N, N_upper=ctx.N_upper, hist=C.N_HIST, prereg=C.N_PREREG, B=C.N_B, B_sens=C.N_B_SENS)
 
@@ -413,10 +425,11 @@ def s6(ctx, c, rf, dd):
                     ents.append(dict(key=f'{k}/{lab}/{X}/{t}', **q))
         fin = [q for q in ents if q['dsr'] is not None]
         mn = min(fin, key=lambda q: q['dsr']) if fin else None
-        s6d[col] = dict(min=mn, n_series=len(ents), n_numeric_fail=len(ents) - len(fin), all=ents)
+        s6d[col] = dict(min=mn, n_series=len(ents), n_numeric_fail=len(ents) - len(fin), all=ents, scope=S6D_SCOPE)
     need_A = [s6r['DSR_A_full'], s6r['DSR_A_upper']] + [q for col in ('DSR_A_full', 'DSR_A_upper') for q in s6d[col]['all']]
     need_B = [s6r['DSR_B']] + s6d['DSR_B']['all']
-    return dict(S6_r=s6r, S6_d={k: dict(min=v['min'], n_series=v['n_series'], n_numeric_fail=v['n_numeric_fail']) for k, v in s6d.items()},
+    return dict(S6_r=s6r, S6_d={k: dict(min=v['min'], n_series=v['n_series'], n_numeric_fail=v['n_numeric_fail'], scope=v['scope'])
+                                for k, v in s6d.items()},
                 S6_d_all={k: v['all'] for k, v in s6d.items()},
                 status_A=caliber_status(need_A), status_B=caliber_status(need_B),
                 status_B_sens=caliber_status([s6r['DSR_B_sens']] + s6d['DSR_B_sens']['all']),
@@ -453,8 +466,13 @@ GOV_COLS = ('BVOL', 'DESC_A', 'DESC_B', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6_A', 'S
 
 
 def statuses(ctx, c, computed, sample):
-    """優先序：未完成（另由呼叫端處理）＞中期只描述（6.1）＞樣本不足（8.1；最終報告→未能驗證，8.7）＞項目判讀；
-    benchlib v1.5 未經 MON 稽核時 B-VOL 相關欄一律「暫定」（8.5、MON-B 2）。"""
+    """優先序：未完成＞中期只描述（6.1）＞樣本不足（8.1；最終報告→未能驗證，8.7）＞項目判讀；
+    「未完成」優先於「中期只描述」依 D-061 Q16（整份未完成由 compute 丟例外、呼叫端寫 REPORT_INCOMPLETE；此處再擋任何欄位的未完成）。
+    benchlib v1.5 未經 MON 稽核（DECISIONS 無有效 T5-AUDIT 列，D-061 Q17）時 B-VOL 相關欄一律「暫定」（8.5、MON-B 2）。"""
+    inc = [v for v in computed.values() if v in (C.ST_INC_SERIES, C.ST_INC_INPUT)]
+    if inc:
+        st = C.ST_INC_SERIES if C.ST_INC_SERIES in inc else C.ST_INC_INPUT
+        return {k: st for k in GOV_COLS}, '未完成（優先於中期只描述，D-061 Q16；8.4 視同未達標）'
     interim, final = cell_flags(ctx, c)
     if interim:
         return {k: C.ST_INTERIM for k in GOV_COLS}, '中期只描述（6.1）'
@@ -484,6 +502,18 @@ def compute(ctx):
         raise C.IncompleteInput('judge：' + '；'.join(f'{c}/{k}：{v["error"]}' for (c, k), v in inc.items()))
     sample_cells = {c for (c, k), v in jres.items() if not v['ok'] and v['status'] == C.ST_SAMPLE}
     outs_ok = {kk: v['out'] for kk, v in jres.items() if v['ok']}
+    spa_cells = list(getattr(ctx, 'spa_cells', None) or [])
+    dd_spa, spa_info = {}, {}
+    if spa_cells:                                    # D-061 Q10：已定案格只進 SPA 競爭欄；judge 只在內部用來重建基準與 h，輸出不寫檔、不判讀
+        jspa = run_judges(ctx, spa_cells)
+        bad = {kk: v for kk, v in jspa.items() if not v['ok']}
+        if bad:
+            raise C.IncompleteInput('SPA 競爭欄（已定案格，只用於 p）judge：' + '；'.join(f'{c}/{k}：{v["error"]}' for (c, k), v in bad.items()))
+        for (c, k), v in jspa.items():
+            dd_spa[(c, k)], _ = excess_and_d(ctx, c, k, v['out'])
+        spa_info = {c: dict(series_sha256=ctx.series[c]['sha'], n=int(len(ctx.series[c]['r'])),
+                            use='只用於層一 SPA 競爭欄計算 p（D-061 Q10）；不報告、不判定；內部 judge 只用於重建基準序列與 h，其判讀捨棄、不寫檔')
+                    for c in spa_cells}
     dd, excess_files, rfs = {}, {}, {}
     for (c, k), out in outs_ok.items():
         dd[(c, k)], _ = excess_and_d(ctx, c, k, out)
@@ -493,7 +523,7 @@ def compute(ctx):
     reading = bvol_reading(list(outs_ok.values())) if outs_ok else None
     per_cell_reading = {c: bvol_reading([o for (cc, k), o in outs_ok.items() if cc == c]) for c in ctx.cells
                         if any(cc == c for (cc, _) in outs_ok)}
-    prow = descriptive_p(ctx, dd, outs_ok) if outs_ok else {}
+    prow = descriptive_p(ctx, dd, outs_ok, dd_spa) if outs_ok else {}
     cells_rep, summary = {}, []
     for c in ctx.cells:
         n = int(len(ctx.series[c]['r']))
@@ -530,11 +560,12 @@ def compute(ctx):
                          overall=ctx.J.get('overall'), interim=ctx.J.get('interim'), final=ctx.J.get('final'), note='5.0：只抄、不算'),
         inputs=ctx.inputs_info,
         bvol=dict(reading_5_1_d=reading, reading_status=READING_STATUS.get(reading), per_cell_reading_reference=per_cell_reading,
-                  rule='5.1(d)：當日全部 judge 合併取嚴（字面「4 次 judge 全部合併」）；per_cell_reading_reference 只供參考（見 OPEN_QUESTIONS Q1）',
-                  benchlib_v15_mon_audited=bool(ctx.benchlib_audited),
+                  rule='5.1(d)：當日全部 judge 合併取嚴（字面「4 次 judge 全部合併」，D-061 Q3）；per_cell_reading_reference 只供參考',
+                  benchlib_v15_mon_audited=bool(ctx.benchlib_audited), t5_audit=getattr(ctx, 't5', None),
                   judges={f'{c}_{k}': (judge_summary(v['out']) if v['ok'] else dict(status=v['status'], error=v['error'])) for (c, k), v in jres.items()},
                   required_5_1_b={f'{c}_{k}': required_table(o) for (c, k), o in outs_ok.items()}),
         descriptive_p_5_1_e=[dict(v, spa=v['spa']) for v in prow.values()],
+        spa_competitors_q10=spa_info,
         cells=cells_rep,
         pbo_5_4='不適用／樣本不足（5.4）',
         trials=dict(N=ctx.N, N_upper=ctx.N_upper, N_hist=C.N_HIST, N_prereg=C.N_PREREG, N_B=C.N_B, N_B_sens=C.N_B_SENS,
@@ -599,6 +630,27 @@ def load_series(out, E, rec, B):
     return series
 
 
+def load_spa_series(out, E, rec, B):
+    """D-061 Q10：T1 紀錄 spa_only 的已定案格序列（只供 SPA 競爭欄）；sha 須＝T1 紀錄（收件檔另核）。"""
+    series = {}
+    for c, x in (rec.get('spa_only') or {}).items():
+        if c in rec['cells'] or c not in C.CELLS:
+            raise C.IncompleteSeries(f'T1 紀錄 spa_only 的格 {c} 不合法（不得同時是報告格）')
+        txt = out.read_text(T1.spa_series_name(E, c))
+        if txt is None:
+            raise C.IncompleteSeries(f'{c}：SPA 競爭欄序列檔不存在')
+        if C.sha_bytes(txt.encode('utf-8')) != x['file_sha256']:
+            raise C.IncompleteSeries(f'{c}：SPA 競爭欄序列檔 sha 與 T1 紀錄不同')
+        base, nav, r = T1.read_series_csv(txt)
+        sha = B.series_sha256(r)
+        if sha != x['series_sha256'] or len(r) != int(x['n']):
+            raise C.IncompleteSeries(f'{c}：SPA 競爭欄序列 sha／筆數與 T1 紀錄不同')
+        if str(base.date()) != rec['base_date']:
+            raise C.IncompleteSeries(f'{c}：SPA 競爭欄序列基期與 T1 紀錄不同')
+        series[c] = dict(base=base, nav=nav, r=r, sha=sha)
+    return series
+
+
 def load_registry():
     """7.4：帳尾 N／N_upper（gov03_registry.tail()，其內先 verify）。"""
     p = C.GOV_DIR / 'gov03_registry.py'
@@ -611,7 +663,7 @@ def load_registry():
 
 
 # ================================================================ 正式執行
-def run_real(E, manifest_mon_ok, freeze_receipt, benchlib_audited=False, git=None, now_utc=None):
+def run_real(E, git=None, now_utc=None):
     if E not in C.EVAL_DATES:
         raise C.Refused(f'評估日只能是 {C.EVAL_DATES}（6.1）')
     run_utc = now_utc or C.utc_now()
@@ -620,8 +672,6 @@ def run_real(E, manifest_mon_ok, freeze_receipt, benchlib_audited=False, git=Non
     code_info = C.verify_code_govadd(official=True)
     if out.exists(f'REPORT_{E}.json') or any(b is not None for _, b in git.commits_touching(out.root / f'REPORT_{E}.json')):
         raise C.Refused(f'REPORT_{E}.json 已產出過（同一評估日只寫一次）')
-    if not (freeze_receipt or '').strip():
-        raise C.Refused('3.4：須 MON 確認收件凍結列後才可計算指標（--freeze-receipt）')
     jpath = C.FWD / f'forward_eval_v7_{E}.json'
     jb, _ = C.require_committed_and_pushed(git, jpath, jpath.name)
     J = C.json_loads_strict(jb, jpath.name)
@@ -630,28 +680,32 @@ def run_real(E, manifest_mon_ok, freeze_receipt, benchlib_audited=False, git=Non
     if rec.get('forward_json', {}).get('sha256') != C.sha_bytes(jb):
         raise C.Refused('T1 紀錄引用的 forward JSON sha 與現檔不同')
     C.require_committed_and_pushed(git, out.root / C.FREEZE_NAME, C.FREEZE_NAME)
+    receipt = C.check_freeze_receipt_refusing(git, out, E, rec, recb)          # D-061 Q4：未提交／未推 → 拒跑；內容不符 → 下方記未完成
     bad = C.check_locks()
     if bad:
         raise C.Refused(f'第一節凍結檔 sha 不符：{bad[:3]}')
     pre = C.snapshot(C.ledger_paths(E))
-    ctx = Ctx(E=E, J=J, jsha=C.sha_bytes(jb), cells=list(rec['cells']), run_utc=run_utc, p=Params(), benchlib_audited=bool(benchlib_audited),
-              end_is_year_end=None, nav_hist=C.MIX5 / 'nav_hist.csv.gz', manifest=None)
+    t5 = C.t5_audit_from_decisions(git, run_utc[:10])                         # D-061 Q17
+    ctx = Ctx(E=E, J=J, jsha=C.sha_bytes(jb), cells=list(rec['cells']), spa_cells=sorted(rec.get('spa_only') or {}), run_utc=run_utc,
+              p=Params(), benchlib_audited=bool(t5['audited']), t5=t5, end_is_year_end=None, nav_hist=C.MIX5 / 'nav_hist.csv.gz', manifest=None)
     try:
+        if isinstance(receipt, C.GovAddError):
+            raise receipt
         ctx.B = C.load_benchlib()
         ctx.MT = C.load_mtlib()
         mpath = out.root / T4.manifest_name(E)
         v = T4.validate_manifest(ctx.B, mpath, E, rec)
         if not v['ok']:
             raise C.IncompleteInput('MANIFEST_D：' + '；'.join(v['errors']))
-        if v['info']['manifest_sha256'] != (manifest_mon_ok or ''):
-            raise C.IncompleteInput('MANIFEST_D 未經 MON 核對（--manifest-mon-ok 與清單 sha 不同或未給；7.2、8.4）')
+        mcheck = C.check_manifest_mon(git, out, E, T4.manifest_name(E), v['info']['manifest_sha256'])     # D-061 Q5
         ctx.manifest = str(mpath)
         ctx.N, ctx.N_upper, reg = load_registry()
         ctx.registry_info = reg
         ctx.series = load_series(out, E, rec, ctx.B)
+        ctx.series.update(load_spa_series(out, E, rec, ctx.B))
         ctx.end_is_year_end = bool(rec['oos_end'] == J['window']['end'])     # forward_eval_v7 窗末＝該年證交所最後交易日
-        ctx.inputs_info = dict(forward_json_sha256=ctx.jsha, t1_record_sha256=C.sha_bytes(recb), manifest=v['info'], manifest_mon_ok=manifest_mon_ok,
-                               freeze_receipt=freeze_receipt, code=code_info, ledger_sha_pre=pre,
+        ctx.inputs_info = dict(forward_json_sha256=ctx.jsha, t1_record_sha256=C.sha_bytes(recb), manifest=v['info'], manifest_check_q5=mcheck,
+                               freeze_receipt_q4=receipt, t5_audit_q17=t5, code=code_info, ledger_sha_pre=pre,
                                deadline_6_2=dict(t1_lag_trading_days=rec.get('lag_trading_days'), late=rec.get('late'),
                                                  rule='窗末後第 20 個交易日內；逾期照跑並揭露（late＝true）'))
         report, jf, ef = compute(ctx)
@@ -672,9 +726,14 @@ def run_real(E, manifest_mon_ok, freeze_receipt, benchlib_audited=False, git=Non
 
 # ================================================================ 合成執行（測試與 MON-B 示範；不得用真實前推資料）
 def run_synthetic(folder, E, J, jsha, series, N, N_upper, params, manifest=None, end_is_year_end=True, benchlib_audited=False,
-                  nav_hist=None, write=True, B=None, MT=None):
+                  nav_hist=None, write=True, B=None, MT=None, spa_series=None, decisions_text=None):
     out = C.OutDir(Path(folder) / 'gov_addendum', official=False) if write else None
-    ctx = Ctx(E=E, J=J, jsha=jsha, cells=[c for c in C.CELLS if c in series], series=series, N=int(N), N_upper=int(N_upper),
+    t5 = None
+    if decisions_text is not None:                   # D-061 Q17：以 DECISIONS 文字判定（合成）
+        t5 = C.t5_audit_status(decisions_text, C.utc_now()[:10])
+        benchlib_audited = t5['audited']
+    ctx = Ctx(E=E, J=J, jsha=jsha, cells=[c for c in C.CELLS if c in series], series={**series, **(spa_series or {})},
+              spa_cells=sorted(spa_series or {}), t5=t5, N=int(N), N_upper=int(N_upper),
               registry_info=dict(source='synthetic（注入）'), p=params, manifest=manifest, end_is_year_end=end_is_year_end,
               benchlib_audited=benchlib_audited, nav_hist=nav_hist, run_utc=C.utc_now(), inputs_info=dict(synthetic=True),
               B=B or C.load_benchlib(), MT=MT or C.load_mtlib())
@@ -694,12 +753,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--real', action='store_true', required=True)
     ap.add_argument('--eval-date', required=True)
-    ap.add_argument('--manifest-mon-ok', default='')
-    ap.add_argument('--freeze-receipt', default='')
-    ap.add_argument('--benchlib-mon-audited', action='store_true', help='benchlib v1.5 已通過 MON 稽核（D-026／T5）；未給時 B-VOL 相關欄一律「暫定」')
     a = ap.parse_args()
     try:
-        sys.exit(run_real(a.eval_date, a.manifest_mon_ok, a.freeze_receipt, a.benchlib_mon_audited))
+        sys.exit(run_real(a.eval_date))
     except C.Refused as e:
         print(f'拒跑：{e}')
         sys.exit(5)

@@ -368,10 +368,14 @@ class TestT1(unittest.TestCase):
                       self._out('t1w'), '2028-12-31', self.set_info, self.code, 'u')
 
     def test_locked_cell_skipped(self):
+        """已定案格不報告；D-061 Q10 的 SPA 競爭欄重算須有先前凍結列可核對，沒有 → 未完成（序列不一致），且不寫任何檔。"""
         J = self._tampered(lambda J: J['cells'].__setitem__('M4', dict(locked=True, note='已定案')))
-        rec = T1.export(J, 'x', self.D, self.FE0, self.B, self._out('t1lock'), '2028-12-31', self.set_info, self.code, 'u')
-        self.assertEqual(rec['cells'], ['M3'])
-        self.assertEqual(rec['skipped_locked'], ['M4'])
+        out = self._out('t1lock')
+        with self.assertRaises(C.IncompleteSeries) as cm:
+            T1.export(J, 'x', self.D, self.FE0, self.B, out, '2028-12-31', self.set_info, self.code, 'u')
+        self.assertIn('SPA 競爭欄', str(cm.exception))
+        self.assertIsNone(out.read_text(C.FREEZE_NAME))
+        self.assertEqual(sorted(p.name for p in out.root.iterdir()) if out.root.exists() else [], [])
 
     def test_prefix_check(self):
         out = self._out('t1pre')
@@ -656,6 +660,273 @@ class TestT2Statuses(unittest.TestCase):
         L0 = MT.block_length(D_, cand_col=0)
         r = MT.spa(D_, B=10000, mean_block=max(1.0, L0), seed=20261231, chunk=2000)
         self.assertGreaterEqual(p, max(r['p_c'], r['p_u']))
+
+
+# ================================================================ D-061 裁決（Q4、Q5、Q10、Q11、Q16、Q17）
+def _receipt_text(E, rec, recb, mon='MON-C', utc='2029-01-20T00:00:00Z', drop=None, extra=''):
+    lines = ['# MON 收件檔（合成）', f'receipt\t{C.RECEIPT_TAG}\t{E}', f't1_record_sha256\t{C.sha_bytes(recb)}']
+    lines += [f'series\t{c}\t{rec["series"][c]["series_sha256"]}' for c in rec['cells'] if c != drop]
+    lines += [f'spa_only\t{c}\t{v["series_sha256"]}' for c, v in (rec.get('spa_only') or {}).items() if c != drop]
+    lines += [f'mon\t{mon}', f'utc\t{utc}']
+    return '\n'.join(lines) + '\n' + extra
+
+
+class TestD061(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        S = stack()
+        cls.FE0, cls.B, cls.MT = S['FE0'], S['B'], S['MT']
+        cls.set_info = dict(set_id='SYN-1', manifest_sha256='0' * 64, e50='synthetic', e50_sha256='e' * 64)
+        cls.code = C.verify_code_govadd(official=False)
+        # 2027：兩格都報告並凍結；2028：M4 已定案（locked）→ 只重算供 SPA 競爭欄
+        cls.d = tmpdir('d061')
+        cls.out = C.OutDir(cls.d / 'gov_addendum', official=False)
+        D1 = synth_D('2023-12-29')
+        J1, _ = T1.synthetic_json(cls.FE0, D1, '2021-12-31', '2023-12-29', '2027-12-31')
+        T1.export(J1, 'x', D1, cls.FE0, cls.B, cls.out, '2027-12-31', cls.set_info, cls.code, '2028-01-05T00:00:00Z')
+        cls.D2 = synth_D('2024-12-31')
+        J2, _ = T1.synthetic_json(cls.FE0, cls.D2, '2021-12-31', '2024-12-31', '2028-12-31')
+        J2['cells']['M4'] = dict(locked=True, note='2027 已定案')
+        cls.J2 = J2
+        cls.rec = T1.export(J2, 'x', cls.D2, cls.FE0, cls.B, cls.out, '2028-12-31', cls.set_info, cls.code, '2029-01-05T00:00:00Z')
+        cls.recb = (cls.out.root / T1.record_name('2028-12-31')).read_bytes()
+
+    # ---------------- Q10（T1）
+    def test_q10_t1_spa_only_series(self):
+        rec = self.rec
+        self.assertEqual(rec['cells'], ['M3'])
+        self.assertEqual(rec['skipped_locked'], ['M4'])
+        self.assertEqual(sorted(rec['spa_only']), ['M4'])
+        x = rec['spa_only']['M4']
+        self.assertEqual(x['use'], T1.SPA_ONLY_USE)
+        self.assertTrue(x['prefix_check']['same'])
+        self.assertEqual(x['prefix_check']['against_eval_date'], '2027-12-31')
+        rows = [r for r in C.parse_freeze(self.out.read_text(C.FREEZE_NAME)) if r['eval_date'] == '2028-12-31']
+        self.assertEqual([r['cell'] for r in rows], ['M3'], '已定案格不得寫凍結列')
+        self.assertIsNone(self.out.read_text(T1.series_name('2028-12-31', 'M4')))
+        ser = T2.load_spa_series(self.out, '2028-12-31', rec, self.B)
+        self.assertEqual(ser['M4']['sha'], x['series_sha256'])
+        rep = T2.load_series(self.out, '2028-12-31', rec, self.B)
+        self.assertEqual(sorted(rep), ['M3'])
+
+    def test_q10_t1_prefix_mismatch_refuses(self):
+        d = tmpdir('d061pre')
+        shutil.copytree(self.d / 'gov_addendum', d / 'gov_addendum')
+        out = C.OutDir(d / 'gov_addendum', official=False)
+        for n in (C.FREEZE_NAME,):
+            lines = (out.root / n).read_text(encoding='utf-8').splitlines()
+            lines = [ln for ln in lines if '\t2028-12-31\t' not in ln]
+            lines = [ln.replace(ln.split('\t')[6], 'f' * 64) if '\t2027-12-31\tM4\t' in ln else ln for ln in lines]
+            (out.root / n).write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        for p in out.root.iterdir():
+            if '2028-12-31' in p.name:
+                p.unlink()
+        with self.assertRaises(C.IncompleteSeries) as cm:
+            T1.export(self.J2, 'x', self.D2, self.FE0, self.B, out, '2028-12-31', self.set_info, self.code, 'u')
+        self.assertIn('前綴', str(cm.exception))
+        self.assertFalse(any('2028-12-31' in p.name for p in out.root.iterdir()), '核對不符時不得寫任何 2028 檔')
+
+    def test_q10_t2_load_spa_tamper(self):
+        rec = json.loads(json.dumps(self.rec))
+        rec['spa_only']['M4']['series_sha256'] = '0' * 64
+        with self.assertRaises(C.IncompleteSeries):
+            T2.load_spa_series(self.out, '2028-12-31', rec, self.B)
+        rec = json.loads(json.dumps(self.rec))
+        rec['spa_only']['M3'] = rec['spa_only']['M4']
+        with self.assertRaises(C.IncompleteSeries):
+            T2.load_spa_series(self.out, '2028-12-31', rec, self.B)
+
+    # ---------------- Q10（T2）
+    def test_q10_t2_spa_layer1_competitor(self):
+        MT = self.MT
+        rng = np.random.default_rng(1)
+        idx = pd.bdate_range('2025-01-01', periods=300)
+        mk = lambda: pd.Series(rng.normal(0.0002, 0.01, 300), index=idx)   # noqa: E731
+        dd = {(c, 'TRAIN'): {(v, X): dict(d=mk(), dt=mk()) for v in ('declared', 'ex_post') for X in C.BENCH_KEYS} for c in C.CELLS}
+        ctx = T2.Ctx(MT=MT, cells=['M3'], spa_cells=['M4'], p=T2.Params(spa_B=200))
+        p, info = T2.spa_layer1(ctx, 'M3', 'TRAIN', 'declared', 'BVOL', dd)
+        self.assertEqual(info['family'], ['M3', 'M4'])
+        self.assertEqual(info['spa_only_competitors'], ['M4'])
+        self.assertEqual(info['n_runs'], 2 * 3 * 3)
+        ctx2 = T2.Ctx(MT=MT, cells=['M3'], p=T2.Params(spa_B=200))
+        p2, info2 = T2.spa_layer1(ctx2, 'M3', 'TRAIN', 'declared', 'BVOL', {k: v for k, v in dd.items() if k[0] == 'M3'})
+        self.assertEqual(info2['family'], ['M3'])
+        self.assertEqual(info2['n_runs'], 2 * 3)
+
+    def test_q10_t2_report_excludes_spa_cell(self):
+        S = stack()
+        base, r3 = synth_returns('2026-10-23', '2026-11-20', seed=21)
+        _, r4 = synth_returns('2026-10-23', '2026-11-20', seed=22)
+        rep, jf, ef = T2.run_synthetic(tmpdir('q10'), '2029-12-31', synth_J('2029-12-31', 'pending'), 'j', {'M3': series_entry(S['B'], base, r3)},
+                                       6350, 11745, T2.Params(spa_B=200), spa_series={'M4': series_entry(S['B'], base, r4)},
+                                       write=True, B=S['B'], MT=S['MT'])
+        self.assertEqual([row['cell'] for row in rep['summary']], ['M3'])
+        self.assertEqual(sorted(jf), [f'judge_M3_{k}_2029-12-31.json' for k in sorted(C.DECLS)])
+        self.assertTrue(all('/M3_' in n for n in ef))
+        self.assertEqual(sorted(rep['cells']), ['M3'])
+        self.assertEqual(sorted(rep['spa_competitors_q10']), ['M4'])
+        self.assertEqual(sorted(rep['bvol']['judges']), ['M3_PRE', 'M3_TRAIN'])
+        for row in rep['descriptive_p_5_1_e']:
+            self.assertEqual(row['cell'], 'M3')
+            self.assertIn('M4', row['spa']['family'])
+            self.assertEqual(row['spa']['spa_only_competitors'], ['M4'])
+
+    # ---------------- Q4
+    def _with_receipt(self, text, tag):
+        d = tmpdir(tag)
+        shutil.copytree(self.d / 'gov_addendum', d / 'gov_addendum')
+        out = C.OutDir(d / 'gov_addendum', official=False)
+        (out.root / C.receipt_name('2028-12-31')).write_text(text, encoding='utf-8')
+        return d, out
+
+    def _git_for(self, d, out, names, pushed=True):
+        hist = {f'gov_addendum/{n}': [(f'c_{i}', (out.root / n).read_bytes())] for i, n in enumerate(names)}
+        return C.SimGit(d, hist, tuple(f'c_{i}' for i in range(len(names))) if pushed else ())
+
+    def test_q4_freeze_receipt(self):
+        E, rec, recb = '2028-12-31', self.rec, self.recb
+        RN = C.receipt_name(E)
+        d, out = self._with_receipt(_receipt_text(E, rec, recb), 'q4ok')
+        info = C.check_freeze_receipt(self._git_for(d, out, [RN]), out, E, rec, recb)
+        self.assertEqual(info['mon'], 'MON-C')
+        with self.assertRaises(C.Refused):                                    # 未 commit
+            C.check_freeze_receipt(C.SimGit(d, {}, ()), out, E, rec, recb)
+        with self.assertRaises(C.Refused):                                    # 未推到 origin
+            C.check_freeze_receipt(self._git_for(d, out, [RN], pushed=False), out, E, rec, recb)
+        with self.assertRaises(C.Refused):                                    # 檔案不存在
+            C.check_freeze_receipt_refusing(C.SimGit(self.d, {}, ()), self.out, E, rec, recb)
+        bad = {
+            'q4drop': (_receipt_text(E, rec, recb, drop='M4'), C.IncompleteSeries),            # 少 spa_only 列
+            'q4sha': (_receipt_text(E, rec, b'other'), C.IncompleteSeries),                    # T1 紀錄 sha 不同
+            'q4key': (_receipt_text(E, rec, recb, extra='note\tx\n'), C.IncompleteInput),     # 未定義鍵
+            'q4mon': (_receipt_text(E, rec, recb, mon='mon-c'), C.IncompleteInput),            # MON 代號格式
+            'q4utc': (_receipt_text(E, rec, recb, utc='2029-01-01T00:00:00Z'), C.IncompleteInput),   # 早於 T1 紀錄
+            'q4sp': (_receipt_text(E, rec, recb).replace('mon\tMON-C', 'mon\t MON-C'), C.IncompleteInput),
+            'q4hdr': (_receipt_text(E, rec, recb).replace(E, '2027-12-31', 1), C.IncompleteInput),
+        }
+        for tag, (text, exc) in bad.items():
+            d, out = self._with_receipt(text, tag)
+            with self.assertRaises(exc, msg=tag):
+                C.check_freeze_receipt(self._git_for(d, out, [RN]), out, E, rec, recb)
+            got = C.check_freeze_receipt_refusing(self._git_for(d, out, [RN]), out, E, rec, recb)
+            self.assertIsInstance(got, exc, tag)
+        txt = _receipt_text(E, rec, recb).replace(rec['spa_only']['M4']['series_sha256'], 'a' * 64)
+        d, out = self._with_receipt(txt, 'q4spa')
+        with self.assertRaises(C.IncompleteSeries):
+            C.check_freeze_receipt(self._git_for(d, out, [RN]), out, E, rec, recb)
+
+    # ---------------- Q5
+    def test_q5_manifest_check(self):
+        E = '2028-12-31'
+        MN, CN = T4.manifest_name(E), C.manifest_check_name(E)
+
+        def mk(tag, check_lines, manifest=b'{"synthetic": true}\n'):
+            d = tmpdir(tag)
+            root = d / 'gov_addendum'
+            root.mkdir()
+            (root / MN).write_bytes(manifest)
+            msha = C.sha_bytes(manifest)
+            txt = '\n'.join(x.replace('<SHA>', msha) for x in check_lines) + '\n'
+            (root / CN).write_text(txt, encoding='utf-8')
+            return d, C.OutDir(root, official=False), msha
+        ok = [f'check\t{C.MCHECK_TAG}\t{E}', f'manifest_file\t{MN}', 'manifest_sha256\t<SHA>', 'result\tPASS', 'mon\tMON-B',
+              'utc\t2029-01-10T00:00:00Z']
+        d, out, msha = mk('q5ok', ok)
+        info = C.check_manifest_mon(self._git_for(d, out, [MN, CN]), out, E, MN, msha)
+        self.assertEqual(info['mon'], 'MON-B')
+        with self.assertRaises(C.Refused):                                    # MANIFEST_D 未 commit
+            C.check_manifest_mon(self._git_for(d, out, [CN]), out, E, MN, msha)
+        with self.assertRaises(C.Refused):                                    # 核對檔未 commit
+            C.check_manifest_mon(self._git_for(d, out, [MN]), out, E, MN, msha)
+        with self.assertRaises(C.Refused):                                    # 未推
+            C.check_manifest_mon(self._git_for(d, out, [MN, CN], pushed=False), out, E, MN, msha)
+        with self.assertRaises(C.IncompleteInput):                            # 核對時的 sha 與已 commit 內容不同
+            C.check_manifest_mon(self._git_for(d, out, [MN, CN]), out, E, MN, 'b' * 64)
+        for tag, lines in (('q5fail', [x.replace('PASS', 'FAIL') for x in ok]),
+                           ('q5sha', [x.replace('<SHA>', 'c' * 64) for x in ok]),
+                           ('q5file', [x.replace(f'manifest_file\t{MN}', 'manifest_file\tother.json') for x in ok]),
+                           ('q5dup', ok + ['result\tPASS'])):
+            d, out, msha = mk(tag, lines)
+            with self.assertRaises(C.IncompleteInput, msg=tag):
+                C.check_manifest_mon(self._git_for(d, out, [MN, CN]), out, E, MN, msha)
+
+    # ---------------- Q17
+    def test_q17_t5_audit_rows(self):
+        L = C.BENCHLIB_LOCK
+        row = lambda res='PASS', date='2027-06-30', sha=None: ('T5-AUDIT ' + ' '.join(   # noqa: E731
+            f'{f}={(sha or L[f]) if f == "benchlib.py" else L[f]}' for f in C.T5_FILES) + f' result={res} auditor=MON-T5 date={date}')
+        hdr = '| 日期 | 編號 | 事項 |\n|---|---|---|\n| 2026-12-08 | D-061 | 提到 T5-AUDIT 的表格列不算 |\n'
+        st = C.t5_audit_status(hdr + row() + '\n', '2027-12-31')
+        self.assertTrue(st['audited'], st)
+        self.assertEqual(st['row']['auditor'], 'MON-T5')
+        self.assertFalse(C.t5_audit_status(hdr, '2027-12-31')['audited'])                                  # 沒有稽核列
+        self.assertFalse(C.t5_audit_status(row() + '\n' + row('FAIL', '2027-07-01'), '2027-12-31')['audited'])   # 最後一列 FAIL
+        self.assertTrue(C.t5_audit_status(row('FAIL', '2027-06-01') + '\n' + row(), '2027-12-31')['audited'])
+        self.assertFalse(C.t5_audit_status(row(sha='0' * 64), '2027-12-31')['audited'])                    # 不是鎖定的 v1.5
+        self.assertFalse(C.t5_audit_status(row(date='2028-01-02'), '2027-12-31')['audited'])               # 日期晚於執行日
+        for bad in (row() + ' ', ' ' + row(), row().replace(' result', '  result'), row().replace('MON-T5', 'mon'),
+                    'T5-AUDIT benchlib.py=PASS'):
+            st = C.t5_audit_status(row() + '\n' + bad, '2027-12-31')
+            self.assertFalse(st['audited'], bad)
+            self.assertTrue(st['malformed'], bad)
+        # 正式讀檔：DECISIONS 須工作目錄＝HEAD 且最後修改已推
+        d = tmpdir('q17')
+        p = d / 'governance' / 'DECISIONS.md'
+        p.parent.mkdir()
+        p.write_text(hdr + row() + '\n', encoding='utf-8')
+        g = C.SimGit(d, {'governance/DECISIONS.md': [('c9', p.read_bytes()), ('c8', b'old')]}, ('c9',))
+        self.assertTrue(C.t5_audit_from_decisions(g, '2027-12-31', p)['audited'])
+        g2 = C.SimGit(d, {'governance/DECISIONS.md': [('c9', p.read_bytes())]}, ())
+        self.assertFalse(C.t5_audit_from_decisions(g2, '2027-12-31', p)['audited'])
+        g3 = C.SimGit(d, {'governance/DECISIONS.md': [('c9', b'other')]}, ('c9',))
+        self.assertFalse(C.t5_audit_from_decisions(g3, '2027-12-31', p)['audited'])
+        self.assertFalse(C.t5_audit_status(C.DECISIONS_PATH.read_text(encoding='utf-8'), '2026-12-08')['audited'])   # 現行 DECISIONS 尚無 T5 列
+        self.assertNotIn('benchlib-mon-audited', Path(T2.__file__).read_text(encoding='utf-8').split('def main')[1])    # 命令列旗標已移除
+
+    def test_q17_synthetic_decisions_drives_status(self):
+        S = stack()
+        base, r = synth_returns('2026-10-23', '2026-11-20', seed=31)
+        series = {c: series_entry(S['B'], base, r) for c in C.CELLS}
+        rep, _, _ = T2.run_synthetic(tmpdir('q17s'), '2028-12-31', synth_J('2028-12-31', 'pending'), 'j', series, 6350, 11745, T2.Params(spa_B=200),
+                                     write=False, B=S['B'], MT=S['MT'], benchlib_audited=True, decisions_text='沒有稽核列\n')
+        self.assertFalse(rep['bvol']['benchlib_v15_mon_audited'])
+        self.assertIn('T5-AUDIT', rep['bvol']['t5_audit']['reason'])
+
+    # ---------------- Q11
+    def test_q11_cross_declaration_min(self):
+        S = stack()
+        rng = np.random.default_rng(3)
+        idx = pd.bdate_range('2025-01-01', periods=300)
+        dd = {}
+        for k, mu in (('TRAIN', 0.002), ('PRE', -0.001)):
+            dd[('M3', k)] = {(v, X): dict(d=pd.Series(rng.normal(mu, 0.01, 300), index=idx), dt=pd.Series(rng.normal(mu, 0.01, 300), index=idx))
+                             for v in ('declared',) for X in C.BENCH_KEYS}
+        ctx = T2.Ctx(MT=S['MT'], N=6350, N_upper=11745, series={'M3': dict(r=pd.Series(rng.normal(0.001, 0.01, 300), index=idx))})
+        out = T2.s6(ctx, 'M3', pd.Series(0.0, index=idx), dd)
+        mn = out['S6_d']['DSR_B']['min']
+        allv = [q for q in out['S6_d_all']['DSR_B'] if q['dsr'] is not None]
+        self.assertEqual(mn['dsr'], min(q['dsr'] for q in allv))
+        self.assertTrue(mn['key'].startswith('PRE/'), mn['key'])                  # 最小值落在另一宣告 → 必須跨宣告取
+        self.assertEqual({q['key'].split('/')[0] for q in allv}, {'TRAIN', 'PRE'})
+        self.assertIn('D-061 Q11', out['S6_d']['DSR_B']['scope'])
+
+    # ---------------- Q16
+    def test_q16_incomplete_beats_interim(self):
+        ctx = T2.Ctx(E=C.INTERIM_DATE, J=synth_J(C.INTERIM_DATE, 'interim'), benchlib_audited=True)
+        comp = {k: C.ST_PASS for k in T2.GOV_COLS}
+        st, _ = T2.statuses(ctx, 'M3', comp, sample=False)
+        self.assertEqual(set(st.values()), {C.ST_INTERIM})
+        comp['S2'] = C.ST_INC_INPUT
+        st, note = T2.statuses(ctx, 'M3', comp, sample=True)
+        self.assertEqual(set(st.values()), {C.ST_INC_INPUT})
+        self.assertIn('Q16', note)
+        S = stack()
+        base, r = synth_returns('2026-10-23', '2026-11-20', seed=2)
+        series = {c: series_entry(S['B'], base, r) for c in C.CELLS}
+        rep, jf, _ = T2.run_synthetic(tmpdir('q16'), C.INTERIM_DATE, synth_J(C.INTERIM_DATE, 'interim'), 'x', series, 6350, 11745, T2.Params(),
+                                      manifest='/nonexistent/MANIFEST.json', write=True, B=S['B'], MT=S['MT'])
+        self.assertIsNone(jf)
+        self.assertEqual({row[k] for row in rep['summary'] for k in T2.GOV_COLS}, {C.ST_INC_INPUT})
 
 
 class TestChain(unittest.TestCase):
