@@ -1,0 +1,156 @@
+MON-B3 複審：MIX-05 GOV_ADDENDUM 工具 T1／T2／T4（D-063、D-064 修改版）
+日期：2026-12-08　審查：MON-B　依據：D-062、D-063、D-064、MON-B2 AUDIT2.txt
+
+結論：不可登記，阻擋 1 項。
+  D-063 的全部項目與 D-064 的主線固定都已照字面落實，MON-B2 的漏洞 (a)(b)(b′)(c)(c′) 全部關閉；
+  原 4 項測試失敗都只是測試過時。
+  阻擋項是：判斷「已推送」所依據的主線 ref（refs/remotes/origin/…）是本機可寫的 remote-tracking ref，
+  執行者不需網路，用一個 git update-ref 就能偽造。偽造後可以：
+    - 藏起已推送的 FAIL 版本；
+    - 讓自己寫的、從未推送的 PASS 版本被採用。
+  這等於把 D-063 的防線全部繞過。
+  說明：MON-B2 提出的修法（以 origin ref 為準）本身沒有涵蓋這一點，此處補正。
+
+一、受審檔（與 TEST_LOG 第七節逐檔相符）
+  - TEST_LOG.txt：254fff555c7878b3560c0e3b24fa91b65eaf1d138fbb51ee873922701212f9c1
+  - 受審程式與文件：
+      govadd_common.py d523754c…8100；govadd_t1_export.py 8a28f16f…32ee；
+      govadd_t2_calc.py 610d2b82…7380；govadd_t4_manifest.py 02a2d17c…2d78（未變）；
+      test_govadd.py ed5ce977…0aa4；README.txt 307ad973…6e91；OPEN_QUESTIONS.txt 62b9fb37…2d8f。
+  - 工具自測：本人重跑 85/85 OK。
+  - 實際 repo 狀態：
+      HEAD＝MAINLINE_REF＝34178793。
+      全部 ref 只有 refs/heads/ 與 refs/remotes/origin/ 底下的 claude/trusting-thompson-f9wa47 兩個。
+      與協調者所述相符。
+  - 執行時產生的快取目錄已清除，工具資料夾內容與 TEST_LOG 一致。
+
+二、4 項測試失敗，逐項判斷（全部只是測試過時，已更新）
+  1. T0 test_tool_files_match_test_log
+     - 原因：sha 是舊的（D-064 Q20）。
+     - 處理：改核 254fff55…。通過。
+  2. T2 test_fail_check_then_new_version
+     - 原因：「v2 已 commit 未推送 → 仍取 v1（未完成）」依 D-064 Q19 改為 Refused。
+     - 處理：已改斷言。通過。
+  3. T2 test_new_manifest_version
+     - 原因：「核對檔所指清單已 commit 未推送 → 未完成」依 Q19 改為 Refused。
+     - 處理：已改斷言。通過。
+  4. T7 test_hole_c_real_git_reset
+     - 原因：測試推到 main，但依 D-064 主線固定為 claude/trusting-thompson-f9wa47。
+     - 處理：真 git 測試一律改推到 C.MAINLINE_REF 對應的分支。重跑後由 is_ancestor 擋下，訊息為
+       「origin 主線…不是 HEAD…的祖先」。通過。
+     - 同一修改套用到 c2_report：已推送的 REPORT 在 reset 後仍被判定「已產出過（含 git 所有 ref）」，
+       count_prior_runs(git=…) 仍為 1。通過。
+  另外，MON-B2 的漏洞測試 a_dirty、b_deleted、b2_receipt 都轉為 Refused（D-063 阻擋 1），全部通過。
+
+三、D-063／D-064 落實核對（全部落實）
+  D-063 阻擋 1：落實
+    - file_git_state 只把「任何 ref 都沒碰過、HEAD 沒有、找不到加入 commit」的檔案當作 not_pushed。
+    - 其餘情況一律走 require_committed_and_pushed，不符就 Refused。
+    - 測試：a、b、b′ 都拒跑。
+  D-063 阻擋 2：落實
+    - require_head_on_origin 在 list_versions、T1、T2 都有呼叫。
+    - ever_added_all、ever_touched_all 改查 git log --all。
+    - REPORT 既存判斷加查所有 ref 與 RUNLOG。
+    - count_prior_runs 合併工作目錄、所有 ref 與 RUNLOG 三個來源。
+    - REPORT 的 git_d063 欄記錄 origin_main_commit 與 head_commit。
+    - 測試：c、c′。
+  D-063 重要 1：落實
+    - 有更高 k 的未推送版本時，refuse_unpushed_higher 拒跑。T2 對三種交接檔都有呼叫。
+    - 測試：T8 test_d063_important1_and_minor。
+  D-063 重要 2(b)：照字面落實，但效果有限（見第四節重要 1）
+    - RUNLOG_T2.txt 只追加，每次執行都附加一列。
+    - 上一列尚未 commit、推送前不得再跑。
+  D-063 次要：落實
+    - MON-APPROVE 列須逐值相符：檔名、sha、auditor 等於檔內 mon、檔內 utc ≤ date ≤ 執行日。
+    - DECISIONS 中只要有一列格式不符，全部核可都不承認。
+    - 收件檔與核對檔兩者都要核對。
+    - 測試：6 種反例都得到 IncompleteInput。
+  D-064 主線固定：落實
+    - MAINLINE_REF 為常數，origin_main 只用 rev-parse 解析這一個 ref。
+    - 「不遞補」：測試 test_no_fallback_to_main_master 只推 main 與 master，origin_main 為 None，
+      require_head_on_origin 與 check_manifest_mon 都 Refused，訊息含 MAINLINE_REF。
+    - 「設定的 ref 不存在就拒跑」：已確認。
+    - 「已推送」收緊為「是主線的祖先」（on_origin_main）。
+    - README 第十節有寫明。
+  數值重算
+    - 435 列 DIFF 0，與 MON-B 的 NUMCHECK.tsv 逐位元相同。數值未受本次修改影響。
+
+四、新漏洞
+  【阻擋 1】主線 ref 可在本機偽造（本題第 3 點：答「可以」）
+    - 成因：
+      - MAINLINE_REF 是 refs/remotes/ 底下的本機 ref。
+      - git update-ref 不需網路、不經 origin 就能任意改它。
+      - 工具判斷 on_origin_main、require_head_on_origin，以及 --all 能看到的歷史，全部只依據本機 ref 庫。
+    - (f1) 往回偽造：test_forge_backward_ref_hides_v2（真 git 加 bare origin）
+        - 前提：v1＝PASS、v2＝FAIL 都已真正推到 origin 的研究分支。
+        - 操作：git update-ref <MAINLINE_REF> <v1 的 commit>，再 git reset --hard <v1 的 commit>。
+        - 結果：--all 已看不到 v2，主線仍是 HEAD 的祖先，工具採用 v1（PASS），版本表 [(1,pushed)]。
+          REPORT、RUNLOG、REPORT_INCOMPLETE 也能用同樣手法藏起，重跑次數歸零。
+    - (f2) 往前偽造：test_forge_forward_ref_adopts_unpushed
+        - 操作：本機自寫 MANIFEST_CHECK v3＝PASS 並 commit，不推送；再 git update-ref <MAINLINE_REF> HEAD。
+        - 結果：v3 被當成「已在 origin 主線」而採用（測試已確認 origin 根本沒有該 commit）。
+          同法可偽造 DECISIONS 的 MON-APPROVE、T5-AUDIT、BENCHLIB-FIX 列。
+    - 影響：D-063 阻擋 1、2，重要 1、2，以及次要核可列，都以「已在 origin 主線」為前提，全部可被繞過。
+      REPORT 雖然記錄了 origin_main_commit，但目前沒有任何程序拿它去和真正的遠端核對。
+      這是 MON-B2 修法（以 origin ref 為準）本身留下的缺口。
+    - 修法（建議兩者都做；至少做 2）：
+      1. 工具端：執行前以唯讀方式向真正的遠端查詢主線，並與本機 MAINLINE_REF 比對，必須相同；
+         查不到或不同就拒跑。
+         - 用 git ls-remote <固定 URL> refs/heads/claude/trusting-thompson-f9wa47。
+         - URL 寫成常數，納入 CODE_GOVADD。
+         - 執行時設 GIT_CONFIG_GLOBAL=/dev/null；repo 設定中若有 url.*.insteadOf 或 pushInsteadOf，
+           或 remote.origin.url 與常數不同，就拒跑。
+         - 這需要網路；若正式執行環境不允許連網，就只能依靠第 2 項。
+         - 另可檢查 MAINLINE_REF 的 reflog 是否只有 fetch 或 push 的更新，但 reflog 也能在本機改寫，只能算輔助。
+      2. 發布前由 MON-C 在全新 clone（直接取自真正的遠端）上覆核，並在 DECISIONS 留覆核列。覆核內容：
+         - REPORT 的 origin_main_commit 是遠端研究分支的祖先；
+         - REPORT 所在 commit 已在遠端研究分支上；
+         - 在該 commit 重跑 list_versions、count_prior_runs、check_runlog，結果與 REPORT 揭露的版本表、
+           重跑次數一致；
+         - 遠端研究分支歷史中沒有被 force-push 抹掉的、先前紀錄過的 origin_main_commit。
+         同時建議研究分支禁止 force-push。
+      3. 補 f1、f2 的回歸測試；在本機偽造的情況下，修好後的工具或 MON-C 覆核須能擋下。
+
+  【重要 1】RUNLOG 擋不住「丟棄尚未 commit 的那一次執行」（D-063 重要 2(b) 效果有限）
+    - 測試：test_runlog_discard_uncommitted_run（記錄現況，通過即表示現況如此）。
+      - 先確認：T2 跑完、RUNLOG 已附加一列但尚未 commit 時，check_runlog 拒跑。Q21 的要求已落實。
+      - 但只要 git checkout -- RUNLOG_T2.txt，再刪掉 REPORT_INCOMPLETE，工作目錄就回到執行前的狀態，
+        check_runlog 通過，n_prior_runs＝0。
+    - 影響：
+      - 計算具決定性（SPA_SEED 固定，輸入都是已推送的版本），所以重跑同一組輸入得到同一結果，
+        無法靠重跑挑出有利結果。
+      - 能藏的是 8.4 要揭露的未完成、拒跑次數，以及執行時點（T5、FIX、APPROVE 列都以 date ≤ 執行日為條件）。
+      - 因此列為重要，不列阻擋。
+    - 修法：兩段式執行。
+      a. T2 --start 先附加一列 START，必須 commit 並推送後，才能進行計算。
+      b. 計算時要求 RUNLOG 最後一列是本評估日、且尚無結果的 START。
+      c. 若有 START 卻沒有結果列，一律算作一次被丟棄的執行，計入 n_prior_runs 並揭露。
+      這一項同樣依賴主線 ref 可信，須與阻擋 1 一起修。
+
+  【次要】
+    1. 執行前未要求先 fetch：README 有寫「先 git fetch」，但工具無法檢查本機 ref 是否過舊。
+       阻擋 1 的修法 1（ls-remote 比對）會一併解決。
+    2. write_refusal 在同一 utc 重複拒跑時寫不出紀錄（沿自前次，影響小）。
+
+  其他檢查：本機手法都已擋下
+    - 挑選版本 k（弄髒或刪除較新版本、未推送的較高版本）：都已擋下。
+    - 本機 reset 藏起 REPORT 或舊版：都已擋下。
+    - 自動遞補 main、master：不會。
+    剩餘風險全部集中在阻擋 1 的「本機 ref 可偽造」。
+
+五、測試結果
+  agents/data_monitor/mon_b/test_mon_b.py：sha256 e55a59f676c689ac1872853648f17d41a722d4e4c86c52b2a152e0ac1cb54cde
+  - 原 4 項過時測試已更新。
+  - 新增 T8_Mainline，共 6 項：
+      configured_ref_normal、no_fallback_to_main_master、d063_important1_and_minor、
+      forge_backward、forge_forward、runlog_discard。
+  - 執行指令：TMPDIR=<scratchpad> python3 -I -B -W ignore agents/data_monitor/mon_b/test_mon_b.py
+  - 結果：46 項，44 通過，2 失敗。失敗的兩項是 T8 的 forge_backward 與 forge_forward，即阻擋 1 的證據。
+  - 工具自測 test_govadd.py：85/85 OK。
+
+六、資料紀律
+  - 只用合成資料，日期 ≤ 2026-11-30。
+  - 未讀 live_tracking、NEW-06、MIX-07 序列或任何真實前推報酬。
+  - 未連外網：真 git 測試只用 TMPDIR 內的 bare origin，本機 update-ref 不需網路。
+  - 未改工具、帳本、governance；未 commit。
+  - 對實際 repo 只做唯讀查詢：rev-parse、for-each-ref。

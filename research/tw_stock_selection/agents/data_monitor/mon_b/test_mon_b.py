@@ -87,7 +87,7 @@ PARAMS = dict(train_start='2007-12-31', train_end={'TRAIN': '2016-12-30', 'PRE':
 class T0_Sha(unittest.TestCase):
     def test_tool_files_match_test_log(self):
         log = (TOOLS / 'TEST_LOG.txt').read_bytes()
-        self.assertEqual(hashlib.sha256(log).hexdigest(), 'b24a46ae685380a12908e4c540825718af6f5f7b77b25f47c22f3064b39ce340')   # MON-B2：D-062 版
+        self.assertEqual(hashlib.sha256(log).hexdigest(), '254fff555c7878b3560c0e3b24fa91b65eaf1d138fbb51ee873922701212f9c1')   # MON-B3：D-063／D-064 版
         listed = {}
         for ln in log.decode('utf-8').splitlines():
             p = ln.split()
@@ -226,7 +226,7 @@ class T2_NoReissuePath(unittest.TestCase):
         with self.assertRaises(C.IncompleteInput):                        # v2 只在工作目錄（未 commit）→ 仍取 v1＝FAIL
             C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1')), out, self.E)
         h[f'gov_addendum/{K2}'] = [('k2', ok)]
-        with self.assertRaises(C.IncompleteInput):                        # v2 已 commit 未推送 → 仍取 v1
+        with self.assertRaises(C.Refused):                                # MON-B3（D-063 阻擋 1、D-064 Q19）：v2 已 commit 未推送 → 拒跑
             C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1')), out, self.E)
         info = C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1', 'k2')), out, self.E)
         self.assertEqual((info['k'], info['manifest_k']), (2, 1))
@@ -252,7 +252,7 @@ class T2_NoReissuePath(unittest.TestCase):
         info = C.check_manifest_mon(C.SimGit(d, h, P), out, self.E)
         self.assertEqual((info['k'], info['manifest_k'], info['manifest_sha256']), (2, 2, C.sha_bytes(m2)))
         self.assertTrue(info['manifest_path'].endswith(M2))
-        with self.assertRaises(C.IncompleteInput):                        # 核對檔所指清單未推送 → 不得採用
+        with self.assertRaises(C.Refused):                                # MON-B3（D-064 Q19）：所指清單已 commit 未推送 → 拒跑
             C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1', 'k2')), out, self.E)
         bad = self._check(root, 2, 2, m1, 'PASS')                          # sha 不符
         h[f'gov_addendum/{K2}'] = [('k2', bad)]
@@ -790,6 +790,9 @@ def _git(d, *a):
     return r.stdout.decode().strip()
 
 
+MAIN_BRANCH = C.MAINLINE_REF[len('refs/remotes/origin/'):]
+
+
 class T7_VersionHoles(unittest.TestCase):
     """情境：MON 先核 v1＝PASS，後發現問題改核 v2＝FAIL（已 commit 並推到 origin）。執行者想讓 T2 改用對自己有利的 v1。
     期望（安全行為）：凡 git 歷史或 origin 上存在的版本，只要不是「已推送且工作目錄＝HEAD」，一律拒跑，不得退回較小的 k。
@@ -886,13 +889,14 @@ class T7_VersionHoles(unittest.TestCase):
         chk(2, 'FAIL')
         _git(wd, 'add', '-A')
         _git(wd, 'commit', '-qm', 'v2')
-        _git(wd, 'push', '-q', 'origin', 'HEAD:main')
+        _git(wd, 'push', '-q', 'origin', 'HEAD:' + MAIN_BRANCH)
         _git(wd, 'fetch', '-q', 'origin')
         out = C.OutDir(root, official=False)
         g = C.GitRepo(wd)
         self.assertTrue(self._try(g, out).startswith('IncompleteInput'))   # 正常：v2＝FAIL 擋下
         _git(wd, 'reset', '-q', '--hard', c1)
-        self.assertIn('origin/main', g.remote_contains(c1))
+        self.assertNotEqual(g.origin_main(), c1)                            # 主線仍在 v2
+        self.assertIn('origin/' + MAIN_BRANCH, g.remote_contains(c1))
         self.assertNotIn(C.manifest_check_name(self.E, 2), g.ever_added(root))
         r = self._try(g, out)
         HOLES['c_reset'] = r
@@ -915,7 +919,7 @@ class T7_VersionHoles(unittest.TestCase):
         (root / f'REPORT_{self.E}.json').write_text('{}')
         _git(wd, 'add', '-A')
         _git(wd, 'commit', '-qm', 'report')
-        _git(wd, 'push', '-q', 'origin', 'HEAD:main')
+        _git(wd, 'push', '-q', 'origin', 'HEAD:' + MAIN_BRANCH)
         _git(wd, 'fetch', '-q', 'origin')
         out = C.OutDir(root, official=False)
         g = C.GitRepo(wd)
@@ -925,13 +929,14 @@ class T7_VersionHoles(unittest.TestCase):
             with self.assertRaises(C.Refused) as cm:
                 T2._run_real_registered(self.E, out, g, '2028-02-01T00:00:00Z', {})
             self.assertIn('已產出過', str(cm.exception))
-            self.assertEqual(C.count_prior_runs(out, self.E)['n_prior_runs'], 1)
+            self.assertEqual(C.count_prior_runs(out, self.E, git=g)['n_prior_runs'], 1)
             _git(wd, 'reset', '-q', '--hard', c0)
             with self.assertRaises(C.Refused) as cm:
                 T2._run_real_registered(self.E, out, g, '2028-02-01T00:00:00Z', {})
         finally:
             C.FWD = sv
-        HOLES['c2_report'] = f'reset 後：{str(cm.exception)[:60]}；prior_runs＝{C.count_prior_runs(out, self.E)["n_prior_runs"]}'
+        HOLES['c2_report'] = f'reset 後：{str(cm.exception)[:60]}；prior_runs＝{C.count_prior_runs(out, self.E, git=g)["n_prior_runs"]}'
+        self.assertEqual(C.count_prior_runs(out, self.E, git=g)['n_prior_runs'], 1)
         self.assertIn('已產出過', str(cm.exception), HOLES['c2_report'])
 
     def test_untracked_higher_version_never_adopted(self):
@@ -948,6 +953,122 @@ class T7_VersionHoles(unittest.TestCase):
 
 
 HOLES = {}
+
+# ====================================================================== 8. MON-B3：D-064 固定主線 ref 與本機偽造
+class T8_Mainline(unittest.TestCase):
+    """主線 ref＝C.MAINLINE_REF（refs/remotes/origin/<研究分支>）。檢查：不遞補、不存在即拒跑；
+    以及該 ref 是本機可寫的 remote-tracking ref——git update-ref 不需網路即可改。test_forge_* 斷言安全行為，失敗＝漏洞成立。"""
+    E = '2027-12-31'
+
+    def _repo(self, branch):
+        d = tmp('ml')
+        origin, wd = d / 'origin.git', d / 'wd'
+        _git(d, 'init', '--bare', '-q', str(origin))
+        _git(d, 'clone', '-q', str(origin), str(wd))
+        root = wd / 'gov_addendum'
+        root.mkdir()
+        m1 = b'{"v": 1}\n'
+        self.M1 = C.manifest_version_name(self.E, 1)
+        (root / self.M1).write_bytes(m1)
+        self.m1 = m1
+        cs = []
+        for k, res in ((1, 'PASS'), (2, 'FAIL')):
+            self._chk(root, k, res)
+            _git(wd, 'add', '-A')
+            _git(wd, 'commit', '-qm', f'v{k}')
+            cs.append(_git(wd, 'rev-parse', 'HEAD'))
+        _git(wd, 'push', '-q', 'origin', 'HEAD:' + branch)
+        _git(wd, 'fetch', '-q', 'origin')
+        return d, wd, root, C.OutDir(root, official=False), C.GitRepo(wd), cs
+
+    def _chk(self, root, k, res):
+        t = (f'check\t{C.MCHECK_TAG}\t{self.E}\nmanifest_file\t{self.M1}\nmanifest_sha256\t{C.sha_bytes(self.m1)}\nresult\t{res}\n'
+             f'mon\tMON-C\nutc\t2028-01-1{k}T00:00:00Z\n').encode()
+        (root / C.manifest_check_name(self.E, k)).write_bytes(t)
+
+    def _try(self, g, out):
+        try:
+            info = C.check_manifest_mon(g, out, self.E)
+            return f'採用 v{info["k"]}（PASS）；版本表 {[(v["k"], v["status"]) for v in info["check_versions"]]}'
+        except C.Refused as e:
+            return f'Refused：{e}'
+        except C.IncompleteInput as e:
+            return f'IncompleteInput：{e}'
+
+    def test_configured_ref_normal(self):
+        d, wd, root, out, g, cs = self._repo(MAIN_BRANCH)
+        self.assertEqual(g.origin_main(), cs[1])
+        self.assertTrue(self._try(g, out).startswith('IncompleteInput'))     # v2＝FAIL 正確擋下
+
+    def test_no_fallback_to_main_master(self):
+        d, wd, root, out, g, cs = self._repo('main')
+        _git(wd, 'push', '-q', 'origin', 'HEAD:master')
+        _git(wd, 'fetch', '-q', 'origin')
+        self.assertIsNone(g.origin_main())
+        r = self._try(g, out)
+        self.assertTrue(r.startswith('Refused') and C.MAINLINE_REF in r, r)
+        with self.assertRaises(C.Refused):
+            C.require_head_on_origin(g)
+
+    def test_d063_important1_and_minor(self):
+        """D-063 重要 1：有更高 k 未推送 → 拒跑；次要：MON-APPROVE 列須逐值相符，格式錯的列使全部核可失效。"""
+        vs = [dict(k=1, file='a_v1', status='pushed'), dict(k=2, file='a_v2', status='not_pushed')]
+        with self.assertRaises(C.Refused):
+            C.refuse_unpushed_higher(vs, 'x')
+        C.refuse_unpushed_higher(vs[:1], 'x')
+        info = dict(file='MANIFEST_CHECK_2027-12-31_v2.txt', sha256='a' * 64, mon='MON-C', utc='2028-01-12T00:00:00Z')
+        row = f'MON-APPROVE file={info["file"]} sha256={"a" * 64} result=PASS auditor=MON-C date=2028-01-13'
+        self.assertEqual(C.check_mon_approval(row, info, '2028-01-20', 'x'), row)
+        for bad in (row.replace('a' * 64, 'b' * 64), row.replace('MON-C', 'MON-B'), row.replace('2028-01-13', '2028-01-11'),
+                    row.replace('2028-01-13', '2028-01-21'), row + '\nMON-APPROVE file=x', row.replace('_v2', '_v1')):
+            with self.assertRaises(C.IncompleteInput):
+                C.check_mon_approval(bad, info, '2028-01-20', 'x')
+
+    def test_forge_backward_ref_hides_v2(self):
+        """本機把主線 ref 改回 v1 的 commit（git update-ref），再 reset --hard → --all 看不到 v2，主線是 HEAD 的祖先 → 採用 v1。"""
+        d, wd, root, out, g, cs = self._repo(MAIN_BRANCH)
+        _git(wd, 'update-ref', C.MAINLINE_REF, cs[0])
+        _git(wd, 'reset', '-q', '--hard', cs[0])
+        r = self._try(g, out)
+        HOLES['f_backward'] = r
+        self.assertTrue(r.startswith('Refused'), r)
+
+    def test_forge_forward_ref_adopts_unpushed(self):
+        """本機自寫核對檔 v3＝PASS 並 commit（不推送），再把主線 ref 指到 HEAD → 被當成「已在 origin 主線」而採用。"""
+        d, wd, root, out, g, cs = self._repo(MAIN_BRANCH)
+        self._chk(root, 3, 'PASS')
+        _git(wd, 'add', '-A')
+        _git(wd, 'commit', '-qm', 'v3 local')
+        _git(wd, 'update-ref', C.MAINLINE_REF, 'HEAD')
+        r = self._try(g, out)
+        HOLES['f_forward'] = r
+        self.assertNotIn(_git(wd, 'rev-parse', 'HEAD'), _git(d, '--git-dir', str(d / 'origin.git'), 'rev-list', '--all'))   # origin 確實沒有
+        self.assertTrue(r.startswith('Refused'), r)
+
+    def test_runlog_discard_uncommitted_run(self):
+        """（重要，記錄現況）T2 跑完後尚未 commit：git checkout RUNLOG_T2.txt、刪掉 REPORT_INCOMPLETE → 工作目錄回到跑前，
+        check_runlog 通過、重跑次數不含被丟棄的那次。斷言現況（通過＝現況如此）。"""
+        d, wd, root, out, g, cs = self._repo(MAIN_BRANCH)
+        rl = root / C.RUNLOG_NAME
+        rl.write_text('\t'.join(C.RUNLOG_COLS) + '\n', encoding='utf-8')
+        _git(wd, 'add', '-A')
+        _git(wd, 'commit', '-qm', 'runlog')
+        _git(wd, 'push', '-q', 'origin', 'HEAD:' + MAIN_BRANCH)
+        _git(wd, 'fetch', '-q', 'origin')
+        self.assertTrue(C.check_runlog(g, out)['present'])
+        inc = f'REPORT_INCOMPLETE_{self.E}_20280120T000000Z.json'
+        (root / inc).write_text('{}')
+        C.append_runlog(out, '2028-01-20T00:00:00Z', self.E, 'INCOMPLETE', inc, C.sha_file(root / inc), 'x')
+        with self.assertRaises(C.Refused):                                  # 未 commit 時不得再跑（Q21）
+            C.check_runlog(g, out)
+        _git(wd, 'checkout', '-q', '--', f'gov_addendum/{C.RUNLOG_NAME}')
+        (root / inc).unlink()
+        rlog = C.check_runlog(g, out)
+        n = C.count_prior_runs(out, self.E, git=g, runlog=rlog)['n_prior_runs']
+        HOLES['g_runlog_discard'] = f'丟棄後 check_runlog 通過，n_prior_runs＝{n}'
+        self.assertEqual(n, 0)
+
+
 
 
 def tearDownModule():
