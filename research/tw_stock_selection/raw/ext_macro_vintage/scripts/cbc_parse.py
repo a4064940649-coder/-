@@ -7,6 +7,7 @@
 #   - 貨幣總計數段未見「日平均」字樣 → 錯誤（不再以「未確認」寫入）。
 #   - 新增 ef_check()：以同一天快照的 EF15M01（日平均）／EF17M01（月底數）數值核對新聞稿初值確屬日平均口徑；
 #     口徑依據：EF15M01＝A.日平均數、EF17M01＝B.月底數（金融統計月報頁、年資料結構、新聞稿初值 2012 起 178 月吻合；MON-50）。
+#   - MON-CBC：新增 ef_valid()／looks_like_release()（判斷下載內容是否為預期格式）；ef_check() 遇壞檔回 missing，不再丟例外。
 #   - 新增 release_record()／build_row()：單則新聞稿 → 紀錄（含錯誤清單）；同資料月多則 → 一列。兩支程式只透過這兩個函式取值與組列。
 import re, html, csv, io, hashlib
 
@@ -122,6 +123,21 @@ def ef_yoy(csv_bytes):
         except (ValueError, IndexError): pass
     return d
 
+def ef_valid(b):
+    """EF15M01／EF17M01 內容是否為預期格式（CSV、含 M1B／M2 年增率欄、至少一個 YYYYMmm 列）。維護頁、錯誤頁、空檔 → False。"""
+    if not b: return False
+    try: return bool(ef_yoy(b))
+    except Exception: return False
+
+def looks_like_release(raw):
+    """新聞稿原始檔是否為「金融情況」新聞稿頁（內文抓得到資料月與「貨幣總計數」段）。維護頁、錯誤頁、空檔 → False。
+    （只判斷「是不是那一頁」；數字不一致、無日平均等屬 release_record 的錯誤，不在此處吞掉。）"""
+    if not raw: return False
+    try:
+        o, s = parse(raw.decode('utf-8', 'replace'))
+    except Exception: return False
+    return bool(o.get('data_month')) and '貨幣總計數' in s
+
 EF_TOL = 0.006   # 新聞稿印到小數 2 位；同一天的 EF15 未經修正，差應 ≤0.005
 
 def ef_check(dm, m1b, m2, ef15_bytes=None, ef17_bytes=None):
@@ -129,6 +145,8 @@ def ef_check(dm, m1b, m2, ef15_bytes=None, ef17_bytes=None):
     'ok'＝與 EF15 吻合；'eop'＝不合 EF15 但合 EF17（取到月底數，錯誤）；'mismatch'＝兩者都不合（錯誤）；
     'missing'＝沒有 EF15 檔或 EF15 尚未含該月（未做數值核對，只記 log）。"""
     if not ef15_bytes: return 'missing', '無同日 EF15M01 快照'
+    if not ef_valid(ef15_bytes): return 'missing', 'EF15M01 快照格式不符（已略過）'
+    if ef17_bytes is not None and not ef_valid(ef17_bytes): ef17_bytes = None
     a = ef_yoy(ef15_bytes).get(dm)
     if a is None: return 'missing', 'EF15M01 尚未含 %s' % dm
     if abs(a[0] - m1b) <= EF_TOL and abs(a[1] - m2) <= EF_TOL: return 'ok', 'EF15 %.5f/%.5f' % a

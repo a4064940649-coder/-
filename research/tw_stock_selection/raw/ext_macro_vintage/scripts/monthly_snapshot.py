@@ -9,6 +9,13 @@
 #      另以同日快照 EF15M01（日平均）數值核對：合 EF17M01（月底數）或兩者都不合 → 錯誤、不寫表（EF15 尚未含該月時只記 log）。
 #      note 以「monthly_snapshot <YYYYMMDD>」開頭。追加後自動跑 build_cbc_table.py --verify（由 cbc/news/＋cbc/snapshots/ 重建，須與現表逐列相同）。
 #      有任何錯誤時程式結束碼 1，log 開頭列「錯誤」。（CBC-FIX 2026-12-08）
+# 下載失敗與壞檔（MON-CBC 修正）：
+#   - 非 200（404、500 等）：fetchlib 不存檔；本程式記「未取得」事件、不重試，照常處理其餘項目。
+#   - 403／429／挑戰頁：fetchlib 丟 Blocked → 該站停止（寫 .stopped_hosts.json），之後不再請求，不重試、不繞過。
+#   - 200 但內容不是預期格式（例如 HTML 維護頁）：檔案移到 quarantine/<來源>/<原路徑>（不在 snapshots/ 內，重建不會讀到），記「未取得」。
+#     既有快照若是壞檔，先移去隔離區再抓一次（新一次執行的正常補抓，不是對同一失敗回應重試）。
+#   - EF15M01 未取得時，新聞稿照常解析寫表（只少了數值核對，log 記明）；新聞稿本身未取得 → 該月不寫表，下次執行自動補抓。
+#   - 「未取得」事件同時寫 snapshots/unfetched_events.jsonl。結束碼：有錯誤 1；沒有錯誤但有未取得 2；全部正常 0。
 #   2. 央行開放資料 EF15M01（日平均）、EF17M01（月底數）全歷史 CSV 當月版本（之後可比對逐月修正；EF17M01 是月底數初值的唯一保存管道）
 #      口徑依據：央行金融統計月報頁 EF15＝「A.日平均數」、EF17＝「B.月底數」；年資料結構；新聞稿日平均初值與 EF15 逐月吻合（MON-50）。
 #   3. 國發會（ws.ndc.gov.tw，data.gov.tw 31564／27543 清單）：31564 清單上尚未下載過的每一份「臺灣景氣指標月刊」PDF（同一期兩份也都抓；
@@ -74,6 +81,14 @@ def pdf_text(path):
         subprocess.run(['pdftotext', '-l', '6', path, tf.name], check=True)
         return re.sub(r'\s+', '', open(tf.name, encoding='utf-8', errors='replace').read())
 
+def csv_ok(b):
+    """國發會清單 CSV 是否為預期格式（非 HTML、至少 2 列且每列 ≥4 欄）。"""
+    try:
+        t = b.decode('utf-8-sig')
+        rows = [r for r in csv.reader(t.splitlines()) if r]
+        return not t.lstrip().startswith('<') and len(rows) >= 2 and all(len(r) >= 4 for r in rows[:5])
+    except Exception: return False
+
 def have(path, col='data_month'):
     if not os.path.exists(path): return set()
     return {r[col] for r in csv.DictReader(open(path, encoding='utf-8'))}
@@ -89,13 +104,25 @@ def append(path, row):
 def run(dry=False, today=None):
     TODAY = today or datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d')
     SNAP = 'snapshots/' + TODAY
-    LOG = []; ERR = []
+    LOG = []; ERR = []; UNF = []
     def say(*a):
         s = ' '.join(str(x) for x in a); print(s, flush=True); LOG.append(s)
     def error(*a):
         s = '錯誤 ' + ' '.join(str(x) for x in a); ERR.append(s); say(s)
-    def get(url, source, rel):
-        """回 (path, body)；白名單拒絕時回 (None, b'') 並記錄（不發請求）；被擋丟 F.Blocked。"""
+    def unfetched(what, why, url=''):
+        UNF.append(dict(ts=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), run=TODAY, what=what, reason=why, url=url))
+        say('未取得', what, '：', why)
+    def quarantine(path, source, rel, why):
+        """壞檔移出快照目錄（連同 .sha256／.fetched_at），重建不會讀到；同日重跑會重新下載。"""
+        dst = os.path.join(F.BASE, 'quarantine', source, rel); k = 1
+        while os.path.exists(dst): dst = os.path.join(F.BASE, 'quarantine', source, rel) + '.%d' % k; k += 1
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        for suf in ('', '.sha256', '.fetched_at'):
+            if os.path.exists(path + suf): os.replace(path + suf, dst + suf)
+        say('隔離壞檔：', os.path.relpath(path, F.BASE), '→', os.path.relpath(dst, F.BASE), '（%s）' % why)
+    def get(url, source, rel, valid=None, what=''):
+        """回 (path, body)；白名單拒絕、非 200、內容格式不符時回 (None, b'')（後兩者記「未取得」）；被擋（403／429／挑戰頁）丟 F.Blocked。"""
+        what = what or rel
         ok0, why0 = host_ok(url)
         if not ok0:
             say('拒絕（主機白名單），未請求：', why0, url); return None, b''
@@ -104,8 +131,16 @@ def run(dry=False, today=None):
             say('[dry] 會抓' if ok else '[dry] 會拒絕（%s）' % why, url); return None, b''
         try:
             p, b, rec = F.fetch(url, source, rel, log_name='monthly_fetch_log.jsonl')
+            if rec.get('cached') and valid and not valid(b):
+                quarantine(p, source, rel, '既有快照內容格式不符')
+                p, b, rec = F.fetch(url, source, rel, log_name='monthly_fetch_log.jsonl')
         except F.HostRejected as e:
             say('拒絕（主機白名單），未請求：', e); return None, b''
+        if not rec.get('cached') and rec.get('result') != 'ok':
+            unfetched(what, 'HTTP %s（%s），未存檔、不重試' % (rec.get('http'), rec.get('result')), url); return None, b''
+        if valid and not valid(b):
+            if p and os.path.exists(p): quarantine(p, source, rel, '內容格式不符')
+            unfetched(what, '回應內容不是預期格式（可能是維護頁），已隔離、不重試', url); return None, b''
         say(rec.get('http', 'cached'), rel, len(b)); return p, b
 
     CBC_CSV = os.path.join(F.BASE, 'cbc_m1b_m2_vintage.csv')
@@ -115,8 +150,9 @@ def run(dry=False, today=None):
     EF = {}
     for fn in ('EF15M01.csv', 'EF17M01.csv'):
         try:
-            p, b = get('https://www.cbc.gov.tw/public/data/OpenData/經研處/' + fn, 'cbc', SNAP + '/' + fn)
+            p, b = get('https://www.cbc.gov.tw/public/data/OpenData/經研處/' + fn, 'cbc', SNAP + '/' + fn, valid=P.ef_valid, what='央行 ' + fn)
             EF[fn] = b or None
+            if fn == 'EF15M01.csv' and not b and not dry: say('EF15M01 未取得：本次新聞稿照常寫表，但不做 EF15 數值核對（只有「日平均」字樣檢查）')
         except F.Blocked as e:
             say('央行站被擋，停止：', e); break
 
@@ -124,7 +160,8 @@ def run(dry=False, today=None):
     try:
         L = set(); got_list = False
         for pg in (1, 2, 3):   # 新聞稿每頁 20 則；金融情況約每月 23 日發布，跑腳本時可能已被擠到第 2～3 頁
-            p, bp = get('https://www.cbc.gov.tw/tw/lp-302-1-%d-20.html' % pg, 'cbc', SNAP + '/lp-302-1-%d-20.html' % pg)
+            p, bp = get('https://www.cbc.gov.tw/tw/lp-302-1-%d-20.html' % pg, 'cbc', SNAP + '/lp-302-1-%d-20.html' % pg,
+                        valid=lambda x: bool(LISTRX.search(x.decode('utf-8', 'replace'))), what='央行新聞稿清單第 %d 頁' % pg)
             if bp:
                 got_list = True
                 L |= set(LISTRX.findall(bp.decode('utf-8', 'replace')))
@@ -141,7 +178,7 @@ def run(dry=False, today=None):
                 for d, h, t in groups[dm]:
                     url = h if h.startswith('http') else 'https://www.cbc.gov.tw' + h
                     rel = SNAP + '/' + F.safe_name(os.path.basename(url))
-                    pp, bb = get(url, 'cbc', rel)
+                    pp, bb = get(url, 'cbc', rel, valid=P.looks_like_release, what='央行 %s 新聞稿' % dm)
                     if not bb: continue
                     # 同一檔（sha 相同）若已存在較早的快照目錄，build_cbc_table.py 只算最早那份 → tag 用最早日期，兩邊 note 才會逐字相同
                     sh = hashlib.sha256(bb).hexdigest(); day0 = TODAY
@@ -151,7 +188,9 @@ def run(dry=False, today=None):
                                          ef15_bytes=EF.get('EF15M01.csv') or b'', ef17_bytes=EF.get('EF17M01.csv'))
                     if r.get('ef_check'): say('央行', dm, 'EF15 核對', r['ef_check'])
                     recs.append(r)
-                if not recs: continue
+                if not recs:
+                    if not dry: say('央行', dm, '未取得：本次不寫表，下次執行會再抓')
+                    continue
                 row, errs = P.build_row(recs)
                 if errs:
                     for e in errs: error('央行', dm, '未寫表（原始檔已存）：', e)
@@ -172,9 +211,9 @@ def run(dry=False, today=None):
     # ---------------- 3. 國發會月刊
     try:
         p, b = get('https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvMC85ODYyL2ZiNmYyNmZlLWE0YzctNGYzOC04M2MwLTc4NjFmYmRjZjYzZi5jc3Y%3d&n=6Ie654Gj5pmv5rCj5oyH5qiZ5pyI5YiKLmNzdg%3d%3d&icon=..csv',
-                   'ndc', SNAP + '/31564_monthly_list.csv')
+                   'ndc', SNAP + '/31564_monthly_list.csv', valid=csv_ok, what='國發會月刊清單')
         p2, b2 = get('https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvNTc4MS8yNTEzOS85MThmYjdmMi00MTY1LTQ0ZjUtYjIzOC01NDc4NWQ0ODBlZTEuY3N2&n=5pyA5paw5pmv5rCj5qaC5rOB5paw6IGe56i%2fLmNzdg%3d%3d&icon=.csv',
-                     'ndc', SNAP + '/27543_press_list.csv')
+                     'ndc', SNAP + '/27543_press_list.csv', valid=csv_ok, what='國發會新聞稿清單')
         if b and b2:
             rel = {}
             for r in list(csv.reader(b2.decode('utf-8-sig').splitlines()))[1:]:
@@ -204,7 +243,7 @@ def run(dry=False, today=None):
             for r in todo:
                 per[r[1]] += 1
                 name = 'monthly_pdf/%s_%d.pdf' % (r[1], per[r[1]])
-                pp, bb = get(r[4], 'ndc', name)
+                pp, bb = get(r[4], 'ndc', name, valid=lambda x: x[:5] == b'%PDF-', what='國發會月刊 %s' % name)
                 if not bb or not pp: continue
                 x = ndc_parse_text(pdf_text(pp))
                 if not x: say('國發會月刊解析失敗（原始檔已存）', name); continue
@@ -228,8 +267,11 @@ def run(dry=False, today=None):
         os.makedirs(os.path.join(F.BASE, 'snapshots'), exist_ok=True)
         with open(os.path.join(F.BASE, 'snapshots', 'monthly_snapshot_log.txt'), 'a', encoding='utf-8') as f:
             f.write('== %s\n%s\n' % (datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
-                                    '\n'.join((['錯誤 %d 筆（見下）' % len(ERR)] if ERR else []) + LOG)))
-    run.errors = ERR
+                                    '\n'.join((['錯誤 %d 筆（見下）' % len(ERR)] if ERR else []) + (['未取得 %d 項（見下）' % len(UNF)] if UNF else []) + LOG)))
+        if UNF:
+            with open(os.path.join(F.BASE, 'snapshots', 'unfetched_events.jsonl'), 'a', encoding='utf-8') as f:
+                for e in UNF: f.write(json.dumps(e, ensure_ascii=False) + '\n')
+    run.errors = ERR; run.unfetched = UNF
     return LOG
 
 if __name__ == '__main__':
@@ -237,3 +279,6 @@ if __name__ == '__main__':
     if run.errors:
         print('有 %d 筆錯誤，結束碼 1：' % len(run.errors)); [print(' ', e) for e in run.errors]
         sys.exit(1)
+    if run.unfetched:
+        print('有 %d 項未取得（下次執行會補抓），結束碼 2：' % len(run.unfetched)); [print(' ', e['what'], e['reason']) for e in run.unfetched]
+        sys.exit(2)

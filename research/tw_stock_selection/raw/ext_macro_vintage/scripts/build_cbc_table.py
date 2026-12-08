@@ -13,6 +13,8 @@
 #   - 文字與表不一致（未經 cbc_parse.ADJUDICATED 人工裁定）、未見「日平均」、解析失敗、資料月不符 → 錯誤：列出後 exit 3，不寫現表。
 #   - 快照來源列另以同一快照目錄的 EF15M01（日平均）／EF17M01（月底數）做數值核對（cbc_parse.ef_check），合 EF17 或都不合 → 錯誤。
 #   - --verify：重建結果必須與現表逐列（依資料月）完全相同，否則 exit 4；monthly_snapshot.py 追加後自動呼叫，兩支程式互相核對。
+#   - MON-CBC：快照目錄內的壞檔（EF15／EF17 不是預期 CSV、cp-*.html 不是金融情況新聞稿頁，例如維護頁）→ 跳過並列在「略過的壞快照」，
+#     不讓整個重建失敗（monthly_snapshot.py 現在會把這類檔移到 quarantine/，此處防的是舊快照或人工放入的檔）。
 #   ※ 重建一律讀 cbc/news/ ＋ cbc/snapshots/；不得改用只讀 news/ 的舊版（會刪掉每月追加列）。
 import sys, os, csv, re, hashlib, json, collections, io, glob
 args = [a for a in sys.argv[1:]]
@@ -55,16 +57,23 @@ def ef_of(path):
     d = os.path.dirname(path)
     if os.path.basename(os.path.dirname(d)) != 'snapshots': return None, None
     if d not in efcache:
-        rd = lambda fn: open(os.path.join(d, fn), 'rb').read() if os.path.exists(os.path.join(d, fn)) else None
+        def rd(fn):
+            q = os.path.join(d, fn)
+            if not os.path.exists(q): return None
+            b = open(q, 'rb').read()
+            if not P.ef_valid(b): skipped.append('%s：EF 檔不是預期 CSV 格式，不用於核對' % os.path.relpath(q, BASE)); return None
+            return b
         efcache[d] = (rd('EF15M01.csv') or b'', rd('EF17M01.csv'))
     return efcache[d]
 
-recs = []; bad = []; seen_sha = set()
+recs = []; bad = []; seen_sha = set(); skipped = []
 for name, path, ix, tag in inputs:
     fn = os.path.basename(path)
     if ix.get(fn, ('', '', ''))[1].startswith('提前發布'): continue  # 說明稿，非金融情況新聞稿
     raw = open(path, 'rb').read()
     sha = hashlib.sha256(raw).hexdigest()
+    if tag and not P.looks_like_release(raw):
+        skipped.append('%s：不是金融情況新聞稿頁（壞快照，例如維護頁），略過' % name); continue
     if tag and sha in seen_sha: continue   # 快照與 news/（或較早快照）同一檔只算一次；news/ 內部不去重（保持 DATA-06 原行為）
     seen_sha.add(sha)
     d, title, url = ix.get(fn, ('', '', ''))
@@ -91,6 +100,9 @@ for b in bad: print(b['file'], b['title'], b['m1b'], b['m2'], b['check'], b.get(
 print('重建結果 sha256', hashlib.sha256(new_csv).hexdigest())
 for r in recs:
     if r.get('ef_check'): print('EF15 核對', r['data_month'], r['file'], r['ef_check'])
+if skipped:
+    print('略過的壞快照 %d 個（不參與重建；請移到 quarantine/ 或刪除後重抓）：' % len(skipped))
+    for x in skipped: print('  略過', x)
 if errors:
     print('錯誤 %d 筆（不寫現表；人工核對原文後，於 cbc_parse.ADJUDICATED 以 sha256 登錄裁定）：' % len(errors))
     for e in errors: print('  錯誤', e)
