@@ -1,0 +1,117 @@
+MON-B7 複審：MIX-05 GOV_ADDENDUM 工具 T1／T2／T4（D-068 修改版）
+日期：2026-12-08　審查：MON-B　依據：D-061～D-068、MON-B～MON-B6 各次 AUDIT
+
+結論：可登記，阻擋 0 項。
+  - D-068 的 3d、(a)、(b) 都已落實，DIRECTOR-RERUN 的 interrupt 欄也已加入。
+  - MON-B6 的阻擋項（START 之後、REPORT 之前夾入的 commit）已擋下：
+    改到 MON 檔的判 FAIL；只是他人的無關 commit，判「未完成（平行推送）」。
+  - 本輪再查，沒有找到可修的覆核缺口。
+  - 唯一新發現：D-068(b) 用 committer 時間判斷「打斷早於前版 REPORT」，但 commit 時間可以任意回填。
+    這只能擋住無意的情況，擋不住有意的操作。不過這個手法必須配合總監的 DIRECTOR-RERUN 授權列才能用，
+    而授權列本身就屬於共用身分的問題，所以歸入共用身分，列在第六節的剩餘風險清單。
+  - 依協調者的判定標準（剩餘風險只有環境信任根與共用身分），判定可登記。
+    MON-B 依定版 MON-B 3，可將下列程式 sha 寫入 gov_addendum/CODE_GOVADD.sha256（由總監 commit）。
+
+一、受審檔（與 TEST_LOG 第七節逐檔相符；登記用）
+  TEST_LOG.txt  8d0caaf1bb7f35bc3f353aa60a56b17d3d0d158998dea1d6bf39fd8229abcc45
+  逐檔 sha 以 TEST_LOG 第七節的完整值為準，本人已核對前 8 碼一致：
+    govadd_common.py c52c4d3c…、govadd_t1_export.py 8a28f16f…、govadd_t2_calc.py 5662cc13…、govadd_t4_manifest.py 02a2d17c…
+    test_govadd.py 248af358…、README.txt 91750e33…、OPEN_QUESTIONS.txt cc121f2a…
+  - 工具自測：本人重跑 111/111 OK。
+  - 執行快取目錄已清除，工具資料夾內容與 TEST_LOG 一致。
+
+二、T0 與全部重跑
+  1. T0：改核 8d0caaf1…，通過。
+  2. test_mon_b.py（sha256 aa9130098bc85cf1b29d6371aee66106b3022a9a7e1e419347173b7e99b6d146）：56/56 通過。
+     其中前幾輪的漏洞測試都已轉為通過：
+       - MON-B2 a、b、b′、c、c′
+       - MON-B3 f1、f2
+       - MON-B4 l1 與 merge
+       - MON-B5 fake_start
+       - MON-B6 post_start
+  3. 數值重算：S1～S6、DSR（N＝14、2、全帳）、LW、p_B、p_B2、p_A、p_SPA 共 435 列，DIFF 0，
+     與 MON-B 的 NUMCHECK.tsv 逐位元相同。
+  4. 暫存：l2 系列都用小型合成 repo（file://），測試結束即刪除；工具自測的暫存也已刪除。
+
+三、D-068 落實核對
+  3d：落實
+    - interruption 逐一檢查 S..REPORT 結束 commit 的 ancestry-path 上的每個 commit。
+      REPORT 結束 commit 取 REPORT 加入的 commit 與 RUNLOG 結果列首次出現的 commit 兩者中較後者；
+      兩者若分處平行分支，拒跑。
+    - 合併 commit 或他人的無關 commit：列為 others，判「未完成（平行推送）」。
+    - 改到 gov_addendum 中非本次輸出的檔、DECISIONS／governance、forward 或鎖定檔：列為 forbidden，判 FAIL。
+    - RUNLOG 除了追加本 REPORT 列以外的任何改動：同樣列為 forbidden。
+    - 回歸測試 test_l2_post_start_push_before_report：3d 為 NG，verdict＝FAIL。通過。
+  (a) PASS 即終局：落實
+    - next_report：作廢對象若已有 MON-VERIFY result=PASS 列，拒跑。
+    - verify 第 7 項同時查 S 時與覆核當時的 DECISIONS。
+  (b) DIRECTOR-RERUN 的 interrupt 與 decision：落實
+    - 列格式新增 interrupt=<40hex>，decision 編號必須已列入 DECISIONS 表。
+    - verify 第 7 項核對：
+      - interrupt commit 存在；
+      - 它屬於前版的平行 commit，或夾在前版 S..REPORT 之間；
+      - 它的 committer 時間早於前版 REPORT 結束 commit。
+    - 第三項時間檢查的限制見第四節 1。
+  verdict 規則：只有 3a 或 3d 因他人 commit 而 NG、且沒有 forbidden 時，才判「未完成（平行推送）」；其餘一律 FAIL。
+
+四、新漏洞再查
+  1. 打斷時間可回填（歸入共用身分，不阻擋）
+     - 測試：test_l2_parallel_unrelated_commit，記錄現況。
+     - 操作：REPORT 推送之後才製造平行 commit，並以 GIT_COMMITTER_DATE 把它的時間回填到 2000-01-01。
+     - 結果：該 commit 出現在 par 中，且 commit_time 早於前版 REPORT 結束 commit，(b) 的時間條件成立。
+     - 換句話說，任何人都能事後製造「被打斷」的證據。
+     - 但這還不夠：要換得重跑，還需要一列 DIRECTOR-RERUN 授權列（屬共用身分）。
+     - 換得重跑之後：
+       - 前版作廢但全部保留，新版揭露其檔名、sha、commit 與重跑次數，verify 第 5、7 項會核對；
+       - 已經 MON-VERIFY PASS 的版本不得作廢。
+     - 技術上不存在不依賴時間戳的可靠判斷：clone 中沒有推送紀錄，而 first-parent 鏈的方向取決於由誰合併。
+       可選的強化：MON-C 對照 GitHub 的推送事件，作為 clone 以外的佐證。
+  2. 其他檢查：未發現新問題
+     - 3d 的白名單只放行本次輸出的檔名型式，series、T1 紀錄、FREEZE、MON 檔都不在白名單內。
+     - RUNLOG 除了追加本 REPORT 列以外的任何改動都會被攔下。
+     - REPORT 與 RUNLOG 列分處平行分支時拒跑。
+     - interrupt 必須屬於前版自己的 hits，不能拿別的 commit 充數。
+     - 有人偽造 MON-VERIFY PASS 列，只會讓重跑被拒（屬拒絕服務，同屬共用身分），不會讓結果被放行。
+
+五、歷輪阻擋項與處置（MON-B～MON-B7）
+  - MON-B：B1、B2 → D-062 修。
+  - MON-B2：挑版本、reset 藏舊版 → D-063 修。
+  - MON-B3：本機偽造主線 ref → D-065 修，兩層防線。
+  - MON-B4：合併推送藏 FAIL → D-066 修。
+  - MON-B5：verify 採信自報的 start_commit → D-067 修。
+  - MON-B6：START 之後夾入的 commit → D-068 修。
+  - MON-B7：無阻擋項。
+
+六、最終剩餘風險清單（供總監寫入 DECISIONS）
+  R1 環境信任根
+    - 執行者環境的 HTTPS 代理與 CA 變數，會原樣帶給第一層的 ls-remote。能控制這些環境的人，可以讓第一層看到偽造的遠端。
+    - /usr/bin/git、Python 直譯器與作業系統本身，也一併視為可信。
+    - 第一層只能提高偽造門檻。最終防線是第二層：MON-C 與總監各自在自己的可信環境中，
+      從真正的遠端全新 clone 後執行 --verify。第二層的正確性以下列各項為前提：
+      - MON-C 與總監各自的環境可信；
+      - GitHub 遠端與研究分支的 force-push 禁令（GitHub 設定）有效。本輪未驗證該設定；
+        即使 force-push 發生，verify 第 3 項仍能部分偵測。
+  R2 共用身分
+    - 所有角色共用同一個 git 身分，也沒有簽章。下列內容都可以由任何有推送權的人寫入：
+      - MON 收件檔與核對檔；
+      - DECISIONS 中的 MON-APPROVE、MON-VERIFY、DIRECTOR-REVERIFY、DIRECTOR-RERUN、T5-AUDIT、BENCHLIB-FIX 列；
+      - commit 的作者與時間，包括 D-068(b) 用到的 committer 時間（第四節 1）。
+    - 可能後果：
+      - 偽造核可列：可讓不該採用的 MON 檔被採用；
+      - 偽造授權列並事後製造打斷：可換得一次有揭露的重跑，重跑時的輸入可能已經改變；
+      - 偽造 PASS 列：可阻擋合法的重跑。
+    - 緩解：
+      - 總監在發布前自行全新 clone，重跑 --verify，並在 DECISIONS 留 DIRECTOR-REVERIFY 列；
+      - 一切版本、作廢前版與重跑次數全部保留並揭露（8.4）；
+      - PASS 即終局；
+      - MON-C 依定版 MON-C 2 獨立重算全部數值，相符才發布；
+      - 授權列必須在新 START 時就已存在，不能事後補寫。
+  （另有 MON-B4 重要 2 等營運規則，已寫入 README，不列為剩餘風險：
+    START 到 REPORT 推送期間研究分支凍結；clone 用固定指令，可用 --filter=blob:none，但不得用 --depth。）
+
+七、資料紀律
+  - 只用合成資料，日期 ≤ 2026-11-30。
+  - 未讀 live_tracking、NEW-06、MIX-07 序列或任何真實前推報酬。
+  - 未連外網：測試期間 HTTPS_PROXY 指向 127.0.0.1:9，只用 file:// 合成 repo。
+  - 未改工具、帳本、governance；未 commit。
+  - 暫存已全部刪除。

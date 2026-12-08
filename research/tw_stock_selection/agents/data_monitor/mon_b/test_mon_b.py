@@ -91,7 +91,7 @@ PARAMS = dict(train_start='2007-12-31', train_end={'TRAIN': '2016-12-30', 'PRE':
 class T0_Sha(unittest.TestCase):
     def test_tool_files_match_test_log(self):
         log = (TOOLS / 'TEST_LOG.txt').read_bytes()
-        self.assertEqual(hashlib.sha256(log).hexdigest(), '8d4a30773c4b20a1f22a18560925d68407a609ac23c317f317ebfec13d4d7314')   # MON-B6：D-067 版
+        self.assertEqual(hashlib.sha256(log).hexdigest(), '8d0caaf1bb7f35bc3f353aa60a56b17d3d0d158998dea1d6bf39fd8229abcc45')   # MON-B7：D-068 版
         listed = {}
         for ln in log.decode('utf-8').splitlines():
             p = ln.split()
@@ -1197,6 +1197,12 @@ class T9_D065(unittest.TestCase):
             (w2 / 'other.txt').write_text('unrelated research note\n')
             _git(w2, 'add', '-A')
             _git(w2, 'commit', '-qm', 'other agent')
+            if mode == 'parallel':                                         # MON-B7：事後製造的平行 commit，committer 時間回填到 2000 年
+                r_ = subprocess.run(['/usr/bin/git', '-C', str(w2), '-c', 'user.name=monb', '-c', 'user.email=monb@invalid',
+                                     'commit', '-q', '--amend', '--no-edit', '--date=2000-01-01T00:00:00Z'], capture_output=True,
+                                    env=dict(PATH='/usr/bin:/bin', HOME=str(d), GIT_COMMITTER_DATE='2000-01-01T00:00:00Z', LC_ALL='C'))
+                assert r_.returncode == 0, r_.stderr
+            self._P = _git(w2, 'rev-parse', 'HEAD')
         if not honest:
             _git(w, 'reset', '-q', '--hard', c1)                              # 執行者藏起 v2（第一層已被繞過或直接手寫）
         base = c2 if honest else c1
@@ -1237,7 +1243,8 @@ class T9_D065(unittest.TestCase):
         clone = d / 'mon_c_clone'
         _git(d, 'clone', '-q', '--branch', C.MAINLINE_BRANCH, f'file://{R}', str(clone))
         g = C.GitRepo(clone, remote_url=C.ORIGIN_CONFIGURED)                     # 第二層的 ls-remote 指向真遠端 R
-        r = T2.verify_clone(clone, E, git=g, gov_rel='gov_addendum', today='2028-02-02')
+        r = T2.verify_clone(clone, E, git=g, gov_rel='gov_addendum', today='2028-02-02', protect=())
+        self._g, self._clone, self._gov = g, clone, C.OutDir(clone / 'gov_addendum', official=False)
         HOLES['l2_' + mode] = f'verify_clone → {r["result"]}；' + '；'.join(('OK ' if c['ok'] else 'NG ') + c['check'][:24] for c in r['checks'])
         return r
 
@@ -1265,6 +1272,7 @@ class T9_D065(unittest.TestCase):
         verify 只看 S 時的版本（v3 在 S 之後 → 忽略）、不檢查 S 與 REPORT commit 之間是否有他人 commit → 期望 FAIL。"""
         r = self._l2_scenario('post_start')
         self.assertEqual(r['result'], 'FAIL', HOLES.get('l2_post_start'))
+        self.assertEqual(r['verdict'], 'FAIL')                               # D-068 3d：改到 MON 檔 → FAIL（不得授權重跑）
 
     def test_l2_parallel_unrelated_commit(self):
         """（重要，記錄現況）共用研究分支上，其他代理人與 START 平行、只改無關檔案的 commit 也會使 3a NG；
@@ -1272,7 +1280,14 @@ class T9_D065(unittest.TestCase):
         r = self._l2_scenario('parallel')
         self.assertEqual(r['result'], 'FAIL', HOLES.get('l2_parallel'))
         self.assertEqual(r.get('verdict'), T2.PARALLEL_VERDICT)              # D-067：可經總監授權重跑
-        HOLES['l2_parallel'] += f'；verdict＝{r.get("verdict")}（平行 commit 是在 REPORT 推送「之後」才合併，verify 無法區分）'
+        HOLES['l2_parallel'] += f'；verdict＝{r.get("verdict")}（平行 commit 是在 REPORT 推送「之後」才合併）'
+        # D-068 (b) 以 committer 時間判斷「早於前版 REPORT 結束 commit」：時間可由 GIT_COMMITTER_DATE 任意回填
+        rows = C.check_runlog(self._g, self._gov)['rows']
+        it = T2.interruption(self._g, self._gov, self.E, rows, f'REPORT_{self.E}.json', self._g.origin_main(), self._clone, ())
+        tp, te = self._g.commit_time(self._P), self._g.commit_time(it['end'])
+        HOLES['l2_backdate'] = f'事後製造的平行 commit {self._P[:12]} 在 par 中＝{self._P in (it["par"] or [])}；committer 時間 {tp} < REPORT 結束 {te}＝{tp < te}'
+        self.assertIn(self._P, it['par'])
+        self.assertLess(tp, te)                                               # 記錄現況：時間檢查可被回填繞過（屬共用身分殘餘風險）
 
 
     def test_verify_cli_on_small_synthetic_clone(self):
