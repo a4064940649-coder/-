@@ -1,0 +1,136 @@
+MON-B4 複審：MIX-05 GOV_ADDENDUM 工具 T1／T2／T4（D-065 修正版）
+日期：2026-12-08　審查：MON-B　依據：D-063～D-065、MON-B3 AUDIT3.txt
+
+結論：不可登記（阻擋 1 項）。
+  第一層（工具端 ls-remote 比對）在執行者本機仍可偽造。依協調者所給的標準，這可以接受，條件是第二層擋得住。
+  但第二層（MON-C 全新 clone 覆核 verify_clone）實測擋不住：
+    - 第一層被繞過後，執行者藏起遠端已有的核對檔 v2＝FAIL，改用 v1＝PASS 產出 REPORT。
+    - 之後以一般合併推上遠端，不需要 force-push。
+    - verify_clone 六項全部 OK，結果 PASS。
+  因此「剩下的風險只靠第二層」這個前提目前不成立。
+  第二層補上第四節的兩項檢查並通過回歸測試後，第一層的殘餘風險就可接受，屆時可登記。
+  D-065 的其餘各項（兩段式 START、次要 2 項、verify 子命令）都已落實，並可在 file:// 全新 clone 上執行。
+
+一、受審檔（與 TEST_LOG 第七節相符）
+  - TEST_LOG.txt：b28505cc7fc42bae2f4d907ae441f1b72d5d0de560b6e9eccfc380a10ec06a6c
+  - 程式與文件：
+      govadd_common.py d8af5693…、govadd_t1_export.py 8a28f16f…（未變）、govadd_t2_calc.py 79e75c93…、
+      govadd_t4_manifest.py 02a2d17c…（未變）、test_govadd.py 58e5eb22…、README.txt 4a87e5c2…、OPEN_QUESTIONS.txt 6c27ff49…
+  - 工具自測：本人重跑 92/92 OK。
+  - 實際 repo：HEAD＝主線＝30d33d1c。本人未連外網，未重做 ls-remote；94ce0b90 是工具組回報的值。
+  - 執行快取目錄已清除，工具資料夾內容與 TEST_LOG 一致。
+
+二、T0 更新與全部重跑
+  - T0：改核 b28505cc…，通過。工具組說「45/46 只剩 T0」屬實：T8 的 forge_backward、forge_forward
+    改由 ls-remote 比對擋下，已轉為通過。
+  - test_mon_b.py（sha256 d611ac7fa27155e3a913a14ce5cd8d7122bf54285d802aa13ed2f7733ca78a9f）：
+      - 共 52 項：原 46 項加新增的 T9_D065 6 項。
+      - 49 通過，3 失敗。失敗都是 T9 的漏洞測試，見第四、五節。
+  - 數值重算：435 列 DIFF 0，與 MON-B 的 NUMCHECK.tsv 逐位元相同。
+
+三、D-065 落實核對
+  1. 第一層：落實
+     - 主線 ref 每次被採信前（origin_main）都用 ls-remote 比對 refs/heads/<研究分支>；不同或查不到就拒跑。
+     - REMOTE_URL 是常數，在 govadd_common.py 中，納入 CODE_GOVADD。
+     - git 一律以 GIT_CONFIG_GLOBAL=/dev/null、GIT_CONFIG_NOSYSTEM 執行，環境變數白名單化（GIT_CONFIG_PARAMETERS 不會帶入）。
+     - 受審 repo 若有 url.*.insteadOf 或 pushInsteadOf，拒跑；remote.origin.url 須逐字等於常數。
+     - REPORT 的 git_d063.remote_ls 記錄 ls-remote 結果。
+     - T8 的偽造測試（往回、往前）都已擋下。
+  2. 第二層：verify 子命令已實作（--verify CLONE，唯讀，rc 0／4），會產出 MON-VERIFY 列草稿。
+     - 題 3 實測（test_verify_on_file_clone_of_real_repo）：
+       a. file:///home/user/- clone 後執行 CLI --verify：rc＝4，不崩潰，不寫檔。
+          原因：「remote.origin.url（file:///home/user/-）與固定遠端不同」，這是預期行為，避免連網。
+       b. 在 Python 內以 ORIGIN_CONFIGURED 執行 verify_clone：
+          第 1 項 OK（主線＝ls-remote 結果 30d33d1c，且為 HEAD 祖先）；
+          第 2 項 NG（尚無 REPORT_2027-12-31.json）；整體結果 FAIL，符合預期。
+     - 能在全新 clone 上運作，但檢查內容不足以擋下合併推送，見阻擋 1。
+  3. 兩段式 START：落實
+     - start_real 附加 START 列，記錄 decisions_sha256 與 origin_main。
+     - --real 要求：
+         - RUNLOG 最後一列是本日、尚無結果的 START；
+         - 主線最新 commit＝最後修改 RUNLOG 的 commit；
+         - DECISIONS 與 START 時相同；
+         - T5、FIX、APPROVE 的日期條件一律以 START 當日為準。
+     - 有 START 沒有結果的列，計入 n_prior_runs（discarded_starts）。
+     - 繞過測試：在同一個 START 下丟棄未 commit 的結果再重跑，是可行的。但輸入已全部釘住
+       （已推送版本、DECISIONS sha、主線 tip、生效日、SPA_SEED），結果必然相同，挑不出有利結果；
+       而且 START 已推送，任何放棄都會留下 START 的痕跡。在第一層可信的前提下，判定沒有實質繞過。
+  4. 次要 2 項：落實
+     - write_refusal 遇同一 utc 會加序號。
+     - README 寫明先 fetch；ls-remote 比對已實際取代 fetch 檢查。
+
+四、阻擋 1：第二層 verify_clone 擋不住「第一層被繞過後以一般合併推送」
+  測試：test_l2_hidden_v2_via_merge（真 git，全部 file://，不連外網）
+  步驟：
+    1. 遠端 R 依序有：
+       c1：收件 v1、清單 v1、核對 v1＝PASS、RUNLOG 表頭。
+       c2：MON 推送核對 v2＝FAIL。
+    2. 執行者在本機 reset 回 c1，並偽造主線（第一層可被繞過，見第五節）。
+       提交 START（c3），之後提交 REPORT 與 RUNLOG 結果列（c4）。REPORT 揭露的版本表只有 v1。
+    3. git fetch 後 merge origin 研究分支，一般 push（fast-forward），不需要 force-push。
+    4. MON-C 以 file:// 全新 clone R，執行 verify_clone。
+  實測：六項全部 OK，結果 PASS。
+  成因：
+    - 第 3 項只問 origin_main_commit（c3）是否為遠端的祖先。c3 的確是祖先，因為它被合併進來了。
+    - 第 4 項只比較 k ≤ REPORT 最大 k 的版本，v2 被排除在比較之外。
+    - 兩項都沒有核對「執行當時，遠端最新 commit 是否就是 START commit」。
+      c2 與 c3 平行，既不是 START 的祖先，也不是後代，卻未被檢出。
+  影響：MON 的 FAIL 判決可以被隱藏，且覆核照樣通過，REPORT 可以對外引用。D-065「第二層擋得住」的前提不成立。
+  修法（verify_clone 增加兩項檢查，加上回歸測試）：
+    a. REPORT 的 git_d063.origin_main_commit 必須等於 start_d065.start_commit，
+       而且遠端研究分支上所有不是 start_commit 祖先的 commit，都必須是 start_commit 的後代。
+       檢查方式：git rev-list <遠端 tip> ^<start> 須等於 git rev-list --ancestry-path <start>..<遠端 tip>。
+       這等於確認 START 推送之後，主線上沒有和它平行的推送。
+       必要時再要求 start 到 REPORT commit 之間只動到 gov_addendum 的輸出檔與 RUNLOG。
+    b. 第 4 項改為：凡「加入 commit 是 start_commit 祖先」的版本，必須全部出現在 REPORT 的版本表中，不得用 kmax 截斷。
+       之後新增的版本才可以忽略。
+    c. 以本測試（merge 推送）以及 force-push 後再覆核的情境作為回歸測試。
+       force-push 情境：舊 REPORT 的 origin_main_commit 已不是祖先，現有第 3 項擋得住；建議再加上 GitHub 分支保護。
+
+五、新漏洞：第一層可在本機偽造（依協調者標準不列阻擋，前提是阻擋 1 修好）
+  1. cwd 的 repo 設定（實測成功：test_l1_cwd_repo_insteadof_forges_ls_remote）
+     - 成因：default_ls_remote 以 subprocess 執行 git ls-remote，沒有指定 cwd 或 -C，
+       因此 git 會讀取「目前目錄所在 repo」的 .git/config。insteadOf 的檢查只針對受審 repo。
+     - 操作：執行者 cd 到自建的 repo，設定 url.file://<假遠端>.insteadOf＝REMOTE_URL。
+     - 實測：ls-remote(REMOTE_URL) 回傳假遠端的偽造 commit。全程未外連（HTTPS_PROXY 指向 127.0.0.1:9）。
+     - 修法：ls-remote 以 cwd 設為新建的空暫存目錄，並設 GIT_DIR=/nonexistent、GIT_CEILING_DIRECTORIES。
+  2. 受審 repo 的 http.* 設定未檢查（test_l1_repo_http_config_not_checked）
+     - http.sslVerify=false、http.curloptResolve 等設定，verify_remote_mainline 照樣通過。
+       這些設定在 cwd 落在受審 repo 內時會被 ls-remote 讀到。
+     - 修法：連同上一點一起修（ls-remote 不讀任何 repo 設定），或拒絕任何 http.* 與 core.gitProxy 設定。
+  3. 環境變數原樣帶入（test_l1_env_passthrough，記錄現況）
+     - net＝True 時，HTTPS_PROXY 與 GIT_SSL_CAINFO、SSL_CERT_FILE、CURL_CA_BUNDLE 都原樣帶給 ls-remote。
+       執行者可以指定自己的 TLS 攔截代理與信任根。
+     - 本環境的對外連線本來就要經過代理與自訂 CA，屬於環境的信任根，工具端無法根除。
+       PATH 與 git 包裝不可行：GIT 是絕對路徑 /usr/bin/git，PATH 已固定。但能改 /usr/bin/git 的人一樣能偽造。
+  結論：第一層只能提高偽造門檻（修 1、2 很便宜，建議照修），無法成為最終防線，最終防線只能是第二層。
+  第二層為什麼擋得住（修法 a、b 落實後）：
+    - MON-C 在自己的環境、直接取自真正遠端的 clone 上執行。執行者本機的 ref、設定、代理都碰不到。
+    - REPORT 若要被引用，就必須推上遠端，而推上去的歷史本身就是證據：
+        - START 之後有平行的推送，修法 a 會檢出；
+        - START 時已存在、卻被藏起的版本，修法 b 會檢出；
+        - force-push 抹掉的歷史，第 3 項與分支保護會檢出。
+    - 第一層被偽造時，執行者能得到的只有「在本機產出一份 REPORT」。這份 REPORT 若不推送，就不能引用；
+      若推送，就會落入上述檢查。
+
+六、其他（重要，不阻擋）
+  1. MON-C 覆核列與 MON 檔案的身分無法驗證
+     - MON-VERIFY、MON-APPROVE 列以及 MON 收件檔、核對檔，都只是文字。有推送權的人都能寫入 auditor=MON-C 或 mon=MON-C。
+       若所有角色共用同一個 git 身分，技術上無法區分是誰寫的。
+     - 緩解：MON-VERIFY 列含 REPORT sha、report_commit、mainline，任何人都能重跑 --verify 核對；
+       阻擋 1 修好後，假的 PASS 列可以被重現檢出。
+     - 建議：
+         - 各角色用不同的簽章金鑰（signed commits），verify 時核對新增 MON 檔與 MON-* 列的 commit 簽章；
+         - 至少由總監在發布前，對 MON-VERIFY 列重跑一次 --verify，並留紀錄。
+     - 這是沿自 MON-B 的身分問題，非 D-065 新增。
+  2. verify_clone 在正式 clone 上，remote.origin.url 須逐字等於常數。
+     若以 https://github.com/a4064940649-coder/-.git（帶 .git）clone，會被拒。
+     建議在 README 寫明 clone 指令，或在 URL 比對前做正規化。
+  3. govadd_common.GitRepo 中 def rel 重複定義兩次（無害；清理即可）。
+
+七、資料紀律
+  - 只用合成資料，日期 ≤ 2026-11-30。
+  - 未讀 live_tracking、NEW-06、MIX-07 序列或任何真實前推報酬。
+  - 未連外網：測試期間 HTTPS_PROXY 指向 127.0.0.1:9；遠端都是 TMPDIR 內的 file:// repo；
+    對本機 repo 只做 file:// clone，clone 放在 TMPDIR。
+  - 未改工具、帳本、governance；未 commit。

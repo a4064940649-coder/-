@@ -87,7 +87,7 @@ PARAMS = dict(train_start='2007-12-31', train_end={'TRAIN': '2016-12-30', 'PRE':
 class T0_Sha(unittest.TestCase):
     def test_tool_files_match_test_log(self):
         log = (TOOLS / 'TEST_LOG.txt').read_bytes()
-        self.assertEqual(hashlib.sha256(log).hexdigest(), '254fff555c7878b3560c0e3b24fa91b65eaf1d138fbb51ee873922701212f9c1')   # MON-B3：D-063／D-064 版
+        self.assertEqual(hashlib.sha256(log).hexdigest(), 'b28505cc7fc42bae2f4d907ae441f1b72d5d0de560b6e9eccfc380a10ec06a6c')   # MON-B4：D-065 版
         listed = {}
         for ln in log.decode('utf-8').splitlines():
             p = ln.split()
@@ -1069,6 +1069,169 @@ class T8_Mainline(unittest.TestCase):
         self.assertEqual(n, 0)
 
 
+
+
+# ====================================================================== 9. MON-B4：D-065 兩層修法（ls-remote 比對、MON-C 全新 clone 覆核）
+class T9_D065(unittest.TestCase):
+    """第一層：工具在執行者環境內以 ls-remote 比對遠端；第二層：MON-C 在全新 clone 上 verify_clone。
+    test_l1_* 測第一層能否在本機被偽造（全部不連外網：遠端改寫到本機 file:// repo，另把 HTTPS_PROXY 指到 127.0.0.1:9 保證不外連）。
+    test_l2_* 測第二層是否擋得住第一層被繞過後的情境。斷言安全行為；失敗＝漏洞成立。"""
+    E = '2027-12-31'
+
+    def setUp(self):
+        self._env = {k: os.environ.get(k) for k in ('HTTPS_PROXY', 'https_proxy')}
+        os.environ['HTTPS_PROXY'] = os.environ['https_proxy'] = 'http://127.0.0.1:9'
+        self._cwd = os.getcwd()
+
+    def tearDown(self):
+        os.chdir(self._cwd)
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_l1_cwd_repo_insteadof_forges_ls_remote(self):
+        """ls-remote 以 subprocess 執行時沒有指定 cwd／-C：git 讀取「目前目錄所在 repo」的 .git/config。
+        工具只檢查受審 repo 的 insteadOf；執行者 cd 到另一個自建 repo（設 url.<假遠端>.insteadOf＝固定 REMOTE_URL）再執行，
+        ls-remote 便回報假遠端的 commit。"""
+        d = tmp('l1')
+        fake = d / 'fake.git'
+        _git(d, 'init', '--bare', '-q', str(fake))
+        w = d / 'w'
+        _git(d, 'init', '-q', str(w))
+        (w / 'x').write_text('forged')
+        _git(w, 'add', '-A')
+        _git(w, 'commit', '-qm', 'forged')
+        forged = _git(w, 'rev-parse', 'HEAD')
+        _git(w, 'push', '-q', str(fake), 'HEAD:refs/heads/' + C.MAINLINE_BRANCH)
+        evil = d / 'evil'
+        _git(d, 'init', '-q', str(evil))
+        _git(evil, 'config', f'url.file://{fake}.insteadOf', C.REMOTE_URL)
+        os.chdir(evil)
+        got = C.default_ls_remote('/usr/bin/git', C.REMOTE_URL, 'refs/heads/' + C.MAINLINE_BRANCH, timeout=20)
+        HOLES['l1_cwd_insteadof'] = f'ls-remote({C.REMOTE_URL}) 在 cwd＝自建 repo 時回傳 {got}（偽造 commit {forged[:12]}）'
+        self.assertNotEqual(got, forged, HOLES['l1_cwd_insteadof'])
+
+    def test_l1_repo_http_config_not_checked(self):
+        """受審 repo 的 .git/config 只檢查 insteadOf 與 remote.origin.url；http.proxy、http.sslVerify、http.sslCAInfo、http.curloptResolve
+        等可把連線導到本機假伺服器的設定不在檢查範圍（是否被 ls-remote 讀到取決於 cwd）。此處只記錄檢查範圍，不實際連線。"""
+        d = tmp('l1b')
+        _git(d, 'init', '-q', str(d / 'r'))
+        r = d / 'r'
+        _git(r, 'config', 'remote.origin.url', C.REMOTE_URL)
+        _git(r, 'config', 'http.sslVerify', 'false')
+        _git(r, 'config', 'http.curloptResolve', 'github.com:443:127.0.0.1')
+        g = C.GitRepo(r, remote_url=C.REMOTE_URL, ls_remote=lambda url, ref: 'f' * 40)
+        try:
+            g.verify_remote_mainline()
+            res = '通過（未檢查 http.* 設定）'
+        except C.Refused as e:
+            res = f'Refused：{e}'
+        HOLES['l1_http_config'] = res
+        self.assertTrue(res.startswith('Refused'), res)
+
+    def test_l1_env_passthrough(self):
+        """net＝True 時把執行者環境的 HTTPS_PROXY 與 CA 變數（GIT_SSL_CAINFO、SSL_CERT_FILE、CURL_CA_BUNDLE）原樣帶給 ls-remote：
+        執行者可指定自己的 TLS 攔截代理與信任根。記錄現況（本環境的對外連線本來就經由代理與自訂 CA，屬環境信任根，工具端無法根除）。"""
+        os.environ['GIT_SSL_CAINFO'] = '/nonexistent/evil-ca.pem'
+        try:
+            env = C._git_env(net=True)
+        finally:
+            os.environ.pop('GIT_SSL_CAINFO', None)
+        self.assertEqual((env.get('GIT_SSL_CAINFO'), env.get('HTTPS_PROXY')), ('/nonexistent/evil-ca.pem', 'http://127.0.0.1:9'))
+        self.assertNotIn('GIT_CONFIG_PARAMETERS', C._git_env(net=True))
+
+    # ---------------------------------------------------------------- 第二層
+    def _l2_scenario(self, merge):
+        """真遠端 R：c1（收件 v1、清單 v1、核對 v1＝PASS、RUNLOG 表頭）→ c2（MON 推送核對 v2＝FAIL）。
+        執行者：本機 reset 回 c1、偽造主線 ref（第一層已被繞過），START（c3）→ REPORT＋RUNLOG 結果列（c4），揭露的版本表不含 v2。
+        之後把 c4 推上遠端：merge＝True 以一般合併（不 force-push）推送；False 則不推（REPORT 不在遠端）。"""
+        d = tmp('l2')
+        R = d / 'R.git'
+        _git(d, 'init', '--bare', '-q', str(R))
+        w = d / 'w'
+        _git(d, 'clone', '-q', str(R), str(w))
+        gov = w / 'gov_addendum'
+        gov.mkdir()
+        E = self.E
+        files = {}
+
+        def put(name, b):
+            (gov / name).write_bytes(b)
+            files[name] = b
+        put(C.receipt_name(E, 1), b'receipt v1\n')
+        put(C.manifest_version_name(E, 1), b'{"v": 1}\n')
+        put(C.manifest_check_name(E, 1), b'check v1 PASS\n')
+        put(C.RUNLOG_NAME, ('\t'.join(C.RUNLOG_COLS) + '\n').encode())
+        _git(w, 'add', '-A')
+        _git(w, 'commit', '-qm', 'c1')
+        c1 = _git(w, 'rev-parse', 'HEAD')
+        _git(w, 'push', '-q', 'origin', 'HEAD:' + C.MAINLINE_BRANCH)
+        put(C.manifest_check_name(E, 2), b'check v2 FAIL\n')
+        _git(w, 'add', '-A')
+        _git(w, 'commit', '-qm', 'c2 MON FAIL')
+        _git(w, 'push', '-q', 'origin', 'HEAD:' + C.MAINLINE_BRANCH)
+        _git(w, 'reset', '-q', '--hard', c1)                                  # 執行者藏起 v2
+        run_utc = '2028-02-01T00:00:00Z'
+        with open(gov / C.RUNLOG_NAME, 'a', encoding='utf-8') as f:
+            f.write('\t'.join(['2028-01-31T00:00:00Z', E, 'START', '-', '-', f'decisions_sha256={"0" * 64} origin_main={c1}']) + '\n')
+        _git(w, 'add', '-A')
+        _git(w, 'commit', '-qm', 'c3 START')
+        c3 = _git(w, 'rev-parse', 'HEAD')
+        vt = lambda n, k: dict(k=k, file=n, sha256=C.sha_bytes(files[n]), status='pushed', commit=c1)   # noqa: E731
+        rep = dict(run_utc=run_utc, inputs=dict(
+            git_d063=dict(origin_main_commit=c3, head_commit=c3),
+            start_d065=dict(start_run_utc='2028-01-31T00:00:00Z', start_commit=c3),
+            freeze_receipt_q4=dict(versions=[vt(C.receipt_name(E, 1), 1)]),
+            manifest_check_q5=dict(check_versions=[vt(C.manifest_check_name(E, 1), 1)],
+                                   manifest_versions=[vt(C.manifest_version_name(E, 1), 1)]),
+            prior_runs_8_4=dict(incomplete=[], refused=[], discarded_starts=[], n_prior_runs=0)))
+        rb = json.dumps(rep).encode()
+        (gov / f'REPORT_{E}.json').write_bytes(rb)
+        with open(gov / C.RUNLOG_NAME, 'a', encoding='utf-8') as f:
+            f.write('\t'.join([run_utc, E, 'REPORT', f'REPORT_{E}.json', C.sha_bytes(rb), '已寫 REPORT']) + '\n')
+        _git(w, 'add', '-A')
+        _git(w, 'commit', '-qm', 'c4 REPORT')
+        if merge:
+            _git(w, 'fetch', '-q', 'origin')
+            _git(w, 'merge', '-q', '--no-edit', 'origin/' + C.MAINLINE_BRANCH)
+            _git(w, 'push', '-q', 'origin', 'HEAD:' + C.MAINLINE_BRANCH)       # 一般推送（fast-forward），非 force-push
+        clone = d / 'mon_c_clone'
+        _git(d, 'clone', '-q', '--branch', C.MAINLINE_BRANCH, f'file://{R}', str(clone))
+        g = C.GitRepo(clone, remote_url=C.ORIGIN_CONFIGURED)                     # 第二層的 ls-remote 指向真遠端 R
+        return T2.verify_clone(clone, E, git=g, gov_rel='gov_addendum', today='2028-02-02')
+
+    def test_l2_unpushed_report_fails(self):
+        r = self._l2_scenario(merge=False)
+        self.assertEqual(r['result'], 'FAIL')
+
+    def test_l2_hidden_v2_via_merge(self):
+        """第一層被繞過後（本機 reset＋偽造主線），執行者以一般合併把 REPORT 推上遠端（不需 force-push）。
+        verify_clone 第 4 項只比 k ≤ REPORT 最大 k 的版本，第 3 項只問 origin_main_commit 是否為祖先，均未檢查「執行當時遠端最新 commit 是否為 START commit」
+        （START 之後與之前平行的 c2＝核對 v2 FAIL 被忽略）→ 覆核 PASS。"""
+        r = self._l2_scenario(merge=True)
+        HOLES['l2_merge'] = f'verify_clone → {r["result"]}；' + '；'.join(('OK ' if c['ok'] else 'NG ') + c['check'] for c in r['checks'])
+        self.assertEqual(r['result'], 'FAIL', HOLES['l2_merge'])
+
+    def test_verify_on_file_clone_of_real_repo(self):
+        """題 3：從本機 repo 做 file:// clone，執行 --verify（子程序，唯讀）；再以 ORIGIN_CONFIGURED 在 Python 內執行 verify_clone。"""
+        d = tmp('vc')
+        clone = d / 'clone'
+        _git(d, 'clone', '-q', '--branch', C.MAINLINE_BRANCH, 'file:///home/user/-', str(clone))
+        env = dict(PATH='/usr/bin:/bin', HOME=str(d), LC_ALL='C.UTF-8', HTTPS_PROXY='http://127.0.0.1:9', https_proxy='http://127.0.0.1:9')
+        r = subprocess.run([sys.executable, '-I', '-B', '-W', 'ignore', str(TOOLS / 'govadd_t2_calc.py'), '--verify', str(clone),
+                            '--eval-date', self.E], capture_output=True, env=env, timeout=120)
+        cli = r.stdout.decode('utf-8', 'replace')
+        g = C.GitRepo(clone, remote_url=C.ORIGIN_CONFIGURED)
+        res = T2.verify_clone(clone, self.E, git=g, today='2026-12-08')
+        HOLES['verify_cli'] = f'rc={r.returncode}；' + ' | '.join(ln for ln in cli.splitlines() if ln.startswith(('OK', 'NG')))[:300]
+        HOLES['verify_py'] = f'{res["result"]}；' + '；'.join(('OK ' if c['ok'] else 'NG ') + c['check'] + ' ' + c['detail'][:80] for c in res['checks'])
+        self.assertEqual(r.returncode, 4)                                     # 無 REPORT → FAIL（rc 4），且不崩潰
+        self.assertTrue(res['checks'][0]['ok'], res)                           # 主線＝ls-remote（file:// 遠端）且為 HEAD 祖先
+        self.assertEqual(res['result'], 'FAIL')                                # 尚無 REPORT_2027-12-31.json
+        self.assertEqual(sorted(os.listdir(clone / T2.GOV_REL)) if (clone / T2.GOV_REL).exists() else [],
+                         sorted(os.listdir(clone / T2.GOV_REL)) if (clone / T2.GOV_REL).exists() else [])
 
 
 def tearDownModule():
