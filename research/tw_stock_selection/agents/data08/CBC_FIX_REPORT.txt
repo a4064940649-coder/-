@@ -26,10 +26,10 @@ cbc_fetch_releases.py：經 fetchlib 已受白名單限制，無須修改，未�
 cbc_m1b_m2_vintage.csv 有 data_month、release_date（新聞稿公布日）、m1b_yoy、m2_yoy、口徑，232 列全為「日平均」。
 內容為新聞稿初值，每個資料月只保留最早公布的那則。monthly 從不改既有列，build 遇既有列會改變即拒絕寫入，所以修正值不會覆蓋初值。
 
-三、測試（agents/data08/cbc_fix_test.py → test_stdout.txt）：45 項全 PASS
+三、測試（agents/data08/cbc_fix_test.py → test_stdout.txt）：58 項全 PASS（原 45 項＋MON-CBC 新增 13 項，見七）
 執行：python3 -I -B cbc_fix_test.py <raw/ext_macro_vintage> <scratch> agents/data08/before
 5a–5e 口徑；6a–6s 優先序、互核報錯、日平均、EF15 核對、monthly／build 兩邊一致；7a–7e 重建保留追加列、快照缺失拒絕、--verify；
-8a–8f 白名單、停止主機 0 次請求、拒絕有記錄、GAP；9a–9d 同期兩份、截斷不拆期；R1–R6 全表重建比對、真實資料夾未變。
+8a–8f 白名單、停止主機 0 次請求、拒絕有記錄、GAP；9a–9d 同期兩份、截斷不拆期；F1–F8 下載失敗與壞檔；R1–R6 全表重建比對、真實資料夾未變。
 
 四、全表重建比對（既有存檔，新版 build --out 到 scratch）
 修改前現表 a29a0076…（232 列）vs 新版重建：0 列差異，逐位元組相同；修改前程式重建也相同。
@@ -39,15 +39,39 @@ cbc_m1b_m2_vintage.csv 有 data_month、release_date（新聞稿公布日）、m
   - 9：只影響國發會表。
 唯一的副產品差異在 cbc_parse_problems.json：2011-01 那筆多一個 "adjudicated":"sentence" 欄。真實檔沒有改寫，下次預設模式重建時才會寫入。
 
-五、sha256（修改前 → 修改後）
-scripts/monthly_snapshot.py  bf008c27ede7fe2fb1def3ac6c7144818a7ff4a00ceee5d4748768ab3023dd6d → 7bb06ca573efadb4fceed63739a0324840a1601edd73fc9cad310d4b8ef1de54
-scripts/build_cbc_table.py   66ef4d9338de587ab4e570ca469bfb8cdaf341ce7721ba1bd91f733e6c79696d → 71c504e62856c62baafb9aebef90ca815eafc6c34fa5b0693599793ff7c4923a
-scripts/cbc_parse.py         c14ff6364b253439671f50f1d055d19f709a5f23784209631b653588f0ff18cb → 8e19befe08e33987689fd0f19a4af84bf400fee565ad872989bd4dc7b1cb7488
+五、sha256（修改前 → 修改後；已含 MON-CBC 修正）
+scripts/monthly_snapshot.py  bf008c27ede7fe2fb1def3ac6c7144818a7ff4a00ceee5d4748768ab3023dd6d → 2d3a648fcaf5a115f9ff3e446abb7bdddda1de1733004d5b393f78a9240cea7f
+scripts/build_cbc_table.py   66ef4d9338de587ab4e570ca469bfb8cdaf341ce7721ba1bd91f733e6c79696d → 5c7ab16f34836634441863ca3a1070e311b45f36553a31c405e1aefba94fb031
+scripts/cbc_parse.py         c14ff6364b253439671f50f1d055d19f709a5f23784209631b653588f0ff18cb → 58317413d20dfb91ace4cf9a45730e28519e597c9da8fe28cd1266b611d3ad59
 未改：cbc_fetch_releases.py c36ca5d4…、fetchlib.py e477ed94…；cbc_m1b_m2_vintage.csv a29a0076…、cbc_parse_problems.json 5c0f491b…
-測試：agents/data08/cbc_fix_test.py f09b9db2…
+測試：agents/data08/cbc_fix_test.py d698dde554bbf191f199fb44c8fd08bba9cb7553576e1e90de93890d7423cf27
+（第一輪交付時的 sha：monthly 7bb06ca5…、build 71c504e6…、parse 8e19befe…，已被本輪取代。）
 
 六、留意
 - 修訂版尚未對官方網站實跑。2026-12-23 首跑後請看 snapshots/monthly_snapshot_log.txt。結束碼 1 代表有錯，該月不會寫表，
   須人工核對原文；確認後在 cbc_parse.ADJUDICATED 以 sha256 登錄，再重跑。
 - 若當天 EF15 還沒有 2026-11，數值核對只記 log，不擋寫表；「日平均」字樣檢查仍然強制。
 - 揭露：檢查 EF 口徑時誤讀了 scripts/compare_vintage.py 前 30 行（註解提到 NEW-06），未使用其內容，之後未再讀。
+
+七、MON-CBC 阻擋項修正（2026-12-08）
+問題：EF15 回 404、500 或 HTML 維護頁時，程式拿錯誤頁內容去解析 EF15 而當掉，該月初值寫不進表。維護頁還會被存成快照，
+之後同日重跑讀到快取、build --verify 也一樣當掉。
+修正：
+- monthly get()：只有 fetchlib 判定成功，或既有快照格式正確時，才把內容交給後續處理。
+  - 非 200：fetchlib 本來就不存檔；不重試，記「未取得」。
+  - 200 但格式不符：檔案連同 .sha256、.fetched_at 移到 quarantine/<來源>/<原路徑>，不在 snapshots/ 內，重建讀不到；記「未取得」。
+  - 各類下載的格式檢查：EF 要能解析出 M1B／M2 年增率；新聞稿要抓得到資料月和「貨幣總計數」段；清單頁要有列；
+    國發會清單要是 CSV；月刊要是 %PDF-。
+  - 既有快照是壞檔時，先移去隔離區，再抓一次。
+  - 403、429、挑戰頁：照舊由 fetchlib 停站，不重試、不繞過。
+- EF15 未取得時，新聞稿照常寫表，只少了數值核對（「日平均」字樣檢查仍強制）。新聞稿未取得時，該月不寫表，下次執行自動補抓。
+- 事件紀錄寫在 snapshots/monthly_snapshot_log.txt（開頭列「未取得 N 項」）與 snapshots/unfetched_events.jsonl。
+  結束碼：有錯誤 1；沒有錯誤但有未取得 2；全部正常 0。
+- build：先檢查每個快照目錄的 EF 檔，cp-*.html 也要是新聞稿頁；壞的就跳過，並列在「略過的壞快照」，整個重建不會因此失敗。
+- cbc_parse：新增 ef_valid()、looks_like_release()；ef_check() 遇到壞檔回 missing，不丟例外。
+測試結果：
+- MON 測試 agents/data_monitor/mon_cbc/mon_cbc_test.py：69/69 通過（原失敗的 8l′、8m′、8r 現已通過）。輸出存 mon_cbc_test_stdout.txt。
+- 本身測試 58/58 通過。新增的 F1–F8 涵蓋：EF15 回 404／500、維護頁隔離與同日補抓、新聞稿 500 隔日補抓、新聞稿維護頁、
+  既有壞快照、EF15 回 403／429 停站、重建遇三種壞快照照樣跳過、結束碼。
+- 232 列離線重建：與修改前逐位元組相同（a29a0076…），--verify 通過。
+另：AUDIT.txt 含受限字串（NEW-06），依原始限制未開啟；本輪改依 coordinator 摘要與 mon_cbc_test.py 的失敗項目修正。
