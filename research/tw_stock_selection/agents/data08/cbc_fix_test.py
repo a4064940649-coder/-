@@ -303,7 +303,31 @@ open(os.path.join(w, 'cbc/snapshots/20261223/EF17M01.csv'), 'wb').write(MAINT)
 rc, out = build(w)
 check('F7 重建遇既有壞快照（維護頁新聞稿、壞 EF15、壞 EF17）：跳過並列出、exit 0、現表不變', rc == 0 and out.count('  略過') == 3
       and open(os.path.join(w, 'cbc_m1b_m2_vintage.csv'), 'rb').read() == t0 and build(w, '--verify')[0] == 0, out[-400:])
-check('F8 monthly 原始碼：結束碼 錯誤→1、未取得→2', "sys.exit(2)" in open(os.path.join(SCRIPTS, 'monthly_snapshot.py'), encoding='utf-8').read())
+# 403／429：該月記「未取得（403／429）」、該站停止、結束碼非 0
+LP1 = 'https://www.cbc.gov.tw/tw/lp-302-1-1-20.html'
+for nm, url, code in (('news403', OCTU, '403'), ('news429', OCTU, '429'), ('list429', LP1, '429'), ('ef403', EF15U, '403')):
+    w = make_work('tf9_' + nm, drop_cbc=('2026-10',), drop_news=(OCT,))
+    fk = site(override={url: (code, b'blocked')})
+    try: M.run(today='20261223'); exc = None
+    except Exception as e: exc = e
+    i = fk.calls.index(url); after = [u for u in fk.calls[i + 1:] if 'www.cbc.gov.tw' in u]
+    unf = [e for e in M.run.unfetched if '未取得（403／429）' in e['reason']]
+    check('F9-%s %s 回 %s：不當掉、該站立即停止（0 次後續請求、只請求 1 次）、記「未取得（403／429）」、2026-10 未寫表、run.blocked 非空'
+          % (nm, url.rsplit('/', 1)[-1], code), exc is None and not after and fk.calls.count(url) == 1 and unf and M.run.blocked and not nrow(w),
+          [e['what'] for e in unf])
+    if nm.startswith('news'):
+        check('F9-%s′ 未取得事項指名 2026-10' % nm, any('2026-10' in e['what'] for e in unf))
+    fk2 = site(); M.run(today='20261224')
+    check('F9-%s″ 下次執行（仍停站）：www.cbc.gov.tw 0 次請求、仍記「未取得（403／429）」、run.blocked 非空' % nm,
+          not any('www.cbc.gov.tw' in u for u in fk2.calls) and any('未取得（403／429）' in e['reason'] for e in M.run.unfetched) and M.run.blocked)
+# 結束碼：以子程序執行 monthly 主程式（假網站經 sitecustomize 不可用 → 用已停站狀態，不發任何請求）
+w = make_work('tf9_exit', drop_cbc=('2026-10',), drop_news=(OCT,))
+json.dump({'www.cbc.gov.tw': 'test 429', 'ws.ndc.gov.tw': 'test 403'}, open(os.path.join(w, 'scripts/.stopped_hosts.json'), 'w'))
+cp = _real_run([sys.executable, '-I', '-B', os.path.join(w, 'scripts/monthly_snapshot.py')], capture_output=True, text=True, cwd=w,
+               env=dict(os.environ, PATH='/nonexistent'))   # PATH 無 curl：即使誤發請求也不可能連網
+check('F9-exit 兩站皆已停（403／429）：主程式結束碼 3、0 次請求、輸出「未取得（403／429）」', cp.returncode == 3 and '未取得（403／429）' in cp.stdout
+      and not os.path.exists(os.path.join(w, 'scripts/request_lock_log.jsonl')), (cp.returncode, cp.stdout[-300:], cp.stderr[-300:]))
+check('F8 monthly 原始碼：結束碼 錯誤→1、被擋→3、未取得→2', "sys.exit(3)" in open(os.path.join(SCRIPTS, 'monthly_snapshot.py'), encoding='utf-8').read() and "sys.exit(2)" in open(os.path.join(SCRIPTS, 'monthly_snapshot.py'), encoding='utf-8').read())
 
 # =============== 全表重建 vs 修改前
 print('== 全表重建比對')
