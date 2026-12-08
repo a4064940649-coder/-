@@ -1,0 +1,187 @@
+MON-C4B-B：C4-B 每月訊號工具與 T1 引擎獨立稽核
+==========================================================================================================
+數據監控組（MON），2026-12-08T23:13Z（UTC）。只讀稽核；未改工具、帳本、governance，未 commit。
+
+結論：不可用（現行 sha）。阻擋項 1（B1），重要項 5（I1～I5），次要項 8（m1～m8）。
+  * 規則本體（R-01～R-07）照字面實作、沒有自由度。獨立重算與工具逐月全部相符：合成表 14,800 個執行月；D-060 重建的真實表 231 個執行月。
+  * 擋下的是核准機制：CODE_C4B.sha256 對訊號工具沒有作用，對引擎也可以繞過（B1）。
+    D-070 Q10 要求程式改動就拒跑，現行程式做不到，所以這一版的 sha 不宜寫成核准檔。
+  * 修好 B1 與 I1（建議一起修 I2～I4），經 MON 複審後才寫 CODE_C4B.sha256。
+    時程：首筆資料 2026-12-23 公布，第一列訊號帳要在 2027-01-05 收盤前寫入；修正與複審須在這之前完成。
+  * 本次不提出 CODE_C4B.sha256 內容（不符合「稽核通過」的條件）。格式建議見第六節。
+
+一、稽核對象與版本（開工時 sha256sum 實測，與 TEST_LOG 相同；git HEAD 82085df4，工作區無未提交改動）
+  34ecae74f0bb215a25047f11086ba4744783fe21b1fbb0dc94d312fe47b7e18f  agents/c4b/PREREG_v1.2.txt（＝D-059＝FREEZE_C4B.sha256）
+  dccba00d576e0beacc7208fd924f350969b159822b10d1eeb21978efea79b478  agents/c4b/tools/c4b_signal.py
+  ba9097b6fb9d4b658e2d37c86a287f3fbe00d3123594f1908598d61d176c7428  agents/c4b/tools/c4b_t1.py
+  a5e885fdc4c1d9637c7b82c067c9892c67535b44ed6598f12b852898387753e2  agents/c4b/tools/test_c4b.py
+  a7c5c567128f2c184e39914d2901f936933fa1bd488222b5d3e7e2d432847875  agents/c4b/tools/OPEN_QUESTIONS.txt
+  8db5e51feaa4c9586f46f4a99298b9db104cfe538264860593b3c26a8e0186f9  agents/c4b/tools/TEST_LOG.txt
+  9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900  benchmark/benchlib_v14.py（＝PREREG 1.1）
+  063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9  benchmark/benchlib.py（v1.5，＝PREREG 1.1）
+  543ed18be4eb8089fba3b699f2bbd317986bc502fe1b2c87b2af388600818350  raw/ext_macro/cbc/6024_貨幣總計數/EF15M01.csv.gz（＝R-14）
+  a29a0076eb627139f9a4800ed4813502d2c5904202b124ee5060657610d75b4e  raw/ext_macro_vintage/cbc_m1b_m2_vintage.csv（＝本次離線重建結果）
+  b00505163a4a207ffe27986cddc014a082634523889b1e2dc2e78e808e8c657a  agents/data_monitor/mon_c4b_b/test_mon_c4b_b.py（本稽核測試）
+  環境：Python 3.13.18、pandas 3.0.5、numpy 2.5.3。工具組自己的測試 test_c4b.py 重跑結果：31 項全過。
+
+二、做了什麼
+  1. 逐行讀 c4b_signal.py、c4b_t1.py，對照 PREREG 第四節、4.2、4.3、6.3、7.1、12.3，以及 D-054～D-060、D-070（Q1～Q10 都採取嚴建議）。
+  2. 讀 D-060 上線的央行程式 build_cbc_table.py、cbc_parse.py、monthly_snapshot.py，核對輸出欄位與工具介面。
+     compare_vintage.py 含 NEW-06 字樣，沒有開。
+  3. 讀 benchlib_v14.simulate／etf_trade_cost，以及 benchlib v1.5 的 Data／series_sha256／load_extension(halt_days) 介面。
+  4. 自寫測試 agents/data_monitor/mon_c4b_b/test_mon_c4b_b.py，共 14 項，全部通過，加 -W error::ResourceWarning 也無警告：
+     (a) 獨立重算：自己寫一份 GAPUP 實作，只依 PREREG 字面，不呼叫工具的規則函式。
+         在 400 張亂數合成 vintage 表上，共 14,800 個執行月，與工具的 run_sequence 逐月比對狀態、目標、margin（Decimal），全部相符。
+         涵蓋：平手 983 次、R-06 358 次、未完成 2,166 次（缺月、table_only、末位 0 省略、晚公布）。
+     (b) 方向與邊界：gap＝M1B−M2；margin＝gap(L)−gap(L−3)，合成 0.20−(−0.10)＝0.30 → 0050。
+         平手 → 現金，前狀態是 0050 也一樣，並記為交易。公布日＝x → R-06；x 前一日 → 可用；x 後 → R-06。
+     (c) 真實表介面：用 D-060 的 build_cbc_table.py --out，把既有存檔（cbc/news＋cbc/snapshots/20261206）離線重建到暫存。
+         重建結果 232 列（2007-07～2026-10），與現表逐位元組相同（sha a29a0076…）。
+         工具的 load_vintage 讀得進去：表頭 8 欄完全相符，CRLF 行尾、URL 前綴、64 位 sha、0～2 位小數都可接受。
+         F 段首月要用的 2026-08～10 三列無錯誤。
+         用合成週一～五日曆，對執行月 2007-10～2026-12 只算訊號：工具與獨立實作 231 個月逐月相符（已定 204、未完成 27）。
+         未完成來自 22 列 table_only（2007-07～2009-01、2021-03～05）；依 D-070 OQ-01 記未完成，正確。
+         沒有計算任何報酬。
+     (d) 引擎時序（合成價格）：獨立推導每日收盤後的持有比例，與 simulate 的 x 欄逐日相符（誤差 1e-12）。
+         驗證項：鍵 pos(x)−1、lag 1 → 在 x 收盤成交；x 當日報酬由 x−1 收盤後的狀態決定，合成測試中只得現金 rf；
+         R-06 月不放鍵、不交易；停牌日不成交，順延到復牌後第一個成交日；基期後首日全現金。
+     (e) 反例 CE1～CE10：證明第三、四節的發現。測試斷言的是現行（有缺陷的）行為，修好後應改為斷言拒跑。
+  5. EF15M01（R-14）：只讀表頭，並確認 H 段 44 個資料月（2004-02～2007-09）齊全；沒有印出數值，也沒有算 H 段訊號或報酬。
+
+三、R-01～R-14 逐條核對（「符合」＝照字面實作、無自由度）
+  R-01 符合。有三點：
+       * 「日平均」口徑實際由 cbc_parse 把關。cbc_parse 查「日平均」字樣並做 EF15 數值核對，失敗就不寫表。
+         build_row 把「口徑」欄寫死為「日平均」，所以工具端對這欄的檢查只是第二道防線（m6）。
+       * table_only → 未完成；取表 → 未完成；取文字 → 記事件；同月多則 → 由 build_row 取最早一則，工具記事件。
+         以上都依 D-070 OQ-01／OQ-02 執行。
+       * 同月重複或表頭不符 → 整表拒用。
+  R-02 符合。Decimal(原字串) 相減，不經浮點，傳浮點會 assert 失敗。
+       介面確認：cbc_parse 以 float 解析、csv 以 str(float) 寫出。對 2 位小數的值，這是最短可還原表示，不會失真，
+       只會省略末位 0（D-070 OQ-02 接受）。3 位小數 → 未完成。
+  R-03 符合。L＝month(x)−2、L−3；跨年正確；margin＝gap(L)−gap(L−3)。方向經反例確認（三-(b)）。
+  R-04 符合。只有 margin＞0 才持 0050；＝0 與＜0 都持現金；平手記事件；浮點陷阱（2.8e-17）不會發生。
+  R-05 符合。字串比較 release_date＜x，兩者都是台北日期；L−3 適用同一規則。
+  R-06 符合，但有 I2、I3：
+       * 只有表上 release_date ≥ x，或 MON 認定時，才適用 R-06。
+       * 表上沒有該月 → 未完成，不推定未公布（D-070 Q5）。
+       * R-06 月記入原狀態、不交易，引擎不放鍵。
+       * 前一狀態未定 → 未完成（OQ-06）；L 屬 R-06、L−3 未完成 → 未完成（OQ-04）。
+       * 「未公布」不會變成免檢：沒有認定就記未完成，未完成時引擎拒跑。
+  R-07 符合。已入帳的初值被改 → 拒跑。vintage 表本身只追加（build_cbc_table 的防呆、--verify），初值取最早公布。
+  R-08 符合。x＝該月第 2 個交易日；引擎核對 x∈D.IDX 且為第 2 日。但日曆檔沒有記 sha（m2），臨時休市時見 I3。
+  R-09 符合。訊號端起始 prev＝現金；simulate 起始 x＝0；基期須等於 PREREG；鍵 ≥ t0。
+  R-10 符合。全部委由所鎖 benchlib_v14.etf_trade_cost／simulate；cost_mult 只限 1.0／2.0；
+       目標不變時 |w−x|＝0，成本為 0（0 與 1 部位的 x 在 simulate 中精確保持 0.0／1.0）。
+  R-11 符合。D.rf。
+  R-12 符合。由 simulate 用 TRADED 順延，鍵不改；訊號帳 r12 欄只作記錄（OQ-07）。
+  R-13 符合。價格只來自 D；引擎不讀任何價格檔；benchlib 兩個檔的 sha 在 import 時與執行時都核對。
+  R-14 不符（I1）。程式把「第 28／30 欄」解讀為 1 起算；真實表頭的 1 起算第 28、30 欄是「Ｍ１Ｂ-原始值」「Ｍ２-原始值」，工具因欄名核對而拒跑。
+       0 起算的第 28、30 欄才是 R-14 括號所寫的「Ｍ１Ｂ-年增率」「Ｍ２-年增率」。fail-closed 的設計擋住了錯誤，但 H 段因此無法執行。
+  引擎時序（4.2、7.1）符合：
+       * targets＝{pos(x)−1: w}，lag＝1，t0＝D.t0；benchlib 介面（IDX、C、TRADED、rf、t0）與 v1.5 Data 一致。
+       * r＝nav.loc[IDX[t0]:IDX[tE]].pct_change() 去首列；strategy_start＝IDX[t0+1]，F 段核對 2027-01-04；
+         tE 以 searchsorted(side='right')−1 決定；H 段 oos_end 須為 2007-11-30 且在 IDX 內。
+       * 窗內任一執行日缺訊號或為未完成 → 拒跑。
+
+四、問題與修法
+【阻擋】
+B1 CODE_C4B.sha256 核准機制無效（D-070 Q10：「MON-C4B-B 通過時建立 CODE_C4B.sha256 當核准檔，之後程式有任何改動就拒跑」；PREREG 4.2、13.3）
+   (a) c4b_signal.py 完全不檢查核准檔。改過的程式照樣讀真實 vintage 表、寫真實訊號帳（CE8：在原檔末尾加一行註解，結束碼 0）。
+       訊號帳的 tool_sha256 欄只能事後發現，不能拒跑。
+   (b) c4b_t1._authorize 只要 D 有 SYNTHETIC＝True 屬性就免核准。呼叫端對真實的 benchlib.Data 設這個屬性即可繞過（CE1）。
+   (c) 核准檔路徑由呼叫端任意傳入；任何含兩個 sha 字串的檔都算核准（CE2）。
+       程式不限定 agents/c4b/CODE_C4B.sha256，不解析格式，也不核對檔本身的 sha 與 DECISIONS 紀錄。
+   修法：
+     * 兩支程式共用 verify_approval()，路徑寫死為 ROOT/agents/c4b/CODE_C4B.sha256。
+       檔案格式為 sha256sum 格式，逐行「sha␣␣相對路徑」，只含 c4b_signal.py、c4b_t1.py 兩行。
+       要求兩行的 sha 都與現檔完全相等，多一行、少一行或格式不符都拒跑。
+     * 核准檔本身的 sha 記入 DECISIONS（總監），程式另外核對核准檔的 sha256 等於寫死值；
+       或者核准檔改成由 MON 簽出的 sha 清單，再由 DECISIONS 引用。
+     * 訊號工具：main() 在讀預設 vintage 表或寫預設訊號帳前呼叫 verify_approval()，不符結束碼 1。
+       為測試保留的 --ledger、--vintage 非預設路徑，只能在路徑位於系統暫存目錄時才免核准。
+     * 引擎：拿掉 SYNTHETIC 屬性豁免。改成 isinstance(D, benchlib.Data) 或 ext／IDX 涵蓋真實期間時一律要核准；
+       合成測試改用測試內產生的核准檔，並傳 approval_path 參數（只限暫存目錄）。
+
+【重要】
+I1 R-14 欄位起算錯誤，H 段無法執行（CE10）。
+   真實 EF15M01（sha 543ed18b…，31 欄）的 0 起算第 28／30 欄＝「貨幣總計數-Ｍ１Ｂ-年增率」「貨幣總計數-Ｍ２-年增率」；
+   1 起算則是「原始值」（存量）。工具採 1 起算（OQ-03），欄名核對失敗 → Refuse。
+   0 起算時 H 段 44 個資料月齊全，原始字串 5 位小數，quantize(0.01, ROUND_HALF_UP) 適用。
+   依 D-070 OQ-03「H 段執行前由 MON 以表頭核對起算方式，記入本報告」，本報告認定：R-14 的「第 28 欄、第 30 欄」是 0 起算（索引 28、30）。
+   這是唯一與 R-14 括號欄名一致的解讀，不是改規則。
+   修法：EF15_COL_M1B, EF15_COL_M2＝28, 30，改為 0 起算索引（拿掉 −1），保留欄名核對與檔案 sha 核對；
+   合成測試的 EF15 欄序改成與真實表頭相同（31 欄、名稱照抄），並加一項以真實表頭（只讀表頭）核對的測試。
+   期限：H 段執行前（不晚於 2027-11-30）。建議與 B1 一起改，只做一次複審。
+
+I2 as_of 參數沒有作用；MON 認定日期可以晚於今天（CE4）。
+   --as-of 讀進來後從未使用。有人在 2026-12-20 傳入「2026-11=unreleased@2027-01-05」，工具就在 x 之前寫下終局 R-06（結束碼 0）。
+   若央行其實在 x 前公布，日後重算就與終局列不符，觸發 I3(b) 的鎖死。
+   修法：parse_attest 拒收 D＞as_of 的認定；unreleased／released@D 要成立 R-06 須 D＝as_of 且 as_of ≥ x；
+   as_of＜x 時，凡需要 R-06 認定的月一律「待定」、不寫帳。
+   另把認定的證據（央行新聞稿清單頁快照的 sha256，D-070 Q5）列為 --attest 的必填欄，寫入帳上新欄 attest_evidence_sha256。
+
+I3 訊號帳的作廢與鎖死。
+   (a) 臨時休市（例如颱風）使第 2 個交易日改變時（CE6），帳上舊的 x 列無法作廢，新的 x′ 列另外追加且沒有 supersedes。
+       引擎拿到同月兩列後拒跑，而現行程式沒有任何合法的修正路徑。
+   (b) 任何一個舊月份的終局列與重算不符時（CE7：MON 認定錯誤後取得真實列），append_ledger 對整批拒跑。
+       之後每個新月份都寫不進帳 → 全部未完成 → F 段終局不通過。
+       這違反 4.3「以規則重算值為準，差異揭露」：工具應繼續記錄新月份，不能讓一筆歷史差異使整段失效。
+   修法：
+     * 訊號帳改以 exec_month 為鍵。x 改變時，新列 supersedes 舊列，同時記 x_changed 事件；引擎依 exec_month 取最後一列，並核對 x。
+     * 終局列不符時，只拒寫「該月」並輸出差異；其他月份照常追加，結束碼 2。
+       DECISIONS 另立揭露紀錄後，用 --disclosed <月>=<DECISIONS 編號> 讓該月以重算值追加揭露列（disclosure_ref 欄），不覆寫原列。
+       D-070 Q9 不許「補正列」，這裡是否算補正列，須請總監裁決（本稽核建議准許，因為不覆蓋、只追加、須引用 DECISIONS）。
+
+I4 引擎不核對它拿到的訊號紀錄（CE3），7.1 凍結紀錄也缺欄位。
+   run_t1 接受呼叫端傳入的 recs，不檢查這些 recs 來自 SIGNAL_LEDGER、也不依 vintage 表重算。
+   margin＝−0.30 卻標 0050 的列可以直接產生序列。
+   7.1 要記的 SIGNAL_LEDGER sha、MANIFEST sha，export_series 都沒有輸出。
+   修法：run_t1 改收 ledger_path＋vintage_path（F 段）。在程式內 read_ledger → latest_by_x，同時以 run_sequence 重算，逐月核對 KEY_FIELDS：
+   不符 → 未完成（輸入不符）並列出差異（12.3）。margin 與 target_state 須滿足 R-04。
+   export_series 輸出 signal_ledger_sha256、vintage_sha256、manifest_sha256（呼叫端傳入，經核對）、pandas／numpy 版本，
+   欄位與 FREEZE_C4B.txt 的格式一致。
+
+I5 運作前提（不是程式缺陷，列為上線條件）。
+   * 2027 年市場日曆版本檔（D-070 Q8，記 sha）須在 2027-01-04 前備妥。x＝2027-01-05 要靠它判定。
+   * 首月執行前，MON 確認 monthly_snapshot 已在 12-23 之後、2027-01-05 之前抓到 2026-11 列，且 --verify 通過。
+   * --t3 依 D-060 傳 fixed。
+
+【次要】
+m1 --through 涵蓋還沒到的執行月時，因表上沒有資料而寫入「未完成」列（CE5）。不影響訊號，但污染帳面。
+   修法：只處理 x ≤ as_of＋（下一個執行日）的月份，其餘略過、不寫帳。
+m2 訊號帳沒有記日曆檔的 sha、--halt-days 檔的 sha、unfetched 檔的 sha。修法：加 calendar_sha256 等欄（首列寫入前改，不涉及既有帳）。
+m3 刪掉帳上的列，下次執行會被當成新列重新追加，工具察覺不到（CE9）。只追加的保證只能靠 git 歷史。
+   修法：帳旁另存 SIGNAL_LEDGER.sha256 鏈，每次追加前核對上一版的 sha；MON 每月抽核時對照 git log（13.4）。
+m4 vintage 表只要有一列結構錯誤（欄數、資料月格式），就整表拒用、不寫任何列（結束碼 1），沒有留下「未完成」紀錄。
+   fail-closed 可以接受，但建議仍寫一列未完成，reason 寫明原因，讓帳上每月都有紀錄。
+m5 unfetched_for 會把任一筆「央行＋403／429」事件掛到每一個缺月的 reason 上（只影響說明文字，不影響狀態）。修法：只比對資料月或該次執行日。
+m6 「口徑」欄由 build_row 寫死為「日平均」，工具對它的檢查不會觸發。日平均口徑實際由 cbc_parse 把關（「日平均」字樣＋EF15 數值核對）。
+   只需揭露，不必改。
+m7 H 段：export_series 沒有核對 H 窗日數 849（6 節）；c4b_signal 沒有 H 段命令列入口（h_sequence 只能從程式內呼叫）。
+   修法：H 段核對 n＝849 與 S_H＝IDX[t0+1]；提供 H 段專用入口，只輸出訊號，不輸出報酬。
+m8 benchlib.series_sha256 的註解寫「int64 ns」，但 pandas 3.0.5 的 DatetimeIndex 預設單位是 us（實測 asi8 為微秒）。
+   序列 sha 因此取決於 pandas 版本。修法：FREEZE_C4B.txt 一併記 pandas／numpy 版本，MON 重建時用同版本（benchlib 本身不改，屬 BENCH 範圍，只揭露）。
+
+五、「未完成」「未公布」能否變成免檢或被覆蓋、訊號帳是否只追加
+  * 未完成 → 引擎拒跑（build_targets）。export_series 窗內缺訊號 → 拒跑。不會被當成 0 或沿用前倉而變成免檢。
+  * 未公布 → 沒有 MON 認定一律記未完成，不推定 R-06。有認定時，日期未到記「待定」、不寫帳。
+    缺口在 I2：認定日期可以填未來，而且 as_of 不起作用。
+  * 覆蓋：終局列不會被覆寫（不符就拒跑）；只有前一列是「未完成」時才追加補正列。
+    寫檔一律用 'a' 模式，先查末行換行；表頭不符就拒跑。
+    缺口：刪列偵測不到（m3）；舊列無法作廢（I3(a)）；一筆差異會鎖死整本帳（I3(b)）。
+
+六、CODE_C4B.sha256（本次不提出，因為未通過）
+  修好 B1、I1～I4 並經 MON 複審通過後，建議內容恰好兩行，sha256sum 格式，相對 research/tw_stock_selection：
+    <sha256>  agents/c4b/tools/c4b_signal.py
+    <sha256>  agents/c4b/tools/c4b_t1.py
+  由 MON 依複審當時的程式 sha 產生，總監把檔案 sha 記入 DECISIONS。現行 sha（dccba00d…、ba9097b6…）不得寫入。
+  複審範圍只看 diff，加上重跑 test_c4b.py 與本目錄的 test_mon_c4b_b.py；CE1～CE10 改為斷言拒跑，或斷言新的正確行為。
+
+七、資料使用聲明
+  * 讀過：PREREG v1.2；DECISIONS D-054～D-060、D-070；tools 全部 5 檔；
+    央行程式 build_cbc_table.py、cbc_parse.py、monthly_snapshot.py；benchlib_v14 的 simulate／etf_trade_cost；
+    benchlib v1.5 的 Data／series_sha256／load_extension 段；EF15M01 表頭。
+  * 計算過：真實 vintage 表（到 2026-10）上的 GAPUP 訊號（只含總經數字，依 0.4(a) 不算讀取）；其餘全部是合成資料。
+  * 沒有讀：live_tracking、任何含 NEW-06／new06 的檔（compare_vintage.py、gapup_signal_init_vs_revised.csv 都未開）、
+    MIX-07 序列、任何 nav 或報酬序列、H 段價格、2026-12 以後的價格、trading_days.txt、e50_spliced。也沒有建立 benchlib.Data。
+  * 暫存：重建表與測試暫存放在 scratchpad 或 tempfile，跑完都已刪除。repo 只新增本目錄 2 個檔（AUDIT.txt、test_mon_c4b_b.py）。
