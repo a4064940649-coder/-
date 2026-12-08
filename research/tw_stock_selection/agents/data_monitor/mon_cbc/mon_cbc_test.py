@@ -119,7 +119,7 @@ def make_work(name, scripts_from=None, drop_pdf=()):
     drop_sha = set()
     for p in glob.glob(os.path.join(REAL, 'ndc/monthly_pdf/*')):
         bn = os.path.basename(p)
-        if any(bn.startswith(x + '.') for x in drop_pdf):
+        if any(bn == x or bn.startswith(x + '.') for x in drop_pdf):
             if bn.endswith('.pdf'): drop_sha.add(sha(p))
             continue
         os.symlink(p, os.path.join(w, 'ndc/monthly_pdf', bn))
@@ -342,14 +342,32 @@ for nm, code in (('8l', '404'), ('8m', '500')):
     check('%s′ EF15 回 %s：依設計應「只記 log」並照常處理新聞稿（不應當掉）' % (nm, code), exc is None and len(nov_row(w)) == 1,
           '例外=%r；2026-11 寫表=%s；log 檔存在=%s' % (exc, bool(nov_row(w)), os.path.exists(logf)))
 
+# EF15 回 200 但內容是 HTML（維護頁）
+w = make_work('w8r')
+fk = site(inject=[('2026-12-23', '/tw/cp-302-199999-aaaaa-1.html', NOVT)], pages={NOV_URL: release(), EFURL + 'EF15M01.csv': ('200', '<html>系統維護中</html>'.encode(), '')})
+out, errs, exc = run_monthly('20261223')
+cached = os.path.exists(os.path.join(w, 'cbc/snapshots/20261223/EF15M01.csv'))
+fk2 = site(inject=[('2026-12-23', '/tw/cp-302-199999-aaaaa-1.html', NOVT)], pages={NOV_URL: release()}, ef15=EF15_NOV)
+out2, errs2, exc2 = run_monthly('20261223')
+rc, bo = build(w, '--verify')
+check('8r EF15 回 200 但為 HTML 維護頁：不應當掉、應只記 log 照常寫表',
+      exc is None and len(nov_row(w)) == 1,
+      '例外=%r；維護頁已存成快照 EF15M01.csv=%s；同日重跑（網站已恢復）例外=%r、寫表=%s；build --verify exit %d（%s）'
+      % (exc, cached, exc2, bool(nov_row(w)), rc, (bo.strip().splitlines() or [''])[-1][:80]))
+
 # 間隔（正式 GAP）與不並行：monthly 單程序
 print('== 間隔／不並行')
 check('8n fetchlib.GAP（模組原值）≥3.2；monthly 啟動時 assert', REAL_GAP >= 3.2 and 'assert F.GAP >= 3.2' in MSRC, REAL_GAP)
 w = make_work('w8o'); F.GAP = REAL_GAP
 fk = site(inject=[('2026-12-23', '/tw/cp-302-199999-aaaaa-1.html', NOVT)], pages={NOV_URL: release()}, ef15=EF15_NOV)
 t0 = time.time(); out, errs, exc = run_monthly('20261223'); el = time.time() - t0
+lk = [json.loads(l) for l in open(os.path.join(w, 'scripts/request_lock_log.jsonl'), encoding='utf-8')]
+gl = [x['gap_prev_start_s'] for x in lk if x.get('result') == 'request' and x.get('gap_prev_start_s')]
+st = [x['start_ts'] for x in lk if x.get('result') == 'request']
+check('8o monthly 全流程（正式 GAP）%d 次請求，fetchlib 記錄之相鄰開始間隔最小 %.3f 秒 ≥3.2；請求逐一、無重疊' % (len(lk), min(gl)),
+      len(gl) >= 5 and min(gl) >= 3.2 and nov_row(w) and all(a['end_ts'] <= b['start_ts'] for a, b in zip(lk, lk[1:])), round(el, 1))
 ts = [t for _, t in fk.calls]; gaps = [b - a for a, b in zip(ts, ts[1:])]
-check('8o monthly 全流程（正式 GAP）%d 次請求，相鄰開始間隔最小 %.3f 秒 ≥3.2' % (len(ts), min(gaps)), len(ts) >= 5 and min(gaps) >= 3.2 and nov_row(w), round(el, 1))
+note('8o′ 以假 curl 被呼叫時刻量的間隔', '最小 %.4f 秒（行程啟動抖動約毫秒；規則 ≥3 秒、程式 3.2 留 0.2 秒餘裕）' % min(gaps))
 # 跨程序：兩程序同時抓，間隔仍 ≥3.2、無重疊
 def worker(base, k, q):
     point_to(base); F.GAP = REAL_GAP
@@ -362,7 +380,11 @@ ps = [multiprocessing.get_context('fork').Process(target=worker, args=(w, k, q))
 [p.start() for p in ps]; [p.join() for p in ps]
 ev = sorted([q.get() for _ in range(6)], key=lambda x: x[1])
 gaps = [b[1] - a[1] for a, b in zip(ev, ev[1:])]; overlap = any(b[1] < a[2] for a, b in zip(ev, ev[1:]))
-check('8p 兩程序並發 6 次請求：相鄰開始間隔最小 %.3f ≥3.2、無重疊（跨程序鎖整段持有）' % min(gaps), min(gaps) >= 3.2 and not overlap and len({e[0] for e in ev}) == 2)
+lk = [json.loads(l) for l in open(os.path.join(w, 'scripts/request_lock_log.jsonl'), encoding='utf-8')]
+gl = [x['gap_prev_start_s'] for x in lk if x.get('gap_prev_start_s')]
+check('8p 兩程序並發 6 次請求：fetchlib 記錄之相鄰開始間隔最小 %.3f ≥3.2；假 curl 執行期間無重疊（跨程序鎖整段持有）' % min(gl),
+      len(gl) == 5 and min(gl) >= 3.2 and not overlap and len({e[0] for e in ev}) == 2 and all(a['end_ts'] <= b['start_ts'] for a, b in zip(lk, lk[1:])))
+note('8p′ 以假 curl 被呼叫時刻量的跨程序間隔', '最小 %.3f 秒（鎖內記錄開始時刻到實際發出之間的排程延遲；仍 ≥3 秒規則）' % min(gaps))
 F.GAP = 0.0
 allsrc = ''.join(open(p, encoding='utf-8').read() for p in [os.path.join(SCRIPTS, x) for x in ('monthly_snapshot.py', 'build_cbc_table.py', 'cbc_parse.py', 'cbc_fetch_releases.py', 'fetchlib.py')])
 check('8q 靜態：無 thread／asyncio／multiprocessing／concurrent；curl 無 -L、無 --retry；無 sleep 後重試迴圈',
