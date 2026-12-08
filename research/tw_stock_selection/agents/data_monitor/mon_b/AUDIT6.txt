@@ -1,0 +1,122 @@
+MON-B6 複審：MIX-05 GOV_ADDENDUM 工具 T1／T2／T4（D-067 修改版）
+日期：2026-12-08　審查：MON-B　依據：D-063～D-067、MON-B5 AUDIT5.txt
+
+結論：不可登記，阻擋 1 項。
+  D-067 的 a～d 與重要 1 都已落實；MON-B5 的阻擋項（自報 start_commit）已擋下。
+  l2_honest 失敗只因 fixture 不全，補齊後 PASS，不是工具缺陷。
+  新阻擋項：
+    - 情境：START（S）推送後、REPORT 推送前，主線又進來別人的 commit（例如 MON 在凍結期間推送核對 v3＝FAIL）。
+      這個 commit 是 S 的後代，不算平行推送。
+    - 工具端：誠實的工具在 --real 時會因「主線最新 commit≠START」而拒跑。
+    - 覆核端：verify 只看 S 時的版本，也不檢查 S 與 REPORT commit 之間有沒有他人的 commit，所以手算者把 REPORT 接在 v3 之上推送，覆核 PASS。
+    - 結果：覆核比工具寬鬆，MON 在凍結期間發出的 FAIL 被靜默略過。
+  這不屬於「環境信任根」或「共用身分」，因此依判定標準不可登記。
+  修法很小（第四節）。修好並通過回歸測試後，剩餘風險只剩上述兩項，可登記。
+
+一、受審檔（與 TEST_LOG 第七節逐檔相符）
+  - TEST_LOG.txt：8d4a30773c4b20a1f22a18560925d68407a609ac23c317f317ebfec13d4d7314
+  - 其餘檔案：
+      govadd_common.py b391869a…；govadd_t1_export.py 8a28f16f…（未變）；govadd_t2_calc.py 5cc95c8a…；
+      govadd_t4_manifest.py 02a2d17c…（未變）；test_govadd.py a7ce2a33…；README.txt 7daa1ba1…；OPEN_QUESTIONS.txt cc121f2a…（未變）
+  - 工具自測：本人重跑 107/107 OK。
+  - 執行快取目錄已清除，工具資料夾內容與 TEST_LOG 一致。
+
+二、T0 與 l2_honest
+  1. T0：改核 8d4a3077…，通過。
+  2. l2_honest：只是 fixture 不全，已補齊，判定非工具缺陷。
+     - 缺的是 D-067 4c 會讀的欄位，以及可解析的核對檔：
+       a. freeze_receipt_q4 的 k、file、sha256；
+       b. manifest_check_q5 的 file、sha256、manifest_file；
+       c. 核對檔原本是 MON-B 自寫的簡化內容（"check v1 PASS"），4c 須依正式格式解析；
+          已改為正式的 TAB 格式，manifest_file 指向清單 v1，並附其 sha。
+     - 補齊後 l2_honest 的覆核 15 項全部 OK，結果 PASS。
+  3. 全部重跑：test_mon_b.py（sha256 24fd2e5b03f9958f4d26234887ec3ef5aa044f8fc93f1b26ff0ce4ee4b1c13d3）共 56 項。
+     - 本次新增 1 項：l2_post_start。
+     - 55 通過，1 失敗；失敗的是 test_l2_post_start_push_before_report，即阻擋 1 的證據。
+  4. 數值重算：435 列 DIFF 0，與 NUMCHECK.tsv 逐位元相同。
+  5. 暫存處理：l2 系列都用小型合成 repo（file://），不 clone 實際 repo。
+     測試結束即刪除暫存，工具自測的暫存也已刪除，本次暫存峰值 31M。
+
+三、D-067 落實核對
+  a 推導 S：落實
+    - derive_start 沿 RUNLOG 的 git 歷史（topo 順序），找出 REPORT 列前一列 START 首次出現的 commit。
+    - 3b：REPORT 自報的 start_commit、origin_main_commit、START 時間都必須等於推導值。
+    - 回歸測試 test_l2_fake_start_commit：3b 為 NG，結果 FAIL。通過。
+  b START 列 origin_main＝S 的第一個 parent：落實
+    - --real 端：require_open_start 核對。
+    - 覆核端：3c 核對。
+  c 採用版本＝S 時已推送的最大 k，且核對檔（S 時內容）為 PASS、所指清單相符：落實（4c）。
+  d 回歸測試：落實
+    - 工具組已補。
+    - 本人另有：fake_start 為 FAIL；merge 為 FAIL，判定為「未完成（平行推送）」；honest 為 PASS。
+  重要 1（平行推送後經授權重跑）：落實
+    - 只有 3a 單獨 NG 時，verdict＝未完成（平行推送）（INCOMPLETE-PARALLEL）。
+    - 重跑時寫 REPORT_<D>_v<n>.json（n≥2），judge 與 excess 檔加 _v<n>，不覆寫前版。
+    - next_report 的條件：
+      - 前版全部仍在、已推送；
+      - DECISIONS 有逐檔名、逐 sha 的 DIRECTOR-RERUN 列，日期不晚於新 START；
+      - --start 先寫 VOID 列；
+      - 作廢的前版計入重跑次數。
+    - verify 第 7 項核對授權列存在於 S 時的 DECISIONS（不能事後補寫）、VOID 列在新 START 之前、前版的 START 之後確有平行推送。
+    - 不會卡死：test_l2_parallel_unrelated_commit 的 verdict 為「未完成（平行推送）」。
+
+四、阻擋 1：verify 未檢查 S 與 REPORT commit 之間的他人 commit（覆核比工具寬鬆）
+  測試：test_l2_post_start_push_before_report（真 git，file://，不連網）
+  步驟：
+    1. 遠端依序有：
+       c1：收件 v1、清單 v1、核對 v1＝PASS。
+       c2：核對 v2＝PASS。
+       c3：START（S），已推送。
+       c3b：MON 在凍結期間推送核對 v3＝FAIL。
+    2. 手算者（繞過工具）以 v2 產出 REPORT，接在 c3b 之上推送（一般 push）。
+  實測：
+    - 15 項全部 OK，結果 PASS。
+    - 3a 沒有平行推送（c3b 是 S 的後代）。
+    - 第 4、4c 項只看 S 時的版本，v3 在 S 之後，被忽略。
+  成因：
+    - 誠實工具的條件是 mainline_tip_is(START commit)，也就是計算時主線最新 commit 必須等於 S。
+    - verify 沒有對應的檢查。
+    - 依 D-067「覆核不得依賴受審方」的原則，工具可以被繞過（可直接手算或手寫 REPORT），所以覆核必須至少和工具一樣嚴。
+  修法（另加 3d）：
+    a. git rev-list --ancestry-path S..<REPORT commit> 中的每一個 commit，只能改動以下檔案：
+       - gov_addendum/ 中本次執行的輸出：本版 REPORT、judge、excess、REPORT_INCOMPLETE、REFUSED；
+       - RUNLOG_T2.txt，且只追加本次執行的結果列。
+       不得是合併 commit。
+    b. 不符的處理：
+       - 若有他人 commit 夾在中間，比照「未完成（平行推送）」，可經授權以新 START 重跑；
+       - 若改動到 MON 檔、DECISIONS、forward 或鎖定檔，一律 FAIL。
+       這樣 MON 在凍結期間發出的 FAIL 一定會反映在重跑上（新 START 之後採用 v3，結果為未完成）。
+    c. 以本測試作為回歸測試。
+
+五、新漏洞再查（題 4）
+  1. 授權重跑會不會變成「重跑到有利為止」：會被濫用，但都有揭露，列重要，不阻擋。
+     - 「被平行推送打斷」的條件可以事後製造：
+       - REPORT 推送後，甚至在 MON-VERIFY PASS 之後，任何人推一個以舊 commit 為基底的 commit 再合併，
+         前版就會變成「未完成（平行推送）」。
+       - test_l2_parallel_unrelated_commit 的平行 commit 就是在 REPORT 推送之後才合併的；verify 無法區分先後。
+     - 重跑時採用的是新 START 時的輸入：DECISIONS 的 T5、FIX、APPROVE 列（以日期判定），以及 MON 的新版本。
+       輸入可能已經改變，所以重跑結果可以不同。
+     - 緩解：
+       - 需要總監授權（屬共用身分殘餘風險）；
+       - 作廢的前版全部保留，並在新版揭露檔名、sha、commit 與重跑次數；
+       - verify 第 5、7 項會核對這些揭露。
+     - 建議：
+       a. 已有 MON-VERIFY result=PASS 列的 REPORT 不得作廢（PASS 即終局）。
+       b. DIRECTOR-RERUN 列須引用一則 DECISIONS 編號，說明打斷它的 commit sha（verify 核對該 sha 確實與前版的 START 平行）。
+  2. 授權列能不能偽造：
+     - 能。DIRECTOR-RERUN 只是 DECISIONS 中的文字，有推送權者都能寫，屬共用身分殘餘風險。
+     - 已有的限制：
+       - 第 7 項要求授權列在新 START 的 S 時就已存在於 DECISIONS（不能事後補寫，也不能回填日期）；
+       - 格式不符的列會使全部授權失效；
+       - 授權列綁定前版的檔名與 sha。
+  3. 其他檢查：未發現新問題
+     - derive_start 遇到同一 START 列在平行分支重複出現時，取 topo 順序最早的。
+       無論取到哪一個，3c 或 3a 都會 NG，屬 fail-closed。
+     - 重跑時前版序號須連續，且全部仍在。
+     - 前版被改或被刪，會依 D-063 拒跑。
+
+六、資料紀律
+  - 只用合成資料。未讀 live_tracking、NEW-06、MIX-07 序列或任何真實前推報酬。
+  - 未連外網：測試期間 HTTPS_PROXY 指向 127.0.0.1:9，只用 file:// 合成 repo。
+  - 未改工具、帳本、governance；未 commit。
+  - 暫存已全部刪除。

@@ -91,7 +91,7 @@ PARAMS = dict(train_start='2007-12-31', train_end={'TRAIN': '2016-12-30', 'PRE':
 class T0_Sha(unittest.TestCase):
     def test_tool_files_match_test_log(self):
         log = (TOOLS / 'TEST_LOG.txt').read_bytes()
-        self.assertEqual(hashlib.sha256(log).hexdigest(), '89787e4937445aadd675f6e4048cb651989fd3168515127f0757600f90c8a28e')   # MON-B5：D-066 版
+        self.assertEqual(hashlib.sha256(log).hexdigest(), '8d4a30773c4b20a1f22a18560925d68407a609ac23c317f317ebfec13d4d7314')   # MON-B6：D-067 版
         listed = {}
         for ln in log.decode('utf-8').splitlines():
             p = ln.split()
@@ -1176,14 +1176,19 @@ class T9_D065(unittest.TestCase):
             for n in names:
                 commit_of[n] = c
             return c
-        honest = mode in ('honest', 'parallel')
+        honest = mode in ('honest', 'parallel', 'post_start')
+        M1 = C.manifest_version_name(E, 1)
+
+        def chk(res):                                                      # MON-B6：核對檔改用正式格式（D-067 4c 會解析）
+            return (f'check\t{C.MCHECK_TAG}\t{E}\nmanifest_file\t{M1}\nmanifest_sha256\t{C.sha_bytes(files[M1])}\n'
+                    f'result\t{res}\nmon\tMON-C\nutc\t2028-01-10T00:00:00Z\n').encode()
         put(C.receipt_name(E, 1), b'receipt v1\n')
         put(C.manifest_version_name(E, 1), b'{"v": 1}\n')
-        put(C.manifest_check_name(E, 1), b'check v1 PASS\n')
+        put(C.manifest_check_name(E, 1), chk('PASS'))
         put(C.RUNLOG_NAME, ('\t'.join(C.RUNLOG_COLS) + '\n').encode())
         c1 = commit('c1', [C.receipt_name(E, 1), C.manifest_version_name(E, 1), C.manifest_check_name(E, 1)])
         _git(w, 'push', '-q', 'origin', 'HEAD:' + C.MAINLINE_BRANCH)
-        put(C.manifest_check_name(E, 2), b'check v2 PASS\n' if honest else b'check v2 FAIL\n')
+        put(C.manifest_check_name(E, 2), chk('PASS' if honest else 'FAIL'))
         c2 = commit('c2 MON', [C.manifest_check_name(E, 2)])
         _git(w, 'push', '-q', 'origin', 'HEAD:' + C.MAINLINE_BRANCH)
         if mode == 'parallel':
@@ -1201,14 +1206,20 @@ class T9_D065(unittest.TestCase):
         c3 = commit('c3 START')
         if honest:
             _git(w, 'push', '-q', 'origin', 'HEAD:' + C.MAINLINE_BRANCH)
+        if mode == 'post_start':                                           # START 推送後、REPORT 推送前，MON 推送核對 v3＝FAIL（凍結期間）
+            put(C.manifest_check_name(E, 3), chk('FAIL'))
+            commit('c3b MON v3 FAIL during freeze', [C.manifest_check_name(E, 3)])
+            _git(w, 'push', '-q', 'origin', 'HEAD:' + C.MAINLINE_BRANCH)
         start = c1 if mode == 'fake_start' else c3
         vt = lambda n, k: dict(k=k, file=n, sha256=C.sha_bytes(files[n]), status='pushed', commit=commit_of[n])   # noqa: E731
         checks = [vt(C.manifest_check_name(E, 1), 1)] + ([vt(C.manifest_check_name(E, 2), 2)] if honest else [])
         rep = dict(run_utc=run_utc, inputs=dict(
             git_d063=dict(origin_main_commit=start, head_commit=c3),
             start_d065=dict(start_run_utc='2028-01-31T00:00:00Z', start_commit=start),
-            freeze_receipt_q4=dict(versions=[vt(C.receipt_name(E, 1), 1)]),
-            manifest_check_q5=dict(k=len(checks), check_versions=checks, manifest_versions=[vt(C.manifest_version_name(E, 1), 1)]),
+            freeze_receipt_q4=dict(k=1, file=C.receipt_name(E, 1), sha256=C.sha_bytes(files[C.receipt_name(E, 1)]),
+                                   versions=[vt(C.receipt_name(E, 1), 1)]),
+            manifest_check_q5=dict(k=len(checks), file=checks[-1]['file'], sha256=checks[-1]['sha256'], manifest_file=M1,
+                                   check_versions=checks, manifest_versions=[vt(C.manifest_version_name(E, 1), 1)]),
             prior_runs_8_4=dict(incomplete=[], refused=[], discarded_starts=[], n_prior_runs=0)))
         rb = json.dumps(rep).encode()
         (gov / f'REPORT_{E}.json').write_bytes(rb)
@@ -1248,10 +1259,21 @@ class T9_D065(unittest.TestCase):
         r = self._l2_scenario('fake_start')
         self.assertEqual(r['result'], 'FAIL', HOLES.get('l2_fake_start'))
 
+    def test_l2_post_start_push_before_report(self):
+        """MON-B6：START（S）推送後、REPORT 推送前，主線又有 MON 的核對 v3＝FAIL（S 的後代，不算平行）。
+        誠實的工具在 --real 時會因「主線最新 commit ≠ START commit」拒跑；手算者把 REPORT 接在 v3 之上推送。
+        verify 只看 S 時的版本（v3 在 S 之後 → 忽略）、不檢查 S 與 REPORT commit 之間是否有他人 commit → 期望 FAIL。"""
+        r = self._l2_scenario('post_start')
+        self.assertEqual(r['result'], 'FAIL', HOLES.get('l2_post_start'))
+
     def test_l2_parallel_unrelated_commit(self):
         """（重要，記錄現況）共用研究分支上，其他代理人與 START 平行、只改無關檔案的 commit 也會使 3a NG；
         而 REPORT 已推送後不能重產 → 該評估日卡死。斷言現況＝FAIL。"""
-        self.assertEqual(self._l2_scenario('parallel')['result'], 'FAIL', HOLES.get('l2_parallel'))
+        r = self._l2_scenario('parallel')
+        self.assertEqual(r['result'], 'FAIL', HOLES.get('l2_parallel'))
+        self.assertEqual(r.get('verdict'), T2.PARALLEL_VERDICT)              # D-067：可經總監授權重跑
+        HOLES['l2_parallel'] += f'；verdict＝{r.get("verdict")}（平行 commit 是在 REPORT 推送「之後」才合併，verify 無法區分）'
+
 
     def test_verify_cli_on_small_synthetic_clone(self):
         """題 3（MON-B5 改用小型合成 repo，不 clone 實際 repo）：file:// 全新 clone 上執行 CLI --verify（子程序，唯讀）。
