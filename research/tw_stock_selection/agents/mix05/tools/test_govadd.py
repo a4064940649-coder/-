@@ -1233,12 +1233,13 @@ def _real_repo(tag):
 def _push(wd, msg):
     _git(wd, 'add', '-A')
     _git(wd, 'commit', '-qm', msg)
-    _git(wd, 'push', '-q', 'origin', 'HEAD:main')
+    _git(wd, 'push', '-q', 'origin', 'HEAD:' + ML)
     _git(wd, 'fetch', '-q', 'origin')
     return _git(wd, 'rev-parse', 'HEAD')
 
 
 E63 = '2027-12-31'
+ML = C.MAINLINE_REF[len('refs/remotes/origin/'):]           # D-064 固定主線分支名
 
 
 def _chk_text(k, res, M1, m1, mon='MON-C'):
@@ -1392,7 +1393,7 @@ class TestD063RealGit(unittest.TestCase):
         with self.assertRaises(C.Refused) as cm:
             C.require_head_on_origin(g)
         self.assertIn('祖先', str(cm.exception))
-        _git(wd, 'merge', '-q', '--ff-only', 'origin/main')                         # 跟上 origin → v2＝FAIL 擋下（未完成）
+        _git(wd, 'merge', '-q', '--ff-only', 'origin/' + ML)                         # 跟上 origin → v2＝FAIL 擋下（未完成）
         with self.assertRaises(C.IncompleteInput):
             C.check_manifest_mon(g, out, E63)
 
@@ -1434,9 +1435,44 @@ class TestD063RealGit(unittest.TestCase):
         self.assertIn('origin 主線', str(cm.exception))
         with self.assertRaises(C.Refused):
             C.list_versions(g, out, 'receipt', E63)
-        _git(wd, 'push', '-q', 'origin', 'HEAD:main')
+        _git(wd, 'push', '-q', 'origin', 'HEAD:' + ML)
         _git(wd, 'fetch', '-q', 'origin')
         self.assertEqual([v['status'] for v in C.list_versions(g, out, 'receipt', E63)], ['pushed'])
+
+    def test_mainline_ref_missing_refused(self):
+        """D-064：設定的主線 ref 不存在 → 拒跑（即使已推到其他分支）。"""
+        d, wd, root, out = _real_repo('rg5')
+        (root / 'README').write_text('x')
+        _git(wd, 'add', '-A')
+        _git(wd, 'commit', '-qm', 'x')
+        _git(wd, 'push', '-q', 'origin', 'HEAD:other')
+        _git(wd, 'fetch', '-q', 'origin')
+        g = C.GitRepo(wd)
+        self.assertIsNone(g.origin_main())
+        with self.assertRaises(C.Refused) as cm:
+            C.require_head_on_origin(g)
+        self.assertIn(C.MAINLINE_REF, str(cm.exception))
+
+    def test_origin_main_not_used(self):
+        """D-064：有 origin/main 但不是設定的 ref → 不得採用（不遞補）。"""
+        d, wd, root, out = _real_repo('rg6')
+        f = root / C.receipt_name(E63, 1)
+        f.write_text('r\n')
+        _git(wd, 'add', '-A')
+        _git(wd, 'commit', '-qm', 'x')
+        _git(wd, 'push', '-q', 'origin', 'HEAD:main')
+        _git(wd, 'fetch', '-q', 'origin')
+        g = C.GitRepo(wd)
+        self.assertIsNone(g.origin_main())
+        self.assertFalse(g.on_origin_main(g.head_commit()))
+        with self.assertRaises(C.Refused):
+            C.require_head_on_origin(g)
+        with self.assertRaises(C.Refused):
+            C.require_committed_and_pushed(g, f, f.name)
+        _git(wd, 'push', '-q', 'origin', 'HEAD:' + ML)                               # 推到設定的主線後才算
+        _git(wd, 'fetch', '-q', 'origin')
+        self.assertEqual(g.origin_main(), g.head_commit())
+        C.require_committed_and_pushed(g, f, f.name)
 
     def test_no_origin_refused(self):
         d = tmpdir('rg4')

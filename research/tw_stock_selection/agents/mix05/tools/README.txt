@@ -2,7 +2,7 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
 ==========================================================================================
 依據：agents/mix05/GOV_ADDENDUM_PREREG.txt v2.2（sha256 8a3b32d3…，D-050）；DECISIONS D-051（S6 口徑）、D-061（Q1～Q18 裁決）、
       D-062（MON-B 稽核 B1、B2、I1～I3、m1～m5 全部採納；B2 更正 D-061 Q4／Q5 的固定檔名為帶版本序號）、
-      D-063（MON-B2 稽核阻擋 1、2，重要 1、2(b)，次要 MON 核可列，全部採納；見第十～十二節）。
+      D-063（MON-B2 稽核阻擋 1、2，重要 1、2(b)，次要 MON 核可列，全部採納；見第十～十二節）、D-064（Q19～Q23 維持；主線 ref 固定）。
 程式：govadd_common.py（共用）、govadd_t1_export.py（T1）、govadd_t2_calc.py（T2）、govadd_t4_manifest.py（T4）；測試 test_govadd.py。
 執行一律 python3 -I -B -W ignore；正式模式只寫 agents/mix05/gov_addendum/，且須先有 MON-B 寫入的 gov_addendum/CODE_GOVADD.sha256
 （每列「64 位小寫 sha256、兩個半形空白、檔名」，# 開頭為註解；格式不符或檔名重複一律拒跑，D-062 m3）。
@@ -17,7 +17,7 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
        → MANIFEST_MIX05GOVADD_<D>_v<k>.json（k＝現有最大版本＋1）；總監 commit 並推送。
      MON 核對後提交 MANIFEST_CHECK_<D>_v<j>.txt（第三節），commit 並推送。T4 正式模式要求 CODE_GOVADD 相符且 T1 紀錄已推送（D-062 m5）。
      MON 另在 governance/DECISIONS.md 為採用的收件檔與核對檔各留一列 MON-APPROVE 核可列（第十一節），commit 並推送。
-  5. 先 git fetch origin，並使本機 HEAD 包含 origin/main（第十節）。
+  5. 先 git fetch origin，並使本機 HEAD 包含 origin 主線（MAINLINE_REF，第十節）。
      T2：govadd_t2_calc.py --real --eval-date <D>（無其他參數）。每次執行（含拒跑、未完成）都在 RUNLOG_T2.txt 附加一列（第十二節）；
      下一次執行前，總監須先把 gov_addendum/ 的新檔與 RUNLOG_T2.txt commit 並推送。
      benchlib 是否已稽核、是否有 8.5 修正版，由 governance/DECISIONS.md 的 T5-AUDIT 列與 BENCHLIB-FIX 列決定（第六、七節）。
@@ -121,8 +121,9 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
   D-062：m4 DSR 輸入含非有限值 → 無法評估（數值），不得由 mtlib 靜默丟棄；caliber_status 以有限值判斷。
     m5 T2 另核序列檔位元組 sha（file_sha256），不只報酬 sha。
 
-十、git 前置條件（D-063 阻擋 2）
-  1. origin 主線＝refs/remotes/origin/main（沒有時依序 origin/master、origin/HEAD）；找不到 → 拒跑。
+十、git 前置條件（D-063 阻擋 2；D-064 主線 ref）
+  1. origin 主線固定為 govadd_common.MAINLINE_REF＝refs/remotes/origin/claude/trusting-thompson-f9wa47（D-064；本 repo 遠端沒有 main／master）。
+     不遞補 origin/main、origin/master、origin/HEAD；此 ref 不存在 → 拒跑。改主線須改常數（屬程式修改，依 14.3 重審）。
   2. origin 主線必須是 HEAD 的祖先（git merge-base --is-ancestor <origin 主線> HEAD）；否則拒跑（本機 reset 回舊 commit、落後或分岔都擋下）。
   3. 「已推送」一律指該 commit 是 origin 主線的祖先（只推到其他分支不算）。
   4. 交接檔的「曾有版本」、REPORT_<D>.json 是否已產出過、重跑次數（prior_runs_8_4），一律查 git log --all（含 refs/remotes/*），不只 HEAD；

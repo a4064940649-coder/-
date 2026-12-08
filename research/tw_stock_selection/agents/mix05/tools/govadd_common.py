@@ -436,6 +436,10 @@ def freeze_line(row):
 
 
 # ================================================================ git（唯讀；0.2(2)、6.3）
+# D-064：本 repo 的遠端只有這條分支；主線固定為此 ref，不遞補。
+MAINLINE_REF = 'refs/remotes/origin/claude/trusting-thompson-f9wa47'
+
+
 class GitRepo:
     """只用讀取指令（log、show、branch -r --contains、ls-files、status）。路徑一律相對 repo 根。"""
 
@@ -501,11 +505,10 @@ class GitRepo:
         return bool(r.stdout.strip())
 
     def origin_main(self):
-        """D-063 阻擋 2：origin 主線 commit（refs/remotes/origin/main，無則 origin/master、origin/HEAD）；都沒有 → None。"""
-        for ref in ('refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/remotes/origin/HEAD'):
-            r = self._run('rev-parse', '--verify', '-q', ref + '^{commit}', check=False)
-            if r.returncode == 0 and r.stdout.strip():
-                return r.stdout.decode().strip()
+        """D-064：origin 主線＝固定設定 MAINLINE_REF（不遞補 main／master／HEAD）；該 ref 不存在 → None（呼叫端拒跑）。"""
+        r = self._run('rev-parse', '--verify', '-q', MAINLINE_REF + '^{commit}', check=False)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.decode().strip()
         return None
 
     def is_ancestor(self, a, b):
@@ -591,7 +594,7 @@ def require_committed_and_pushed(git, path, label):
     if any(b != w for _, b in hist):
         raise Refused(f'{label} 在 git 歷史中被改過或刪過（只准新建一次），拒跑')
     if not git.on_origin_main(c):
-        raise Refused(f'{label} 的 commit {c[:12]} 尚未在 origin 主線（不是 origin/main 的祖先），拒跑')
+        raise Refused(f'{label} 的 commit {c[:12]} 尚未在 origin 主線（不是 origin 主線的祖先），拒跑')
     return w, c
 
 
@@ -669,14 +672,14 @@ def version_regex(kind, E):
 
 
 def require_head_on_origin(git):
-    """D-063 阻擋 2：origin 主線（refs/remotes/origin/main）必須存在且是 HEAD 的祖先（git merge-base --is-ancestor），
+    """D-063 阻擋 2／D-064：origin 主線（固定為 MAINLINE_REF）必須存在且是 HEAD 的祖先（git merge-base --is-ancestor），
     否則本機可 reset 回舊 commit 藏起已推送的新版本或 REPORT → Refused。回傳 (origin 主線 commit, HEAD commit)。"""
     om = git.origin_main()
     if not om:
-        raise Refused('找不到 origin 主線（refs/remotes/origin/main）；請先 git fetch origin，拒跑')
+        raise Refused(f'找不到 origin 主線 {MAINLINE_REF}（D-064 固定設定，不遞補）；請先 git fetch origin，拒跑')
     head = git.head_commit()
     if not git.is_ancestor(om, head):
-        raise Refused(f'origin 主線 {str(om)[:12]} 不是 HEAD {str(head)[:12]} 的祖先（本機落後或分岔；請先合併 origin/main），拒跑')
+        raise Refused(f'origin 主線 {str(om)[:12]} 不是 HEAD {str(head)[:12]} 的祖先（本機落後或分岔；請先合併 origin 主線），拒跑')
     return om, head
 
 

@@ -3,7 +3,7 @@ MIX-05 附帶報告工具 T1／T2／T4：待裁決問題（OPEN_QUESTIONS）
 依據：agents/mix05/GOV_ADDENDUM_PREREG.txt v2.2（實測 sha256 8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b＝D-050 定版值）；
       DECISIONS D-044～D-051；MON-A2（agents/data_monitor/mon_a/AUDIT2_MON_A.txt）。撰寫 2026-12-08（UTC）。
 原則：條文沒寫到的地方不自行發明；有歧義時程式先採「取嚴」讀法實作，並在此列出，待總監／MON-B 裁決。裁決若與現行實作不同，依 14.3 改程式並重審。
-共 23 題。Q1～Q18 已裁決 D-061（2026-12-08，採取嚴建議）；各題下方「→ 已裁決 D-061」列記裁決與工具處理。Q19～Q23 為 D-063 落實時新增（見文末）。
+共 24 題。Q1～Q18 已裁決 D-061（2026-12-08，採取嚴建議）；各題下方「→ 已裁決 D-061」列記裁決與工具處理。Q19～Q23 為 D-063 落實時新增（見文末），已裁決 D-064；Q24 為 D-064 衍生（交 MON）。
 
 【版本與口徑】
 Q1  benchlib 版本鎖的方向（任務指示與定版文字相反）　［已裁決 D-061］
@@ -109,18 +109,22 @@ Q18 forward_eval_v7 的 F2 放行與 5.0 抄本　［已裁決 D-061］
     → 已裁決 D-061：(b) 以 sha 比對原檔；維持現行。
 
 【D-063（MON-B2 AUDIT2.txt sha 5b7db797…）落實時的待確認事項】
-Q19 MON 測試 T2_NoReissuePath 兩項與 D-063 阻擋 1 字面衝突　［待 MON-B3 確認］
+Q19 MON 測試 T2_NoReissuePath 兩項與 D-063 阻擋 1 字面衝突　［已裁決 D-064：維持；MON 更新測試］
     test_fail_check_then_new_version 第 3 段、test_new_manifest_version 第 2 段：版本「已 commit 但未推送」時，預期 IncompleteInput（仍取 v1／清單未推送＝未完成）。
     D-063 阻擋 1：「凡曾進過 git 的版本，都必須已推送且工作目錄＝HEAD，否則拒跑；只有從未進過 git 的檔案可以算 not_pushed」。
     兩者無法同時成立；工具照 D-063 實作，這兩處現為 Refused（拒跑，比未完成更嚴，且一樣不採用該版本）。請 MON 將兩處斷言改為 Refused。
-Q20 MON 測試 T0_Sha 固定 TEST_LOG b24a46ae 與 7 檔舊 sha　［待 MON-B3 更新］
+Q20 MON 測試 T0_Sha 固定 TEST_LOG b24a46ae 與 7 檔舊 sha　［D-064：交由 MON 更新］
     本輪修改後必然不符；新 sha 見 TEST_LOG 第七節。
-Q21 重要 2 採 (b) 的嚴格度　［請確認］
+Q21 重要 2 採 (b) 的嚴格度　［已裁決 D-064：維持］
     實作：RUNLOG_T2.txt 只要存在（工作目錄或 git 任何 ref），T2 執行前即要求工作目錄＝HEAD、逐版前綴、最後 commit 在 origin 主線；
     即每次執行（含拒跑）留下的紀錄列，須先 commit 並推送才可再跑。這也等於涵蓋 (a)（未 commit 的 REPORT／REFUSED 刪掉也留在已推送的 RUNLOG）。
     代價：每次拒跑後都須先 commit 再重跑。若嫌過嚴，可放寬為「工作目錄以 HEAD 為前綴」，但未 commit 的尾端列可被刪除，故建議維持。
-Q22 「已推送」改為「在 origin 主線上」　［請確認］
+Q22 「已推送」改為「在 origin 主線上」　［已裁決 D-064：維持；主線固定為 MAINLINE_REF＝refs/remotes/origin/claude/trusting-thompson-f9wa47，不遞補］
     D-063 阻擋 2 要求 origin 主線是 HEAD 的祖先；本實作同時把所有「已推送」判斷（交接檔、forward JSON、T1 紀錄、FREEZE、DECISIONS、RUNLOG）
     由「任一遠端分支含該 commit」收緊為「該 commit 是 origin 主線的祖先」（只推到其他分支不算）。
-Q23 次要 2（同一 utc 重複拒跑寫不出 REFUSED 紀錄）　［維持］
+Q23 次要 2（同一 utc 重複拒跑寫不出 REFUSED 紀錄）　［已裁決 D-064：維持］
     D-063 未要求修改；現在 RUNLOG 仍會留一列（file 欄為 -），重跑次數照計。
+Q24 MON 測試 T7_VersionHoles.test_hole_c_real_git_reset 的暫存 origin 推到 main　［D-064 衍生；交由 MON 更新］
+    D-064 主線固定為 MAINLINE_REF（refs/remotes/origin/claude/trusting-thompson-f9wa47），不得採用 origin/main。
+    該測試在 bare origin 推 HEAD:main，基準段預期 IncompleteInput，工具現以「找不到 origin 主線」拒跑。reset 後仍拒跑（安全行為不變）。
+    請 MON 把該測試的 push 目標改為 HEAD:claude/trusting-thompson-f9wa47（或改用 C.MAINLINE_REF）。
