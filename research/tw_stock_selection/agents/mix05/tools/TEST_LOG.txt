@@ -1,54 +1,47 @@
-MIX-05 附帶報告工具 T1／T2／T4 測試紀錄（TEST_LOG）— D-067 修正版（MON-B5 阻擋 1 修法 a～d；重要 1 平行推送與授權重跑）
+MIX-05 附帶報告工具 T1／T2／T4 測試紀錄（TEST_LOG）— D-068 修正版（MON-B6 阻擋 1：覆核 3d；重要 (a) PASS 即終局、(b) 授權列引用編號與打斷 commit）
 ==========================================================================================
-執行 UTC 開始 2026-12-08T08:23:21Z；python 3.13.18、numpy 2.5.3、pandas 3.0.5、scipy 1.18.1；python3 -I -B -W ignore
-命令：TMPDIR=<scratchpad>/tt17 python3 -I -B -W ignore agents/mix05/tools/test_govadd.py -v   （測試輸出全寫在 TMPDIR，不寫 agents/mix05/）
+執行 UTC 開始 2026-12-08T08:43:17Z；python 3.13.18、numpy 2.5.3、pandas 3.0.5、scipy 1.18.1；python3 -I -B -W ignore
+命令：TMPDIR=<scratchpad>/tt18 python3 -I -B -W ignore agents/mix05/tools/test_govadd.py -v   （測試輸出全寫在 TMPDIR，不寫 agents/mix05/）
       TMPDIR=/dev/shm/monrun python3 -I -B -W ignore agents/data_monitor/mon_b/test_mon_b.py -v   （跑完即刪）
 定版核對：GOV_ADDENDUM_PREREG.txt sha256 實測 8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b（＝D-050 定版值）；第一節凍結檔 sha 全部相符。
 資料紀律：只用合成資料；合成報酬日期全部 ≤ 2026-11-30；未讀 live_tracking、NEW-06*、MIX-07 序列、被排除資料夾、MIX-05 前推序列與 nav_hist 真實內容；
           真 git 測試只在 TMPDIR 建暫存 repo 與 bare origin（file://）；本輪未連外網；未改任何帳本或 governance 檔；未 commit；暫存檔跑完即刪。
-結果：工具測試 107 項全部通過（OK），結束碼 0（D-066 版 99 項＋D-067 新增 8 項）。
-      MON-B 測試 55 項：53 通過、2 不通過，均屬「舊 sha／規格已變」：
-        T0_Sha.test_tool_files_match_test_log：固定舊 TEST_LOG 與舊 sha，改檔後必然不符（新 sha 見第七節）。
-        T9_D065.test_l2_honest_passes：唯一 NG 為新增的 4c（D-067 c）。MON 的合成 REPORT 未記採用版本（freeze_receipt_q4 無 k／file／sha256，
-          manifest_check_q5 無 file／sha256／manifest_file），核對檔內容也不是固定 TAB 格式（無 result 列），依 D-067 c 必然 NG；
-          工具測試 TestD066.test_c_honest_passes_a_b 以完整欄位的同一情境驗證 PASS。請 MON 補上述欄位後更新。
-      test_l2_fake_start_commit、test_l2_hidden_v2_via_merge、test_l2_parallel_unrelated_commit、test_l2_unpushed_report_fails 皆通過。
+結果：工具測試 111 項全部通過（OK），結束碼 0（D-067 版 107 項＋D-068 新增 4 項）。
+      MON-B 測試 56 項：55 通過、1 不通過：T0_Sha.test_tool_files_match_test_log（固定舊 TEST_LOG 與舊 sha，改檔後必然不符；新 sha 見第七節）。
+      test_l2_post_start_push_before_report（MON-B6 阻擋 1 的證據）改為通過：3d NG、FAIL。l2_honest、l2_fake_start、l2_merge、l2_parallel 皆通過。
+      MON 測試因新規格須調整者：只有 T0 的固定 sha。另請注意：覆核項目由 15 項增為 16 項（加 3d）；DIRECTOR-RERUN 列格式新增 interrupt 欄（舊格式不再承認）；
+      測試中的 git commit 時間須依建立順序遞增（D-068 b 以 commit 時間判事後製造），本工具測試以 GIT_COMMITTER_DATE 固定遞增。
 
-一、D-067 對應的修改與測試
-  修法 a  verify 由 git 歷史推導 S（RUNLOG 中該 REPORT 列緊鄰的 START 列，沿 RUNLOG 歷史 topo 順序首次出現的 commit）；
-          REPORT 自報 start_commit、origin_main_commit、START 時間須＝S；3a 與第 4 項一律以 S 為準（govadd_t2_calc.derive_start、verify_clone 3b）。
-          測試 TestD067.test_fake_start_commit_fails（3b、3a NG）。
-  修法 b  START 列 origin_main＝S 的第一個 parent：verify 3c；工具端 require_open_start 於 --real 前即拒跑。
-          測試 TestD067.test_start_parent_mismatch_fails、TestD065.test_start_discarded_and_open。
-  修法 c  REPORT 採用的收件檔、核對檔＝S 時已推送最大 k，且該核對檔 result＝PASS、manifest_file 相符：verify 4c。
-          測試 TestD067.test_full_table_but_used_v1_fails（版本表完整、採用 v1 → 只有 4c NG）。
-  修法 d  上列兩情境皆為回歸測試；MON 的 test_l2_fake_start_commit 亦通過。
-  重要 1  只有 3a 因平行 commit NG → verdict＝未完成（平行推送）（覆核列 result=INCOMPLETE-PARALLEL）；DECISIONS 的 DIRECTOR-RERUN 列（README 第十四節）
-          授權後：--start 為前版附加 VOID 列再附加 START；--real 寫 REPORT_<D>_v<n>.json（judge／excess 檔名加 _v<n>），前版保留，
-          voided_reports 計入重跑次數；verify 第 7 項核對授權列在 S 時的 DECISIONS、VOID 列在新 START 前、前版確被平行推送打斷。
-          研究分支凍結營運規則寫入 README 第十四節。
-          測試 TestD067.test_parallel_commit_incomplete、test_parallel_then_authorized_rerun_passes、test_parallel_rerun_without_authorization_fails、
-          test_rerun_row_format_strict；串接 TestD062Chain.test_2029_parallel_rerun（實際 T2.start_real／run_real 路徑：未授權拒跑、授權後寫 v2）。
-  覆核項目由 9 項改為 13 項（1、2、3、3b、3c、3a、4×3、4c、5、6、7）；TestD062Chain.test_verify_clone 三年皆 PASS（2029 為 v2）。
+一、D-068 對應的修改與測試
+  阻擋 1（3d） verify 檢查 git rev-list --ancestry-path S..<REPORT 結束 commit> 的每個 commit：不得是合併；只准改本次輸出與 RUNLOG 的本 REPORT 追加列；
+          夾入他人 commit → 未完成（平行推送）；改到 MON 檔／gov_addendum 其他檔、governance（含 DECISIONS）、forward、鎖定檔或改寫 RUNLOG → FAIL
+          （govadd_t2_calc.interruption）。
+          測試 TestD067.test_d068_freeze_mon_fail_fails（凍結期 MON 推 v3＝FAIL → 3d NG、FAIL）、test_d068_freeze_other_commit_incomplete。
+  重要 (a)  已有 MON-VERIFY result=PASS 列的 REPORT 不得作廢：工具 next_report 拒跑；覆核第 7 項 NG。測試 test_d068_void_after_pass_refused。
+  重要 (b)  DIRECTOR-RERUN 列新增 interrupt=<40hex>，decision 編號須已列在 DECISIONS 表；覆核核對 interrupt commit 存在、屬前版的平行或夾入 commit、
+          且 commit 時間早於前版 REPORT 結束 commit。測試 test_d068_posthoc_parallel_rejected（REPORT 推送後才製造的平行 commit → 第 7 項 NG）、
+          test_rerun_row_format_strict；串接 TestD062Chain.test_2029_parallel_rerun 與 test_verify_clone（14 項，三年 PASS）。
+  README 第十三、十四節同步更新（3d、第 7 項、DIRECTOR-RERUN 格式、PASS 即終局）。
 
-二、MON-B 測試 agents/data_monitor/mon_b/test_mon_b.py（sha256 36f54ce898f99f582ccf253a6b1b353beaa418317f81c96b1d33c07bedcb18cd，未修改）
-  Ran 55 tests；數值核對表：<TMPDIR>/monb_numcheck.tsv（435 列，DIFF 0）
+二、MON-B 測試 agents/data_monitor/mon_b/test_mon_b.py（sha256 24fd2e5b03f9958f4d26234887ec3ef5aa044f8fc93f1b26ff0ce4ee4b1c13d3，未修改）
+  Ran 56 tests；數值核對表：<TMPDIR>/monb_numcheck.tsv（435 列，DIFF 0）
     HOLE a_dirty: Refused：D-063 阻擋 1：MANIFEST_CHECK_2027-12-31_v2.txt 曾進過 git，須已推送且工作目錄＝HEAD：MANIFEST_CHECK_2027-12-31_v2.txt 工作目錄內容與 git HEAD 不同，拒跑
     HOLE b2_receipt: Refused：D-063 阻擋 1：FREEZE_RECEIPT_2027-12-31_v2.txt 曾進過 git，須已推送且工作目錄＝HEAD：FREEZE_RECEIPT_2027-12-31_v2.txt 工作目錄內容與 git HEAD 不同，拒跑
     HOLE b_deleted: Refused：D-063 阻擋 1：MANIFEST_CHECK_2027-12-31_v2.txt 曾進過 git，須已推送且工作目錄＝HEAD：MANIFEST_CHECK_2027-12-31_v2.txt 尚未 commit（git HEAD 沒有 MANIFEST_CHECK_2027-12-31_v2.txt），拒跑
     HOLE c2_report: reset 後：REPORT_2027-12-31.json 已產出過（同一評估日只寫一次；含 git 所有 ref）；prior_runs＝1
-    HOLE c_reset: Refused：origin 主線 c749a0d71798 不是 HEAD 4f7ca0168037 的祖先（本機落後或分岔；請先合併 origin 主線），拒跑
-    HOLE f_backward: Refused：本機 refs/remotes/origin/claude/trusting-thompson-f9wa47＝4f7ca0168037 與遠端研究分支 c749a0d71798 不同（本機偽造或未 git fetch；D-065），拒跑
-    HOLE f_forward: Refused：本機 refs/remotes/origin/claude/trusting-thompson-f9wa47＝87c0d6808889 與遠端研究分支 c749a0d71798 不同（本機偽造或未 git fetch；D-065），拒跑
+    HOLE c_reset: Refused：origin 主線 a1af4e56cefc 不是 HEAD 2c50c3ba4251 的祖先（本機落後或分岔；請先合併 origin 主線），拒跑
+    HOLE f_backward: Refused：本機 refs/remotes/origin/claude/trusting-thompson-f9wa47＝e115f38c1beb 與遠端研究分支 45d1cbddc827 不同（本機偽造或未 git fetch；D-065），拒跑
+    HOLE f_forward: Refused：本機 refs/remotes/origin/claude/trusting-thompson-f9wa47＝4f1f084ac29c 與遠端研究分支 45d1cbddc827 不同（本機偽造或未 git fetch；D-065），拒跑
     HOLE g_runlog_discard: 丟棄後 check_runlog 通過，n_prior_runs＝0
-    HOLE l1_cwd_insteadof: ls-remote(https://github.com/a4064940649-coder/-) 在 cwd＝自建 repo 時回傳 None（偽造 commit 08d010bbad63）
+    HOLE l1_cwd_insteadof: ls-remote(https://github.com/a4064940649-coder/-) 在 cwd＝自建 repo 時回傳 None（偽造 commit d7f983c41854）
     HOLE l1_http_config: Refused：git 設定有 http.*／core.gitProxy（['http.sslverify', 'http.curloptresolve']；可改導連線；D-066），拒跑
-    HOLE l2_fake_start: verify_clone → FAIL；OK 1 主線＝遠端研究分支且為 HEAD 祖先；OK 2 REPORT 已在遠端研究分支；OK 3 各 REPORT 的 origin_main；NG 3b S＝git 歷史中 START 列首次出現；OK 3c START 列的 origin_main＝；NG 3a 遠端研究分支在 S 之後沒有平行推送（以 ；OK 4 版本表 receipt（S 時已存在的版本須；OK 4 版本表 mcheck（S 時已存在的版本須全；OK 4 版
-    HOLE l2_honest: verify_clone → FAIL；OK 1 主線＝遠端研究分支且為 HEAD 祖先；OK 2 REPORT 已在遠端研究分支；OK 3 各 REPORT 的 origin_main；OK 3b S＝git 歷史中 START 列首次出現；OK 3c START 列的 origin_main＝；OK 3a 遠端研究分支在 S 之後沒有平行推送（以 ；OK 4 版本表 receipt（S 時已存在的版本須；OK 4 版本表 mcheck（S 時已存在的版本須全；OK 4 版本表 m
-    HOLE l2_merge: verify_clone → FAIL；OK 1 主線＝遠端研究分支且為 HEAD 祖先；OK 2 REPORT 已在遠端研究分支；OK 3 各 REPORT 的 origin_main；OK 3b S＝git 歷史中 START 列首次出現；OK 3c START 列的 origin_main＝；NG 3a 遠端研究分支在 S 之後沒有平行推送（以 ；OK 4 版本表 receipt（S 時已存在的版本須；OK 4 版本表 mcheck（S 時已存在的版本須全；OK 4 版本表 ma
-    HOLE l2_parallel: verify_clone → FAIL；OK 1 主線＝遠端研究分支且為 HEAD 祖先；OK 2 REPORT 已在遠端研究分支；OK 3 各 REPORT 的 origin_main；OK 3b S＝git 歷史中 START 列首次出現；OK 3c START 列的 origin_main＝；NG 3a 遠端研究分支在 S 之後沒有平行推送（以 ；OK 4 版本表 receipt（S 時已存在的版本須；OK 4 版本表 mcheck（S 時已存在的版本須全；OK 4 版本表
+    HOLE l2_fake_start: verify_clone → FAIL；OK 1 主線＝遠端研究分支且為 HEAD 祖先；OK 2 REPORT 已在遠端研究分支；OK 3 各 REPORT 的 origin_main；NG 3b S＝git 歷史中 START 列首次出現；OK 3c START 列的 origin_main＝；NG 3a 遠端研究分支在 S 之後沒有平行推送（以 ；OK 3d S 到 REPORT 之間只有本次輸出與 ；OK 4 版本表 receipt（S 時已存在的版本須；OK 4 版
+    HOLE l2_honest: verify_clone → PASS；OK 1 主線＝遠端研究分支且為 HEAD 祖先；OK 2 REPORT 已在遠端研究分支；OK 3 各 REPORT 的 origin_main；OK 3b S＝git 歷史中 START 列首次出現；OK 3c START 列的 origin_main＝；OK 3a 遠端研究分支在 S 之後沒有平行推送（以 ；OK 3d S 到 REPORT 之間只有本次輸出與 ；OK 4 版本表 receipt（S 時已存在的版本須；OK 4 版本表 m
+    HOLE l2_merge: verify_clone → FAIL；OK 1 主線＝遠端研究分支且為 HEAD 祖先；OK 2 REPORT 已在遠端研究分支；OK 3 各 REPORT 的 origin_main；OK 3b S＝git 歷史中 START 列首次出現；OK 3c START 列的 origin_main＝；NG 3a 遠端研究分支在 S 之後沒有平行推送（以 ；OK 3d S 到 REPORT 之間只有本次輸出與 ；OK 4 版本表 receipt（S 時已存在的版本須；OK 4 版本表 mc
+    HOLE l2_parallel: verify_clone → FAIL；OK 1 主線＝遠端研究分支且為 HEAD 祖先；OK 2 REPORT 已在遠端研究分支；OK 3 各 REPORT 的 origin_main；OK 3b S＝git 歷史中 START 列首次出現；OK 3c START 列的 origin_main＝；NG 3a 遠端研究分支在 S 之後沒有平行推送（以 ；OK 3d S 到 REPORT 之間只有本次輸出與 ；OK 4 版本表 receipt（S 時已存在的版本須；OK 4 版本表
+    HOLE l2_post_start: verify_clone → FAIL；OK 1 主線＝遠端研究分支且為 HEAD 祖先；OK 2 REPORT 已在遠端研究分支；OK 3 各 REPORT 的 origin_main；OK 3b S＝git 歷史中 START 列首次出現；OK 3c START 列的 origin_main＝；OK 3a 遠端研究分支在 S 之後沒有平行推送（以 ；NG 3d S 到 REPORT 之間只有本次輸出與 ；OK 4 版本表 receipt（S 時已存在的版本須；OK 4 版
     HOLE l2_unpushed: verify_clone → FAIL；OK 1 主線＝遠端研究分支且為 HEAD 祖先；NG 前置／格式
-    HOLE verify_cli: rc=4；NG  前置／格式：Refused：remote.origin.url（file://<TMPDIR>/monb_vc_yxt59_s3/R.git）與固定遠端 https://github.com/a4064940649-coder/- 不同（D-065），拒跑
+    HOLE verify_cli: rc=4；NG  前置／格式：Refused：remote.origin.url（file://<TMPDIR>/monb_vc_q7fqo1rq/R.git）與固定遠端 https://github.com/a4064940649-coder/- 不同（D-065），拒跑
 
 三、unittest 逐項結果（工具測試）
   test_load_series_tamper (__main__.TestChain.test_load_series_tamper) ... ok
@@ -114,6 +107,10 @@ MIX-05 附帶報告工具 T1／T2／T4 測試紀錄（TEST_LOG）— D-067 修�
   test_i3_no_duplicate_rel (__main__.TestD066.test_i3_no_duplicate_rel) ... ok
   第一層 1：cwd 落在自建 repo（設 insteadOf 把 REMOTE_URL 改到假遠端）時，ls-remote 不得讀到該設定。不連外網（代理指 127.0.0.1:9）。 ... ok
   test_l1_http_config_refused_and_url_normalized (__main__.TestD066.test_l1_http_config_refused_and_url_normalized) ... ok
+  D-068 3d：S 之後、REPORT 之前 MON 推送核對 v3＝FAIL（S 的後代，非平行）；REPORT 以 v2 接在其上 → 3d NG、verdict＝FAIL（不得授權重跑）。 ... ok
+  D-068 3d：S 與 REPORT 之間夾了他人無關 commit → 3d NG、verdict＝未完成（平行推送）。 ... ok
+  D-068 b：REPORT 推送後才以舊 commit 為基底製造平行 commit 並合併 → 前版看似被打斷，但 interrupt commit 時間晚於前版 REPORT → 第 7 項 NG。 ... ok
+  D-068 a：前版已有 MON-VERIFY PASS 列 → 工具 next_report 拒跑；硬做的 v2 覆核第 7 項 NG。 ... ok
   d：REPORT 手改 start_commit／origin_main_commit＝c1 → S 由 git 推導（START 列首次出現於與 c2 平行的 commit）→ 3b、3a NG。 ... ok
   c、d：版本表照實列出 v1、v2（v2＝FAIL），但 REPORT 標示採用 v1 → 4c NG（其餘 OK）。 ... ok
   重要 1：平行 commit 在 REPORT 之後合併 → result FAIL、verdict＝未完成（平行推送）（只有 3a NG）。 ... ok
@@ -211,8 +208,9 @@ MIX-05 附帶報告工具 T1／T2／T4 測試紀錄（TEST_LOG）— D-067 修�
   受審 repo 的 .git/config 只檢查 insteadOf 與 remote.origin.url；http.proxy、http.sslVerify、http.sslCAInfo、http.curloptResolve ... ok
   MON-B5 新漏洞：REPORT 是可手寫的文字檔，verify_clone 直接採信 REPORT 自報的 start_commit。 ... ok
   MON-B4 阻擋 1 的回歸：工具照實記錄 start_commit＝c3（與 c2 平行）→ 3a 擋下。 ... ok
-  正面：誠實流程（START 在 c2 之後、版本表完整）→ PASS（覆核不是一律 FAIL）。 ... FAIL
+  正面：誠實流程（START 在 c2 之後、版本表完整）→ PASS（覆核不是一律 FAIL）。 ... ok
   （重要，記錄現況）共用研究分支上，其他代理人與 START 平行、只改無關檔案的 commit 也會使 3a NG； ... ok
+  MON-B6：START（S）推送後、REPORT 推送前，主線又有 MON 的核對 v3＝FAIL（S 的後代，不算平行）。 ... ok
   test_l2_unpushed_report_fails (__main__.T9_D065.test_l2_unpushed_report_fails) ... ok
   題 3（MON-B5 改用小型合成 repo，不 clone 實際 repo）：file:// 全新 clone 上執行 CLI --verify（子程序，唯讀）。 ... ok
 
@@ -237,11 +235,11 @@ MIX-05 附帶報告工具 T1／T2／T4 測試紀錄（TEST_LOG）— D-067 修�
   延伸未涵蓋 oos_end：預期 拒絕，實得 拒絕（未完成（輸入不符）） → OK
 
 七、受測程式 sha256
-  b391869af16c15609efda081f016b5161ab1517bb171736fa6070cd2b2a6ff87  govadd_common.py
+  c52c4d3cec26e35a2aa558eb5c3bd5962af93d7c5bed2b21a31d337f405bd1f9  govadd_common.py
   8a28f16fe0331c877f6a239a7e3d66c01b1fecb621b7f7cb5a4c281451fa32ee  govadd_t1_export.py
-  5cc95c8a98df1860252d8f5a53991e1871c672ad10ed9ec18f5b5edc89aef1c3  govadd_t2_calc.py
+  5662cc13d74c4915e190ca81318e33b3383ef23a102fd49ac62318221151e3da  govadd_t2_calc.py
   02a2d17ccaad15786cf4541e09072b5aaf86291e145965682e03e37466632d78  govadd_t4_manifest.py
-  a7ce2a33e1ee660049c4755ee77847583c381186eb98d9e7c0775676cc96592b  test_govadd.py
-  7daa1ba1489844164620a38ce7bd2dbb651b1de617accd034978b65cc65dc3c9  README.txt
+  248af358dcfcc8ddd9f4e7e4c62c0df3b520d6e8795331bc211639e8b5859879  test_govadd.py
+  91750e33aad043fedc112fd236348e0fa3c9088a441c773937074e7f8dff76d6  README.txt
   cc121f2ae724130a937882ee6105355bb651b645d2ef938dd396691597bb62dd  OPEN_QUESTIONS.txt
   （CODE_GOVADD.sha256 依 MON-B 3 由 MON-B 稽核後寫入 gov_addendum/，本工具不寫。REMOTE_URL 常數在 govadd_common.py 內，隨其 sha 鎖定。）

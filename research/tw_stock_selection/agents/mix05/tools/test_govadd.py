@@ -1016,6 +1016,7 @@ class SimRepo:
         tip = max(self.pushed) if self.pushed else None                     # 主線最新 commit（D-065 START 核對用）
         g = C.SimGit(self.root, self.hist, self.pushed, tip=tip)
         g.parallel = dict(getattr(self, 'parallel', {}))                    # D-067：{START commit: [平行 commit]}
+        g.times = dict(getattr(self, 'times', {}))                          # D-068 b：非 sim commit 的時間
         return g
 
 
@@ -1214,9 +1215,15 @@ class TestD062BenchFix(unittest.TestCase):
 
 
 # ================================================================ D-063（MON-B2 阻擋 1、2，重要 1、2，次要）
+_CLOCK = [1830000000]
+
+
 def _git(d, *a):
     """真 git（只在 TMPDIR 的暫存 repo 與 bare origin 上）；不碰研究 repo。"""
-    env = dict(PATH='/usr/bin:/bin', HOME=str(d), GIT_CONFIG_NOSYSTEM='1', LC_ALL='C', GIT_TERMINAL_PROMPT='0')
+    _CLOCK[0] += 60                                                                   # commit 時間依建立順序嚴格遞增（D-068 b 測試用）
+    t = f'@{_CLOCK[0]} +0000'
+    env = dict(PATH='/usr/bin:/bin', HOME=str(d), GIT_CONFIG_NOSYSTEM='1', LC_ALL='C', GIT_TERMINAL_PROMPT='0',
+               GIT_COMMITTER_DATE=t, GIT_AUTHOR_DATE=t)
     r = subprocess.run(['/usr/bin/git', '-C', str(d), '-c', 'user.name=govadd-test', '-c', 'user.email=govadd@invalid',
                         '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', *a], capture_output=True, env=env)
     assert r.returncode == 0, r.stderr
@@ -1698,19 +1705,27 @@ def _l2_scenario(mode, E):
     c1 = commit('c1')
     put(C.manifest_check_name(E, 2), mcheck(2, 'FAIL' if mode in ('merge', 'fake_start', 'used_v1') else 'PASS'))
     c2 = commit('c2 MON')
-    par = mode in ('parallel', 'rerun', 'rerun_noauth')
-    if par:
+    par = mode in ('parallel', 'rerun', 'rerun_noauth', 'rerun_after_pass', 'rerun_posthoc')
+    rerun = mode.startswith('rerun')
+    if par and mode != 'rerun_posthoc':
         w2 = d / 'w2'
         _git(d, 'clone', '-q', '--branch', ML, str(R), str(w2))
         (w2 / 'other.txt').write_text('unrelated research note\n')
         _git(w2, 'add', '-A')
         _git(w2, 'commit', '-qm', 'other agent')
+        res['interrupt'] = _git(w2, 'rev-parse', 'HEAD')
     if not honest:
         _git(w, 'reset', '-q', '--hard', c1)
         os.remove(gov / C.manifest_check_name(E, 2)) if (gov / C.manifest_check_name(E, 2)).exists() else None
     base = c2 if honest else c1
     runlog('2028-01-31T00:00:00Z', E, 'START', '-', '-', f'decisions_sha256={"0" * 64} origin_main={base}')
     S = commit('START', push=honest)
+    if mode == 'freeze_fail':                                                      # D-068 3d：凍結期間 MON 推送核對 v3＝FAIL（S 的後代）
+        put(C.manifest_check_name(E, 3), mcheck(3, 'FAIL'))
+        commit('MON v3 FAIL during freeze')
+    if mode == 'freeze_other':                                                     # 凍結期間他人推送無關檔
+        (w / 'other.txt').write_text('note\n')
+        commit('other agent during freeze')
     claim = c1 if mode == 'fake_start' else S
     report(f'REPORT_{E}.json', claim, '2028-01-31T00:00:00Z', '2028-02-01T00:00:00Z', 1 if mode in ('merge', 'fake_start', 'used_v1') else 2,
            (1,) if not honest else (1, 2))
@@ -1727,15 +1742,28 @@ def _l2_scenario(mode, E):
         _git(w, 'add', '-A')
         _git(w, 'commit', '-qm', 'rewritten')
         _git(w, 'push', '-q', '--force', 'origin', 'HEAD:' + ML)
+    if mode == 'rerun_posthoc':                                                    # REPORT 推送後才以舊 commit 為基底製造平行 commit
+        w2 = d / 'w2'
+        _git(d, 'clone', '-q', '--branch', ML, str(R), str(w2))
+        _git(w2, 'reset', '-q', '--hard', c2)
+        (w2 / 'other.txt').write_text('made after the fact\n')
+        _git(w2, 'add', '-A')
+        _git(w2, 'commit', '-qm', 'post-hoc parallel')
+        res['interrupt'] = _git(w2, 'rev-parse', 'HEAD')
     if par:
         _git(w2, 'pull', '-q', '--no-rebase', '--no-edit', 'origin', ML)
         _git(w2, 'push', '-q', 'origin', 'HEAD:' + ML)
-    if mode in ('rerun', 'rerun_noauth'):
+    if rerun:
         _git(w, 'pull', '-q', '--no-rebase', '--no-edit', 'origin', ML)
         v1 = f'REPORT_{E}.json'
-        if mode == 'rerun':
+        if mode != 'rerun_noauth':
             with open(dec, 'a', encoding='utf-8') as f:
-                f.write(f'DIRECTOR-RERUN eval_date={E} void={v1} sha256={C.sha_file(gov / v1)} reason=PARALLEL-PUSH decision=D-067 date=2028-02-03\n')
+                f.write('| 日期 | 編號 |\n|---|---|\n| 2028-02-03 | D-067 | 平行推送打斷，授權重跑 |\n')
+                if mode == 'rerun_after_pass':
+                    f.write(f'MON-VERIFY report={v1} sha256={C.sha_file(gov / v1)} report_commit={"0" * 40} mainline={"0" * 40} '
+                            f'result=PASS auditor=MON-C date=2028-02-02\n')
+                f.write(f'DIRECTOR-RERUN eval_date={E} void={v1} sha256={C.sha_file(gov / v1)} interrupt={res["interrupt"]} '
+                        f'reason=PARALLEL-PUSH decision=D-067 date=2028-02-03\n')
             commit('director authorizes rerun')
         g = C.GitRepo(w, remote_url=C.ORIGIN_CONFIGURED)
         out = C.OutDir(gov, official=False)
@@ -1752,7 +1780,7 @@ def _l2_scenario(mode, E):
     clone = d / 'mon_c_clone'
     _git(d, 'clone', '-q', '--branch', ML, f'file://{R}', str(clone))
     res['verify'] = T2.verify_clone(clone, E, git=C.GitRepo(clone, remote_url=C.ORIGIN_CONFIGURED), gov_rel='gov_addendum',
-                                    today='2028-02-06', dec_rel='governance/DECISIONS.md')
+                                    today='2028-02-06', dec_rel='governance/DECISIONS.md', protect=('governance/', 'forward/'))
     return res
 
 
@@ -1829,10 +1857,41 @@ class TestD067(unittest.TestCase):
         self.assertEqual(r['result'], 'FAIL')
         self.assertEqual(self._ng(r), ['7 '], r['checks'])
 
+    def test_d068_freeze_mon_fail_fails(self):
+        """D-068 3d：S 之後、REPORT 之前 MON 推送核對 v3＝FAIL（S 的後代，非平行）；REPORT 以 v2 接在其上 → 3d NG、verdict＝FAIL（不得授權重跑）。"""
+        r = _l2_scenario('freeze_fail', self.E)['verify']
+        self.assertEqual((r['result'], r['verdict']), ('FAIL', 'FAIL'), r['checks'])
+        self.assertEqual(self._ng(r), ['3d'], r['checks'])
+
+    def test_d068_freeze_other_commit_incomplete(self):
+        """D-068 3d：S 與 REPORT 之間夾了他人無關 commit → 3d NG、verdict＝未完成（平行推送）。"""
+        r = _l2_scenario('freeze_other', self.E)['verify']
+        self.assertEqual((r['result'], r['verdict']), ('FAIL', T2.PARALLEL_VERDICT), r['checks'])
+        self.assertEqual(self._ng(r), ['3d'])
+
+    def test_d068_void_after_pass_refused(self):
+        """D-068 a：前版已有 MON-VERIFY PASS 列 → 工具 next_report 拒跑；硬做的 v2 覆核第 7 項 NG。"""
+        res = _l2_scenario('rerun_after_pass', self.E)
+        self.assertIn('PASS 即終局', str(res['next']))
+        self.assertEqual(self._ng(res['verify']), ['7 '], res['verify']['checks'])
+        self.assertIn('PASS 即終局', [c for c in res['verify']['checks'] if c['check'].startswith('7')][0]['detail'])
+
+    def test_d068_posthoc_parallel_rejected(self):
+        """D-068 b：REPORT 推送後才以舊 commit 為基底製造平行 commit 並合併 → 前版看似被打斷，但 interrupt commit 時間晚於前版 REPORT → 第 7 項 NG。"""
+        res = _l2_scenario('rerun_posthoc', self.E)
+        r = res['verify']
+        self.assertEqual(self._ng(r), ['7 '], r['checks'])
+        self.assertIn('事後製造', [c for c in r['checks'] if c['check'].startswith('7')][0]['detail'])
+
     def test_rerun_row_format_strict(self):
         E = self.E
-        good = f'DIRECTOR-RERUN eval_date={E} void=REPORT_{E}.json sha256={"a" * 64} reason=PARALLEL-PUSH decision=D-067 date=2028-02-03'
+        good = (f'DIRECTOR-RERUN eval_date={E} void=REPORT_{E}.json sha256={"a" * 64} interrupt={"b" * 40} reason=PARALLEL-PUSH '
+                f'decision=D-067 date=2028-02-03')
         self.assertEqual(len(C.rerun_authorizations(good, E)), 1)
+        self.assertFalse(C.rerun_authorizations(good, E)[(f'REPORT_{E}.json', 'a' * 64)]['decision_listed'])
+        self.assertTrue(C.rerun_authorizations('| 2028-02-03 | D-067 | x |\n' + good, E)[(f'REPORT_{E}.json', 'a' * 64)]['decision_listed'])
+        with self.assertRaises(C.Refused):                                           # D-068 b：舊格式（無 interrupt）不承認
+            C.rerun_authorizations(good.replace(f' interrupt={"b" * 40}', ''), E)
         with self.assertRaises(C.Refused):
             C.rerun_authorizations(good + '\n' + good.replace('PARALLEL-PUSH', 'OTHER'), E)
         self.assertEqual(C.rerun_authorizations(good, '2028-12-31'), {})
@@ -2170,12 +2229,14 @@ class TestD062Chain(unittest.TestCase):
         L['t2_29'] = cls._t2(E, '2030-01-13T00:00:00Z')
         # ---- D-067 重要 1：2029 的 REPORT 推送後被平行 commit 打斷（SimGit 以 parallel 模擬）→ 未授權不得重跑；總監授權後以新 START 重跑 v2
         s1 = json.loads((cls.gov / f'REPORT_{E}.json').read_text(encoding='utf-8'))['inputs']['start_d065']['start_commit']
-        cls.repo.parallel = {s1: ['simPARALLEL']}
-        L['verify_29_v1'] = T2.verify_clone(cls.d, E, git=cls.repo.git(), gov_rel='gov_addendum', today='2030-01-19', dec_rel='governance/DECISIONS.md')
+        x = 'ab' * 20                                                                # 合成的平行 commit（時間早於前版 REPORT）
+        cls.repo.parallel, cls.repo.times = {s1: [x]}, {x: 1}
+        L['verify_29_v1'] = T2.verify_clone(cls.d, E, git=cls.repo.git(), gov_rel='gov_addendum', today='2030-01-19',
+                                            dec_rel='governance/DECISIONS.md', protect=())
         L['t2_29_rerun_noauth'] = cls._t2(E, '2030-01-20T00:00:00Z')
         with open(cls.dec, 'a', encoding='utf-8') as f:
-            f.write(f'DIRECTOR-RERUN eval_date={E} void=REPORT_{E}.json sha256={C.sha_file(cls.gov / f"REPORT_{E}.json")} '
-                    f'reason=PARALLEL-PUSH decision=D-067 date=2030-01-20\n')
+            f.write(f'| 2030-01-20 | D-067 | 平行推送打斷，授權重跑 |\nDIRECTOR-RERUN eval_date={E} void=REPORT_{E}.json '
+                    f'sha256={C.sha_file(cls.gov / f"REPORT_{E}.json")} interrupt={x} reason=PARALLEL-PUSH decision=D-067 date=2030-01-20\n')
         cls.repo.commit([cls.dec])
         L['t2_29_rerun'] = cls._t2(E, '2030-01-21T00:00:00Z')
 
@@ -2211,7 +2272,7 @@ class TestD062Chain(unittest.TestCase):
                         ('2029-12-31', 'REPORT_2029-12-31_v2.json')):
             r = T2.verify_clone(self.d, E, git=self.repo.git(), gov_rel='gov_addendum', today='2030-02-01', dec_rel='governance/DECISIONS.md')
             self.assertEqual(r['result'], 'PASS', r['checks'])
-            self.assertEqual(len(r['checks']), 13)
+            self.assertEqual(len(r['checks']), 14)
             self.assertTrue(r['row'].startswith(f'MON-VERIFY report={name} sha256='))
         x = self.gov / 'REFUSED_T2_2028-12-31_20290101T000000Z.json'
         x.write_text('{}', encoding='utf-8')

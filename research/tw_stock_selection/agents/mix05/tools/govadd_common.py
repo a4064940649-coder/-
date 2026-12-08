@@ -617,6 +617,29 @@ class GitRepo:
         r = self._run('log', '--topo-order', '--reverse', '--full-history', '--format=%H', tip, '--', self.rel(p))
         return r.stdout.decode().split()
 
+    def ancestry(self, start, end):
+        """D-068 3d：start..end 的 ancestry-path（不含 start、含 end），由舊到新。"""
+        return self._run('rev-list', '--ancestry-path', '--topo-order', '--reverse', f'{start}..{end}').stdout.decode().split()
+
+    def parents(self, commit):
+        r = self._run('rev-list', '--parents', '-n', '1', commit, check=False)
+        return r.stdout.decode().split()[1:] if r.returncode == 0 else []
+
+    def changed_paths(self, commit):
+        """commit 相對第一個 parent 改動的路徑（root commit＝全部檔案）。"""
+        ps = self.parents(commit)
+        args = ('diff', '--name-only', '--no-renames', ps[0], commit) if ps else ('ls-tree', '-r', '--name-only', commit)
+        return [x for x in self._run(*args).stdout.decode('utf-8', 'replace').splitlines() if x]
+
+    def commit_exists(self, commit):
+        return bool(commit) and self._run('cat-file', '-e', f'{commit}^{{commit}}', check=False).returncode == 0
+
+    def commit_time(self, commit):
+        """committer 時間（unix 秒）；不存在 → None。"""
+        if not self.commit_exists(commit):
+            return None
+        return int(self._run('show', '-s', '--format=%ct', commit).stdout.decode().strip())
+
     def mainline_tip_is(self, commit):
         """D-065 重要 1：origin 主線（已與遠端比對）的最新 commit 是否就是 commit。"""
         return self.origin_main() == commit
@@ -694,6 +717,24 @@ class SimGit:
             if m and n and int(n.group(1)) < int(m.group(1)):
                 return b
         return None
+
+    def ancestry(self, start, end):
+        a, b = re.fullmatch(r'sim(\d+)', str(start)), re.fullmatch(r'sim(\d+)', str(end))
+        return [f'sim{k:03d}' for k in range(int(a.group(1)) + 1, int(b.group(1)) + 1)] if a and b else []
+
+    def parents(self, commit):
+        fp = self.first_parent(commit)
+        return [fp] if fp else []
+
+    def changed_paths(self, commit):
+        return sorted(k for k, h in self.history.items() if any(c == commit for c, _ in h))
+
+    def commit_exists(self, commit):
+        return bool(re.fullmatch(r'sim(\d+)', str(commit))) or commit in getattr(self, 'times', {})
+
+    def commit_time(self, commit):
+        m = re.fullmatch(r'sim(\d+)', str(commit))
+        return int(m.group(1)) * 1000 if m else getattr(self, 'times', {}).get(commit)
 
     def first_parent(self, commit):
         m = re.fullmatch(r'sim(\d+)', str(commit))
@@ -1290,7 +1331,8 @@ def count_prior_runs(out, E, git=None, runlog=None, voided=None):
 # ================================================================ REPORT 版本與總監重跑授權（D-067 重要 1；格式見 README 第十四節）
 RERUN_PREFIX = 'DIRECTOR-RERUN'
 RERUN_ROW = re.compile(r'DIRECTOR-RERUN eval_date=(\d{4}-\d{2}-\d{2}) void=(REPORT_\d{4}-\d{2}-\d{2}(?:_v[0-9]+)?\.json) sha256=([0-9a-f]{64}) '
-                       r'reason=PARALLEL-PUSH decision=(D-[0-9]{3,}) date=(\d{4}-\d{2}-\d{2})')
+                       r'interrupt=([0-9a-f]{40}) reason=PARALLEL-PUSH decision=(D-[0-9]{3,}) date=(\d{4}-\d{2}-\d{2})')
+VERIFY_PASS_ROW = re.compile(r'MON-VERIFY report=(\S+) sha256=([0-9a-f]{64}) .*\bresult=PASS\b.*')
 VOID_OUTCOME = 'VOID'
 
 
@@ -1326,10 +1368,21 @@ def rerun_authorizations(text, E):
         if not m:
             bad.append(i)
         elif m.group(1) == E:
-            ok[(m.group(2), m.group(3))] = dict(row=ln, decision=m.group(4), date=m.group(5))
+            ok[(m.group(2), m.group(3))] = dict(row=ln, interrupt=m.group(4), decision=m.group(5), date=m.group(6),
+                                                decision_listed=decision_listed(text, m.group(5)))
     if bad:
         raise Refused(f'DECISIONS.md 有格式不符的 DIRECTOR-RERUN 列（第 {bad} 列）→ 不承認任何重跑授權（D-067）')
     return ok
+
+
+def decision_listed(text, d):
+    """D-068 (b)：DECISIONS 表格中有該編號的一列（「| <日期> | D-nnn |」）。"""
+    return bool(re.search(r'^\|[^|\n]*\|\s*' + re.escape(d) + r'\s*\|', text, re.M))
+
+
+def verify_passed(text, name, sha):
+    """D-068 (a)：DECISIONS 已有該 REPORT（檔名＋sha）的 MON-VERIFY result=PASS 列 → PASS 即終局，不得作廢。"""
+    return any((m := VERIFY_PASS_ROW.fullmatch(ln)) and m.group(1) == name and m.group(2) == sha for ln in text.splitlines())
 
 
 def next_report(git, out, E, rows=(), dec_text=None, run_date=None):
@@ -1354,8 +1407,11 @@ def next_report(git, out, E, rows=(), dec_text=None, run_date=None):
     for k, n in vs:
         sha = sha_file(out.root / n)
         a = auth.get((n, sha))
-        if not a or (run_date and a['date'] > run_date):
-            raise Refused(f'{n} 已產出過（同一評估日只寫一次）；只有被平行推送打斷、且 DECISIONS 有總監 DIRECTOR-RERUN 授權列者可重跑（D-067），拒跑')
+        if verify_passed(dec_text, n, sha):
+            raise Refused(f'{n} 已產出過，且 DECISIONS 已有其 MON-VERIFY result=PASS 列：PASS 即終局，不得作廢重跑（D-068 a），拒跑')
+        if not a or (run_date and a['date'] > run_date) or not a['decision_listed']:
+            raise Refused(f'{n} 已產出過（同一評估日只寫一次）；只有被平行推送打斷、且 DECISIONS 有總監 DIRECTOR-RERUN 授權列（引用已列入的 DECISIONS '
+                          f'編號與打斷的 commit）者可重跑（D-067／D-068），拒跑')
         _, c = require_committed_and_pushed(git, out.root / n, n)
         voided.append(dict(k=k, file=n, sha256=sha, commit=c, authorization=a['row']))
     m = len(vs) + 1

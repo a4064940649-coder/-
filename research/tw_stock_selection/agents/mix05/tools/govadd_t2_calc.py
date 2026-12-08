@@ -903,6 +903,70 @@ def derive_start(git, out, E, rows, report_file, tip):
     raise C.Refused(f'git 歷史中找不到 {C.RUNLOG_NAME} 第 {si + 2} 列 START 首次出現的 commit')
 
 
+def _first_with_row(git, out, rows, idx, tip):
+    p = out.root / C.RUNLOG_NAME
+    for c in git.history_topo(p, tip):
+        b = git.blob_at(c, p)
+        try:
+            rs = C.parse_runlog(b.decode('utf-8')) if b else []
+        except (C.Refused, UnicodeDecodeError):
+            continue
+        if len(rs) > idx and rs[idx] == rows[idx]:
+            return c
+    return None
+
+
+def _default_protect():
+    rel = lambda x: str(Path(x).relative_to(C.REPO))                                  # noqa: E731
+    return tuple([rel(C.FWD) + '/', rel(C.GOV_DIR) + '/'] + [rel(C.RS / k) for k in C.LOCKS])
+
+
+def interruption(git, out, E, rows, report_file, tip, clone, protect):
+    """D-068 3d：S（derive_start）到 REPORT 結束 commit（REPORT 檔加入的 commit 與 RUNLOG 中 REPORT 列首次出現的 commit，取後者）之間
+    ancestry-path 上的每個 commit，只准改本次輸出（本版 REPORT、judge、excess、REPORT_INCOMPLETE、REFUSED）與 RUNLOG 的追加列（只准追加本 REPORT 列），
+    不得是合併 commit。回傳 dict(S, srow, si, end, par, others, forbidden)：
+    others＝夾在中間的他人 commit（含合併 commit；比照平行推送）；forbidden＝改到 MON 檔／gov_addendum 其他檔、DECISIONS／governance、forward、鎖定檔，
+    或改寫 RUNLOG（一律 FAIL）；par＝與 S 平行的 commit（3a）。"""
+    S, srow, si = derive_start(git, out, E, rows, report_file, tip)
+    ri = si + 1
+    rc = git.adding_commit(out.root / report_file) if hasattr(git, 'adding_commit') else None
+    rr = _first_with_row(git, out, rows, ri, tip)
+    ends = [c for c in (rc, rr) if c]
+    end = ends[-1] if ends else None
+    if rc and rr and rc != rr:
+        end = rr if git.is_ancestor(rc, rr) else (rc if git.is_ancestor(rr, rc) else None)
+    if not end or not git.is_ancestor(S, end):
+        raise C.Refused(f'{report_file} 的 REPORT 結束 commit 不是 S 的後代（或 REPORT 檔與 RUNLOG 列分處平行分支）')
+    gov_rel = str(Path(os.path.abspath(out.root)).relative_to(Path(os.path.abspath(clone))))
+    n = C.report_version_of(E, report_file) or 1
+    sfx = '' if n == 1 else f'_v{n}'
+    own = re.compile(r'(?:' + re.escape(report_file) + r'|judge_.+_' + re.escape(E + sfx) + r'(?:_extra_floor_[0-9a-f]+)?\.json|'
+                     r'excess_' + re.escape(E + sfx) + r'/.+|REPORT_INCOMPLETE_' + re.escape(E) + r'_[^/]+\.json|REFUSED_T2_' + re.escape(E) + r'_[^/]+\.json)')
+    others, forbidden = [], []
+    rl_rel = f'{gov_rel}/{C.RUNLOG_NAME}'
+    for c in git.ancestry(S, end):
+        if len(git.parents(c)) > 1:
+            others.append((c, '合併 commit'))
+        for path in git.changed_paths(c):
+            if path == rl_rel:
+                b = git.blob_at(c, out.root / C.RUNLOG_NAME)
+                try:
+                    rs = C.parse_runlog(b.decode('utf-8')) if b else None
+                except (C.Refused, UnicodeDecodeError):
+                    rs = None
+                if rs is None or rs[:ri] != rows[:ri] or len(rs) > ri + 1 or (len(rs) == ri + 1 and rs[ri] != rows[ri]):
+                    forbidden.append((c, path + '（非本 REPORT 列的追加）'))
+            elif path.startswith(gov_rel + '/'):
+                if not own.fullmatch(path[len(gov_rel) + 1:]):
+                    forbidden.append((c, path))
+            elif any(path == x or (x.endswith('/') and path.startswith(x)) for x in protect):
+                forbidden.append((c, path))
+            else:
+                others.append((c, path))
+    par = git.parallel_since(S, tip) if git.is_ancestor(S, tip) else None
+    return dict(S=S, srow=srow, si=si, end=end, par=par, others=others, forbidden=forbidden)
+
+
 def _used_versions(git, out, E, S, inp, need):
     """D-067 c：REPORT 實際採用的收件檔、核對檔＝S 時已推送的最大 k（檔名與 sha 相符），且該核對檔（S 時內容）result＝PASS、所指清單＝REPORT 所記。"""
     errs = []
@@ -929,19 +993,22 @@ def _used_versions(git, out, E, S, inp, need):
     return errs
 
 
-def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None, dec_rel=DEC_REL):
+def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None, dec_rel=DEC_REL, protect=None):
     """唯讀覆核（不寫任何檔）：在直接取自遠端的全新 clone 上覆核本評估日最新一版 REPORT。回傳 dict(result, verdict, checks, row)。
     D-067：凡拿來當基準的值一律由 verify 從 git 歷史自行推導，不採信 REPORT／RUNLOG 自報值。
     1 主線＝ls-remote 遠端研究分支且是 HEAD 的祖先；2 REPORT 已在遠端研究分支；3 本 clone 內所有 REPORT*.json 記錄的 origin_main_commit
     都是遠端研究分支的祖先；3b S（START 列首次出現的 commit）＝REPORT 自報的 start_commit＝origin_main_commit；3c START 列 origin_main＝S 的
     第一個 parent；3a S 之後沒有平行推送；4 三張版本表＝S 時已存在的版本；4c 採用版本＝S 時已推送的最大 k 且核對檔 PASS；5 重跑次數；
-    6 RUNLOG 只追加且 REPORT 列 sha 相符；7 第 n≥2 版：前版皆被平行推送打斷、S 時的 DECISIONS 有總監授權列、新 START 前有 VOID 列。
-    只有 3a 因平行推送 NG、其餘全 OK → verdict＝未完成（平行推送）（result 仍為 FAIL；總監可依 README 第十四節授權重跑）。"""
+    6 RUNLOG 只追加且 REPORT 列 sha 相符；7 第 n≥2 版：前版皆被打斷、S 時的 DECISIONS 有總監授權列、新 START 前有 VOID 列。
+    D-068：3d S 到 REPORT 之間的 commit 只准是本次輸出與 RUNLOG 追加列、不得是合併；7 授權列的 interrupt commit 存在、屬前版的打斷 commit
+    （與前版 S 平行或夾在前版 S..REPORT 之間）且時間早於前版 REPORT 結束 commit；前版沒有 MON-VERIFY PASS 列（PASS 即終局）；decision 編號已列入 DECISIONS。
+    NG 只在 3a／3d 且只因他人 commit（無 forbidden）→ verdict＝未完成（平行推送）（result 仍為 FAIL；總監可依 README 第十四節授權重跑）。"""
+    protect = _default_protect() if protect is None else tuple(protect)
     clone = Path(clone)
     git = git or C.GitRepo(clone, remote_url=C.REMOTE_URL)
     out = C.OutDir(clone / gov_rel, official=False)
     checks = []
-    rname, rb, rcommit, om, par = f'REPORT_{E}.json', b'', None, None, None
+    rname, rb, rcommit, om, it = f'REPORT_{E}.json', b'', None, None, None
 
     def ck(name, ok, detail=''):
         checks.append(dict(check=name, ok=bool(ok), detail=str(detail)[:300]))
@@ -969,7 +1036,8 @@ def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None, dec_rel=DEC_RE
                 if c and not git.is_ancestor(c, om):
                     bad.append((n, c))
         ck('3 各 REPORT 的 origin_main_commit 皆為遠端研究分支的祖先', not bad, bad or inp['git_d063']['origin_main_commit'])
-        S, srow, si = derive_start(git, out, E, rows_all, rname, om)
+        it = interruption(git, out, E, rows_all, rname, om, clone, protect)
+        S, srow, si, par = it['S'], it['srow'], it['si'], it['par']
         claim = (inp['git_d063'].get('origin_main_commit'), (inp.get('start_d065') or {}).get('start_commit'),
                  (inp.get('start_d065') or {}).get('start_run_utc'))
         ck('3b S＝git 歷史中 START 列首次出現的 commit；REPORT 自報的 start_commit、origin_main_commit、START 時間皆須相符，S 為主線祖先（D-067 a）',
@@ -978,8 +1046,9 @@ def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None, dec_rel=DEC_RE
         fp = git.first_parent(S)
         ck('3c START 列的 origin_main＝S 的第一個 parent（D-067 b）', bool(m) and fp is not None and m.group(2) == fp,
            f'START origin_main={m and m.group(2)}；S^1={fp}')
-        par = git.parallel_since(S, om) if git.is_ancestor(S, om) else None
         ck('3a 遠端研究分支在 S 之後沒有平行推送（以 git 推導的 S 為準；D-066、D-067 a）', par == [], f'S={S}；平行 commit {par}')
+        ck('3d S 到 REPORT 之間只有本次輸出與 RUNLOG 追加列、無合併 commit（他人 commit → 未完成（平行推送）；改到 MON 檔／DECISIONS／forward／鎖定檔 → FAIL；D-068）',
+           not it['others'] and not it['forbidden'], f'S={S}；REPORT 結束 {it["end"]}；他人 {it["others"][:5]}；禁改 {it["forbidden"][:5]}')
         mc = inp.get('manifest_check_q5') or {}
         need = {}
         for kind, got in (('receipt', inp['freeze_receipt_q4'].get('versions')), ('mcheck', mc.get('check_versions')),
@@ -1010,8 +1079,11 @@ def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None, dec_rel=DEC_RE
         else:
             errs = []
             decb = git.blob_at(S, clone / dec_rel)
+            dect = decb.decode('utf-8', 'replace') if decb else ''
+            headb = git.blob_at(om, clone / dec_rel)
+            headt = headb.decode('utf-8', 'replace') if headb else ''
             try:
-                auth = C.rerun_authorizations(decb.decode('utf-8', 'replace') if decb else '', E)
+                auth = C.rerun_authorizations(dect, E)
             except C.Refused as e:
                 auth = {}
                 errs.append(str(e))
@@ -1020,25 +1092,42 @@ def verify_clone(clone, E, git=None, gov_rel=GOV_REL, today=None, dec_rel=DEC_RE
                 try:
                     b, _ = C.require_committed_and_pushed(git, out.root / n, n)
                     sha = C.sha_bytes(b)
+                    if C.verify_passed(dect, n, sha) or C.verify_passed(headt, n, sha):
+                        errs.append(f'{n}：DECISIONS 已有其 MON-VERIFY result=PASS 列，PASS 即終局，不得作廢（D-068 a）')
                     a = auth.get((n, sha))
                     if not a or a['date'] > srow['run_utc'][:10]:
                         errs.append(f'{n}：S 時的 DECISIONS 沒有（日期不晚於新 START 的）DIRECTOR-RERUN 授權列')
                     if (n, sha) not in vrows:
                         errs.append(f'{n}：RUNLOG 在新 START 之前沒有 VOID 列')
-                    Sj, _, _ = derive_start(git, out, E, rows_all, n, om)
-                    if not (git.is_ancestor(Sj, om) and git.parallel_since(Sj, om)):
-                        errs.append(f'{n}：其 START（{Sj}）之後沒有平行推送，不屬「被平行推送打斷」，不得作廢重跑')
+                    j = interruption(git, out, E, rows_all, n, om, clone, protect)
+                    if j['forbidden']:
+                        errs.append(f'{n}：其 S..REPORT 之間改到禁改檔 {j["forbidden"][:3]}，屬 FAIL，不得作廢重跑')
+                    hits = set(j['par'] or []) | {c for c, _ in j['others']}
+                    if not hits:
+                        errs.append(f'{n}：其 START（{j["S"]}）之後沒有平行推送或夾入的他人 commit，不屬「被打斷」，不得作廢重跑')
+                    if a:
+                        x = a['interrupt']
+                        if not a['decision_listed']:
+                            errs.append(f'{n}：授權列引用的 {a["decision"]} 不在 DECISIONS 表中（D-068 b）')
+                        tx, te = git.commit_time(x), git.commit_time(j['end'])
+                        if tx is None:
+                            errs.append(f'{n}：授權列的 interrupt commit {x} 不存在（D-068 b）')
+                        elif x not in hits:
+                            errs.append(f'{n}：interrupt commit {x[:12]} 不是前版 START 的平行 commit，也不在其 S..REPORT 之間（D-068 b）')
+                        elif te is None or not tx < te:
+                            errs.append(f'{n}：interrupt commit 的時間不早於前版 REPORT 結束 commit（事後製造；D-068 b）')
                 except C.GovAddError as e:
                     errs.append(f'{n}：{e}')
-            ck('7 重跑授權：前版皆被平行推送打斷、S 時的 DECISIONS 有總監授權列、新 START 前有 VOID 列（D-067 重要 1）', not errs,
-               errs or [n for _, n in vers[:-1]])
+            ck('7 重跑授權：前版皆被打斷且未經 PASS、S 時的 DECISIONS 有總監授權列（interrupt commit 核對）、新 START 前有 VOID 列（D-067 重要 1、D-068）',
+               not errs, errs or [n for _, n in vers[:-1]])
     except (C.GovAddError, KeyError, ValueError, TypeError, AttributeError) as e:
         ck('前置／格式', False, f'{type(e).__name__}：{e}')
         rcommit = om = None
         rb = b''
     ok = bool(checks) and all(c['ok'] for c in checks)
-    ng = [c['check'] for c in checks if not c['ok']]
-    verdict = 'PASS' if ok else (PARALLEL_VERDICT if len(ng) == 1 and ng[0].startswith('3a') and par else 'FAIL')
+    ng = [c['check'][:2] for c in checks if not c['ok']]
+    interrupted = bool(it) and not it['forbidden'] and bool(it['par'] or it['others'])
+    verdict = 'PASS' if ok else (PARALLEL_VERDICT if ng and set(ng) <= {'3a', '3d'} and interrupted else 'FAIL')
     tag = {'PASS': 'PASS', 'FAIL': 'FAIL', PARALLEL_VERDICT: 'INCOMPLETE-PARALLEL'}[verdict]
     row = (f'MON-VERIFY report={rname} sha256={C.sha_bytes(rb)} report_commit={rcommit} mainline={om} '
            f'result={tag} auditor=MON-<ID> date={today or C.utc_now()[:10]}')

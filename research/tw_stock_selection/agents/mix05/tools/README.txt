@@ -6,7 +6,8 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
       D-065（MON-B3：ls-remote 比對遠端、MON-C 全新 clone 覆核、兩段式 START、次要 2 項；見第十、十二、十三節）、
       D-066（MON-B4：覆核加 3a、改 4；ls-remote 不讀任何 repo 設定、拒 http.*／core.gitProxy；URL 正規化；總監重跑覆核；見第十、十三節）、
       D-067（MON-B5：覆核的 S 由 git 歷史推導、START 須接在主線最新 commit 上、採用版本＝S 時最大 k 且 PASS；
-      平行推送打斷 → 未完成（平行推送）＋總監授權重跑；研究分支凍結；見第十二～十四節）。
+      平行推送打斷 → 未完成（平行推送）＋總監授權重跑；研究分支凍結；見第十二～十四節）、
+      D-068（MON-B6：覆核加 3d（S..REPORT 之間只准本次輸出與 RUNLOG 追加列）；PASS 即終局；DIRECTOR-RERUN 須引用 DECISIONS 編號與打斷的 commit；見第十三、十四節）。
 程式：govadd_common.py（共用）、govadd_t1_export.py（T1）、govadd_t2_calc.py（T2）、govadd_t4_manifest.py（T4）；測試 test_govadd.py。
 執行一律 python3 -I -B -W ignore；正式模式只寫 agents/mix05/gov_addendum/，且須先有 MON-B 寫入的 gov_addendum/CODE_GOVADD.sha256
 （每列「64 位小寫 sha256、兩個半形空白、檔名」，# 開頭為註解；格式不符或檔名重複一律拒跑，D-062 m3）。
@@ -195,7 +196,7 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
        覆核對象＝本評估日最新一版 REPORT（REPORT_<D>.json，或授權重跑後的 REPORT_<D>_v<n>.json）。
        D-067：凡當作基準的值一律由 verify 從 git 歷史自行推導，不採信 REPORT 或 RUNLOG 的自報值（兩者都可手寫）。
        S＝RUNLOG 中該 REPORT 列（須恰一列，且緊接在本評估日 START 列之後）的 START 列，沿 RUNLOG 的 git 歷史（topo 順序，由舊到新）首次出現的 commit。
-       覆核內容（共 13 項，任一項 NG → rc＝4、result＝FAIL）：
+       覆核內容（共 14 項，任一項 NG → rc＝4、result＝FAIL）：
          1 本機主線＝ls-remote 遠端研究分支，且為 HEAD 的祖先；
          2 REPORT 已在遠端研究分支（已 commit、在主線上、未改過）；
          3 clone 內所有 REPORT*.json 記錄的 origin_main_commit 都是遠端研究分支的祖先（未被 force-push 抹掉）；
@@ -203,16 +204,24 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
          3c START 列 detail 的 origin_main＝S 的第一個 parent（START 直接提交在當時的主線最新 commit 上；D-067 b）；
          3a 遠端研究分支上「不是 S 祖先」的 commit 全部是 S 的後代（git rev-list <tip> ^S ＝ git rev-list --ancestry-path S..<tip>；
             S 之後沒有平行推送，含合併推送；D-066 a，基準改為 S）；
+         3d git rev-list --ancestry-path S..<REPORT 結束 commit>（REPORT 檔加入的 commit 與 RUNLOG 中該 REPORT 列首次出現的 commit 取較後者）的每個 commit：
+            不得是合併 commit；只准改 gov_addendum/ 中本次輸出（本版 REPORT、judge_*_<D>[_v<n>]*.json、excess_<D>[_v<n>]/、REPORT_INCOMPLETE_<D>_*、
+            REFUSED_T2_<D>_*）與 RUNLOG_T2.txt（只准在 START 列之後追加本 REPORT 列）。
+            改到 gov_addendum/ 其他檔（MON 收件／核對檔、清單、FREEZE、T1 紀錄等）、governance/（含 DECISIONS）、forward/ 或第一節鎖定檔，或改寫 RUNLOG → 禁改（FAIL）；
+            其他路徑或合併 commit → 他人 commit（比照平行推送）（D-068）；
          4 三張版本表（收件檔、核對檔、清單）：clone 中凡加入 commit 是 S 祖先的版本，必須全部且逐值（k、檔名、sha、狀態）出現在 REPORT 揭露中，
             不以 REPORT 的最大 k 截斷；S 之後才新增的版本忽略（D-066 b）；
          4c REPORT 實際採用的收件檔、核對檔（freeze_receipt_q4、manifest_check_q5 的 k、檔名、sha）＝S 時已推送的最大 k；該核對檔（S 時內容）
             result＝PASS、manifest_file＝REPORT 所記（D-067 c）；
          5 以 RUNLOG（截至 START 列）與 REPORT 執行時間之前的紀錄檔重算重跑次數＝REPORT 揭露（含 discarded_starts、voided_reports）；
          6 RUNLOG 只追加核對通過，恰有一列本 REPORT 的 REPORT 列、其 sha＝REPORT 位元組 sha，且本日每一列 REPORT 列都指向現存的版本；
-         7 第 n≥2 版（第十四節）：每一前版都「被平行推送打斷」（其 S 之後有平行 commit）、S 時的 DECISIONS 有對應（檔名＋sha）的 DIRECTOR-RERUN 列
-            （日期不晚於新 START）、RUNLOG 在新 START 列之前有該前版的 VOID 列；第 1 版此項恆 OK。
-       判定（verdict）：全部 OK → PASS；只有 3a NG（S 之後有平行 commit）、其餘全 OK → 未完成（平行推送）（rc 仍＝4，result＝FAIL，
-       覆核列草稿 result=INCOMPLETE-PARALLEL，依第十四節處理）；其餘 → FAIL。
+         7 第 n≥2 版（第十四節）：每一前版都「被打斷」（其 S 之後有平行 commit，或其 S..REPORT 之間夾有他人 commit），且其 S..REPORT 之間沒有禁改；
+            前版在 S 時或遠端最新的 DECISIONS 都沒有 MON-VERIFY result=PASS 列（PASS 即終局，D-068 a）；
+            S 時的 DECISIONS 有對應（檔名＋sha）的 DIRECTOR-RERUN 列（日期不晚於新 START；所引 decision 編號已列在 DECISIONS 表中；
+            interrupt commit 存在、屬前版的平行 commit 或夾入的他人 commit、且其 commit 時間早於前版 REPORT 結束 commit，D-068 b）；
+            RUNLOG 在新 START 列之前有該前版的 VOID 列；第 1 版此項恆 OK。
+       判定（verdict）：全部 OK → PASS；NG 只在 3a／3d、且只因他人 commit（無禁改）→ 未完成（平行推送）（rc 仍＝4，result＝FAIL，
+       覆核列草稿 result=INCOMPLETE-PARALLEL，依第十四節處理）；其餘 → FAIL（禁改不得授權重跑）。
     4. 全部 OK 時，工具印出覆核列草稿；MON-C 填入自己的代號後寫入 governance/DECISIONS.md，commit 並推送。
   DECISIONS 覆核列固定格式（單一半形空白分隔、行首起、無行尾空白）：
     MON-VERIFY report=<REPORT 檔名> sha256=<REPORT 位元組 sha256> report_commit=<40hex> mainline=<覆核時遠端研究分支 commit 40hex> result=PASS|FAIL|INCOMPLETE-PARALLEL auditor=MON-<代號> date=YYYY-MM-DD
@@ -232,11 +241,16 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
     2. 總監在 --start 前於 DECISIONS 或共用頻道公告凍結（評估日、預計時間），REPORT 推送後公告解除。
     3. START commit 只含 RUNLOG_T2.txt，直接提交在當時主線最新 commit 上並單獨推送（第一段 1）；不得與其他 commit 一起推送。
     4. 凍結期間若有人在 START 之後、--real 之前推送 → --real 拒跑（主線已有其他推送），照第十二節重新 --start 即可（舊 START 計為被丟棄）。
-  被打斷（REPORT 已推送後才出現與 S 平行的 commit，例如在 START 之前分出的分支於 REPORT 之後合併）：
+  被打斷（REPORT 已推送後才出現與 S 平行的 commit，例如在 START 之前分出的分支於 REPORT 之後合併；或 S 與 REPORT 之間夾了他人 commit）：
     1. MON-C 覆核判「未完成（平行推送）」（第十三節 verdict），在 DECISIONS 留 result=INCOMPLETE-PARALLEL 的 MON-VERIFY 列；該 REPORT 不得引用，照 8.4 視同未完成。
     2. 總監查明平行 commit 的來源後，可在 governance/DECISIONS.md 加一列授權重跑（commit 並推送），固定格式（單一半形空白分隔、行首起、無行尾空白）：
-         DIRECTOR-RERUN eval_date=<D> void=<被打斷的 REPORT 檔名> sha256=<該 REPORT 位元組 sha256> reason=PARALLEL-PUSH decision=D-<編號> date=YYYY-MM-DD
-       任何以 DIRECTOR-RERUN 開頭但格式不符的列 → 工具與覆核都不承認任何授權（取嚴）。reason 只能是 PARALLEL-PUSH：其他原因不得重跑已產出的 REPORT。
+         DIRECTOR-RERUN eval_date=<D> void=<被打斷的 REPORT 檔名> sha256=<該 REPORT 位元組 sha256> interrupt=<打斷它的 commit 40hex> reason=PARALLEL-PUSH decision=D-<編號> date=YYYY-MM-DD
+       interrupt＝覆核第 3a 項列出的平行 commit 或第 3d 項列出的他人 commit 之一；覆核核對它存在、確屬前版的打斷 commit、且 commit 時間早於前版 REPORT
+       結束 commit（事後才以舊 commit 為基底製造的平行 commit 不算，D-068 b）。decision＝說明此事的 DECISIONS 編號，須已列在 DECISIONS 表中（「| 日期 | D-nnn |」）。
+       任何以 DIRECTOR-RERUN 開頭但格式不符的列（含 D-067 舊格式、缺 interrupt）→ 工具與覆核都不承認任何授權（取嚴）。
+       reason 只能是 PARALLEL-PUSH：其他原因不得重跑已產出的 REPORT。
+       PASS 即終局（D-068 a）：DECISIONS 已有該 REPORT（檔名＋sha）的 MON-VERIFY result=PASS 列者不得作廢，工具拒跑、覆核第 7 項 NG。
+       覆核第 3d 項判禁改（FAIL）者亦不得作廢重跑。
     3. 授權列推送後，依第一節第 5 步重新 --start、--real：
        --start 確認既有的每一版 REPORT 都仍在、已推送、各有對應（檔名＋sha）的授權列（日期不晚於 START 當日），在 RUNLOG 為每一前版附加 VOID 列，再附加 START；
        --real 寫 REPORT_<D>_v<n>.json（n＝前版數＋1；judge、excess 輸出檔名同加 _v<n>，不覆寫前版）。
@@ -244,6 +258,8 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
        prior_runs_8_4.voided_reports 列出作廢的前版並計入重跑次數（n_prior_runs）。
     4. MON-C 對 REPORT_<D>_v<n>.json 重跑 --verify：第 7 項核對前版確實被平行推送打斷、授權列在新 START 之前已在 DECISIONS（以 S 時的 DECISIONS 為準）、
        VOID 列在新 START 之前；其餘各項以新 START 的 S 為準。PASS 後照第十三節留 MON-VERIFY 與 DIRECTOR-REVERIFY 列，對外只引用最新一版。
+  凍結期間 MON 推送新版核對檔（如 v3＝FAIL）屬 3d 禁改 → 該 REPORT 判 FAIL，不得藉授權重跑略過；MON 的新版於下一個 START 起生效（第 4、4c 項）。
+  commit 時間由提交者設定，可偽造，屬共用身分殘餘風險；覆核以之擋下未偽造時間的事後製造。
   覆核無法區分「無關的平行 commit」與「藏版本的平行 commit」（git 不記推送時間），故兩者都判未完成；
   藏版本者經授權重跑時，新 S 已包含被藏的版本，第 4、4c 項要求揭露並採用 S 時最大 k，藏不住。
 
