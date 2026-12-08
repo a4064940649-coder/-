@@ -2,7 +2,8 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
 ==========================================================================================
 依據：agents/mix05/GOV_ADDENDUM_PREREG.txt v2.2（sha256 8a3b32d3…，D-050）；DECISIONS D-051（S6 口徑）、D-061（Q1～Q18 裁決）、
       D-062（MON-B 稽核 B1、B2、I1～I3、m1～m5 全部採納；B2 更正 D-061 Q4／Q5 的固定檔名為帶版本序號）、
-      D-063（MON-B2 稽核阻擋 1、2，重要 1、2(b)，次要 MON 核可列，全部採納；見第十～十二節）、D-064（Q19～Q23 維持；主線 ref 固定）。
+      D-063（MON-B2 稽核阻擋 1、2，重要 1、2(b)，次要 MON 核可列，全部採納；見第十～十二節）、D-064（Q19～Q23 維持；主線 ref 固定）、
+      D-065（MON-B3：ls-remote 比對遠端、MON-C 全新 clone 覆核、兩段式 START、次要 2 項；見第十、十二、十三節）。
 程式：govadd_common.py（共用）、govadd_t1_export.py（T1）、govadd_t2_calc.py（T2）、govadd_t4_manifest.py（T4）；測試 test_govadd.py。
 執行一律 python3 -I -B -W ignore；正式模式只寫 agents/mix05/gov_addendum/，且須先有 MON-B 寫入的 gov_addendum/CODE_GOVADD.sha256
 （每列「64 位小寫 sha256、兩個半形空白、檔名」，# 開頭為註解；格式不符或檔名重複一律拒跑，D-062 m3）。
@@ -17,16 +18,21 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
        → MANIFEST_MIX05GOVADD_<D>_v<k>.json（k＝現有最大版本＋1）；總監 commit 並推送。
      MON 核對後提交 MANIFEST_CHECK_<D>_v<j>.txt（第三節），commit 並推送。T4 正式模式要求 CODE_GOVADD 相符且 T1 紀錄已推送（D-062 m5）。
      MON 另在 governance/DECISIONS.md 為採用的收件檔與核對檔各留一列 MON-APPROVE 核可列（第十一節），commit 並推送。
-  5. 先 git fetch origin，並使本機 HEAD 包含 origin 主線（MAINLINE_REF，第十節）。
-     T2：govadd_t2_calc.py --real --eval-date <D>（無其他參數）。每次執行（含拒跑、未完成）都在 RUNLOG_T2.txt 附加一列（第十二節）；
-     下一次執行前，總監須先把 gov_addendum/ 的新檔與 RUNLOG_T2.txt commit 並推送。
+  5. 先 git fetch origin，並使本機 HEAD 包含 origin 主線（MAINLINE_REF，第十節）。T2 分兩段（D-065，第十二節）：
+     (1) govadd_t2_calc.py --start --eval-date <D>：在 RUNLOG_T2.txt 附加 START 列；總監 commit 並推送（之後不得再推送其他 commit）。
+     (2) govadd_t2_calc.py --real --eval-date <D>：計算。每次執行（含拒跑、未完成）都在 RUNLOG_T2.txt 附加結果列；
+     下一次執行前，總監須先把 gov_addendum/ 的新檔與 RUNLOG_T2.txt commit 並推送，並重新 --start。
+  6. 發布前：MON-C 在直接取自遠端的全新 clone 上執行 --verify 覆核，並在 DECISIONS 留 MON-VERIFY 列（第十三節）。
+     沒有覆核列的 REPORT 不得對外引用（D-065）。研究分支不得 force-push。
      benchlib 是否已稽核、是否有 8.5 修正版，由 governance/DECISIONS.md 的 T5-AUDIT 列與 BENCHLIB-FIX 列決定（第六、七節）。
 
   T2 拒跑（rc＝5）的條件（不計算任何指標）：CODE_GOVADD 不符；REPORT_<D>.json 已產出過；forward JSON 或 T1 紀錄未 commit／未推送／被改過；
     FREEZE_GOVADD.txt 只追加核對不通過（第四節）；收件檔沒有已推送版本；DECISIONS.md 未 commit 或最後修改未推送；
     交接檔版本完整性違規（第二節「版本規則」）；0.2(1) 執行前、計算後或寫檔後核對不符（第八節）；
     D-063：origin 主線不是 HEAD 的祖先；REPORT_<D>.json 出現在 git 任何 ref 或 RUNLOG；曾進過 git 的版本未推送或與 HEAD 不同；
-    有比已推送版本更高、但尚未推送的版本；RUNLOG_T2.txt 只追加核對不通過或上次的紀錄列未 commit／未推送。
+    有比已推送版本更高、但尚未推送的版本；RUNLOG_T2.txt 只追加核對不通過或上次的紀錄列未 commit／未推送；
+    D-065：ls-remote 查不到遠端或與本機主線不同、有 insteadOf／pushInsteadOf、remote.origin.url 與常數不同；
+    RUNLOG 最後一列不是本日尚無結果的 START、START 之後 DECISIONS 有變動或主線又有推送。
   T2 未完成（rc＝3，寫 REPORT_INCOMPLETE_<D>_<utc>.json，視同未達標）：收件檔或核對檔內容不符、核對 FAIL、清單核對不過、
     採用的收件檔或核對檔在 DECISIONS 沒有對應的 MON-APPROVE 列（D-063）、judge 例外、
     其他任何未預期例外（保留例外型別，D-062 m3）。
@@ -128,7 +134,14 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
   3. 「已推送」一律指該 commit 是 origin 主線的祖先（只推到其他分支不算）。
   4. 交接檔的「曾有版本」、REPORT_<D>.json 是否已產出過、重跑次數（prior_runs_8_4），一律查 git log --all（含 refs/remotes/*），不只 HEAD；
      重跑次數另併入工作目錄與 RUNLOG_T2.txt 所列檔名。
-  5. REPORT 的 inputs.git_d063 記錄執行時的 origin 主線 commit 與 HEAD commit，供 MON-C 對照。T1 也做第 1、2 點核對，並查所有 ref 是否已有該日 T1 紀錄。
+  5. REPORT 的 inputs.git_d063 記錄執行時的 origin 主線 commit、HEAD commit 與 ls-remote 結果，供 MON-C 對照。T1 也做第 1、2 點核對，並查所有 ref 是否已有該日 T1 紀錄。
+  6. D-065 阻擋 1 修法 1（本機 remote-tracking ref 可用 git update-ref 偽造，故不得只信本機）：
+     - 遠端固定為常數 govadd_common.REMOTE_URL＝https://github.com/a4064940649-coder/-（在 govadd_common.py 內，隨 CODE_GOVADD 鎖定）。
+     - 所有 git 指令在乾淨環境執行：GIT_CONFIG_NOSYSTEM＝1、GIT_CONFIG_GLOBAL＝/dev/null，不帶 GIT_CONFIG_COUNT 等環境設定；ls-remote 另帶代理與 CA 環境變數。
+     - 主線 ref 每次被採信前：repo 設定有任何 url.*.insteadOf／pushInsteadOf → 拒跑；remote.origin.url ≠ REMOTE_URL → 拒跑；
+       git ls-remote REMOTE_URL refs/heads/<研究分支> 查不到（含無網路）→ 拒跑；查得的 commit ≠ 本機 MAINLINE_REF → 拒跑。
+       這同時解決「執行前未 fetch」（次要 1）：本機落後也一律拒跑。
+     - 正式模式需要網路；不能連網時只能拒跑（不降級）。
 
 十一、DECISIONS 的 MON 核可列（D-063 次要）
   T2 採用的收件檔（第二節）與核對檔（第三節）各須在 governance/DECISIONS.md 有一列，整列固定為（單一半形空白分隔、行首起、無行尾空白）：
@@ -145,7 +158,34 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
     run_utc<TAB>eval_date<TAB>outcome<TAB>file<TAB>sha256<TAB>detail
   outcome＝REPORT｜INCOMPLETE｜REFUSED；file＝該次寫出的 REPORT／REPORT_INCOMPLETE／REFUSED 檔名（寫不出時為 -）；sha256＝該檔 sha；
   detail＝原因（換行與連續空白壓成一個空白，最長 300 字）。
+  outcome 另有 START（D-065 兩段式；file、sha256 為 -；detail＝「decisions_sha256=<64hex> origin_main=<commit>」）。
   T2 每次正式執行（通過 CODE 核對、評估日合法之後）都附加一列，含拒跑與未完成。
+  兩段式（D-065 重要 1）：
+    a. --start 附加 START 列（拒跑時另寫 REFUSED_T2START_<D>_<utc>.json，不計入重跑次數），須 commit 並推送才能計算。
+    b. --real 計算前要求：RUNLOG 最後一列是本評估日、尚無結果的 START；最後修改 RUNLOG 的 commit 就是遠端主線最新 commit
+       （START 之後沒有任何其他推送）；DECISIONS sha＝START 所記；執行時間不早於 START。T5、BENCHLIB-FIX、MON-APPROVE 的日期條件一律以 START 當日為準。
+    c. START 的下一列若不是本評估日的結果列（REPORT／INCOMPLETE／REFUSED），該 START 計為一次被丟棄的執行，
+       計入 prior_runs_8_4（discarded_starts）並揭露。
+    殘餘：同一個尚未接結果的 START 若被重複使用（跑完未 commit 即丟棄再跑），因主線與 DECISIONS 都不得變動，輸入完全相同、計算具決定性，
+    結果逐位元相同；能隱藏的只有「同一結果被重算」的次數。
   T2 執行前核對：工作目錄與 git 所有 ref 都沒有此檔 → 首次執行；否則須工作目錄＝HEAD、git 歷史逐版為下一版的位元組前綴（只追加）、
   最後一個 commit 已在 origin 主線——即上一次執行留下的紀錄列必須先 commit 並推送，才可再跑。
   RUNLOG 已有該日 REPORT 列 → 拒跑（已產出過）；RUNLOG 所列的未完成／拒跑檔一律計入重跑次數，即使檔案已被刪除。
+
+十三、MON-C 全新 clone 覆核與 DECISIONS 覆核列（D-065 阻擋 1 修法 2）
+  程序（每份 REPORT_<D>.json 發布前；MON-C 以自己的帳號、在自己的環境執行）：
+    1. git clone --branch claude/trusting-thompson-f9wa47 https://github.com/a4064940649-coder/- <新資料夾>（不得沿用既有工作目錄）。
+    2. 確認 clone 內 tools/ 各檔 sha＝gov_addendum/CODE_GOVADD.sha256 登記值。
+    3. 在 clone 內執行（唯讀，不寫任何檔）：
+         python3 -I -B -W ignore <clone>/research/tw_stock_selection/agents/mix05/tools/govadd_t2_calc.py --verify <clone> --eval-date <D>
+       覆核內容（任一項 NG → rc＝4、result＝FAIL）：
+         1 本機主線＝ls-remote 遠端研究分支，且為 HEAD 的祖先；
+         2 REPORT_<D>.json 已在遠端研究分支（已 commit、在主線上、未改過）；
+         3 clone 內所有 REPORT*.json 記錄的 origin_main_commit 都是遠端研究分支的祖先（未被 force-push 抹掉）；
+         4 重跑 list_versions 的三張版本表（收件檔、核對檔、清單）＝REPORT 揭露（k、檔名、sha、狀態）；
+         5 以 REPORT 所在 commit 的 RUNLOG（截至該日 REPORT 列之前）與 REPORT 執行時間之前的紀錄檔重算重跑次數＝REPORT 揭露（含 discarded_starts）；
+         6 RUNLOG 只追加核對通過，且恰有一列該日 REPORT 列、其 sha＝REPORT 位元組 sha。
+    4. 全部 OK 時，工具印出覆核列草稿；MON-C 填入自己的代號後寫入 governance/DECISIONS.md，commit 並推送。
+  DECISIONS 覆核列固定格式（單一半形空白分隔、行首起、無行尾空白）：
+    MON-VERIFY report=REPORT_<D>.json sha256=<REPORT 位元組 sha256> report_commit=<40hex> mainline=<覆核時遠端研究分支 commit 40hex> result=PASS auditor=MON-<代號> date=YYYY-MM-DD
+  沒有 result=PASS 覆核列的 REPORT 不得對外引用；FAIL 時照 8.4 視同未完成並請總監／MON 查明。研究分支設定為禁止 force-push（D-065）。

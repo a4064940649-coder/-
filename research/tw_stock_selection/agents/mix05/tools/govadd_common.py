@@ -437,25 +437,78 @@ def freeze_line(row):
 
 # ================================================================ git（唯讀；0.2(2)、6.3）
 # D-064：本 repo 的遠端只有這條分支；主線固定為此 ref，不遞補。
-MAINLINE_REF = 'refs/remotes/origin/claude/trusting-thompson-f9wa47'
+MAINLINE_BRANCH = 'claude/trusting-thompson-f9wa47'
+MAINLINE_REF = 'refs/remotes/origin/' + MAINLINE_BRANCH
+# D-065 阻擋 1 修法 1：真正的遠端（固定常數，隨本檔納入 CODE_GOVADD）。執行前以 git ls-remote 唯讀查詢其研究分支，須＝本機 MAINLINE_REF。
+REMOTE_URL = 'https://github.com/a4064940649-coder/-'
+ORIGIN_CONFIGURED = object()        # 僅供暫存測試 repo：以該 repo 自己的 remote.origin.url（本機 bare origin）為遠端
+_NET_ENV = ('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'NO_PROXY', 'no_proxy', 'GIT_SSL_CAINFO', 'SSL_CERT_FILE', 'CURL_CA_BUNDLE')
+
+
+def _git_env(net=False):
+    """git 一律在乾淨環境執行：不讀系統與使用者全域設定（GIT_CONFIG_GLOBAL＝/dev/null，D-065），不帶 GIT_CONFIG_COUNT 等環境設定。
+    net＝True（只用於 ls-remote）時另帶代理與 CA 環境變數。"""
+    env = dict(PATH='/usr/bin:/bin', GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='/dev/null', HOME='/nonexistent', LC_ALL='C',
+               GIT_TERMINAL_PROMPT='0')
+    if net:
+        env.update({k: os.environ[k] for k in _NET_ENV if k in os.environ})
+    return env
+
+
+def default_ls_remote(git_bin, url, ref, timeout=60):
+    """唯讀：git ls-remote <url> <ref> → commit；查不到、逾時、無網路 → None。"""
+    try:
+        r = subprocess.run([git_bin, 'ls-remote', '--', url, ref], capture_output=True, env=_git_env(net=True), timeout=timeout)
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    if r.returncode != 0:
+        return None
+    hits = [ln.split('\t') for ln in r.stdout.decode('utf-8', 'replace').splitlines() if ln.strip()]
+    hits = [h[0] for h in hits if len(h) == 2 and h[1] == ref and re.fullmatch(r'[0-9a-f]{40}', h[0])]
+    return hits[0] if len(hits) == 1 else None
 
 
 class GitRepo:
-    """只用讀取指令（log、show、branch -r --contains、ls-files、status）。路徑一律相對 repo 根。"""
+    """只用讀取指令（log、show、rev-parse、merge-base、config --get、ls-remote）。路徑一律相對 repo 根。
+    D-065：主線 ref 每次被採信前，先以 ls-remote 向真正的遠端查詢研究分支並比對（本機 update-ref 偽造的主線一律拒跑）。
+    remote_url：預設對研究 repo（root＝REPO）為常數 REMOTE_URL；ls_remote：可注入的查詢函式（測試用假 ls-remote，不連網）。"""
 
     GIT = '/usr/bin/git'
 
-    def __init__(self, root=REPO):
+    def __init__(self, root=REPO, remote_url=None, ls_remote=None):
         self.root = Path(root)
+        if remote_url is None:
+            remote_url = REMOTE_URL if os.path.realpath(self.root) == os.path.realpath(REPO) else ORIGIN_CONFIGURED
+        self.remote_url = remote_url
+        self._ls_remote = ls_remote or (lambda url, ref: default_ls_remote(self.GIT, url, ref))
+        self._verified = None
+        self.last_remote = None
 
     def _run(self, *args, check=True):
-        env = dict(PATH='/usr/bin:/bin', GIT_CONFIG_NOSYSTEM='1', HOME='/nonexistent', LC_ALL='C', GIT_TERMINAL_PROMPT='0')
         r = subprocess.run([self.GIT, '-C', str(self.root), '-c', 'core.quotePath=false', '-c', 'core.fsmonitor=false', *args],
-                           capture_output=True, env=env)
+                           capture_output=True, env=_git_env())
         if check and r.returncode != 0:
             raise Refused(f'git {" ".join(args)} 失敗：{r.stderr.decode("utf-8", "replace")[:300]}')
         return r
 
+    def verify_remote_mainline(self):
+        """D-065 阻擋 1 修法 1：無 url.*.insteadOf／pushInsteadOf；remote.origin.url＝常數；ls-remote 查得研究分支 → 回傳遠端 commit。否則 Refused。"""
+        r = self._run('config', '--get-regexp', r'^url\..*\.(insteadof|pushinsteadof)$', check=False)
+        if r.stdout.strip():
+            raise Refused('git 設定有 url.*.insteadOf／pushInsteadOf（可把遠端改指他處；D-065），拒跑')
+        url = self._run('config', '--get', 'remote.origin.url', check=False).stdout.decode('utf-8', 'replace').strip()
+        want = url if self.remote_url is ORIGIN_CONFIGURED else self.remote_url
+        if not url or url != want:
+            raise Refused(f'remote.origin.url（{url or "未設定"}）與固定遠端 {want} 不同（D-065），拒跑')
+        ref = 'refs/heads/' + MAINLINE_BRANCH
+        rc = self._ls_remote(want, ref)
+        if not rc:
+            raise Refused(f'git ls-remote 查不到遠端 {want} 的 {ref}（無網路、無此分支或遠端拒絕；D-065），拒跑')
+        self.last_remote = dict(url=want, ref=ref, commit=rc)
+        return rc
+
+    def rel(self, p):
+        return str(Path(os.path.abspath(p)).relative_to(self.root))
     def rel(self, p):
         return str(Path(os.path.abspath(p)).relative_to(self.root))
 
@@ -505,17 +558,32 @@ class GitRepo:
         return bool(r.stdout.strip())
 
     def origin_main(self):
-        """D-064：origin 主線＝固定設定 MAINLINE_REF（不遞補 main／master／HEAD）；該 ref 不存在 → None（呼叫端拒跑）。"""
+        """D-064：origin 主線＝固定設定 MAINLINE_REF（不遞補 main／master／HEAD）；該 ref 不存在 → None（呼叫端拒跑）。
+        D-065：採信前以 ls-remote 比對真正的遠端；不同（本機偽造或未 fetch）→ Refused。同一本機值只查一次。"""
         r = self._run('rev-parse', '--verify', '-q', MAINLINE_REF + '^{commit}', check=False)
-        if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.decode().strip()
-        return None
+        if not (r.returncode == 0 and r.stdout.strip()):
+            return None
+        local = r.stdout.decode().strip()
+        if self._verified != local:
+            remote = self.verify_remote_mainline()
+            if remote != local:
+                raise Refused(f'本機 {MAINLINE_REF}＝{local[:12]} 與遠端研究分支 {remote[:12]} 不同（本機偽造或未 git fetch；D-065），拒跑')
+            self._verified = local
+        return local
 
     def is_ancestor(self, a, b):
         r = self._run('merge-base', '--is-ancestor', a, b, check=False)
         if r.returncode not in (0, 1):
             raise Refused(f'git merge-base --is-ancestor 失敗：{r.stderr.decode("utf-8", "replace")[:300]}')
         return r.returncode == 0
+
+    def blob_at(self, commit, p):
+        r = self._run('show', f'{commit}:{self.rel(p)}', check=False)
+        return r.stdout if r.returncode == 0 else None
+
+    def mainline_tip_is(self, commit):
+        """D-065 重要 1：origin 主線（已與遠端比對）的最新 commit 是否就是 commit。"""
+        return self.origin_main() == commit
 
     def on_origin_main(self, commit):
         """commit 是否已在 origin 主線上（是 origin 主線的祖先或本身）。"""
@@ -526,12 +594,17 @@ class GitRepo:
 class SimGit:
     """測試用：以 dict 模擬 git（{相對路徑: [(commit, bytes)] 由新到舊}、HEAD 內容、已推送的 commit 集合）。"""
 
-    def __init__(self, root, history=None, pushed=(), origin_is_ancestor=True, removed=None):
+    def __init__(self, root, history=None, pushed=(), origin_is_ancestor=True, removed=None, tip=None):
         self.root = Path(root)
         self.history = {k: list(v) for k, v in (history or {}).items()}
         self.pushed = set(pushed)
         self.origin_is_ancestor = origin_is_ancestor      # 模擬「origin 主線是 HEAD 的祖先」與否（D-063 阻擋 2）
         self.removed = {k: list(v) for k, v in (removed or {}).items()}   # 只在其他 ref（如 origin/main）上、HEAD 看不到的歷史
+        self.last_remote = None
+        self.tip = tip                     # 主線最新 commit（None＝不模擬）
+
+    def mainline_tip_is(self, commit):
+        return self.tip is None or self.tip == commit
 
     def rel(self, p):
         return str(Path(os.path.abspath(p)).relative_to(self.root))
@@ -567,7 +640,19 @@ class SimGit:
     def origin_main(self):
         return 'simorigin'
 
+    def verify_remote_mainline(self):
+        self.last_remote = dict(url='sim', ref='refs/heads/' + MAINLINE_BRANCH, commit='simorigin')
+        return 'simorigin'
+
+    def blob_at(self, commit, p):
+        for c, b in self.history.get(self.rel(p), []):
+            if c == commit:
+                return b
+        return None
+
     def is_ancestor(self, a, b):
+        if a == b:
+            return True
         if (a, b) == ('simorigin', 'simhead'):
             return bool(self.origin_is_ancestor)
         return a in self.pushed
@@ -967,6 +1052,43 @@ def parse_runlog(text):
     return rows
 
 
+RESULT_OUTCOMES = ('REPORT', 'INCOMPLETE', 'REFUSED')
+START_DETAIL = re.compile(r'decisions_sha256=([0-9a-f]{64}) origin_main=(\S+)')
+
+
+def runlog_starts(rows, E):
+    """D-065 重要 1（兩段式）：本評估日的 START 列。緊接其後的一列若是本評估日的結果列（REPORT／INCOMPLETE／REFUSED）＝已有結果；
+    是最後一列＝尚無結果（open，可供本次計算使用）；其他（後面接著別的列）＝被丟棄的執行（計入重跑次數並揭露）。回傳 (open 或 None, [被丟棄的 START])。"""
+    open_, discarded = None, []
+    for i, r in enumerate(rows):
+        if r['eval_date'] != E or r['outcome'] != 'START':
+            continue
+        nxt = rows[i + 1] if i + 1 < len(rows) else None
+        if nxt is None:
+            open_ = r
+        elif not (nxt['eval_date'] == E and nxt['outcome'] in RESULT_OUTCOMES):
+            discarded.append(r)
+    return open_, discarded
+
+
+def require_open_start(git, runlog, E, dec_sha, run_utc):
+    """D-065 重要 1 b：計算前，RUNLOG 最後一列須是本評估日、尚無結果的 START；START 須已 commit 並推送，且其後主線沒有任何其他推送
+    （主線最新 commit＝最後修改 RUNLOG 的 commit）；DECISIONS 須與 START 當時相同；執行時間不得早於 START。不符 → Refused。"""
+    open_, _ = runlog_starts(runlog['rows'], E)
+    if not runlog['present'] or open_ is None or runlog['rows'][-1] is not open_:
+        raise Refused(f'{RUNLOG_NAME} 最後一列不是評估日 {E} 尚無結果的 START：須先執行 --start，commit 並推送後再計算（D-065 兩段式），拒跑')
+    m = START_DETAIL.fullmatch(open_['detail'])
+    if not m:
+        raise Refused(f'{RUNLOG_NAME} START 列 detail 格式不符')
+    if m.group(1) != dec_sha:
+        raise Refused('DECISIONS.md 在 START 之後有變動：請重新 --start（舊 START 計為被丟棄的執行），拒跑')
+    if not git.mainline_tip_is(runlog['last_commit']):
+        raise Refused('START 之後主線已有其他推送：請重新 --start（舊 START 計為被丟棄的執行），拒跑')
+    if run_utc < open_['run_utc']:
+        raise Refused('執行時間早於 START，拒跑')
+    return open_
+
+
 def append_runlog(out, run_utc, E, outcome, file, sha, detail):
     """每次 T2 正式執行（已通過 CODE 核對與評估日核對後）的結果都附加一列；寫不出 → 回傳 None（印出警告，不吞掉原結果）。"""
     det = ' '.join(str(detail).split())[:300] or '-'
@@ -1069,13 +1191,19 @@ class Guard02:
 # ================================================================ 拒跑紀錄（D-062 m2；6.2、8.4 逾期揭露的依據）
 def write_refusal(out, tool, E, run_utc, err, extra=None):
     """工具已通過 CODE_GOVADD 核對、評估日合法之後的任何拒跑，都另寫 REFUSED_<工具>_<D>_<utc>.json（只新建）；回傳檔名（寫不出時 None）。"""
-    name = f'REFUSED_{tool}_{E}_{run_utc.replace(":", "").replace("-", "")}.json'
-    try:
-        out.write_new(name, dumps(dict(tool=tool, eval_date=E, run_utc=run_utc, status='拒跑', error=f'{type(err).__name__}：{err}',
-                                       rule='8.4：拒跑視同未完成（視同未達標）；備妥後重跑，次數與原因全部揭露（6.2）', **(extra or {}))))
-        return name
-    except Exception:                                 # noqa: BLE001
-        return None
+    base = f'REFUSED_{tool}_{E}_{run_utc.replace(":", "").replace("-", "")}'
+    data = dumps(dict(tool=tool, eval_date=E, run_utc=run_utc, status='拒跑', error=f'{type(err).__name__}：{err}',
+                      rule='8.4：拒跑視同未完成（視同未達標）；備妥後重跑，次數與原因全部揭露（6.2）', **(extra or {})))
+    for i in range(1, 100):                           # D-065 次要 2：同一 utc 重複拒跑 → 加序號 _2、_3…，不再寫不出
+        name = base + ('' if i == 1 else f'_{i}') + '.json'
+        try:
+            if out.exists(name):
+                continue
+            out.write_new(name, data)
+            return name
+        except Exception:                             # noqa: BLE001
+            return None
+    return None
 
 
 def count_prior_runs(out, E, git=None, runlog=None):
@@ -1084,14 +1212,16 @@ def count_prior_runs(out, E, git=None, runlog=None):
     names = set(os.listdir(out.root)) if out.root.is_dir() else set()
     if git is not None:
         names |= set(git.ever_added_all(out.root))
-    for r in (runlog or {}).get('rows', []):
+    rows = (runlog or {}).get('rows', [])
+    for r in rows:
         if r['eval_date'] == E and r['outcome'] in ('INCOMPLETE', 'REFUSED'):
             names.add(r['file'] if r['file'] != '-' else f'(RUNLOG {r["run_utc"]} {r["outcome"]})')
     names = sorted(names)
     inc = [n for n in names if n.startswith(f'REPORT_INCOMPLETE_{E}_')]
     ref = [n for n in names if n.startswith('REFUSED_T2_' + E + '_') or (n.startswith('(RUNLOG') and 'REFUSED' in n)]
     inc += [n for n in names if n.startswith('(RUNLOG') and 'INCOMPLETE' in n]
-    return dict(incomplete=inc, refused=ref, n_prior_runs=len(inc) + len(ref),
+    disc = [f'(RUNLOG START {r["run_utc"]} 無結果)' for r in runlog_starts(rows, E)[1]]          # D-065 重要 1 c
+    return dict(incomplete=inc, refused=ref, discarded_starts=disc, n_prior_runs=len(inc) + len(ref) + len(disc),
                 sources='工作目錄' + ('＋git 所有 ref' if git is not None else '') + ('＋RUNLOG_T2' if runlog else ''))
 
 

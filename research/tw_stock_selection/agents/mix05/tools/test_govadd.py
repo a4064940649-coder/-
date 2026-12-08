@@ -1013,7 +1013,8 @@ class SimRepo:
         return self.commit(sorted(p for p in Path(d).rglob('*') if p.is_file()), push)
 
     def git(self):
-        return C.SimGit(self.root, self.hist, self.pushed)
+        tip = max(self.pushed) if self.pushed else None                     # 主線最新 commit（D-065 START 核對用）
+        return C.SimGit(self.root, self.hist, self.pushed, tip=tip)
 
 
 class TestD062Units(unittest.TestCase):
@@ -1486,6 +1487,140 @@ class TestD063RealGit(unittest.TestCase):
         self.assertIn('origin 主線', str(cm.exception))
 
 
+# ================================================================ D-065（MON-B3 阻擋 1：本機可偽造主線 ref；重要 1 兩段式 START；次要）
+class TestD065(unittest.TestCase):
+    def _two_versions(self, tag):
+        d, wd, root, out = _real_repo(tag)
+        m1 = b'{"v": 1}\n'
+        M1 = C.manifest_version_name(E63, 1)
+        (root / M1).write_bytes(m1)
+        cs = []
+        for k, res in ((1, 'PASS'), (2, 'FAIL')):
+            (root / C.manifest_check_name(E63, k)).write_bytes(_chk_text(k, res, M1, m1))
+            _git(wd, 'add', '-A')
+            _git(wd, 'commit', '-qm', f'v{k}')
+            cs.append(_git(wd, 'rev-parse', 'HEAD'))
+        _git(wd, 'push', '-q', 'origin', 'HEAD:' + ML)
+        _git(wd, 'fetch', '-q', 'origin')
+        return d, wd, root, out, cs, M1, m1
+
+    def test_f1_forge_backward_refused(self):
+        """本機 update-ref 把主線改回 v1，再 reset → ls-remote 比對不符 → 拒跑（不得採用 v1）。"""
+        d, wd, root, out, cs, M1, m1 = self._two_versions('f1')
+        g = C.GitRepo(wd)
+        with self.assertRaises(C.IncompleteInput):                                   # 正常：v2＝FAIL 擋下
+            C.check_manifest_mon(g, out, E63)
+        _git(wd, 'update-ref', C.MAINLINE_REF, cs[0])
+        _git(wd, 'reset', '-q', '--hard', cs[0])
+        with self.assertRaises(C.Refused) as cm:
+            C.check_manifest_mon(C.GitRepo(wd), out, E63)
+        self.assertIn('遠端研究分支', str(cm.exception))
+        with self.assertRaises(C.Refused):                                          # 同一物件（已快取舊值）也重新比對
+            C.check_manifest_mon(g, out, E63)
+
+    def test_f2_forge_forward_refused(self):
+        """本機自寫 v3＝PASS 並 commit（不推送），再把主線指到 HEAD → 拒跑；同法偽造的 DECISIONS 也一樣。"""
+        d, wd, root, out, cs, M1, m1 = self._two_versions('f2')
+        (root / C.manifest_check_name(E63, 3)).write_bytes(_chk_text(3, 'PASS', M1, m1))
+        _git(wd, 'add', '-A')
+        _git(wd, 'commit', '-qm', 'v3 local')
+        _git(wd, 'update-ref', C.MAINLINE_REF, 'HEAD')
+        g = C.GitRepo(wd)
+        with self.assertRaises(C.Refused) as cm:
+            C.check_manifest_mon(g, out, E63)
+        self.assertIn('與遠端研究分支', str(cm.exception))
+        with self.assertRaises(C.Refused):
+            C.require_committed_pushed_mutable(g, root / C.manifest_check_name(E63, 3), 'x')
+
+    def test_constant_url_fake_ls_remote(self):
+        """研究 repo 模式（remote_url＝常數）：以可注入的假 ls-remote 測各拒跑條件（不連網）。"""
+        d, wd, root, out, cs, M1, m1 = self._two_versions('url')
+        calls = []
+
+        def fake(ans):
+            def f(url, ref):
+                calls.append((url, ref))
+                return ans
+            return f
+        g = C.GitRepo(wd, remote_url=C.REMOTE_URL, ls_remote=fake(cs[1]))
+        with self.assertRaises(C.Refused) as cm:                                    # remote.origin.url 是本機 bare 路徑 ≠ 常數
+            C.require_head_on_origin(g)
+        self.assertIn('remote.origin.url', str(cm.exception))
+        _git(wd, 'remote', 'set-url', 'origin', C.REMOTE_URL)                       # 只改設定，不連網（fetch 已完成）
+        self.assertEqual(C.require_head_on_origin(g), (cs[1], cs[1]))
+        self.assertEqual(calls[-1], (C.REMOTE_URL, 'refs/heads/' + C.MAINLINE_BRANCH))
+        self.assertEqual(g.last_remote['commit'], cs[1])
+        for ans, msg in ((None, '查不到遠端'), (cs[0], '與遠端研究分支')):
+            with self.assertRaises(C.Refused) as cm:
+                C.require_head_on_origin(C.GitRepo(wd, remote_url=C.REMOTE_URL, ls_remote=fake(ans)))
+            self.assertIn(msg, str(cm.exception))
+        for key in ('url.https://evil.invalid/.insteadOf', 'url.https://evil.invalid/.pushInsteadOf'):
+            _git(wd, 'config', key, C.REMOTE_URL)
+            with self.assertRaises(C.Refused) as cm:
+                C.require_head_on_origin(C.GitRepo(wd, remote_url=C.REMOTE_URL, ls_remote=fake(cs[1])))
+            self.assertIn('insteadOf', str(cm.exception))
+            _git(wd, 'config', '--unset', key)
+        self.assertEqual(C.GitRepo(C.REPO).remote_url, C.REMOTE_URL)                 # 研究 repo 預設用常數
+        self.assertEqual(C._git_env()['GIT_CONFIG_GLOBAL'], '/dev/null')
+
+    def test_start_discarded_and_open(self):
+        """D-065 重要 1：START 後接結果＝已完成；接著別的列＝被丟棄（計入）；最後一列＝open。require_open_start 的各拒跑條件。"""
+        R = lambda u, E, o, f='-', det='-': dict(run_utc=u, eval_date=E, outcome=o, file=f, sha256='-', detail=det)
+        det = f'decisions_sha256={"a" * 64} origin_main=x'
+        rows = [R('1', E63, 'START', det=det), R('2', E63, 'REFUSED', f'REFUSED_T2_{E63}_2.json'), R('3', E63, 'START', det=det),
+                R('4', '2028-12-31', 'START', det=det), R('5', E63, 'START', det=det)]
+        op, disc = C.runlog_starts(rows, E63)
+        self.assertEqual((op['run_utc'], [r['run_utc'] for r in disc]), ('5', ['3']))
+        d = tmpdir('st')
+        (d / 'gov_addendum').mkdir()
+        out = C.OutDir(d / 'gov_addendum', official=False)
+        pr = C.count_prior_runs(out, E63, runlog=dict(rows=rows))
+        self.assertEqual((pr['n_prior_runs'], pr['discarded_starts']), (2, ['(RUNLOG START 3 無結果)']))
+        rl = dict(present=True, rows=rows, last_commit='c5')
+        g = C.SimGit(d, {}, (), tip='c5')
+        self.assertIs(C.require_open_start(g, rl, E63, 'a' * 64, '6'), rows[-1])
+        with self.assertRaises(C.Refused):                                           # DECISIONS 變動
+            C.require_open_start(g, rl, E63, 'b' * 64, '6')
+        with self.assertRaises(C.Refused):                                           # START 後主線又有推送
+            C.require_open_start(C.SimGit(d, {}, (), tip='c6'), rl, E63, 'a' * 64, '6')
+        with self.assertRaises(C.Refused):                                           # 最後一列已是結果（START 已用過）
+            C.require_open_start(g, dict(rl, rows=rows + [R('6', E63, 'INCOMPLETE')]), E63, 'a' * 64, '7')
+        with self.assertRaises(C.Refused):                                           # 他日的 START 不算
+            C.require_open_start(g, dict(rl, rows=rows[:4]), E63, 'a' * 64, '6')
+        with self.assertRaises(C.Refused):                                           # RUNLOG 不存在
+            C.require_open_start(g, dict(present=False, rows=[], last_commit=None), E63, 'a' * 64, '6')
+
+    def test_runlog_discard_uncommitted_run_counted(self):
+        """MON-B3 重要 1 情境：已推送的 START 之後跑出結果、未 commit 就丟棄（checkout RUNLOG、刪檔）→ 下次須重新 START，
+        舊 START 因後面接著新 START 而計為被丟棄的執行。"""
+        d, wd, root, out = _real_repo('disc')
+        (root / 'README').write_text('x')
+        _push(wd, 'base')
+        g = lambda: C.GitRepo(wd)
+        C.append_runlog(out, '2028-01-20T00:00:00Z', E63, 'START', None, None, f'decisions_sha256={"a" * 64} origin_main=x')
+        _push(wd, 'start')
+        rl = C.check_runlog(g(), out)
+        self.assertEqual(C.require_open_start(g(), rl, E63, 'a' * 64, '2028-01-20T00:01:00Z')['run_utc'], '2028-01-20T00:00:00Z')
+        inc = root / f'REPORT_INCOMPLETE_{E63}_20280120T000100Z.json'
+        inc.write_text('{}')
+        C.append_runlog(out, '2028-01-20T00:01:00Z', E63, 'INCOMPLETE', inc.name, C.sha_file(inc), 'x')
+        _git(wd, 'checkout', '-q', '--', f'gov_addendum/{C.RUNLOG_NAME}')                # 丟棄
+        inc.unlink()
+        C.append_runlog(out, '2028-01-21T00:00:00Z', E63, 'START', None, None, f'decisions_sha256={"a" * 64} origin_main=x')
+        _push(wd, 'start2')
+        rl = C.check_runlog(g(), out)
+        pr = C.count_prior_runs(out, E63, git=g(), runlog=rl)
+        self.assertEqual((pr['n_prior_runs'], pr['discarded_starts']), (1, ['(RUNLOG START 2028-01-20T00:00:00Z 無結果)']))
+
+    def test_minor2_refusal_same_utc(self):
+        d = tmpdir('m2')
+        (d / 'gov_addendum').mkdir()
+        out = C.OutDir(d / 'gov_addendum', official=False)
+        n = [C.write_refusal(out, 'T2', E63, '2028-01-01T00:00:00Z', C.Refused('x')) for _ in range(3)]
+        self.assertEqual(n, [f'REFUSED_T2_{E63}_20280101T000000Z{s}.json' for s in ('', '_2', '_3')])
+        self.assertEqual(C.count_prior_runs(out, E63)['n_prior_runs'], 3)
+
+
 class TestD062Chain(unittest.TestCase):
     """D-062 B1／B2 串接：2027（中期）→ 2028（收件檔誤植、核對 FAIL 後補件）→ 2029（M4 已定案，Q10 SPA 競爭欄；中途改帳本被擋後重跑）。
     每一步都走實際路徑：T1.run_real（forward 載入層以合成替身代入，其餘照實）→ T4.run_official → MON 收件／核對檔 → T2.run_real；
@@ -1643,13 +1778,27 @@ class TestD062Chain(unittest.TestCase):
         cls._approve(C.receipt_name(E, k), 'MON-C', f'{int(E[:4]) + 1}-01-08')
 
     @classmethod
-    def _t2(cls, E, utc, skip=()):
+    def _start(cls, E, utc):
+        T2.start_real(E, git=cls.repo.git(), now_utc=utc)
+        cls.repo.commit([cls.gov / C.RUNLOG_NAME])
+
+    @classmethod
+    def _t2(cls, E, utc, skip=(), start=True):
+        if start:
+            cls._start(E, utc)
         try:
             rc = T2.run_real(E, git=cls.repo.git(), now_utc=utc)
         except C.Refused as e:
             rc = f'refused: {e}'
         cls.repo.commit([p for p in sorted(cls.gov.rglob('*')) if p.is_file() and p not in skip])
         return rc
+
+    @classmethod
+    def _t2_after_push(cls, E, utc):
+        x = cls.d / 'governance' / 'NOTE.txt'
+        x.write_text(utc, encoding='utf-8')
+        cls.repo.commit([x])
+        return cls._t2(E, utc, start=False)
 
     @classmethod
     def _run_chain(cls):
@@ -1685,6 +1834,10 @@ class TestD062Chain(unittest.TestCase):
         L['t4_29'] = cls._t4(E, 1)
         cls._mcheck(E, 1, 1)
         cls._receipt(E, 1, rec)
+        L['t2_29_nostart'] = cls._t2(E, '2030-01-11T00:00:00Z', start=False)    # D-065：沒有 START → 拒跑（結果列不接在 START 後）
+        cls._start(E, '2030-01-11T00:01:00Z')                                    # START 後被丟棄（從未計算）
+        cls._start(E, '2030-01-11T00:02:00Z')
+        L['t2_29_stale'] = cls._t2_after_push(E, '2030-01-11T00:03:00Z')         # START 後主線又有推送 → 拒跑
         tracker = cls.fwd / 'forward_tracker.csv'
         tracker.write_text('a\n', encoding='utf-8')
         orig = T2.compute
@@ -1720,21 +1873,42 @@ class TestD062Chain(unittest.TestCase):
         self.assertEqual(rep['hist_s6r_D020']['source_sha256'], C.sha_file(self.navh))
         inp = rep['inputs']                                                         # D-063
         self.assertEqual(inp['git_d063']['origin_main_commit'], 'simorigin')
-        self.assertEqual(inp['runlog_d063']['n_rows'], 2)                           # 之前兩次拒跑已記在 RUNLOG 並 commit
+        self.assertEqual(inp['runlog_d063']['n_rows'], 5)                           # 之前兩次（START＋拒跑）與本次 START 已記在 RUNLOG 並 commit
+        self.assertEqual(inp['start_d065']['effective_date'], '2028-01-12')
         self.assertTrue(inp['mon_approval_d063']['receipt'].startswith('MON-APPROVE file=FREEZE_RECEIPT_2027-12-31_v1.txt'))
         self.assertTrue(inp['mon_approval_d063']['manifest_check'].startswith('MON-APPROVE file=MANIFEST_CHECK_2027-12-31_v1.txt'))
+
+    def test_verify_clone(self):
+        """D-065 修法 2：MON-C 覆核（此處以 SimGit 代替全新 clone）：三年 REPORT 全部 PASS；混入一份早於 REPORT 的拒跑紀錄 → 重跑次數不符 FAIL。"""
+        for E in ('2027-12-31', '2028-12-31', '2029-12-31'):
+            r = T2.verify_clone(self.d, E, git=self.repo.git(), gov_rel='gov_addendum', today='2030-02-01')
+            self.assertEqual(r['result'], 'PASS', r['checks'])
+            self.assertEqual(len(r['checks']), 8)
+            self.assertTrue(r['row'].startswith(f'MON-VERIFY report=REPORT_{E}.json sha256='))
+        x = self.gov / 'REFUSED_T2_2028-12-31_20290101T000000Z.json'
+        x.write_text('{}', encoding='utf-8')
+        try:
+            r = T2.verify_clone(self.d, '2028-12-31', git=self.repo.git(), gov_rel='gov_addendum')
+        finally:
+            x.unlink()
+        self.assertEqual(r['result'], 'FAIL')
+        self.assertFalse([c for c in r['checks'] if c['check'] == '5 重跑次數'][0]['ok'])
 
     def test_runlog(self):
         """D-063 重要 2：每次 T2 執行都附加一列（含拒跑、未完成），只追加且每版都已 commit。"""
         rows = C.parse_runlog((self.gov / C.RUNLOG_NAME).read_text(encoding='utf-8'))
-        self.assertEqual([(r['eval_date'], r['outcome']) for r in rows],
-                         [('2027-12-31', 'REFUSED'), ('2027-12-31', 'REFUSED'), ('2027-12-31', 'REPORT'), ('2028-12-31', 'INCOMPLETE'), ('2028-12-31', 'INCOMPLETE'),
-                          ('2028-12-31', 'REPORT'), ('2029-12-31', 'REFUSED'), ('2029-12-31', 'REPORT')])
+        S_, R_ = 'START', 'REFUSED'
+        self.assertEqual([(r['eval_date'][:4], r['outcome']) for r in rows],
+                         [('2027', x) for x in (S_, R_, S_, R_, S_, 'REPORT')] + [('2028', x) for x in (S_, 'INCOMPLETE', S_, 'INCOMPLETE', S_, 'REPORT')]
+                         + [('2029', x) for x in (R_, S_, S_, R_, S_, R_, S_, 'REPORT')])
         for r in rows:
+            if r['outcome'] == 'START':
+                self.assertRegex(r['detail'], C.START_DETAIL)
+                continue
             self.assertTrue((self.gov / r['file']).is_file())
             self.assertEqual(C.sha_file(self.gov / r['file']), r['sha256'])
         hist = self.repo.hist[f'gov_addendum/{C.RUNLOG_NAME}']
-        self.assertEqual(len(hist), 8)
+        self.assertEqual(len(hist), 20)
         self.assertTrue(all(b1.startswith(b0) for (_, b1), (_, b0) in zip(hist, hist[1:])))
 
     def test_2028_reissue(self):
@@ -1763,12 +1937,16 @@ class TestD062Chain(unittest.TestCase):
         self.assertEqual(sorted(L['rec_29']['spa_only']), ['M4'])
         self.assertIsInstance(L['t2_29_tamper'], str)
         self.assertIn('0.2(1)', L['t2_29_tamper'])
+        self.assertIn('START', L['t2_29_nostart'])
+        self.assertIn('主線已有其他推送', L['t2_29_stale'])
         self.assertEqual(L['t2_29'], 0)
         rep = self._report('2029-12-31')
         self.assertEqual(rep['inputs']['freeze_append_only_b1']['n_versions'], 3)
         self.assertEqual([row['cell'] for row in rep['summary']], ['M3'])
         self.assertEqual(sorted(rep['spa_competitors_q10']), ['M4'])
-        self.assertEqual(rep['inputs']['prior_runs_8_4']['n_prior_runs'], 1)
+        pr = rep['inputs']['prior_runs_8_4']
+        self.assertEqual((pr['n_prior_runs'], len(pr['refused']), pr['discarded_starts']),
+                         (4, 3, ['(RUNLOG START 2030-01-11T00:01:00Z 無結果)']))             # D-065 重要 1 c：被丟棄的 START 計入並揭露
         self.assertTrue(all('M4' in row['spa']['family'] for row in rep['descriptive_p_5_1_e']))
         rows = C.parse_freeze((self.gov / C.FREEZE_NAME).read_text(encoding='utf-8'))
         self.assertEqual([(r['eval_date'], r['cell']) for r in rows],
