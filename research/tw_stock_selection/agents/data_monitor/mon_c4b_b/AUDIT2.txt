@@ -1,0 +1,143 @@
+MON-C4B-B2：C4-B 工具 D-071 修正版複審
+==========================================================================================================
+數據監控組（MON），2026-12-08（UTC）。只讀稽核；未改工具、帳本、governance，未 commit。
+依據：PREREG v1.2（34ecae74…e18f）；DECISIONS D-070、D-071；前次稽核 agents/data_monitor/mon_c4b_b/AUDIT.txt（6b5039fe…23bf）。
+
+結論：不可用（現行 sha）。阻擋項 2（N1、N2），重要項 3（J1～J3），次要項 4（s1～s4）。
+  * 前次的 I1～I5、m1～m8 都已落實。訊號規則、訊號帳、引擎重算核對都正確。
+  * B1（核准機制）沒有完全關閉，有兩個新漏洞：
+    - N1：測試豁免以 tempfile.gettempdir() 判斷，而它由環境變數 TMPDIR 決定；
+    - N2：approval_pin.py 不在核准範圍內，卻在核准程序中被當成 Python 程式執行。
+    兩個漏洞都能讓改過的程式通過核准，DECISIONS 與核准檔都不必改。
+  * 兩項修法都只需改幾行。修好後，只審 diff 與本目錄兩個測試檔，就可在 12-23 前結案。
+  * 本次不提出 CODE_C4B.sha256 內容與 pin 值（未通過）。格式見第六節。
+
+一、版本（sha256sum 實測；git HEAD 3baaf5c9，工作區無未提交改動）
+  907dcfcdfeb0ef765fe189f39785ec87cbc7223223464fe26f1c0b01414c0123  agents/c4b/tools/c4b_signal.py
+  02d4ee074b2fe5fef3289331212fcf0ced35885381eb1e3f3f8acf919c16fae3  agents/c4b/tools/c4b_t1.py
+  ef2efab1b15669a96dc05d8b4e0d8507b4c58a19697bd4e4b34b2f6cb29a75c8  agents/c4b/tools/approval_pin.py
+  872be7238f346d9bd2dc415944100b563612972f4325d60649445aef7ef038e2  agents/c4b/tools/test_c4b.py
+  8667bb05e80f3ba857b083bdaaab11353282697ae9aa9fc8e61176714478615c  agents/c4b/tools/test_mon_c4b_b_converted.py
+  649b11e28634dc66ca86cc2e68d81360735fbbcc41a83ab9f23d26faba30771f  agents/c4b/tools/OPEN_QUESTIONS.txt
+  4be4d406e5050f6613650d33e9a12af66f67e3b6cbfa67827fe01879f38454ac  agents/c4b/tools/TEST_LOG.txt
+  1a9197a670a2b9bf2c87bec1755d130ed243de2fb57d1d2d77d8112612da857c  agents/data_monitor/mon_c4b_b/test_mon_c4b_b2.py（本次新增）
+  以上與 TEST_LOG 第 2 版相符。benchlib_v14／benchlib v1.5 的 sha 不變。
+
+二、重跑結果（Python 3.13.18、pandas 3.0.5、numpy 2.5.3；TMPDIR＝scratchpad；加 -W error::ResourceWarning）
+  test_c4b.py                    41 項 OK
+  test_mon_c4b_b_converted.py    14 項 OK
+                                 fuzz 14,800 個執行月逐月相符；真實 vintage 表 231 個執行月相符，只算訊號
+  test_mon_c4b_b.py（MON 原檔）  3 項通過、4 FAIL、7 ERROR，與工具組陳述一致
+  test_mon_c4b_b2.py（本次）     6 項 OK
+                                 CE11～CE15 證明現行缺陷；另有正式核准路徑的正反向測試
+
+三、OQ-12：轉寫是否忠實 → 忠實，可以接受，不另改寫
+  * 獨立實作（mon_month、mon_sequence）逐字照錄。fuzz、方向與邊界、引擎時序的斷言不變，只把介面換成核准檔、訊號帳、run_t1 重算。
+  * CE1～CE10 逐項改為「被擋下」或「新的正確行為」，對應 AUDIT 第四節的修法，沒有放寬。
+  * 兩處差異，可以接受：
+    (a) 真實表測試把「232 列、至 2026-10」的精確斷言改為取最大月。
+        目的是 12-23 追加 2026-11 列後仍可重跑；重建與現表逐位元組相同的斷言仍保留。
+    (b) CE8 只測改動 c4b_signal.py，沒有測改動 c4b_t1.py。由本次 test_mon_c4b_b2 的正式路徑測試補上（改 c4b_t1 → 拒跑）。
+  * MON 原檔 test_mon_c4b_b.py 保留為 B 輪稽核紀錄，不再當通過條件。
+    之後的複審以 tools/test_mon_c4b_b_converted.py 加本目錄的 test_mon_c4b_b2.py 為準
+    （N1、N2、J1、J2 修好後，CE11～CE14 應改為斷言拒跑）。
+
+四、前次各項的落實情形
+  B1  部分落實。已做到：
+        * 路徑寫死、格式嚴格、兩支程式在讀任何輸入前核准；
+        * SYNTHETIC 豁免已拿掉；
+        * 正式路徑正向測試：核准檔、pin、DECISIONS 列齊備才通過；改 c4b_t1 → 拒跑；DECISIONS 無該列 → 拒跑。
+      漏洞見 N1、N2。
+  I1  已落實。0 起算索引 28／30，欄名與檔案 sha 照樣核對，ef15_header_check 只讀表頭。
+  I2  已落實。as_of 有作用；認定日期晚於 as_of 拒收；unreleased 須在當日出具；as_of＜x → 待定、不寫帳；證據 sha 必填且入帳。
+  I3  已落實（以 exec_month 為鍵、x_changed、只擋不符的月份、揭露列）。缺口見 J2：揭露編號沒有核對。
+  I4  已落實。引擎只讀訊號帳，並依 vintage 表與帳上的認定、as_of 逐月重算 KEY_FIELDS；build_targets 再核對 R-04。
+      export_series 輸出凍結所需的全部 sha 與版本。MANIFEST sha 等於 D.ext 檔的 sha。
+  I5  營運前提，程式端已備：日曆 sha、--t3、as_of。
+  m1～m8  都已落實。m3 的 sha 鏈只核對最後一筆，見 s1。
+
+五、問題與修法
+【阻擋】
+N1 TMPDIR 可以打開測試豁免（CE11）。
+   in_tmp() 以 tempfile.gettempdir() 為準，而它跟著環境變數 TMPDIR 走，python -I 也不會忽略這個變數。
+   * TMPDIR＝/：任何路徑都算「暫存」。改過的 c4b_signal.py 加上自製核准檔（在暫存目錄、sha 由呼叫端給），
+     以真實的 SIGNAL_LEDGER.csv、cbc_m1b_m2_vintage.csv 路徑呼叫，verify_approval 通過（本次只對路徑字串做核准探測，沒有寫帳）。
+   * TMPDIR＝repo 根：repo 內所有檔都算暫存，in_tmp(DEFAULT_LEDGER)＝True。
+   這等於 B1(a)(c) 重新打開：未核准的程式可以寫正式訊號帳。
+   修法（c4b_signal.verify_approval 測試分支）：
+     * 暫存根取 realpath。暫存根為 /、是 ROOT 本身或 ROOT 的上層目錄時，一律拒絕測試核准。
+     * 核准檔與每個 data_path 的 realpath 都不得位於 ROOT 內。
+     * 明文禁止測試模式使用 DEFAULT_LEDGER、DEFAULT_VINTAGE、APPROVAL_PATH。
+     * 帳列與 sim.attrs 加 approval_mode（production／test）欄；測試模式寫出的帳一律標 test（OQ-13 的收件條件要用到）。
+N2 approval_pin.py 不在核准範圍內，卻被 importlib 當成程式執行（CE12）。
+   _load_pin() 用 exec_module 執行 approval_pin.py，而且執行時點在比對程式 sha 之前。
+   只要在 pin 檔裡加幾行替換 c4b_signal.sha256_file，改過的 c4b_t1.py 就能通過核准。
+   這時 CODE_C4B.sha256、DECISIONS、pin 值都不必改，帳上記錄的 tool_sha256 也會是假值。
+   pin 檔明明不在核准範圍，卻有了執行力，這正是 OQ-11 問的「新漏洞」。
+   修法：pin 改為純文字資料，不執行。
+     * 以 bytes 讀入，整檔必須完全等於「APPROVAL_FILE_SHA256 = '<64 位小寫 hex>'\n」（re.fullmatch），否則拒跑；
+       檔名可改為 approval_pin.txt，避免被 import。
+     * 不得 import 或 exec 任何不在核准檔內的檔。
+
+【重要】
+J1 DECISIONS 這道核對不夠（OQ-11 第二問；CE13）。
+   現行只要求「任一行」同時含 pin 值與字串 CODE_C4B.sha256，所以：
+   (a) 撤銷核准的列（同樣寫到該 sha 與 CODE_C4B.sha256）仍被當成核准，無法撤銷；
+   (b) 寫在說明、引述、退件理由裡的同一 sha 也算；
+   (c) DECISIONS.md 的未提交修改也算。
+   修法：
+     * 只認 DECISIONS 表格列（^\| \d{4}-\d{2}-\d{2} \| D-\d{3} \|）。
+     * 所有提到 CODE_C4B.sha256 的表格列中，以「最後一列」為準：該列須含「CODE_C4B.sha256 <pin>」與「approval_pin <pin 檔 sha>」，
+       且不含「撤銷」「停用」。撤銷方式＝追加一列不含 pin 的 CODE_C4B.sha256 列。
+     * 未提交的修改由 MON 每月抽核（13.4）時以 git status 與 git log 核對，不寫進程式（避免依賴 git 執行環境）。
+   評估：pin 放在被核准程式之外，本身不構成漏洞（N2 修好後 pin 只是資料）。
+         要偽造核准，必須同時改 pin、核准檔、DECISIONS 列，git 歷史都看得到。
+         單機程式擋不住刻意竄改（直接改程式也能拿掉檢查），所以真正的防線是：MON 抽核帳上的 tool_sha256 與 approval_sha256
+         必須等於 DECISIONS 核定值，加上 git 歷史。本條修法的目的是讓「撤銷」可行，讓誤記的列不會被當成核准。
+J2 --disclosed 不核對 DECISIONS（CE14）。
+   --disclosed 2027-01=D-99999 照收，並追加揭露列取代終局列。D-071 的要求是「經 DECISIONS 揭露後」才可追加。
+   對訊號值沒有影響（引擎以重算為準），但揭露紀律可以被略過。
+   修法：DECISIONS 須有該編號的表格列，且該列同時含「C4-B」「SIGNAL_LEDGER」與該執行月字樣；否則該月不寫，結束碼 2。
+J3 工具組測試沒有涵蓋正式核准路徑的正向情境。
+   41 項測試都走測試核准；pin 填入後，正式路徑若有錯，2027-01-05 會整月拒跑而成為未完成。
+   本次 test_mon_c4b_b2 的 test_production_path_positive_and_negative 已在沙盒驗證現行邏輯可以通過。
+   修法：把這項測試併入 test_c4b.py，用沙盒 code_dir、APPROVAL_PATH、DECISIONS_PATH；N1、N2、J1 改後須重跑。
+   另外，首次正式執行前，由 MON 在 12-23 之後以 --dry 對真實路徑跑一次核准檢查（不寫帳）。
+
+【次要】
+s1 sha 鏈只核對最後一筆（CE15）。改寫舊列，例如帳上的 as_of 或 attest（重算會用到），再補一行鏈，就能通過 read_ledger。
+   修法：鏈每行加上當時的位元組長度，讀帳時逐筆核對「帳的前 len_i 位元組的 sha＝sha_i」（前綴性質）；
+   如此只追加可在程式內驗證，也不依賴 git。
+s2 append_ledger 先寫帳、再寫鏈。兩步之間中斷時，帳與鏈永久不符而拒跑，只能人工修復。
+   修法：先寫暫存檔並 fsync；或在鏈先記 pending，讀帳時能辨認並收尾；人工修復一律記入 DECISIONS。
+s3 run_t1 測試模式只擋 benchlib.Data 型別。把真實 Data 的陣列複製到普通物件，就能在測試核准下算出真實 nav（OQ-13）。見第七節。
+s4 OPEN_QUESTIONS OQ-11 寫「改 pin 檔不夠，DECISIONS 也要有紀錄」。N2 證明在 pin 檔可執行時這句話不成立。修好 N2 後請更正這段文字。
+
+六、CODE_C4B.sha256 與 pin（本次不提出數值）
+  修好 N1、N2（建議連同 J1～J3）並經 MON 複審通過後：
+    agents/c4b/CODE_C4B.sha256 恰好兩行，LF 結尾：
+      <c4b_signal.py 的 sha256>  agents/c4b/tools/c4b_signal.py
+      <c4b_t1.py 的 sha256>  agents/c4b/tools/c4b_t1.py
+    pin＝上述核准檔的 sha256（sha256sum agents/c4b/CODE_C4B.sha256）。
+    總監在同一列 DECISIONS 記：CODE_C4B.sha256 <pin>、approval_pin <pin 檔 sha>。
+  現行 sha（907dcfcd…、02d4ee07…）不得寫入。
+
+七、OQ-13 建議：接受殘餘風險，但附條件
+  程式無法分辨數字是合成的還是真實的，所以「把真實資料複製到暫存目錄、用自製核准跑」無法在程式內根絕。接受的條件：
+  (1) N1 修好：測試模式碰不到 repo 內任何路徑，也碰不到正式帳、表、核准檔。
+  (2) 測試模式的帳列與 sim.attrs 一律標 approval_mode＝test（N1 修法）。
+  (3) 收件條件（寫入 13.4 MON 程序）：
+      * FREEZE_C4B.txt 與每個訊號帳列的 approval_sha256，必須等於 DECISIONS 最後一列 CODE_C4B 核定值；
+      * approval_mode 必須是 production；
+      * tool_sha256 必須等於核准檔所列的 c4b_signal.py sha。
+      任一不符一律不收件，並記揭露。
+  (4) 在測試核准下以真實價格產生的任何序列，依 PREREG 0.4(a)、6.3(c)、7.9 屬違規讀取或計算，照該條揭露處理（H 段改用全帳 N）。
+      工具組在 TEST_LOG 的資料使用聲明中逐次聲明沒有這樣做。
+
+八、資料使用聲明
+  * 讀過：tools 全部檔案（含 approval_pin.py、轉寫測試、OPEN_QUESTIONS、TEST_LOG）、DECISIONS D-071 列、benchlib v1.5 load_extension 的說明段。
+  * 本次新測試只用合成資料與暫存沙盒（工具副本、假核准檔、假 DECISIONS）。
+    N1 的探測只把真實預設路徑當字串傳入 verify_approval，沒有讀寫帳或表。
+    重跑的轉寫測試會讀真實 vintage 表（總經數字，到 2026-10，只算訊號）與 EF15 表頭。
+  * 沒有讀：live_tracking、任何含 NEW-06／new06 的檔、MIX-07 序列、nav 或報酬序列、H 段價格、2026-12 以後的價格。沒有建立 benchlib.Data。
+  * 暫存都在 scratchpad 或 tempfile，已刪除。repo 只新增本目錄的 AUDIT2.txt、test_mon_c4b_b2.py。
