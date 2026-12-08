@@ -315,3 +315,100 @@ PASS F3a 新聞稿回 500：該月不寫表、不存檔、記未取得、只請�
 200 snapshots/20261224/27543_press_list.csv 13845
 國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
 國發會新聞稿清單最新： ('2026-10', '2026-11-27')
+PASS F3b 下次執行補抓：2026-10 寫表、note＝monthly_snapshot 20261224、verify 通過
+200 snapshots/20261223/EF15M01.csv 144074
+200 snapshots/20261223/EF17M01.csv 144313
+200 snapshots/20261223/lp-302-1-1-20.html 45107
+200 snapshots/20261223/lp-302-1-2-20.html 45869
+200 snapshots/20261223/lp-302-1-3-20.html 45305
+央行 2026-08 已在表上，略過
+央行 2026-09 已在表上，略過
+隔離壞檔： cbc/snapshots/20261223/cp-302-195215-0cac3-1.html → quarantine/cbc/snapshots/20261223/cp-302-195215-0cac3-1.html （內容格式不符）
+未取得 央行 2026-10 新聞稿 ： 回應內容不是預期格式（可能是維護頁），已隔離、不重試
+央行 2026-10 未取得：本次不寫表，下次執行會再抓
+重建核對： --verify：重建結果與現表 231 列逐列相同。
+200 snapshots/20261223/31564_monthly_list.csv 6184
+200 snapshots/20261223/27543_press_list.csv 13845
+國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
+國發會新聞稿清單最新： ('2026-10', '2026-11-27')
+PASS F4a 新聞稿回 200 維護頁：隔離、不寫表、不算錯誤（記未取得）、build 不受影響
+cached snapshots/20261223/EF15M01.csv 144074
+cached snapshots/20261223/EF17M01.csv 144313
+cached snapshots/20261223/lp-302-1-1-20.html 45107
+cached snapshots/20261223/lp-302-1-2-20.html 45869
+cached snapshots/20261223/lp-302-1-3-20.html 45305
+央行 2026-08 已在表上，略過
+央行 2026-09 已在表上，略過
+200 snapshots/20261223/cp-302-195215-0cac3-1.html 44799
+央行 2026-10 EF15 核對 ok：EF15 7.07562/7.11456
+央行 2026-10 追加 7.08 7.11 日平均 2026-11-23 monthly_snapshot 20261223
+重建核對： --verify：重建結果與現表 232 列逐列相同。
+cached snapshots/20261223/31564_monthly_list.csv 6184
+cached snapshots/20261223/27543_press_list.csv 13845
+國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
+國發會新聞稿清單最新： ('2026-10', '2026-11-27')
+PASS F4b 同日重跑：重新抓到正常稿 → 寫表、verify 通過
+隔離壞檔： cbc/snapshots/20261223/EF15M01.csv → quarantine/cbc/snapshots/20261223/EF15M01.csv （既有快照內容格式不符）
+200 snapshots/20261223/EF15M01.csv 144074
+200 snapshots/20261223/EF17M01.csv 144313
+200 snapshots/20261223/lp-302-1-1-20.html 45107
+200 snapshots/20261223/lp-302-1-2-20.html 45869
+200 snapshots/20261223/lp-302-1-3-20.html 45305
+央行 2026-08 已在表上，略過
+央行 2026-09 已在表上，略過
+200 snapshots/20261223/cp-302-195215-0cac3-1.html 44799
+央行 2026-10 EF15 核對 ok：EF15 7.07562/7.11456
+央行 2026-10 追加 7.08 7.11 日平均 2026-11-23 monthly_snapshot 20261223
+重建核對： --verify：重建結果與現表 232 列逐列相同。
+200 snapshots/20261223/31564_monthly_list.csv 6184
+200 snapshots/20261223/27543_press_list.csv 13845
+國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
+國發會新聞稿清單最新： ('2026-10', '2026-11-27')
+PASS F5 既有快照是壞檔：先隔離再抓 1 次、EF15 核對 ok、寫表
+央行站被擋，停止： 403 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
+央行站被擋，停止： host stopped earlier: www.cbc.gov.tw 2026-12-08T04:44:16+00:00 403 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
+200 snapshots/20261223/31564_monthly_list.csv 6184
+200 snapshots/20261223/27543_press_list.csv 13845
+國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
+國發會新聞稿清單最新： ('2026-10', '2026-11-27')
+PASS F6-403 EF15 回 403：不當掉、www.cbc.gov.tw 停止（之後 0 次請求）、寫停站檔、不存檔  (None, 0)
+央行站被擋，停止： 429 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
+央行站被擋，停止： host stopped earlier: www.cbc.gov.tw 2026-12-08T04:44:16+00:00 429 https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
+200 snapshots/20261223/31564_monthly_list.csv 6184
+200 snapshots/20261223/27543_press_list.csv 13845
+國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
+國發會新聞稿清單最新： ('2026-10', '2026-11-27')
+PASS F6-429 EF15 回 429：不當掉、www.cbc.gov.tw 停止（之後 0 次請求）、寫停站檔、不存檔  (None, 0)
+200 snapshots/20261223/EF15M01.csv 144074
+200 snapshots/20261223/EF17M01.csv 144313
+200 snapshots/20261223/lp-302-1-1-20.html 45107
+200 snapshots/20261223/lp-302-1-2-20.html 45869
+200 snapshots/20261223/lp-302-1-3-20.html 45305
+央行 2026-08 已在表上，略過
+央行 2026-09 已在表上，略過
+200 snapshots/20261223/cp-302-195215-0cac3-1.html 44799
+央行 2026-10 EF15 核對 ok：EF15 7.07562/7.11456
+央行 2026-10 追加 7.08 7.11 日平均 2026-11-23 monthly_snapshot 20261223
+重建核對： --verify：重建結果與現表 232 列逐列相同。
+200 snapshots/20261223/31564_monthly_list.csv 6184
+200 snapshots/20261223/27543_press_list.csv 13845
+國發會月刊清單 22 列（20 期），已抓 22 列，未抓 0 列：[]
+國發會新聞稿清單最新： ('2026-10', '2026-11-27')
+FAIL F7 重建遇既有壞快照（維護頁新聞稿、壞 EF15、壞 EF17）：跳過並列出、exit 0、現表不變  貨幣 1月準備貨幣日平均數為2兆5,979億元,較上月增加1,433億元或4.58%
+重建結果 sha256 b7c914bf42f2d249d1246d6a82a87193631ac473a210521af7ea0322c4408475
+EF15 核對 2026-10 snapshots/20261223/cp-302-195215-0cac3-1.html ok：EF15 7.07562/7.11456
+略過的壞快照 2 個（不參與重建；請移到 quarantine/ 或刪除後重抓）：
+  略過 cbc/snapshots/20261223/EF17M01.csv：EF 檔不是預期 CSV 格式，不用於核對
+  略過 snapshots/20261224/cp-302-999999-zzzzz-1.html：不是金融情況新聞稿頁（壞快照，例如維護頁），略過
+已寫入：新增 0 列 []
+
+PASS F8 monthly 原始碼：結束碼 錯誤→1、未取得→2
+== 全表重建比對
+PASS R1 新版整檔重建（讀 news/＋snapshots/）exit 0、232 列
+PASS R2 與修改前現表逐列比對：0 列差異、逐位元組相同
+PASS R3 修改前程式重建結果＝新版重建結果
+PASS R4 problems：同 1 筆（2011-01），只多 adjudicated 欄
+PASS R5 C4-B 所需欄位：data_month、release_date、m1b_yoy、m2_yoy、口徑（全為日平均）
+PASS R6 真實資料夾整理表未被測試改動、未產生快照／鎖紀錄
+
+合計 58 項，PASS 57，FAIL 1
