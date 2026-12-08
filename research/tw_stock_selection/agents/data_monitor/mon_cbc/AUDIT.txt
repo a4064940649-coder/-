@@ -1,0 +1,130 @@
+MON-CBC：資料席 CBC-FIX（央行月資料程式修正）獨立稽核 —— 數據監控組，2026-12-08 UTC
+====================================================================================
+範圍：raw/ext_macro_vintage/scripts/ monthly_snapshot.py、build_cbc_table.py、cbc_parse.py、cbc_fetch_releases.py（＋其依賴 fetchlib.py）；
+      對照 MON50_REPORT.txt 第八節第 5～9 點、agents/data08/CBC_FIX_REPORT.txt、agents/c4b/PREREG_v1.0.txt 第 0.2、四節 R-01～R-07／R-14、4.3（只讀訊號與資料條文）。
+方法：全程不連網（proxy 指向無效埠、curl 被攔截，0 次 curl 呼叫）；以既有存檔造假網站（替換 fetchlib._curl_once），所有執行在 scratch 工作複本。
+      自寫測試 agents/data_monitor/mon_cbc/mon_cbc_test.py（69 項：66 PASS、3 FAIL，另 9 則 NOTE）→ test_stdout.txt；
+      另重跑資料席 agents/data08/cbc_fix_test.py：45/45 PASS。
+未讀：live_tracking、含 NEW-06／new06 的檔案、MIX-07 序列、任何 nav／報酬序列、PREREG 訊號與資料以外的條文。未改程式／帳本／governance、未 commit。
+真實資料夾稽核前後：整理表、problems、全部 scripts sha 不變；未新增快照目錄、鎖紀錄。
+
+一、結論：不可上線（阻擋項 1 項）
+--------------------------------
+第 5～9 點都已修好，232 列離線重建逐位元組相同，C4-B 所需欄位齊全，vintage 有保留，網路行為合規。
+但有 1 項阻擋：EF15M01 回應不是 CSV（404／500／200 維護頁）時，monthly_snapshot 會當掉；壞檔還會存成快照，同日重跑與 build_cbc_table 也跟著當掉。
+這會擋住 2026-12-23 第一筆前推初值寫表。修正很小；修好並補測試、經 MON 覆核後即可上線，2026-12-23 前可完成。
+
+B1（阻擋）EF 檔異常 → 整條管線當掉（違反資料席自述「EF15 缺 → 只記 log」）
+  重現（測試 8l、8m、8r）：
+    - EF15 回 404 或 500：fetchlib 回傳錯誤頁內容，monthly 第 120 行 `EF[fn] = b or None` 把錯誤頁當 EF15。
+    - cbc_parse.ef_yoy() 的 h.index('貨幣總計數-Ｍ１Ｂ-年增率') 丟出 ValueError，run() 未攔截。
+    - 結果：2026-11 不寫表；snapshots/monthly_snapshot_log.txt 不寫入；只留 traceback。
+  200 維護頁更糟：維護頁存成 cbc/snapshots/<日>/EF15M01.csv。
+    - 同日重跑時網站已恢復，但讀快取，仍然當掉。
+    - build_cbc_table.py（--verify／預設／--out）讀同一目錄的 EF15，也當掉（exit 1），之後每次整檔重建都當，直到人工刪檔。
+  EF17 同樣有問題：只在 EF15 不合時才讀，但讀到也會當掉。
+  影響：資料面不會錯（沒有寫入錯值），但前推初值可能在 x（2027-01-05）前寫不進表，觸發 R-06（維持前一狀態、不交易）。
+  建議修法（交資料席，MON 覆核）：
+    (a) ef_yoy／ef_check 對表頭不符、解碼失敗回 'missing'，附原因，只記 log；
+    (b) monthly 只在 rec['result']=='ok' 時才用 body（get() 回 p 為 None 時視為無檔）；
+    (c) EF 檔存檔前驗表頭，不符則不存成快照。
+  補測試：404、500、200 HTML、表頭改名四種情況，都須照常寫表並記 log；build 讀到壞 EF 檔也不得當掉。
+
+二、第 5～9 點逐點查核
+--------------------
+5. 口徑註解（已修）
+   - monthly_snapshot.py 檔頭第 12～13 行、第 2 節第 114 行皆寫 EF15M01＝日平均、EF17M01＝月底數，全檔無反寫（5a、5b）。
+   - 獨立資料核對：2012 起 178 個月的新聞稿初值，178/178 合 EF15（|差|≤0.005），合 EF17 為 0 月（5c）。
+6. 解析優先序、一致性、「日平均」（已修）
+   - 兩支程式都只經 cbc_parse.release_record()／build_row() 取值組列（文字＞表），沒有各自的 parse／choose（6l）。
+   - 文字與表不一致一律報錯、不產生列：M1B 不同、M2 不同、兩欄對調（6b～6d）。
+     monthly 全流程：errors 非空，現表逐位元組不變，build --out exit 3（6m）。
+   - 非日平均口徑：
+     · 「日平均」改「月底」→ 報錯（6e、6n）。
+     · 「日平均」只出現在放款段、不在貨幣總計數段 → 報錯（6f）。
+     · 句中先給月底數、後給日平均 → 不會寫入月底數（6g；實際落到 table_only，取表的日平均值）。
+     · 數字為月底數、字樣仍印「日平均」：EF15 已含該月 → eop 報錯（6h）；無 EF17 → mismatch 報錯（6i）；monthly 全流程不寫表（6o）。
+   - 唯一人工裁定 ADJUDICATED 只有 2011-01（sha 釘住），與 MON-50 結論一致。
+7. 重建保留 snapshots/ 追加列（已修）
+   - monthly 追加 2026-11 後：
+     · 新版 build 預設模式 exit 0、現表逐位元組不變（7b）；
+     · --verify 233 列相同（7c）；
+     · --out 重建與追加後現表逐位元組相同（7d）。
+   - 快照原始檔遺失：預設模式 exit 2 拒絕覆寫、現表不變；--verify exit 4（7f、7g）。
+   - 註：data08/before 版（DATA-08）已讀 snapshots/，本次是補強（7e）。
+8. 主機白名單（已修）
+   - 清單內 8 種非白名單連結，請求 0 次，各記「拒絕」（8a）：www.ndc.gov.tw、index.ndc.gov.tw、大寫 NDC、http、evil 主機、userinfo 夾帶、非 443 埠、後綴偽冒。
+   - 轉址到 www.ndc.gov.tw／index.ndc.gov.tw／外站／http：目的地請求 0 次，記 rejected_host（含 redirect_from），未寫表（8b～8e）。
+   - 兩跳轉址 cbc→cbc→停止主機：第二跳不發（8f）。轉址迴圈最多 3 跳即放棄（8g）。
+   - 兩道檢查：monthly.host_ok ＋ fetchlib.check_url（每一跳）。啟動時 assert 兩邊清單一致、GAP≥3.2。
+   - cbc_fetch_releases.py 經 fetchlib 受同一白名單；HostRejected 未攔截，會直接停止，屬安全失敗。
+9. 國發會同期兩份 PDF（已修）
+   - 202502 兩份都未抓 → 存 _1、_2 兩檔，兩個資料月都追加（9a）。
+   - 第 1 份已抓、第 2 份未抓 → 抓第 2 份存 _2（9b）。
+   - 未抓數超過上限 6 時以「整期」截斷，三種邊界情形都沒有同期被拆開（9c～9e）。
+
+三、全表離線重建（第 2 項）
+--------------------------
+新版程式由既有 cbc/news/＋cbc/snapshots/ 整檔重建（--out 至 scratch）：
+  - exit 0、232 列，sha256 a29a0076eb627139f9a4800ed4813502d2c5904202b124ee5060657610d75b4e。
+  - 與修改前現表（before/ 副本與現表同 sha）逐位元組相同（R0、R1）。
+修改前程式重建結果與新版相同（R2）；--verify、--check 皆 exit 0 且不寫檔（R3、R4）。
+problems.json：同筆數、同資料月，唯一差異是 2011-01 多 adjudicated 欄（R5）。
+
+四、C4-B 欄位（第 3 項）
+----------------------
+- 欄位：data_month、release_date、m1b_yoy、m2_yoy、口徑、source_url、source_file_sha256、note；資料月 2007-07～2026-10 連續、無重複（C1）。
+- R-02：年增率字串皆 ≤2 位小數，可直接 Decimal 精確相減、不經浮點（C2）。
+  gap、margin 照字面以 Decimal 計算，229 個 L 月可算；首次 F 段執行所需 L−3＝2026-08 在表上（C5）。未報任何訊號值。
+- R-01：口徑欄全為「日平均」（C3）；來源為新聞稿初值。
+- R-05：release_date 皆為 ISO 日期、晚於資料月，最晚 M+1，可做「嚴格早於 x」比較（C4、C6）。
+  公布日＝清單日（0 列有清單日期差異，C7）。新聞稿載明下次發布為 115/12/23 下午 4:20，收盤後公布，與 R-05「日曆日嚴格早於 x」相容。
+- 4.3 訊號帳所需的公布日、URL、原始檔 sha256 均在列上。
+
+五、vintage 保留（第 4 項）
+--------------------------
+- 已在表上的資料月，monthly 一律略過、不請求：清單出現更正稿、原網址被改寫都一樣，2026-11 列不變（4a）。
+- 更正稿進入較晚快照後重建：仍取最早公布的初值，更正值只列在 note（4b）；預設模式因 note 會變而 exit 2，現表不被改寫（4c）。
+- 同網址原地改寫：重建取最早快照（4d）。
+- 首跑時清單同時有原稿與更正稿 → 取原稿初值，更正值列 note（4e）。
+
+六、網路行為（第 5 項；只查程式與離線模擬）
+------------------------------------------
+- 間隔：monthly 全流程用正式 GAP 3.2，fetchlib 鎖紀錄的相鄰開始間隔最小 3.200 秒（8o）。
+  兩程序並發 6 次請求，鎖紀錄間隔最小 3.200 秒，請求整段持鎖、無重疊（8p）。
+  註：以假 curl 被呼叫的時刻量，最小 3.195 秒，是鎖內記時到實際發出之間的毫秒級排程延遲，仍遠高於 ≥3 秒規則（8o′、8p′）。
+  若要「實際發出」也嚴格 ≥3.2 秒，可把 GAP 調到 3.25（非阻擋）。
+- 不並行：無 thread／asyncio／multiprocessing；curl 無 -L、無 --retry（8q）。monthly 內呼叫 build --verify 是子程序，無網路。
+- 403／429／挑戰頁：
+  · 新聞稿 403、EF15 429、清單頁挑戰頁、國發會清單 403：同網址只請求 1 次，之後同主機 0 次，寫入 .stopped_hosts.json（8h～8k）。
+  · 下次再跑時該主機仍 0 次，不重試、不繞過（8h′～8k′）。
+  · 404／500 不重試（8l、8m；但見 B1）。
+
+七、非阻擋事項（建議）
+--------------------
+N1 EF15 數值核對的降級：跑的當天 EF15 若還沒有 2026-11，核對只記 log（6j）。
+   此時只剩兩道防線：「日平均」字樣、文字＝表互核。
+   文字句改寫到無法解析時，落到 table_only，就沒有互核（6k）。
+   建議 MON 於 x（2027-01-05）前，以當時 EF15 對 2026-11 初值補做 ef_check 並記錄（PREREG 4.3 每月抽核時一併做）。
+   也可考慮快照來源要求 check＝table=sentence。
+N2 更正稿：首跑時清單已有更正稿且 EF15 已含該月 → 更正稿 EF15 核對不合 → 整月報錯不寫表，須人工 ADJUDICATED（4f）。屬安全失敗，請資料席預先準備程序。
+N3 monthly 先追加、後跑 --verify：verify 失敗時已追加的列仍在表上（有報錯、結束碼 1）。建議改為先在暫存複本驗證再寫入。
+N4 cbc_parse._ok 的「平均」排除條件也會命中「日平均」前綴（6g），使該句不採用、只剩表。目前格式不受影響。
+N5 間隔量測（見第六節），可把 GAP 調到 3.25。
+
+八、檔案
+------
+資料席報告 sha 清單核對（全部吻合）：
+  monthly_snapshot.py 7bb06ca5…de54
+  build_cbc_table.py 71c504e6…923a
+  cbc_parse.py 8e19befe…7488
+  cbc_fetch_releases.py c36ca5d4…22af
+  fetchlib.py e477ed94…3ee4
+  cbc_m1b_m2_vintage.csv a29a0076…4b75
+  cbc_parse_problems.json 5c0f491b…02ea
+  cbc_fix_test.py f09b9db2…24e9
+  before/ 三支舊版 bf008c27…、66ef4d93…、c14ff636…
+本次：
+  agents/data_monitor/mon_cbc/mon_cbc_test.py  93c2b2d332d8d20542a06bb47850423c702769a371407df99fbce9a150470492
+  agents/data_monitor/mon_cbc/test_stdout.txt  3061a3bf2cc61aacb2a150f541dd66c39632fe7c90d64bf9a38cb12eaf12a3e1
+  執行：python3 -I -B mon_cbc_test.py <raw/ext_macro_vintage> <scratch> agents/data08/before
