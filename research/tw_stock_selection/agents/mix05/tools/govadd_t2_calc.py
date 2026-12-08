@@ -702,6 +702,8 @@ def run_real(E, git=None, now_utc=None):
     """正式執行。前置（任一不符 → 拒跑 rc 5；工具已登記後的拒跑另寫 REFUSED_T2_<D>_<utc>.json，D-062 m2）：
     CODE_GOVADD 相符；REPORT_<D>.json 未產出過；forward JSON、T1 紀錄已 commit 並推送（只新建檔）；FREEZE_GOVADD.txt 只追加核對（D-062 B1）；
     MON 收件檔有已推送版本（D-062 B2）；DECISIONS.md 已推送（T5-AUDIT、BENCHLIB-FIX 列）；0.2(1) 執行前核對。
+    D-063：origin 主線須是 HEAD 的祖先；REPORT 既存與重跑次數查 git 所有 ref；曾進過 git 的版本須已推送且＝HEAD；
+    有更高版本未推送 → 拒跑；RUNLOG_T2.txt 只追加核對並每次附加一列；採用的收件檔與核對檔須有 DECISIONS 的 MON-APPROVE 列。
     計算區塊內的任何其他例外一律寫 REPORT_INCOMPLETE（未完成（輸入不符）並保留型別，D-062 m3）。"""
     if E not in C.EVAL_DATES:
         raise C.Refused(f'評估日只能是 {C.EVAL_DATES}（6.1）')
@@ -713,13 +715,17 @@ def run_real(E, git=None, now_utc=None):
         return _run_real_registered(E, out, git, run_utc, code_info)
     except C.Refused as e:
         name = C.write_refusal(out, 'T2', E, run_utc, e)
+        C.append_runlog(out, run_utc, E, 'REFUSED', name, C.sha_file(out.root / name) if name else None, e)   # D-063 重要 2
         print(f'[{E}] 拒跑：{e}（{"已寫 " + name if name else "拒跑紀錄寫不出"}）')
         raise
 
 
 def _run_real_registered(E, out, git, run_utc, code_info):
-    if out.exists(f'REPORT_{E}.json') or any(b is not None for _, b in git.commits_touching(out.root / f'REPORT_{E}.json')):
-        raise C.Refused(f'REPORT_{E}.json 已產出過（同一評估日只寫一次）')
+    rname = f'REPORT_{E}.json'
+    if (out.exists(rname) or any(b is not None for _, b in git.commits_touching(out.root / rname))
+            or rname in git.ever_added_all(out.root)):                              # D-063 阻擋 2：查 git 所有 ref
+        raise C.Refused(f'{rname} 已產出過（同一評估日只寫一次；含 git 所有 ref）')
+    origin_main, head = C.require_head_on_origin(git)                                # D-063 阻擋 2
     jpath = C.FWD / f'forward_eval_v7_{E}.json'
     jb, _ = C.require_committed_and_pushed(git, jpath, jpath.name)
     J = C.json_loads_strict(jb, jpath.name)
@@ -732,9 +738,15 @@ def _run_real_registered(E, out, git, run_utc, code_info):
         git, out.root / C.FREEZE_NAME, C.FREEZE_NAME,
         contains=lambda b: want_rows <= {(x['eval_date'], x['cell'], x['series_sha256']) for x in C.parse_freeze(b.decode('utf-8'))})
     receipt = C.check_freeze_receipt_refusing(git, out, E, rec, recb)              # D-061 Q4／D-062 B2
+    versions = {kind: C.list_versions(git, out, kind, E) for kind in ('receipt', 'mcheck', 'manifest')}
+    for kind, vs in versions.items():                                                 # D-063 重要 1
+        C.refuse_unpushed_higher(vs, C.VERSIONED[kind][1].format(E=E) + '<k>')
+    runlog = C.check_runlog(git, out)                                                 # D-063 重要 2
+    if any(r['eval_date'] == E and r['outcome'] == 'REPORT' for r in runlog['rows']):
+        raise C.Refused(f'{rname} 已產出過（{C.RUNLOG_NAME} 有紀錄）')
     dec = C.read_decisions(git)                                                       # D-061 Q17／D-062 I2
     guard = C.Guard02(C.ledger_paths(E))                                              # D-062 I1：執行前
-    prior = C.count_prior_runs(out, E)
+    prior = C.count_prior_runs(out, E, git=git, runlog=runlog)                        # D-063：工作目錄∪所有 ref∪RUNLOG
     ctx = Ctx(E=E, J=J, jsha=C.sha_bytes(jb), cells=list(rec['cells']), spa_cells=sorted(rec.get('spa_only') or {}), run_utc=run_utc,
               p=Params(), benchlib_audited=False, t5=None, bench_fix=None, end_is_year_end=None, nav_hist=C.NAV_HIST, manifest=None)
     ctx.inputs_info = dict(forward_json_sha256=ctx.jsha, t1_record_sha256=C.sha_bytes(recb), code=code_info, ledger_sha_pre=guard.pre,
@@ -742,11 +754,17 @@ def _run_real_registered(E, out, git, run_utc, code_info):
                            freeze_receipt_q4=(receipt if not isinstance(receipt, C.GovAddError) else
                                               dict(error=str(receipt), versions=getattr(receipt, 'versions', None))),
                            decisions=dict(sha256=dec['sha256'], commit=dec['commit']), prior_runs_8_4=prior,
+                           git_d063=dict(origin_main_commit=origin_main, head_commit=head,
+                                         rule='origin 主線須是 HEAD 的祖先（D-063 阻擋 2）；供 MON-C 對照'),
+                           runlog_d063=dict(file=C.RUNLOG_NAME, present=runlog['present'], sha256=runlog['sha256'],
+                                            last_commit=runlog['last_commit'], n_versions=runlog['n_versions'], n_rows=len(runlog['rows'])),
                            deadline_6_2=dict(t1_lag_trading_days=rec.get('lag_trading_days'), late=rec.get('late'),
                                              rule='窗末後第 20 個交易日內；逾期照跑並揭露（late＝true）'))
     try:
         if isinstance(receipt, C.GovAddError):
             raise receipt
+        ctx.inputs_info['mon_approval_d063'] = dict(
+            receipt=C.check_mon_approval(dec['text'], receipt, run_utc[:10], 'MON 收件檔'))      # D-063 次要
         fix = C.benchlib_fix_status(dec['text'], run_utc[:10])
         ctx.bench_fix = fix
         t5 = C.t5_audit_status(dec['text'], run_utc[:10], lock=C.effective_lock(fix))
@@ -761,6 +779,7 @@ def _run_real_registered(E, out, git, run_utc, code_info):
         ctx.MT = C.load_mtlib()
         mcheck = C.check_manifest_mon(git, out, E)                                    # D-061 Q5／D-062 B2
         ctx.inputs_info['manifest_check_q5'] = mcheck
+        ctx.inputs_info['mon_approval_d063']['manifest_check'] = C.check_mon_approval(dec['text'], mcheck, run_utc[:10], 'MON 核對檔')
         mpath = Path(mcheck['manifest_path'])
         v = T4.validate_manifest(ctx.B, mpath, E, rec)
         ctx.inputs_info['manifest'] = v['info']
@@ -780,16 +799,19 @@ def _run_real_registered(E, out, git, run_utc, code_info):
         raise
     except (C.IncompleteInput, C.IncompleteSeries) as e:
         name, _ = write_incomplete(out, ctx, e)
+        C.append_runlog(out, run_utc, E, 'INCOMPLETE', name, C.sha_file(out.root / name), e)      # D-063 重要 2
         print(f'[{E}] 未完成：{e}（已寫 {name}；視同未達標，修正後補跑）')
         return 3
     except Exception as e:                                                            # noqa: BLE001 — D-062 m3：不得崩潰而不留紀錄
         err = C.IncompleteInput(f'未預期的例外 {type(e).__name__}：{e}')
         name, _ = write_incomplete(out, ctx, err)
+        C.append_runlog(out, run_utc, E, 'INCOMPLETE', name, C.sha_file(out.root / name), err)
         print(f'[{E}] 未完成：{err}（已寫 {name}）')
         return 3
     report['inputs']['guard_0_2_1'] = guard.log
     sha = write_outputs(out, ctx, report, jf, ef)
     guard.check('寫檔後')                                                            # D-062 I1：不符 → Refused（REFUSED 紀錄＋MON 查明）
+    C.append_runlog(out, run_utc, E, 'REPORT', f'REPORT_{E}.json', sha, '已寫 REPORT')                # D-063 重要 2
     for r in report['summary']:
         print(r)
     print(f'已寫 REPORT_{E}.json（sha256 {sha}）；請 MON-C 獨立重算後發布，並請總監 commit gov_addendum/')

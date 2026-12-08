@@ -241,6 +241,9 @@ def refuse_if_written(out, E, git=None):
     if any(x['eval_date'] == E for x in rows) or out.exists(record_name(E)):
         raise C.Refused(f'評估日 {E} 的序列已凍結過（FREEZE_GOVADD.txt／{record_name(E)}）；同一評估日只寫一次')
     if git is not None:
+        C.require_head_on_origin(git)                                          # D-063 阻擋 2
+        if record_name(E) in git.ever_added_all(out.root):
+            raise C.Refused(f'git（所有 ref）中已有 {record_name(E)}（D-063 阻擋 2）')
         for _, b in git.commits_touching(out.root / C.FREEZE_NAME):
             if b is not None and any(x['eval_date'] == E for x in C.parse_freeze(b.decode('utf-8'))):
                 raise C.Refused(f'git 歷史中 FREEZE_GOVADD.txt 曾有評估日 {E} 的列（刪列後重跑一律拒絕）')

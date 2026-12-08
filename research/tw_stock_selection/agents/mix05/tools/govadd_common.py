@@ -480,10 +480,11 @@ class GitRepo:
     def head_commit(self):
         return self._run('rev-parse', 'HEAD').stdout.decode().strip()
 
-    def ever_added(self, d):
-        """資料夾 d（不遞迴）中，git 歷史上曾經加入過的檔名（含之後被刪除者）。"""
+    def ever_added(self, d, all_refs=False):
+        """資料夾 d（不遞迴）中，git 歷史上曾經加入過的檔名（含之後被刪除者）。all_refs＝False 只看 HEAD 歷史；
+        True＝D-063 阻擋 2：查所有 ref（git log --all，含 refs/remotes/*），本機 reset 藏不住已推送的檔。"""
         rd = self.rel(d)
-        r = self._run('log', '--format=', '--name-only', '--diff-filter=A', '--full-history', '--', rd)
+        r = self._run('log', *(('--all',) if all_refs else ()), '--format=', '--name-only', '--diff-filter=A', '--full-history', '--', rd)
         out = set()
         for ln in r.stdout.decode('utf-8', 'replace').splitlines():
             q = Path(ln.strip())
@@ -491,14 +492,43 @@ class GitRepo:
                 out.add(q.name)
         return sorted(out)
 
+    def ever_added_all(self, d):
+        return self.ever_added(d, all_refs=True)
+
+    def ever_touched_all(self, p):
+        """D-063 阻擋 1：該路徑是否曾出現在任何 ref 的任何 commit（加入、修改或刪除）。"""
+        r = self._run('log', '--all', '--format=%H', '--full-history', '-n', '1', '--', self.rel(p))
+        return bool(r.stdout.strip())
+
+    def origin_main(self):
+        """D-063 阻擋 2：origin 主線 commit（refs/remotes/origin/main，無則 origin/master、origin/HEAD）；都沒有 → None。"""
+        for ref in ('refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/remotes/origin/HEAD'):
+            r = self._run('rev-parse', '--verify', '-q', ref + '^{commit}', check=False)
+            if r.returncode == 0 and r.stdout.strip():
+                return r.stdout.decode().strip()
+        return None
+
+    def is_ancestor(self, a, b):
+        r = self._run('merge-base', '--is-ancestor', a, b, check=False)
+        if r.returncode not in (0, 1):
+            raise Refused(f'git merge-base --is-ancestor 失敗：{r.stderr.decode("utf-8", "replace")[:300]}')
+        return r.returncode == 0
+
+    def on_origin_main(self, commit):
+        """commit 是否已在 origin 主線上（是 origin 主線的祖先或本身）。"""
+        om = self.origin_main()
+        return bool(om) and self.is_ancestor(commit, om)
+
 
 class SimGit:
     """測試用：以 dict 模擬 git（{相對路徑: [(commit, bytes)] 由新到舊}、HEAD 內容、已推送的 commit 集合）。"""
 
-    def __init__(self, root, history=None, pushed=()):
+    def __init__(self, root, history=None, pushed=(), origin_is_ancestor=True, removed=None):
         self.root = Path(root)
         self.history = {k: list(v) for k, v in (history or {}).items()}
         self.pushed = set(pushed)
+        self.origin_is_ancestor = origin_is_ancestor      # 模擬「origin 主線是 HEAD 的祖先」與否（D-063 阻擋 2）
+        self.removed = {k: list(v) for k, v in (removed or {}).items()}   # 只在其他 ref（如 origin/main）上、HEAD 看不到的歷史
 
     def rel(self, p):
         return str(Path(os.path.abspath(p)).relative_to(self.root))
@@ -524,6 +554,24 @@ class SimGit:
         rd = self.rel(d)
         return sorted(Path(k).name for k in self.history if str(Path(k).parent) == rd)
 
+    def ever_added_all(self, d):
+        rd = self.rel(d)
+        return sorted({Path(k).name for k in (*self.history, *self.removed) if str(Path(k).parent) == rd})
+
+    def ever_touched_all(self, p):
+        return bool(self.history.get(self.rel(p)) or self.removed.get(self.rel(p)))
+
+    def origin_main(self):
+        return 'simorigin'
+
+    def is_ancestor(self, a, b):
+        if (a, b) == ('simorigin', 'simhead'):
+            return bool(self.origin_is_ancestor)
+        return a in self.pushed
+
+    def on_origin_main(self, commit):
+        return commit in self.pushed
+
 
 def require_committed_and_pushed(git, path, label):
     """0.2(2)／6.3：檔案「已 commit 且 origin 含該 commit」（git branch -r --contains），且工作目錄內容＝HEAD。回傳 (bytes, commit)。"""
@@ -542,8 +590,8 @@ def require_committed_and_pushed(git, path, label):
     hist = git.commits_touching(p)
     if any(b != w for _, b in hist):
         raise Refused(f'{label} 在 git 歷史中被改過或刪過（只准新建一次），拒跑')
-    if not git.remote_contains(c):
-        raise Refused(f'{label} 的 commit {c[:12]} 尚未在 origin（git branch -r --contains 為空），拒跑')
+    if not git.on_origin_main(c):
+        raise Refused(f'{label} 的 commit {c[:12]} 尚未在 origin 主線（不是 origin/main 的祖先），拒跑')
     return w, c
 
 
@@ -567,9 +615,9 @@ def require_append_only(git, path, label, contains=None):
     for (c0, b0), (c1, b1) in zip(seq, seq[1:]):
         if b0 is None or b1 is None or not b1.startswith(b0):
             raise Refused(f'{label} 不是只追加：commit {str(c1)[:12]} 不是以前一版 {str(c0)[:12]} 為前綴（3.4 只追加；刪改一律拒跑）')
-    if not git.remote_contains(hist[0][0]):
-        raise Refused(f'{label} 最後一次修改的 commit {str(hist[0][0])[:12]} 尚未在 origin，拒跑')
-    if contains is not None and not any(b is not None and contains(b) and git.remote_contains(c) for c, b in hist):
+    if not git.on_origin_main(hist[0][0]):
+        raise Refused(f'{label} 最後一次修改的 commit {str(hist[0][0])[:12]} 尚未在 origin 主線，拒跑')
+    if contains is not None and not any(b is not None and contains(b) and git.on_origin_main(c) for c, b in hist):
         raise Refused(f'{label}：本評估日的凍結列不在任何已推送的 commit 中，拒跑')
     return w, hist[0][0], len(hist)
 
@@ -584,8 +632,8 @@ def require_committed_pushed_mutable(git, path, label):
     if h is None or h != w:
         raise Refused(f'{label} 未 commit 或工作目錄內容與 git HEAD 不同')
     hist = git.commits_touching(p)
-    if not hist or not git.remote_contains(hist[0][0]):
-        raise Refused(f'{label} 最後一次修改的 commit 尚未在 origin')
+    if not hist or not git.on_origin_main(hist[0][0]):
+        raise Refused(f'{label} 最後一次修改的 commit 尚未在 origin 主線')
     return w, hist[0][0]
 
 
@@ -620,27 +668,43 @@ def version_regex(kind, E):
     return re.compile(re.escape(pre.format(E=E)) + r'([1-9][0-9]*)' + re.escape(suf))
 
 
+def require_head_on_origin(git):
+    """D-063 阻擋 2：origin 主線（refs/remotes/origin/main）必須存在且是 HEAD 的祖先（git merge-base --is-ancestor），
+    否則本機可 reset 回舊 commit 藏起已推送的新版本或 REPORT → Refused。回傳 (origin 主線 commit, HEAD commit)。"""
+    om = git.origin_main()
+    if not om:
+        raise Refused('找不到 origin 主線（refs/remotes/origin/main）；請先 git fetch origin，拒跑')
+    head = git.head_commit()
+    if not git.is_ancestor(om, head):
+        raise Refused(f'origin 主線 {str(om)[:12]} 不是 HEAD {str(head)[:12]} 的祖先（本機落後或分岔；請先合併 origin/main），拒跑')
+    return om, head
+
+
 def file_git_state(git, p):
-    """只新建檔的 git 狀態：('pushed', bytes, commit) 或 ('not_pushed', 原因)。git 歷史中被改過或刪過 → Refused（完整性違規，不可略過）。"""
+    """只新建檔的 git 狀態：('pushed', bytes, commit) 或 ('not_pushed', 原因)。
+    D-063 阻擋 1：只有「從未進過 git」（任何 ref 的任何 commit 都沒碰過、HEAD 沒有、找不到加入 commit）的檔可以是 not_pushed；
+    凡曾進過 git 的版本都必須「已 commit、已在 origin 主線、工作目錄＝HEAD、歷史中未改未刪」，否則 Refused（不得略過、退回較小的 k）。"""
     p = Path(p)
+    in_git = git.head_blob(p) is not None or bool(git.adding_commit(p)) or bool(git.commits_touching(p)) or git.ever_touched_all(p)
+    if not in_git:
+        return ('not_pushed', '從未進過 git（未追蹤）')
     try:
         b, c = require_committed_and_pushed(git, p, p.name)
-        return ('pushed', b, c)
     except Refused as e:
-        if '被改過' in str(e):
-            raise
-        return ('not_pushed', str(e))
+        raise Refused(f'D-063 阻擋 1：{p.name} 曾進過 git，須已推送且工作目錄＝HEAD：{e}') from e
+    return ('pushed', b, c)
 
 
 def list_versions(git, out, kind, E):
-    """列出某評估日某種交接檔的全部版本（工作目錄＋git 歷史曾加入者）。規則：
-    曾 commit 的版本必須仍在工作目錄（舊版全部保留）；序號須自 1 連續；被改過 → Refused。
-    回傳 [dict(k, file, status, sha256, commit, reason)]（依 k 由小到大）。"""
+    """列出某評估日某種交接檔的全部版本（工作目錄＋git 所有 ref 曾加入者）。規則：
+    origin 主線須是 HEAD 的祖先（D-063 阻擋 2）；任何 ref 曾 commit 的版本必須仍在工作目錄（舊版全部保留）；序號須自 1 連續；
+    曾進過 git 的版本須已推送且工作目錄＝HEAD（D-063 阻擋 1）。回傳 [dict(k, file, status, sha256, commit, reason)]（依 k 由小到大）。"""
+    require_head_on_origin(git)
     rx = version_regex(kind, E)
     names = {n for n in (os.listdir(out.root) if out.root.is_dir() else []) if rx.fullmatch(n)}
-    gone = [n for n in git.ever_added(out.root) if rx.fullmatch(n) and n not in names]
+    gone = [n for n in git.ever_added_all(out.root) if rx.fullmatch(n) and n not in names]
     if gone:
-        raise Refused(f'git 歷史中曾有的版本已不在工作目錄：{gone}（D-062：舊版全部保留）')
+        raise Refused(f'git（所有 ref）曾有的版本已不在工作目錄：{gone}（D-062：舊版全部保留；D-063 阻擋 2）')
     ks = sorted(int(rx.fullmatch(n).group(1)) for n in names)
     if ks != list(range(1, len(ks) + 1)):
         raise Refused(f'{VERSIONED[kind][1].format(E=E)}<k> 的版本序號須自 1 連續（實有 {ks}）')
@@ -653,6 +717,14 @@ def list_versions(git, out, kind, E):
         else:
             res.append(dict(k=k, file=n, status='not_pushed', sha256=sha_file(out.root / n), commit=None, reason=st[1]))
     return res
+
+
+def refuse_unpushed_higher(versions, label):
+    """D-063 重要 1：有任何 not_pushed（未追蹤）版本的 k 大於已推送的最大 k → Refused（等 MON 推送後再跑，不得搶先用舊版）。"""
+    kp = max([v['k'] for v in versions if v['status'] == 'pushed'] or [0])
+    hi = [v['file'] for v in versions if v['status'] != 'pushed' and v['k'] > kp]
+    if hi:
+        raise Refused(f'{label}：有比已推送版本（k＝{kp}）更新但尚未推送的版本 {hi}；等推到 origin 後再跑（D-063 重要 1），拒跑')
 
 
 def pick_pushed_max(versions, label):
@@ -830,6 +902,78 @@ def read_decisions(git, path=None):
     return dict(text=b.decode('utf-8', 'replace'), sha256=sha_bytes(b), commit=commit)
 
 
+# ================================================================ MON 核可列（D-063 次要；格式見 tools/README.txt 第十節）
+APPROVE_PREFIX = 'MON-APPROVE'
+APPROVE_ROW = re.compile(r'MON-APPROVE file=(\S+) sha256=([0-9a-f]{64}) result=PASS auditor=(MON-[A-Z0-9][A-Z0-9-]*) date=(\d{4}-\d{2}-\d{2})')
+
+
+def check_mon_approval(text, info, run_date, label):
+    """D-063 次要：採用的收件檔／核對檔（info 含 file、sha256、mon、utc）須在 DECISIONS.md 有一列
+    「MON-APPROVE file=<檔名> sha256=<該版 sha> result=PASS auditor=<檔內 mon 欄> date=<YYYY-MM-DD>」，
+    且 檔內 utc 日期 ≤ date ≤ 執行日。任何以 MON-APPROVE 開頭但格式不符的列 → 不承認任何核可（取嚴）。
+    不符 → IncompleteInput（MON 未核可＝未完成，視同未達標）。回傳符合的列。"""
+    bad, ok = [], []
+    for i, ln in enumerate(text.splitlines(), 1):
+        if not ln.lstrip().startswith(APPROVE_PREFIX):
+            continue
+        m = APPROVE_ROW.fullmatch(ln)
+        if not m:
+            bad.append(i)
+            continue
+        f, sha, aud, dt = m.groups()
+        if f == info['file'] and sha == info['sha256'] and aud == info.get('mon') and str(info.get('utc', ''))[:10] <= dt <= run_date:
+            ok.append(ln)
+    if bad:
+        raise IncompleteInput(f'DECISIONS.md 有格式不符的 MON-APPROVE 列（第 {bad} 列）→ 不承認任何核可（{label}）')
+    if not ok:
+        raise IncompleteInput(f'{label} {info["file"]}（sha {str(info["sha256"])[:12]}…、{info.get("mon")}）在 DECISIONS.md 沒有對應的 '
+                              f'MON-APPROVE 核可列（D-063 次要）')
+    return ok[-1]
+
+
+# ================================================================ T2 只追加執行紀錄（D-063 重要 2 採 (b)；格式見 README 第十一節）
+RUNLOG_NAME = 'RUNLOG_T2.txt'
+RUNLOG_COLS = ('run_utc', 'eval_date', 'outcome', 'file', 'sha256', 'detail')
+
+
+def check_runlog(git, out):
+    """D-063 重要 2：gov_addendum/RUNLOG_T2.txt 納入只追加核對。工作目錄與 git 所有 ref 都沒有 → 首次執行（回傳 present＝False）；
+    否則須通過 require_append_only（工作目錄＝HEAD、歷史逐版為前綴、最後 commit 已在 origin 主線）——
+    即上一次執行留下的紀錄列須先 commit 並推送，才可再跑（刪掉未 commit 的 REPORT／INCOMPLETE／REFUSED 也藏不住）。"""
+    p = out.root / RUNLOG_NAME
+    traced = git.ever_touched_all(p) or git.head_blob(p) is not None
+    if not p.exists() and not traced:
+        return dict(present=False, rows=[], sha256=None, last_commit=None, n_versions=0)
+    if not traced:
+        raise Refused(f'{RUNLOG_NAME} 尚未 commit：上一次 T2 執行的紀錄須先 commit 並推到 origin，才可再跑（D-063 重要 2），拒跑')
+    b, c, n = require_append_only(git, p, RUNLOG_NAME)
+    rows = parse_runlog(b.decode('utf-8'))
+    return dict(present=True, rows=rows, sha256=sha_bytes(b), last_commit=c, n_versions=n)
+
+
+def parse_runlog(text):
+    rows = []
+    lines = [ln for ln in text.splitlines() if ln]
+    if not lines or lines[0].split('\t') != list(RUNLOG_COLS):
+        raise Refused(f'{RUNLOG_NAME} 表頭不符')
+    for i, ln in enumerate(lines[1:], 2):
+        parts = ln.split('\t')
+        if len(parts) != len(RUNLOG_COLS):
+            raise Refused(f'{RUNLOG_NAME} 第 {i} 列欄數不符')
+        rows.append(dict(zip(RUNLOG_COLS, parts)))
+    return rows
+
+
+def append_runlog(out, run_utc, E, outcome, file, sha, detail):
+    """每次 T2 正式執行（已通過 CODE 核對與評估日核對後）的結果都附加一列；寫不出 → 回傳 None（印出警告，不吞掉原結果）。"""
+    det = ' '.join(str(detail).split())[:300] or '-'
+    try:
+        return out.append_line(RUNLOG_NAME, '\t'.join([run_utc, E, outcome, file or '-', sha or '-', det]), header='\t'.join(RUNLOG_COLS))
+    except Exception as e:                            # noqa: BLE001
+        print(f'警告：{RUNLOG_NAME} 寫不出：{e}')
+        return None
+
+
 # ================================================================ benchlib 修正版＋舊版附加底線（8.5／A-N8；MON-A2 N2-2；D-062 I2）
 FIX_PREFIX = 'BENCHLIB-FIX'
 FIX_ROW = re.compile(r'BENCHLIB-FIX file=(benchlib_[A-Za-z0-9_]+\.py) sha256=([0-9a-f]{64}) replaces=([0-9a-f]{64}) '
@@ -931,12 +1075,21 @@ def write_refusal(out, tool, E, run_utc, err, extra=None):
         return None
 
 
-def count_prior_runs(out, E):
-    """8.4 重跑次數揭露：本評估日已有的未完成與拒跑紀錄。"""
-    names = sorted(os.listdir(out.root)) if out.root.is_dir() else []
+def count_prior_runs(out, E, git=None, runlog=None):
+    """8.4 重跑次數揭露：本評估日已有的未完成與拒跑紀錄。D-063 阻擋 2／重要 2：工作目錄 ∪ git 所有 ref 曾加入的檔名 ∪ RUNLOG 所列檔名
+    （git、runlog 未給時只看工作目錄）。"""
+    names = set(os.listdir(out.root)) if out.root.is_dir() else set()
+    if git is not None:
+        names |= set(git.ever_added_all(out.root))
+    for r in (runlog or {}).get('rows', []):
+        if r['eval_date'] == E and r['outcome'] in ('INCOMPLETE', 'REFUSED'):
+            names.add(r['file'] if r['file'] != '-' else f'(RUNLOG {r["run_utc"]} {r["outcome"]})')
+    names = sorted(names)
     inc = [n for n in names if n.startswith(f'REPORT_INCOMPLETE_{E}_')]
-    ref = [n for n in names if n.startswith('REFUSED_T2_' + E + '_')]
-    return dict(incomplete=inc, refused=ref, n_prior_runs=len(inc) + len(ref))
+    ref = [n for n in names if n.startswith('REFUSED_T2_' + E + '_') or (n.startswith('(RUNLOG') and 'REFUSED' in n)]
+    inc += [n for n in names if n.startswith('(RUNLOG') and 'INCOMPLETE' in n]
+    return dict(incomplete=inc, refused=ref, n_prior_runs=len(inc) + len(ref),
+                sources='工作目錄' + ('＋git 所有 ref' if git is not None else '') + ('＋RUNLOG_T2' if runlog else ''))
 
 
 def json_loads_strict(b, label):

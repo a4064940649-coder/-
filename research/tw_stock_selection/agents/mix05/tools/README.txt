@@ -1,7 +1,8 @@
 MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
 ==========================================================================================
 依據：agents/mix05/GOV_ADDENDUM_PREREG.txt v2.2（sha256 8a3b32d3…，D-050）；DECISIONS D-051（S6 口徑）、D-061（Q1～Q18 裁決）、
-      D-062（MON-B 稽核 B1、B2、I1～I3、m1～m5 全部採納；B2 更正 D-061 Q4／Q5 的固定檔名為帶版本序號）。
+      D-062（MON-B 稽核 B1、B2、I1～I3、m1～m5 全部採納；B2 更正 D-061 Q4／Q5 的固定檔名為帶版本序號）、
+      D-063（MON-B2 稽核阻擋 1、2，重要 1、2(b)，次要 MON 核可列，全部採納；見第十～十二節）。
 程式：govadd_common.py（共用）、govadd_t1_export.py（T1）、govadd_t2_calc.py（T2）、govadd_t4_manifest.py（T4）；測試 test_govadd.py。
 執行一律 python3 -I -B -W ignore；正式模式只寫 agents/mix05/gov_addendum/，且須先有 MON-B 寫入的 gov_addendum/CODE_GOVADD.sha256
 （每列「64 位小寫 sha256、兩個半形空白、檔名」，# 開頭為註解；格式不符或檔名重複一律拒跑，D-062 m3）。
@@ -15,13 +16,19 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
   4. T4：govadd_t4_manifest.py --build --eval-date <D> --rev <k> --trading-days <檔>
        → MANIFEST_MIX05GOVADD_<D>_v<k>.json（k＝現有最大版本＋1）；總監 commit 並推送。
      MON 核對後提交 MANIFEST_CHECK_<D>_v<j>.txt（第三節），commit 並推送。T4 正式模式要求 CODE_GOVADD 相符且 T1 紀錄已推送（D-062 m5）。
-  5. T2：govadd_t2_calc.py --real --eval-date <D>（無其他參數）。
+     MON 另在 governance/DECISIONS.md 為採用的收件檔與核對檔各留一列 MON-APPROVE 核可列（第十一節），commit 並推送。
+  5. 先 git fetch origin，並使本機 HEAD 包含 origin/main（第十節）。
+     T2：govadd_t2_calc.py --real --eval-date <D>（無其他參數）。每次執行（含拒跑、未完成）都在 RUNLOG_T2.txt 附加一列（第十二節）；
+     下一次執行前，總監須先把 gov_addendum/ 的新檔與 RUNLOG_T2.txt commit 並推送。
      benchlib 是否已稽核、是否有 8.5 修正版，由 governance/DECISIONS.md 的 T5-AUDIT 列與 BENCHLIB-FIX 列決定（第六、七節）。
 
   T2 拒跑（rc＝5）的條件（不計算任何指標）：CODE_GOVADD 不符；REPORT_<D>.json 已產出過；forward JSON 或 T1 紀錄未 commit／未推送／被改過；
     FREEZE_GOVADD.txt 只追加核對不通過（第四節）；收件檔沒有已推送版本；DECISIONS.md 未 commit 或最後修改未推送；
-    交接檔版本完整性違規（第二節「版本規則」）；0.2(1) 執行前、計算後或寫檔後核對不符（第八節）。
-  T2 未完成（rc＝3，寫 REPORT_INCOMPLETE_<D>_<utc>.json，視同未達標）：收件檔或核對檔內容不符、核對 FAIL、清單核對不過、judge 例外、
+    交接檔版本完整性違規（第二節「版本規則」）；0.2(1) 執行前、計算後或寫檔後核對不符（第八節）；
+    D-063：origin 主線不是 HEAD 的祖先；REPORT_<D>.json 出現在 git 任何 ref 或 RUNLOG；曾進過 git 的版本未推送或與 HEAD 不同；
+    有比已推送版本更高、但尚未推送的版本；RUNLOG_T2.txt 只追加核對不通過或上次的紀錄列未 commit／未推送。
+  T2 未完成（rc＝3，寫 REPORT_INCOMPLETE_<D>_<utc>.json，視同未達標）：收件檔或核對檔內容不符、核對 FAIL、清單核對不過、
+    採用的收件檔或核對檔在 DECISIONS 沒有對應的 MON-APPROVE 列（D-063）、judge 例外、
     其他任何未預期例外（保留例外型別，D-062 m3）。
   修正後補件或重跑（8.4「未完成不是終局」）：交新版號的收件檔／清單／核對檔，再跑 T2；舊版與先前的未完成、拒跑紀錄全部保留，
     REPORT 的 inputs 揭露全部版本（各版 k、檔名、sha、commit、是否已推送）與重跑次數（prior_runs_8_4）。
@@ -38,7 +45,10 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
     utc<TAB>YYYY-MM-DDTHH:MM:SSZ                      收件時間（UTC），不得早於 T1 紀錄的 run_utc
   版本規則（三種交接檔共用，D-062 B2）：
     k＝1, 2, 3 …（不補零），自 1 連續；每個版本檔只新建一次，不得修改或刪除（git 歷史中被改過或刪過 → 拒跑）。
-    T2 採用「已 commit 且已推到 origin」的最大 k；未推送的版本不採用，但列入揭露。git 歷史中曾有的版本須全部仍在工作目錄。
+    T2 採用「已 commit 且已在 origin 主線」的最大 k。git 任何 ref 曾有的版本須全部仍在工作目錄。
+    D-063 阻擋 1：凡曾進過 git（任何 ref 的任何 commit 加入、修改或刪除過；或 HEAD 有）的版本，都必須已在 origin 主線、工作目錄＝HEAD、
+      歷史中未改未刪，否則拒跑——不得略過而退回較小的 k。只有從未進過 git 的檔可以是 not_pushed（列入揭露）。
+    D-063 重要 1：有任何 not_pushed 版本的 k 大於已推送的最大 k → T2 拒跑（等推送後再跑）。
   範例：
     # MON-C 收件 2027-12-31 凍結列（第一版）
     receipt	MIX05GOVADD_FREEZE_RECEIPT	2027-12-31
@@ -110,3 +120,31 @@ MIX-05 治理標準附帶報告工具（T1／T2／T4）說明與固定格式
     Q14 S1～S5 非有限值＝未達標；Q16「未完成」優先於「中期只描述」；Q18(b) 5.0 抄本以 JSON sha 比對原檔。Q7 工具與報告分開 commit（總監操作）。
   D-062：m4 DSR 輸入含非有限值 → 無法評估（數值），不得由 mtlib 靜默丟棄；caliber_status 以有限值判斷。
     m5 T2 另核序列檔位元組 sha（file_sha256），不只報酬 sha。
+
+十、git 前置條件（D-063 阻擋 2）
+  1. origin 主線＝refs/remotes/origin/main（沒有時依序 origin/master、origin/HEAD）；找不到 → 拒跑。
+  2. origin 主線必須是 HEAD 的祖先（git merge-base --is-ancestor <origin 主線> HEAD）；否則拒跑（本機 reset 回舊 commit、落後或分岔都擋下）。
+  3. 「已推送」一律指該 commit 是 origin 主線的祖先（只推到其他分支不算）。
+  4. 交接檔的「曾有版本」、REPORT_<D>.json 是否已產出過、重跑次數（prior_runs_8_4），一律查 git log --all（含 refs/remotes/*），不只 HEAD；
+     重跑次數另併入工作目錄與 RUNLOG_T2.txt 所列檔名。
+  5. REPORT 的 inputs.git_d063 記錄執行時的 origin 主線 commit 與 HEAD commit，供 MON-C 對照。T1 也做第 1、2 點核對，並查所有 ref 是否已有該日 T1 紀錄。
+
+十一、DECISIONS 的 MON 核可列（D-063 次要）
+  T2 採用的收件檔（第二節）與核對檔（第三節）各須在 governance/DECISIONS.md 有一列，整列固定為（單一半形空白分隔、行首起、無行尾空白）：
+    MON-APPROVE file=<檔名> sha256=<該版本檔已 commit 內容的 sha256，64 位小寫> result=PASS auditor=<MON-代號> date=<YYYY-MM-DD>
+  例：MON-APPROVE file=MANIFEST_CHECK_2027-12-31_v2.txt sha256=<64 hex> result=PASS auditor=MON-C date=2028-01-12
+  規則：
+    1. file 為採用版本的檔名（含 _v<k>）；sha256＝該版本 sha；auditor＝該檔 mon 欄；檔內 utc 的日期 ≤ date ≤ T2 執行日（UTC）。
+    2. 任何以 MON-APPROVE 開頭但格式不符的列 → 不承認任何核可（fail-closed）。result 只能是 PASS。
+    3. 找不到符合的列 → 未完成（輸入不符），寫 REPORT_INCOMPLETE；REPORT 的 inputs.mon_approval_d063 記錄所用的列。
+    4. DECISIONS.md 本身須工作目錄＝HEAD 且最後修改已在 origin 主線（既有規則）。建議 MON 以獨立帳號推送。
+
+十二、T2 只追加執行紀錄 gov_addendum/RUNLOG_T2.txt（D-063 重要 2 採 (b)）
+  格式：UTF-8；第一列為表頭，欄位以一個 TAB 分隔：
+    run_utc<TAB>eval_date<TAB>outcome<TAB>file<TAB>sha256<TAB>detail
+  outcome＝REPORT｜INCOMPLETE｜REFUSED；file＝該次寫出的 REPORT／REPORT_INCOMPLETE／REFUSED 檔名（寫不出時為 -）；sha256＝該檔 sha；
+  detail＝原因（換行與連續空白壓成一個空白，最長 300 字）。
+  T2 每次正式執行（通過 CODE 核對、評估日合法之後）都附加一列，含拒跑與未完成。
+  T2 執行前核對：工作目錄與 git 所有 ref 都沒有此檔 → 首次執行；否則須工作目錄＝HEAD、git 歷史逐版為下一版的位元組前綴（只追加）、
+  最後一個 commit 已在 origin 主線——即上一次執行留下的紀錄列必須先 commit 並推送，才可再跑。
+  RUNLOG 已有該日 REPORT 列 → 拒跑（已產出過）；RUNLOG 所列的未完成／拒跑檔一律計入重跑次數，即使檔案已被刪除。
