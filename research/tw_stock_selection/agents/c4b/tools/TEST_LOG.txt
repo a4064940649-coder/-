@@ -1,0 +1,90 @@
+C4-B T1 工具組 TEST_LOG
+==========================================================================================================
+執行時間（UTC）：2026-12-08T23:05:35Z　　Python 3.13.18、pandas 3.0.5、numpy 2.5.3
+指令：cd research/tw_stock_selection && TMPDIR=<scratchpad> python3 -I -B agents/c4b/tools/test_c4b.py
+結果：Ran 31 tests — OK（0 失敗、0 錯誤；結束碼 0；另以 -W error::ResourceWarning 重跑，無警告）
+暫存：測試只在 tempfile.TemporaryDirectory 中建立合成檔，跑完自動刪除；未寫入 agents/c4b/forward/、FREEZE_C4B.txt 或任何 repo 檔。
+
+檔案 sha256（本次測試所用版本）
+  34ecae74f0bb215a25047f11086ba4744783fe21b1fbb0dc94d312fe47b7e18f  agents/c4b/PREREG_v1.2.txt（開工前核對，＝D-059 定版 sha、＝FREEZE_C4B.sha256）
+  dccba00d576e0beacc7208fd924f350969b159822b10d1eeb21978efea79b478  agents/c4b/tools/c4b_signal.py
+  ba9097b6fb9d4b658e2d37c86a287f3fbe00d3123594f1908598d61d176c7428  agents/c4b/tools/c4b_t1.py
+  a5e885fdc4c1d9637c7b82c067c9892c67535b44ed6598f12b852898387753e2  agents/c4b/tools/test_c4b.py
+  9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900  benchmark/benchlib_v14.py（PREREG 1.1 所鎖；引擎 simulate；c4b_t1 載入時核對）
+  063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9  benchmark/benchlib.py（v1.5；series_sha256；c4b_t1 載入時核對）
+
+資料使用聲明
+  * 全部測試只用合成資料：合成 vintage 表（虛構數字）、合成日曆（週一～五）、合成 0050 價格（亂數，seed 7）、合成 EF15M01.csv.gz。
+  * 沒有讀取：任何真實價格（含 H 段 2004-07～2007-11 與 2026-12 之後）、nav、報酬序列、live_tracking、含 NEW-06／new06 的檔案、MIX-07 序列、
+    真實 EF15M01.csv.gz、trading_days.txt、e50_spliced。也沒有建立 benchlib.Data。
+  * 開發時讀過的真實檔只有：PREREG v1.2、DECISIONS.md（D-054～D-060 等列）、raw/ext_macro_vintage/scripts/ 的 monthly_snapshot.py、
+    build_cbc_table.py、cbc_parse.py 部分函式（compare_vintage.py 含 NEW-06 字樣，未開啟）；vintage 表的表頭與首末 3 列（只有總經數字，用來確認欄位格式）；
+    benchlib_v14.py／benchlib.py 的 simulate、Data、series_sha256、halt_days 相關段落。
+  * 以 audit hook 確認：import c4b_t1（含 benchlib_v14、benchlib）時，沒有開啟任何資料檔。
+
+測試與規則對照
+  R-01  test_R01_daily_average_and_text_rules（口徑非日平均、table_only、未見日平均、取表 → 未完成；取文字、更正稿 → 事件揭露、用最早初值）
+        test_R01_duplicate_month_and_header（同資料月重複、表頭不符 → 整表拒用）；test_R01_number_format（3 位小數、N/A、空白等 → 未完成）
+  R-02  test_R02_decimal_exact_gap（Decimal 精確；傳浮點即報錯）
+  R-03  test_R03_months_and_margin（L＝x 月往前推 2 個月、L−3；跨年）；test_R03_float_trap（浮點 margin＝2.8e-17＞0；十進位＝0 → 現金）
+  R-04  test_R04_hold_rule_and_tie（＞0 → 0050；＝0、＜0 → 現金；平手事件）
+  R-05  test_R05_release_strictly_before_x（公布日＝x 不可用；x 前一日可用；L−3 同樣適用）
+  R-06  test_R06_hold_previous_no_trade、test_R06_not_applicable_when_released_but_missing、test_R06_after_incomplete_is_incomplete
+  R-07  test_R07_initial_values_frozen_in_ledger（已入帳初值被改 → 拒跑）
+  R-08  test_R08_exec_date_second_trading_day、test_R08_engine_timing（鍵＝pos(x)−1；x 收盤成交；x+1 報酬依新狀態）、test_R08_wrong_exec_date_refused
+  R-09  test_R09_start_all_cash（基期全現金；2027-01-04 只收 rf；基期不符 → 拒跑）
+  R-10  test_R10_costs（買：0.1425%×0.28＋0.1%；賣：另加稅 0.1%；目標不變成本 0；成本×2；其他倍數拒跑）
+  R-11  test_R11_cash_leg_rf（現金日報酬＝D.rf）
+  R-12  test_R12_halt_deferral（訊號帳記事件與順延日；鍵不改；simulate 順延至下一成交日）
+  R-13  test_R13_price_only_from_D_and_real_data_refused（非合成 D 沒有 MON-C4B-B 核准檔 → 拒跑；核准檔 sha 不符 → 拒跑）、test_R13_locks（benchlib sha 不符 → 拒跑）
+  R-14  test_R14_ef15_revised_rounding_and_locks（第 28／30 欄、ROUND_HALF_UP、sha 與欄名核對）、test_R14_H_segment_sequence_and_engine（41 個執行月、
+        x＝2004-07-02、L＝2004-05／L−3＝2004-02、oos_end 2007-11-30、strategy_start 2004-07-01；缺月 → 未完成、引擎拒跑）
+
+情境演練（合成數字）
+  2026-11 首筆端到端  test_E2E_first_forward_2026_11：x＝2027-01-05、L＝2026-11（公布 2026-12-23）、L−3＝2026-08；gap 0.20／−0.10、margin 0.30 → 0050；
+                      重跑不重寫（逐位元組相同）；延伸到 2027-03 只追加（原內容是前綴）；訊號帳不含報酬欄；引擎（合成價格）strategy_start＝2027-01-04、
+                      series_sha256 產出；窗內 4 月執行日沒有訊號紀錄 → 拒跑。
+                      test_E2E_tampered_final_row_refused：終局列與重算不符 → 拒跑（結束碼 1），不覆寫。
+  未公布              test_S1_unpublished：x 前認定未公布 → 待定（結束碼 3，不寫帳）；x 當日認定 → R-06、維持現金、不交易、引擎不放鍵；
+                      之後於 x 後公布 → 重算仍為 R-06，帳不變；認定與表上公布日矛盾 → 拒跑。
+  格式不符            test_S2_format_mismatch_then_fix：口徑「月底」→ 未完成（結束碼 2）、引擎拒跑；同樣錯誤重跑不重寫；修正後追加補正列（supersedes_row＝1）→ 引擎可跑。
+  403                 test_S3_http_403：unfetched_events 有 403、表上沒有該月 → 未完成，原因含 403；MON 認定已公布 → 仍未完成（不適用 R-06）。
+  其他                test_T3_not_fixed_first_month_incomplete（D-055）；test_ledger_header_mismatch_refused；test_signal_tool_has_no_return_code（AST 檢查：
+                      訊號工具不 import pandas／numpy／benchlib，也不用 simulate／pct_change／nav）。
+
+逐項結果
+  ok  test_R01_daily_average_and_text_rules  [TestRules]
+  ok  test_R01_duplicate_month_and_header  [TestRules]
+  ok  test_R01_number_format  [TestRules]
+  ok  test_R02_decimal_exact_gap  [TestRules]
+  ok  test_R03_float_trap  [TestRules]
+  ok  test_R03_months_and_margin  [TestRules]
+  ok  test_R04_hold_rule_and_tie  [TestRules]
+  ok  test_R05_release_strictly_before_x  [TestRules]
+  ok  test_R06_after_incomplete_is_incomplete  [TestRules]
+  ok  test_R06_hold_previous_no_trade  [TestRules]
+  ok  test_R06_not_applicable_when_released_but_missing  [TestRules]
+  ok  test_R07_initial_values_frozen_in_ledger  [TestRules]
+  ok  test_R08_engine_timing  [TestRules]
+  ok  test_R08_exec_date_second_trading_day  [TestRules]
+  ok  test_R08_wrong_exec_date_refused  [TestRules]
+  ok  test_R09_start_all_cash  [TestRules]
+  ok  test_R10_costs  [TestRules]
+  ok  test_R11_cash_leg_rf  [TestRules]
+  ok  test_R12_halt_deferral  [TestRules]
+  ok  test_R13_locks  [TestRules]
+  ok  test_R13_price_only_from_D_and_real_data_refused  [TestRules]
+  ok  test_R14_H_segment_sequence_and_engine  [TestRules]
+  ok  test_R14_ef15_revised_rounding_and_locks  [TestRules]
+  ok  test_E2E_first_forward_2026_11  [TestScenarios]
+  ok  test_E2E_tampered_final_row_refused  [TestScenarios]
+  ok  test_S1_unpublished  [TestScenarios]
+  ok  test_S2_format_mismatch_then_fix  [TestScenarios]
+  ok  test_S3_http_403  [TestScenarios]
+  ok  test_T3_not_fixed_first_month_incomplete  [TestScenarios]
+  ok  test_ledger_header_mismatch_refused  [TestScenarios]
+  ok  test_signal_tool_has_no_return_code  [TestScenarios]
+
+備註
+  * 程式 sha 尚未寫入 agents/c4b/CODE_C4B.sha256（見 OPEN_QUESTIONS OQ-10）。對真實資料執行要等 MON-C4B-B 稽核，引擎內建拒跑。
+  * 待裁決 10 題，見 agents/c4b/tools/OPEN_QUESTIONS.txt。

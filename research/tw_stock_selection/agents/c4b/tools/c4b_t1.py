@@ -59,7 +59,8 @@ def _authorize(D, approval):
         return
     if not approval or not os.path.exists(approval):
         raise RefuseRun('非合成資料：須 MON-C4B-B 稽核核准後才可執行（PREREG 4.2、13.3）；未提供核准檔，拒跑')
-    txt = open(approval, encoding='utf-8').read()
+    with open(approval, encoding='utf-8') as fh:
+        txt = fh.read()
     for name, sha in code_sha().items():
         if sha not in txt:
             raise RefuseRun('MON-C4B-B 核准檔未記載現行 %s sha256 %s，拒跑' % (name, sha))
@@ -117,8 +118,10 @@ def run_t1(D, recs, segment, cost_mult=1.0, approval=None):
     if months != S.ym_range(months[0], months[-1]):
         raise RefuseRun('未完成（輸入不符）：訊號紀錄缺月（12.3）')
     targets = build_targets(IDX, D.t0, recs)
-    return B14.simulate(IDX, np.asarray(D.C, float), np.asarray(D.TRADED, bool), np.asarray(D.rf, float), targets,
-                        lag=LAG, t0=D.t0, capital=CAPITAL, cost_mult=cost_mult)
+    sim = B14.simulate(IDX, np.asarray(D.C, float), np.asarray(D.TRADED, bool), np.asarray(D.rf, float), targets,
+                       lag=LAG, t0=D.t0, capital=CAPITAL, cost_mult=cost_mult)
+    sim.attrs['exec_dates'] = sorted(r['x'] for r in recs)
+    return sim
 
 
 def export_series(sim, D, eval_date, segment):
@@ -130,6 +133,13 @@ def export_series(sim, D, eval_date, segment):
     tE = int(np.searchsorted(IDX.values, np.datetime64(pd.Timestamp(eval_date)), side='right')) - 1
     if tE <= D.t0 + 1:
         raise RefuseRun('評估日早於 strategy_start')
+    cal = [d.strftime('%Y-%m-%d') for d in IDX]
+    oe = IDX[tE].strftime('%Y-%m-%d')
+    need = [x for x in (S.exec_date(cal, ym) if sum(1 for d in cal if d[:7] == ym) >= 2 else None
+                        for ym in S.ym_range(SEG[segment]['first_exec_month'], oe[:7])) if x and x <= oe]
+    have = sim.attrs.get('exec_dates')
+    if have is None or [x for x in need if x not in have]:
+        raise RefuseRun('未完成（輸入不符）：窗內執行日缺訊號紀錄 %s（12.3）' % [x for x in need if x not in (have or [])])
     nav = sim['nav']
     r = nav.loc[IDX[D.t0]:IDX[tE]].pct_change().iloc[1:]
     ss = IDX[D.t0 + 1]

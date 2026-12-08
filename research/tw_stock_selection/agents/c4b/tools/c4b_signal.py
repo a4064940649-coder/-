@@ -142,7 +142,8 @@ def r12_exec(calendar, x, halt_days):
 def load_vintage(path):
     """回 (rows, table_sha)。rows[data_month]＝dict(原欄位＋'_errors'、'_events'、'_m1b'、'_m2')。
     整表結構錯（表頭不符、資料月重複）→ FormatError（整表不可用）；單列錯 → 該列 _errors（只影響用到該列的月份）。"""
-    raw = open(path, 'rb').read()
+    with open(path, 'rb') as fh:
+        raw = fh.read()
     sha = hashlib.sha256(raw).hexdigest()
     try:
         txt = raw.decode('utf-8')
@@ -320,11 +321,11 @@ def decide(x, prev_state, rows, unfetched=(), attest=None, as_of=None, t3_fixed=
         if segment == 'H':
             v = rows.get(dm)
             ins[tag] = dict(kind='ok', row=dict(_m1b=v[0], _m2=v[1], _events=[], release_date='', source_url='', source_file_sha256='',
-                                                m1b_yoy=str(v[0]), m2_yoy=str(v[1]))) if v else \
+                                                m1b_yoy=str(v[0]), m2_yoy=str(v[1])), reason='') if v else \
                 dict(kind='incomplete', row=None, reason='%s：EF15M01 無該月數值（R-14）' % dm)
         else:
             ins[tag] = month_input(dm, x, rows, unfetched, attest, as_of)
-        r = ins[tag]['row']
+        r = ins[tag]['row'] if ins[tag]['kind'] == 'ok' else None     # 只記 x 前已公布、可用的初值（R-05）；其餘情形寫在 reason
         for k, src in (('m1b_yoy', 'm1b_yoy'), ('m2_yoy', 'm2_yoy'), ('release_date', 'release_date'),
                        ('source_url', 'source_url'), ('source_sha256', 'source_file_sha256')):
             rec['%s_%s' % (tag, k)] = (r or {}).get(src, '')
@@ -395,7 +396,8 @@ KEY_FIELDS = ('x', 'L', 'L_minus_3', 'L_m1b_yoy', 'L_m2_yoy', 'L_release_date', 
 def read_ledger(path):
     if not os.path.exists(path):
         return []
-    raw = open(path, 'rb').read()
+    with open(path, 'rb') as fh:
+        raw = fh.read()
     rd = csv.reader(io.StringIO(raw.decode('utf-8'), newline=''))
     hdr = next(rd, None)
     if hdr != LEDGER_HEADER:
