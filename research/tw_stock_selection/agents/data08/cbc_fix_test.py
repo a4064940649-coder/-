@@ -31,11 +31,12 @@ F.GAP = 0.0   # 假網站不需間隔（正式值另測）
 
 class Fake:
     def __init__(self): self.map = {}; self.calls = []
-    def add(self, url, body): self.map[url] = body
+    def add(self, url, body, code='200'): self.map[url] = (code, body)
     def __call__(self, url, tmp):
         self.calls.append(url)
         if url not in self.map: open(tmp, 'wb').write(b'not found'); return '404', 'text/html', '', 0, ''
-        open(tmp, 'wb').write(self.map[url]); return '200', 'text/html', '', 0, ''
+        code, body = self.map[url]
+        open(tmp, 'wb').write(body); return code, 'text/html', '', 0, ''
 
 LISTRX = M.LISTRX
 SNAPD = os.path.join(REAL, 'cbc/snapshots/20261206')
@@ -69,7 +70,7 @@ def make_work(name, drop_cbc=(), drop_news=(), drop_pdf=()):
     point_to(w)
     return w
 
-def site(news_override=None, ef_swap=False, extra_list_links=(), ndc_extra_rows=()):
+def site(news_override=None, ef_swap=False, extra_list_links=(), ndc_extra_rows=(), override=None):
     fk = Fake()
     for pg in (1, 2, 3):
         b = open(os.path.join(SNAPD, 'lp-302-1-%d-20.html' % pg), 'rb').read()
@@ -93,6 +94,7 @@ def site(news_override=None, ef_swap=False, extra_list_links=(), ndc_extra_rows=
             for fa in glob.glob(os.path.join(REAL, 'ndc/monthly_pdf/*.pdf.fetched_at')):
                 if open(fa, encoding='utf-8').read().strip().split('\t', 1)[-1] == r[4]:
                     fk.add(r[4], open(fa[:-len('.fetched_at')], 'rb').read())
+    for u, v in (override or {}).items(): fk.add(u, v[1], v[0])
     F._curl_once = fk
     return fk
 
@@ -239,6 +241,69 @@ w = make_work('t9_trunc', drop_pdf=('202502_', '202503_', '202504_', '202505_', 
 fk = site(); log = M.run(today='20261223')
 got = sorted(os.path.basename(p) for p in glob.glob(os.path.join(w, 'ndc/monthly_pdf/2025*.pdf')) if os.path.basename(p)[:6] <= '202507')
 check('9d 未抓 7 份 > 上限 6：以「期」截斷，202502 兩份不被拆開', ('202502_1.pdf' in got) == ('202502_2.pdf' in got) and len(got) == 5, got)
+
+# =============== MON-CBC：非 200／壞內容／被擋（不當掉、不存壞快照、記未取得、下次補抓、重建跳過壞快照）
+print('== F 下載失敗與壞檔')
+EF15U = EFURL + 'EF15M01.csv'; OCTU = 'https://www.cbc.gov.tw/tw/' + OCT
+MAINT = '<html><body>系統維護中，請稍後再試</body></html>'.encode()
+def snap(w, fn): return os.path.join(w, 'cbc/snapshots/20261223', fn)
+def nrow(w): return [x for x in rows_of(os.path.join(w, 'cbc_m1b_m2_vintage.csv')) if x['data_month'] == '2026-10']
+for code in ('404', '500'):
+    w = make_work('tf_ef' + code, drop_cbc=('2026-10',), drop_news=(OCT,))
+    fk = site(override={EF15U: (code, b'<html>error</html>')})
+    try: M.run(today='20261223'); exc = None
+    except Exception as e: exc = e
+    ev = [json.loads(l) for l in open(os.path.join(w, 'snapshots/unfetched_events.jsonl'), encoding='utf-8')] if os.path.exists(os.path.join(w, 'snapshots/unfetched_events.jsonl')) else []
+    check('F1-%s EF15 回 %s：不當掉、不存檔、只請求 1 次、記「未取得」事件、新聞稿照常寫表、無錯誤' % (code, code),
+          exc is None and not os.path.exists(snap(w, 'EF15M01.csv')) and fk.calls.count(EF15U) == 1 and len(nrow(w)) == 1
+          and not M.run.errors and any('EF15M01' in e['what'] for e in M.run.unfetched) and ev, (exc, M.run.unfetched[:1]))
+w = make_work('tf_efhtml', drop_cbc=('2026-10',), drop_news=(OCT,))
+fk = site(override={EF15U: ('200', MAINT)})
+M.run(today='20261223')
+q = glob.glob(os.path.join(w, 'quarantine/cbc/snapshots/20261223/EF15M01.csv*'))
+check('F2a EF15 回 200 維護頁：不留在 snapshots/、移到 quarantine/、記未取得、照常寫表', not os.path.exists(snap(w, 'EF15M01.csv')) and q
+      and len(nrow(w)) == 1 and not M.run.errors and M.run.unfetched, q)
+fk = site(); M.run(today='20261223')
+check('F2b 同日重跑（網站恢復）：重新抓 EF15 一次並存成快照、verify 通過', fk.calls.count(EF15U) == 1 and P.ef_valid(open(snap(w, 'EF15M01.csv'), 'rb').read())
+      and not M.run.errors and build(w, '--verify')[0] == 0)
+w = make_work('tf_news500', drop_cbc=('2026-10',), drop_news=(OCT,))
+fk = site(override={OCTU: ('500', b'<html>err</html>')}); M.run(today='20261223')
+check('F3a 新聞稿回 500：該月不寫表、不存檔、記未取得、只請求 1 次', not nrow(w) and not os.path.exists(snap(w, OCT)) and fk.calls.count(OCTU) == 1
+      and any('2026-10' in e['what'] for e in M.run.unfetched) and not M.run.errors)
+fk = site(); M.run(today='20261224')
+check('F3b 下次執行補抓：2026-10 寫表、note＝monthly_snapshot 20261224、verify 通過', len(nrow(w)) == 1 and nrow(w)[0]['note'] == 'monthly_snapshot 20261224'
+      and nrow(w)[0]['m1b_yoy'] == '7.08' and build(w, '--verify')[0] == 0)
+w = make_work('tf_newsmaint', drop_cbc=('2026-10',), drop_news=(OCT,))
+fk = site(override={OCTU: ('200', MAINT)}); M.run(today='20261223')
+check('F4a 新聞稿回 200 維護頁：隔離、不寫表、不算錯誤（記未取得）、build 不受影響', not nrow(w) and not os.path.exists(snap(w, OCT))
+      and glob.glob(os.path.join(w, 'quarantine/cbc/snapshots/20261223/' + OCT)) and not M.run.errors and M.run.unfetched and build(w, '--verify')[0] == 0)
+fk = site(); M.run(today='20261223')
+check('F4b 同日重跑：重新抓到正常稿 → 寫表、verify 通過', len(nrow(w)) == 1 and build(w, '--verify')[0] == 0 and not M.run.errors)
+w = make_work('tf_cachedbad', drop_cbc=('2026-10',), drop_news=(OCT,))
+os.makedirs(os.path.dirname(snap(w, 'x')), exist_ok=True); open(snap(w, 'EF15M01.csv'), 'wb').write(MAINT)
+fk = site(); M.run(today='20261223')
+check('F5 既有快照是壞檔：先隔離再抓 1 次、EF15 核對 ok、寫表', fk.calls.count(EF15U) == 1 and P.ef_valid(open(snap(w, 'EF15M01.csv'), 'rb').read())
+      and len(nrow(w)) == 1 and glob.glob(os.path.join(w, 'quarantine/cbc/snapshots/20261223/EF15M01.csv*')))
+for code in ('403', '429'):
+    w = make_work('tf_ef' + code, drop_cbc=('2026-10',), drop_news=(OCT,))
+    fk = site(override={EF15U: (code, b'blocked')})
+    try: M.run(today='20261223'); exc = None
+    except Exception as e: exc = e
+    i = fk.calls.index(EF15U); after = [u for u in fk.calls[i + 1:] if 'www.cbc.gov.tw' in u]
+    st = json.load(open(os.path.join(w, 'scripts/.stopped_hosts.json')))
+    check('F6-%s EF15 回 %s：不當掉、www.cbc.gov.tw 停止（之後 0 次請求）、寫停站檔、不存檔' % (code, code),
+          exc is None and not after and 'www.cbc.gov.tw' in st and not os.path.exists(snap(w, 'EF15M01.csv')), (exc, len(after)))
+w = make_work('tf_buildbad', drop_cbc=('2026-10',), drop_news=(OCT,))
+site(); M.run(today='20261223')
+t0 = open(os.path.join(w, 'cbc_m1b_m2_vintage.csv'), 'rb').read()
+os.makedirs(os.path.join(w, 'cbc/snapshots/20261224'))
+open(os.path.join(w, 'cbc/snapshots/20261224/cp-302-999999-zzzzz-1.html'), 'wb').write(MAINT)
+open(os.path.join(w, 'cbc/snapshots/20261224/EF15M01.csv'), 'wb').write(MAINT)
+open(os.path.join(w, 'cbc/snapshots/20261223/EF17M01.csv'), 'wb').write(MAINT)
+rc, out = build(w)
+check('F7 重建遇既有壞快照（維護頁新聞稿、壞 EF15、壞 EF17）：跳過並列出、exit 0、現表不變', rc == 0 and out.count('  略過') == 3
+      and open(os.path.join(w, 'cbc_m1b_m2_vintage.csv'), 'rb').read() == t0 and build(w, '--verify')[0] == 0, out[-400:])
+check('F8 monthly 原始碼：結束碼 錯誤→1、未取得→2', "sys.exit(2)" in open(os.path.join(SCRIPTS, 'monthly_snapshot.py'), encoding='utf-8').read())
 
 # =============== 全表重建 vs 修改前
 print('== 全表重建比對')

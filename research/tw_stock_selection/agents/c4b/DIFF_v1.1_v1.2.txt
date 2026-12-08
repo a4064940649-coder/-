@@ -1,0 +1,105 @@
+# DIFF v1.1→v1.2（agents/c4b/PREREG_v1.1.txt → PREREG_v1.2.txt）；unified diff（-U1）；每段 @@ 後【】內為 AUDIT2.txt（MON-C4B-A2）項目編號（N1、J1、J2、s2；s1 在 OPEN_QUESTIONS.txt，已於 v1.1 交件時改為第 121 行，非本 diff 範圍）。
+--- PREREG_v1.1.txt
++++ PREREG_v1.2.txt
+@@ -1,16 +1,18 @@ 【D-058 版本紀錄、依據 D-058、狀態】
+-C4-B MAC-HOLD-F 事前登記（PREREG）v1.1
++C4-B MAC-HOLD-F 事前登記（PREREG）v1.2
+ ==========================================================================================================
+-版本 v1.1（定版候選）。起草：C4-B 研究席（台股研究中心），2026-12-08（UTC）。repo HEAD 2ebff3315124e995118530c2de926148286bf715。
++版本 v1.2（定版候選）。起草：C4-B 研究席（台股研究中心），2026-12-08（UTC）。repo HEAD 2ebff3315124e995118530c2de926148286bf715。
+ 版本紀錄：
+   v0.1 草案  agents/c4b/PREREG_DRAFT.txt  sha256 9ce4b0c8836bf9739a521dc50234c4fa369e3749a9642a7ac762cc1ee860d017（保留不改，只供追溯）
+   v1.0       agents/c4b/PREREG_v1.0.txt   sha256 2a1bd2e97f10df0b0cab26661e63d075592129d63b9bb74db7b60f6d5741bc1f（依 D-054 填入裁決值；MON-C4B-A 判不可定版，保留不改）
+-  v1.1（本版） 依 D-057 全部採納 agents/data_monitor/mon_c4b_a/AUDIT.txt（sha256 cfc176fa43fed79deae3676c2fd5e553108c2862c91e0d7ed7f055cea87b3c30）修法：
+-             阻擋 B1～B4（B3 採 (a)(b)(c)）、重要 I1～I6、次要 m1～m9；逐段對照見 agents/c4b/DIFF_v1.0_v1.1.txt。規則本體（R-01～R-14 的方向、延遲、平手、
+-             初值、起始倉位、停牌、現金腿）、V、N、門檻均未放寬；新增條文只會更嚴或把計算方法寫死。
+-依據：GOVERNANCE.md 第六節；DECISIONS D-020、D-043、D-051、D-053、D-054、D-055、D-057（並引用 D-002、D-004、D-005、D-012、D-015、D-016、D-018、D-021、D-025、D-026、
++  v1.1       agents/c4b/PREREG_v1.1.txt   sha256 fd5f084c945ecaca08953c13beaf125b9d435a770fbc2551a62aeea4b3d408c8（依 D-057 採納 AUDIT.txt（sha256 cfc176fa43fed79deae3676c2fd5e553108c2862c91e0d7ed7f055cea87b3c30）
++             B1～B4、I1～I6、m1～m9；對照 agents/c4b/DIFF_v1.0_v1.1.txt；MON-C4B-A2 判不可定版，保留不改）
++  v1.2（本版） 依 D-058 全部採納 agents/data_monitor/mon_c4b_a/AUDIT2.txt（sha256 74c0329d9f7153e9a087e3e70c77080ed1100b50b77f11893809164f350d13f9）修法：
++             阻擋 N1（0.4(a)(b)，D-058 更正 D-057 B3(a)(b)）、重要 J1（H-a、7.4、8.4）、J2（R-01）、次要 s1（OPEN_QUESTIONS Q-08，PREREG 外）、s2（0.4(d)）；
++             逐段對照見 agents/c4b/DIFF_v1.1_v1.2.txt。規則本體、V、N、門檻均未放寬。
++依據：GOVERNANCE.md 第六節；DECISIONS D-020、D-043、D-051、D-053、D-054、D-055、D-057、D-058（並引用 D-002、D-004、D-005、D-012、D-015、D-016、D-018、D-021、D-025、D-026、
+ D-029、D-030、D-031、D-033、D-035、D-036、D-044～D-050）；agents/idea_c4/REPORT.md 第二節 C4-B。
+ 格式範本：agents/mix05/GOV_ADDENDUM_PREREG.txt（定版 8a3b32d3…）、agents/c3/PREREG_DRAFT.txt（定版 498ef346…）。
+-狀態：待 MON 審 v1.0→v1.1 diff、總監定版。**定版時限 2026-12-22T16:00:00Z**（台北 2026-12-23 00:00），早於第一筆前推資料（2026-11 月 M1B／M2 初值，央行預定 2026-12-23 發布；
++狀態：待 MON 審 v1.1→v1.2 diff、總監定版。**定版時限 2026-12-22T16:00:00Z**（台北 2026-12-23 00:00），早於第一筆前推資料（2026-11 月 M1B／M2 初值，央行預定 2026-12-23 發布；
+   MON50_REPORT.txt 第 140 行、DATA06_DATAMAP_DRAFT.txt 第 20 行）。**時限內須完成：定版 sha 記入 DECISIONS.md、GOV 追加 C4-B-F 帳本列，兩者都 commit＋push**（D-051 (i)「定版並登記」）。
+   央行若提早發布，時限統一提前至「發布日台北時間 00:00（＝前一日 16:00Z）」（全文同一定義，15.2 同）。
+ 本文件沒有跑任何回測、沒有計算任何策略報酬、沒有讀取任何 nav 或報酬序列；唯一的計算是用 governance/mtlib.py 的 expected_max_sr／dsr 反解 DSR 門檻，
+@@ -25,12 +27,15 @@ 【D-058 N1、s2】
+     **H 段**（2004-07～2007-11）釋出，角色為「不得失敗、不能當通過證據」（D-054 Q-11）。2008～2026（已看過）不參與任何判定或驗證。
+ 0.4 判定口徑（D-051）：本題符合 D-051 (2) 三條件，S6／DSR／p_bonf 的 N＝本題族群 **288**（D-054 Q-12）；全帳 N 照實並列揭露。B-VOL 主基準、0050 第二關、
+     S1～S5、PBO 不變。
+-    (a)「讀取」的定義（D-057 B3(a)）：任何人讀取或計算 GAPUP（含控制格 GAPUP_H、D1_MA200）在該段的訊號-報酬序列或績效指標，或在該段以 0050 報酬計算任何策略績效；
+-        只含總經數字的訊號（4.3 訊號帳）不算讀取。定版前發生上述讀取（F 段或 H 段）→ 該段一律全帳 N。
+-    (b) 定版前已知的 H 窗資料接觸（D-057 B3(b)；全部揭露）：① MON-60 對 e50_spliced 的 H 評估窗資料品質殘差檢查（agents/data_monitor/mon60/AUDIT_MON60.txt 第 88 行，
+-        H 窗內最大 |殘差| 1.76%）；② C3 D 段訊號回看用到 2007 年以前價格（D-040(4)）；③ 誤見一筆 2003 年 0050 指數值（D-036(e)）；④ C3-H 讀過 zheng2 逐年表（D-018）。
+-        四者都不是 GAPUP（含控制格）的訊號-報酬序列或績效，也未參與 GAPUP 的選擇；依 D-054 Q-11、Q-12 與 D-057，**不觸發 (a)，H-c 的 N 固定為 288**，全帳 N 只並列揭露。
++    (a)「讀取」的定義（D-058 更正 D-057 B3(a)；AUDIT2 N1）：讀取＝任何人讀取或計算 GAPUP（含控制格 GAPUP_H、D1_MA200）在該段的訊號-報酬序列或績效指標，
++        或為本題（或為選出 GAPUP）在該段以 0050 報酬計算的任何策略績效。只含總經數字的訊號（4.3 訊號帳）不算讀取。定版前發生上述讀取（F 段或 H 段）→ 該段一律全帳 N。
++    (b) 開放式豁免（D-058 更正 D-057 B3(b)；AUDIT2 N1）：定版前一切與 GAPUP 無關的 H 窗接觸（含下列四項，以及其他題目涵蓋 2003-07～2007-12 的回測、外部專案查核、
++        資料品質檢查）都不觸發 (a)；**H-c 的 N 固定為 288，全帳 N 只並列揭露**。已知者照實揭露（非封閉清單）：① MON-60 對 e50_spliced 的 H 評估窗資料品質殘差檢查
++        （agents/data_monitor/mon60/AUDIT_MON60.txt 第 88 行，H 窗內最大 |殘差| 1.76%）；② C3 D 段訊號回看用到 2007 年以前價格（D-040(4)）；③ 誤見一筆 2003 年 0050 指數值
++        （D-036(e)）；④ C3-H 讀過 zheng2 逐年表與外部專案 zheng2 本身的試驗（D-018；帳本序 278）；另如序 326 bt_52w_oos、序 238 LONG-S104 等涵蓋 H 窗的「20 年版」回測。
++        (a)、(b) 互斥，N 不留選擇（D-058 理由：D-051 (iii) 防的是「選出本候選」的偏誤）。
+     (c) 逾時（定版或 C4-B-F 登記未在時限內 commit＋push）依 15.2 處理；順延後之 F 段若 D-051 三條件成立，仍用 288（D-057 I6(a)）。
++    (d) 定版後、H 段執行前若有人違反 6.3(c) 讀取 H 段資料（(a) 意義下）→ 揭露，H-c 改用全帳 N 判定（只會更嚴）（AUDIT2 s2；D-058）。
+ 0.5 **定位：否證型前推紀錄（D-054）。**在 V 3.48997654194804、N 288 下，S6 所需年化 Sharpe：F 段兩年約 6.6、四年約 6.3；H 段約 6.3。**通過先驗實質為 0**（第十節）。
+     本題的價值是在未看過的資料上留下可稽核的否證／未否證紀錄，以及 B-VOL、S1～S5 的乾淨前推數據；任何結果都不得被表述為「GAPUP 已證明有效」。
+ 
+@@ -68,15 +73,16 @@ 【D-058 鎖表 D-058/AUDIT2】
+     2c3e736cfddb54a905bb31e635cd548618c4f755eaf3f0655adcb3ae0dba7550  agents/mix07/sel/FINDINGS.md（非序列檔）
+ 1.3 起草時參考、會持續追加的文件（只記引用時點值，不作鎖）：
+     5acc4f8698a1d23866b026c9f760a9e3027dd9db093153d3b79d21bbe610cbe8  GOVERNANCE.md
+-    governance/DECISIONS.md（至 D-057；v0.1 起草時 61d398dc…34ea，至 D-053）
++    governance/DECISIONS.md（至 D-058；v0.1 起草時 61d398dc…34ea，至 D-053）
+     cfc176fa43fed79deae3676c2fd5e553108c2862c91e0d7ed7f055cea87b3c30  agents/data_monitor/mon_c4b_a/AUDIT.txt（MON-C4B-A）
++    74c0329d9f7153e9a087e3e70c77080ed1100b50b77f11893809164f350d13f9  agents/data_monitor/mon_c4b_a/AUDIT2.txt（MON-C4B-A2）
+     ccdcb24175ee56a6e45efc9b92e9820902935283ebe827096167c22947b0d825  governance/trial_registry.csv（帳尾序 342；N 6,350／N_upper 11,745）
+     5e747c287acad78c8b56326957e4f502775ead15d521c6d983e8179cee8f2c56  governance/strategy_families.csv
+     0d7f6af535fb135e8cf7f9810054bed35641a07bd1d42be038d5ec6d1318eafa  agents/idea_c4/REPORT.md
+ 
+ 二、撰寫前讀過與做過的一切（揭露）
+ ------------------------------------------------------------------------------------------
+-2.1 讀過：GOVERNANCE.md；DECISIONS.md 全表（D-001～D-057）；agents/data_monitor/mon_c4b_a/AUDIT.txt 全文；IDEA-C4 REPORT.md；MIX-05 GOV_ADDENDUM_PREREG.txt 全文；C3 PREREG_DRAFT.txt 主要條文；C3_V_VALUES_v11.txt
++2.1 讀過：GOVERNANCE.md；DECISIONS.md 全表（D-001～D-058）；agents/data_monitor/mon_c4b_a/AUDIT.txt、AUDIT2.txt 全文；IDEA-C4 REPORT.md；MIX-05 GOV_ADDENDUM_PREREG.txt 全文；C3 PREREG_DRAFT.txt 主要條文；C3_V_VALUES_v11.txt
+     第一、二節；mtlib.py 第 1～100、453～540 行；MT_SPEC 第 220～256 行；BENCHMARK_SPEC 第 140～170、198～247 行；trial_registry.csv 表頭、F14 三列（序 256、257、267）、
+     MIX-01／02／03／07-SEL 列與末 5 列；strategy_families.csv；1.2 所列稽核報告全文與 monitor_log／trial_ledger 相關列；mix07/sel/FINDINGS.md 第 1～30、110～175 行。
+ 2.2 非盲揭露：起草人經由上述文字看過 GAPUP 在 2008～2026 的績效數字、落後年份與單月翻轉敏感度（皆已看過資料）。第三節經濟假設不引用任何績效數字。
+@@ -99,7 +105,7 @@ 【D-058 J2】
+ 四、GAPUP 規則（零參數；D-054 寫死；與 NEW-06R 原文若有出入，以本文件為準）
+ ------------------------------------------------------------------------------------------
+ | 代號 | 項目 | 規則（凍結） | 稽核出處（交叉） | 裁決 |
+-| R-01 | 訊號序列 | 央行貨幣總計數 **EF15 日平均**口徑、未季調之 M1B 年增率與 M2 年增率（%），取自央行每月「金融情況」新聞稿的**初值**（2 位小數；raw/ext_macro_vintage/cbc_m1b_m2_vintage.csv 及其只追加的每月版本）。不得使用 EF17M01（月底數）。**以新聞稿內文字為準，表格只作核對**；兩者不符 → 用文字、記事件並揭露；同一資料月若有更正稿或重發稿，初值＝最早一則「金融情況」新聞稿；數字須位於「貨幣總計數」段且標「日平均」，否則該月記 R-06 類事件並由 MON 裁定來源（不得以修正值替代）。 | MON50 第 19、34、140～141 行；MON52 第 1、42 行；DATA06 第 20～21 行；trial_ledger 第 56 行 | D-054 Q-02 |
++| R-01 | 訊號序列 | 央行貨幣總計數 **EF15 日平均**口徑、未季調之 M1B 年增率與 M2 年增率（%），取自央行每月「金融情況」新聞稿的**初值**（2 位小數；raw/ext_macro_vintage/cbc_m1b_m2_vintage.csv 及其只追加的每月版本）。不得使用 EF17M01（月底數）。**以新聞稿內文字為準，表格只作核對**；兩者不符 → 用文字、記事件並揭露；同一資料月若有更正稿或重發稿，初值＝最早一則「金融情況」新聞稿；數字須位於「貨幣總計數」段且標「日平均」，否則該月記「未完成（輸入不符）」（12.3），由 MON 只在同一則官方新聞稿（含附表）內認定該資料月的日平均 M1B、M2 年增率初值，附證據記入 DECISIONS；不得改用其他來源或修正值；新聞稿內確實沒有該數字者，視同未公布，適用 R-06（AUDIT2 J2；D-058）。 | MON50 第 19、34、140～141 行；MON52 第 1、42 行；DATA06 第 20～21 行；trial_ledger 第 56 行 | D-054 Q-02 |
+ | R-02 | 缺口 | gap(m)＝M1B 年增率(m)－M2 年增率(m)，直接以公布的 2 位小數年增率相減，十進位精確計算（不轉浮點、不由存量重算）。 | trial_ledger 第 45 行（M1B−M2 缺口）；MON50 第 142 行 | D-054 Q-02、Q-03 |
+ | R-03 | 邊際 | margin(x)＝gap(L)－gap(L−3)，L＝執行月 month(x) 往前推 2 個月。十進位精確相減。 | MON47 第 49 行；MON52 第 46 行；MON50 第 59 行 | D-054 Q-02 |
+ | R-04 | 持有規則 | margin(x)＞0 → 目標 100% 0050；**否則（含 margin＝0）** → 目標 100% 現金。無部分倉位。 | MON50 第 67 行；MON52 第 111、115 行；MON47 第 80 行；trial_ledger 第 45 行 | D-054 Q-02、Q-03 |
+@@ -168,7 +174,8 @@ 【D-058 J1】
+         P_H、SRC_H 依 7.3 的 P、SRC 定義（T6 定版前一律 None）；H-a 依 T6 重跑時，用同一凍結序列與同一呼叫，只換 p_adj／p_adj_source。（D-057 B2）
+     (e) H 段失敗＝下列任一成立：
+         H-a 任一 judge 判「未打贏（確定）」（beat_provisional＝False，或 v1.4 規則 floors 任一未打贏）；或任一 variant、任一 W1 所要求之鍵 X 有 min(1, 288·p_raw[X]) ＞ 0.05
+-            （不需 T6 的族群 Bonferroni 必要條件；D-057 I5(a)，比照 D-029(b)、D-033）；
++            （不需 T6 的族群 Bonferroni 必要條件；D-057 I5(a)，比照 D-029(b)、D-033）。鍵集合＝v1.5 與各底線分支所要求 W1 鍵（BVOL、B0050、BVOL_REF 中）的聯集；judge 輸出取不到底線分支時，三鍵全部要求；p_raw[X]＝judge 輸出 variants[v] 的 p_raw[X]（lw_p_one）；
++            **6.3(d) 兩次 judge（v1.4 直呼與 v1.5）都要檢查**（AUDIT2 J1；D-058；比照 MIX-05 附帶報告 5.1(e)）；
+         H-b S1～S5（7.6 定義，用 H 窗）任一「未達標」；S3 的 Y＝H 窗涵蓋日曆年數（2004～2007，Y＝4，容許虧損年 floor(12/19)＝0），首年不完整年度補計（7.6）；
+         H-c S6-r 或 S6-d 的 DSR_B（N＝288、V_ann＝3.48997654194804，每期 0.013849113261698572；8.3 節）＜0.95；（D-057 B1）
+         H-d 任一「未完成」在修正後重跑仍屬上列；「未完成（未執行）」見 6.3(c)，視同未達標。
+@@ -192,6 +199,7 @@ 【D-058 J1】
+     v1.4 規則取 floors['v1.4']；報告必列 floors 全部欄位、beat_v15_rules、beat_provisional、各 variant 的 branch、failed、sigma_source、judge_core_sha256。
+ 7.4 第一關（主基準）B-VOL：BENCH v1.4／v1.5 第 4.3 節分支表；所有 variant、所有底線全部打贏才算「打贏」（交集；MT 5.6(b)、D-005）。W1 用 p_eff＝max(原始 p, p_adj)。不槓桿（D-004）。
+     另加必要條件（D-057 I5(a)；不需 T6）：每個 variant、每個 W1 所要求之鍵 X 須 min(1, 288·p_raw[X]) ≤ 0.05；違反即 B-VOL「未達標」（F 段）。
++    鍵集合＝v1.5 與各底線分支所要求 W1 鍵（BVOL、B0050、BVOL_REF 中）的聯集；judge 輸出取不到底線分支時，三鍵全部要求；p_raw[X]＝judge 輸出 variants[v] 的 p_raw[X]（lw_p_one）；7.3 每次 judge 輸出都要檢查（AUDIT2 J1；D-058）。
+ 7.5 第二關（0050）：H1／H2 分支時 B-0050 依 BENCH 4.3 為必要條件；S／L 分支時依 BENCH 4.4 報告同一組指標與檢定（不作必要條件；與 MIX-05 同口徑）。另報分年與 0050 回撤段。
+ 7.6 SUCCESS_CRITERIA S1～S5（m＝benchlib.metrics(r, rf, base_date＝基期)；rf＝pd.Series(benchlib.Data(基期, ext＝MANIFEST_D).rf, index＝該 Data 的 IDX).reindex(r.index)，
+     不得有缺值、不得補值；H 段 ext＝None）：
+@@ -236,7 +244,7 @@ 【D-058 J1】
+     口徑 A（揭露）：同 MIX-05 附帶報告 5.1(e)（N_missing＝max(N−1, N_upper−1)、層一 SPA）。
+     **T6 完成前至多暫定（D-054 Q-15）**：現行 mtlib.p_adj_pipeline 無法對只有前推窗（或 H 窗，無同期已保存序列）的族群產生定版 p_adj；T6（GOV 新版 MT_SPEC 與 mtlib，MON 審）
+     須在 2028-12-31 前定版並記入 DECISIONS，才可用於其後產生之判定。T6 完成前，p_B 只作描述性校正 p，不得交給 judge 冒充定版（MT 5.6(c)）；judge 一律傳 None（7.3）。
+-    T6 逾期的終局見 7.8（未能驗證（T6 未交付））。7.4 與 H-a 的「288·p_raw ≤ 0.05」必要條件不需 T6，照判。
++    T6 逾期的終局見 7.8（未能驗證（T6 未交付））。7.4 與 H-a 的「288·p_raw ≤ 0.05」必要條件（鍵集合與 p_raw 欄位見該兩處）不需 T6，照判。
+ 8.5 DSR＝0.95 所需年化 SR̂（mtlib.dsr 反解；常態；√252；未用任何序列）：
+     | V（年化） | T（日） | N＝1 | N＝3 | **N＝288** | N＝302（FWD） | 全帳 6,356 | N_upper 11,751 |
+     | 3.48997654194804（判定） | 245 | 1.68 | 3.28 | **7.14** | 7.17 | 8.80 | 9.09 |
