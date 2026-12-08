@@ -1,90 +1,67 @@
-C4-B T1 工具組 TEST_LOG
+C4-B T1 工具組 TEST_LOG（第 2 版：依 MON-C4B-B AUDIT.txt 第四節與 D-071 修正）
 ==========================================================================================================
-執行時間（UTC）：2026-12-08T23:05:35Z　　Python 3.13.18、pandas 3.0.5、numpy 2.5.3
-指令：cd research/tw_stock_selection && TMPDIR=<scratchpad> python3 -I -B agents/c4b/tools/test_c4b.py
-結果：Ran 31 tests — OK（0 失敗、0 錯誤；結束碼 0；另以 -W error::ResourceWarning 重跑，無警告）
-暫存：測試只在 tempfile.TemporaryDirectory 中建立合成檔，跑完自動刪除；未寫入 agents/c4b/forward/、FREEZE_C4B.txt 或任何 repo 檔。
+執行時間（UTC）：2026-12-08T23:24:11Z　　Python 3.13.18、pandas 3.0.5、numpy 2.5.3
+依據：PREREG v1.2 sha 34ecae74…e18f（開工前重測相符）；agents/data_monitor/mon_c4b_b/AUDIT.txt sha 6b5039fe268ca022f642571f12efea5abfd17fe7754aff9572b27d61225c23bf（相符）；D-070、D-071。
+指令：cd research/tw_stock_selection && TMPDIR=<scratchpad> python3 -I -B -W error::ResourceWarning agents/c4b/tools/<測試檔>.py
+
+結果
+  test_c4b.py                     Ran 41 tests — OK（結束碼 0，無 ResourceWarning）
+  test_mon_c4b_b_converted.py     Ran 14 tests — OK（結束碼 0）
+                                  fuzz：14,800 個執行月與 MON 獨立實作逐月相符（平手 983、R-06 358、未完成 2,166）
+                                  真實 vintage（D-060 程式離線重建，sha a29a0076…，232 列至 2026-10）：231 個執行月逐月相符（只有總經數字）
+  MON 原檔 test_mon_c4b_b.py（未改動，sha b0050516…）：3 項通過（fuzz、方向／邊界、真實表介面）。
+    CE1～CE10 原本斷言的是缺陷行為，修好後全部改為斷言失敗：CE4、CE5、CE8、CE10 為 FAIL（工具已拒跑或改為正確行為）；
+    CE1、CE2、CE3、CE6、CE7、CE9 與引擎時序測試為 ERROR，原因是 I2／I4 改了介面（舊的 run_t1(D, recs, …)、parse_attest 不帶 as_of）。
+    以上都已在轉寫版逐項改為「被擋下」或「新的正確行為」並通過（OPEN_QUESTIONS OQ-12）。
 
 檔案 sha256（本次測試所用版本）
-  34ecae74f0bb215a25047f11086ba4744783fe21b1fbb0dc94d312fe47b7e18f  agents/c4b/PREREG_v1.2.txt（開工前核對，＝D-059 定版 sha、＝FREEZE_C4B.sha256）
-  dccba00d576e0beacc7208fd924f350969b159822b10d1eeb21978efea79b478  agents/c4b/tools/c4b_signal.py
-  ba9097b6fb9d4b658e2d37c86a287f3fbe00d3123594f1908598d61d176c7428  agents/c4b/tools/c4b_t1.py
-  a5e885fdc4c1d9637c7b82c067c9892c67535b44ed6598f12b852898387753e2  agents/c4b/tools/test_c4b.py
-  9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900  benchmark/benchlib_v14.py（PREREG 1.1 所鎖；引擎 simulate；c4b_t1 載入時核對）
-  063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9  benchmark/benchlib.py（v1.5；series_sha256；c4b_t1 載入時核對）
+  907dcfcdfeb0ef765fe189f39785ec87cbc7223223464fe26f1c0b01414c0123  agents/c4b/tools/c4b_signal.py
+  02d4ee074b2fe5fef3289331212fcf0ced35885381eb1e3f3f8acf919c16fae3  agents/c4b/tools/c4b_t1.py
+  ef2efab1b15669a96dc05d8b4e0d8507b4c58a19697bd4e4b34b2f6cb29a75c8  agents/c4b/tools/approval_pin.py
+  872be7238f346d9bd2dc415944100b563612972f4325d60649445aef7ef038e2  agents/c4b/tools/test_c4b.py
+  8667bb05e80f3ba857b083bdaaab11353282697ae9aa9fc8e61176714478615c  agents/c4b/tools/test_mon_c4b_b_converted.py
+  9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900  benchmark/benchlib_v14.py（所鎖；c4b_t1 載入與每次執行時核對）
+  063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9  benchmark/benchlib.py（v1.5）
+
+修正對照（AUDIT 第四節）
+  B1  c4b_signal.verify_approval() 兩支程式共用：路徑寫死 agents/c4b/CODE_C4B.sha256；格式嚴格（恰好兩行、LF、ASCII、依序列 c4b_signal.py、c4b_t1.py、
+      兩個空白）；兩個 sha 須等於正在執行的程式檔；核准檔 sha 須等於 approval_pin.APPROVAL_FILE_SHA256（現為空白 → 一律拒跑），且該值須出現在
+      DECISIONS.md 提及 CODE_C4B.sha256 的列（OQ-11）。訊號工具 main() 在讀任何輸入前核准；引擎每次 run_t1 核准。SYNTHETIC 豁免已拿掉。
+      測試核准只限：核准檔、所有輸入輸出檔都在 tempfile.gettempdir() 內、呼叫端給核准檔 sha，且 D 不得是 benchlib.Data／benchlib_v14.Data。
+      CODE_C4B.sha256 未建立（待 MON-C4B-B2）。
+  I1  R-14 改 0 起算索引 28、30；保留檔案 sha 與欄名核對；新增 ef15_header_check()（只讀表頭）；合成 EF15 改用真實表頭（31 欄，執行時只讀真實檔第一行）。
+  I2  --attest 改為 YYYY-MM=kind@D:<證據 sha256>（證據必填，寫入帳上 attest_evidence_sha256）；D 晚於 as_of 拒收；unreleased 須 D＝as_of；
+      as_of＜x 時，需要 R-06 認定的月份一律「待定」、不寫帳。帳上新增 as_of、attest 欄。
+  I3  訊號帳以 exec_month 為鍵；x 改變 → 新列 supersedes 舊列並記 x_changed；終局列與重算不符 → 只拒寫該月、其他月份照寫（結束碼 2）；
+      --disclosed YYYY-MM=D-xxx → 追加揭露列（disclosure_ref），不覆寫原列。
+  I4  run_t1 不收呼叫端的訊號：F 段讀訊號帳（含 sha 鏈）＋vintage 表，依帳上 as_of／認定逐月重算 KEY_FIELDS，不符即拒跑；build_targets 另核對 margin 與 R-04；
+      H 段由 EF15 直接計算。export_series 輸出 signal_ledger_sha256、vintage_sha256（或 ef15_sha256）、manifest_sha256（須等於 D.ext 檔 sha）、
+      code_sha256、approval_sha256、pandas／numpy 版本。
+  I5  運作前提（2027 日曆版本檔、首月 monthly_snapshot、--t3 fixed）：程式端已備欄位與參數，屬營運待辦，不在程式範圍。
+  m1  只處理 x ≤ as_of 的月份，加上 as_of 之後第一個執行月。
+  m2  帳上新增 calendar_sha256、halt_days_sha256、unfetched_sha256。
+  m3  <帳>.sha256chain：每次追加後記錄帳的 sha；讀帳時核對最後一筆，刪列、改列、刪整本都會拒跑。
+  m4  vintage 整表不可用 → 逐月寫「未完成」列（原因：整表不可用），結束碼 2。
+  m5  unfetched 事件只掛到提到該資料月的事件，或該次執行（run＝as_of）中未指名資料月的央行 403／429 事件。
+  m6  只揭露（口徑由 cbc_parse 把關，工具的檢查是第二道防線），程式未改。
+  m7  export_series 在 H 段核對 n＝849 與 strategy_start＝IDX[t0+1]；c4b_signal --segment H 只輸出訊號、不寫帳。
+  m8  pandas／numpy 版本隨 export_series 輸出，供 FREEZE_C4B.txt 記錄（benchlib 不改）。
+
+反例處理（test_mon_c4b_b_converted.py）
+  CE1  帶 SYNTHETIC 屬性仍拒跑；測試核准用在 benchlib.Data 型別 → 拒跑            被擋下
+  CE2  任意含 sha 的檔、sha 未核定的檔、非暫存路徑 → 拒跑                         被擋下
+  CE3  改帳上 margin → sha 鏈不符；連鏈一起偽造 → 重算不符                         被擋下
+  CE4  as_of 12-20 填未來認定 → 拒收（結束碼 1）；當日認定但 as_of＜x → 待定、不寫帳  被擋下
+  CE5  --through 2027-04、as_of 12-24 → 只寫 2027-01                              正確行為
+  CE6  臨時休市 → 新列 supersedes＋x_changed，引擎可跑                             正確行為
+  CE7  舊月不符只擋該月，新月份照寫；揭露後追加揭露列，引擎可跑                     正確行為
+  CE8  改過的訊號工具：預設核准（pin 空白）拒跑；測試核准下報「程式已改動」拒跑     被擋下
+  CE9  刪列、刪整本 → sha 鏈察覺，拒跑                                             被擋下
+  CE10 真實表頭 0 起算第 28／30 欄＝年增率（只讀表頭）                              正確行為
 
 資料使用聲明
-  * 全部測試只用合成資料：合成 vintage 表（虛構數字）、合成日曆（週一～五）、合成 0050 價格（亂數，seed 7）、合成 EF15M01.csv.gz。
-  * 沒有讀取：任何真實價格（含 H 段 2004-07～2007-11 與 2026-12 之後）、nav、報酬序列、live_tracking、含 NEW-06／new06 的檔案、MIX-07 序列、
-    真實 EF15M01.csv.gz、trading_days.txt、e50_spliced。也沒有建立 benchlib.Data。
-  * 開發時讀過的真實檔只有：PREREG v1.2、DECISIONS.md（D-054～D-060 等列）、raw/ext_macro_vintage/scripts/ 的 monthly_snapshot.py、
-    build_cbc_table.py、cbc_parse.py 部分函式（compare_vintage.py 含 NEW-06 字樣，未開啟）；vintage 表的表頭與首末 3 列（只有總經數字，用來確認欄位格式）；
-    benchlib_v14.py／benchlib.py 的 simulate、Data、series_sha256、halt_days 相關段落。
-  * 以 audit hook 確認：import c4b_t1（含 benchlib_v14、benchlib）時，沒有開啟任何資料檔。
-
-測試與規則對照
-  R-01  test_R01_daily_average_and_text_rules（口徑非日平均、table_only、未見日平均、取表 → 未完成；取文字、更正稿 → 事件揭露、用最早初值）
-        test_R01_duplicate_month_and_header（同資料月重複、表頭不符 → 整表拒用）；test_R01_number_format（3 位小數、N/A、空白等 → 未完成）
-  R-02  test_R02_decimal_exact_gap（Decimal 精確；傳浮點即報錯）
-  R-03  test_R03_months_and_margin（L＝x 月往前推 2 個月、L−3；跨年）；test_R03_float_trap（浮點 margin＝2.8e-17＞0；十進位＝0 → 現金）
-  R-04  test_R04_hold_rule_and_tie（＞0 → 0050；＝0、＜0 → 現金；平手事件）
-  R-05  test_R05_release_strictly_before_x（公布日＝x 不可用；x 前一日可用；L−3 同樣適用）
-  R-06  test_R06_hold_previous_no_trade、test_R06_not_applicable_when_released_but_missing、test_R06_after_incomplete_is_incomplete
-  R-07  test_R07_initial_values_frozen_in_ledger（已入帳初值被改 → 拒跑）
-  R-08  test_R08_exec_date_second_trading_day、test_R08_engine_timing（鍵＝pos(x)−1；x 收盤成交；x+1 報酬依新狀態）、test_R08_wrong_exec_date_refused
-  R-09  test_R09_start_all_cash（基期全現金；2027-01-04 只收 rf；基期不符 → 拒跑）
-  R-10  test_R10_costs（買：0.1425%×0.28＋0.1%；賣：另加稅 0.1%；目標不變成本 0；成本×2；其他倍數拒跑）
-  R-11  test_R11_cash_leg_rf（現金日報酬＝D.rf）
-  R-12  test_R12_halt_deferral（訊號帳記事件與順延日；鍵不改；simulate 順延至下一成交日）
-  R-13  test_R13_price_only_from_D_and_real_data_refused（非合成 D 沒有 MON-C4B-B 核准檔 → 拒跑；核准檔 sha 不符 → 拒跑）、test_R13_locks（benchlib sha 不符 → 拒跑）
-  R-14  test_R14_ef15_revised_rounding_and_locks（第 28／30 欄、ROUND_HALF_UP、sha 與欄名核對）、test_R14_H_segment_sequence_and_engine（41 個執行月、
-        x＝2004-07-02、L＝2004-05／L−3＝2004-02、oos_end 2007-11-30、strategy_start 2004-07-01；缺月 → 未完成、引擎拒跑）
-
-情境演練（合成數字）
-  2026-11 首筆端到端  test_E2E_first_forward_2026_11：x＝2027-01-05、L＝2026-11（公布 2026-12-23）、L−3＝2026-08；gap 0.20／−0.10、margin 0.30 → 0050；
-                      重跑不重寫（逐位元組相同）；延伸到 2027-03 只追加（原內容是前綴）；訊號帳不含報酬欄；引擎（合成價格）strategy_start＝2027-01-04、
-                      series_sha256 產出；窗內 4 月執行日沒有訊號紀錄 → 拒跑。
-                      test_E2E_tampered_final_row_refused：終局列與重算不符 → 拒跑（結束碼 1），不覆寫。
-  未公布              test_S1_unpublished：x 前認定未公布 → 待定（結束碼 3，不寫帳）；x 當日認定 → R-06、維持現金、不交易、引擎不放鍵；
-                      之後於 x 後公布 → 重算仍為 R-06，帳不變；認定與表上公布日矛盾 → 拒跑。
-  格式不符            test_S2_format_mismatch_then_fix：口徑「月底」→ 未完成（結束碼 2）、引擎拒跑；同樣錯誤重跑不重寫；修正後追加補正列（supersedes_row＝1）→ 引擎可跑。
-  403                 test_S3_http_403：unfetched_events 有 403、表上沒有該月 → 未完成，原因含 403；MON 認定已公布 → 仍未完成（不適用 R-06）。
-  其他                test_T3_not_fixed_first_month_incomplete（D-055）；test_ledger_header_mismatch_refused；test_signal_tool_has_no_return_code（AST 檢查：
-                      訊號工具不 import pandas／numpy／benchlib，也不用 simulate／pct_change／nav）。
-
-逐項結果
-  ok  test_R01_daily_average_and_text_rules  [TestRules]
-  ok  test_R01_duplicate_month_and_header  [TestRules]
-  ok  test_R01_number_format  [TestRules]
-  ok  test_R02_decimal_exact_gap  [TestRules]
-  ok  test_R03_float_trap  [TestRules]
-  ok  test_R03_months_and_margin  [TestRules]
-  ok  test_R04_hold_rule_and_tie  [TestRules]
-  ok  test_R05_release_strictly_before_x  [TestRules]
-  ok  test_R06_after_incomplete_is_incomplete  [TestRules]
-  ok  test_R06_hold_previous_no_trade  [TestRules]
-  ok  test_R06_not_applicable_when_released_but_missing  [TestRules]
-  ok  test_R07_initial_values_frozen_in_ledger  [TestRules]
-  ok  test_R08_engine_timing  [TestRules]
-  ok  test_R08_exec_date_second_trading_day  [TestRules]
-  ok  test_R08_wrong_exec_date_refused  [TestRules]
-  ok  test_R09_start_all_cash  [TestRules]
-  ok  test_R10_costs  [TestRules]
-  ok  test_R11_cash_leg_rf  [TestRules]
-  ok  test_R12_halt_deferral  [TestRules]
-  ok  test_R13_locks  [TestRules]
-  ok  test_R13_price_only_from_D_and_real_data_refused  [TestRules]
-  ok  test_R14_H_segment_sequence_and_engine  [TestRules]
-  ok  test_R14_ef15_revised_rounding_and_locks  [TestRules]
-  ok  test_E2E_first_forward_2026_11  [TestScenarios]
-  ok  test_E2E_tampered_final_row_refused  [TestScenarios]
-  ok  test_S1_unpublished  [TestScenarios]
-  ok  test_S2_format_mismatch_then_fix  [TestScenarios]
-  ok  test_S3_http_403  [TestScenarios]
-  ok  test_T3_not_fixed_first_month_incomplete  [TestScenarios]
-  ok  test_ledger_header_mismatch_refused  [TestScenarios]
-  ok  test_signal_tool_has_no_return_code  [TestScenarios]
-
-備註
-  * 程式 sha 尚未寫入 agents/c4b/CODE_C4B.sha256（見 OPEN_QUESTIONS OQ-10）。對真實資料執行要等 MON-C4B-B 稽核，引擎內建拒跑。
-  * 待裁決 10 題，見 agents/c4b/tools/OPEN_QUESTIONS.txt。
+  * 測試只用合成 vintage、合成日曆、合成價格（亂數）、合成 EF15 數值。真實檔只有：D-060 程式離線重建 vintage 表（只有總經數字，沿用 MON 測試）、
+    EF15M01 的檔案 sha 與第一行表頭（不讀數值列）。
+  * 沒有讀取：任何價格、nav、報酬序列（含 H 段與 2026-12 之後）、live_tracking、MIX-07 序列、trading_days.txt、e50_spliced；也沒有建立 benchlib.Data（只用型別）。
+  * MON 稽核檔 AUDIT.txt 第 30、185 行與 test_mon_c4b_b.py 第 5 行含 NEW-06 字樣，閱讀時已略過這三行（以行號定位、未顯示內容）。
+  * 暫存：測試都在 tempfile.TemporaryDirectory 內，跑完即刪；未建立 agents/c4b/forward/、CODE_C4B.sha256、FREEZE_C4B.txt；未改帳本、governance、MON 檔；未 commit。
