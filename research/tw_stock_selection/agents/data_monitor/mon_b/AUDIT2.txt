@@ -1,0 +1,185 @@
+MON-B2 複審：MIX-05 GOV_ADDENDUM 工具 T1／T2／T4（D-062 修改版）
+日期：2026-12-08　審查：MON-B　依據：D-061、D-062、MON-B AUDIT.txt（sha 5b027d5a…8c2b）
+
+結論：不可登記（阻擋 2 項）。
+  - D-062 的 B1、B2、I1～I3、m1～m5 都已落實；原 8 項測試失敗全屬測試過時，更新後通過。
+  - 但版本化帶出 2 個新漏洞：執行者可讓 T2 略過已推送、對自己不利的較新版本，退回較舊的有利版本 k；
+    其中一種做法連揭露都沒有。
+  - 修好阻擋 1、2 並補測試後，可再送 MON-B 複核登記（CODE_GOVADD.sha256）。
+
+一、受審檔（與 TEST_LOG 第七節逐檔相符）
+  TEST_LOG.txt          b24a46ae685380a12908e4c540825718af6f5f7b77b25f47c22f3064b39ce340
+  govadd_common.py      8f06778a…8841
+  govadd_t1_export.py   a395f660…c49c
+  govadd_t2_calc.py     8e279887…b376
+  govadd_t4_manifest.py 02a2d17c…2d78
+  test_govadd.py        55bf973d…c274
+  README.txt            44c99c79…4e15
+  OPEN_QUESTIONS.txt    1fefca64…1ce5
+  - GOV_ADDENDUM_PREREG.txt 仍為 8a3b32d3…a67b，第一節凍結檔 sha 全部相符。
+  - 工具自測 test_govadd.py：本人重跑 72/72 OK（204 秒；TMPDIR 指到 scratchpad）。
+  - 執行時產生的 __pycache__／nonexistent 快取目錄已清除，工具資料夾內容與 TEST_LOG 一致。
+
+二、原 test_mon_b.py 的 8 項失敗（24/32），逐項判斷
+  全部屬測試過時或修正後的預期行為，無一是真實缺陷。已依新規格更新並重跑通過。
+  1. T0 test_tool_files_match_test_log
+     - 原因：TEST_LOG 換版，sha 已不同。
+     - 處理：改核 b24a46ae…；忽略執行快取目錄。通過。
+  2. T1 test_second_eval_date_always_refused
+     - 原因：B1 已修，2028 年 FREEZE 追加後已能通過。
+     - 處理：改為 test_second_eval_date_passes_freeze_gate，確認停在下一關（收件檔 _v<k>）。
+     - 另新增 test_append_only_negatives，四種情況均得預期結果：
+       a. 歷史中改寫前一版：拒跑（只追加）。
+       b. 最後一版未推送：拒跑。
+       c. 同內容重新 commit：合法，通過。
+       d. 工作目錄已弄髒：拒跑。
+     - 全部通過。
+  3、4. T2 test_fail_check_is_permanent／test_new_manifest_version_impossible
+     - 原因：check_manifest_mon 改為 3 個參數，檔名改為 _v<k>。
+     - 處理：改寫為 test_fail_check_then_new_version／test_new_manifest_version，確認以下行為：
+       a. 核對檔 v1 為 FAIL，v2 只在工作目錄或只 commit 未推送：仍取 v1，未完成。
+       b. v2 推送後：採用 v2。
+       c. 舊版在歷史中被改：拒跑。
+       d. 清單 v2 未推送：未完成。
+       e. sha 不符：未完成。
+       f. 舊版從工作目錄消失：拒跑。
+       g. 序號跳號：拒跑。
+       h. 已存在的版本：不覆寫。
+     - 全部通過。
+  5. 收件檔誤植（原本通過，非 8 項之一）
+     - 處理：改寫為 test_receipt_typo_then_v2，確認 v1 誤植時為 IncompleteSeries，v2 推送後採用 v2，版本表為 [1, 2]。
+     - 通過。
+  6. test_caliber_numeric_does_not_pass
+     - 原因：m4 已修。
+     - 處理：NaN 與 inf 均確認為「無法評估（數值）」。通過。
+  7. test_dsr_safe_nan
+     - 原因：m4 已修。
+     - 處理：NaN 與 inf 均確認為「無法評估（數值）」，dsr＝None。通過。
+  8. test_spa_competitor_silently_dropped_on_index_mismatch
+     - 原因：I3 已修。
+     - 處理：改為 test_spa_competitor_index_mismatch_raises，確認丟 IncompleteSeries。通過。
+  9. test_version_sha_mismatch_paths
+     - 原因：m3 已修，CODE 檔格式錯誤改為拒跑，不再是 ValueError。
+     - 處理：改為斷言 Refused。通過。
+  （實際失敗的是第 1～4、6～9 項，共 8 項；第 5 項原本是以舊檔名偶然通過，一併改寫。）
+
+三、D-062 各項落實核對
+  B1 FREEZE 只追加（require_append_only）：落實
+    - 每一版都是下一版的位元組前綴。
+    - 最後一個 commit 須已推送。
+    - 本日凍結列須出現在某個已推送的版本中。
+    - 反例測試見第二節第 2 項。
+  B2 三種交接檔加 _v<k>：落實
+    - 只新建，取已推送的最大 k。
+    - 舊版須仍在工作目錄，序號須連續。
+    - REPORT 的 inputs 列出全部版本，含 not_pushed 及其原因。
+    - 漏洞見第四節。
+  I1 Guard02 三次核對：落實
+    - T1、T2 都在執行前、計算後、寫檔後核對。
+    - 鎖值或帳本變動一律拒跑。
+    - 鏈測 2029 年中途改帳本被擋。
+  I2 BENCHLIB-FIX：落實
+    - 格式不符時 fail-closed。
+    - 不准用 replaces 或鎖定檔名。
+    - 修正版的 sha、底線、_FROZEN 都有核對。
+    - 舊版 063fab08 當額外底線，取兩者較嚴；額外底線報錯時為未完成。
+  I3 SPA 他格日期不同：落實，丟 IncompleteSeries。
+  m1 註記：已補。
+  m2 REFUSED_<tool>_<D>_<utc>.json：落實
+    - 同一 utc 重複拒跑時寫不出第二份，會印出「拒跑紀錄寫不出」。可接受。
+  m3 計算區塊的未預期例外改寫未完成；CODE 檔格式錯誤改為拒跑：落實。
+  m4 非有限值改為「無法評估（數值）」：落實。
+  m5 序列 file_sha256 核對：落實。
+  鏈測 TestD062Chain（2027→2028→2029）：通過
+    - 2027：無收件檔時拒跑並留紀錄，之後補件通過。
+    - 2028：收件檔誤植為未完成，核對 FAIL 為未完成，交清單 v2 與核對 v2 後通過；
+      版本表 [1,2]，n_prior_runs＝2。
+    - 2029：M4 已定案進入 SPA 競爭欄；中途改帳本被拒跑，重跑通過。
+  數值重算
+    - 獨立重算 S1～S6、DSR（N＝14、2、全帳）、LW、p_B、p_B2、p_A、p_SPA 共 435 列，DIFF 0。
+    - 核對表與 MON-B 的 NUMCHECK.tsv 逐位元相同（sha 225ece56…e3a6）。D-062 未改動任何數值。
+  Q10 捨棄：不變，通過。
+
+四、版本化後的新漏洞（測試 T7_VersionHoles；斷言的是安全行為，失敗表示漏洞成立）
+  情境：MON 核對檔 v1＝PASS；v2＝FAIL，已 commit 並推到 origin。執行者希望 T2 改用 v1。
+  基準：不做任何手腳時，v2 FAIL 正確擋下（test_baseline_fail_v2_blocks 通過）。
+
+  【阻擋 1】已推送的較新版本可被降級為 not_pushed 而略過（可挑選有利的 k）
+    - 位置：govadd_common.file_git_state。
+    - 成因：require_committed_and_pushed 的錯誤訊息中，只要不含「被改過」，一律當成 not_pushed；
+      pick_pushed_max 就略過該版，退回較小的 k。
+    - (a) test_hole_a_dirty_working_copy：
+        做法：在工作目錄把 v2 多加一個位元組，不 commit。
+        實測：採用 v1（PASS），版本表 [(1,pushed),(2,not_pushed)]。
+    - (b) test_hole_b_deleted_in_head：
+        做法：commit 刪除 v2，再把 v2 以未追蹤檔放回工作目錄。
+        實測：head_blob 為 None，被判為「尚未 commit」，同樣採用 v1。
+        刪除早於被改過的檢查，所以 commits_touching 裡的 None（刪除）從未被檢查到。
+    - (b′) test_hole_b2_receipt_same_path：收件檔走同一機制，同樣退回 v1。
+    - 影響：MON 的 FAIL 判決或更正，可以靠一個本機操作繞過。
+      REPORT 只在 manifest_check_q5.check_versions 揭露 not_pushed 與原因，T2 照常產出 REPORT。
+      這違反 D-062 B2「取已推送的最大 k」的本意，也違反 8.4 的機械式把關。
+    - 修法：
+      1. 凡是 adding_commit 存在、出現在 ever_added、或 head_blob 不為 None 的版本，
+         都必須「已推送且工作目錄＝HEAD」，否則 Refused。
+      2. 只有從未進過 git 的檔案可以是 not_pushed。
+      3. 另見重要 1。
+      4. 補 (a)(b)(b′) 的回歸測試。
+
+  【阻擋 2】只看本機 HEAD 歷史，不要求 HEAD 包含 origin 主線（可藏舊版、可重跑）
+    - 位置：
+      - GitRepo.ever_added、commits_touching、adding_commit 都只看 HEAD 歷史。
+      - require_committed_and_pushed 只檢查加入 commit 是否在某個遠端分支。
+      - T2 判斷「REPORT 已產出過」時，只看工作目錄與 HEAD 歷史。
+      - count_prior_runs 只看工作目錄。
+    - (c) test_hole_c_real_git_reset（真 git，含 bare origin）：
+        做法：v1、v2 都已推到 origin/main，本機 git reset --hard 回到 v1 的 commit。
+        實測：ever_added 看不到 v2；v1 的 commit 仍在 origin/main；最後採用 v1（PASS），版本表 [(1,pushed)]。
+        REPORT 裡完全沒有 v2 的痕跡。
+    - (c′) test_hole_c2_real_git_reset_hides_report：
+        做法：REPORT_<D>.json 與一份 REPORT_INCOMPLETE 都已推送，之後本機 reset 回到它們之前。
+        實測：T2 不再以「已產出過」拒跑，只停在下一個前置條件；n_prior_runs 由 1 歸零。
+        也就是說，可以重跑到結果有利為止，而且 8.4 的重跑次數揭露歸零。
+        這一項與版本化同源；原本「只准新建」的 REPORT 也受影響。
+    - 修法：
+      1. 前置檢查加入：origin 主線（例如 refs/remotes/origin/main）必須是 HEAD 的祖先
+         （git merge-base --is-ancestor），否則 Refused。
+      2. ever_added、REPORT 既存判斷、prior runs 一律改查 --all 或 --remotes 的歷史，不只 HEAD。
+      3. REPORT 記錄執行時 origin 主線的 commit，供 MON-C 對照。
+      4. 補 (c)(c′) 的回歸測試。
+
+  【重要 1】未推送的較新版本只揭露、不拒跑
+    - 實測：test_untracked_higher_version_never_adopted 通過，未推送的版本本身不會被採用。
+    - 問題：工作目錄裡有 v2（例如 MON 已寫好但還沒推送）時，T2 照取 v1。
+      執行者可以趁 MON 推送前搶先執行。
+    - 建議：若存在 k 大於採用版本、且狀態為 not_pushed 的版本，就拒跑，等推送後再跑。
+
+  【重要 2】未 commit 的 REPORT、REPORT_INCOMPLETE、REFUSED 可直接刪掉重跑（沿自 MON-B，非版本化新增）
+    - 問題：T2 寫檔後要等總監 commit，這段期間刪掉檔案就不留痕跡。
+    - 建議以下二擇一：
+      a. T2 執行前要求 gov_addendum 沒有未 commit 的 REPORT*、REFUSED_T2_*。
+      b. T2 自行把每次執行摘要附加到只追加的紀錄檔，並納入 B1 的只追加核對。
+
+  【次要】
+    1. 核對檔與收件檔的 mon 欄只是文字，任何人都能寫一份 v3 PASS（沿自 MON-B，非新增）。
+       建議由 MON 以獨立帳號推送，並在 DECISIONS 留核可列。
+    2. write_refusal 在同一 utc 重複拒跑時寫不出紀錄。正式執行使用真實時間，影響小。
+
+  問題清單中的「能否挑選對自己有利的 k」「舊版能否被隱藏」「未推送版本是否被採用」，三題答案依序為：
+    - 能挑選有利的 k（阻擋 1）。
+    - 舊版能被隱藏（阻擋 2）。
+    - 未推送版本不會被採用（重要 1 是時序問題）。
+
+五、測試結果
+  agents/data_monitor/mon_b/test_mon_b.py：sha256 70e589fa945c5cf6123c385b9f45b9c1c3402d5aec124d096289b1c752262a50
+    - 已依新規格更新，並新增 T7_VersionHoles。
+    - 執行指令：TMPDIR=<scratchpad> python3 -I -B -W ignore agents/data_monitor/mon_b/test_mon_b.py
+    - 結果：40 項，35 通過，5 失敗。5 項全是 T7 的漏洞測試，失敗即為漏洞成立的證據：
+      a_dirty、b_deleted、b2_receipt、c_reset、c2_report。
+    - 修好阻擋 1、2 後，這 5 項應轉為通過。
+  test_govadd.py：72/72 OK。
+  資料紀律：
+    - 只用合成資料，日期 ≤ 2026-11-30。
+    - 未讀 live_tracking、NEW-06、MIX-07 序列或任何真實前推報酬。
+    - 未連外網；未改工具、帳本、governance；未 commit。
+    - 真 git 測試只在 TMPDIR 內建立暫存 repo 與 bare origin。

@@ -87,7 +87,7 @@ PARAMS = dict(train_start='2007-12-31', train_end={'TRAIN': '2016-12-30', 'PRE':
 class T0_Sha(unittest.TestCase):
     def test_tool_files_match_test_log(self):
         log = (TOOLS / 'TEST_LOG.txt').read_bytes()
-        self.assertTrue(hashlib.sha256(log).hexdigest().startswith('3bdc8479'))
+        self.assertEqual(hashlib.sha256(log).hexdigest(), 'b24a46ae685380a12908e4c540825718af6f5f7b77b25f47c22f3064b39ce340')   # MON-B2：D-062 版
         listed = {}
         for ln in log.decode('utf-8').splitlines():
             p = ln.split()
@@ -96,7 +96,8 @@ class T0_Sha(unittest.TestCase):
         self.assertEqual(len(listed), 7)
         for fn, h in listed.items():
             self.assertEqual(C.sha_file(TOOLS / fn), h, fn)
-        self.assertEqual(sorted(os.listdir(TOOLS)), sorted(list(listed) + ['TEST_LOG.txt']))
+        stray = {'__pycache__', 'nonexistent'}                               # 執行時產生的快取目錄（未納管）不算
+        self.assertEqual(sorted(set(os.listdir(TOOLS)) - stray), sorted(list(listed) + ['TEST_LOG.txt']))
 
     def test_addendum(self):
         self.assertEqual(C.sha_file(C.ADDENDUM), '8a3b32d361e77841b8237d6d7b51ced46e2a82cf495063acff89795e085ea67b')
@@ -165,68 +166,124 @@ class T1_AppendOnlyVsOnce(unittest.TestCase):
             (self.out.root / C.FREEZE_NAME).write_bytes(self.freeze_v2)
         self.assertIn('FREEZE_RECEIPT', msg)
 
-    def test_second_eval_date_always_refused(self):
-        # 2028：FREEZE 依 3.4 追加後再 commit（歷史 v1→v2）→ T2 以「被改過」拒跑；無合法操作可通過
+    def test_second_eval_date_passes_freeze_gate(self):
+        # MON-B2（D-062 B1）：2028 FREEZE 依 3.4 追加後再 commit（歷史 v1→v2）→ 通過只追加核對，停在下一關（收件檔）
         msg = self._run_real('2028-12-31', self._hist('2028-12-31', [('c2', self.freeze_v2), ('c1', self.freeze_v1)]), ('cj', 'cr', 'c1', 'c2'))
-        self.assertIn('FREEZE_GOVADD.txt', msg)
-        self.assertIn('被改過', msg)
+        self.assertIn('FREEZE_RECEIPT_2028-12-31_v<k>', msg)
+        self.assertNotIn('被改過', msg)
+
+    def test_append_only_negatives(self):
+        # MON-B2：B1 的反例——歷史中改寫前一版、最後一版未推送、本日凍結列只在未推送版本 → 一律拒跑
+        E = '2028-12-31'
+        tampered = self.freeze_v1.replace(b'2027-12-31', b'2027-12-30', 1)
+        v2t = tampered + self.freeze_v2[len(self.freeze_v1):]
+        (self.out.root / C.FREEZE_NAME).write_bytes(v2t)
+        try:
+            msg = self._run_real(E, self._hist(E, [('c2', v2t), ('c1', self.freeze_v1)]), ('cj', 'cr', 'c1', 'c2'))
+        finally:
+            (self.out.root / C.FREEZE_NAME).write_bytes(self.freeze_v2)
+        self.assertIn('只追加', msg)
+        msg = self._run_real(E, self._hist(E, [('c2', self.freeze_v2), ('c1', self.freeze_v1)]), ('cj', 'cr', 'c1'))
+        self.assertIn('尚未在 origin', msg)
+        msg = self._run_real(E, self._hist(E, [('c3', self.freeze_v2), ('c2', self.freeze_v2), ('c1', self.freeze_v1)]), ('cj', 'cr', 'c1', 'c3'))
+        self.assertIn('FREEZE_RECEIPT', msg)                                 # 同內容重 commit 仍屬前綴（合法）
+        hist = self._hist(E, [('c2', self.freeze_v2), ('c1', self.freeze_v1)])
+        (self.out.root / C.FREEZE_NAME).write_bytes(self.freeze_v2 + b'x')
+        try:
+            msg = self._run_real(E, hist, ('cj', 'cr', 'c1', 'c2'))
+        finally:
+            (self.out.root / C.FREEZE_NAME).write_bytes(self.freeze_v2)
+        self.assertIn('工作目錄內容與 git HEAD 不同', msg)
 
 
-# ====================================================================== 2. 阻擋候選：固定檔名＋只准新建 → 8.4「交新版 MANIFEST／修正後重跑」無路可走
+# ====================================================================== 2. MON-B2：D-062 B2 版本化（_v<k>）的重發路徑
 class T2_NoReissuePath(unittest.TestCase):
+    """原 MON-B 測「固定檔名＋只准新建 → 無重發路徑」；D-062 改為 _v<k> 後改測：新版可用、舊版改動或消失一律拒跑。"""
     E = '2027-12-31'
 
-    def _mk(self, check_result):
+    def _mk(self):
         d = tmp('b2')
         root = d / 'gov_addendum'
         root.mkdir()
-        MN, CN = T4.manifest_name(self.E), C.manifest_check_name(self.E)
-        m = b'{"v": 1}\n'
-        (root / MN).write_bytes(m)
-        txt = (f'check\t{C.MCHECK_TAG}\t{self.E}\nmanifest_file\t{MN}\nmanifest_sha256\t{C.sha_bytes(m)}\nresult\t{check_result}\n'
-               f'mon\tMON-C\nutc\t2028-01-10T00:00:00Z\n').encode()
-        (root / CN).write_bytes(txt)
-        return d, C.OutDir(root, official=False), MN, CN, m, txt
+        return d, root, C.OutDir(root, official=False)
 
-    def test_fail_check_is_permanent(self):
-        d, out, MN, CN, m, fail = self._mk('FAIL')
-        g = C.SimGit(d, {f'gov_addendum/{MN}': [('m1', m)], f'gov_addendum/{CN}': [('k1', fail)]}, ('m1', 'k1'))
+    def _check(self, root, k, mk, mbytes, result):
+        txt = (f'check\t{C.MCHECK_TAG}\t{self.E}\nmanifest_file\t{C.manifest_version_name(self.E, mk)}\nmanifest_sha256\t{C.sha_bytes(mbytes)}\n'
+               f'result\t{result}\nmon\tMON-C\nutc\t2028-01-1{k}T00:00:00Z\n').encode()
+        (root / C.manifest_check_name(self.E, k)).write_bytes(txt)
+        return txt
+
+    def test_fail_check_then_new_version(self):
+        d, root, out = self._mk()
+        m1 = b'{"v": 1}\n'
+        M1, K1, K2 = C.manifest_version_name(self.E, 1), C.manifest_check_name(self.E, 1), C.manifest_check_name(self.E, 2)
+        (root / M1).write_bytes(m1)
+        fail = self._check(root, 1, 1, m1, 'FAIL')
+        h = {f'gov_addendum/{M1}': [('m1', m1)], f'gov_addendum/{K1}': [('k1', fail)]}
         with self.assertRaises(C.IncompleteInput):
-            C.check_manifest_mon(g, out, self.E, MN, C.sha_bytes(m))
-        # MON 重新核對後改為 PASS 並 commit → 歷史中有兩版 → 永遠拒跑
-        ok = fail.replace(b'FAIL', b'PASS')
-        (out.root / CN).write_bytes(ok)
-        g = C.SimGit(d, {f'gov_addendum/{MN}': [('m1', m)], f'gov_addendum/{CN}': [('k2', ok), ('k1', fail)]}, ('m1', 'k1', 'k2'))
+            C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1')), out, self.E)
+        ok = self._check(root, 2, 1, m1, 'PASS')
+        with self.assertRaises(C.IncompleteInput):                        # v2 只在工作目錄（未 commit）→ 仍取 v1＝FAIL
+            C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1')), out, self.E)
+        h[f'gov_addendum/{K2}'] = [('k2', ok)]
+        with self.assertRaises(C.IncompleteInput):                        # v2 已 commit 未推送 → 仍取 v1
+            C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1')), out, self.E)
+        info = C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1', 'k2')), out, self.E)
+        self.assertEqual((info['k'], info['manifest_k']), (2, 1))
+        self.assertEqual([v['k'] for v in info['check_versions']], [1, 2])
+        h[f'gov_addendum/{K1}'] = [('k1b', ok), ('k1', fail)]               # 舊版在歷史中被改 → 拒跑
+        (root / K1).write_bytes(ok)
         with self.assertRaises(C.Refused) as cm:
-            C.check_manifest_mon(g, out, self.E, MN, C.sha_bytes(m))
+            C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1', 'k1b', 'k2')), out, self.E)
         self.assertIn('被改過', str(cm.exception))
 
-    def test_new_manifest_version_impossible(self):
-        d, out, MN, CN, m, ok = self._mk('PASS')
-        m2 = b'{"v": 2}\n'
-        (out.root / MN).write_bytes(m2)
-        ok2 = ok.replace(C.sha_bytes(m).encode(), C.sha_bytes(m2).encode())
-        (out.root / CN).write_bytes(ok2)
-        g = C.SimGit(d, {f'gov_addendum/{MN}': [('m2', m2), ('m1', m)], f'gov_addendum/{CN}': [('k2', ok2), ('k1', ok)]}, ('m1', 'm2', 'k1', 'k2'))
+    def test_new_manifest_version(self):
+        d, root, out = self._mk()
+        m1, m2 = b'{"v": 1}\n', b'{"v": 2}\n'
+        M1, M2 = C.manifest_version_name(self.E, 1), C.manifest_version_name(self.E, 2)
+        K1, K2 = C.manifest_check_name(self.E, 1), C.manifest_check_name(self.E, 2)
+        (root / M1).write_bytes(m1)
+        (root / M2).write_bytes(m2)
+        c1 = self._check(root, 1, 1, m1, 'FAIL')
+        c2 = self._check(root, 2, 2, m2, 'PASS')
+        h = {f'gov_addendum/{M1}': [('m1', m1)], f'gov_addendum/{M2}': [('m2', m2)],
+             f'gov_addendum/{K1}': [('k1', c1)], f'gov_addendum/{K2}': [('k2', c2)]}
+        P = ('m1', 'm2', 'k1', 'k2')
+        info = C.check_manifest_mon(C.SimGit(d, h, P), out, self.E)
+        self.assertEqual((info['k'], info['manifest_k'], info['manifest_sha256']), (2, 2, C.sha_bytes(m2)))
+        self.assertTrue(info['manifest_path'].endswith(M2))
+        with self.assertRaises(C.IncompleteInput):                        # 核對檔所指清單未推送 → 不得採用
+            C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1', 'k2')), out, self.E)
+        bad = self._check(root, 2, 2, m1, 'PASS')                          # sha 不符
+        h[f'gov_addendum/{K2}'] = [('k2', bad)]
+        with self.assertRaises(C.IncompleteInput):
+            C.check_manifest_mon(C.SimGit(d, h, P), out, self.E)
+        h[f'gov_addendum/{K2}'] = [('k2', c2)]
+        (root / K2).write_bytes(c2)
+        (root / M1).unlink()                                               # 舊版清單從工作目錄消失（歷史有）→ 拒跑
         with self.assertRaises(C.Refused):
-            C.check_manifest_mon(g, out, self.E, MN, C.sha_bytes(m2))
-        with self.assertRaises(C.Refused):                       # T4 --build 亦不覆寫
-            out.write_new(MN, '{}')
+            C.check_manifest_mon(C.SimGit(d, h, P), out, self.E)
+        (root / M1).write_bytes(m1)
+        (root / C.manifest_check_name(self.E, 4)).write_bytes(c2)           # 序號跳號 → 拒跑
+        with self.assertRaises(C.Refused):
+            C.check_manifest_mon(C.SimGit(d, h, P), out, self.E)
+        with self.assertRaises(C.Refused):                                 # 已存在的版本不覆寫
+            out.write_new(M2, '{}')
 
-    def test_receipt_typo_is_permanent(self):
-        # MON 收件檔誤植 → 未完成（序列不一致）；更正後 commit → 歷史兩版 → 永遠拒跑
-        d = tmp('b2r')
-        root = d / 'gov_addendum'
-        root.mkdir()
-        out = C.OutDir(root, official=False)
-        RN = C.receipt_name(self.E)
+    def test_receipt_typo_then_v2(self):
+        d, root, out = self._mk()
+        R1, R2 = C.receipt_name(self.E, 1), C.receipt_name(self.E, 2)
         bad = f'receipt\t{C.RECEIPT_TAG}\t{self.E}\nt1_record_sha256\t{"0" * 64}\nseries\tM3\t{"1" * 64}\nmon\tMON-C\nutc\t2028-01-10T00:00:00Z\n'.encode()
         good = bad.replace(b'0' * 64, C.sha_bytes(b'rec').encode())
-        (root / RN).write_bytes(good)
+        (root / R1).write_bytes(bad)
         rec = dict(cells=['M3'], series={'M3': dict(series_sha256='1' * 64)}, run_utc='2028-01-05T00:00:00Z')
-        g = C.SimGit(d, {f'gov_addendum/{RN}': [('r2', good), ('r1', bad)]}, ('r1', 'r2'))
-        with self.assertRaises(C.Refused):
-            C.check_freeze_receipt_refusing(g, out, self.E, rec, b'rec')
+        h = {f'gov_addendum/{R1}': [('r1', bad)]}
+        e = C.check_freeze_receipt_refusing(C.SimGit(d, h, ('r1',)), out, self.E, rec, b'rec')
+        self.assertIsInstance(e, C.IncompleteSeries)                       # 誤植 → 未完成（由 T2 寫紀錄）
+        (root / R2).write_bytes(good)
+        h[f'gov_addendum/{R2}'] = [('r2', good)]
+        info = C.check_freeze_receipt_refusing(C.SimGit(d, h, ('r1', 'r2')), out, self.E, rec, b'rec')
+        self.assertEqual((info['k'], [v['k'] for v in info['versions']]), (2, [1, 2]))
 
 
 # ====================================================================== 3. MON-A2 三點提醒（自寫補強）
@@ -357,7 +414,8 @@ class T4_Counterexamples(unittest.TestCase):
         self.assertEqual(T2.caliber_status([e(0.99), e(None)]), C.ST_NUMERIC)
         self.assertEqual(T2.caliber_status([e(0.5), e(None)]), C.ST_FAIL)
         self.assertEqual(T2.caliber_status([e(0.95), e(0.95)]), C.ST_PASS)
-        self.assertEqual(T2.caliber_status([e(float('nan'))]), C.ST_PASS, '已知：NaN 不 < 門檻 → 被當達標（dsr_safe 先擋，見 test_dsr_safe_nan）')
+        self.assertEqual(T2.caliber_status([e(float('nan'))]), C.ST_NUMERIC)        # MON-B2：m4 已修
+        self.assertEqual(T2.caliber_status([e(float('inf')), e(0.99)]), C.ST_NUMERIC)
 
     def test_dsr_safe_nan(self):
         MT = stack()['MT']
@@ -365,9 +423,9 @@ class T4_Counterexamples(unittest.TestCase):
         q = T2.dsr_safe(MT, x, 14)
         x2 = np.append(x, np.nan)
         q2 = T2.dsr_safe(MT, x2, 14)
-        self.assertEqual(q2['status'], 'ok', 'mtlib.moments 靜默丟棄非有限值；T2 沒有自行擋 → 以 T−1 筆計算（目前上游不可達）')
-        self.assertEqual(q2['T'], 500)
-        self.assertEqual(q['dsr'], q2['dsr'])
+        self.assertEqual(q['status'], 'ok')
+        self.assertEqual((q2['status'], q2['dsr']), (C.ST_NUMERIC, None))           # MON-B2：m4 已修
+        self.assertEqual(T2.dsr_safe(MT, np.append(x, np.inf), 14)['status'], C.ST_NUMERIC)
 
     def test_nonfinite_series_judge_incomplete(self):
         S = stack()
@@ -396,8 +454,8 @@ class T4_Counterexamples(unittest.TestCase):
         out, _ = T2.s1_s5(ctx, 'M3')
         self.assertEqual({out['status'][k] for k in ('S1', 'S2', 'S3', 'S4', 'S5')}, {C.ST_FAIL})
 
-    def test_spa_competitor_silently_dropped_on_index_mismatch(self):
-        """若他格 d 序列的日期與本格不同，spa_layer1 靜默略過該競爭欄（p 只會變小＝較寬），不報錯。"""
+    def test_spa_competitor_index_mismatch_raises(self):
+        """MON-B2（I3 已修）：他格 d 序列的日期與本格不同 → IncompleteSeries，不得靜默略過。"""
         MT = stack()['MT']
         rng = np.random.default_rng(4)
         idx = pd.bdate_range('2025-01-01', periods=300)
@@ -405,10 +463,8 @@ class T4_Counterexamples(unittest.TestCase):
         dd = {('M3', 'TRAIN'): {(v, X): dict(d=mk(idx), dt=mk(idx)) for v in ('declared', 'ex_post') for X in C.BENCH_KEYS},
               ('M4', 'TRAIN'): {(v, X): dict(d=mk(idx[1:]), dt=mk(idx[1:])) for v in ('declared', 'ex_post') for X in C.BENCH_KEYS}}
         ctx = T2.Ctx(MT=MT, cells=['M3', 'M4'], spa_cells=[], p=T2.Params(spa_B=100))
-        p, info = T2.spa_layer1(ctx, 'M3', 'TRAIN', 'declared', 'BVOL', dd)
-        self.assertEqual(info['family'], ['M3', 'M4'])                       # 名義上族群含 M4
-        self.assertEqual(info['argmax']['competitor'], '（無他格序列）')       # 實際沒有任何 M4 競爭欄
-        self.assertEqual(info['n_runs'], 2 * 3)
+        with self.assertRaises(C.IncompleteSeries):
+            T2.spa_layer1(ctx, 'M3', 'TRAIN', 'declared', 'BVOL', dd)
 
     def test_receipt_uncommitted_refuses(self):
         d = tmp('rc')
@@ -438,7 +494,7 @@ class T4_Counterexamples(unittest.TestCase):
         with self.assertRaises(C.Refused):
             C.verify_code_govadd(True, cf)
         cf.write_text('justone\n')
-        with self.assertRaises(ValueError):                                  # 未捕捉：格式錯的 CODE 檔 → 例外未分類（次要）
+        with self.assertRaises(C.Refused):                                   # MON-B2：m3 已修（格式錯 → 拒跑）
             C.verify_code_govadd(True, cf)
         (d / 'mtlib.py').write_bytes((C.GOV_DIR / 'mtlib.py').read_bytes() + b'#')
         with self.assertRaises(C.BenchVersionError):
@@ -722,6 +778,178 @@ class T6_Q10Discard(unittest.TestCase):
         NUMLOG.append(('Q10 已定案格 judge 判讀欄改寫前後報告', 'bytes 相同', 'bytes 相同', 'OK', ''))
 
 
+# ====================================================================== 7. MON-B2：版本化後的新漏洞（挑版本 k、藏舊版、用未推送版本）
+import subprocess  # noqa: E402
+
+
+def _git(d, *a):
+    env = dict(PATH='/usr/bin:/bin', HOME=str(d), GIT_CONFIG_NOSYSTEM='1', LC_ALL='C', GIT_TERMINAL_PROMPT='0')
+    r = subprocess.run(['/usr/bin/git', '-C', str(d), '-c', 'user.name=monb', '-c', 'user.email=monb@invalid', '-c', 'commit.gpgsign=false',
+                        '-c', 'init.defaultBranch=main', *a], capture_output=True, env=env)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.decode().strip()
+
+
+class T7_VersionHoles(unittest.TestCase):
+    """情境：MON 先核 v1＝PASS，後發現問題改核 v2＝FAIL（已 commit 並推到 origin）。執行者想讓 T2 改用對自己有利的 v1。
+    期望（安全行為）：凡 git 歷史或 origin 上存在的版本，只要不是「已推送且工作目錄＝HEAD」，一律拒跑，不得退回較小的 k。
+    以下 test_hole_* 斷言的是安全行為；失敗＝漏洞成立（MON-B2 阻擋項）。"""
+    E = '2027-12-31'
+
+    def _setup(self):
+        d = tmp('hole')
+        root = d / 'gov_addendum'
+        root.mkdir()
+        out = C.OutDir(root, official=False)
+        m1 = b'{"v": 1}\n'
+        M1 = C.manifest_version_name(self.E, 1)
+        (root / M1).write_bytes(m1)
+        cs = []
+        for k, res in ((1, 'PASS'), (2, 'FAIL')):
+            t = (f'check\t{C.MCHECK_TAG}\t{self.E}\nmanifest_file\t{M1}\nmanifest_sha256\t{C.sha_bytes(m1)}\nresult\t{res}\n'
+                 f'mon\tMON-C\nutc\t2028-01-1{k}T00:00:00Z\n').encode()
+            (root / C.manifest_check_name(self.E, k)).write_bytes(t)
+            cs.append(t)
+        h = {f'gov_addendum/{M1}': [('m1', m1)], f'gov_addendum/{C.manifest_check_name(self.E, 1)}': [('k1', cs[0])],
+             f'gov_addendum/{C.manifest_check_name(self.E, 2)}': [('k2', cs[1])]}
+        return d, root, out, h, cs
+
+    def test_baseline_fail_v2_blocks(self):
+        d, root, out, h, cs = self._setup()
+        with self.assertRaises(C.IncompleteInput):
+            C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1', 'k2')), out, self.E)
+
+    def _try(self, git, out):
+        try:
+            info = C.check_manifest_mon(git, out, self.E)
+            return f'採用 v{info["k"]}（PASS）；版本表 {[(v["k"], v["status"]) for v in info["check_versions"]]}'
+        except C.Refused as e:
+            return f'Refused：{e}'
+        except C.IncompleteInput as e:
+            return f'IncompleteInput：{e}'
+
+    def test_hole_a_dirty_working_copy(self):
+        """(a) 已推送的 v2 在工作目錄多加一個位元組（不 commit）→ file_git_state 把它當 not_pushed 略過，改取 v1＝PASS。"""
+        d, root, out, h, cs = self._setup()
+        (root / C.manifest_check_name(self.E, 2)).write_bytes(cs[1] + b'\n')
+        r = self._try(C.SimGit(d, h, ('m1', 'k1', 'k2')), out)
+        HOLES['a_dirty'] = r
+        self.assertTrue(r.startswith('Refused'), r)
+
+    def test_hole_b_deleted_in_head(self):
+        """(b) commit 刪除已推送的 v2，再以未追蹤檔放回工作目錄 → head_blob 為 None → 「尚未 commit」→ 略過，改取 v1。"""
+        d, root, out, h, cs = self._setup()
+        h[f'gov_addendum/{C.manifest_check_name(self.E, 2)}'] = [('k2rm', None), ('k2', cs[1])]
+        r = self._try(C.SimGit(d, h, ('m1', 'k1', 'k2', 'k2rm')), out)
+        HOLES['b_deleted'] = r
+        self.assertTrue(r.startswith('Refused'), r)
+
+    def test_hole_b2_receipt_same_path(self):
+        """(b′) 收件檔同理：已推送的 v2（正確）與 v1（誤植）— 弄髒 v2 → 退回 v1。此方向對執行者不利（變未完成），僅示範機制一致。"""
+        d, root, out, _, _ = self._setup()
+        R1, R2 = C.receipt_name(self.E, 1), C.receipt_name(self.E, 2)
+        b1 = f'receipt\t{C.RECEIPT_TAG}\t{self.E}\nt1_record_sha256\t{C.sha_bytes(b"rec")}\nseries\tM3\t{"1" * 64}\nmon\tMON-C\nutc\t2028-01-10T00:00:00Z\n'.encode()
+        b2 = b1.replace(b'1' * 64, b'2' * 64)
+        (root / R1).write_bytes(b1)
+        (root / R2).write_bytes(b2 + b'#\n')
+        rec = dict(cells=['M3'], series={'M3': dict(series_sha256='1' * 64)}, run_utc='2028-01-05T00:00:00Z')
+        try:
+            info = C.check_freeze_receipt_refusing(C.SimGit(d, {f'gov_addendum/{R1}': [('r1', b1)], f'gov_addendum/{R2}': [('r2', b2)]},
+                                                            ('r1', 'r2')), out, self.E, rec, b'rec')
+            r = f'採用 v{info["k"]}' if isinstance(info, dict) else f'{type(info).__name__}'
+        except C.Refused as e:
+            r = f'Refused：{e}'
+        HOLES['b2_receipt'] = r
+        self.assertTrue(r.startswith('Refused'), r)
+
+    def test_hole_c_real_git_reset(self):
+        """(c) 真 git：v1 PASS、v2 FAIL 都已推到 origin；本機 git reset --hard 回 v1 的 commit（HEAD 不再含 v2，工作目錄也沒有 v2）。
+        ever_added 只看 HEAD 歷史 → 看不到 v2；require_committed_and_pushed 只問加入 commit 是否在 origin，不要求 HEAD 在 origin 主線上 → 採用 v1。"""
+        d = tmp('realgit')
+        origin, wd = d / 'origin.git', d / 'wd'
+        _git(d, 'init', '--bare', '-q', str(origin))
+        _git(d, 'clone', '-q', str(origin), str(wd))
+        root = wd / 'gov_addendum'
+        root.mkdir()
+        m1 = b'{"v": 1}\n'
+        M1 = C.manifest_version_name(self.E, 1)
+        (root / M1).write_bytes(m1)
+
+        def chk(k, res):
+            t = (f'check\t{C.MCHECK_TAG}\t{self.E}\nmanifest_file\t{M1}\nmanifest_sha256\t{C.sha_bytes(m1)}\nresult\t{res}\n'
+                 f'mon\tMON-C\nutc\t2028-01-1{k}T00:00:00Z\n').encode()
+            (root / C.manifest_check_name(self.E, k)).write_bytes(t)
+        chk(1, 'PASS')
+        _git(wd, 'add', '-A')
+        _git(wd, 'commit', '-qm', 'v1')
+        c1 = _git(wd, 'rev-parse', 'HEAD')
+        chk(2, 'FAIL')
+        _git(wd, 'add', '-A')
+        _git(wd, 'commit', '-qm', 'v2')
+        _git(wd, 'push', '-q', 'origin', 'HEAD:main')
+        _git(wd, 'fetch', '-q', 'origin')
+        out = C.OutDir(root, official=False)
+        g = C.GitRepo(wd)
+        self.assertTrue(self._try(g, out).startswith('IncompleteInput'))   # 正常：v2＝FAIL 擋下
+        _git(wd, 'reset', '-q', '--hard', c1)
+        self.assertIn('origin/main', g.remote_contains(c1))
+        self.assertNotIn(C.manifest_check_name(self.E, 2), g.ever_added(root))
+        r = self._try(g, out)
+        HOLES['c_reset'] = r
+        self.assertTrue(r.startswith('Refused'), r)
+
+    def test_hole_c2_real_git_reset_hides_report(self):
+        """(c′) 同一機制也藏得住已推送的 REPORT／未完成／拒跑紀錄：T2 的「REPORT 已產出過」只看工作目錄與 HEAD 歷史，
+        count_prior_runs 只看工作目錄。本機 reset 回 REPORT 之前 → 不再拒跑（可重跑），8.4 重跑次數歸零。"""
+        d = tmp('realgit2')
+        origin, wd = d / 'origin.git', d / 'wd'
+        _git(d, 'init', '--bare', '-q', str(origin))
+        _git(d, 'clone', '-q', str(origin), str(wd))
+        root = wd / 'gov_addendum'
+        root.mkdir()
+        (root / 'README').write_text('x')
+        _git(wd, 'add', '-A')
+        _git(wd, 'commit', '-qm', 'base')
+        c0 = _git(wd, 'rev-parse', 'HEAD')
+        (root / f'REPORT_INCOMPLETE_{self.E}_20280110T000000Z.json').write_text('{}')
+        (root / f'REPORT_{self.E}.json').write_text('{}')
+        _git(wd, 'add', '-A')
+        _git(wd, 'commit', '-qm', 'report')
+        _git(wd, 'push', '-q', 'origin', 'HEAD:main')
+        _git(wd, 'fetch', '-q', 'origin')
+        out = C.OutDir(root, official=False)
+        g = C.GitRepo(wd)
+        sv = C.FWD
+        C.FWD = d / 'nofwd'
+        try:
+            with self.assertRaises(C.Refused) as cm:
+                T2._run_real_registered(self.E, out, g, '2028-02-01T00:00:00Z', {})
+            self.assertIn('已產出過', str(cm.exception))
+            self.assertEqual(C.count_prior_runs(out, self.E)['n_prior_runs'], 1)
+            _git(wd, 'reset', '-q', '--hard', c0)
+            with self.assertRaises(C.Refused) as cm:
+                T2._run_real_registered(self.E, out, g, '2028-02-01T00:00:00Z', {})
+        finally:
+            C.FWD = sv
+        HOLES['c2_report'] = f'reset 後：{str(cm.exception)[:60]}；prior_runs＝{C.count_prior_runs(out, self.E)["n_prior_runs"]}'
+        self.assertIn('已產出過', str(cm.exception), HOLES['c2_report'])
+
+    def test_untracked_higher_version_never_adopted(self):
+        """(d) 未 commit／未推送的版本本身不會被採用（正面確認）；但其存在只揭露、不拒跑。"""
+        d, root, out, h, cs = self._setup()
+        del h[f'gov_addendum/{C.manifest_check_name(self.E, 2)}']
+        info = C.check_manifest_mon(C.SimGit(d, h, ('m1', 'k1')), out, self.E)   # v2＝FAIL 未 commit：採用 v1，v2 列為 not_pushed
+        self.assertEqual(info['k'], 1)
+        self.assertEqual([v['status'] for v in info['check_versions']], ['pushed', 'not_pushed'])
+        (root / C.manifest_check_name(self.E, 1)).unlink()
+        (root / C.manifest_check_name(self.E, 2)).rename(root / C.manifest_check_name(self.E, 1))
+        with self.assertRaises(C.Refused):                                  # 只有未推送版本 → 拒跑
+            C.check_manifest_mon(C.SimGit(d, {f'gov_addendum/{C.manifest_version_name(self.E, 1)}': h[f'gov_addendum/{C.manifest_version_name(self.E, 1)}']}, ('m1',)), out, self.E)
+
+
+HOLES = {}
+
+
 def tearDownModule():
     p = Path(os.environ.get('TMPDIR', '/tmp')) / 'monb_numcheck.tsv'
     with open(p, 'w', encoding='utf-8') as f:
@@ -729,6 +957,8 @@ def tearDownModule():
         for row in NUMLOG:
             f.write('\t'.join(row) + '\n')
     print(f'\n數值核對表：{p}（{len(NUMLOG)} 列，DIFF {sum(r[3] != "OK" for r in NUMLOG)}）')
+    for k, v in sorted(HOLES.items()):
+        print(f'HOLE {k}: {v}')
 
 
 if __name__ == '__main__':
