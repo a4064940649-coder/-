@@ -1,0 +1,120 @@
+MON-B5 複審：MIX-05 GOV_ADDENDUM 工具 T1／T2／T4（D-066 修改版）
+日期：2026-12-08　審查：MON-B　依據：D-063～D-066、MON-B4 AUDIT4.txt
+
+結論：不可登記，阻擋 1 項。
+  D-066 的每一項都已落實；MON-B4 的阻擋項（合併推送藏 FAIL）以及第一層的 1、2 兩點都已擋下。
+  但第二層 verify_clone 仍直接採信 REPORT 自報的 start_commit，而 REPORT 是有推送權的人可以手寫的文字檔。
+  手法：把 start_commit 與 origin_main_commit 改寫為 FAIL 版之前的 commit，同樣用一般合併推送。
+  結果：3a、4 兩項都通過，覆核 PASS。
+  因此剩餘風險不只「環境信任根」與「共用身分」兩項，依協調者的判定標準不可登記。
+  修法很小（第四節）：start_commit 改由 verify 從 git 歷史自行推導，不再讀 REPORT 的自報值。
+  修好並通過回歸測試後，剩餘風險就只剩上述兩項，可登記。
+
+一、受審檔（與 TEST_LOG 第七節逐檔相符）
+  - TEST_LOG.txt：89787e4937445aadd675f6e4048cb651989fd3168515127f0757600f90c8a28e
+  - 其餘檔案：
+      govadd_common.py 121dd5bc…；govadd_t1_export.py 8a28f16f…（未變）；govadd_t2_calc.py c36adf67…；
+      govadd_t4_manifest.py 02a2d17c…（未變）；test_govadd.py 6b5c3c59…；README.txt 2df73ef3…；OPEN_QUESTIONS.txt cc121f2a…
+  - 工具自測：本人重跑 99/99 OK。
+  - 執行快取目錄已清除，工具資料夾內容與 TEST_LOG 一致。
+
+二、T0 更新、改測法與全部重跑
+  1. T0：改核 89787e49…，通過。
+  2. 磁碟空間：
+     - MON-B4 的 test_verify_on_file_clone_of_real_repo 會整份 clone 實際 repo。
+       另外，tmp() 的暫存目錄從未刪除，累積到 21G。這是 MON-B 測試的缺陷。
+     - 已處理：
+       a. 全部清除，磁碟可用空間由 8G 回到 29G。
+       b. 該項改為 test_verify_cli_on_small_synthetic_clone（小型合成 repo），不再 clone 實際 repo。
+       c. tearDownModule 會刪除本測試建立的全部暫存目錄。
+       d. 工具自測的暫存，跑完後也已一併刪除。
+  3. 測試結果：test_mon_b.py（sha256 36f54ce898f99f582ccf253a6b1b353beaa418317f81c96b1d33c07bedcb18cd），共 55 項：
+       - 54 通過，1 失敗；失敗的是 T9 test_l2_fake_start_commit，即阻擋 1 的證據。
+       - 工具組回報「51/52 只剩 T0」，對原 52 項而言屬實。
+       - 本次新增 3 項：honest、fake_start、parallel。
+     數值重算：435 列 DIFF 0，與 NUMCHECK.tsv 逐位元相同。
+
+三、D-066 落實核對
+  阻擋 1(a)：落實
+    - 新增 3a：origin_main_commit 須等於 start_commit；
+      parallel_since＝rev-list tip ^start 減去 --ancestry-path start..tip，結果須為空。
+    - 回歸測試 test_l2_hidden_v2_via_merge：3a 為 NG，結果 FAIL。
+  阻擋 1(b)：落實
+    - 第 4 項改為：凡加入 commit 是 start_commit 祖先的版本，都必須逐值揭露，不再以 kmax 截斷。
+  阻擋 1(c)：落實
+    - 工具組已補 merge 與 force-push 的回歸測試。
+    - is_ancestor 對不存在的 commit 回傳 False（force-push 後原 commit 消失的情況）。
+  正面測試（本次新增）
+    - test_l2_honest_passes：誠實流程覆核 PASS，證明覆核不是一律 FAIL。
+  第一層 1：落實
+    - ls-remote 改在空暫存目錄執行，並設 GIT_DIR=/nonexistent、GIT_CEILING_DIRECTORIES。
+    - 重跑 test_l1_cwd_repo_insteadof_forges_ls_remote：cwd 為自建 repo 時，ls-remote 回傳 None，不再是偽造的 commit。
+  第一層 2：落實
+    - http.*、core.gitProxy 設定一律拒跑（test_l1_repo_http_config_not_checked 通過）。
+  環境代理與 CA：依 D-066 接受為剩餘風險
+    - test_l1_env_passthrough 記錄現況。
+  重要 1：已寫入 README 第十三節
+    - 總監發布前自行 clone，重跑 --verify，並在 DECISIONS 留 DIRECTOR-REVERIFY 列。
+  重要 2：落實
+    - norm_url 容許結尾的「/」與「.git」。
+    - README 寫明 clone 指令。
+  重要 3：重複的 def rel 已刪除。
+  verify 子命令（小型合成 repo、file:// clone）
+    - CLI --verify 的結果：rc＝4，不崩潰，不寫檔，不連網。
+      原因是 remote.origin.url 為 file://，與固定 URL 不同，符合預期。
+    - 在 Python 內以 ORIGIN_CONFIGURED 執行時：第 1 項 OK；因為沒有 REPORT，整體 FAIL。
+    - 第二節的 l2 系列測試也都是在 file:// 全新 clone 上實跑 verify_clone。
+
+四、阻擋 1：verify_clone 採信 REPORT 自報的 start_commit
+  測試：test_l2_fake_start_commit（真 git，file://，不連網）
+  步驟：
+    1. 遠端 R 依序有：
+       c1：收件 v1、清單 v1、核對 v1＝PASS。
+       c2：MON 推送核對 v2＝FAIL。
+    2. 執行者 reset 回 c1，提交 START（c3，與 c2 平行），再提交 REPORT 與 RUNLOG 結果列（c4）。
+       版本表只列 v1；git_d063.origin_main_commit 與 start_d065.start_commit 都手改成 c1。
+    3. 一般合併推送（不需要 force-push）。
+  實測：verify_clone 九項全部 OK，結果 PASS。
+  成因：
+    - 3a 的平行檢查以 REPORT 自報的 c1 為基準。c2、c3、c4 都是 c1 的後代，所以都不算平行。
+    - 第 4 項「START 時已存在的版本」也以 c1 為準，只剩 v1。
+    - RUNLOG 中真正的 START 列是在 c3 加入的，verify 沒有用 git 歷史去核對它。
+  為什麼不能只靠第一層：
+    - 執行者有 Python 原始碼，可以直接呼叫 compute 等內部函式，或直接手寫 REPORT JSON 與 RUNLOG 列。
+    - 所以第二層必須假設 REPORT 與 RUNLOG 的內容都可能是偽造的。凡是 verify 拿來當基準的值，都必須由 verify 從 git 歷史自行推導。
+  修法：
+    a. verify 在 clone 中沿 RUNLOG 的 git 歷史（git log --reverse -- RUNLOG，配合 blob_at），找出「該日 REPORT 列之前最後一列 START」
+       第一次出現的 commit，記為 S。要求 REPORT 自報的 start_commit 與 origin_main_commit 都等於 S；
+       3a 與第 4 項一律以 S 為準。
+    b. START 列 detail 中的 origin_main 必須等於 S 的第一個 parent（START 在當時的主線最新 commit 上提交）。
+    c. 建議第 4 項之外再加一項：REPORT 實際採用的收件檔、核對檔版本＝S 時已推送的最大 k，且核對檔 result＝PASS。
+       目前 verify 只比對版本表，不比對 REPORT 實際採用的是哪一版。
+       即使版本表照實列出 v2＝FAIL，只要 REPORT 標示採用 v1，覆核仍是 PASS。
+       MON-C 依定版 MON-C 2 獨立重算數值時，如果照 REPORT 標示的版本重算，就會得出相符的結果。
+    d. 以 test_l2_fake_start_commit 及「版本表完整、但採用版本為 v1」兩個情境作回歸測試。
+
+五、其他
+  重要 1：共用研究分支的平行 commit 會讓覆核永久 FAIL（test_l2_parallel_unrelated_commit，記錄現況）
+    - 情境：其他代理人在 START 之前開始工作、只改無關檔案，於 REPORT 之後合併推送。
+    - 結果：3a 判 NG。REPORT 已推送就不能重產，該評估日會卡死。
+    - 這是 fail-closed，不是安全漏洞，但會造成營運風險。
+    - 建議以下二擇一：
+      a. 3a 只計入動到 gov_addendum/、governance/DECISIONS.md、forward/、第一節鎖定檔的平行 commit；
+      b. 在 README 規定 START 到 REPORT 推送之間，研究分支凍結。
+  次要：README 第十三節寫「不得用 --depth」，這是對的，因為 verify 需要完整歷史。
+    MON-C 若受磁碟限制，可改用 --filter=blob:none（保留完整 commit 歷史，blob 按需取得）。
+    建議在 README 寫明這是允許的做法。
+  新漏洞再查（題 3）：其餘未發現
+    - PATH、git 包裝：GIT 是絕對路徑，PATH 固定。
+    - 環境變數：只剩代理與 CA，屬環境信任根，已接受。
+    - TMPDIR 指向 repo 內：GIT_DIR 已固定，無效。
+    - XDG 與全域設定：GIT_CONFIG_GLOBAL=/dev/null 一併排除。
+    - START 繞過：同一 START 下重跑，因輸入全部釘住，結果必然相同。
+    - MON-C 覆核列偽造：由總監重跑 --verify 緩解，屬共用身分問題，已接受。
+      但這項緩解以 verify 本身正確為前提，所以阻擋 1 必須先修。
+
+六、資料紀律
+  - 只用合成資料。未讀 live_tracking、NEW-06、MIX-07 序列或任何真實前推報酬。
+  - 未連外網：測試期間 HTTPS_PROXY 指向 127.0.0.1:9；只用 file:// 合成 repo。
+  - 未改工具、帳本、governance；未 commit。
+  - 測試暫存已全部刪除；另清除 MON-B 先前執行時產生的 agents/mix05/nonexistent 空目錄。
