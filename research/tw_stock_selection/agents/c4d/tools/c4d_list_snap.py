@@ -57,8 +57,10 @@ FEEDS = {
 META_FEEDS = {
     'delisted_meta': dict(market='', path='data/meta/delisted.csv', cols={'delist_date', 'stock_id', 'name', 'asof', 'market'}),
 }
-# 只補抓、不快照：0050 事件檔產生程式（c4d_e50_events.py，D-087 ①）需要的上游事件檔內容（不另發網路動作，併入 ②）
-PREFETCH_DIRS = ('data/universe/exright', 'data/universe/etfsplit')
+# 只補抓、不快照：0050 事件檔產生程式（c4d_e50_events.py，D-087 ①）與官方參考價檔（c4d_archive_inputs.py ref_official，
+# D-089 B-3）需要的上游事件檔內容（不另發網路動作，併入 ②）
+PREFETCH_DIRS = ('data/universe/exright', 'data/universe/etfsplit', 'data/universe/reduce', 'data/universe/parvalue',
+                 'data/universe/otcexright', 'data/universe/otcreduce', 'data/universe/otcparvalue')
 DISP_PATH = 'data/meta/disposal.csv'
 DISP_IN = {'stock_id', 'name', 'market', 'sec_kind', 'announce_date', 'start_date', 'end_date', 'count', 'reason', 'source', 'asof'}
 DISP_KEY = ('market', 'code', 'announce_date', 'start_date', 'end_date')
@@ -67,6 +69,15 @@ FS_COLS = ['feed', 'market', 'data_date', 'upstream_path', 'blob_sha', 'snapshot
            'upstream_commit', 'upstream_commit_time', 'upstream_time_ok', 'run_id']
 BLOCK_RE = re.compile(r'\b(403|429|307)\b|rate.?limit|too many requests|安全性', re.I)
 NOFETCH = dict(os.environ, GIT_NO_LAZY_FETCH='1')
+# D-089 C-1：所有 git 指令（含 fetch）固定 GIT_NO_LAZY_FETCH=1 與 -c gc.auto=0（不觸發自動 gc／維護）；clone 不得在共用 raw/ 底下
+GITC = ['-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-c', 'core.quotePath=false']
+RAW_ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'raw'))
+
+
+def refuse_raw(path, what='clone'):
+    rp = os.path.realpath(path)
+    if rp == RAW_ROOT or rp.startswith(RAW_ROOT + os.sep):
+        raise Refuse(f'{what} 不得在共用 raw/ 底下（D-089 C-1）：{path}')
 
 
 class Refuse(Exception):
@@ -93,13 +104,14 @@ class Git:
     """只讀 git 操作；網路動作只有 fetch() 與 fetch_blobs()。run 可注入（測試）。"""
 
     def __init__(self, repo, expect_url=UPSTREAM_URL, run=subprocess.run):
+        refuse_raw(repo)
         self.repo, self.run = repo, run
         url = self.q('remote', 'get-url', 'origin').strip()
         if url.rstrip('/').removesuffix('.git') != expect_url:
             raise Refuse(f'clone 的 origin 不是上游 {expect_url}：{url}')
 
     def _git(self, *a, inp=None, env=NOFETCH):
-        return self.run(['git', '-C', self.repo, '-c', 'core.quotePath=false', *a], input=inp, capture_output=True, env=env)
+        return self.run(['git', '-C', self.repo, *GITC, *a], input=inp, capture_output=True, env=env)
 
     def q(self, *a, inp=None):
         r = self._git(*a, inp=inp)
@@ -108,7 +120,7 @@ class Git:
         return _s(r.stdout)
 
     def _net(self, args, inp=None):
-        r = self.run(['git', '-C', self.repo, *args], input=inp, capture_output=True)
+        r = self.run(['git', '-C', self.repo, *GITC, *args], input=inp, capture_output=True, env=NOFETCH)
         if r.returncode != 0:
             err = _s(r.stderr)[-600:]
             raise (Blocked if BLOCK_RE.search(err) else NetFail)(err.strip() or f'rc={r.returncode}')
@@ -391,6 +403,7 @@ def main(argv=None, _git=None, _clock=time.time, _sleep=time.sleep):
             print(json.dumps(r, ensure_ascii=False) if r else '名單缺'); return 0
         if not a.repo and _git is None:
             raise Refuse('須給 --repo <上游 clone>')
+        refuse_raw(a.out, '輸出')
         g = _git or Git(a.repo)
         rc = Snap(a.out, g, _clock, _sleep, a.since, fetch=not a.no_fetch).run()
         print({0: '完成', 1: '部分解析錯誤（見 runs.jsonl）', 2: '未取得（網路失敗）', 3: '未取得（被擋，不重試）'}[rc]); return rc

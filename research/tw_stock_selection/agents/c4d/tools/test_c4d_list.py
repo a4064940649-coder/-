@@ -167,6 +167,31 @@ class TestListSnap(Base):
             L.Git(self.cl)                                                                          # origin 不是上游網址
         self.assertEqual(L.main(['--repo', self.cl, '--out', self.out]), 2)
 
+    def test_clone_or_out_under_raw_refused(self):
+        """D-089 C-1：clone 或輸出在共用 raw/ 底下 → 拒絕，且不執行任何 git 指令。"""
+        calls = []
+        with self.assertRaises(L.Refuse):
+            L.Git(os.path.join(L.RAW_ROOT, 'jb7k6295r7-bot_tw-stock-data'), run=lambda *a, **k: calls.append(a))
+        self.assertEqual(calls, [])
+        self.assertEqual(L.main(['--repo', os.path.join(L.RAW_ROOT, 'jb7k6295r7-bot_tw-stock-data'), '--out', self.out]), 2)
+        self.assertEqual(L.main(['--repo', self.d, '--out', os.path.join(L.RAW_ROOT, 'x_test_never')]), 2)
+        self.assertFalse(os.path.exists(os.path.join(L.RAW_ROOT, 'x_test_never')))
+
+    def test_git_commands_disable_gc_and_lazy_fetch(self):
+        """D-089 C-1：每個 git 指令（含 fetch）都帶 -c gc.auto=0 與 GIT_NO_LAZY_FETCH=1。"""
+        self.seed(); self.clone()
+        seen = []
+        real = subprocess.run
+
+        def run(cmd, **kw):
+            seen.append((cmd, kw.get('env') or {}))
+            return real(cmd, **kw)
+        self.snap(run=run)
+        self.assertTrue(any('fetch' in c for c, _ in seen))
+        for c, env in seen:
+            self.assertEqual(c[3:5], ['-c', 'gc.auto=0'], c)
+            self.assertEqual(env.get('GIT_NO_LAZY_FETCH'), '1', c)
+
     def fake_net(self, err, step):
         real = subprocess.run
 

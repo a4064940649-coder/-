@@ -2,7 +2,7 @@
 """c4d_archive_inputs.py 單元測試（合成資料；不連網、不讀真實價格；另以引擎 v0.2 的 Inputs 讀檔層核對格式相容，只讀不改引擎）。
 python3 -I -B -W error::ResourceWarning agents/c4d/tools/test_c4d_archive.py
 """
-import csv, datetime as dt, gzip, hashlib, io, json, os, shutil, sys, tempfile, unittest
+import csv, datetime as dt, glob, gzip, hashlib, io, json, os, shutil, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -44,8 +44,8 @@ class Clock:
 
 def syn_raw(d, extra=()):
     """合成日 K 列（虛構代號與價格）。"""
-    rows = [dict(date=d, code='1101', market='twse', open=20.0, close=21.0, amount=5_000_000, change=0.5, limit=''),
-            dict(date=d, code='0050', market='twse', open=50.0, close=50.5, amount=9_000_000, change=0.25, limit=''),
+    rows = [dict(date=d, code='1101', market='twse', open=20.0, close=21.0, amount=5_000_000, change=0.0, limit=''),
+            dict(date=d, code='0050', market='twse', open=50.0, close=50.5, amount=9_000_000, change=0.0, limit=''),
             dict(date=d, code='6999', market='tpex', open=None, close=None, amount=0, change=None, limit=''),
             dict(date=d, code='123456', market='tpex', open=1.0, close=1.0, amount=1, change=0.0, limit=''),    # 非四碼
             dict(date=d, code='7777', market='emerging', open=1.0, close=1.0, amount=1, change=0.0, limit='')]  # 興櫃
@@ -65,6 +65,10 @@ class Base(unittest.TestCase):
         self.clk = Clock()
         self.raw = {}
         self.n = 0
+        self.refrows = []
+
+    def refl(self, repo, since):
+        return [r for r in self.refrows if r['date'] >= since], 'f' * 40, 0
 
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)
@@ -73,7 +77,7 @@ class Base(unittest.TestCase):
         return {d: [dict(r) for r in self.raw.get(d, [])] for d in days}
 
     def arch(self):
-        return A.Archiver(self.dirs, self.clk, self.loader)
+        return A.Archiver(self.dirs, self.clk, self.loader, self.refl)
 
     def iso(self, t):
         return A.iso(t)
@@ -171,7 +175,8 @@ class TestArchive(Base):
         self.assertEqual(sum(1 for r in log if r['date'] == S), len(m['files']) + 1)
         inp = self.engine_inputs(S)                                            # 引擎讀檔層：鏈、sha、欄位皆可讀
         self.assertIn(S, inp.sealed_days)
-        self.assertEqual(inp.row(S, '1101')['prev_close'], 20.5)               # ref_price＝close − change
+        self.assertEqual(inp.row(S, '1101')['prev_close'], 21.0)               # ref_price＝前一有成交日收盤（D-089 B-3）
+        self.assertIn('ref_official.csv', paths)
         self.assertTrue(any(l['market'] == 'TPEX' and l['data_date'] == '2027-01-05' and '6999' in l['codes'] for l in inp.lists))
         self.assertTrue(any(o['code'] == '2454' and o['src'] == S for o in inp.disp))
         self.assertIn(('2025-06-18', '分割'), inp.etf_events)
@@ -196,10 +201,10 @@ class TestArchive(Base):
         self.clk.set(tp(2027, 1, 6, 8, 47))
         self.arch().daily(S)
         self.assertEqual(self.prices(S)['1101']['delisted'], '0')
-        self.raw['2027-01-06'] = syn_raw('2027-01-06')
+        self.raw['2027-01-06'] = [r for r in syn_raw('2027-01-06') if r['code'] != '1101']   # 下市後無價格列（D-089 C-3）
         self.clk.set(tp(2027, 1, 7, 8, 47))
         self.arch().daily('2027-01-06')
-        self.assertEqual(self.prices('2027-01-06')['1101']['delisted'], '1')
+        self.assertEqual((self.prices('2027-01-06')['1101']['delisted'], self.prices('2027-01-06')['1101']['close']), ('1', ''))
 
     def test_window_moves_late_items_to_next_day(self):
         self.seed_init()
@@ -230,7 +235,7 @@ class TestArchive(Base):
             self.arch().daily('2027-01-09')                                    # 週六
         with self.assertRaises(A.Refuse):
             self.arch().init(S)                                                # _init 不得重寫
-        self.assertEqual(A.main(['--date', '2027-01-09'], self.dirs, self.clk, self.loader), 2)
+        self.assertEqual(A.main(['--date', '2027-01-09'], self.dirs, self.clk, self.loader, self.refl), 2)
 
     def test_missing_prices_is_gap_day(self):
         self.seed_init()
@@ -275,6 +280,121 @@ class TestArchive(Base):
         pq.write_table(t, p)
         got = A.load_daily(self.dirs['daily'], ['2027-01-06'])
         self.assertEqual([(r['code'], r['close'], r['limit']) for r in got['2027-01-06']], [('1101', 2.5, 'up')])
+
+    def test_no_compare_and_official_ref(self):
+        """D-089 B-3：上市 X（change＝0、收盤≠前收）、上櫃 change 空白 → no_compare＝1、ref_price 空白；官方參考價檔優先。"""
+        self.seed_init()
+        self.refrows = [dict(date=S, code='1101', market='twse', ref_price='22', kind='除權息', source='data/universe/exright/2027-01-05.csv',
+                             prev_close='21', upstream_blob='b' * 40)]
+        self.raw[S] = [r for r in syn_raw(S) if r['code'] != '1101'] + [
+            dict(date=S, code='1101', market='twse', open=22.0, close=23.0, amount=1_000_000, change=0.0, limit=''),
+            dict(date=S, code='6111', market='tpex', open=10.0, close=10.5, amount=1_000_000, change=None, limit=''),     # 上櫃除權息日 change 空白
+            dict(date=S, code='6222', market='tpex', open=10.0, close=10.5, amount=1_000_000, change=0.5, limit='')]      # 新上市：無前收
+        self.clk.set(tp(2027, 1, 6, 8, 47))
+        _, _, missing = self.arch().daily(S)
+        self.assertEqual(missing, [])
+        p = self.prices(S)
+        self.assertEqual((p['1101']['no_compare'], p['1101']['ref_price']), ('1', ''))
+        self.assertEqual((p['6111']['no_compare'], p['6222']['no_compare'], p['0050']['no_compare']), ('1', '1', '0'))
+        self.assertEqual(p['0050']['ref_price'], '50.5')
+        self.assertEqual(p['6999']['no_compare'], '0')                          # 無成交不判
+        ref = A.rd_csv(os.path.join(self.dirs['forward'], 'inputs', S, 'ref_official.csv'))
+        self.assertEqual([(r['date'], r['code'], r['market'], r['ref_price']) for r in ref], [(S, '1101', 'twse', '22')])
+        inp = self.engine_inputs(S)
+        self.assertEqual(inp.ref(S, '1101'), 22.0)
+        self.assertIsNone(inp.ref(S, '6111'))
+        self.assertEqual(inp.ref(S, '0050'), 50.5)
+
+    def test_ref_unavailable_is_nongap(self):
+        self.seed_init()
+        self.raw[S] = syn_raw(S)
+        self.clk.set(tp(2027, 1, 6, 8, 47))
+        dirs = dict(self.dirs, upstream=os.path.join(self.d, 'no_clone'))
+        _, _, missing = A.Archiver(dirs, self.clk, self.loader).daily(S)          # 預設 loader：clone 不存在
+        self.assertEqual(missing, ['ref_official'])
+        self.assertTrue(any(n.startswith('ref_official_unavailable') for n in self.man(S)['notes']))
+        self.assertIn(S, self.engine_inputs(S).sealed_days)                    # 只缺參考價檔 → 照常交易
+
+    def test_upstream_under_raw_refused(self):
+        self.seed_init()
+        self.raw[S] = syn_raw(S)
+        self.clk.set(tp(2027, 1, 6, 8, 47))
+        dirs = dict(self.dirs, upstream=os.path.join(A.ROOT, 'raw', 'jb7k6295r7-bot_tw-stock-data'))
+        with self.assertRaises(A.Refuse):
+            A.Archiver(dirs, self.clk, self.loader).daily(S)                    # 不執行任何 git 指令
+        self.assertFalse(os.path.exists(os.path.join(self.dirs['forward'], 'inputs', S)))
+
+    def test_delisted_market_window_conflict(self):
+        """D-089 C-3：代號＋市場、400 日窗、旗標日之後有價格列者不標示。"""
+        self.seed_init()
+        self.list_file('delisted_meta', '2027-01-04', tp(2027, 1, 4, 20, 0),
+                       b'delist_date,stock_id,name,asof,market\n2026-12-20,1101,a,x,twse\n2026-12-20,6999,b,x,twse\n'
+                       b'2002-11-04,2301,c,x,twse\n2026-12-28,4444,d,x,tpex\n', '')
+        self.raw[S] = syn_raw(S) + [dict(date=S, code='2301', market='twse', open=5.0, close=5.0, amount=1, change=0.0, limit='')]
+        self.clk.set(tp(2027, 1, 6, 8, 47))
+        self.arch().daily(S)
+        p = self.prices(S)
+        self.assertEqual(p['1101']['delisted'], '0')                            # 旗標日後仍有價格列
+        self.assertEqual(p['2301']['delisted'], '0')                            # 超過 400 日
+        self.assertEqual((p['6999']['market'], p['6999']['delisted']), ('tpex', '0'))   # 市場不符；不另帶 twse 列
+        self.assertEqual(p['4444']['delisted'], '1')
+        notes = self.man(S)['notes']
+        self.assertTrue(any('delisted_conflict' in n and '1101' in n for n in notes))
+        self.assertTrue(any('delisted_skip' in n and '6999' in n for n in notes))
+
+    def test_calendar_year_appended(self):
+        """D-089 C-2：次年休市日檔出現後，當日封存附 calendar_<年>.txt（只附一次），引擎可讀。"""
+        hd = os.path.join(self.d, 'hol')
+        src = sorted(glob.glob(os.path.join(A.FX.HOLIDAY_DIR, '*')))[-1]
+        os.makedirs(os.path.join(hd, '20260101'))
+        for y in (2026, 2027):
+            shutil.copy(os.path.join(src, f'twse_holidaySchedule_{y}.json'), os.path.join(hd, '20260101'))
+        self.dirs['holidays'] = hd
+        self.seed_init()
+        self.assertEqual(self.man('_init')['calendar_last'][:4], '2027')
+        self.raw[S] = syn_raw(S)
+        self.clk.set(tp(2027, 1, 6, 8, 47))
+        self.arch().daily(S)
+        self.assertNotIn('calendar_2028.txt', {f['path'] for f in self.man(S)['files']})
+        os.makedirs(os.path.join(hd, '20270102'))
+        with open(os.path.join(hd, '20270102', 'twse_holidaySchedule_2028.json'), 'w', encoding='utf-8') as fh:
+            json.dump(dict(data=[['2028-01-03', '虛構休市']]), fh)
+        self.raw['2027-01-06'] = syn_raw('2027-01-06'); self.raw['2027-01-07'] = syn_raw('2027-01-07')
+        self.clk.set(tp(2027, 1, 7, 8, 47))
+        self.arch().daily('2027-01-06')
+        self.assertIn('calendar_2028.txt', {f['path'] for f in self.man('2027-01-06')['files']})
+        with open(os.path.join(self.dirs['forward'], 'inputs', '2027-01-06', 'calendar_2028.txt'), encoding='utf-8') as fh:
+            c = fh.read().split()
+        self.assertEqual((c[0], c[-1], '2028-01-03' in c), ('2028-01-04', '2028-12-29', False))
+        self.clk.set(tp(2027, 1, 8, 8, 47))
+        self.arch().daily('2027-01-07')
+        self.assertNotIn('calendar_2028.txt', {f['path'] for f in self.man('2027-01-07')['files']})
+        inp = self.engine_inputs('2027-01-07')
+        self.assertEqual(inp.cal_year_end, 2028)
+
+    def test_load_ref_official_git(self):
+        import subprocess
+        up, cl = os.path.join(self.d, 'up'), os.path.join(self.d, 'cl')
+        g = lambda *a, cwd=None: subprocess.run(['git', *a], cwd=cwd, check=True, capture_output=True)
+        os.makedirs(os.path.join(up, 'data/universe/exright')); os.makedirs(os.path.join(up, 'data/universe/otcparvalue'))
+        with open(os.path.join(up, 'data/universe/exright/2027-01-05.csv'), 'w') as fh:
+            fh.write('stock_id,date,pre_close,ref_price,value\n1101,2027-01-05,21,20.5,0.5\n123456,2027-01-05,1,1,0\n')
+        with open(os.path.join(up, 'data/universe/exright/2027-01-04.csv'), 'w') as fh:
+            fh.write('stock_id,date,pre_close,ref_price,value\n1102,2027-01-04,21,20.5,0.5\n')
+        with open(os.path.join(up, 'data/universe/otcparvalue/2027-01-05.csv'), 'w') as fh:
+            fh.write('stock_id,date,pre_close,ref_price,derived_from\n6111,2027-01-05,10,100,shares_ratio\n6112,2027-01-05,10,100,\n')
+        g('init', '-q', '-b', 'main', cwd=up); g('add', '.', cwd=up)
+        g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x', cwd=up)
+        g('config', 'uploadpack.allowFilter', 'true', cwd=up)
+        g('clone', '-q', '--no-checkout', 'file://' + up, cl)
+        rows, tip, nmiss = A.load_ref_official(cl, '2027-01-05')
+        self.assertEqual(nmiss, 0); self.assertEqual(len(tip), 40)
+        self.assertEqual([(r['code'], r['market'], r['ref_price'], r['kind']) for r in rows],
+                         [('6112', 'tpex', '100', '面額變更'), ('1101', 'twse', '20.5', '除權息')])
+        cl2 = os.path.join(self.d, 'cl2')
+        g('clone', '-q', '--no-checkout', '--filter=blob:none', 'file://' + up, cl2)
+        rows, _, nmiss = A.load_ref_official(cl2, '2027-01-05')                # 內容未補抓：不連網、回報缺檔數
+        self.assertEqual((rows, nmiss), ([], 2))
 
     def test_gzip_deterministic(self):
         self.assertEqual(A.gz('a,b\n1,2\n'), A.gz('a,b\n1,2\n'))

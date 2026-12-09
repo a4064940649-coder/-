@@ -111,6 +111,9 @@ class TestE50(unittest.TestCase):
         self.assertEqual(E.main(['--tsd', cl], self.dirs), 2)
         self.assertFalse(os.path.exists(self.dirs['out']))
 
+    def test_refuse_tsd_under_raw(self):
+        self.assertEqual(E.main(['--tsd', os.path.join(E.ROOT, 'raw', 'jb7k6295r7-bot_tw-stock-data')], self.dirs), 2)   # D-089 C-1
+
     def test_refuse_output_under_raw(self):
         self.baseline([])
         self.assertEqual(E.main(['--tsd', self.up], dict(self.dirs, out=os.path.join(E.ROOT, 'raw', 'x_test_never'))), 2)

@@ -37,7 +37,8 @@ class Stop(Exception):
 
 
 def git(repo, *a, inp=None):
-    r = subprocess.run(['git', '-C', repo, '-c', 'core.quotePath=false', *a], input=inp, capture_output=True, env=ENV)
+    r = subprocess.run(['git', '-C', repo, '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-c', 'core.quotePath=false', *a],
+                       input=inp, capture_output=True, env=ENV)   # D-089 C-1
     if r.returncode != 0:
         raise Stop(2, f'git {" ".join(a[:2])} 失敗：{r.stderr.decode(errors="replace")[-200:]}')
     return r.stdout
@@ -100,6 +101,9 @@ def run(tsd, dirs=None):
     raw_root = os.path.realpath(os.path.join(ROOT, 'raw'))
     if out_dir == raw_root or out_dir.startswith(raw_root + os.sep):
         raise Stop(2, '輸出不得在共用 raw/ 底下（D-087 ①）')
+    tr = os.path.realpath(tsd)
+    if tr == raw_root or tr.startswith(raw_root + os.sep):
+        raise Stop(2, '上游 clone 不得在共用 raw/ 底下（D-089 C-1；用 agents/c4d/forward/upstream）')
     rows = build(tsd, d['twt49u'])
     if not rows:
         raise Stop(2, '沒有任何 0050 事件')

@@ -1,5 +1,6 @@
 C4-D 封存輸入格式（寫死版；C4D-ARCHIVE-1）
-資料組　2026-12-09　依 D-085 ④（明文＋sha 鏈，不加密）、D-086（_init 時間戳）、PREREG v1.8 7.4(a)～(d)；對齊引擎 v0.2 讀檔層（agents/c4d/engine/c4d_engine.py 的 Inputs）
+資料組　2026-12-09（第十輪改版）　依 D-085 ④（明文＋sha 鏈，不加密）、D-086（_init 時間戳）、D-087～D-089、PREREG 7.4(a)～(d)；
+對齊引擎 v0.4 讀檔層（agents/c4d/engine/c4d_engine.py 的 Inputs；README〇節假設 A1～A5 逐項確認見第七節）
 取代 ARCHIVE_PROPOSAL.txt 第三節（加密）與第一、二、四、五節的細節；該提案其餘只作沿革。
 產生程式：agents/c4d/tools/c4d_archive_inputs.py（測試 test_c4d_archive.py，含以引擎 Inputs 實讀核對）。
 ==========================================================================================
@@ -8,9 +9,12 @@ C4-D 封存輸入格式（寫死版；C4D-ARCHIVE-1）
   inputs/_init/            strategy_start 前一次建立（--init）；之後不得重寫
   inputs/<D>/              每個交易日 D 一個（D＝資料所屬交易日；於次一交易日台北 08:47 建立）
   INPUT_LOG.csv            每個封存檔一列（含 MANIFEST.json 本身）
-  SEALED_LOG.csv           引擎 daily 追加（引擎決定欄位：date,sha256,engine_sha256,manifest_sha256,written_utc,status,error_code）
+  SEALED_LOG.csv           引擎 daily 追加（D-088 ③；欄位 date,sha256,sha256_shares,engine_sha256,manifest_sha256,written_utc,status,error_code；
+                           status ∈ ok、env_mismatch〔config.json python_version 與實際不符，D-088 ①〕）
   OPS_LOG.csv              引擎每次執行追加（引擎決定欄位：utc,cmd,arg,engine_sha256,python,exit_code,note）
-  config.json              引擎設定（base_date、strategy_start、markets、eval_dates…；定版時由研究員／總監寫入，sha 進 FREEZE）
+  config.json              引擎設定（base_date、strategy_start、markets、eval_dates、python_version〔必填，D-088 ①〕…；定版時由研究員／總監寫入，sha 進 FREEZE）
+  upstream/                C4-D 專用上游 tw-stock-data clone（D-089 C-1；blob:none、no-checkout；**不 commit**；封存只讀它，不讀 raw/ 下任何 clone）
+  tsd_extra/               日 K 工作複本（D-087 ①；不 commit）
   排程執行者自己的紀錄另放 agents/c4d/ops/RUN_LOG.csv（RUNBOOK 第五節），不與引擎 OPS_LOG 混用。
 
 二、MANIFEST.json（UTF-8 JSON，鍵排序、indent 1、結尾換行；sha256 以檔案位元組計）
@@ -18,34 +22,48 @@ C4-D 封存輸入格式（寫死版；C4D-ARCHIVE-1）
    "format": "C4D-ARCHIVE-1",
    "date": "<D>" 或 "_init",
    "prev_manifest_sha256": 前一個「存在的」封存日 MANIFEST 的 sha256（第一個封存日＝_init 的 sha；_init 為 null），
-   "missing": [缺漏類別]，只會是 "prices"、"etf_0050_events"；非空 → 引擎把 D 整日當封存缺日（檔案不用，7.4(c)），
+   "missing": [缺漏類別]，只會是 "prices"、"etf_0050_events"、"ref_official"（D-087 ③、D-089 B-3）：
+              含 "prices"（或未知類別）→ 引擎把 D 整日當封存缺日（7.4(c)）；
+              只缺 "etf_0050_events" → 照常交易、除息待事件封存後補入帳（分割未及時封存依 D-089 A-1：分割日記封存缺）；
+              只缺 "ref_official" → 照常交易；當日不比價股取不到官方參考價 → 不進場、出場順延，
    "files": [{"path": 相對 inputs/<D>/ 的路徑, "sha256", "bytes", "acquired_utc": 取得時間戳（UTC，ISO，毫秒＋Z）,
               "source": 來源路徑, "source_commit": 上游 commit（有才填）}],
    "window_start_utc", "window_end_utc": 收件窗（見第四節）；_init 只有 window_end_utc,
    "created_utc", "generator": "c4d_archive_inputs.py", "generator_sha256",
-   "delisted_source": 用到的下市名單快照路徑（null＝取不到）, "notes": [文字],
-   _init 另有 "strategy_start", "calendar_last", "prices_hist_days", "prices_hist_absent"
+   "delisted_source": 用到的下市名單快照路徑（null＝取不到）, "notes": [文字，去重排序；含 delisted_conflict／delisted_skip／ref_official_* ／calendar_missing],
+   _init 另有 "strategy_start", "calendar_last", "prices_hist_days", "prices_hist_absent"；_init 的 missing 只可能是 ["ref_official"]
   }
   鏈：引擎依日曆走訪，存在 MANIFEST 的日子 prev_manifest_sha256 必須等於上一個存在者的 sha，否則錯誤碼 3。沒有 MANIFEST 的交易日＝封存缺日。
 
 三、檔案（欄名寫死；CSV 一律 UTF-8、逗號、LF、首列欄名；.gz 為 gzip mtime=0、等級 9，重產逐位元相同）
-  1. prices_<D>.csv.gz　欄位 code,market,open,close,value,ref_price,limit,delisted（依此順序；列依 code 排序）
-     來源：agents/c4d/forward/tsd_extra/daily/<年>/<年-月>.parquet 的 date＝D 列（D-087 ①：C4-D 專用複本，由 raw/tsd_extra/update_daily.py
-           以 --out agents/c4d/forward/tsd_extra --only daily 自上游 data/universe/daily 每日增量；不讀、不寫共用 raw/tsd_extra；複本不 commit；
-           欄位 date,code,market,open,close,amount,change,limit；只讀這幾欄）。
-     **08:47 封存時，複本若尚未更新到 D（無 date＝D 的列，例：上游日 K 未到或 update_daily 失敗）→ 當日 missing=["prices"]，記價格缺（整日封存缺，7.4(c)），不得補做。**
+  1. prices_<D>.csv.gz　欄位 code,market,open,close,value,ref_price,limit,no_compare,delisted（依此順序；列依 code、market 排序）
+     來源：agents/c4d/forward/tsd_extra/daily/<年>/<年-月>.parquet 的 date＝D 列，及 D 之前 20 個交易日（只為取前一收盤與下市衝突判定）
+           （D-087 ①：C4-D 專用複本，由 raw/tsd_extra/update_daily.py 以 --out agents/c4d/forward/tsd_extra --only daily、讀 agents/c4d/forward/upstream
+           每日增量；不讀、不寫共用 raw/tsd_extra；複本不 commit；只讀欄位 date,code,market,open,close,amount,change,limit）。
+     **08:47 封存時，複本若尚未更新到 D（無 date＝D 的列）→ 當日 missing 含 "prices"（整日封存缺，7.4(c)），不得補做。**
      收錄：market ∈ {twse, tpex}（興櫃不收），代號符合 [1-9]\d{3} 或等於 0050。
      code：字串；market：twse／tpex（引擎轉大寫）。
-     open、close：未還原價；無成交（上游為空）→ 空白。小數至多 4 位、去尾 0。
+     open、close：未還原價；無成交（上游為空或 0）→ 空白。小數至多 4 位、去尾 0。
      value：當日成交金額（元，上游 amount，整數）；無成交 0。引擎 V60／20 日均值用此欄。
-     ref_price：**當日開盤競價基準（參考價）＝ close − change**（上游 change＝官方「漲跌價差」）；無成交或缺 change → 空白。
-           除權息日、減資恢復日官方漲跌價差以參考價為基準，故本欄即為除權息參考價，不是前一日收盤。引擎以此欄作 prev_close
-           （漲跌停價計算、σ60 報酬、零股價差的前收）。**待 MON 以官方 MI_INDEX 說明確認「漲跌價差」基準（未讀價格數值，僅依欄位定義）**。
-     limit：上游原樣（up／down／flat／空白；指收盤是否漲跌停），引擎目前不讀。不提供 limit_up_price／limit_down_price（引擎改以 ref_price ±10% 依跳動計算）。
-     delisted：0／1。依「received_utc 早於 D 日台北 09:00」的最新上游下市名單快照（list_pipeline 的 delisted_meta，上游 data/meta/delisted.csv，
-           欄位 delist_date,stock_id,name,asof,market）：delist_date ≤ D → 1。**每日持續帶**：下市股在 delist_date 後 400 個日曆日內，
-           即使當日無價格列也補一列（open、close、ref_price 空白、value 0、delisted 1）。取不到下市名單 → 全部 0，MANIFEST notes 記錄。
-           delist_date 的意義（終止上市日或最後交易日）以上游定義為準，待資料組下次與官方公告核對（見第七節）。
+     no_compare：0／1（D-089 B-3；引擎假設 A1）。有成交且下列任一成立 → 1：
+           (a) 當日在 ref_official.csv 有官方參考價列（除權息、減資、面額變更恢復買賣）；
+           (b) 同代號＋市場在前 20 個交易日內沒有成交收盤（新上市、長期停止買賣後恢復交易）；
+           (c) change 空白（上櫃除權息日上游存空白）；
+           (d) |close − change − 前一有成交日收盤| > 0.0051（官方「漲跌價差為當日收盤與前一日收盤比較」，不比價〔符號 X：除權息、新上市、
+               恢復交易、前一日無收盤〕上市被上游存成 change＝0，故不一致即判不比價）。
+           無成交 → 0（不判）。
+     ref_price：**比價日＝前一有成交日收盤**（no_compare＝0 時才填；與 close − change 一致才會是比價日，但值取自前收，不再以 close − change 當參考價）；
+           no_compare＝1 或無成交 → 空白。不比價日的參考價一律由引擎讀 ref_official.csv；沒有官方值 → 該股當日不進場、出場順延（取嚴）。
+     limit：上游原樣（up／down／flat／空白），引擎不讀。不提供漲跌停價（引擎以參考價 ±10% 依跳動計算）。
+     delisted：0／1（D-089 B-4、C-3）。依「received_utc 早於 D 日台北 09:00」的最新上游下市名單快照（list_pipeline 的 delisted_meta，
+           上游 data/meta/delisted.csv，欄位 delist_date,stock_id,name,asof,market；delist_date＝官方終止上市／上櫃日，只作旗標來源）：
+           以 (代號, 市場) 比對（市場須相符，空白市場不收），delist_date ≤ D ≤ delist_date＋400 日曆日 → 1，但
+             - D 當日該代號＋市場有價格列 → 不標示（記 notes delisted_conflict）；
+             - 該代號＋市場在 delist_date 之後（前 20 個交易日內可見）有成交 → 不標示（記 notes delisted_conflict；代號重用、舊公司行動）；
+             - 同代號另一市場當日有列（轉市場）→ 不補下市列（記 notes delisted_skip；引擎以代號為鍵，避免覆蓋）。
+           **旗標日之後不會有價格列**：當日沒有價格列的下市股每日補一列（open、close、ref_price 空白、value 0、no_compare 0、delisted 1）。
+           取不到下市名單 → 全部 0，MANIFEST notes 記錄。結算（B-4）：引擎以最後一個有價格列交易日的次一交易日、該最後收盤結算；
+           連續 20 個封存日沒有價格列者依 R-09 (4)。
   2. disp/<UTC 時戳>_<market>.csv　處置管道快照原檔逐位元複製（檔名同 agents/c4d/disp_pipeline/snapshots/），欄位
      market,code,name,announce_date,start_date,end_date,cumulative,reason,measure,content,first_seen_utc,received_utc；
      acquired_utc＝該次 runs.jsonl 的 received_utc；複製前核對 runs.jsonl 的 snapshot_sha256，不符即拒絕整日封存。
@@ -61,10 +79,33 @@ C4-D 封存輸入格式（寫死版；C4D-ARCHIVE-1）
      kind＝「分割」：value 空白；**factor＝前收 ÷ 分割後參考價，取最接近整數（例 2025-06-18 一拆四＝4.0），即每 1 股變成 factor 股**；
        引擎「factor > 1 視為股數倍數」與此一致（與指名檔產生程式 build_raw_archives.py 第 238 行同式，c4d_e50_events.py 照抄）。
      引擎以事件首次出現的封存日為資料可用日（D-086 H-1）。缺此檔 → missing 含 "etf_0050_events"。
+  5a. ref_official.csv　官方參考價檔（D-089 B-3；引擎假設 A2）。欄位 date,code,market,ref_price,kind,source,prev_close,upstream_blob（依此順序；
+     引擎讀前六欄，後兩欄供核對）；列依 date、market、code 排序。
+     來源（只讀，C4-D 專用 clone agents/c4d/forward/upstream 的 refs/remotes/origin/main；GIT_NO_LAZY_FETCH=1、-c gc.auto=0，不連網；
+     內容由 c4d_list_snap 第 4 步補抓）：上游既有目錄，原檔欄 stock_id,date,pre_close,ref_price,…：
+         data/universe/exright      → market twse，kind 除權息
+         data/universe/otcexright   → market tpex，kind 除權息（raw/tsd_extra 的 otc_exright 即此來源）
+         data/universe/reduce       → market twse，kind 減資（減資恢復買賣參考價；raw/twse_reduce 同源）
+         data/universe/otcreduce    → market tpex，kind 減資（raw/tsd_extra otc_reduce 同源）
+         data/universe/parvalue     → market twse，kind 面額變更
+         data/universe/otcparvalue  → market tpex，kind 面額變更；derived_from＝shares_ratio 的列（上游以股數比例推導，非官方公告）**不收**
+     收錄：檔名日期 ≥ D（_init：≥ prices_hist 第一日）的檔中，代號 [1-9]\d{3} 或 0050、date 為日期、ref_price > 0 的列；
+     date＝參考價適用的交易日；source＝上游檔路徑；prev_close＝上游 pre_close（空白或 ≤ 0 → 空白）；upstream_blob＝上游 blob sha。
+     同一列可能在連續幾個封存日重複出現（事前公告的事件）；引擎取封存日 ≤ 適用日者中最晚封存的一筆。
+     新上市、恢復交易（非減資）：現有上游資料沒有官方參考價檔（stophalt、pricelimit 等目錄未經核對，不採用）→ 不收；這些日子 no_compare＝1、
+     引擎依 B-3 不進場、出場順延。
+     取不到（clone 不存在、git 失敗）或有檔內容未補抓 → 仍寫已取得的列，missing 加 "ref_official"，notes 記 ref_official_unavailable／incomplete；
+     source_commit＝讀取的上游 commit。clone 位於 raw/ 底下 → 封存程式拒絕（結束碼 2，不執行任何 git 指令）。
+  5b. calendar_<年>.txt　（D-089 C-2、D-087 ②、D-088 ②；引擎 CAL_RE）已封存日曆（_init calendar.txt＋之前各日追加者）涵蓋到 Y 年、而 D ≤ Y＋1 年，
+     且 raw/official/twse_holiday 已有 Y＋1 年休市日檔 → 當日附一份該年全部交易日（格式同 calendar.txt）；一次只追加一年、只附一次，列入 MANIFEST。
+     D 所在年度沒有日曆（休市日檔未取得）→ notes 記 calendar_missing；引擎把該年度的日子記封存缺（缺年度日曆）。
+     D-088 ②：每年 12-01 前須已取得次年休市日檔，逾期揭露。
 
   _init/（--init；須在 strategy_start 台北 09:00 前建立）
   6. calendar.txt　交易日（YYYY-MM-DD，一行一日，遞增）：strategy_start 前一年 1/1 起，至「連續有證交所休市日檔」的最後一年 12/31。
-  7. prices_hist.csv.gz　欄位 date＋第 1 項全部欄位；strategy_start 前 120 個交易日（V60、σ60、20 日均值用）；delisted 依各日 09:00 前名單。
+  7. prices_hist.csv.gz　欄位 date＋第 1 項全部欄位；strategy_start 前 120 個交易日（V60、σ60、20 日均值用）；delisted 依各日 09:00 前名單；
+     no_compare／ref_price 依第 1 項規則逐日計算（第一日往前多讀 20 個交易日取前收）。
+  7a. ref_official.csv　同第 5a 項（檔名日期 ≥ prices_hist 第一日）。
   8. disposal_history.csv　欄位 market,code,name,sec_kind,announce_date,start_date,end_date,reason,measure,content,received_utc,upstream_commit_time,baseline,source；
      只收 strategy_start 台北 09:00 前收到者：上游逐列首見（source＝upstream，baseline 列 received_utc＝本管道第一次同步時間）＋管道快照列（source＝pipeline）。
      **每列都有 received_utc（D-086）**；上游首見時間只在非 baseline 列。
@@ -88,15 +129,19 @@ C4-D 封存輸入格式（寫死版；C4D-ARCHIVE-1）
   不加密。inputs/ 明文；引擎只把每日正規化輸出的 sha 寫 SEALED_LOG、不存不印數值；評估日以外引擎拒絕 replay／compare 並記 OPS_LOG。
   執行者與代理不得以 inputs/ 計算報酬、淨值或部位（12.12 揭露：技術上無法防止）。MON 每月以 git 紀錄與 OPS_LOG 核對。
 
-七、與引擎 v0.2 假設的差異（請研究員／MON 處理；資料組不改引擎）
-  1. 價格欄：現行管道沒有 ref_price／prev_close、漲跌停價、delisted 欄 → 本格式以 close − change 推 ref_price（無成交日空白）、
-     不給 limit_up_price／limit_down_price、delisted 由上游下市名單推得（新增 list_pipeline 的 delisted_meta 快照）。
-  2. 無成交日 ref_price 空白：引擎改用前一可用價；長期停牌後復牌首日的漲跌停價基準可能與官方不同（官方以復牌參考價）。
-  3. calendar 只在 _init：2028 年休市日檔尚未公布（應於 2027 年底前補），_init 的日曆只到 2027-12-31；引擎 td() 超出即錯誤 2。
-     需要引擎支援在後續封存日追加日曆（建議：inputs/<D>/calendar_<年>.txt，列入 MANIFEST），否則 2028 年起無法運作。
-  4. missing 任一類即整日封存缺：0050 除息檔缺也會讓整日停止交易；建議引擎對 etf_0050_events 缺只延後除息入帳、不整日作廢。
-  5. delisted 旗標：以 D 日台北 09:00 前收到的名單決定（PIT），引擎在 D 開盤結算；上游 delist_date 的定義尚未與官方核對。
-  6. OPS_LOG 名稱：引擎用 forward/OPS_LOG.csv（引擎欄位），RUNBOOK 原用 ops/OPS_LOG.csv（不同欄位）→ 執行者紀錄已改名 ops/RUN_LOG.csv。
-  7. 引擎 README 寫的 prices 欄「ref_price（或 prev_close）」：本格式只給 ref_price；引擎 _price_row 先取 ref_price，相容。
-  8. 引擎 daily 在封存缺日（missing 非空或無 MANIFEST）回錯誤碼 2：屬預期，RUNBOOK 記為「封存缺」不重跑。
-  9. config.json 尚不存在，路徑與內容待定版時確定（RUNBOOK 已預留）。
+七、與引擎、裁決的對齊狀態（第十輪；引擎 v0.4 sha 見 tools/TEST_LOG.txt 第十輪）
+  已處理：
+  1. ref_price 口徑（D-087 ⑤、D-089 B-3、MON D-2）：不再以 close − change 當參考價；新增 no_compare 欄（引擎 A1）與 ref_official.csv（A2）。
+  2. 無成交日 ref_price 空白：引擎改用前一可用價；不比價日由 ref_official／no_compare 處理（取嚴）。
+  3. 年度日曆（D-087 ②、D-088 ②、D-089 C-2）：封存程式已追加 calendar_<年>.txt（第三節 5b）；引擎以 CAL_RE 讀。
+  4. missing 語意（D-087 ③、MON D-1）：只有 prices（或未知類別）整日封存缺；etf_0050_events、ref_official 缺照常交易（第二節；引擎 NONGAP_MISSING、A3）。
+  5. delisted（D-089 B-4、C-3）：代號＋市場、400 日窗、旗標日後無價格列；結算日＝最後有價格列交易日的次一交易日（引擎）。
+     引擎另對「delisted＝1 卻有價格列」不認旗標並記 anomalies（MON N-2）；本格式保證不會產生此種列。
+  6. SEALED_LOG 欄位含 sha256_shares（D-088 ③、引擎 A4）；config.json python_version（A5，RUNBOOK 已寫）。
+  7. OPS_LOG 名稱：引擎 forward/OPS_LOG.csv；執行者紀錄 ops/RUN_LOG.csv。
+  8. 引擎 daily 在封存缺日回錯誤碼 2：屬預期，RUNBOOK 記為「封存缺」不重跑。
+  9. 上游 clone（D-089 C-1）：專用 agents/c4d/forward/upstream，不 commit；所有 git 指令 GIT_NO_LAZY_FETCH=1、-c gc.auto=0（RUNBOOK 寫死）。
+  待處理：
+  10. 新上市、恢復交易（非減資）的官方參考價：現有資料無來源，現行規則取嚴（不進場、出場順延）；若日後要收，須另開來源（需總監裁決）。
+  11. config.json 尚不存在，定版時由研究員／總監寫入（RUNBOOK 已預留）。
+  12. 草稿 7.4(a) 的來源與本格式 sha 須由研究員於 v1.10 同步（MON B-2）。

@@ -246,3 +246,53 @@ C4-D 工具測試與試跑紀錄（資料組＋GOV；2026-12-09 UTC）
   RUNBOOK.txt           cb8c11603100149c668e1963faf0ba95ab68af608862b0937a211c109bbf9962
   README.txt            2a33cdf1ff55421afa0a9f84d0d1099e3ce11e89204417fcca5d0a46406de2b9
   ../ARCHIVE_FORMAT.txt b2165c7481210858904b9f7cb1a5d78649569d09a9bb60a285ed831fb142cd5c
+
+==== 第十輪（MON_AUDIT10、D-089 C-1～C-3、D-1／D-2、共用 clone 只讀查證）2026-12-09，不連網、不讀價格數值、未改草稿／引擎／governance、未 commit ====
+一、C-1 專用上游 clone
+  RUNBOOK：TSD=agents/c4d/forward/upstream 寫死；export GIT_NO_LAZY_FETCH=1 與 GIT_CONFIG_*（gc.auto=0、maintenance.auto=false，讓 update_daily 子程序也適用）；
+    所有 git 指令改用 $GIT="git -c gc.auto=0 -c maintenance.auto=false"；明文「任何步驟不得觸碰 raw/ 下的 clone」；一次性建立指令（blob:none、no-checkout、depth 1，
+    並在 clone 內設 gc.auto 0）；commit 加 ':(exclude)agents/c4d/forward/upstream'。另補非阻擋：檔頭改 D-081～D-089、python 版本須同 config.json（D-088 ①）、
+    SEALED_LOG 欄位含 sha256_shares（D-088 ③）。
+  c4d_list_snap.py：所有 git（含 fetch、補抓）帶 -c gc.auto=0 -c maintenance.auto=false 與 GIT_NO_LAZY_FETCH=1；clone 或 --out 在 raw/ 底下 → 拒絕（不執行任何 git）；
+    補抓目錄加 reduce、parvalue、otcexright、otcreduce、otcparvalue（供 ref_official；仍併入同一次網路動作）。
+  c4d_e50_events.py：git 帶 -c gc.auto=0；--tsd 在 raw/ 底下 → 結束碼 2。
+二、C-2：c4d_archive_inputs.py 已封存日曆（_init calendar_last＋之前各日 calendar_<年>.txt）涵蓋到 Y、D ≤ Y＋1 年、且有 Y＋1 年休市日檔 → 當日附 calendar_<Y＋1>.txt（只附一次，列入 MANIFEST）。
+三、C-3：下市旗標以 (代號, 市場) 比對；delist_date ≤ D ≤ delist_date＋400；delist_date 之後該代號＋市場有成交（D 當日或前 20 個交易日內）→ 不標示、記 notes；
+    同代號另一市場當日有列 → 不補下市列。保證旗標日之後不會有價格列。
+四、B-3／D-2 官方參考價：價格檔新增 no_compare 欄（對齊引擎 README 假設 A1）；ref_price＝前一有成交收盤（不再用 close − change）；不比價日 ref_price 空白。
+    新檔 ref_official.csv（假設 A2：date,code,market,ref_price,kind,source＋prev_close,upstream_blob），來源為上游既有目錄
+    exright／otcexright（除權息）、reduce／otcreduce（減資）、parvalue／otcparvalue（面額變更；derived_from＝shares_ratio 不收），只讀專用 clone、不連網。
+    來源查找（只看欄名與目錄，不讀數值）：raw/tsd_extra 的 otc_exright／otc_reduce／otc_parvalue 由 update_daily 自 data/universe/otcexright／otcreduce／otcparvalue 建出；
+    raw/twse_reduce 由 build_raw_archives 自 data/universe/reduce／parvalue 建出；六目錄欄位皆含 stock_id,date,pre_close,ref_price。
+    新上市、恢復交易（非減資）：現有資料無官方參考價來源（上游 stophalt、pricelimit 未核對欄位，不採用）→ no_compare＝1、引擎不進場出場順延。
+    取不到 → missing 加 ref_official（引擎 A3 照常交易）。
+五、D-1：ARCHIVE_FORMAT 改版——missing 三類語意（只有 prices 整日封存缺）、SEALED_LOG 欄位含 sha256_shares、config python_version、upstream/ 目錄、
+    第三節新增 5a ref_official.csv、5b calendar_<年>.txt、7a；第一項改 no_compare／ref_price／delisted 規則與 B-4 結算說明；第七節改「已處理／待處理」。
+六、測試（全部離線；引擎為研究員目前版本 c4d_engine.py sha a344aa6e…f561，v0.4 進行中，只讀不改）
+  test_c4d_archive.py 16 OK（新增：不比價與官方參考價〔引擎 ref() 讀到官方值、無官方值回 None〕、clone 不存在 → missing ref_official 仍封存日、
+    upstream 指到 raw/ → 拒絕且未建檔、下市旗標市場／400 日／衝突、calendar_2028 追加一次且引擎 cal_year_end＝2028、git 讀 ref 檔與 blob:none 缺內容回報 2 檔）；
+  test_c4d_list.py 14 OK（新增：clone／輸出在 raw/ → 拒絕且未呼叫 git；每個 git 指令含 -c gc.auto=0 與 GIT_NO_LAZY_FETCH=1，含 fetch）；
+  test_c4d_e50.py 7 OK（新增：--tsd 在 raw/ → 2）；test_c4d_disp.py 51 OK。
+七、共用 raw/jb7k6295r7-bot_tw-stock-data「已暫存刪除」只讀查證（只用 stat、讀 reflog 檔與 GIT_OPTIONAL_LOCKS=0、GIT_NO_LAZY_FETCH=1、-c gc.auto=0 的
+    rev-parse／ls-tree／diff-index --cached；未改、未重建；查證前後 .git 與 objects/pack 的 mtime、pack 數 24 不變）
+  1. 結果：「已暫存刪除」＝ 87,130 筆，恰為 HEAD 樹的全部檔（ls-tree -r 87,130）。原因是 **.git/index 根本不存在**：no-checkout clone 不建 index，
+     reflog 的 5 次「reset: moving to FETCH_HEAD」（11-27、11-30、12-01、12-02、12-03 UTC）也未建 index；沒有 index 時 git status 會把 HEAD 全部檔列為「已暫存刪除」。
+     以暫存目錄實驗複現（git 2.43：clone --no-checkout → fetch → reset --soft FETCH_HEAD → status 全列 D，且不建 index），實驗目錄已刪。
+  2. 時間：clone 2026-11-24 22:58:09 UTC；最後一次 reset 2026-12-03 22:51:54（HEAD＝3223a615，FETCH_HEAD／ORIG_HEAD 同時）；MON 事件 2026-12-09 06:48:52～06:49:16。
+     index 不存在、工作樹只有 .git、HEAD 與 origin/main 都是 3223a615 → 「已暫存刪除」是 clone 建立起就有的結構狀態，**早於今天 MON 事件，不是事件造成**，也不代表資料被刪。
+  3. 事件痕跡（與 MON 揭露一致）：packed-refs 06:48:52（refs/heads、refs/remotes/origin 的 loose ref 被打包）、logs/* 06:48:52、shallow 與 objects/info/packs 06:48:53、
+     233 MB pack 06:48:52.9（gc 重打包）、23 個小 promisor pack 06:48:52～06:49:16（逐一補抓）；無 gc.pid／gc.log 殘留。reflog 內容未增加條目。
+  4. 未解：.git 目錄 mtime 06:55:15（事件後約 6 分鐘，某個 .git 直下項目被建立或刪除）；現存項目沒有一個是該時間，最可能是另一次 git 指令的暫存鎖檔（例 index.lock）建立後移除。
+     無法只靠只讀資訊確認是誰；HEAD、refs、shallow、config 均未在該時間變動。
+  5. 建議（交總監裁決，資料組不動手）：該 clone 無需為「已暫存刪除」修復；事件只增加物件與重打包。若要清理，以總監裁決另行重建，C4-D 不再使用它（D-089 C-1）。
+八、sha256
+  c4d_archive_inputs.py f3ddef9fd9a6d23e65c9468618bb3141d62e45ba6db7fc2e5259258e13eb4c26
+  c4d_list_snap.py      9190edc2c4edd84d2f01a8558a58f8e14c1dc3c3b5b32bd9d757ccdd531875cb
+  c4d_e50_events.py     74e391461206347ee3055354677f9d8db53f7afb53f94ec57a10dcd0ddc9e2fd
+  test_c4d_archive.py   2d64c6f72fc259fb94c40f1d7daf1ad9d96414f4aaa55322c2005886e4e39c4b
+  test_c4d_list.py      2da1dc0d427981f4b71e94f71e5f16e5a9e5593cdd8cbbcf258b2b0196937668
+  test_c4d_e50.py       951a0f0e3d41f6406bbfd5f7f7bec582ecb3f573c966362d3a3faa700bbd96dd
+  RUNBOOK.txt           96fa2681f84b0b59427119660032411382d8b24fe438c71335707f7b0706514d
+  README.txt            33df67fa6774ae0ff370157534e5c7e1d1858a31281fe5150bcb8457dbafc5e9
+  ../ARCHIVE_FORMAT.txt 15f033f56f2dc1f97e0156f0c355406c9ef583f5dbbf64a2afa5f2dfde24470a
+  （c4d_disp_fetch.py、c4d_disp_verify.py、test_c4d_disp.py 未改）
