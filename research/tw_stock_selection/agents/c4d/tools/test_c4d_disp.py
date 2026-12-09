@@ -464,8 +464,16 @@ class TestVerify(Base):
             self.at(d.year, d.month, d.day, 18, 31)
             self.assertEqual(self.fm(Rp, 'twse', '18:30')[0], 0)
 
-    def vf(self, d0='2026-12-01', d1='2026-12-31'):
-        return VF.main(['--from', d0, '--to', d1, '--markets', 'twse'], _official=self.off, _pipeline=self.pipe)
+    def ontime(self, p):
+        """假 commit 時間：該快照收到後 10 分鐘（測試目錄不在 git 內）。"""
+        for r in jl(os.path.join(self.pipe, 'runs.jsonl')):
+            if r.get('snapshot') and os.path.join(self.pipe, r['snapshot']) == p:
+                return F.parse_ts(r['received_utc']) + dt.timedelta(minutes=10)
+        return None
+
+    def vf(self, d0='2026-12-01', d1='2026-12-31', ct=None, report=None):
+        argv = ['--from', d0, '--to', d1, '--markets', 'twse'] + (['--report', report] if report else [])
+        return VF.main(argv, _official=self.off, _pipeline=self.pipe, _commit_time=ct or self.ontime)
 
     def test_pass_union_of_daily_snapshots(self):
         a = twse_payload()
@@ -542,24 +550,75 @@ class TestVerify(Base):
             fh.write('twse,9999,x,2026-12-05,2026-12-08,2026-12-12,,,,,2026-12-01T00:00:00Z,2026-12-01T00:00:00Z\n')
         self.assertEqual(self.vf(), 2)
 
-    def test_late_commit_not_counted(self):
+    def test_g1_friday_snapshot_monday_commit(self):
+        """D-083 G-1：週五 18:30 快照 → 期限＝週一台北 09:00。週一 08:00 commit 計入；09:30 不計入；未 commit 不計入。"""
         a = twse_payload()
-        self.daily([('200', a)]); self.official(('200', a))
-        self.assertEqual(self.vf(), 0)
-        late = lambda p: dt.datetime(2026, 12, 20, tzinfo=UTC)                 # 收到後 >24 小時才 commit
-        self.assertEqual(VF.main(['--from', '2026-12-01', '--to', '2026-12-31', '--markets', 'twse'], _official=self.off,
-                                 _pipeline=self.pipe, _commit_time=late), 1)
-        ontime = lambda p: dt.datetime(2026, 12, 10, 1, 0, tzinfo=UTC)
-        self.assertEqual(VF.main(['--from', '2026-12-01', '--to', '2026-12-31', '--markets', 'twse'], _official=self.off,
-                                 _pipeline=self.pipe, _commit_time=ontime), 0)
+        self.daily([('200', a)], start=(2026, 12, 11)); self.official(('200', a))
+        mon = lambda hh, mm: (lambda p: dt.datetime(2026, 12, 14, hh, mm, tzinfo=F.TPE))
+        self.assertEqual(self.vf(ct=mon(8, 0)), 0)
+        self.assertEqual(self.vf(ct=mon(9, 0)), 1)                                       # 恰在期限 → 不早於 → 不計
+        rp = os.path.join(self.d, 'rep.txt')
+        self.assertEqual(self.vf(ct=mon(9, 30), report=rp), 1)
+        with open(rp, encoding='utf-8') as fh:
+            self.assertIn('台北 09:00 1', fh.read())
+        self.assertEqual(self.vf(ct=lambda p: None, report=rp), 1)
+        with open(rp, encoding='utf-8') as fh:
+            self.assertIn('未 commit 1', fh.read())
 
-    def test_refuse_forged_duplicate_slot_record(self):
+    def test_g1_holiday_extends_deadline(self):
+        """收到日的次一交易日扣休市日：直接檢查期限函式（2026-12-31 → 2027-01-04 09:00，若 1/1 休市）。"""
+        d = VF.commit_deadline(dt.datetime(2026, 12, 31, 10, 31, tzinfo=UTC))
+        self.assertEqual(d.astimezone(F.TPE).time(), dt.time(9, 0))
+        self.assertGreater(d.astimezone(F.TPE).date(), dt.date(2027, 1, 1))
+        self.assertEqual(VF.commit_deadline(dt.datetime(2026, 12, 9, 10, 31, tzinfo=UTC)),
+                         dt.datetime(2026, 12, 10, 9, 0, tzinfo=F.TPE))
+
+    def test_g2_duplicate_slot_only_voids_that_slot(self):
+        """D-083 G-2：同時段多次實際執行 → 只作廢該時段並揭露，其他時段照常核對（不回 2）。"""
+        a = twse_payload()
+        self.daily([('200', a), ('200', a)]); self.official(('200', a))
+        r = jl(os.path.join(self.pipe, 'runs.jsonl'))[0]
+        with open(os.path.join(self.pipe, 'runs.jsonl'), 'a', encoding='utf-8') as fh:
+            fh.write(json.dumps(r, ensure_ascii=False) + '\n')
+        rp = os.path.join(self.d, 'rep.txt')
+        self.assertEqual(self.vf(report=rp), 0)                                          # 12-10 時段仍可通過
+        with open(rp, encoding='utf-8') as fh:
+            t = fh.read()
+        self.assertIn('所屬時段作廢 2', t); self.assertIn('作廢時段（D-083 G-2）1', t); self.assertIn('2026-12-09|18:30', t)
+
+    def test_g2_all_slots_void_fails_not_refuses(self):
         a = twse_payload()
         self.daily([('200', a)]); self.official(('200', a))
         r = jl(os.path.join(self.pipe, 'runs.jsonl'))[-1]
         with open(os.path.join(self.pipe, 'runs.jsonl'), 'a', encoding='utf-8') as fh:
             fh.write(json.dumps(r, ensure_ascii=False) + '\n')
-        self.assertEqual(self.vf(), 2)
+        self.assertEqual(self.vf(), 1)
+
+    def test_g2_refused_duplicate_does_not_void(self):
+        """「多次執行」只算實際發出請求者：被工具擋下的重複觸發（refused_duplicate、0 請求）不作廢時段。"""
+        a = twse_payload()
+        Rp = self.runner([('200', a)], mode='forward', out=self.pipe)
+        self.at(2026, 12, 9, 18, 31)
+        self.assertEqual(self.fm(Rp, 'twse', '18:30')[0], 0)
+        self.at(2026, 12, 9, 18, 50)
+        self.assertEqual(self.fm(Rp, 'twse', '18:30')[0], 3)
+        self.assertEqual([r['status'] for r in jl(os.path.join(self.pipe, 'runs.jsonl'))][-1], 'refused_duplicate')
+        self.official(('200', a))
+        rp = os.path.join(self.d, 'rep.txt')
+        self.assertEqual(self.vf(report=rp), 0)
+        with open(rp, encoding='utf-8') as fh:
+            self.assertIn('所屬時段作廢 0', fh.read())
+
+    def test_summary_readonly(self):
+        a = twse_payload()
+        self.daily([('200', a)])
+        before = sorted(os.listdir(self.pipe))
+        import io, contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(VF.main(['--from', '2026-12-01', '--to', '2026-12-31', '--summary'], _official=self.off, _pipeline=self.pipe), 0)
+        self.assertIn('2026-12-09|18:30 | twse', buf.getvalue())
+        self.assertEqual(sorted(os.listdir(self.pipe)), before)
 
     def test_empty_is_not_pass(self):
         self.daily([('200', twse_payload())]); self.official(('200', twse_payload()))

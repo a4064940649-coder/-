@@ -129,3 +129,26 @@ C4-D 工具測試與試跑紀錄（資料組＋GOV；2026-12-09 UTC）
         週五三時段全 307 → 11 次，00:00 後 retry 拒絕；重試間隔與 2 小時窗；成功結束時段且成功計入；上櫃 307 不觸發重試；兩市各自計時段；
         verify：commit 晚於 24 小時不計入（不通過）、24 小時內通過；偽造同時段重複紀錄 → 拒絕。
   實目錄檢查：verify 直接執行 → 「沒有 MODE 檔」拒絕（碼 2）。
+
+==== 第五輪（MON_AUDIT7 G-1、G-2／D-083）2026-12-09，不連網、未改草稿與 governance、未 commit ====
+一、G-1（c4d_disp_verify.load_pipeline／commit_deadline）
+  管道側只計「已 git commit 且第一次 commit 時間早於收到後次一交易日台北 09:00」的快照（次一交易日扣證交所休市日，
+  讀 raw/official/twse_holiday；缺當年檔 → 拒絕）。未 commit、逾時（含恰為 09:00）一律不計入，報告只列份數。
+  原 E-S1「晚於 24 小時」與「未 commit 計入」規則刪除。
+二、G-2（slot_exec_anomalies）
+  同站同時段「實際發出請求」（requested=True）的排定執行 >1 次或該時段請求 >4 次 → 只作廢該時段（市場＋台北日＋時段）全部快照，
+  報告列作廢時段與原因；其他時段照常核對，不再拒絕整份。refused_duplicate、retry 略過、gate 拒絕（0 請求）不算；非排定時段請求不歸任何時段。
+三、建議項
+  G-S1 README 註明須在 repo 工作樹內執行；報告列 git 版本與 HEAD，並註 committer date 可設定、屬弱證據。
+  G-S2 新增 --summary（只讀）：每日各時段×市場的首次結果、重試數、各結果、重複觸發被拒數、retry 略過數。
+四、單元測試：python3 -I -B -W error::ResourceWarning test_c4d_disp.py → Ran 51 tests，OK（不連網）。
+  新增／改寫：週五 2026-12-11 18:30 快照 → 週一 12-14 08:00 commit 計入（通過）、09:00 與 09:30 不計入、未 commit 不計入（皆不通過，報告列份數）；
+        期限函式（12-09 → 12-10 09:00；12-31 → 跨元旦休市日）；同時段重複執行只作廢該時段、另一日仍通過（碼 0，報告揭露）；
+        唯一時段作廢 → 不通過（碼 1，非 2）；重複觸發被 refused_duplicate 不作廢時段；--summary 只讀不寫檔。
+        既有 verify 測試改注入「收到後 10 分鐘 commit」的假 commit 時間；刪除舊 24 小時與「重複紀錄拒絕」兩測試。
+  實目錄檢查：verify 直接執行 → 「沒有 MODE 檔」拒絕（碼 2）；--summary → 「沒有 runs.jsonl」拒絕（碼 2）。
+五、sha256
+  c4d_disp_fetch.py   05e2b3e77d09d2d934e62400bdcc6f2637fdecc1127e3a30636a5f2efce85a1a（本輪未改）
+  c4d_disp_verify.py  e30205b0d34969f7df32553176cf4f1ddab88a599141fb55ef44ead336f9a070
+  test_c4d_disp.py    efbe33e7a7e852c38da49c037314d4c83d7829b161f46e77b5d375f84ec8fb4e
+  README.txt          4867d3e8769d4c27d444d642376a1b9f2e90e4d3f9fe7a3236d019cc89350c51
