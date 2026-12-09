@@ -1,0 +1,69 @@
+C4-D 前推每日例行程序（排程執行者用；PREREG v1.7 14.1(1)(2)(4)、7.4(a)～(c)、15.1(0)；D-081～D-084）
+資料組　2026-12-09　草案：執行者待產品擁有者決定後記入 DECISIONS（D-084 ③）
+==========================================================================================
+變數（每台機器設一次）：
+  R=<repo 根>/research/tw_stock_selection          # 所有指令都在 $R 執行（cd "$R"）
+  TSD=<上游 tw-stock-data 的 no-checkout、blob:none clone>   # origin 須為 https://github.com/jb7k6295r7-bot/tw-stock-data
+  PY="python3 -I -B"
+  時區一律台北（cron 用 CRON_TZ=Asia/Taipei）。機器時鐘須 NTP 同步（時段判定用系統時間）。
+
+〇、守則（違反即作廢該時段或該日，見 15.1(0)、7.4(c)）
+  1. 只跑下列排定指令；不得手動補跑、改時段、加 --start/--end/--asof/manual、改 lookback/ahead；同一時段重跑會被工具拒絕（記 refused_duplicate），也不要試。
+  2. 工具回 3（被擋：403／429／挑戰頁／307）→ 不重試、不換網路、不換 UA；307 只由下面排定的 retry 時段處理。
+  3. 只 commit 新增或追加的檔；不得改寫、刪除既有快照與紀錄；不 amend、不 rebase、不 force push。
+  4. 期限：當日所有產出須在「次一交易日台北 09:00」前 commit＋push（扣休市日）；逾時的快照核對不計入、封存記缺，事後不得補做。
+  5. 價格類檔只由 7.4 封存步驟搬運，執行者不得開啟 sealed/、不得以 inputs/ 算任何報酬或淨值。
+
+一、交易日判斷（每個排定指令前都先跑；非交易日直接結束，不留紀錄）
+  IS_BD='import sys,datetime as d;sys.path.insert(0,"agents/c4d/tools");import c4d_disp_fetch as F;t=d.datetime.now(F.TPE).date();h,_=F.load_holidays([t.year,t.year+1]);sys.exit(0 if F.is_bd(t,h) else 9)'
+  NEEDS_EXTRA='import sys,datetime as d;sys.path.insert(0,"agents/c4d/tools");import c4d_disp_fetch as F;t=d.datetime.now(F.TPE).date();h,_=F.load_holidays([t.year,t.year+1]);sys.exit(0 if F.needs_extra(t,h) else 9)'
+  （$PY -c "$IS_BD" 回 0＝交易日；$PY -c "$NEEDS_EXTRA" 回 0＝週五或連假前一交易日。）
+
+二、每交易日時刻表（台北）
+  | 時刻  | 指令 |
+  | 08:15 | $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 08:15 |
+  | 08:25、08:35、08:45 | $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot retry   （只在本時段上次是證交所 307 時才發請求，否則 0 請求） |
+  | 08:20 | 上游同步（第三節 1～4） |
+  | 08:30 | 7.4 封存輸入＋引擎（第三節 5；P3／P5 核定後才啟用） |
+  | 08:50 | commit＋push（第四節）——須在 09:00 前完成 |
+  | 18:30 | $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 18:30 |
+  | 18:40、18:50、19:00 | … --slot retry |
+  | 19:10 | commit＋push（第四節） |
+  | 23:30 | 只在 NEEDS_EXTRA＝0 的日子：$PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 23:30 --extra |
+  | 23:40、23:50 | 同上日子：… --slot retry   （00:00 已跨日，工具會拒絕，不排） |
+  | 23:55 | 同上日子：commit＋push（第四節） |
+  cron 範例（每行前加交易日判斷）：
+    CRON_TZ=Asia/Taipei
+    15 8 * * 1-5   cd "$R" && $PY -c "$IS_BD" && $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 08:15 >> agents/c4d/ops/cron.log 2>&1
+    25,35,45 8 * * 1-5  cd "$R" && $PY -c "$IS_BD" && $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot retry >> agents/c4d/ops/cron.log 2>&1
+    （18:30／23:30 同理；23:30 那行改用 NEEDS_EXTRA。ops/ 目錄與 cron.log 只供執行者除錯，不屬核對證據。）
+
+三、08:20 上游同步與封存（依序；任一步失敗照第五節記錄，後續步驟照跑）
+  1. git -C "$TSD" fetch origin --no-tags -q                              （網路動作 1；失敗訊息含 403／429／307／rate limit → 記錄後跳到第 4 步也不跑）
+  2. git -C "$TSD" update-ref refs/heads/main refs/remotes/origin/main     （讓 update_daily 讀到新 HEAD；no-checkout clone 無工作樹，安全）
+  3. $PY raw/tsd_extra/update_daily.py "$TSD"                              （raw/tsd_extra 每日增量；會自行補抓缺的內容）
+     $PY agents/eng_v2_candidate_and_site/build_raw_archives.py …          （0050 除息檔重產；確切參數待研究員／工程確認後補入，P6）
+  4. $PY agents/c4d/tools/c4d_list_snap.py --repo "$TSD" --no-fetch       （全額交割名單取得時間戳＋上游處置逐列首見；網路動作 ≤ 1）
+     若第 1 步失敗：改跑 $PY agents/c4d/tools/c4d_list_snap.py --repo "$TSD"（自行 fetch；仍被擋就結束碼 3，記錄、不重試）。
+  5. 7.4 封存輸入＋每日引擎（格式見 agents/c4d/ARCHIVE_PROPOSAL.txt；程式由研究員交付、經 MON 稽核與核定後補入確切指令）。
+
+四、commit＋push（每次都做，即使當次失敗或無新資料）
+  cd "$R"
+  P=$(for p in agents/c4d/disp_pipeline agents/c4d/list_pipeline raw/tsd_extra raw/e50_tr_official agents/c4d/forward agents/c4d/ops/OPS_LOG.csv; do [ -e "$p" ] && echo "$p"; done)
+  git add -- $P ':(exclude,glob)agents/c4d/*/.state/.*'   # 鎖檔與 .last_request 不進版控；attempts.json、slot_runs.json、disp_tip 要進
+  git diff --cached --quiet || git commit -q -m "c4d daily $(TZ=Asia/Taipei date +%F) $(TZ=Asia/Taipei date +%H:%M)"
+  git push -q origin HEAD                              # 失敗可重試 push（不涉官方端點）；不得 --force
+  push 後記下遠端 commit：git rev-parse HEAD 與 push 完成時間（UTC）寫入 OPS_LOG（第五節），作為 commit 時間的佐證（committer date 只是弱證據）。
+
+五、失敗時怎麼記錄
+  1. 工具自己會記：disp_pipeline 與 list_pipeline 的 runs.jsonl（每次執行一行）、unfetched.jsonl（未取得）、vanished.jsonl；不要手改。
+  2. 執行者另追加一行到 agents/c4d/ops/OPS_LOG.csv（只追加；第一次建檔寫表頭）：
+       utc_time,tpe_date,slot,step,command,exit_code,note,head_after_push
+     例：2026-12-15T10:30:05Z,2026-12-15,18:30,disp_fetch,"c4d_disp_fetch --slot 18:30",3,"twse 307；等 18:40 retry",
+     結束碼意義：0 成功；1 解析／程式錯誤（通知資料組，不重跑）；2 未取得或拒絕（照記，不重跑）；3 被擋（照記，不重試；307 交給排定 retry）。
+  3. 硬擋（403／429／挑戰頁）：該站當日停止，下一個排定時段自動恢復；同一站連續 2 個交易日硬擋 → 通知資料組與 MON。
+  4. 09:00 前無法 push（網路、權限、衝突）：照記 OPS_LOG、09:00 後仍要 push（揭露用），但該日快照核對不計入、7.4 記封存缺，不得事後補做。
+     衝突時只可 git pull --rebase 合併他人新增的檔（本程序只追加檔，不應有內容衝突）；有衝突就停，通知資料組。
+  5. 機器停機或漏跑：不補跑；OPS_LOG 記「漏跑」與原因。MON 每月用
+       $PY agents/c4d/tools/c4d_disp_verify.py --from <月初> --to <月底> --summary
+     核對各時段執行情形（只讀）。

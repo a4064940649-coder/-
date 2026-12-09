@@ -1,0 +1,62 @@
+C4-D 封存格式與存取限制提案（P5；PREREG v1.7 7.4(a)(b)(c)(f)、12.12；D-078 M1、D-084 ②）
+資料組提案　2026-12-09　待 MON 核定（建議 2027-01-22 前）；核定前不建立 agents/c4d/forward/
+==========================================================================================
+目標：(1) 輸入每日落檔、可重播、事後不能改；(2) 引擎輸出（部位、成交、淨值）在評估日前「技術上」讀不到，而不只靠紀律；
+      (3) 重播一致可驗（股數零差、淨值差 ≤ 1 元）；(4) 全部在次一交易日台北 09:00 前 commit＋push。
+
+一、目錄
+  agents/c4d/forward/
+    inputs/<YYYY-MM-DD>/       當日封存輸入（明文；見第二節）
+    inputs/<YYYY-MM-DD>/MANIFEST.json
+    INPUT_LOG.csv              只追加
+    sealed/<YYYY-MM-DD>.c4ds   引擎輸出（加密；見第三節）
+    SEALED_LOG.csv             只追加
+    SEALED_PUBKEY.pem          加密用公鑰（定版時 sha 記入 DECISIONS 與 FREEZE_C4D.sha256）
+  日期＝資料所屬交易日 D（盤後的 D，例行程序在 D+1 08:30 執行）。
+
+二、inputs/<D>/ 內容（全部逐位元複製或確定性產生；gzip 一律 mtime=0、固定壓縮等級，重產逐位元相同）
+  | 檔名 | 內容 | 來源 | 取得時間戳 |
+  | disp/<原檔名>.csv | D 日 08:15 起至 D+1 08:15 時段（含）之間 disp_pipeline 新增的每份快照，原樣複製 | agents/c4d/disp_pipeline/snapshots | 快照 received_utc |
+  | disp_upstream_firstseen.csv | 同期間 list_pipeline/disp_upstream_firstseen.csv 新增列 | c4d_list_snap | 每列 received_utc |
+  | lists/<feed>/<原檔名>.csv | 同期間 list_pipeline 新增的全額交割／變更交易方法名單檔，原樣複製 | c4d_list_snap | first_seen.csv 的 received_utc |
+  | prices_<D>.csv.gz | D 日個股日 K（代號、開、高、低、收、成交值、漲跌停旗標）與 0050 列，只限上市上櫃四碼普通股＋0050 | raw/tsd_extra/daily（延伸版本） | update_daily 執行時間＋上游 commit |
+  | etf_0050_events.csv | 0050 除息／分割事件檔整檔複製（P6 指名檔） | raw/e50_tr_official/etf_0050_events.csv | 複製時間 |
+  | MANIFEST.json | 上列每檔：相對路徑、sha256、位元組、來源路徑@git commit、取得時間戳；產生程式 sha；前一日 MANIFEST sha（串成鏈） | 封存程式 | — |
+  規則：只追加；某日封存後不得重寫（上游事後修正不回寫已封存日，7.4(a)）。D 日缺任何一類 → MANIFEST 記 missing，引擎依 7.4(c) 封存缺行為處理。
+  價格檔是明文：技術上任何人都讀得到，以「只准引擎讀」的紀律＋MON 稽核 git 紀錄約束（12.12）；它本身是公開行情，不含部位與淨值。
+
+三、sealed/<D>.c4ds（引擎輸出加密）
+  1. 引擎每次從 strategy_start 起只用 inputs/ 全部重播到 D（不讀任何 sealed 檔、不留明文狀態檔），輸出 D 日的 8 條路徑
+     {持倉（代號、股數）、當日成交（日期、代號、方向、股數、價、費用）、收盤淨值、事件帳中依淨值的欄位} → 正規化 JSON（鍵排序、UTF-8、數值固定小數位）→ gzip(mtime=0)。
+     因每日都從頭重播，評估日重播與逐日結果一致可直接比對，也不需要讀前一日封存。
+  2. 加密：混合加密，每日一把隨機 256 位元資料金鑰。
+       資料：AES-256-GCM（12 位元組隨機 nonce；AAD＝"C4DS1|<D>|<MANIFEST sha256>|<引擎 sha256>"）。
+       資料金鑰：以 SEALED_PUBKEY.pem（RSA-4096，OAEP-SHA256）包裝。
+     檔案格式：magic "C4DS1\n" ＋ JSON 標頭一行 {date, key_id（公鑰 DER 的 sha256）, manifest_sha256, engine_sha256, wrapped_key_b64, nonce_b64} ＋ 密文。
+     實作用 Python cryptography 套件（本環境 50.0.1；備案：age 1.x 以 X25519 收件者公鑰加密，格式改為 age 檔，其餘同）。
+  3. 私鑰：由 MON 在離線機器產生，**不進 repo、不放任何代理或排程機器**；MON 與總監各持一份離線備份（或 2-of-2 分持）。
+     排程機器只有公鑰 → 引擎寫得出、任何人（含執行者與代理）讀不回。評估日（及 8.6(b) 的 t_m）由 MON 解密核對。
+     私鑰遺失不影響判定：r 本來就取「以封存輸入重播」的結果（7.4(d)），sealed 只用來證明逐日執行與重播一致；遺失時改以 SEALED_LOG 的 sha＋重播揭露。
+  4. 終端與日誌只印「已寫入、sha256、錯誤碼」；引擎程序結束即丟棄記憶體中的結果。
+
+四、INPUT_LOG.csv（只追加）
+  date,file,sha256,bytes,source,source_commit,acquired_utc,archived_utc,run_id
+  （file 為 inputs/<D>/ 下相對路徑；每檔一列；MANIFEST.json 也一列。）
+五、SEALED_LOG.csv（只追加）
+  date,file,sha256,bytes,key_id,engine_sha256,manifest_sha256,written_utc,run_id,status,error_code
+  （status＝ok／fail；fail 時 file、sha256 空白、error_code 填引擎錯誤碼；fail 不得同日重寫成功列以外的修補——同日可再跑一次並追加新列，以 09:00 前最後一列 ok 為準，揭露次數。）
+
+六、時限與封存缺（7.4(c)）
+  D 日的 inputs、sealed 與兩個 LOG 列須在 D+1（次一交易日）台北 09:00 前 commit＋push；判斷用 git 首次 commit 時間（弱證據）＋push 紀錄（OPS_LOG 的 head_after_push）。
+  逾時或缺 → 該日「封存缺」，之後不得補做；引擎重播把該日當封存缺處理。
+
+七、MON 稽核項（建議）
+  (a) 每月：INPUT_LOG／SEALED_LOG 與檔案 sha 全核；MANIFEST 鏈不斷；inputs 無改寫（git log --diff-filter=M 應為空）。
+  (b) 每月：repo 內除引擎外無程式讀 agents/c4d/forward/inputs/ 或 sealed/（grep＋git log）。
+  (c) 評估日：先核 SEALED_PUBKEY sha 與 DECISIONS 相符、key_id 一致，再解密比對逐日與重播。
+  (d) 加密實作（加解密一輪、AAD 不符即失敗、不同日不可互換）由研究員在 7.5 合成測試中加測，程式 sha 進 CODE_C4D.sha256。
+
+八、需要 MON／總監決定
+  1. 私鑰持有人與保管方式（建議 MON＋總監各一份離線）。
+  2. 價格明文輸入的稽核頻率是否足夠（12.12 已揭露無法完全排除）。
+  3. 0050 除息檔是否每日整檔複製（本提案）或只複製新增列。

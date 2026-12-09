@@ -1,0 +1,55 @@
+C4-D 定版前置：資料組負責項回報（D-084 ②；MON_AUDIT8 第四節 P5～P8、P11、P12）
+資料組＋GOV　2026-12-09（台北）　不改草稿與 governance、未 commit；只讀非價格欄位
+==========================================================================================
+
+一、P7 全額交割／變更交易方法名單的取得時間戳（已可運作，待排程上線）
+  工具：agents/c4d/tools/c4d_list_snap.py（sha256 見 tools/TEST_LOG.txt 第六輪）；測試 test_c4d_list.py 11 個全過（不連網）。
+  來源：上游 tw-stock-data 的 data/universe/fulldelivery/<日>.csv（上市）、data/universe/chtm/<日>.csv（上櫃），
+        即 raw/tsd_extra/update_daily.py 既有讀取的同一批檔；不連官方端點、不開新來源；clone 的 origin 不是上游網址即拒絕。
+  做法：比照 c4d_disp_fetch——上游原檔逐位元原樣存 agents/c4d/list_pipeline/snapshots/<feed>/<日>__<blob>.csv＋.sha256＋SHA256SUMS；
+        first_seen.csv 每個 (feed, 路徑, blob) 一列，記 received_utc（本程式第一次取得內容的時間＝取得時間戳）與引入該版的上游 commit／時間；
+        上游事後改版另存新檔、舊檔保留；全部只追加。欄位白名單（不在名單內的欄位整檔不落、記 parse_error）。
+  判定用法：pick_list(市場, X, 最小資料日期) 取「received_utc 早於 X 日台北 09:00 且資料日期 ≥ 最小資料日期」的最近一份；
+        無 → 名單缺（U-03 進場日不進場；R-09 不據以出場）。判定只用 received_utc；上游 commit 時間只揭露（取嚴）。
+  網路：每次最多 2 次網路動作（git fetch、批次補抓內容），間隔 ≥ 3.2 秒；403／429／307／rate limit → 記「未取得」、結束碼 3、不重試。
+  試跑（2026-12-09T06:05～06:07Z，網路動作共 2 次：fetch 1、補抓內容 1，皆成功）：上游 tip 3265e5c（2026-12-09T01:50Z）；
+        收 2026-10-30～12-08 名單檔 56 份（上市 28、上櫃 28；12-08 上市 10 列、上櫃 20 列，與 GOV_DATA_PREREQ 3.4 一致）。
+        第一次試跑在 fetch 後因程式判斷缺檔的方法錯誤中止（未寫任何快照），修正後以 --no-fetch 補跑，未多發請求。輸出 agents/c4d/tools/trial_list_run/（1.5 MB，試跑用）。
+  注意：本機上游 clone 是 1 個 commit 的淺 clone，第一次同步的檔 upstream_time_ok＝0（commit 時間只是上限）；之後每次增量 fetch 即有逐版時間。
+
+二、P8 上游每日同步與 git 首見時間擷取
+  1. 同一支 c4d_list_snap.py 同時擷取上游 data/meta/disposal.csv 的逐列首見：每次 fetch 後逐一讀「上次處理到的 commit..新 tip」之間每一版，
+     新鍵 (market, code, 公告日, 起日, 迄日) 追加到 list_pipeline/disp_upstream_firstseen.csv（名單欄位＋upstream_commit＋commit 時間＋本程式收到時間）。
+     第一次同步時已在檔內的鍵記 baseline＝1、上游首見時間空白（試跑 6,558 鍵皆為 baseline）；之後的鍵才有逐版首見時間（U-07、R-05 的 D-078 M2 備援標準）。
+     12 月以前的上游首見時間若要用（7.2 描述性研究），須另以完整歷史 clone 擷取，不在本管道。
+  2. raw/tsd_extra 的每日更新：update_daily.py 讀 clone 的 HEAD，而 fetch 不會移動 no-checkout clone 的 HEAD，所以每日順序固定為
+     git fetch → git update-ref refs/heads/main refs/remotes/origin/main → update_daily.py <clone> → c4d_list_snap.py --no-fetch（確切指令見 tools/RUNBOOK.txt）。
+  3. 本機副本 raw/ext_ownership/upstream_tsd/… 仍是一次性快照，F 段不用。
+
+三、P6 0050 除息資料來源檔（指名）
+  指名：raw/e50_tr_official/etf_0050_events.csv　sha256 6bf27f1a7d3159f8b661517d081a887ca7ed9fe5adcf7ff66a926953c1c7e345
+        （git 最後變更 6c0c633f 2026-11-21T07:07Z；與該目錄 SHA256SUMS 所記相符）。
+  確認：只含 0050 一檔；欄位 date,kind,prev_close,ref_price,value,factor,source,prev_close_matches_daily；kind＝「息」為除息、「分割」為分割；
+        value＝息值。23 筆（22 次除息＋2025-06-18 一拆四），2015-10-26～2026-07-21；近期：2026-01-22 息 1.0、2026-07-21 息 0.6。
+        （只讀 date、kind、value、source 欄；prev_close／ref_price 是價格，未讀、未列。）
+  來源：TWT49U 封存 raw/twt49u 與上游 data/universe/exright 的聯集（source 欄「兩者相同」或「tsd事件檔」）；產生程式 agents/eng_v2_candidate_and_site/build_raw_archives.py。
+  交叉：raw/twt49u/twse-exright/2026/2026-01.csv.gz（d667ec77…fe19）、2026-07.csv.gz（5f2bbb2e…b9）同日同值（type 息、value 1、0.6）。
+  待決（GOV／總監）：本檔不會自行更新；2027-01 的 0050 除息若在 strategy_start 之後，每日例行須在上游同步後重跑產生程式，
+        再由 7.4(a) 把當日檔複製進 inputs/<日>/（已寫入 RUNBOOK 第 3 步，產生程式的確切參數待研究員／工程確認後補）。
+
+四、P11 U-02 普通股判定（以已取得的 12 月上櫃名單＋上游名單確認）
+  資料：12 月上櫃官方名單＝agents/c4d/tools/trial_run/snapshots/20261209T051610219Z_tpex.csv（sha 9afdead9…49db6；公告日 12-01～12-08，16 筆）；
+        上游 raw/ext_ownership/upstream_tsd/data/meta/disposal.csv.gz（sha 448dd1dd…3e8d；6,544 列，2026-12-04 前）。12 月全月要等 MON 官方側整月查詢後再補一次。
+  12 月上櫃 16 筆：四位數字代號 7 筆（3691 碩禾、7717 萊德光電-KY、3441 聯一光、6870 騰雲、3529 力旺、4577 達航科技、6690 安碁資訊），
+        其餘 9 筆為五、六位代號（可轉債、權證），規則可正確區分；無「-創」「-DR」。
+  上游全史 sec_kind＝普通股 4,762 列中發現的例外：
+    (a) **代號以 0 開頭**：0080 恒中國、0081 恒香港（舊 ETF）被上游「四位數字」規則判為普通股 → 建議補排除條件「代號首碼為 0」（或改用 [1-9]\d{3}）。
+    (b) 「-創」21 列、「-DR」165 列（含 9103 美德醫療-DR、6908 宏碁遊戲-創、成信實業*-創）→ 草稿字串已涵蓋，且「*-創」也含「-創」。
+    (c) 「-KY」261 列（7717 萊德光電-KY 等）：屬外國企業發行的普通股，現行規則保留；是否排除由總監裁定（資料組不建議另列）。
+    (d) 名稱含「特」「甲」「乙」者皆為公司名（力特、大甲等），不是特別股；特別股是帶英文字母的代號（如 2881A），已被四位數字規則排除。
+  建議記入 DECISIONS 的排除字串：名稱不含「-創」「-DR」，且代號符合 [1-9]\d{3}（排除 0 開頭）。
+
+五、P12 「監視業務督導會報」字樣所在欄位
+  12 月上櫃官方 16 筆（含 10-30～12-08 共 66 筆）：處置原因、處置措施、處置內容三欄都沒有出現此字樣（0 筆）。
+  上游 reason 欄全史 174 列有此字樣（上櫃 93 列寫「…督導會報」，上市 81 列寫「…督導會報決議」），年份 2010～2020，2021 年起 0 列；只出現在 reason 欄。
+  上市 12 月官方原文仍未取得（307），待 MON 整月查詢（P9）後依同法補查並揭露。R-10(c)(2) 任一欄即判，本項只作揭露。

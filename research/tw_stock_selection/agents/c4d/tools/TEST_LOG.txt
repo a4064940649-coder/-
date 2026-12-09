@@ -152,3 +152,32 @@ C4-D 工具測試與試跑紀錄（資料組＋GOV；2026-12-09 UTC）
   c4d_disp_verify.py  e30205b0d34969f7df32553176cf4f1ddab88a599141fb55ef44ead336f9a070
   test_c4d_disp.py    efbe33e7a7e852c38da49c037314d4c83d7829b161f46e77b5d375f84ec8fb4e
   README.txt          4867d3e8769d4c27d444d642376a1b9f2e90e4d3f9fe7a3236d019cc89350c51
+
+==== 第六輪（MON_AUDIT8 第四節／D-084 ② 資料組負責項）2026-12-09，未改草稿與 governance、未 commit ====
+一、新增 c4d_list_snap.py（P7 名單取得時間戳、P8 上游逐列首見）與 test_c4d_list.py；RUNBOOK.txt；../ARCHIVE_PROPOSAL.txt（P5）；../DATA_PREREQ_R8.txt（P6、P11、P12 結論）。
+二、單元測試（不連網）
+  test_c4d_list.py → Ran 11 tests，OK：首跑快照＋sha＋收到時間＋上游 commit；since 前與非名單資料夾不收；增量 fetch、上游改版另存舊檔保留；
+    上游處置逐列首見（新鍵記引入 commit 時間、上游刪列不刪紀錄、baseline 標記）；pick_list 09:00 切點（恰 09:00 收到不算）與資料日期下限；
+    非白名單欄位（如 close）整檔不落、記 parse_error；origin 非上游 → 拒絕；429／403／307 各只 1 次網路動作即停（結束碼 3、unfetched 記「未取得」）；
+    一般網路失敗結束碼 2；兩次網路動作間隔 3.2 秒；既有快照內容不同 → 拒絕覆寫；鎖檔；blob:none 部分 clone 缺內容一次批次補抓（--no-fetch 時只 1 次）。
+  test_c4d_disp.py → Ran 51 tests，OK（本輪未改）。
+三、試跑（實際網路動作 2 次，對象 github.com 上游倉庫；未連官方端點）
+  先把既有上游淺 clone 複製到暫存區（複本，用完已刪）。
+  第 1 次 2026-12-09T06:05:54Z：git fetch 成功（tip 3265e5c，2026-12-09T01:50:07Z）；隨後程式以 cat-file --batch-check 判斷缺檔，
+    部分 clone 對缺的物件直接 fatal 而非印 missing → 誤判為不缺 → 讀檔失敗、結束碼 1，未寫任何快照（只留 .state/.last_request）。
+    修正：改用 update_daily 同法（列本機全部物件再比對），並新增 --no-fetch 與測試。
+  第 2 次 2026-12-09T06:06:52Z：--no-fetch，批次補抓內容 1 次成功，結束碼 0。名單檔 56 份（上市 28、上櫃 28，2026-10-30～12-08）；
+    上游處置 6,558 鍵（全部 baseline，淺 clone 無歷史）。無 403／429／307。輸出 trial_list_run/（1.5 MB）。
+  說明：淺 clone 第一次同步的 upstream_time_ok＝0（commit 時間只是上限）；之後增量才有逐版首見時間。
+四、其他確認（詳見 ../DATA_PREREQ_R8.txt）
+  P6 指名 raw/e50_tr_official/etf_0050_events.csv（6bf27f1a…e345）：只含 0050；kind 息／分割、value 息值；只讀非價格欄。
+  P11 例外：上游把代號 0 開頭的 0080、0081（舊 ETF）判為普通股 → 建議代號限 [1-9]\d{3}；-KY 保留待裁定。
+  P12 12 月上櫃官方 16 筆（含 10-30 起 66 筆）三欄皆無「督導會報」；上游 reason 全史 174 列（2010～2020）只在 reason 欄。
+五、sha256
+  c4d_list_snap.py  5145cbab4b94bff8ccf4d3edaeb4c5ee0ca34923b1b90b00e6628eb499739c39
+  test_c4d_list.py  38cbbc23399dddea2f9ff1f10c10ef29008416266a6b03d48619d32b6400ddc6
+  RUNBOOK.txt       0fbd75278760bc4dc2b7b2c3a85fb92189db457db11b0069a13536adbae2c9c2
+  README.txt        b4158920b305667edff50116b4436aa695c114989783131f495936c68014bbf8
+  ../ARCHIVE_PROPOSAL.txt 9ab1aea354996ba93fe43491479021c108ae92c7819b3dd2cc1fda90a33db4e7
+  ../DATA_PREREQ_R8.txt   63d5814d2430ab2242afcc781cdfe79af5a1fa1404a069e4009eb3e0f3eefce1
+  c4d_disp_fetch.py／c4d_disp_verify.py／test_c4d_disp.py 未改（05e2b3e7…5a1a／e30205b0…f070／efbe33e7…4e）。
