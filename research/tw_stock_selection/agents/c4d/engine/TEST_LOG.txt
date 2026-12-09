@@ -1,0 +1,38 @@
+C4-D 逐日引擎 測試紀錄
+==========================================================================================================
+一、第一輪（2026-12-09T06:08Z，研究員）
+  環境：Python 3.13.18；不連網；測試暫存目錄放 scratchpad（TMPDIR），由 TemporaryDirectory 自動刪除。
+  指令：TMPDIR=<scratchpad> python3 -I -B -W error::ResourceWarning test_c4d_engine.py -v
+  結果：Ran 28 tests，OK。
+  sha256：
+    c4d_engine.py       3d47ed35dcbbcfaa61fabbd1a7a946af5fa2100f8dca367afc46b781ca790112
+    test_c4d_engine.py  ccefd862e5c2c71d67d5278731387ac4ea8de5c7022f881aeb90de86d25c09df
+    README.txt          80edd261b3a9694b6bb715eb02b8290810430ef07940163d293c28e32c5cb0fc
+    model_spec.json     3f313582e11d6eb34dcd8e99fcc01914dd130f2d81fe97c9a62d3008c5d27b76（引擎啟動時核對）
+  資料：全部由 test_c4d_engine.py 的 Syn 類別產生（2031 年工作日日曆、虛構代號與價格、虛構處置公告與名單）；未讀任何真實價格或處置事件。
+
+  7.5 情境 → 測試對照：
+  | 7.5／交辦情境 | 測試 |
+  | 4 帳戶 × 2 成本路徑 | test_eight_paths_baseline |
+  | 同日出場與進場（先出後進）、名額 | test_same_day_exit_then_entry_and_slots |
+  | 跌停順延中再處置 | test_limit_down_deferral_with_redisposal |
+  | 變更交易方法出場 | test_changed_method_exit |
+  | 督導會報與變更交易方法同時 | test_supervisory_and_changed |
+  | 名單缺 | test_list_missing、test_list_acquired_after_0900 |
+  | 回看資料缺 | test_lookback_missing |
+  | 未及收到、上游首見時間判定 | test_not_received_and_upstream |
+  | 封存缺日的出場順延與進場跳過、封存缺 | test_gap_exit_deferred_entry_skipped、test_gap_v60_counts_zero、test_missing_engine_output_is_gap |
+  | 股價 > 70 元、零股 | test_price_over_70_odd_lot |
+  | 拆單手續費、預收（29,000 股上限、每筆 ≤ 9 張） | test_split_orders_and_fees、test_cap_29000_and_split_fees |
+  | 零頭現金 | test_residual_cash_merged |
+  | 準備金補回（A，T+2） | test_not_first_and_reserve_replenish |
+  | 延長、N 不延長、不連續不延長、迄日更正 | test_extension_and_N、test_no_extension_when_gap、test_end_correction |
+  | 1 股單位、L 第 3 日進場 | test_basic_P_N_L_A |
+  | 以封存輸入重播與逐日執行一致（股數零差、淨值差 ≤ 1 元）、竄改偵測、不得重寫 | test_daily_equals_replay、test_missing_engine_output_is_gap |
+  | 其他 | test_limit_up_entry_skipped、test_42_tiers_and_D_exit、test_stress_and_x2_worse、test_dividend_0050、test_limit_prices、test_manifest_sha_mismatch |
+
+二、效能抽測（合成資料，一次性，腳本放 scratchpad 已刪除）
+  400 檔×約 330 個交易日（其中前推 250 日）、每日 2 個合成處置事件：replay 8 條路徑約 5.2 秒。數值無意義（合成資料），只作量級參考。
+
+三、未涵蓋
+  下市結算（7.5 未列）；真實封存格式（待 MON 核定）；benchlib.judge 串接（評估程式）。
