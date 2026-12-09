@@ -1,14 +1,24 @@
-C4-D 逐日引擎（agents/c4d/engine/）v0.3
+C4-D 逐日引擎（agents/c4d/engine/）v0.4
 ==========================================================================================================
-依據：PREREG v1.9 草稿第 7.4、7.5 節，R-01～R-10、5.2 候選、第六節成本；D-085 ④（明文封存＋sha 鏈）、D-086 H-1～H-4、D-087 ②③④；MON_AUDIT9_ENGINE；
+依據：PREREG v2.0 草稿第 7.4、7.5 節，R-01～R-10、5.2 候選、第六節成本；D-085 ④（明文封存＋sha 鏈）、D-086 H-1～H-4、D-087 ②③④、D-088 ①、D-089；MON_AUDIT9_ENGINE、MON_AUDIT10；
      agents/c4d/ARCHIVE_FORMAT.txt（C4D-ARCHIVE-1，sha 0b062771…）；COST_RULES v1.3；o5 模型參數 agents/o_exec_capacity_tiers/data/model_spec.json（sha 3f313582…，啟動時核對）。
-撰寫：C4-D 研究員，2026-12-09（UTC）。狀態：v0.3（對齊封存格式定案），待 MON 複核。
+撰寫：C4-D 研究員，2026-12-09（UTC）。狀態：v0.4（MON_AUDIT10 E-1、D-2、N-1～N-3），待 MON 複核；參考價檔格式待資料組定案（下方〇節假設）。
 紀律：只用合成資料開發與測試；沒有讀任何真實價格、nav、報酬或 2026-08-10 以後處置事件的結果；不連網；沒有動 tools/、governance；沒有 commit。
      CODE_C4D.sha256 於定版時寫入，本次未建立。
 
+〇、待資料組對齊的格式假設（D-089 B-3；資料組改版 ARCHIVE_FORMAT 時請逐項確認，名稱不同時只改讀檔層常數）
+  A1 價格檔新增欄 no_compare（0／1）：1＝官方「不比價」（漲跌符號 X、上市 change＝0 且收盤 ≠ 前收、上櫃除權息日 change 空白、前一日無收盤、新上市、恢復交易）。
+     缺欄 → error 2。比價日 ref_price 仍＝收盤 − 漲跌價差（＝前一日收盤）。
+  A2 官方參考價檔 inputs/<D>/ref_official.csv（列入 MANIFEST；_init 亦可有）：欄 date,code,market,ref_price,kind,source；
+     date＝參考價適用的交易日；market twse／tpex；kind 只記錄（除權息／減資／新上市／恢復交易…）；ref_price 空白或 ≤ 0 → error 2。
+     來源建議同 c4d_e50_events 的上游 data/universe/exright（逐檔 ref_price）。封存日 ≤ 適用日者才可用；同一鍵多筆取最晚封存者。
+  A3 MANIFEST missing 可含 ref_official → 照常交易（該日不比價股無官方值即不進場、出場順延）。
+  A4 SEALED_LOG 欄位：date,sha256,sha256_shares,engine_sha256,manifest_sha256,written_utc,status,error_code；status ∈ ok、env_mismatch。
+  A5 config.json 必填 python_version（D-088 ①；引擎只用標準函式庫，無其他相依套件）。
+
 一、檔案
   c4d_engine.py       引擎與指令列（daily／replay／compare）
-  test_c4d_engine.py  合成測試（54 項；資料全由測試自行產生，日期在 2031 年、代號價格皆虛構）
+  test_c4d_engine.py  合成測試（63 項；資料全由測試自行產生，日期在 2031 年、代號價格皆虛構）
   TEST_LOG.txt        測試執行紀錄與 sha
 
 二、指令（每個指令都必帶 --config 與 --ops-log；每次執行不論成敗都在 OPS_LOG 追加一列：utc、cmd、arg、engine_sha256、python、exit_code、note）
@@ -24,12 +34,13 @@ C4-D 逐日引擎（agents/c4d/engine/）v0.3
     python3 -I c4d_engine.py replay --inputs … --config … --ops-log … --until YYYY-MM-DD --out r.json.gz [--variant base|stress|x2|stress_x2]
                                      [--late-gaps FREEZE 所列逾時缺日檔] [--paths P]
     python3 -I c4d_engine.py compare --config … --ops-log … --replay r.json.gz --sealed-log SEALED_LOG.csv [--ref-replay ref.json.gz]
-    → 7.4(d) 容差（D-087 ④）：股數 sha 須與 SEALED_LOG 逐日全等；只有完整 sha 不同的日子，須以 --ref-replay（在逐日執行的同一機器與 Python 上重播，
-      其完整 sha 須與 SEALED_LOG 全等）逐日比對：股數完全一致、每日淨值差 ≤ 1 元。沒給 --ref-replay 而有金額差日 → 結束碼 1（待核）。
-      終端只印各類日數與日期（shares_mismatch、money_diff、money_unverified、ref_mismatch、tol_fail、missing），不印數值。
+    → 7.4(d) 容差（D-087 ④、D-088 ①）：股數 sha 須與 SEALED_LOG 逐日全等；只有完整 sha 不同的日子，須以 --ref-replay（在 config.python_version
+      鎖定版本下的重播，其完整 sha 須與 SEALED_LOG 全等）逐日比對：股數完全一致、每日淨值差 ≤ 1 元。沒給或版本不符 → 結束碼 1（待核）。
+      SEALED_LOG status＝env_mismatch 的日子（daily 執行時 Python 與鎖定版本不同）→ env_mismatch，判未完成並揭露。
+      終端只印各類日數與日期（shares_mismatch、money_diff、money_unverified、ref_mismatch、tol_fail、env_mismatch、missing），不印數值。
     → H-3 兩次重播：一致性用（不加 --late-gaps、base）；判定用（加 --late-gaps）只供計算 r，compare 拒收（error 5）。--paths 只輸出指定帳戶（t_m 用），不產生 day_sha、不能 compare。
     → replay／compare 只在「config.eval_dates 中存在 e ≤ 今天（台北）且 --until ≤ e」時執行，否則 error 7 並記 OPS_LOG（note=refused）。
-  config（JSON）：base_date、strategy_start、markets、eval_dates（必填）；exclude_name_strings（預設 ["-創","-DR"]）、rf_annual。
+  config（JSON）：base_date、strategy_start、markets、eval_dates、python_version（必填）；exclude_name_strings（預設 ["-創","-DR"]）、rf_annual。
 
 三、路徑與輸出
   8 條路徑＝P、N、L、A × COST_RULES 4.1、4.2。判定用兩版中較差者由評估程式取。壓力與×2 只由 replay --variant 產生。
@@ -42,9 +53,12 @@ C4-D 逐日引擎（agents/c4d/engine/）v0.3
   - 日曆：_init/calendar.txt；之後年度由封存日的 calendar_<年>.txt 追加（只能接下一年；已涵蓋年度須相同，否則 error 2）。所在年度日曆尚未封存的日子 → 封存缺。
     向前查下一交易日（R-05 延長的「新起日 ≤ 現行迄日下一營業日」）只用當時已封存的日曆；查不到 → 只認重疊（新起日 ≤ 迄日），記錄「日曆不足」。
     出場到期改以「當日 > 迄日」判定、A 的 T+2 改以經過的交易日數計，都不需向前查日曆。
-  - prices_<D>.csv.gz：code,market,open,close,value,ref_price,limit,delisted（缺欄 → error 2）。ref_price＝收盤－漲跌價差＝當日參考價；
-    空白 → 前一個有成交日收盤（往前最多 400 個交易日；都沒有 → 進場記「R-02 無參考價」不買）。漲跌停價一律以參考價 ±10% 依跳動自算；limit 欄不讀。
-    delisted＝1 的列沒有價格也照收（下市後每日持續帶）。
+  - prices_<D>.csv.gz：code,market,open,close,value,ref_price,limit,no_compare,delisted（缺欄 → error 2；no_compare 見假設 A1）。
+    當日參考價（D-089 B-3）：官方參考價檔有 → 用之；不比價而官方檔沒有 → 無（不進場、出場順延，記「無官方參考價」）；比價日 → ref_price；空白 → 無。
+    v0.3 的「空白改用前一收盤」已刪除。漲跌停價一律以參考價 ±10% 依跳動自算；limit 欄不讀。σ60 的日報酬也用此參考價（無 → 該日不計）。
+    delisted＝1 的列沒有價格也照收（下市後每日持續帶）；delisted＝1 卻有開收盤價 → 不認標示、照交易處理，記入重播輸出 anomalies 與 OPS_LOG（MON N-2、D-089 C-3）。
+  - 0050 分割保護（D-089 A-1）：0050 開盤 < 前一個已接受封存日收盤 × 0.6，而其間沒有已封存的分割事件 → 該日封存缺（價格不用；同日公告與名單照用），
+    直到分割事件封存為止。分割入帳只對除權前一交易日收盤後持股補 sh×(倍數−1) 股。
   - disp/<UTC>_<market>.csv、disp_upstream_firstseen.csv、lists/<feed>/<資料日>__*.csv：同 v0.2（取得時間取 MANIFEST acquired_utc）。
   - etf_0050_events.csv：date,kind,prev_close,ref_price,value,factor,source,prev_close_matches_daily；息 → value；分割 → factor（≥ 2 的整數，每 1 股變 factor 股），
     其他 kind 或非整數 factor → error 2。
@@ -81,14 +95,17 @@ C4-D 逐日引擎（agents/c4d/engine/）v0.3
      除息日 ≤ strategy_start 者不入帳。分割：factor > 1 視為股數倍數，否則取 1/factor（待資料組確認 factor 定義）。
   10. 封存缺日：inputs/<D> 無 MANIFEST、missing 含 prices 或未知類別、所在年度日曆未封存，或列在 --late-gaps。daily 不讀任何先前輸出，只重播。
       缺年度日曆期間的資料夾檔案不用（同其他封存缺；其中的處置快照與名單不補用），這是 7.4(c)「不得補做」的延伸，請 MON 確認。
-  11. 下市（H-4）：見第五節；旗標假設每日持續帶（格式要求），另有 20 日無列兜底。
+  11. 下市（H-4、D-089 B-4）：結算價＝最後一個有價格列交易日的收盤；結算基準日＝其次一交易日（記入記錄）；實際入帳於第一個帶下市標示的封存日
+      （標示依官方終止上市／上櫃日），或連續 20 個封存日無價格列後的第一個封存日。停止買賣期間照持有、報酬 0。
+      不回溯改寫已記錄的日子（回溯會改變先前各日股數 sha、違反 PIT），所以名額與現金在入帳日才釋出。
   12. 一致性（D-087 ④）：股數層以 sha 全等判定（7.4(d) 要求股數完全一致）；淨值容差無法只靠 sha 驗證（逐日不存數值），
-      所以金額 sha 不同的日子須以「同機參照重播」核對：參照重播的完整 sha 須重現 SEALED_LOG，再與評估重播比淨值差 ≤ 1 元。
-      若逐日執行的機器或 Python 版本已不可得，這些日子無法核對 → 依 v1.9 7.4(d) 記「未完成（序列不一致）」。
+      所以金額 sha 不同的日子須以「鎖定版本參照重播」核對（D-088 ①）：參照重播的完整 sha 須重現 SEALED_LOG，再與評估重播比淨值差 ≤ 1 元。
   13. 0050 分割：依 ARCHIVE_FORMAT 定義 factor＝每 1 股變成的股數（v0.2 的「factor < 1 取倒數」已刪除，改為錯誤）。
+  14. sec_kind（MON N-1）：同一事件任一版本 sec_kind 非空且非「普通股」→ 排除（取嚴）。
+  15. 0050 分割保護的 0.6 門檻：日跌幅 40% 以上在 0050 只可能是分割；若真發生非分割的極端下跌，該日會被誤判為封存缺（揭露）。
 
 七、已知限制
   - 明文封存：任何人都能直接讀 inputs/ 自行計算（D-085 ④ 已裁決接受、v1.8 12.12 揭露）；控制靠 OPS_LOG 與評估日前 replay／compare 拒絕。
   - daily 每天全部重播；合成 400 檔×250 日約 5 秒，真實量級（全市場、120 日歷史＋前推）尚未實測（不得用真實價格試跑，待 MON 安排）。
-  - ref_price 空白改用前收：長期停牌復牌首日的漲跌停基準可能與官方不同（ARCHIVE_FORMAT 七-2）；ref_price＝收盤－漲跌價差待 MON 核對（D-087 ⑤）。
+  - 參考價：恢復交易、新上市等日子若官方參考價檔沒收錄，該股當日不進場、出場順延（取嚴，可能讓部分事件少進場）。
   - benchlib.judge 串接（r 序列、兩版取較差）屬評估程式，不在本引擎。

@@ -87,3 +87,16 @@ C4-D 逐日引擎 測試紀錄
   | D-087 ④ 容差：金額差 0.6 元無參照 → 待核失敗、有參照 → 通過；1.5 元 → tol_fail；股數差 → shares_mismatch；參照未重現 SEALED_LOG → ref_mismatch；CLI --ref-replay；
     daily 先前只有金額 sha 不同 → 不停止並記 OPS_LOG | TestToleranceCompare 2 項 |
   修改：test_daily_sha_chain_and_two_replays 的竄改改為改股數 sha（error 6）；test_manifest_missing_category_is_gap 改用 prices。
+
+六、第四輪 v0.4（2026-12-09，研究員；MON_AUDIT10 E-1、D-2、N-1～N-3，D-088 ①、D-089 A-1／B-3／B-4）
+  環境同前。指令同上。結果：Ran 63 tests，OK（第一次執行 1 項失敗：分割保護日的價格仍被用來評價 → 引擎改為保護日不用價格；之後全過）。
+  合成資料加 no_compare 欄、ref_official.csv（README 〇節假設 A1、A2）、0050 價格分割、config.python_version。
+  新增／修改測試對照：
+  | 項目 | 測試 |
+  | A-1 分割準時（分割日進場賣 0050，股數＝4×前日持股−賣出＋買回；淨值無跳動） | test_split_on_time_with_entry |
+  | A-1／B-5 分割資料晚到：分割日起封存缺至資料到、股數正確、淨值無跳動 | test_split_late_days_are_gaps |
+  | B-3 不比價日用官方參考價判漲停；無官方值不進場；官方檔晚封存不可用；出場順延；參考價空白不進場（取代 v0.3 前收備援） | test_official_ref_used_on_no_compare_day、test_official_ref_late_not_used、test_exit_deferred_without_ref、test_ref_blank_no_entry |
+  | B-4 停止買賣 3 日後終止上市：入帳於標示日、價＝最後收盤、記結算基準日、停止期間照持有 | test_delist_after_suspension |
+  | N-2 標示但有價格列 → 不認標示、記 anomalies | test_delisted_flag_with_price_ignored |
+  | N-1 任一版本非普通股 → 排除 | test_nonordinary_any_version |
+  | D-088 ① 版本不符 → SEALED_LOG env_mismatch、compare 判失敗、OPS_LOG 記；參照重播版本不符 → 待核 | test_env_lock、test_tolerance_and_ref_replay |

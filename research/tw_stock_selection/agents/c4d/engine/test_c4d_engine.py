@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""C4-D 逐日引擎合成測試（PREREG v1.9 第 7.5 節；D-085 ④、D-086 H-1～H-4、D-087 ②③④；ARCHIVE_FORMAT C4D-ARCHIVE-1）。
+"""C4-D 逐日引擎合成測試（PREREG v2.0 第 7.5 節；D-085 ④、D-086 H-1～H-4、D-087 ②③④、D-088 ①、D-089；ARCHIVE_FORMAT C4D-ARCHIVE-1）。
 只用本檔產生的合成資料（日期在 2031 年、代號與價格皆虛構），不讀任何真實價格或處置事件。
 執行：TMPDIR=<scratchpad> python3 -I -B -W error::ResourceWarning test_c4d_engine.py -v
 """
-import contextlib, csv, datetime as dt, gzip, hashlib, io, json, math, os, sys, tempfile, unittest
+import contextlib, csv, datetime as dt, gzip, hashlib, io, json, math, os, platform, sys, tempfile, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -36,6 +36,7 @@ class Syn:
         self.ov = {}; self.drop_rows = set(); self.disp = []; self.list_add = {}; self.list_drop = set(); self.list_late = set()
         self.etf_events = []; self.coverage_start = self.cal[0]; self.missing_cat = {}
         self.init_cal_year = None; self.cal_deliver = None; self.no_ref = set()
+        self.no_cmp = set(); self.refs = []; self.splits = {}
 
     def d(self, k): return self.cal[self.H + k]
 
@@ -58,9 +59,14 @@ class Syn:
             for code, (p0, v, mk) in self.stocks.items():
                 pc = last.get(code, p0)
                 close = round(p0 * (1 + 0.01 * math.sin(i + len(code) + int(code) % 7)), 2)
+                sp = self.splits.get(code)                           # (分割日, 倍數)：當日起價格除以倍數
+                if sp and day >= sp[0]:
+                    close = round(close / sp[1], 2)
+                    if day == sp[0]: pc = round(pc / sp[1], 2)
                 r = {'code': code, 'market': mk.lower(), 'open': pc, 'close': close, 'ref_price': pc, 'limit': '',
-                     'value': v, 'delisted': 0}
+                     'value': v, 'no_compare': 0, 'delisted': 0}
                 if (day, code) in self.no_ref: r['ref_price'] = ''
+                if (day, code) in self.no_cmp: r['no_compare'] = 1
                 r.update(self.ov.get((day, code), {}))
                 if (day, code) in self.drop_rows: continue
                 rows[code] = r
@@ -68,7 +74,7 @@ class Syn:
             out[day] = rows
         return out
 
-    PCOLS = ['code', 'market', 'open', 'close', 'value', 'ref_price', 'limit', 'delisted']     # ARCHIVE_FORMAT 三-1
+    PCOLS = ['code', 'market', 'open', 'close', 'value', 'ref_price', 'limit', 'no_compare', 'delisted']   # ARCHIVE_FORMAT 三-1＋假設 A1
     DCOLS = ['market', 'code', 'name', 'announce_date', 'start_date', 'end_date', 'cumulative', 'reason', 'measure', 'content',
              'first_seen_utc', 'received_utc']
     UCOLS = ['market', 'code', 'announce_date', 'start_date', 'end_date', 'name', 'sec_kind', 'count', 'reason',
@@ -157,6 +163,11 @@ class Syn:
             miss = self.missing_cat.get(day, ())
             if 'etf_0050_events' not in miss:
                 self._etf_file(dd, day); files.append(('etf_0050_events.csv', day + 'T10:00:00Z'))
+            rr = [{'date': dd_, 'code': c, 'market': mk, 'ref_price': v, 'kind': '除權息', 'source': 'syn'}
+                  for dd_, c, mk, v, src in self.refs if src == day]
+            if rr:
+                self._write_csv(dd / 'ref_official.csv', ['date', 'code', 'market', 'ref_price', 'kind', 'source'], rr)
+                files.append(('ref_official.csv', day + 'T10:00:00Z'))
             if self.cal_deliver == day:                       # D-087 ②：後續年度日曆隨封存追加
                 for y in sorted({int(d[:4]) for d in self.cal} - {int(d[:4]) for d in icals}):
                     rel = f'calendar_{y}.txt'
@@ -167,7 +178,7 @@ class Syn:
 
     def cfg(self, **kw):
         c = {'base_date': self.base, 'strategy_start': self.start, 'markets': ['TWSE', 'TPEX'], 'rf_annual': {'default': 0.017},
-             'eval_dates': [self.cal[-1]]}
+             'eval_dates': [self.cal[-1]], 'python_version': platform.python_version()}
         c.update(kw); return c
 
 
@@ -684,13 +695,11 @@ class TestArchiveFormatV03(unittest.TestCase):            # ARCHIVE_FORMAT、D-0
         self.assertEqual(cr[0][0], s.d(5)); self.assertIn('補入帳', cr[0][2])
         self.assertIn(f"× {state(out, 'P|4.1', s.d(3))['etf']} 股", cr[0][2])       # 除息前一交易日收盤持股
 
-    def test_ref_blank_falls_back_to_previous_close(self):     # ARCHIVE_FORMAT 七-2
-        s = Syn(); s.add_stock('1101'); ev(s, '1101', 3)
-        pc = s.prices()[s.d(4)]['1101']['ref_price']
-        s.no_ref.add((s.d(4), '1101')); s.set(s.d(4), '1101', open=E.limit_prices(pc)[0])
-        self.assertEqual(trades(run(s, s.d(8)), 'P|4.1', '1101'), [])               # 以前一收盤自算漲停 → 不買
-        s2 = Syn(); s2.add_stock('1101'); ev(s2, '1101', 3); s2.no_ref.add((s2.d(4), '1101'))
-        self.assertEqual(trades(run(s2, s2.d(8)), 'P|4.1', '1101')[0][0], s2.d(4))
+    def test_ref_blank_no_entry(self):                           # D-089 B-3：參考價取不到 → 不進場（v0.3 的前收備援已刪）
+        s = Syn(); s.add_stock('1101'); ev(s, '1101', 3); s.no_ref.add((s.d(4), '1101'))
+        out = run(s, s.d(8))
+        self.assertEqual(trades(out, 'P|4.1', '1101'), [])
+        self.assertTrue(any('無官方參考價' in l[2] for l in logs(out, 'P|4.1')))
 
     def test_split_factor_definition(self):
         s = Syn(); s.etf_events.append((s.d(5), '分割', '', 4.0, s.d(2)))
@@ -785,6 +794,8 @@ class TestToleranceCompare(unittest.TestCase):            # D-087 ④
             self.assertEqual(r['money_diff'], [day]); self.assertEqual(r['money_unverified'], [day]); self.assertTrue(E.compare_failed(r))
             r = E.compare(ok, slog, ref)
             self.assertFalse(E.compare_failed(r)); self.assertEqual(r['tol_fail'], [])
+            r = E.compare(ok, slog, dict(ref, python='0.0.0'), platform.python_version())     # D-088 ①：參照重播須在鎖定版本
+            self.assertEqual(r['money_unverified'], [day]); self.assertTrue(E.compare_failed(r))
             big, _ = perturb(1.5)
             r = E.compare(big, slog, ref); self.assertEqual(r['tol_fail'], [day]); self.assertTrue(E.compare_failed(r))
             sh, _ = perturb(0.0, shares=True)
@@ -816,6 +827,100 @@ class TestToleranceCompare(unittest.TestCase):            # D-087 ④
                 self.assertEqual(E.main(['daily'] + a + ['--date', until]), 0)
             with open(olog, encoding='utf-8') as fh: last = list(csv.DictReader(fh))[-1]
             self.assertIn('金額 sha 不同', last['note'])
+
+
+class TestV04(unittest.TestCase):                         # MON_AUDIT10、D-088、D-089
+    def _split(self, src_k, entry=False):
+        s = Syn(); s.splits[E.ETF] = (s.d(5), 4)
+        s.etf_events.append((s.d(5), '分割', '', 4.0, s.d(src_k)))
+        if entry: s.add_stock('1101'); ev(s, '1101', 4)               # 分割日進場，須賣 0050
+        return s, run(s, s.d(10))
+
+    def test_split_on_time_with_entry(self):                    # A-1：補股只對除權前一日持股
+        s, out = self._split(2, entry=True)
+        e4 = state(out, 'P|4.1', s.d(4))['etf']
+        sold = sum(t[3] for t in trades(out, 'P|4.1', E.ETF) if t[0] == s.d(5) and t[2] == 'S')
+        bought = sum(t[3] for t in trades(out, 'P|4.1', E.ETF) if t[0] == s.d(5) and t[2] == 'B')
+        self.assertGreater(sold, 0)
+        self.assertEqual(state(out, 'P|4.1', s.d(5))['etf'], 4 * e4 - sold + bought)
+        for k in range(5, 11): self.assertLess(abs(nav(out, 'P|4.1', s.d(k)) / nav(out, 'P|4.1', s.d(4)) - 1), 0.05)
+
+    def test_split_late_days_are_gaps(self):                    # A-1／B-5：分割資料未及時封存 → 封存缺至資料到
+        s, out = self._split(7, entry=True)
+        g = {d['day']: d['gap'] for d in out['days']}
+        self.assertTrue(g[s.d(5)]); self.assertTrue(g[s.d(6)]); self.assertFalse(g[s.d(7)])
+        self.assertEqual(trades(out, 'P|4.1', '1101'), [])                         # 分割日進場未發生（封存缺不順延）
+        e4 = state(out, 'P|4.1', s.d(4))['etf']
+        self.assertEqual(state(out, 'P|4.1', s.d(7))['etf'], 4 * e4)
+        for k in range(5, 11): self.assertLess(abs(nav(out, 'P|4.1', s.d(k)) / nav(out, 'P|4.1', s.d(4)) - 1), 0.05)
+
+    def test_official_ref_used_on_no_compare_day(self):        # B-3
+        s = Syn(); s.add_stock('1101'); s.add_stock('1102'); ev(s, '1101', 3); ev(s, '1102', 3)
+        for c in ('1101', '1102'): s.no_cmp.add((s.d(4), c))
+        pc = s.prices()[s.d(4)]['1101']['ref_price']
+        s.refs.append((s.d(4), '1101', 'twse', round(pc * 0.9, 2), s.d(3)))           # 官方除權息參考價（低於前收）
+        s.set(s.d(4), '1101', open=E.limit_prices(round(pc * 0.9, 2))[0])               # 以官方參考價計為漲停
+        out = run(s, s.d(8))
+        self.assertEqual(trades(out, 'P|4.1', '1101'), [])
+        self.assertTrue(any(l[1].startswith('TWSE:1101') and l[2] == 'R-02 開盤漲停' for l in logs(out, 'P|4.1')))
+        self.assertEqual(trades(out, 'P|4.1', '1102'), [])                               # 不比價、官方檔無 → 不進場
+        self.assertTrue(any(l[1].startswith('TWSE:1102') and '無官方參考價' in l[2] for l in logs(out, 'P|4.1')))
+
+    def test_official_ref_late_not_used(self):                 # 官方檔封存日 > 當日 → 當日不可用
+        s = Syn(); s.add_stock('1101'); ev(s, '1101', 3); s.no_cmp.add((s.d(4), '1101'))
+        pc = s.prices()[s.d(4)]['1101']['ref_price']
+        s.refs.append((s.d(4), '1101', 'twse', pc, s.d(5)))
+        self.assertEqual(trades(run(s, s.d(8)), 'P|4.1', '1101'), [])
+
+    def test_exit_deferred_without_ref(self):                   # B-3：出場順延
+        s = Syn(); s.add_stock('1101'); ev(s, '1101', 3); s.no_cmp.add((s.d(9), '1101'))
+        out = run(s, s.d(12))
+        self.assertEqual([t[0] for t in trades(out, 'P|4.1', '1101')], [s.d(4), s.d(10)])
+        self.assertTrue(any(l[0] == s.d(9) and '無官方參考價' in l[2] for l in logs(out, 'P|4.1')))
+
+    def test_delist_after_suspension(self):                     # B-4
+        s = Syn(); s.add_stock('1101'); ev(s, '1101', 3, length=15)
+        for k in range(7, 10): s.drop_rows.add((s.d(k), '1101'))             # 停止買賣 d7～d9（無價格列）
+        for k in range(10, 20): s.set(s.d(k), '1101', open='', close='', value=0, delisted=1)   # 終止上市日 d10 起帶標示
+        out = run(s, s.d(12))
+        t = trades(out, 'P|4.1', '1101')
+        self.assertEqual([x[0] for x in t], [s.d(4), s.d(10)])
+        self.assertEqual(t[1][4], s.prices()[s.d(6)]['1101']['close'])
+        lg = [l[2] for l in logs(out, 'P|4.1') if l[0] == s.d(10) and '下市結算' in l[2]][0]
+        self.assertIn(f'結算基準日 {s.d(7)}', lg)
+        for k in (7, 8, 9):                                                   # 停止買賣期間：照持有、以最後收盤評價（報酬 0）
+            self.assertEqual(dict(state(out, 'P|4.1', s.d(k))['hold'])['1101'], t[0][3])
+            self.assertFalse(any(x[0] == s.d(k) and x[1] == '1101' for x in t))
+
+    def test_delisted_flag_with_price_ignored(self):           # N-2／C-3
+        s = Syn(); s.add_stock('1101'); ev(s, '1101', 3, length=10); s.set(s.d(6), '1101', delisted=1)
+        out = run(s, s.d(16))
+        self.assertEqual([t[0] for t in trades(out, 'P|4.1', '1101')], [s.d(4), s.d(14)])
+        self.assertEqual(out['anomalies'], [[s.d(6), '1101', '下市標示但有價格列：不認標示']])
+
+    def test_nonordinary_any_version(self):                    # N-1
+        s = Syn(); s.add_stock('1101'); ev(s, '1101', 3, sec_kind='特別股', upstream=Syn().d(3) + 'T10:00:00Z')
+        s.disposal('1101', s.d(3), s.d(4), s.d(8), recv=s.d(3) + 'T10:35:00Z', sec_kind='')
+        out = run(s, s.d(8))
+        self.assertEqual(trades(out, 'P|4.1', '1101'), [])
+        self.assertTrue(any('U-02' in l[2] for l in logs(out, 'P|4.1')))
+
+    def test_env_lock(self):                                    # D-088 ①
+        s = TestGapReplayAndGuards()._scenario(); until = s.d(8)
+        with tempfile.TemporaryDirectory() as td:
+            root = s.write(Path(td) / 'in', until)
+            cfgp = Path(td) / 'cfg.json'; cfgp.write_text(json.dumps(s.cfg(python_version='0.0.0')), encoding='utf-8')
+            slog = Path(td) / 'S.csv'; olog = Path(td) / 'O.csv'
+            with contextlib.redirect_stdout(io.StringIO()):
+                for d in s.cal[s.H:]:
+                    if d > until: break
+                    self.assertEqual(E.main(['daily', '--inputs', str(root), '--config', str(cfgp), '--sealed-log', str(slog),
+                                             '--ops-log', str(olog), '--date', d]), 0)
+            with open(slog, encoding='utf-8') as fh: st = {r['status'] for r in csv.DictReader(fh)}
+            self.assertEqual(st, {'env_mismatch'})
+            r = E.compare(E.replay(root, s.cfg(), SPEC, until), slog)
+            self.assertEqual(len(r['env_mismatch']), 9); self.assertTrue(E.compare_failed(r))
+            with open(olog, encoding='utf-8') as fh: self.assertIn('鎖定版本不符', list(csv.DictReader(fh))[-1]['note'])
 
 
 if __name__ == '__main__':
