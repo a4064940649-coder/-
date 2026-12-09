@@ -231,6 +231,26 @@ class TestListSnap(Base):
         self.assertEqual(jl(os.path.join(self.out, 'runs.jsonl'))[-1]['net_ops'], 1)
         self.assertEqual(len(rows(os.path.join(self.out, 'first_seen.csv'))), 2)
 
+    def test_delisted_snapshot_and_prefetch(self):
+        """delisted_meta 整檔快照（內容變才另存）；exright 等事件檔只補抓、不快照（併入同一次網路動作）。"""
+        self.seed()
+        self.commit({'data/meta/delisted.csv': 'delist_date,stock_id,name,asof,market\n2026-12-01,5555,y,2026-12-07,tpex\n',
+                     'data/universe/exright/2026-12-07.csv': 'date,stock_id,x\n2026-12-07,0050,1\n'}, '2026-12-07T11:00:00Z')
+        self.g('config', 'uploadpack.allowFilter', 'true')
+        self.cl = os.path.join(self.d, 'clone')
+        self.g('clone', '-q', '--no-checkout', '--filter=blob:none', 'file://' + self.up, self.cl, cwd=self.d)
+        git = L.Git(self.cl, expect_url='file://' + self.up)
+        tip = git.tip()[0]
+        ex = git.ls(tip, 'data/universe/exright')['data/universe/exright/2026-12-07.csv']
+        self.assertEqual(git.missing([ex]), [ex])
+        self.assertEqual(L.Snap(self.out, git, self.clk, self.clk.sleep, '2026-12-01', fetch=False).run(), 0)
+        self.assertEqual(git.missing([ex]), [])
+        fs = rows(os.path.join(self.out, 'first_seen.csv'))
+        dl = [r for r in fs if r['feed'] == 'delisted_meta']
+        self.assertEqual((len(dl), dl[0]['data_date'], dl[0]['market']), (1, '2026-12-07', ''))
+        self.assertFalse(any('exright' in r['upstream_path'] for r in fs))
+        self.assertEqual(jl(os.path.join(self.out, 'runs.jsonl'))[-1]['prefetch_blobs'], 1)
+
     def test_lock(self):
         self.seed(); self.clone()
         os.makedirs(os.path.join(self.out, '.state'), exist_ok=True)

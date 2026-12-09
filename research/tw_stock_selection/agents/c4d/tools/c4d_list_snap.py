@@ -7,6 +7,8 @@ D-078 M2／M3、D-084 ②；MON_AUDIT8 第四節 P7、P8）。
     上市全額交割名單  data/universe/fulldelivery/<日期>.csv  → feed fulldelivery_twse
     上櫃變更交易方法等 data/universe/chtm/<日期>.csv         → feed chtm_tpex
     上游處置名單備份  data/meta/disposal.csv                → 逐列 git 首見（14.1(2)、U-07 備援收到來源）
+    上游下市名單      data/meta/delisted.csv                → feed delisted_meta（整檔；7.4(a) 價格快照 delisted 旗標用）
+    另只補抓（不快照）data/universe/exright、etfsplit、reduce、parvalue 中資料日期 ≥ since 的檔，供 0050 除息檔產生程式離線讀取。
   不連官方端點、不 checkout、不執行上游任何程式；clone 的 origin 必須是上列網址（否則拒絕）。
 
 每次執行最多 2 次網路動作（間隔 ≥ 3.2 秒；跨程序以 <out>/.state/.last_request 計；--no-fetch 時略過 ①）：
@@ -51,6 +53,12 @@ FEEDS = {
     'chtm_tpex': dict(market='tpex', dir='data/universe/chtm',
                       cols={'date', 'code', 'stock_id', 'name', 'changed', 'split_auction', 'managed', 'match_cycle_min', 'halted', 'fin_watch'}),
 }
+# 單檔類（整檔快照，內容變了才另存；data_date＝上游 tip 的台北日期）：下市名單，供 7.4(a) 價格快照的 delisted 旗標（R-09、D-086 H-4）
+META_FEEDS = {
+    'delisted_meta': dict(market='', path='data/meta/delisted.csv', cols={'delist_date', 'stock_id', 'name', 'asof', 'market'}),
+}
+# 只補抓、不快照：0050 除息檔產生程式（build_raw_archives.py）需要的上游事件檔內容（不另發網路動作，併入 ②）
+PREFETCH_DIRS = ('data/universe/exright', 'data/universe/etfsplit', 'data/universe/reduce', 'data/universe/parvalue')
 DISP_PATH = 'data/meta/disposal.csv'
 DISP_IN = {'stock_id', 'name', 'market', 'sec_kind', 'announce_date', 'start_date', 'end_date', 'count', 'reason', 'source', 'asof'}
 DISP_KEY = ('market', 'code', 'announce_date', 'start_date', 'end_date')
@@ -269,6 +277,17 @@ class Snap:
                 m = re.fullmatch(re.escape(spec['dir']) + r'/(\d{4}-\d{2}-\d{2})\.csv', p)
                 if m and m.group(1) >= since and (feed, p, b) not in have:
                     todo.append((feed, spec['market'], m.group(1), p, b))
+        tip_day = parse_ts(tip_time).astimezone(TPE).date().isoformat()
+        for feed, spec in META_FEEDS.items():
+            b = self.git.blob_at(tip, spec['path'])
+            if b and (feed, spec['path'], b) not in have:
+                todo.append((feed, spec['market'], tip_day, spec['path'], b))
+        pre = set()
+        for dd in PREFETCH_DIRS:
+            for p, b in self.git.ls(tip, dd).items():
+                m = re.fullmatch(re.escape(dd) + r'/(\d{4}-\d{2}-\d{2})\.csv', p)
+                if m and m.group(1) >= since:
+                    pre.add(b)
         # 上游 disposal：上次處理到的 tip 之後改到 disposal.csv 的每一版
         tip_file = os.path.join(self.st, 'disp_tip')
         prev = ''
@@ -282,7 +301,7 @@ class Snap:
         else:
             versions = [(c, t, self.git.blob_at(c, DISP_PATH)) for c, t in self.git.commits(prev, tip, DISP_PATH)]
             versions = [v for v in versions if v[2]]
-        need = self.git.missing(sorted({x[4] for x in todo} | {v[2] for v in versions}))
+        need = self.git.missing(sorted({x[4] for x in todo} | {v[2] for v in versions} | pre))
         if need:
             try:
                 self._gap(); self.git.fetch_blobs(need)
@@ -297,7 +316,7 @@ class Snap:
         for feed, market, d, p, b in todo:
             body = self.git.blob(b)
             try:
-                rows = read_csv_bytes(body, FEEDS[feed]['cols'], p)
+                rows = read_csv_bytes(body, (FEEDS.get(feed) or META_FEEDS[feed])['cols'], p)
             except ValueError as e:
                 errs.append(str(e)); rc = 1; continue
             rel = f'snapshots/{feed}/{d}__{b[:12]}.csv'
@@ -346,7 +365,7 @@ class Snap:
                 fh.write(tip)
         _csv_append(dpath, DISP_OUT, new_d)
         st = 'parse_error' if rc else 'ok'
-        self._rec(st, tip=tip, tip_time=tip_time, since=since, received_utc=recv, new_list_files=len(new_fs),
+        self._rec(st, tip=tip, tip_time=tip_time, since=since, received_utc=recv, new_list_files=len(new_fs), prefetch_blobs=len(pre),
                   disp_versions=len(versions), new_disp_keys=len(new_d), baseline=baseline, errors=errs[:5])
         return rc
 

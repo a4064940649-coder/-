@@ -74,11 +74,17 @@ MON-C4D-B1～B3 稽核後依 D-079、D-081、D-082 修訂；待 MON-C4D-B 複審
 五、c4d_list_snap.py：全額交割／變更交易方法名單取得時間戳＋上游處置逐列首見（P7、P8；D-084 ②）
   $PY agents/c4d/tools/c4d_list_snap.py --repo <上游 clone> [--no-fetch]     → agents/c4d/list_pipeline/（只追加）
   $PY agents/c4d/tools/c4d_list_snap.py --pick tpex 2027-01-05 2027-01-04      → U-03／R-09 該用的名單檔（或「名單缺」）
-  只讀上游 clone 的 git 物件（data/universe/fulldelivery、data/universe/chtm、data/meta/disposal.csv），不連官方端點；
+  只讀上游 clone 的 git 物件（data/universe/fulldelivery、data/universe/chtm、data/meta/disposal.csv、data/meta/delisted.csv；
+  另補抓 exright／etfsplit／reduce／parvalue 新檔內容供 0050 除息檔產生程式），不連官方端點；
   每次 ≤ 2 次網路動作、間隔 ≥ 3.2 秒；403／429／307 → 未取得、結束碼 3、不重試。詳見檔頭說明與 agents/c4d/DATA_PREREQ_R8.txt。
   測試：python3 -I -B -W error::ResourceWarning agents/c4d/tools/test_c4d_list.py（本機假上游 git 倉庫，不連網）。
   trial_list_run/ 為 2026-12-09 試跑輸出。
 
-六、RUNBOOK.txt：排程執行者每時段的確切指令、commit／push、失敗記錄。
+六、c4d_archive_inputs.py：7.4(a) 每日封存輸入（格式寫死於 agents/c4d/ARCHIVE_FORMAT.txt；明文＋MANIFEST sha 鏈）
+  $PY agents/c4d/tools/c4d_archive_inputs.py --date D                 → agents/c4d/forward/inputs/D/＋INPUT_LOG.csv（只追加）
+  $PY agents/c4d/tools/c4d_archive_inputs.py --init --strategy-start S → inputs/_init/（一次）
+  測試：python3 -I -B -W error::ResourceWarning agents/c4d/tools/test_c4d_archive.py（合成資料；以引擎 v0.2 Inputs 實讀核對，不改引擎）。
 
-七、TEST_LOG.txt：測試、試跑與修訂紀錄。
+七、RUNBOOK.txt：排程執行者每時段的確切指令、commit／push、失敗記錄。
+
+八、TEST_LOG.txt：測試、試跑與修訂紀錄。

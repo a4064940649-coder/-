@@ -181,3 +181,25 @@ C4-D 工具測試與試跑紀錄（資料組＋GOV；2026-12-09 UTC）
   ../ARCHIVE_PROPOSAL.txt 9ab1aea354996ba93fe43491479021c108ae92c7819b3dd2cc1fda90a33db4e7
   ../DATA_PREREQ_R8.txt   63d5814d2430ab2242afcc781cdfe79af5a1fa1404a069e4009eb3e0f3eefce1
   c4d_disp_fetch.py／c4d_disp_verify.py／test_c4d_disp.py 未改（05e2b3e7…5a1a／e30205b0…f070／efbe33e7…4e）。
+
+==== 第七輪（引擎 v0.2 與 D-085 ④／D-086：封存格式寫死＋每日封存輸入程式）2026-12-09，不連網、未改草稿／引擎／governance、未 commit ====
+一、新增 ../ARCHIVE_FORMAT.txt（C4D-ARCHIVE-1，取代 ARCHIVE_PROPOSAL 的加密部分；提案檔頭已註記被取代）、c4d_archive_inputs.py、test_c4d_archive.py；
+    RUNBOOK 補 08:47 封存輸入、08:49 引擎 daily、0050 除息檔重產指令（build_raw_archives.py --out-dir 暫存 --tsd $TSD --install）；
+    執行者紀錄改名 ops/RUN_LOG.csv（引擎自用 forward/OPS_LOG.csv）。
+    c4d_list_snap.py 增：上游 data/meta/delisted.csv 整檔快照（feed delisted_meta，供 delisted 旗標）；exright／etfsplit／reduce／parvalue 新檔內容併入同一次補抓（不快照）。
+二、單元測試（合成資料；不讀真實價格；只看 raw/tsd_extra/daily 的 schema 與 manifest 欄位說明）
+  test_c4d_archive.py → Ran 10 tests，OK：_init＋daily 產出由引擎 v0.2 的 Inputs 實讀（鏈、sha、價格列、名單、處置、0050 事件皆可讀；
+    ref_price＝close−change 被引擎當 prev_close；分割 factor 4.0 → 引擎 ratio 4）；價格只收上市上櫃四碼＋0050、無成交欄空白、下市股每日帶列；
+    下市名單 PIT（恰 09:00 收到不用於當日）；收件窗（封存後收到的快照進下一日、window 相接）；逾時／重寫／非交易日／_init 重寫拒絕；
+    無價格列 → missing=["prices"] 且引擎視為封存缺日；快照 sha 不符拒絕且不留暫存；parquet 讀取（合成檔）；gzip 決定性。
+  test_c4d_list.py → Ran 12 tests，OK（+1：delisted_meta 快照與事件檔補抓）。test_c4d_disp.py → 51，OK（未改）。
+  比對的引擎版本：agents/c4d/engine/c4d_engine.py sha 740a34791083b3f28e5ad3c54eed13a547ec18b1bb8479f7c0bee08f795eb803（只 import 讀檔層，-B 不留快取）。
+三、與引擎假設不一致處：見 ../ARCHIVE_FORMAT.txt 第七節（9 項）。
+四、sha256
+  c4d_archive_inputs.py b1aa654b1aba2432ef9bb83c87c37dd4d6dae797f64bb8ec3540738e9412a0f2
+  test_c4d_archive.py   06ed983b845511970b271163602eaa2755866ef735cf0e0f564543034cb46a4d
+  c4d_list_snap.py      e05adabe11422e008f181e212bb1c9f96e522efd4e36aaa85d424052c29376d1
+  test_c4d_list.py      bfe1d3029329514720fe4049c7e607c02dbf416f862368e4f1c5d06d1047fd6f
+  RUNBOOK.txt           e6c860182d7ae945ba9b766c799c48e470c21cc573c5a3c3c10bb4031fe3852f
+  README.txt            b1c15e01fcb17bb63ece726dd678f44dd17fce55dd7edfaeaef3b24a16b9d5af
+  ../ARCHIVE_FORMAT.txt 0b06277183503f8f95a6694a3932211b6f4d248ec2104c4c74277e0077851deb
