@@ -1,0 +1,267 @@
+MON_AUDIT10 — 第十輪合併稽核（引擎 v0.3、草稿 v1.9、tools 第六～九輪、ARCHIVE_FORMAT；D-085～D-088）
+稽核：台股研究中心稽核組（MON）　日期：2026-12-09
+
+======================================================================
+〇、受審檔案（稽核前後 sha 相同，未改動）
+======================================================================
+  engine/c4d_engine.py          bb415d0ed8eca250…（v0.3）
+  engine/test_c4d_engine.py     57c70e504c55d4f4…
+  engine/README.txt             f003bec372f616e1…
+  engine/TEST_LOG.txt           5038e0e93545a99d…
+  PREREG_v1.9_DRAFT.txt         a59a7044710ff414…（與 D-088 記載相同）
+  ARCHIVE_FORMAT.txt            b2165c7481210858…（注意：草稿 1.4 引用的是 0b062771…，即第七輪舊版，見 B-2）
+  tools/c4d_archive_inputs.py   5cdf95e1a5d2bc86…
+  tools/c4d_e50_events.py       aa5dd1f55a53f929…
+  tools/c4d_list_snap.py        371c18fac41d6f9d…
+  tools/RUNBOOK.txt             cb8c11603100149c…
+  tools/README.txt              2a33cdf1ff55421a…
+  tools/TEST_LOG.txt            e0cc1100a63f1bf6…
+  tools/test_c4d_archive.py     06ed983b84551197…
+  tools/test_c4d_e50.py         cf3684f1bd8c6257…
+  tools/test_c4d_list.py        bfe1d30293295147…
+  c4d_disp_fetch.py、c4d_disp_verify.py、test_c4d_disp.py 與第五輪相同（05e2b3e7…／e30205b0…／efbe33e7…）。
+
+======================================================================
+一、結論
+======================================================================
+(a) 引擎 v0.3：1 項阻擋。
+    E-1：0050 分割當天如果分割資料沒有及時封存，當天淨值會暴跌約 75%，之後股數也會一直錯（實測永久少約 20%）。
+(b) 草稿 v1.9：5 項阻擋。
+    B-1：D-088 的三點裁決沒有寫進草稿。
+    B-2：資料來源的寫法與 ARCHIVE_FORMAT 的 sha 都還是舊的，與 D-087 ① 衝突。
+    B-3：「ref_price＝官方參考價」這句話與官方定義不符。
+    B-4：下市「結算日＝最後交易日次一營業日」這個等式不成立。
+    B-5：分割資料晚到時該怎麼處理，草稿沒有規定。
+(c) tools 第六～九輪：3 項阻擋。
+    C-1：RUNBOOK 沒有規定上游 clone 的位置。如果用的是共用的 raw/ 上游 clone，git fetch、update-ref、補抓內容都會寫入共用 raw/。
+         本輪 MON 讀上游程式碼時就實際發生了這件事，見第七節。
+    C-2：封存程式沒有實作 calendar_<年>.txt 的追加。
+    C-3：下市旗標只依代號比對，沒有比對市場、也沒有時間界限。結果目前仍在交易的 2301、2432、8011 會每天都被標成已下市。
+(d) ARCHIVE_FORMAT 與引擎讀檔層：2 項阻擋。
+    D-1：格式文件有三處與引擎或裁決不一致：missing 的語意、SEALED_LOG 的欄位、缺年度日曆檔這一項。
+    D-2：ref_price 的口徑在除權息、新上市、恢復交易這些「不比價」日是錯的（D-087 ⑤ 的核對結果是「不等於」）。
+D-087 ⑤ 兩項核對結果：
+  - ref_price＝close − change 只在一般比價日等於參考價。
+    依官方說明，漲跌價差是「當日收盤價與前一日收盤價比較」；除權、除息、新上市、恢復交易、前一日無收盤價這幾種情況都是「不比價」（X）。
+  - 上游 delist_date＝官方「終止上市日期」或「終止上櫃日期」，不是最後交易日。
+測試：五組全部通過，離線執行。引擎 54、disp 51、archive 10、e50 6、list 12。
+效能：用合成資料測 1,900 檔、500 個交易日，從頭重播一次約 28 秒，08:49 到 09:00 之間跑得完。
+
+======================================================================
+二、測試執行
+======================================================================
+執行方式：
+  - TMPDIR 指到 scratchpad；PATH 前面放 curl 樁；在 unshare -rn（無網路）下執行；python3 -I -B -W error::ResourceWarning。
+結果：
+  - engine/test_c4d_engine.py：Ran 54 tests，OK（9.9 秒）。
+  - tools/test_c4d_disp.py：51，OK。
+  - tools/test_c4d_archive.py：10，OK。第九輪 TEST_LOG 記的 4 項 NameError，在 v0.3 已經消失。
+  - tools/test_c4d_e50.py：6，OK。
+  - tools/test_c4d_list.py：12，OK。
+MON 另寫了 3 支探測程式，只用合成資料，已刪：
+  - p1：0050 分割資料晚到的情境，結果見 E-1。
+  - p2：效能測試，1,900 檔 × 120 日約 6 秒，× 500 日約 28 秒。
+  - p3：封存程式的下市旗標與 X0.00 的情境，結果見 C-3、D-2。
+
+======================================================================
+三、(a) 引擎 v0.3
+======================================================================
+3.1 D-086 H-1～H-4 與 MON 解讀的落實情況（逐項核對程式與測試）
+  - H-1：股利以除息日計，除息日是缺日或資料晚到時於之後補入帳，股數取除息日前一交易日收盤後的持股（etf_hist）。符合。
+    TestDividend 4 項、test_missing_etf_only_trades_and_defers_dividend。
+  - H-2：回看資料缺時，全部帳戶都不進場。符合。test_lookback_missing_no_entry_any_account。
+  - H-3：replay 可加 --late-gaps；compare 只接受不加逾時缺日的重播。符合。
+  - H-4：
+      - 下市標示，或連續 20 個封存日沒有價格列 → 結算；
+      - 結算價用最後收盤；
+      - 成本照出場成本計（drop 或順延旗標，4.2 級距與 D 級 0.70%）；
+      - 結算款在進場處理完之後才入帳；A 照樣補準備金。
+    符合，TestDelist 5 項。附註：D-086 原文寫「20 個交易日」，草稿與程式寫的是「20 個封存日」（缺日不計入）；後者比較晚結算。請總監確認以草稿為準即可，這一項不阻擋。
+  - _init 沒有時間戳的紀錄以 NO_TS 計入回看，使之後的事件變成非第一次。符合，test_init_history_without_timestamp_counts。
+  - 解讀 1、3、6 與 O-1：同一開盤的資金次序、A 第二次以上也套 R-07、σ60 不足時用 0.05、所有順延日 drop＝0。都符合。
+  - 回看涵蓋改成依市場分開，而且只採用「當日台北 09:00 前已收到」的快照（rc < cut）。這補上了 MON_AUDIT9 附註裡 src ≤ day 的 PIT 疑慮。
+  - 每日都從 strategy_start 全部重播；記股數 sha 與完整 sha；先前股數不符回 error 6；評估日以外拒絕 replay 與 compare（error 7）；每次執行都寫 OPS_LOG。
+    都符合 7.4(b)(d) 與 D-085 ④。
+  - 日曆追加（D-087 ②）：只能接下一個年度、已涵蓋的年度必須逐字相同；向前查下一交易日只用當時已封存的日曆（next_td_pit）；
+    缺年度日曆的日子記為封存缺。往後查的 td() 只在 L 帳戶用 td(start, 2)，而它一定落在判定日當天，所以逐日執行與重播的結果一致。
+    TestCalendarAppend 5 項。
+  - 讀檔層與 ARCHIVE_FORMAT 的對照見第六節。
+
+3.2 阻擋 E-1：0050 分割資料晚到時，淨值暴跌、股數永久錯誤
+  情境：
+    依 D-087 ③，「只缺 etf_0050_events 照常交易」。
+    另外，c4d_e50_events.py 執行失敗（結束碼 2 或 4）時會沿用舊的 derived 檔，等同事件缺漏。
+    如果缺的正好是分割事件，除權當天的價格已經是分割後價格，但持股還是分割前的股數。
+  實測（p1，合成資料，一拆四）：
+    - 資料準時：P|4.1 的淨值 d4 是 1,004,133，d5 是 998,901，d6 是 1,002,943。
+    - 資料晚到一天：
+        - d5 淨值 250,014（約 −75%）；
+        - d6 補乘倍數後淨值 791,807，之後一直少約 20%。
+      原因是 _etf_corporate 用 a['etf'] × ratio，連 d5 用分割後價格買賣的股數也一起乘上去了；而且 d5 為了進場賣 0050 時，股數也是用錯的口徑計算的。
+  影響：日報酬序列出現 −75% 與 +217% 的假跳動，r、DSR 與所有指標都會失真。
+  修正建議：
+    (1) 套用分割時，只對「除權日前一交易日收盤後的持股」補上 sh_ex × (ratio − 1)，不能把整個帳戶乘上倍數；
+    (2) 草稿要補規則（見 B-5）：在 0050 事件檔缺或過期的日子，如果 0050 當日 ref_price 低於前一收盤的 0.6 倍，而且還沒有已知的分割事件，
+        就把當日當作封存缺（不交易），等分割資料封存後再恢復；
+    (3) 補測試：分割資料晚到、分割當日有進場需要賣 0050。
+
+3.3 非阻擋
+  - N-1 sec_kind 合併：known() 以最後收到的版本為準。管道快照沒有 sec_kind 欄，可能把上游列上「非普通股」的 sec_kind 蓋掉。
+    四碼代號的非普通股很少，所以影響小，但建議改成：任一版本出現非「普通股」的 sec_kind 就排除（取嚴）。
+  - N-2 帶下市標示、但當天有成交價的列，程式一律當成未成交。建議在這種不一致時記錄或回錯誤碼，以免 C-3 這類資料錯誤無聲地影響結果。
+  - N-3 OPS_LOG 只記 Python 版本。D-088 ① 的版本鎖定：引擎只用標準函式庫，但建議 daily 把 config.json 鎖定的版本與實際版本比對，不符就記入 SEALED_LOG 的 status。
+
+======================================================================
+四、(b) 草稿 v1.9
+======================================================================
+B-1　D-088 的裁決沒有寫進草稿
+  - D-088 ①：7.4(d)(2) 和 17.9 仍然寫「MON 另在逐日執行的同一機器與 Python 版本重播」。D-088 ① 已改成「鎖定執行環境；在相同鎖定版本下重播即視為參照環境；版本不符的日子記『未完成（序列不一致）』」。
+    雲端每次都在新容器執行，現行條文做不到，最後會讓所有只有金額 sha 不同的日子都判為未完成。
+  - D-088 ②：條文仍寫「2027 年底前封存」，要改成「每年 12-01 前封存次年休市日曆，逾期即揭露」。
+  - D-088 ③：要寫明 SEALED_LOG 的欄位，包含 sha256_shares。
+B-2　資料來源寫法與 D-087 ① 衝突，ARCHIVE_FORMAT 的 sha 也是舊的
+  - 7.4(a) 仍寫價格來自「raw/tsd_extra/daily 延伸版本」，0050 事件「raw/e50_tr_official/etf_0050_events.csv 每日整檔複製」。
+    D-087 ① 之後，實際來源已改為 agents/c4d/forward/tsd_extra/daily 的專用複本，與 agents/c4d/forward/derived/etf_0050_events.csv（由 c4d_e50_events.py 產生，raw/ 的指名檔只作歷史比對基準）。
+  - 1.4 與版本紀錄引用的 ARCHIVE_FORMAT sha 是 0b062771…（第七輪版本）。現行檔是 b2165c74…，兩版的差異正好就是來源改寫與「08:47 價格缺 → missing」這兩處。
+B-3　「ref_price＝當日參考價（除權息日即除權息參考價）」不成立（D-087 ⑤）
+  - 依據（官方原文）：TWSE MI_INDEX 的 notes（MON 單次查詢，見第七節）：
+      「"漲跌價差"為當日收盤價與前一日收盤價比較。」
+      「"無比價"含前一日無收盤價、當日除權、除息、新上市、恢復交易者。」
+      「漲跌(+/-)欄位符號說明:+/-/X表示漲/跌/不比價。」
+  - 上游程式（fetch.py parse_twse_daily、adj_gap.py 的說明）：
+      - 只要符號欄沒有「-」就當正號，所以 X 被吃掉，上市不比價日存成 change＝0.0；
+      - 上櫃除權息日的 change 是空白。
+  - 結果：
+      - 上市除權息、新上市、恢復交易日：ref_price＝當日收盤（錯）；
+      - 上櫃除權息日：ref_price 空白，改用前一收盤，也就是除息前的價格（錯）。
+  - 影響：
+      - R-02 開盤漲停、R-04 開盤跌停的判定，在這些日子用錯基準。上市方面，漲跌停價變成以收盤 ±10% 計算，幾乎不會被判到，所以會在實際無法成交的漲停開盤買進、在跌停開盤賣出，屬於放寬；
+      - σ60 的當日報酬被算成 0；
+      - 4.1 的 gap 特徵失真。
+  - 修正建議（條文）：
+      - 參考價＝前一有成交日收盤，但當日有官方除權息資料時，改用其中的除權息參考價；上游 data/universe/exright 有逐檔 ref_price，與 c4d_e50_events 讀的是同一來源；
+      - 上市 change＝0 且收盤 ≠ 前收時視為不比價；
+      - 恢復交易與新上市沒有官方參考價時，當日不做漲跌停判定，改成「不進場、出場順延」（取嚴）；
+      - 引擎與 ARCHIVE_FORMAT 同步修改（見 D-2）。
+B-4　下市結算日的寫法（D-087 ⑤）
+  - 上游 delisted.py 抓的是 TWSE suspendListing 的「終止上市日期」與 TPEx deListed 的「終止上櫃日期」，所以 delist_date＝官方終止日。
+  - 合併、換股等情況，通常會先停止買賣幾個營業日才到終止日，最後交易日不一定是終止日的前一營業日。
+  - 因此 R-09(1)「結算日＝最後交易日的次一營業日，即第一個帶下市標示的封存日」，前後兩句不一定相等。
+  - 建議改為：「結算日＝第一個帶下市標示的封存日（標示依上游官方終止上市／上櫃日）；在此之前已連續 20 個封存日沒有價格列者，依 (4) 結算」，並揭露停止買賣期間報酬記為 0。
+B-5　分割資料晚到時的規則
+  - 7.4(c) 只寫「只缺 0050 事件 → 照常交易、除息延後入帳」，沒有涵蓋分割。要補 E-1 修正建議的 (1)(2)，並加入 7.5 的測試情境。
+非阻擋：
+  - 12.12 對明文封存限制的揭露、兩個重播並列、缺年度日曆記封存缺：內容妥當。
+  - 17.9 的位置欄「7.4(c)」等寫法與實際條文一致。
+
+======================================================================
+五、(c) tools 第六～九輪
+======================================================================
+5.1 有沒有寫入共用 raw/（逐步核對 RUNBOOK 第三節與程式碼）
+  - update_daily.py --out agents/c4d/forward/tsd_extra --only daily：所有寫入（parquet、_sources.tsv、_parts.tsv、SHA256SUMS、manifest.json）都在 --out 之下。
+    raw/tsd_extra 不會被寫入，前提是一定要帶 --out。
+  - c4d_e50_events.py：
+      - 只讀 raw/twt49u、上游 clone（GIT_NO_LAZY_FETCH＝1）和 raw/e50_tr_official（基準）；
+      - 只寫 agents/c4d/forward/derived/；
+      - 輸出路徑在 raw/ 底下就拒絕（有測試）。
+    事件種類只會產出「息」或「分割」，與引擎一致。
+  - c4d_list_snap.py：只寫 --out（預設 agents/c4d/list_pipeline）。
+  - c4d_archive_inputs.py：只寫 agents/c4d/forward/inputs 與 INPUT_LOG.csv。
+  - RUNBOOK：明文禁止 build_raw_archives.py（任何參數），也禁止寫入 raw/e50_tr_official、raw/twse_reduce；commit 的路徑不含 raw/。
+    一次性 cp -a 只讀 raw/tsd_extra/daily。
+    raw/tsd_extra、raw/twse_reduce、raw/e50_tr_official：沒有任何步驟寫入。
+C-1　上游 clone（$TSD）沒有指定位置
+  - RUNBOOK 只寫「TSD＝上游 tw-stock-data 的 no-checkout、blob:none clone」。
+  - 共用的 raw/jb7k6295r7-bot_tw-stock-data 正是這種 clone（partialclonefilter＝blob:none），而且其他管道也在用它。
+  - 如果執行者把 TSD 指到這裡，以下動作都會寫入共用 raw/：
+      - 第三節第 1 步 git fetch；
+      - 第 2 步 git update-ref refs/heads/main（移動共用 clone 的 main）；
+      - c4d_list_snap 與 update_daily 補抓內容；
+      - 在 blob:none clone 上讀缺內容的檔案時，git 會自動補抓（lazy fetch），也可能觸發 git gc --auto。
+    c4d_list_snap 只檢查 origin 網址，共用 clone 會通過檢查。
+  - 本輪 MON 用 git grep／git show 讀上游程式碼時，就實際在這個共用 clone 觸發了自動補抓與 gc（見第七節）。這個風險不是假設。
+  - 修正：
+      - RUNBOOK 寫死 C4-D 專用 clone 的路徑（例如 agents/c4d/forward/tsd_clone，並加入 git add 的排除）；
+      - c4d_list_snap、c4d_e50_events、RUNBOOK 的 update_daily 指令，在 --repo／--tsd 位於 raw/ 底下時一律拒絕；
+      - 所有讀取都設 GIT_NO_LAZY_FETCH＝1 與 -c gc.auto=0。
+C-2　封存程式沒有實作年度日曆追加
+  - 草稿 7.4(a) 與 D-087 ②、D-088 ② 都要求以 inputs/<D>/calendar_<年>.txt（列入 MANIFEST）追加次年休市日曆。引擎已經支援。
+  - 但 c4d_archive_inputs.py 的 daily() 不會產出這個檔，_init 的日曆只到最後一個連續年度。
+  - 工具 sha 在定版時就凍結，所以要在定版前補上：在有次年休市日檔、而且尚未封存過時，於當日封存附上該年的 calendar_<年>.txt，並補測試。
+C-3　下市旗標沒有比對市場、也沒有時間界限，會誤標仍在交易的股票
+  - price_rows 只看「code 在下市名單內、而且 delist_date ≤ D」，就標 delisted＝1。delisted_map 也只以代號為鍵。
+  - 用上游中繼資料核對（只看 data/meta 的代號、日期、last_seen，沒有讀任何價格）：
+      delisted.csv 有 3 個四碼代號的下市日早於它們目前的最後交易日：
+      - 2301（2002-11-04，twse）；
+      - 2432（2008-09-01，twse）；
+      - 8011（2004-08-03，tpex，現在在 twse）。
+    這些是代號重用或舊的公司行動，但這 3 檔今天都還在交易。
+  - p3 合成驗證：代號帶 2002 年的下市日、當日有成交，產出 delisted＝1。
+  - 後果：這些股票在引擎中永遠是「未成交」。它們的處置事件永遠不進場（U-05、U-06 判定不合格），也從 V60 名次中消失。
+  - 修正：
+      - 下市標示只在 delist_date ≤ D ≤ delist_date＋400 日曆日時成立；
+      - 市場必須相符；
+      - 該代號在 delist_date 之後如果還有成交，就不標示，並記入 notes；
+      - 引擎配合 N-2。補測試。
+非阻擋：
+  - RUNBOOK 檔頭仍寫「PREREG v1.7、D-081～D-084」；
+  - D-088 ① 要求鎖定 Python 版本，但 RUNBOOK 的 python3 沒有指定版本；
+  - D-088 ③ 的 SEALED_LOG sha256_shares 欄位沒有在 RUNBOOK 寫明。
+
+======================================================================
+六、(d) ARCHIVE_FORMAT 與引擎讀檔層
+======================================================================
+一致的部分（逐項核對引擎 Inputs 與封存程式）：
+  - 價格檔欄位、market 小寫轉大寫、value 為整數、open／close 空白表示無成交；
+  - MANIFEST：format、prev_manifest_sha256 鏈（逾時日照樣驗證並推進）、files 的 sha、acquired_utc；
+  - disp/<UTC 時戳>_<market>.csv：檔名解析與毫秒時戳；試跑快照的欄位與 market 值相符；
+  - disp_upstream_firstseen：欄位相符；收到時間取 min(received_utc, upstream_commit_time)，baseline 列不取上游時間；
+  - lists/<feed>/<資料日期>__<blob12>.csv：chtm 以 changed 或 managed 判定；
+  - _init：calendar、prices_hist.csv.gz、disposal_history.csv（含 NO_TS）、coverage.json（依市場）、lists、etf_0050_events；
+  - etf_0050_events：息用 value，分割用 factor（必須是 ≥ 2 的整數），其他種類回錯誤碼 2。
+D-1　格式文件有三處與引擎或裁決不一致
+  - 第二節「missing 非空 → 引擎把 D 整日當封存缺」，與 D-087 ③ 和引擎的「只缺 etf_0050_events 照常交易」相反。第七節仍把這一項列為「建議」。
+  - 第一節列的 SEALED_LOG 欄位沒有 sha256_shares；引擎的 SEALED_COLS 有，D-088 ③ 也要求要有。
+  - 第三節沒有列 calendar_<年>.txt 這個檔（只在第七節第 3 點的建議裡出現），與草稿 7.4(a)、引擎 CAL_RE 不一致。
+  - 第七節的落差清單應改成「已處理／待處理」的狀態。
+D-2　ref_price 的口徑（與 B-3 同一個問題，D-087 ⑤）
+  - 第三節第 1 項寫「除權息日、減資恢復日官方漲跌價差以參考價為基準，故本欄即為除權息參考價」，與官方 notes 相反。
+  - p3 實證：上市 X0.00 的情境（change＝0、close≠前收）產出的 ref_price＝當日收盤。
+  - 修正見 B-3。封存程式要加：不比價判定、從 exright 取除權息參考價、恢復交易與新上市留空並加旗標；引擎相應處理旗標。
+
+======================================================================
+七、網路與副作用紀錄（照實揭露）
+======================================================================
+  1. 官方查詢 1 次（D-087 ⑤ 授權）：2026-12-09 約 06:50 UTC，GET www.twse.com.tw /rwd/zh/afterTrading/MI_INDEX?date=20250102&type=ALLBUT0999&response=json。
+     - HTTP 200，沒有重導；
+     - 只解析並印出 notes 欄位，沒有讀或印任何價格數值；
+     - 下載的檔案用完立即刪除；
+     - 沒有遇到 403、429 或 307。
+  2. 非預期副作用（MON 的疏失）：
+     - 為了讀上游程式碼（delisted.py、fetch.py、adj_gap.py）和 data/meta 的代號清單，MON 在共用的 raw/jb7k6295r7-bot_tw-stock-data
+       （blob:none 部分 clone）執行了 git grep／git show，沒有加 GIT_NO_LAZY_FETCH。
+     - 結果：
+         - 06:48:52～06:49:16 UTC 之間，git 自動向 github.com 上游補抓了約 20 餘個缺少的 blob，每個 blob 一個 pack，間隔小於 3.2 秒；
+         - 同時觸發了 git gc --auto，重新打包物件（出現 233 MB 的新 pack）。
+     - 核對結果：HEAD 與 refs/remotes/origin/main 都沒變（3223a615…），工作樹沒變，只有 .git/objects 增加或重新打包。
+     - 沒有連到官方端點。
+     - 之後的指令已全部加上 -c gc.auto=0。
+     - 這件事正好說明了 C-1 的風險。是否需要清理或重建該 clone，請資料組評估。
+  3. 其他：
+     - 測試全部在無網路環境執行；
+     - 沒有改任何受審檔（sha 已核對）；
+     - 沒有 commit 或 push；
+     - 沒有讀 2026-08-10 以後處置事件的價格、報酬或績效；
+     - 沒有讀禁讀區；
+     - scratchpad 暫存檔已刪除。
+
+======================================================================
+八、建議處理順序（仍可趕上 01-22／01-29）
+======================================================================
+  - 研究員：
+      - E-1、B-1～B-5 寫成 v1.10；
+      - 引擎配合 D-2、N-2（建議 01-08 前交）。
+  - 資料組：
+      - C-1～C-3、D-1、D-2：封存程式、RUNBOOK、ARCHIVE_FORMAT 改版，同樣建議 01-08 前交；
+      - 評估第七節第 2 點對共用 clone 的影響。
+  - MON：01-15 前複審。
