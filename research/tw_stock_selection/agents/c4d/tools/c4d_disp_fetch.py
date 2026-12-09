@@ -1,51 +1,69 @@
 #!/usr/bin/env python3
-"""C4-D 每日處置名單抓取（資料組；PREREG v1.2 14.1(1)；D-077 ④⑦⑧）。
+"""C4-D 每日處置名單抓取（資料組；PREREG v1.3／v1.4 14.1(1)；D-077 ④⑦⑧、D-078 M2、D-079 B-1～B-3）。
 
 來源（只用上游 tw-stock-data suspend.py 既有的兩個官方端點，不開新來源）：
   上市 https://www.twse.com.tw/rwd/zh/announcement/punish?startDate=YYYYMMDD&endDate=YYYYMMDD&response=json
   上櫃 https://www.tpex.org.tw/www/zh-tw/bulletin/disposal?startDate=YYYY/MM/DD&endDate=YYYY/MM/DD&response=json
   （兩站日期格式相反；寫錯不報錯、會回「今天」——以回應自報日期核對，不符整發丟棄。）
+  User-Agent 為中性字串（見 UA），不偽裝瀏覽器。
+
+模式（D-079 B-1；寫在輸出目錄的 MODE 檔，不是執行參數；一經寫入不可改）：
+  forward   ＝前推（F 段每日管道；固定目錄 agents/c4d/disp_pipeline/）：D-078 M2——
+              某站在某台北查詢日被擋後，當日最多再重試 3 次（被擋累計 4 次即當日停止），每次與上次請求間隔 ≥ 10 分鐘；
+              次一台北查詢日自動恢復，跨日不累計、不永久停止。只能用基準日區間（不得 --start/--end）。
+  prefreeze ＝定版前核對（固定目錄 agents/c4d/verify_official/，MON 於 2027-01-01 後整月查詢；D-079 B-3）：D-077 ④＋7.1——
+              被擋後隔 ≥ 24 小時才可單次重試；每個順延窗（～2027-01-29、～02-28、～03-31，台北日期）最多重試 3 次，
+              窗切換自動歸零，不需人手；2027-03-31 後上市不再查詢（D-078 M2：C4-D 縮為只做上櫃）。
+  其他目錄（測試、試跑）須先以 --init-mode 寫入 MODE（只可寫一次；固定目錄不可用）。兩種模式都沒有任何繞過參數；
+  狀態目錄固定為 <out>/.state，不可另指。
 
 查詢區間：起＝基準日 − lookback 個日曆日（預設 30）；終＝基準日之後第 N 個營業日（預設 10；D-077 ⑦）。
-  官方端點依「處置期間」篩選，終點只到當天會漏掉次一營業日才開始的處置（GOV_DATA_PREREQ 3.5）。
   營業日＝週一～週五扣除證交所休市日（raw/official/twse_holiday 的 holidaySchedule JSON；缺年份時退回只扣週末並記錄）。
-  週五與連假前一個交易日加查：排程另跑一次並加 --extra（README）；每次執行都在紀錄中寫 needs_extra（次一交易日距今 >1 日曆日）。
+  排定時段（--slot；寫入 runs.jsonl 供 MON 核對漏跑）：18:30（每交易日）、23:30（週五與連假前，--extra）、08:15（每交易日開盤前）、
+  retry（forward 當日被擋後的重試；當日未被擋或已成功即不發請求）、backfill（管道上線前單次回補，核對時揭露該段不測 PIT）、manual。
 
 輸出（--out 目錄；全部 append-only，既有檔不覆寫）：
   snapshots/<UTC 時戳>_<market>.csv  每次每市場一檔，只有名單欄位：
       market,code,name,announce_date,start_date,end_date,cumulative,reason,measure,content,first_seen_utc,received_utc
       （measure／content＝官方「處置措施」「處置內容」原文，取得到才填；價格、本益比、編號、備註等欄位解析時即丟棄，不落檔、不顯示）
   snapshots/<同名>.csv.sha256 與 SHA256SUMS（追加）；原始回應不落檔，只記 sha256。
-  first_seen.csv  鍵 (market,code,announce_date,start_date,end_date) 第一次收到的 UTC 時間；只追加新鍵。
-  runs.jsonl      每次請求一行（URL、HTTP 碼、bytes、原始回應 sha256、開始／收到時間、與上一請求間隔、結果）。
-  unfetched.jsonl 「未取得」紀錄（被擋、冷卻中、達重試上限、網路錯誤、回應不符）。
-狀態（--state 目錄，預設 <out>/.state）：.last_request（請求間隔）、.fetch.lock（跨程序互斥）、host_blocks.json（被擋紀錄）。
+  first_seen.csv  鍵 (market,code,announce_date,start_date,end_date) 第一次收到的 UTC 時間；快照寫成功後才追加新鍵。
+  runs.jsonl      每次每市場一行（模式、時段、URL、HTTP 碼、原始回應 sha256、時間、間隔、結果）。
+  unfetched.jsonl 「未取得」紀錄（被擋、冷卻、達上限、網路錯誤、回應不符、解析錯誤）。
+  vanished.jsonl  前次快照有、本次查詢區間應涵蓋卻消失的鍵（撤銷／更正偵測，供事件帳揭露）。
+狀態（<out>/.state）：.last_request（請求間隔）、.fetch.lock、.write.lock、attempts.json（每站每次請求結果）。
 
-限流與被擋（D-077 ④；14.1(1)）：
-  相鄰請求開始時間 ≥ 3.2 秒（跨程序檔案鎖）。不跟重導。
-  403、429、證交所 307（限流），或 200 但內容為安全性／挑戰頁 → 記「未取得」，該站本次不再請求，不重試、不繞過，結束碼 3。
-  被擋後 24 小時內再執行 → 不發請求，記「未取得（冷卻中）」，結束碼 3。
-  同一站被擋次數累計達 4（首次＋D-077 ④ 的 3 次重試）→ 不再請求，記「達重試上限，回報總監」，結束碼 3；
-  解除須總監裁定後由人手動編輯 host_blocks.json（程式不提供繞過參數）。某站成功取得後，其被擋紀錄移入 history。
-結束碼：0 全部取得；1 解析或程式錯誤（該市場不落檔）；2 其他未取得（網路錯誤、非 200、回應日期不符等）；3 被擋／冷卻／達上限。多種並存取最大。
+結束碼：0 全部取得（或 retry 時段無需重試）；1 解析或程式錯誤；2 其他未取得；3 被擋／冷卻／達上限。多種並存取最大。
+間隔：相鄰請求開始時間 ≥ 3.2 秒（跨程序檔案鎖）。不跟重導。被擋（403、429、證交所 307、200 挑戰頁）→ 本站本次停止、本次執行內不重試。
 
 用法：
-  python3 -I -B c4d_disp_fetch.py --out DIR [--asof YYYY-MM-DD] [--markets twse,tpex] [--lookback-days 30] [--ahead-bd 10] [--extra]
-  python3 -I -B c4d_disp_fetch.py --out DIR --start 2026-12-01 --end 2027-01-15   （指定查詢區間，例如 12 月整月核對）
+  python3 -I -B c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 18:30
+  python3 -I -B c4d_disp_fetch.py --out agents/c4d/verify_official --slot manual --start 2026-12-01 --end 2027-01-15
   python3 -I -B c4d_disp_fetch.py --out DIR --register-block www.twse.com.tw 2026-12-09T04:47:41Z "307（GOV_DATA_PREREQ 4.1）"
-      （把程式外已發生的被擋事件記入狀態，使 24 小時冷卻與重試上限照算；不發請求）
+      （把程式外已發生的被擋事件記入狀態，使該模式的間隔與次數照算；不發請求）
 """
 from __future__ import annotations
 import argparse, contextlib, csv, datetime as dt, glob, hashlib, io, json, os, re, subprocess, sys, tempfile, time, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+C4D = os.path.dirname(HERE)                                            # agents/c4d
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))          # research/tw_stock_selection
 HOLIDAY_DIR = os.path.join(ROOT, 'raw', 'official', 'twse_holiday')
-UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+PIPELINE_DIR = os.path.join(C4D, 'disp_pipeline')
+OFFICIAL_DIR = os.path.join(C4D, 'verify_official')
+CANON_MODE = {os.path.realpath(PIPELINE_DIR): 'forward', os.path.realpath(OFFICIAL_DIR): 'prefreeze'}
+MODES = ('forward', 'prefreeze')
+SLOTS = ('18:30', '23:30', '08:15', 'retry', 'backfill', 'manual')
+UA = 'c4d-disp-fetch/1.1 (research data pipeline; curl)'
 GAP = 3.2
-COOLDOWN_H = 24
-MAX_BLOCKS = 4                     # 首次被擋＋最多 3 次重試（D-077 ④）
 TPE = dt.timezone(dt.timedelta(hours=8))
+# prefreeze（D-077 ④、7.1）
+PF_COOLDOWN_H = 24
+PF_MAX_BLOCKS = 4                  # 每窗：首次被擋＋最多 3 次重試
+PF_WINDOWS = [('W1', dt.date(2027, 1, 29)), ('W2', dt.date(2027, 2, 28)), ('W3', dt.date(2027, 3, 31))]
+# forward（D-078 M2、D-079 B-1）
+FW_MAX_BLOCKS = 4                  # 每台北查詢日：首次被擋＋最多 3 次重試
+FW_RETRY_GAP_MIN = 10
 ENDPOINTS = {
     'twse': ('www.twse.com.tw', 'https://www.twse.com.tw/rwd/zh/announcement/punish?startDate={s}&endDate={e}&response=json', '%Y%m%d'),
     'tpex': ('www.tpex.org.tw', 'https://www.tpex.org.tw/www/zh-tw/bulletin/disposal?startDate={s}&endDate={e}&response=json', '%Y/%m/%d'),
@@ -225,61 +243,157 @@ def curl_transport(url):
     return dict(code=code, ctype=ctype, location=loc, body=body, rc=cp.returncode, err=(cp.stderr or '')[-300:])
 
 
+
+def parse_ts(s):
+    return dt.datetime.fromisoformat(str(s).replace('Z', '+00:00'))
+
+
+def tpe_date(t):
+    return t.astimezone(TPE).date()
+
+
+def pf_window(d):
+    for name, last in PF_WINDOWS:
+        if d <= last:
+            return name
+    return None
+
+
+def resolve_mode(out, init_mode=None):
+    """MODE 檔決定模式；固定目錄的模式寫死；其他目錄只能以 --init-mode 寫一次。"""
+    real = os.path.realpath(out)
+    p = os.path.join(out, 'MODE')
+    cur = None
+    if os.path.exists(p):
+        with open(p, encoding='utf-8') as fh:
+            cur = fh.read().strip()
+        if cur not in MODES:
+            raise SystemExit(f'拒絕：{p} 內容不是 {MODES}')
+    if real in CANON_MODE:
+        if init_mode:
+            raise SystemExit('拒絕：固定目錄的模式寫死，不可 --init-mode')
+        want = CANON_MODE[real]
+        if cur and cur != want:
+            raise SystemExit(f'拒絕：{p} 為 {cur}，固定目錄須為 {want}')
+        if not cur:
+            os.makedirs(out, exist_ok=True)
+            with open(p, 'x', encoding='utf-8') as fh:
+                fh.write(want + '\n')
+        return want
+    if init_mode:
+        if cur:
+            raise SystemExit(f'拒絕：{p} 已是 {cur}，模式一經寫入不可改')
+        if init_mode not in MODES:
+            raise SystemExit(f'未知模式 {init_mode}')
+        os.makedirs(out, exist_ok=True)
+        with open(p, 'x', encoding='utf-8') as fh:
+            fh.write(init_mode + '\n')
+        return init_mode
+    if not cur:
+        raise SystemExit(f'拒絕：{out} 沒有 MODE 檔；非固定目錄須先 --init-mode forward|prefreeze')
+    return cur
+
+
 class Runner:
-    def __init__(self, out, state=None, transport=curl_transport, clock=time.time, sleep=time.sleep):
+    def __init__(self, out, mode=None, transport=curl_transport, clock=time.time, sleep=time.sleep):
         self.out = out
-        self.state = state or os.path.join(out, '.state')
+        self.mode = resolve_mode(out) if mode is None else mode
+        if self.mode not in MODES:
+            raise SystemExit(f'未知模式 {self.mode}')
+        self.state = os.path.join(out, '.state')
         self.transport, self.clock, self.sleep = transport, clock, sleep
         os.makedirs(os.path.join(out, 'snapshots'), exist_ok=True)
         os.makedirs(self.state, exist_ok=True)
         self.n_requests = 0
 
+    def now(self):
+        return dt.datetime.fromtimestamp(self.clock(), dt.timezone.utc)
+
     # ---- 狀態檔
     def _p(self, *a):
         return os.path.join(*a)
 
-    def blocks(self):
+    def attempts(self):
         try:
-            with open(self._p(self.state, 'host_blocks.json'), encoding='utf-8') as fh:
+            with open(self._p(self.state, 'attempts.json'), encoding='utf-8') as fh:
                 return json.load(fh)
-        except Exception:
+        except FileNotFoundError:
             return {}
 
-    def save_blocks(self, b):
-        tmp = self._p(self.state, 'host_blocks.json.tmp')
+    def add_attempt(self, host, rec):
+        a = self.attempts(); a.setdefault(host, []).append(rec)
+        tmp = self._p(self.state, 'attempts.json.tmp')
         with open(tmp, 'w', encoding='utf-8') as fh:
-            json.dump(b, fh, ensure_ascii=False, indent=1)
-        os.replace(tmp, self._p(self.state, 'host_blocks.json'))
+            json.dump(a, fh, ensure_ascii=False, indent=1)
+        os.replace(tmp, self._p(self.state, 'attempts.json'))
 
     def register_block(self, host, ts, why):
-        b = self.blocks(); h = b.setdefault(host, {'active': [], 'history': []})
-        h['active'].append(dict(ts=ts, why=why, source='register-block（程式外事件）'))
-        self.save_blocks(b)
+        parse_ts(ts)
+        self.add_attempt(host, dict(ts=ts, result='blocked', why=why, source='register-block（程式外事件）', mode=self.mode))
 
-    def gate(self, host, now):
-        """回 None（可請求）或未取得原因。"""
-        act = self.blocks().get(host, {}).get('active', [])
-        if len(act) >= MAX_BLOCKS:
-            return f'blocked_limit：被擋 {len(act)} 次已達上限（首次＋3 次重試，D-077 ④），不再請求，回報總監'
-        if act:
-            last = dt.datetime.fromisoformat(act[-1]['ts'].replace('Z', '+00:00'))
-            if (now - last).total_seconds() < COOLDOWN_H * 3600:
-                return f'cooldown：上次被擋 {act[-1]["ts"]}（{act[-1]["why"]}）未滿 {COOLDOWN_H} 小時，不發請求'
+    def _since_ok(self, host):
+        """最後一次成功之後的請求紀錄（含被擋與失敗）。"""
+        att = self.attempts().get(host, [])
+        last_ok = max((i for i, x in enumerate(att) if x['result'] == 'ok'), default=-1)
+        return att[last_ok + 1:]
+
+    def gate(self, host, now, slot):
+        """回 (None 可請求 | 'skip' 無需請求 | 原因字串)。"""
+        pend = self._since_ok(host)
+        blocks = [x for x in pend if x['result'] == 'blocked']
+        if self.mode == 'forward':
+            today = tpe_date(now)
+            bt = [x for x in blocks if tpe_date(parse_ts(x['ts'])) == today]
+            if slot == 'retry' and not bt:
+                return 'skip'
+            if bt:
+                if len(bt) >= FW_MAX_BLOCKS:
+                    return (f'forward_day_limit：台北查詢日 {today} 已被擋 {len(bt)} 次（首次＋3 次重試，D-078 M2），'
+                            '當日不再請求；次一查詢日自動恢復')
+                last = max(parse_ts(x['ts']) for x in pend)
+                if (now - last).total_seconds() < FW_RETRY_GAP_MIN * 60:
+                    return f'forward_gap：距上次請求 {last.isoformat()} 未滿 {FW_RETRY_GAP_MIN} 分鐘（D-079 B-1），不發請求'
+            return None
+        # prefreeze
+        if slot == 'retry':
+            return 'prefreeze 模式不用 retry 時段'
+        win = pf_window(tpe_date(now))
+        if win is None and host == ENDPOINTS['twse'][0]:
+            return 'prefreeze_after_w3：2027-03-31 後上市不再查詢（D-078 M2：C4-D 縮為只做上櫃）'
+        bw = [x for x in blocks if pf_window(tpe_date(parse_ts(x['ts']))) == win]
+        if len(bw) >= PF_MAX_BLOCKS:
+            return (f'prefreeze_window_limit：順延窗 {win} 已被擋 {len(bw)} 次（首次＋3 次重試，D-077 ④），'
+                    '本窗不再請求；下一順延窗自動恢復（7.1）')
+        if blocks:
+            last = parse_ts(blocks[-1]['ts'])
+            if (now - last).total_seconds() < PF_COOLDOWN_H * 3600:
+                return f'prefreeze_cooldown：上次被擋 {blocks[-1]["ts"]}（{blocks[-1].get("why", "")}）未滿 {PF_COOLDOWN_H} 小時，不發請求'
         return None
 
     def append(self, name, obj):
         with open(self._p(self.out, name), 'a', encoding='utf-8') as f:
             f.write(json.dumps(obj, ensure_ascii=False) + '\n')
 
+    def unfetched(self, rec):
+        self.append('runs.jsonl', rec); self.append('unfetched.jsonl', rec)
+
     @contextlib.contextmanager
-    def slot(self):
+    def lock(self, name):
         import fcntl
-        with open(self._p(self.state, '.fetch.lock'), 'a') as lk:
+        with open(self._p(self.state, name), 'a') as lk:
             fcntl.flock(lk, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lk, fcntl.LOCK_UN)
+
+    @contextlib.contextmanager
+    def slot_lock(self):
+        with self.lock('.fetch.lock'):
             try:
                 with open(self._p(self.state, '.last_request')) as fh:
                     last = float(fh.read())
-            except Exception:
+            except (FileNotFoundError, ValueError):
                 last = 0.0
             d = GAP - (self.clock() - last)
             if d > 0:
@@ -287,28 +401,29 @@ class Runner:
             start = self.clock()
             with open(self._p(self.state, '.last_request'), 'w') as f:
                 f.write('%.6f' % start)
-            try:
-                yield dict(start=start, gap_prev=(round(start - last, 3) if last else None), slept=round(max(d, 0), 3))
-            finally:
-                fcntl.flock(lk, fcntl.LOCK_UN)
+            yield dict(start=start, gap_prev=(round(start - last, 3) if last else None), slept=round(max(d, 0), 3))
 
     # ---- 一個市場
-    def fetch_market(self, market, s, e, run_meta):
+    def fetch_market(self, market, s, e, run_meta, slot='manual'):
         host, tmpl, fmt = ENDPOINTS[market]
         url = tmpl.format(s=s.strftime(fmt), e=e.strftime(fmt))
         u = urllib.parse.urlsplit(url)
         if u.scheme != 'https' or u.hostname not in ALLOWED_HOSTS:
             raise SystemExit(f'拒絕：主機不在白名單 {u.hostname}')
-        base = dict(run_meta, market=market, url=url)
-        why = self.gate(host, now_utc())
+        base = dict(run_meta, mode=self.mode, slot=slot, market=market, url=url)
+        now = self.now()
+        why = self.gate(host, now, slot)
+        if why == 'skip':
+            self.append('runs.jsonl', dict(base, ts=iso(now), result='無需重試', status='skip', requested=False,
+                                            reason='retry 時段：本台北查詢日未被擋或已成功'))
+            return 0, None
         if why:
-            rec = dict(base, ts=iso(now_utc()), result='未取得', status='blocked', reason=why, requested=False)
-            self.append('runs.jsonl', rec); self.append('unfetched.jsonl', rec)
+            self.unfetched(dict(base, ts=iso(now), result='未取得', status='blocked', reason=why, requested=False))
             return 3, None
-        with self.slot() as info:
+        with self.slot_lock() as info:
             r = self.transport(url)
             self.n_requests += 1
-        recv = now_utc()
+        recv = self.now()
         body = r['body'] or b''
         sha = hashlib.sha256(body).hexdigest()
         head = body[:8000]
@@ -317,86 +432,118 @@ class Runner:
         rec = dict(base, start_utc=iso(dt.datetime.fromtimestamp(info['start'], dt.timezone.utc)), received_utc=iso(recv),
                    gap_prev_start_s=info['gap_prev'], http=r['code'], ctype=r['ctype'], location=r.get('location', ''), bytes=len(body),
                    raw_sha256=sha, curl_rc=r['rc'], requested=True)
+        att = dict(ts=iso(recv), mode=self.mode, slot=slot, http=r['code'])
         blocked = r['code'] in ('403', '429') or (market == 'twse' and r['code'] == '307') or (r['code'] == '200' and challenge)
         if blocked:
-            b = self.blocks(); h = b.setdefault(host, {'active': [], 'history': []})
-            h['active'].append(dict(ts=iso(recv), why=f'HTTP {r["code"]}' + ('（挑戰頁）' if challenge else ''), source='c4d_disp_fetch'))
-            self.save_blocks(b)
-            rec.update(result='未取得', status='blocked', reason=f'HTTP {r["code"]}{"／挑戰頁" if challenge else ""}：不重試、不繞過；本站本次停止')
-            self.append('runs.jsonl', rec); self.append('unfetched.jsonl', rec)
+            why = f'HTTP {r["code"]}' + ('（挑戰頁）' if challenge else '')
+            self.add_attempt(host, dict(att, result='blocked', why=why))
+            rec.update(result='未取得', status='blocked', reason=f'{why}：本站本次停止，本次執行內不重試、不繞過')
+            self.unfetched(rec)
             return 3, None
         if r['code'] != '200' or r['rc'] != 0 or not body:
+            self.add_attempt(host, dict(att, result='fail'))
             rec.update(result='未取得', status='fail', reason=f'HTTP {r["code"]} curl_rc {r["rc"]} {r.get("err", "")[:120]}')
-            self.append('runs.jsonl', rec); self.append('unfetched.jsonl', rec)
+            self.unfetched(rec)
             return 2, None
         try:
             payload = json.loads(body.decode('utf-8'))
         except Exception as ex:
+            self.add_attempt(host, dict(att, result='fail'))
             rec.update(result='未取得', status='fail', reason=f'JSON 解析失敗 {type(ex).__name__}')
-            self.append('runs.jsonl', rec); self.append('unfetched.jsonl', rec)
+            self.unfetched(rec)
             return 2, None
         _f, _r, echo = table_of(payload) if isinstance(payload, dict) else (None, None, [])
         ok, echo_s = echo_ok(echo, s)
         rec['echo'] = echo_s
         if not ok:
+            self.add_attempt(host, dict(att, result='fail'))
             rec.update(result='未取得', status='fail', reason='回應自報日期與查詢起日不符（日期格式錯誤時官方會回今天），整發丟棄')
-            self.append('runs.jsonl', rec); self.append('unfetched.jsonl', rec)
+            self.unfetched(rec)
             return 2, None
         try:
             rows = parse_payload(market, payload)
         except ParseError as ex:
-            rec.update(result='解析錯誤', status='parse_error', reason=str(ex)[:300])
-            self.append('runs.jsonl', rec)
+            self.add_attempt(host, dict(att, result='fail'))
+            rec.update(result='未取得', status='parse_error', reason=f'解析錯誤：{str(ex)[:300]}')
+            self.unfetched(rec)
             return 1, None
         del payload, body                               # 原始回應（含價格欄）不保留
-        snap = self.write_snapshot(market, rows, recv)
-        b = self.blocks()
-        if host in b and b[host].get('active'):
-            b[host]['history'] += [dict(x, cleared=iso(recv)) for x in b[host]['active']]; b[host]['active'] = []
-            self.save_blocks(b)
+        self.add_attempt(host, dict(att, result='ok'))
+        with self.lock('.write.lock'):
+            prev = self.last_ok_snapshot(market)
+            snap = self.write_snapshot(market, rows, recv)
         rec.update(result='取得', status='ok', n_rows=len(rows), snapshot=os.path.relpath(snap[0], self.out), snapshot_sha256=snap[1],
                    n_new_keys=snap[2])
         self.append('runs.jsonl', rec)
+        if prev:
+            self.check_vanished(market, prev, rows, s, e, rec)
         return 0, rows
 
+    def last_ok_snapshot(self, market):
+        p = self._p(self.out, 'runs.jsonl')
+        if not os.path.exists(p):
+            return None
+        last = None
+        with open(p, encoding='utf-8') as fh:
+            for line in fh:
+                r = json.loads(line)
+                if r.get('market') == market and r.get('status') == 'ok':
+                    last = r['snapshot']
+        return last
+
+    def check_vanished(self, market, prev_rel, rows, s, e, rec):
+        with open(self._p(self.out, prev_rel), encoding='utf-8') as fh:
+            prev = list(csv.DictReader(fh))
+        cur = {tuple(r[c] for c in KEY_COLS) for r in rows}
+        s_, e_ = s.isoformat(), e.isoformat()
+        for r in prev:
+            k = tuple(r[c] for c in KEY_COLS)
+            if k not in cur and r['end_date'] >= s_ and r['start_date'] <= e_:
+                self.append('vanished.jsonl', dict(market=market, key=dict(zip(KEY_COLS, k)), first_seen_utc=r['first_seen_utc'],
+                                                   prev_snapshot=prev_rel, snapshot=rec['snapshot'], detected_utc=rec['received_utc'],
+                                                   query_start=s_, query_end=e_, note='前次快照有、本次查詢區間應涵蓋卻消失（撤銷或更正）'))
+
     def write_snapshot(self, market, rows, recv):
+        """先寫快照（存在即拒絕），成功後才追加 first_seen 新鍵（MON B-S4）。"""
         fs_path = self._p(self.out, 'first_seen.csv')
         seen = {}
         if os.path.exists(fs_path):
             with open(fs_path, encoding='utf-8') as fh:
                 for r in csv.DictReader(fh):
                     seen.setdefault(tuple(r[k] for k in KEY_COLS), r['first_seen_utc'])
-        new = []
         ts = iso(recv)
+        new = []
         for r in rows:
             k = tuple(r[c] for c in KEY_COLS)
-            if k not in seen:
-                seen[k] = ts; new.append(k)
-        if new:
-            hdr = not os.path.exists(fs_path)
-            with open(fs_path, 'a', encoding='utf-8', newline='') as f:
-                w = csv.writer(f)
-                if hdr:
-                    w.writerow(KEY_COLS + ['first_seen_utc'])
-                for k in new:
-                    w.writerow(list(k) + [ts])
+            if k not in seen and k not in new:
+                new.append(k)
+        fs_of = lambda k: seen.get(k, ts)
         stamp = recv.strftime('%Y%m%dT%H%M%S') + f'{recv.microsecond // 1000:03d}Z'
         path = self._p(self.out, 'snapshots', f'{stamp}_{market}.csv')
-        if os.path.exists(path):
-            raise SystemExit(f'拒絕覆寫既有快照 {path}')
         buf = io.StringIO()
         w = csv.DictWriter(buf, fieldnames=OUT_COLS, lineterminator='\n')
         w.writeheader()
         for r in sorted(rows, key=lambda r: (r['announce_date'], r['code'], r['start_date'], r['end_date'])):
-            w.writerow(dict(r, first_seen_utc=seen[tuple(r[c] for c in KEY_COLS)], received_utc=ts))
+            w.writerow(dict(r, first_seen_utc=fs_of(tuple(r[c] for c in KEY_COLS)), received_utc=ts))
         data = buf.getvalue().encode('utf-8')
-        with open(path, 'xb') as f:
-            f.write(data)
+        try:
+            with open(path, 'xb') as f:
+                f.write(data)
+        except FileExistsError:
+            raise SystemExit(f'拒絕覆寫既有快照 {path}（first_seen 未變動）')
         sha = hashlib.sha256(data).hexdigest()
         with open(path + '.sha256', 'x', encoding='utf-8') as f:
             f.write(f'{sha}  {os.path.basename(path)}\n')
         with open(self._p(self.out, 'SHA256SUMS'), 'a', encoding='utf-8') as f:
             f.write(f'{sha}  snapshots/{os.path.basename(path)}\n')
+        if new:
+            hdr = not os.path.exists(fs_path)
+            with open(fs_path, 'a', encoding='utf-8', newline='') as f:
+                cw = csv.writer(f)
+                if hdr:
+                    cw.writerow(KEY_COLS + ['first_seen_utc'])
+                for k in new:
+                    cw.writerow(list(k) + [ts])
         return path, sha, len(new)
 
 
@@ -404,48 +551,53 @@ def query_range(asof, lookback, ahead, hol):
     return asof - dt.timedelta(days=lookback), add_bd(asof, ahead, hol)
 
 
-def main(argv=None, transport=curl_transport):
+def main(argv=None, transport=curl_transport, clock=time.time, sleep=time.sleep):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--out', required=True)
-    ap.add_argument('--state')
+    ap.add_argument('--init-mode', choices=MODES, help='非固定目錄第一次使用時寫入 MODE（只可一次）')
+    ap.add_argument('--slot', choices=SLOTS, default='manual')
     ap.add_argument('--asof', help='基準日（台北日期）；預設今天')
     ap.add_argument('--markets', default='twse,tpex')
     ap.add_argument('--lookback-days', type=int, default=30)
     ap.add_argument('--ahead-bd', type=int, default=10)
     ap.add_argument('--start'); ap.add_argument('--end')
-    ap.add_argument('--extra', action='store_true', help='週五／連假前加查（只標記本次為加查）')
+    ap.add_argument('--extra', action='store_true', help='週五／連假前加查（23:30 時段）')
     ap.add_argument('--holiday-dir', default=HOLIDAY_DIR)
     ap.add_argument('--register-block', nargs=3, metavar=('HOST', 'TS_UTC', 'WHY'))
     a = ap.parse_args(argv)
-    R = Runner(a.out, a.state, transport=transport)
+    mode = resolve_mode(a.out, a.init_mode)
+    R = Runner(a.out, mode, transport=transport, clock=clock, sleep=sleep)
     if a.register_block:
         host, ts, why = a.register_block
         if host not in ALLOWED_HOSTS:
             raise SystemExit('拒絕：主機不在白名單')
-        dt.datetime.fromisoformat(ts.replace('Z', '+00:00'))
         R.register_block(host, ts, why)
-        print('已記錄被擋事件', host, ts, why)
+        print('已記錄被擋事件', host, ts, why, '模式', mode)
         return 0
-    asof = dt.date.fromisoformat(a.asof) if a.asof else now_utc().astimezone(TPE).date()
+    asof = dt.date.fromisoformat(a.asof) if a.asof else R.now().astimezone(TPE).date()
     hol, missing = load_holidays([asof.year, asof.year + 1], a.holiday_dir)
     if a.start or a.end:
+        if mode == 'forward':
+            raise SystemExit('拒絕：forward（前推管道）不得用 --start/--end；整月核對須在 prefreeze 的 verify_official 目錄執行（D-079 B-3）')
         if not (a.start and a.end):
             raise SystemExit('--start 與 --end 須同時給')
         s, e = dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end)
     else:
         s, e = query_range(asof, a.lookback_days, a.ahead_bd, hol)
-    run_meta = dict(run_id=iso(now_utc()), asof=asof.isoformat(), query_start=s.isoformat(), query_end=e.isoformat(),
-                    extra=a.extra, needs_extra=needs_extra(asof, hol), holiday_years_missing=missing, pid=os.getpid())
+    run_meta = dict(run_id=iso(R.now()), asof=asof.isoformat(), query_start=s.isoformat(), query_end=e.isoformat(),
+                    range_kind='explicit' if a.start else 'asof', extra=a.extra, needs_extra=needs_extra(asof, hol),
+                    holiday_years_missing=missing, pid=os.getpid())
     rcs, summary = [], []
     for m in [x.strip() for x in a.markets.split(',') if x.strip()]:
         if m not in ENDPOINTS:
             raise SystemExit(f'未知市場 {m}')
-        rc, rows = R.fetch_market(m, s, e, run_meta)
+        rc, rows = R.fetch_market(m, s, e, run_meta, slot=a.slot)
         rcs.append(rc)
-        summary.append(f'{m}：' + (f'取得 {len(rows)} 筆' if rc == 0 else {1: '解析錯誤（未落檔）', 2: '未取得', 3: '未取得（被擋／冷卻／達上限）'}[rc]))
+        summary.append(f'{m}：' + (f'取得 {len(rows)} 筆' if (rc == 0 and rows is not None) else
+                                   {0: '無需重試', 1: '解析錯誤（未落檔）', 2: '未取得', 3: '未取得（被擋／冷卻／達上限）'}[rc]))
     rc = 3 if 3 in rcs else (1 if 1 in rcs else (2 if 2 in rcs else 0))
-    print(f'查詢 {s}～{e}（基準日 {asof}；加查 {a.extra}；應加查 {run_meta["needs_extra"]}；缺休市表年份 {missing or "無"}）；'
-          f'實際請求 {R.n_requests} 次；' + '；'.join(summary) + f'；結束碼 {rc}')
+    print(f'模式 {mode}；時段 {a.slot}；查詢 {s}～{e}（基準日 {asof}；加查 {a.extra}；應加查 {run_meta["needs_extra"]}；'
+          f'缺休市表年份 {missing or "無"}）；實際請求 {R.n_requests} 次；' + '；'.join(summary) + f'；結束碼 {rc}')
     return rc
 
 

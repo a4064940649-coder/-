@@ -37,3 +37,38 @@ C4-D 工具測試與試跑紀錄（資料組＋GOV；2026-12-09 UTC）
   V_F10＝1.217143919070124（與 GOV_DATA_PREREQ 2.5 逐位元相同，重現）；V_ann＝max(3.48997654194804, V_F10)＝3.48997654194804。
   敏感度 ≥10 1.2354179912223788、≥50 1.217143919070124、≥100 0.1576453884727808，F10寬 ≥30 1.1355969377204322，皆與上次相同。
   快速引擎與 run_readings 終點固定窗 576 讀法相符（最大 |Δ| 3.1e-15）；輸入 sha 與 GOV_DATA_PREREQ 2.5 所列相同。
+
+==========================================================================================
+第二輪：依 MON_AUDIT4 B 部與 D-079 修訂（2026-12-09 UTC；本輪 0 次網路請求；未改草稿與 governance；未 commit）
+------------------------------------------------------------------------------------------
+一、程式 sha256（修訂後）
+  c4d_disp_fetch.py   0a32bd7b783fba96145e1becd707294409ac6282fe132bea0bf05a7054a41976
+  c4d_disp_verify.py  f53793f1b7601515876ad18025c1291b2abc239abf25bed33046050ecbc86f5c
+  test_c4d_disp.py    9f3ade0eac5479ebfe8832a45444560dae5c65d71d4f19e18e38c0f9a7e1389e
+  README.txt          9a133493cfa91864759a35ee65196ba71cbac9c579852e8d25195aedec446e9c
+  c4d_v_calc.py、V_F10.txt 未動（35b035c3…52c9、388870…2228）。
+
+二、阻擋項
+  B-1 兩種模式，寫在輸出目錄 MODE 檔（不是參數、寫入後不可改；固定目錄 disp_pipeline＝forward、verify_official＝prefreeze 寫死；狀態目錄固定 <out>/.state，刪除 --state）。
+      forward：某站某台北查詢日被擋後，當日最多重試 3 次、間隔 ≥ 10 分鐘，第 4 次被擋後當日停止；次日自動恢復，跨日不累計、不永久停止；不得 --start/--end。
+      prefreeze：隔 ≥ 24 小時單次重試；每順延窗（～01-29／～02-28／～03-31）最多 3 次重試，窗切換自動歸零；03-31 後上市不查。
+      被擋紀錄改為 attempts.json（每次請求結果）；舊 host_blocks.json 與「人手解鎖」已移除。runs.jsonl 每筆記 mode、slot、range_kind。
+  B-2 README 排程改為台北 18:30（每交易日）、23:30（週五與連假前，--extra）、08:15（每交易日開盤前）；新增 --slot（18:30／23:30／08:15／retry／backfill／manual）寫入 runs.jsonl。
+  B-3 c4d_disp_verify.py 改為兩側目錄寫死、不收路徑參數：官方側 agents/c4d/verify_official/（prefreeze，涵蓋該月的最後一份快照，保留重複列）；
+      管道側 agents/c4d/disp_pipeline/ 全部每日快照的 first_seen 聯集。同目錄或互相包含、MODE 不符、同一快照 sha 兩側皆有、快照 sha 不符 → 拒絕（碼 2）。
+      舊的 --a／--b 任意檔模式已刪除。backfill 首見筆數與首見早於起日 09:00 比例另列（參考）。
+三、建議項
+  B-S1 說明文字改引 v1.3／v1.4、D-078、D-079。
+  B-S2 verify 不再跨檔去重：官方側單一快照保留多重度，管道側依定義取鍵聯集；任意多檔模式已刪除。
+  B-S3 解析錯誤也寫入 unfetched.jsonl。
+  B-S4 先寫快照（存在即拒絕），成功後才追加 first_seen；並加 .write.lock。測試確認快照撞名時 first_seen 不變。
+  B-S5 UA 改為中性字串，README 揭露。
+  B-S6 新增 vanished.jsonl：前次取得快照中、本次查詢區間應涵蓋卻消失的鍵。
+  B-S7 測試全部改用注入時鐘；所有 open 皆關閉（-W error::ResourceWarning 下全過）。
+四、單元測試：python3 -I -B -W error::ResourceWarning test_c4d_disp.py → Ran 36 tests，OK（不連網）。
+  新增覆蓋：forward 同日 10 分鐘間隔、同日首次＋3 次重試後第 4 次不請求、次日 08:15 恢復；
+           **連續 4 個查詢日（每日首次＋3 次重試）全部 307 後，第 5 天 18:30 仍發請求並取得**；retry 無需時不請求；成功後當日計數歸零；
+           prefreeze 23 小時拒絕、25 小時可重試、W1 滿 3 次重試後拒絕、W2 自動歸零、04-02 上市不查且上櫃照常、register-block；
+           MODE 寫死與不可改、forward 拒絕 --start/--end；verify 通過（多份每日快照聯集含 backfill）、缺列不通過、官方重複列不通過、
+           同目錄／互相包含／MODE 對調／共用快照／竄改快照皆拒絕、空月不通過。
+  實目錄檢查：agents/c4d/verify_official、disp_pipeline 尚未建立，verify 直接執行 → 「沒有 MODE 檔」拒絕（碼 2），符合預期。

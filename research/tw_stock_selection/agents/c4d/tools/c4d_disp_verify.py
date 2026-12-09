@@ -1,66 +1,100 @@
 #!/usr/bin/env python3
-"""C4-D 處置名單核對（D-077 ④；PREREG v1.2 15.1(0)）。
+"""C4-D 處置名單核對（D-077 ④；D-079 B-3；PREREG v1.3／v1.4 15.1(0)）。
 
-輸入兩份名單（A＝官方、B＝管道；順序不影響判定），在公告日區間內、上市與上櫃分開比對：
-  通過＝每個市場 筆數相同，且（代號, 公告日, 起日, 迄日）逐筆一致（以多重集合比對；同鍵重複列也要次數相同）。
-  任一市場不符即不通過。--markets 指定的市場兩邊都 0 筆時記「無資料」，不算通過（避免空檔誤判）。
+兩側來源寫死（不接受任何路徑參數）：
+  官方側 A＝agents/c4d/verify_official/（MODE＝prefreeze；MON 於 2027-01-01 後以 c4d_disp_fetch --start/--end 整月查詢一次）：
+        每個市場取 runs.jsonl 中「取得」且查詢區間涵蓋 --from～--to 的最後一份快照，保留同鍵重複列（多重集合）。
+  管道側 B＝agents/c4d/disp_pipeline/（MODE＝forward；每日快照）：全部「取得」快照的 first_seen 聯集——
+        每鍵一次，first_seen 取最早；快照 sha 須與 runs.jsonl／.sha256 相符。
+        首見來源是 backfill 時段（管道上線前單次回補）的鍵另列筆數，揭露該段不測 PIT；另報首見早於起日台北 09:00 的比例（參考）。
+拒絕執行（結束碼 2）：兩側目錄相同或互相包含、MODE 不符、任一快照 sha 同時出現在兩側、快照 sha 不符、缺 runs.jsonl。
+通過（D-077 ④）：上市、上櫃分開，筆數相同且（代號, 公告日, 起日, 迄日）逐筆一致；任一市場不符或兩邊皆 0 筆即不通過。
 
-可讀格式（CSV 或 .csv.gz，欄名自動辨識）：
-  c4d_disp_fetch 快照或 first_seen.csv：market,code,announce_date,start_date,end_date
-  上游 tw-stock-data disposal.csv：stock_id,market,announce_date,start_date,end_date
-  其他：代號欄 code／stock_id／證券代號；市場欄 market／市場（twse、上市、TWSE → twse；tpex、上櫃、otc → tpex）。
-  可給多個檔（例如同一份名單分多次快照）：--a f1 f2 …；同一側多檔先合併、再以整列去重（快照重複收到同一列不重複計）。
-
-用法：python3 -I -B c4d_disp_verify.py --a 官方.csv --b 管道.csv --from 2026-12-01 --to 2026-12-31 [--markets twse,tpex] [--report out.txt]
-結束碼：0 通過；1 不通過；2 輸入錯誤。
+用法：python3 -I -B c4d_disp_verify.py --from 2026-12-01 --to 2026-12-31 [--markets twse,tpex] [--report 檔]
+結束碼：0 通過；1 不通過；2 拒絕執行／輸入錯誤。
 """
 from __future__ import annotations
-import argparse, collections, csv, gzip, io, sys
+import argparse, collections, csv, datetime as dt, hashlib, json, os, sys
 
-MK = {'twse': 'twse', '上市': 'twse', 'sii': 'twse', 'tpex': 'tpex', '上櫃': 'tpex', 'otc': 'tpex'}
-ALIASES = dict(code=['code', 'stock_id', '證券代號'], market=['market', '市場'], announce_date=['announce_date', '公告日', '公布日期'],
-               start_date=['start_date', '起日'], end_date=['end_date', '迄日'])
+HERE = os.path.dirname(os.path.abspath(__file__))
+C4D = os.path.dirname(HERE)
+OFFICIAL_DIR = os.path.join(C4D, 'verify_official')
+PIPELINE_DIR = os.path.join(C4D, 'disp_pipeline')
 KEY = ('code', 'announce_date', 'start_date', 'end_date')
+TPE = dt.timezone(dt.timedelta(hours=8))
 
 
-class InputError(Exception):
+class Refuse(Exception):
     pass
 
 
-def read_rows(path):
-    with open(path, 'rb') as fh:
-        raw = fh.read()
-    if path.endswith('.gz'):
-        raw = gzip.decompress(raw)
-    rd = csv.DictReader(io.StringIO(raw.decode('utf-8-sig')))
-    cols = {}
-    for k, al in ALIASES.items():
-        hit = [c for c in al if c in (rd.fieldnames or [])]
-        if not hit:
-            raise InputError(f'{path}：找不到 {k} 欄（可用 {al}）；檔頭 {rd.fieldnames}')
-        cols[k] = hit[0]
-    out = []
-    for r in rd:
-        m = MK.get(str(r[cols['market']]).strip().lower(), MK.get(str(r[cols['market']]).strip()))
-        if m is None:
-            raise InputError(f'{path}：無法辨識市場 {r[cols["market"]]!r}')
-        rec = dict(market=m, **{k: str(r[cols[k]]).strip() for k in KEY})
-        for k in ('announce_date', 'start_date', 'end_date'):
-            if len(rec[k]) != 10:
-                raise InputError(f'{path}：日期格式須為 YYYY-MM-DD：{rec}')
-        out.append(rec)
-    return out
+def _mode(d):
+    p = os.path.join(d, 'MODE')
+    if not os.path.exists(p):
+        raise Refuse(f'{d} 沒有 MODE 檔')
+    with open(p, encoding='utf-8') as fh:
+        return fh.read().strip()
 
 
-def load_side(paths):
-    rows, seen = [], set()
-    for p in paths:
-        for r in read_rows(p):
-            t = tuple(sorted(r.items()))
-            if len(paths) > 1 and t in seen:
-                continue
-            seen.add(t); rows.append(r)
-    return rows
+def _runs(d):
+    p = os.path.join(d, 'runs.jsonl')
+    if not os.path.exists(p):
+        raise Refuse(f'{d} 沒有 runs.jsonl')
+    with open(p, encoding='utf-8') as fh:
+        return [json.loads(x) for x in fh if x.strip()]
+
+
+def _read_snapshot(d, rel, want_sha):
+    p = os.path.join(d, rel)
+    with open(p, 'rb') as fh:
+        data = fh.read()
+    sha = hashlib.sha256(data).hexdigest()
+    with open(p + '.sha256', encoding='utf-8') as fh:
+        side = fh.read().split()[0]
+    if sha != want_sha or sha != side:
+        raise Refuse(f'快照 sha 不符：{p}')
+    rows = list(csv.DictReader(data.decode('utf-8').splitlines()))
+    return sha, rows
+
+
+def check_dirs(off, pipe):
+    ro, rp = os.path.realpath(off), os.path.realpath(pipe)
+    if ro == rp or ro.startswith(rp + os.sep) or rp.startswith(ro + os.sep):
+        raise Refuse(f'官方側與管道側指到同一目錄或互相包含：{ro}｜{rp}')
+    if _mode(off) != 'prefreeze':
+        raise Refuse('官方側 MODE 須為 prefreeze')
+    if _mode(pipe) != 'forward':
+        raise Refuse('管道側 MODE 須為 forward')
+
+
+def load_official(off, d0, d1, markets):
+    runs = [r for r in _runs(off) if r.get('status') == 'ok' and r.get('query_start', '9') <= d0 and r.get('query_end', '0') >= d1]
+    A, used, shas = [], {}, set()
+    for m in markets:
+        rs = [r for r in runs if r['market'] == m]
+        if not rs:
+            continue
+        r = rs[-1]
+        sha, rows = _read_snapshot(off, r['snapshot'], r['snapshot_sha256'])
+        shas.add(sha); used[m] = dict(snapshot=r['snapshot'], query=f'{r["query_start"]}～{r["query_end"]}', received_utc=r['received_utc'])
+        A += [dict(market=m, **{k: x[k] for k in KEY}) for x in rows if x['market'] == m]
+    return A, used, shas
+
+
+def load_pipeline(pipe):
+    best, shas = {}, set()
+    for r in _runs(pipe):
+        if r.get('status') != 'ok':
+            continue
+        sha, rows = _read_snapshot(pipe, r['snapshot'], r['snapshot_sha256'])
+        shas.add(sha)
+        for x in rows:
+            k = (x['market'],) + tuple(x[c] for c in KEY)
+            cand = (x['first_seen_utc'], r.get('slot', ''))
+            if k not in best or cand[0] < best[k][0]:
+                best[k] = cand
+    B = [dict(market=k[0], **dict(zip(KEY, k[1:])), first_seen_utc=v[0], first_slot=v[1]) for k, v in best.items()]
+    return B, shas
 
 
 def compare(A, B, d0, d1, markets):
@@ -71,17 +105,38 @@ def compare(A, B, d0, d1, markets):
         na, nb = sum(ka.values()), sum(kb.values())
         only_a = sorted((ka - kb).elements()); only_b = sorted((kb - ka).elements())
         status = '無資料' if na == nb == 0 else ('通過' if (na == nb and not only_a and not only_b) else '不通過')
-        res[m] = dict(n_a=na, n_b=nb, only_a=only_a, only_b=only_b, dup_a=sorted(k for k, v in ka.items() if v > 1),
-                      dup_b=sorted(k for k, v in kb.items() if v > 1), status=status)
+        res[m] = dict(n_a=na, n_b=nb, only_a=only_a, only_b=only_b, dup_a=sorted(k for k, v in ka.items() if v > 1), status=status)
     return res
 
 
-def report(res, d0, d1, a_paths, b_paths):
-    L = [f'處置名單核對（D-077 ④）：公告日 {d0}～{d1}；A＝{", ".join(a_paths)}；B＝{", ".join(b_paths)}',
+def pit_stats(B, d0, d1, m):
+    xs = [r for r in B if r['market'] == m and d0 <= r['announce_date'] <= d1]
+    bf = sum(1 for r in xs if r['first_slot'] == 'backfill')
+    ontime = 0
+    for r in xs:
+        dl = dt.datetime.combine(dt.date.fromisoformat(r['start_date']), dt.time(9, 0), TPE)
+        if dt.datetime.fromisoformat(r['first_seen_utc'].replace('Z', '+00:00')) < dl:
+            ontime += 1
+    return len(xs), bf, ontime
+
+
+def run(d0, d1, markets, off=OFFICIAL_DIR, pipe=PIPELINE_DIR):
+    check_dirs(off, pipe)
+    A, used, sa = load_official(off, d0, d1, markets)
+    B, sb = load_pipeline(pipe)
+    if sa & sb:
+        raise Refuse(f'同一快照（sha）同時出現在兩側：{sorted(sa & sb)[:3]}')
+    res = compare(A, B, d0, d1, markets)
+    L = [f'處置名單核對（D-077 ④、D-079 B-3）：公告日 {d0}～{d1}',
+         f'官方側 A＝{off}（prefreeze）；管道側 B＝{pipe}（forward，每日快照 first_seen 聯集）',
          '鍵＝(代號, 公告日, 起日, 迄日)；市場分開；通過＝筆數相同且逐筆一致']
     for m, r in res.items():
-        L.append(f'[{m}] A {r["n_a"]} 筆／B {r["n_b"]} 筆 → {r["status"]}')
-        for lab, xs in (('只在 A', r['only_a']), ('只在 B', r['only_b']), ('A 同鍵重複', r['dup_a']), ('B 同鍵重複', r['dup_b'])):
+        u = used.get(m)
+        L.append(f'[{m}] 官方快照：' + (f'{u["snapshot"]}（查詢 {u["query"]}，收到 {u["received_utc"]}）' if u else '無（官方側沒有涵蓋此區間的取得紀錄）'))
+        n, bf, ot = pit_stats(B, d0, d1, m)
+        L.append(f'[{m}] A {r["n_a"]} 筆／B {r["n_b"]} 筆 → {r["status"]}；B 中首見來源為 backfill {bf} 筆（不測 PIT）；'
+                 f'首見早於起日台北 09:00 {ot}／{n}（參考）')
+        for lab, xs in (('只在 A', r['only_a']), ('只在 B', r['only_b']), ('A 同鍵重複', r['dup_a'])):
             if xs:
                 L.append(f'  {lab} {len(xs)}：' + '；'.join(','.join(x) for x in xs[:50]) + (' …' if len(xs) > 50 else ''))
     ok = all(r['status'] == '通過' for r in res.values())
@@ -89,21 +144,19 @@ def report(res, d0, d1, a_paths, b_paths):
     return ok, '\n'.join(L)
 
 
-def main(argv=None):
+def main(argv=None, _official=OFFICIAL_DIR, _pipeline=PIPELINE_DIR):
     ap = argparse.ArgumentParser()
-    ap.add_argument('--a', nargs='+', required=True); ap.add_argument('--b', nargs='+', required=True)
     ap.add_argument('--from', dest='d0', required=True); ap.add_argument('--to', dest='d1', required=True)
     ap.add_argument('--markets', default='twse,tpex'); ap.add_argument('--report')
     a = ap.parse_args(argv)
     try:
-        A, B = load_side(a.a), load_side(a.b)
-    except (InputError, OSError, UnicodeDecodeError) as e:
-        print('輸入錯誤：', e); return 2
-    res = compare(A, B, a.d0, a.d1, [m.strip() for m in a.markets.split(',') if m.strip()])
-    ok, txt = report(res, a.d0, a.d1, a.a, a.b)
+        ok, txt = run(a.d0, a.d1, [m.strip() for m in a.markets.split(',') if m.strip()], _official, _pipeline)
+    except (Refuse, OSError, KeyError, ValueError, UnicodeDecodeError) as e:
+        print('拒絕執行：', e); return 2
     print(txt)
     if a.report:
-        open(a.report, 'w', encoding='utf-8').write(txt + '\n')
+        with open(a.report, 'w', encoding='utf-8') as fh:
+            fh.write(txt + '\n')
     return 0 if ok else 1
 
 
