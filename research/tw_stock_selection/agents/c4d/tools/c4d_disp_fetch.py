@@ -12,8 +12,10 @@
   forward   ＝前推（F 段每日管道；固定目錄 agents/c4d/disp_pipeline/）：
               只接受排定時段（--slot 18:30／23:30／08:15，或 retry）、基準日＝執行當日（台北）、執行時間在該排定時刻後 2 小時內（台北當日內），
               查詢區間固定為 −30 日、+10 營業日；拒絕過去基準日、--start/--end、manual（D-081 T-2）。
-              證交所 307：同一台北查詢日首次＋最多 3 次重試（被擋 4 次即當日停止），重試與上次請求間隔 ≥ 10 分鐘（D-078 M2、D-079 B-1、D-081 C-1）；
-              硬擋：該站當日停止。兩者都在次一台北查詢日自動恢復，跨日不累計、不永久停止。
+              上限以「時段」計（D-082 ②）：每站每個排定時段（台北日＋18:30／23:30／08:15）只能執行一次，重複執行拒絕、不發請求；
+              每時段＝首次 1 次＋只對證交所 307 最多 3 次重試（retry，與上次請求間隔 ≥ 10 分鐘），須在排定時刻後 2 小時內且同一台北日；
+              成功即結束該時段；所有請求（含成功、失敗）都計入該時段 4 次上限。23:30 時段因同日限制最多重試 2 次，其餘由次日 08:15 收取。
+              每日請求上限＝當日時段數 × 4。硬擋：該站當日停止。全部在次一台北查詢日自動恢復，跨日不累計、不永久停止。
   prefreeze ＝定版前核對（固定目錄 agents/c4d/verify_official/；PREREG 7.1(i)、D-077 ④、D-081）：
               只在三個窗內請求（UTC）：W1 2027-01-04T02:00～01-29T16:00、W2 02-01T02:00～02-28T16:00、W3 03-01T02:00～03-31T16:00；
               窗外（含 2027-01-01 前、各窗起始時刻前、W3 之後）一律拒絕。每窗每站最多 4 次請求（首次＋3 次重試），相鄰請求間隔 ≥ 24 小時；
@@ -35,7 +37,7 @@
   runs.jsonl      每次每市場一行（模式、時段、URL、HTTP 碼、原始回應 sha256、時間、間隔、結果）。
   unfetched.jsonl 「未取得」紀錄（被擋、冷卻、達上限、網路錯誤、回應不符、解析錯誤）。
   vanished.jsonl  前次快照有、本次查詢區間應涵蓋卻消失的鍵（撤銷／更正偵測，供事件帳揭露）。
-狀態（<out>/.state）：.last_request（請求間隔）、.fetch.lock、.write.lock、attempts.json（每站每次請求結果）。
+狀態（<out>/.state）：.last_request（請求間隔）、.fetch.lock、.write.lock、.slot.lock、attempts.json（每站每次請求結果與時段鍵）、slot_runs.json（已執行的排定時段）。
 
 結束碼：0 全部取得（或 retry 時段無需重試）；1 解析或程式錯誤；2 其他未取得；3 被擋／間隔未滿／達上限／窗外。多種並存取最大。
   不符排定條件（forward）或模式規則的執行：程式直接拒絕（SystemExit，未發請求、不寫 runs）。
@@ -73,7 +75,7 @@ _U = lambda *a: dt.datetime(*a, tzinfo=dt.timezone.utc)
 PF_WINDOWS = [('W1', _U(2027, 1, 4, 2), _U(2027, 1, 29, 16)), ('W2', _U(2027, 2, 1, 2), _U(2027, 2, 28, 16)),
               ('W3', _U(2027, 3, 1, 2), _U(2027, 3, 31, 16))]
 # forward（D-078 M2、D-079 B-1）
-FW_MAX_BLOCKS = 4                  # 每台北查詢日：證交所 307 首次＋最多 3 次重試（D-081 C-1）
+FW_SLOT_MAX_REQ = 4                # 每時段：首次 1 次＋證交所 307 最多 3 次重試，含成功全部計入（D-082 ②）
 FW_RETRY_GAP_MIN = 10
 ENDPOINTS = {
     'twse': ('www.twse.com.tw', 'https://www.twse.com.tw/rwd/zh/announcement/punish?startDate={s}&endDate={e}&response=json', '%Y%m%d'),
@@ -271,6 +273,16 @@ def pf_window(t):
     return None
 
 
+def slot_of(slot, t):
+    """請求所屬的排定時段鍵（台北日期|時段）；retry 歸到其排定時刻後 2 小時內的那個時段；找不到回 None。"""
+    today = tpe_date(t); lt = t.astimezone(TPE)
+    for n in ([slot] if slot in SCHED else list(SCHED)):
+        st = dt.datetime.combine(today, SCHED[n], TPE)
+        if st <= lt < st + dt.timedelta(hours=FW_LATE_H):
+            return f'{today.isoformat()}|{n}'
+    return None
+
+
 def forward_schedule_check(slot, asof, range_kind, t):
     """前推排定條件（D-081 T-2）：回 None（合格）或原因。t＝請求時刻（UTC）。核對工具以同一函式篩管道側快照。"""
     if slot not in FW_SLOTS:
@@ -371,19 +383,17 @@ class Runner:
             if any(x['result'] == 'hard_blocked' for x in at):
                 return (f'forward_hard_stop：台北查詢日 {today} 已遇 403／429／挑戰頁（D-081 T-1），該站當日不再請求；'
                         '下一個排定查詢日自動恢復')
-            last_ok = max((i for i, x in enumerate(at) if x['result'] == 'ok'), default=-1)
-            pend = at[last_ok + 1:]
-            b307 = [x for x in at if x['result'] == 'blocked']
-            pending_307 = bool(pend) and pend[-1]['result'] == 'blocked'
-            if slot == 'retry' and not pending_307:
-                return 'skip'
-            if len(b307) >= FW_MAX_BLOCKS:
-                return (f'forward_day_limit：台北查詢日 {today} 證交所 307 已 {len(b307)} 次（首次＋3 次重試，D-078 M2、D-081 C-1），'
-                        '當日不再請求；次一查詢日自動恢復')
-            if pending_307:
-                last = parse_ts(pend[-1]['ts'])
+            key = slot_of(slot, now)
+            sa = [x for x in att if x.get('slot_key') == key]
+            if slot == 'retry':
+                if not sa or sa[-1]['result'] != 'blocked':
+                    return 'skip'                   # 本時段未執行、已成功、或最近一次不是證交所 307
+                if len(sa) >= FW_SLOT_MAX_REQ:
+                    return (f'forward_slot_limit：時段 {key} 已請求 {len(sa)} 次（首次＋3 次重試，D-082 ②），'
+                            '本時段結束；由下一個排定時段收取')
+                last = parse_ts(sa[-1]['ts'])
                 if (now - last).total_seconds() < FW_RETRY_GAP_MIN * 60:
-                    return f'forward_gap：距上次 307 {last.isoformat()} 未滿 {FW_RETRY_GAP_MIN} 分鐘（D-079 B-1），不發請求'
+                    return f'forward_gap：距本時段上次請求 {iso(last)} 未滿 {FW_RETRY_GAP_MIN} 分鐘，不發請求'
             return None
         # prefreeze
         if slot != 'manual':
@@ -404,6 +414,20 @@ class Runner:
             if (now - last).total_seconds() < PF_GAP_H * 3600:
                 return f'prefreeze_gap：本窗上次請求 {iso(last)} 未滿 {PF_GAP_H} 小時，不發請求'
         return None
+
+    def slot_runs(self):
+        try:
+            with open(self._p(self.state, 'slot_runs.json'), encoding='utf-8') as fh:
+                return json.load(fh)
+        except FileNotFoundError:
+            return {}
+
+    def mark_slot_run(self, k, ts):
+        d = self.slot_runs(); d[k] = ts
+        tmp = self._p(self.state, 'slot_runs.json.tmp')
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            json.dump(d, fh, ensure_ascii=False, indent=1)
+        os.replace(tmp, self._p(self.state, 'slot_runs.json'))
 
     def append(self, name, obj):
         with open(self._p(self.out, name), 'a', encoding='utf-8') as f:
@@ -447,14 +471,25 @@ class Runner:
             raise SystemExit(f'拒絕：主機不在白名單 {u.hostname}')
         base = dict(run_meta, mode=self.mode, slot=slot, market=market, url=url)
         now = self.now()
+        skey = None
         if self.mode == 'forward':
             bad = forward_schedule_check(slot, run_meta.get('asof'), run_meta.get('range_kind'), now)
             if bad:
                 raise SystemExit(f'拒絕（forward 排定條件，D-081 T-2）：{bad}')
+            skey = slot_of(slot, now)
+            base['slot_key'] = skey
+            if slot in SCHED:
+                with self.lock('.slot.lock'):
+                    done = self.slot_runs()
+                    if f'{host}|{skey}' in done:
+                        self.append('runs.jsonl', dict(base, ts=iso(now), result='拒絕', status='refused_duplicate', requested=False,
+                                                        reason=f'時段 {skey} 本站已執行過，同一時段只能執行一次（D-082 ②），不發請求'))
+                        return 3, None
+                    self.mark_slot_run(f'{host}|{skey}', iso(now))
         why = self.gate(host, now, slot)
         if why == 'skip':
             self.append('runs.jsonl', dict(base, ts=iso(now), result='無需重試', status='skip', requested=False,
-                                            reason='retry 時段：本台北查詢日未被擋或已成功'))
+                                            reason='retry：本時段未執行、已成功，或最近一次不是證交所 307'))
             return 0, None
         if why:
             self.unfetched(dict(base, ts=iso(now), result='未取得', status='blocked', reason=why, requested=False))
@@ -471,7 +506,7 @@ class Runner:
         rec = dict(base, start_utc=iso(dt.datetime.fromtimestamp(info['start'], dt.timezone.utc)), received_utc=iso(recv),
                    gap_prev_start_s=info['gap_prev'], http=r['code'], ctype=r['ctype'], location=r.get('location', ''), bytes=len(body),
                    raw_sha256=sha, curl_rc=r['rc'], requested=True)
-        att = dict(ts=iso(recv), mode=self.mode, slot=slot, http=r['code'])
+        att = dict(ts=iso(recv), mode=self.mode, slot=slot, slot_key=skey, http=r['code'])
         hard = r['code'] in ('403', '429') or (r['code'] == '200' and challenge)
         soft = market == 'twse' and r['code'] == '307'
         if hard or soft:

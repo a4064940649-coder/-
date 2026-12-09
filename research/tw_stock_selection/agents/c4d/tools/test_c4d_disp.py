@@ -251,8 +251,8 @@ class TestRunnerBasics(Base):
         R = self.runner([('200', twse_payload()), ('200', twse_payload())])
         self.fm(R)
         fs1 = rd(os.path.join(self.d, 'first_seen.csv'))
-        self.clk.adv(seconds=100)
-        self.fm(R)
+        self.at(2026, 12, 9, 23, 30)
+        self.fm(R, slot='23:30')
         self.assertEqual(rd(os.path.join(self.d, 'first_seen.csv')), fs1)
         self.assertEqual(len([f for f in os.listdir(os.path.join(self.d, 'snapshots')) if f.endswith('.csv')]), 2)
         self.assertEqual(len(rd(os.path.join(self.d, 'SHA256SUMS')).splitlines()), 2)
@@ -287,29 +287,70 @@ class TestRunnerBasics(Base):
         two = twse_payload()
         one = twse_payload(rows=[two['data'][0]])
         R = self.runner([('200', two), ('200', one)])
-        self.fm(R); self.clk.adv(minutes=5)
-        self.fm(R)
+        self.fm(R); self.at(2026, 12, 9, 23, 30)
+        self.fm(R, slot='23:30')
         v = jl(os.path.join(self.d, 'vanished.jsonl'))
         self.assertEqual(len(v), 1); self.assertEqual(v[0]['key']['code'], '2330')
 
 
 class TestForward(Base):
-    """D-078 M2／D-079 B-1／D-081：307 每台北查詢日首次＋3 次重試、間隔 ≥10 分鐘、跨日不累計；403／429／挑戰頁當日停。"""
+    """D-082 ②：每站每排定時段只執行一次；每時段首次＋只對證交所 307 最多 3 次重試（含成功全部計入 4 次上限）、間隔 ≥10 分鐘、
+    排定後 2 小時內且同一台北日；成功即結束；硬擋當日停；跨日不累計。"""
 
-    def test_same_day_307_retry_rules(self):
+    def n(self):
+        return len(self.tr.urls)
+
+    def last_reason(self, f='runs.jsonl'):
+        return jl(os.path.join(self.d, f))[-1].get('reason', '')
+
+    def test_mon_scenario1_slot_cap(self):
+        """MON 情境 1（週五）：08:15 成功；18:30 307＋重試 +11、+22、+33 皆 307 → 第 4 次重試（+44）被擋，該時段止於 4 次。"""
+        R = self.runner([('200', twse_payload())], default=('307', b'x'))
+        self.at(2026, 12, 11, 8, 15); self.assertEqual(self.fm(R, slot='08:15')[0], 0)
+        self.at(2026, 12, 11, 18, 30); self.fm(R, slot='18:30')
+        for mm in (41, 52):
+            self.at(2026, 12, 11, 18, mm); self.fm(R, slot='retry')
+        self.at(2026, 12, 11, 19, 3); self.fm(R, slot='retry')
+        self.assertEqual(self.n(), 5)                                   # 08:15 一次＋18:30 時段 4 次
+        self.at(2026, 12, 11, 19, 14); self.assertEqual(self.fm(R, slot='retry')[0], 3)
+        self.assertEqual(self.n(), 5)
+        self.assertIn('forward_slot_limit', self.last_reason('unfetched.jsonl'))
+        self.at(2026, 12, 11, 18, 30)                                     # 同時段重跑
+        self.assertEqual(self.fm(R, slot='18:30')[0], 3); self.assertEqual(self.n(), 5)
+
+    def test_mon_scenario2_repeat_same_slot(self):
+        """MON 情境 2：18:30 時段在 18:30～19:05 每 5 分鐘重跑（全部成功）→ 只有第一次發請求。"""
+        R = self.runner(default=('200', twse_payload()))
+        for k in range(8):
+            self.clk.set(dt.datetime(2026, 12, 11, 18, 30, tzinfo=F.TPE) + dt.timedelta(minutes=5 * k))
+            self.fm(R, slot='18:30')
+        self.assertEqual(self.n(), 1)
+        self.assertEqual(sum(1 for r in jl(os.path.join(self.d, 'runs.jsonl')) if r['status'] == 'refused_duplicate'), 7)
+        self.at(2026, 12, 11, 18, 45); self.assertEqual(self.fm(R, slot='retry'), (0, None))   # 已成功：retry 不發
+        self.assertEqual(self.n(), 1)
+
+    def test_friday_three_slots(self):
+        """週五三時段全是 307：08:15 1＋3、18:30 1＋3、23:30 1＋2（24:00 前）＝11 次 ≤ 3×4。"""
         R = self.runner(default=('307', b'x'))
-        self.at(2026, 12, 9, 18, 30); self.assertEqual(self.fm(R, slot='18:30')[0], 3)
+        plan = [((8, 15), '08:15'), ((8, 25), 'retry'), ((8, 35), 'retry'), ((8, 45), 'retry'), ((8, 55), 'retry'),
+                ((18, 30), '18:30'), ((18, 40), 'retry'), ((18, 50), 'retry'), ((19, 0), 'retry'), ((19, 10), 'retry'),
+                ((23, 30), '23:30'), ((23, 40), 'retry'), ((23, 50), 'retry')]
+        for (hh, mm), sl in plan:
+            self.at(2026, 12, 11, hh, mm); self.fm(R, slot=sl)
+        self.assertEqual(self.n(), 11)
+        with self.assertRaises(SystemExit):                                # 00:00 後已不是同一台北日／不在 23:30 後 2 小時同日內
+            self.at(2026, 12, 12, 0, 0); self.fm(R, slot='retry')
+        self.assertEqual(self.n(), 11)
+
+    def test_retry_gap_and_window(self):
+        R = self.runner(default=('307', b'x'))
+        self.at(2026, 12, 9, 18, 30); self.fm(R, slot='18:30')
         self.at(2026, 12, 9, 18, 35); self.assertEqual(self.fm(R, slot='retry')[0], 3)       # 未滿 10 分鐘
-        self.assertEqual(len(self.tr.urls), 1)
-        for mm in (40, 50):
-            self.at(2026, 12, 9, 18, mm); self.fm(R, slot='retry')
-        self.at(2026, 12, 9, 19, 0); self.fm(R, slot='retry')
-        self.assertEqual(len(self.tr.urls), 4)                                               # 首次＋3 次重試
-        self.at(2026, 12, 9, 23, 30); self.assertEqual(self.fm(R, slot='23:30')[0], 3)       # 當日第 5 次：不請求
-        self.assertEqual(len(self.tr.urls), 4)
-        self.assertIn('forward_day_limit', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
-        self.at(2026, 12, 10, 8, 15); self.fm(R, slot='08:15')                               # 次日自動恢復
-        self.assertEqual(len(self.tr.urls), 5)
+        self.assertIn('forward_gap', self.last_reason('unfetched.jsonl'))
+        self.assertEqual(self.n(), 1)
+        with self.assertRaises(SystemExit):
+            self.at(2026, 12, 9, 20, 31); self.fm(R, slot='retry')                         # 超過排定後 2 小時
+        self.assertEqual(self.n(), 1)
 
     def test_four_days_307_then_fifth_day_still_tries(self):
         R = self.runner(default=('307', b'x'))
@@ -318,47 +359,44 @@ class TestForward(Base):
             for mm in (45, 55):
                 self.at(2026, 12, day, 18, mm); self.fm(R, slot='retry')
             self.at(2026, 12, day, 19, 5); self.fm(R, slot='retry')
-        self.assertEqual(len(self.tr.urls), 16)
+        self.assertEqual(self.n(), 16)
         self.tr.default = ('200', twse_payload('20261113'))
         self.at(2026, 12, 13, 18, 30)
         rc, rows = self.fm(R, slot='18:30', s=dt.date(2026, 11, 13))
-        self.assertEqual(len(self.tr.urls), 17); self.assertEqual(rc, 0)
+        self.assertEqual(self.n(), 17); self.assertEqual(rc, 0)
 
     def test_hard_block_stops_day_no_retry(self):
         for code, body in (('403', b'x'), ('429', b'x'), ('200', '因為安全性考量'.encode())):
             self.tearDown(); self.setUp()
             R = self.runner(default=(code, body))
             self.at(2026, 12, 9, 18, 30); self.assertEqual(self.fm(R, 'tpex', '18:30')[0], 3)
-            self.at(2026, 12, 9, 18, 45); self.assertEqual(self.fm(R, 'tpex', 'retry')[0], 3)    # 硬擋不重試
-            self.at(2026, 12, 9, 23, 30); self.assertEqual(self.fm(R, 'tpex', '23:30')[0], 3)    # 當日停
-            self.assertEqual(len(self.tr.urls), 1, code)
-            self.assertIn('forward_hard_stop', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
-            self.at(2026, 12, 10, 8, 15); self.fm(R, 'tpex', '08:15')                           # 下一排定查詢日恢復
-            self.assertEqual(len(self.tr.urls), 2, code)
+            self.at(2026, 12, 9, 18, 45); self.assertEqual(self.fm(R, 'tpex', 'retry')[0], 3)
+            self.at(2026, 12, 9, 23, 30); self.assertEqual(self.fm(R, 'tpex', '23:30')[0], 3)
+            self.assertEqual(self.n(), 1, code)
+            self.assertIn('forward_hard_stop', self.last_reason('unfetched.jsonl'))
+            self.at(2026, 12, 10, 8, 15); self.fm(R, 'tpex', '08:15')
+            self.assertEqual(self.n(), 2, code)
 
     def test_tpex_307_is_not_retryable_block(self):
         R = self.runner([('307', b'')])
-        self.assertEqual(self.fm(R, 'tpex')[0], 2)                                          # 上櫃 307＝未跟重導的失敗
+        self.assertEqual(self.fm(R, 'tpex')[0], 2)
+        self.at(2026, 12, 9, 18, 45); self.assertEqual(self.fm(R, 'tpex', 'retry'), (0, None))   # 只對證交所 307 重試
+        self.assertEqual(self.n(), 1)
 
-    def test_retry_slot_skips_when_not_needed(self):
-        R = self.runner([('200', twse_payload())])
-        self.at(2026, 12, 9, 18, 30); self.assertEqual(self.fm(R, slot='retry'), (0, None))
-        self.assertEqual(self.tr.urls, [])
-        self.fm(R, slot='18:30')
-        self.at(2026, 12, 9, 18, 45); self.assertEqual(self.fm(R, slot='retry'), (0, None))
-        self.assertEqual(len(self.tr.urls), 1)
-
-    def test_success_does_not_reset_day_307_count(self):
-        R = self.runner([('307', b'x'), ('200', twse_payload()), ('307', b'x'), ('307', b'x'), ('307', b'x')])
+    def test_success_ends_slot_and_counts(self):
+        R = self.runner([('307', b'x'), ('200', twse_payload())])
         self.at(2026, 12, 9, 18, 30); self.fm(R, slot='18:30')
         self.at(2026, 12, 9, 18, 40); self.assertEqual(self.fm(R, slot='retry')[0], 0)
-        self.at(2026, 12, 9, 23, 30); self.assertEqual(self.fm(R, slot='23:30')[0], 3)
-        self.at(2026, 12, 9, 23, 41); self.fm(R, slot='retry')
-        self.at(2026, 12, 9, 23, 52); self.fm(R, slot='retry')                                # 當日第 4 次 307
-        self.assertEqual(len(self.tr.urls), 5)
-        self.at(2026, 12, 9, 23, 59); self.assertEqual(self.fm(R, slot='23:30')[0], 3)       # 成功不歸零：當日 307 已 4 次
-        self.assertEqual(len(self.tr.urls), 5)
-        self.assertIn('forward_day_limit', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
+        self.at(2026, 12, 9, 18, 50); self.assertEqual(self.fm(R, slot='retry'), (0, None))
+        self.assertEqual(self.n(), 2)
+        a = [x for x in R.attempts()['www.twse.com.tw'] if x['slot_key'] == '2026-12-09|18:30']
+        self.assertEqual([x['result'] for x in a], ['blocked', 'ok'])                          # 成功也計入時段
+
+    def test_markets_tracked_per_host(self):
+        R = self.runner([('200', twse_payload()), ('200', tpex_payload())])
+        self.fm(R, 'twse', '18:30'); self.fm(R, 'tpex', '18:30')
+        self.assertEqual(self.n(), 2)
+        self.assertEqual(self.fm(R, 'tpex', '18:30')[0], 3); self.assertEqual(self.n(), 2)
 
 
 class TestPrefreeze(Base):
@@ -502,6 +540,25 @@ class TestVerify(Base):
         r = jl(os.path.join(self.pipe, 'runs.jsonl'))[-1]
         with open(os.path.join(self.pipe, r['snapshot']), 'a', encoding='utf-8') as fh:
             fh.write('twse,9999,x,2026-12-05,2026-12-08,2026-12-12,,,,,2026-12-01T00:00:00Z,2026-12-01T00:00:00Z\n')
+        self.assertEqual(self.vf(), 2)
+
+    def test_late_commit_not_counted(self):
+        a = twse_payload()
+        self.daily([('200', a)]); self.official(('200', a))
+        self.assertEqual(self.vf(), 0)
+        late = lambda p: dt.datetime(2026, 12, 20, tzinfo=UTC)                 # 收到後 >24 小時才 commit
+        self.assertEqual(VF.main(['--from', '2026-12-01', '--to', '2026-12-31', '--markets', 'twse'], _official=self.off,
+                                 _pipeline=self.pipe, _commit_time=late), 1)
+        ontime = lambda p: dt.datetime(2026, 12, 10, 1, 0, tzinfo=UTC)
+        self.assertEqual(VF.main(['--from', '2026-12-01', '--to', '2026-12-31', '--markets', 'twse'], _official=self.off,
+                                 _pipeline=self.pipe, _commit_time=ontime), 0)
+
+    def test_refuse_forged_duplicate_slot_record(self):
+        a = twse_payload()
+        self.daily([('200', a)]); self.official(('200', a))
+        r = jl(os.path.join(self.pipe, 'runs.jsonl'))[-1]
+        with open(os.path.join(self.pipe, 'runs.jsonl'), 'a', encoding='utf-8') as fh:
+            fh.write(json.dumps(r, ensure_ascii=False) + '\n')
         self.assertEqual(self.vf(), 2)
 
     def test_empty_is_not_pass(self):

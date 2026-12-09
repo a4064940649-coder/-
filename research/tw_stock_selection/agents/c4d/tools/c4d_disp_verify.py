@@ -8,7 +8,9 @@
   管道側 B＝agents/c4d/disp_pipeline/（MODE＝forward；每日快照）：全部「取得」快照的 first_seen 聯集——
         只計符合前推排定條件的快照（D-081 T-2：slot ∈ 18:30／23:30／08:15／retry、基準日區間、基準日＝請求當日台北日期、
         請求時刻在排定時刻後 2 小時內；與 c4d_disp_fetch.forward_schedule_check 同一函式），每鍵一次、first_seen 取該等快照中最早；
-        不合格快照只列筆數、不計入。快照 sha 須與 runs.jsonl／.sha256 相符。另報首見早於起日台北 09:00 的比例（參考）。
+        不合格快照只列份數、不計入。首見取合格快照紀錄的收到時間（不採信快照內 first_seen 欄）。快照 sha 須與 runs.jsonl／.sha256 相符。
+        第二道把關（MON E-S1）：快照第一次 git commit 晚於收到時間 24 小時者不計入；未 commit 者計入並列份數。
+        同站同時段排定執行 >1 次或請求 >4 次（D-082 ②）→ 紀錄自相矛盾，拒絕。另報首見早於起日台北 09:00 的比例（參考）。
 拒絕執行（結束碼 2）：兩側目錄相同或互相包含、MODE 不符、任一快照 sha 同時出現在兩側、快照 sha 不符、缺 runs.jsonl。
 通過（D-077 ④）：上市、上櫃分開，筆數相同且（代號, 公告日, 起日, 迄日）逐筆一致；任一市場不符或兩邊皆 0 筆即不通過。
 
@@ -16,7 +18,7 @@
 結束碼：0 通過；1 不通過；2 拒絕執行／輸入錯誤。
 """
 from __future__ import annotations
-import argparse, collections, csv, datetime as dt, hashlib, json, os, sys
+import argparse, collections, csv, datetime as dt, hashlib, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -93,23 +95,53 @@ def load_official(off, d0, d1, markets):
     return A, used, shas
 
 
-def load_pipeline(pipe):
-    best, shas, excl = {}, set(), 0
+def git_first_commit(path):
+    """快照檔第一次進 git 的 commit 時間（UTC）；未追蹤或不在 git 內回 None。"""
+    try:
+        cp = subprocess.run(['git', '-C', os.path.dirname(path), 'log', '--diff-filter=A', '--format=%cI', '--', os.path.basename(path)],
+                            capture_output=True, text=True, timeout=60)
+    except Exception:
+        return None
+    lines = [x for x in cp.stdout.splitlines() if x.strip()] if cp.returncode == 0 else []
+    return dt.datetime.fromisoformat(lines[-1]).astimezone(dt.timezone.utc) if lines else None
+
+
+def load_pipeline(pipe, commit_time=git_first_commit):
+    """只計合格排定快照；首見＝含該鍵的合格快照中最早的收到時間（取 runs 紀錄，不採信快照內 first_seen 欄）。
+    第二道把關（MON E-S1）：快照第一次 commit 晚於收到時間 24 小時者不計入；未 commit 者計入但列份數。
+    紀錄自相矛盾（同站同時段排定執行 >1 次、或同時段請求 >4 次）→ 拒絕。"""
+    best, shas = {}, set()
+    st = dict(excl=0, late=0, uncommitted=0, counted=0)
+    per_slot = collections.defaultdict(list)
     for r in _runs(pipe):
         if r.get('status') != 'ok':
             continue
         shas.add(r['snapshot_sha256'])
         if r.get('mode') != 'forward' or FX.forward_schedule_check(r.get('slot'), r.get('asof'), r.get('range_kind'), _req_time(r)):
-            excl += 1
+            st['excl'] += 1
             continue
         sha, rows = _read_snapshot(pipe, r['snapshot'], r['snapshot_sha256'])
+        recv = FX.parse_ts(r['received_utc'])
+        ct = commit_time(os.path.join(pipe, r['snapshot']))
+        if ct is None:
+            st['uncommitted'] += 1
+        elif ct > recv + dt.timedelta(hours=24):
+            st['late'] += 1
+            continue
+        st['counted'] += 1
+        per_slot[(r['market'], FX.slot_of(r.get('slot'), _req_time(r)))].append(r.get('slot'))
         for x in rows:
+            if x.get('received_utc') != r['received_utc']:
+                raise Refuse(f'快照列的 received_utc 與紀錄不符：{r["snapshot"]}')
             k = (x['market'],) + tuple(x[c] for c in KEY)
-            cand = (x['first_seen_utc'], r.get('slot', ''))
+            cand = (r['received_utc'], r.get('slot', ''))
             if k not in best or cand[0] < best[k][0]:
                 best[k] = cand
+    for k, sl in per_slot.items():
+        if sum(1 for x in sl if x != 'retry') > 1 or len(sl) > FX.FW_SLOT_MAX_REQ:
+            raise Refuse(f'管道紀錄違反時段上限（D-082 ②）：{k} {sl}')
     B = [dict(market=k[0], **dict(zip(KEY, k[1:])), first_seen_utc=v[0], first_slot=v[1]) for k, v in best.items()]
-    return B, shas, excl
+    return B, shas, st
 
 
 def compare(A, B, d0, d1, markets):
@@ -134,16 +166,17 @@ def pit_stats(B, d0, d1, m):
     return len(xs), ontime
 
 
-def run(d0, d1, markets, off=OFFICIAL_DIR, pipe=PIPELINE_DIR):
+def run(d0, d1, markets, off=OFFICIAL_DIR, pipe=PIPELINE_DIR, commit_time=git_first_commit):
     check_dirs(off, pipe)
     A, used, sa = load_official(off, d0, d1, markets)
-    B, sb, excl = load_pipeline(pipe)
+    B, sb, st = load_pipeline(pipe, commit_time)
     if sa & sb:
         raise Refuse(f'同一快照（sha）同時出現在兩側：{sorted(sa & sb)[:3]}')
     res = compare(A, B, d0, d1, markets)
     L = [f'處置名單核對（D-077 ④、D-079 B-3）：公告日 {d0}～{d1}',
          f'官方側 A＝{off}（prefreeze，窗內指定區間查詢；不合格取得快照 {used["_excluded"]} 份未用）',
-         f'管道側 B＝{pipe}（forward，合格排定快照 first_seen 聯集；不合格取得快照 {excl} 份未計入）',
+         f'管道側 B＝{pipe}（forward，合格排定快照首見聯集；計入 {st["counted"]} 份，其中未 commit {st["uncommitted"]} 份；'
+         f'不合格 {st["excl"]} 份、commit 晚於收到 24 小時 {st["late"]} 份未計入）',
          '鍵＝(代號, 公告日, 起日, 迄日)；市場分開；通過＝筆數相同且逐筆一致']
     for m, r in res.items():
         u = used.get(m)
@@ -158,13 +191,13 @@ def run(d0, d1, markets, off=OFFICIAL_DIR, pipe=PIPELINE_DIR):
     return ok, '\n'.join(L)
 
 
-def main(argv=None, _official=OFFICIAL_DIR, _pipeline=PIPELINE_DIR):
+def main(argv=None, _official=OFFICIAL_DIR, _pipeline=PIPELINE_DIR, _commit_time=git_first_commit):
     ap = argparse.ArgumentParser()
     ap.add_argument('--from', dest='d0', required=True); ap.add_argument('--to', dest='d1', required=True)
     ap.add_argument('--markets', default='twse,tpex'); ap.add_argument('--report')
     a = ap.parse_args(argv)
     try:
-        ok, txt = run(a.d0, a.d1, [m.strip() for m in a.markets.split(',') if m.strip()], _official, _pipeline)
+        ok, txt = run(a.d0, a.d1, [m.strip() for m in a.markets.split(',') if m.strip()], _official, _pipeline, _commit_time)
     except (Refuse, OSError, KeyError, ValueError, UnicodeDecodeError) as e:
         print('拒絕執行：', e); return 2
     print(txt)
