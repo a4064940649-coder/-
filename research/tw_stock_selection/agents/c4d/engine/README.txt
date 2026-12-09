@@ -2,16 +2,18 @@ C4-D 逐日引擎（agents/c4d/engine/）v0.4
 ==========================================================================================================
 依據：PREREG v2.0 草稿第 7.4、7.5 節，R-01～R-10、5.2 候選、第六節成本；D-085 ④（明文封存＋sha 鏈）、D-086 H-1～H-4、D-087 ②③④、D-088 ①、D-089；MON_AUDIT9_ENGINE、MON_AUDIT10；
      agents/c4d/ARCHIVE_FORMAT.txt（C4D-ARCHIVE-1，sha 0b062771…）；COST_RULES v1.3；o5 模型參數 agents/o_exec_capacity_tiers/data/model_spec.json（sha 3f313582…，啟動時核對）。
-撰寫：C4-D 研究員，2026-12-09（UTC）。狀態：v0.4（MON_AUDIT10 E-1、D-2、N-1～N-3），待 MON 複核；參考價檔格式待資料組定案（下方〇節假設）。
+撰寫：C4-D 研究員，2026-12-09（UTC）。狀態：v0.4（MON_AUDIT10 E-1、D-2、N-1～N-3），MON 第十一輪 0 阻擋（D-091）；〇節格式對照已對齊 ARCHIVE_FORMAT（v2.1 只改 README 文字）。
 紀律：只用合成資料開發與測試；沒有讀任何真實價格、nav、報酬或 2026-08-10 以後處置事件的結果；不連網；沒有動 tools/、governance；沒有 commit。
      CODE_C4D.sha256 於定版時寫入，本次未建立。
 
-〇、待資料組對齊的格式假設（D-089 B-3；資料組改版 ARCHIVE_FORMAT 時請逐項確認，名稱不同時只改讀檔層常數）
-  A1 價格檔新增欄 no_compare（0／1）：1＝官方「不比價」（漲跌符號 X、上市 change＝0 且收盤 ≠ 前收、上櫃除權息日 change 空白、前一日無收盤、新上市、恢復交易）。
-     缺欄 → error 2。比價日 ref_price 仍＝收盤 − 漲跌價差（＝前一日收盤）。
-  A2 官方參考價檔 inputs/<D>/ref_official.csv（列入 MANIFEST；_init 亦可有）：欄 date,code,market,ref_price,kind,source；
-     date＝參考價適用的交易日；market twse／tpex；kind 只記錄（除權息／減資／新上市／恢復交易…）；ref_price 空白或 ≤ 0 → error 2。
-     來源建議同 c4d_e50_events 的上游 data/universe/exright（逐檔 ref_price）。封存日 ≤ 適用日者才可用；同一鍵多筆取最晚封存者。
+〇、格式對照（原為待對齊假設；資料組已寫入 agents/c4d/ARCHIVE_FORMAT.txt，sha 15f033f5…，MON 第十一輪判一致；本節只改文字，程式未改）
+  A1 價格檔欄 no_compare（0／1；ARCHIVE_FORMAT 第三節第 1 項）：有成交且下列任一成立 → 1：當日有官方參考價列、前 20 個交易日無成交收盤
+     （新上市、長期停止買賣後恢復交易）、漲跌價差空白、|close − change − 前一有成交日收盤| > 0.0051；無成交 → 0。缺欄 → error 2。
+     ref_price：比價日（no_compare＝0）＝前一有成交日收盤（值取前收，不以 close − change 當參考價）；no_compare＝1 或無成交 → 空白。
+  A2 官方參考價檔 inputs/<D>/ref_official.csv（ARCHIVE_FORMAT 5a；_init 為 7a；列入 MANIFEST）：欄 date,code,market,ref_price,kind,source,prev_close,upstream_blob，
+     引擎只要求前六欄存在（多欄可容）。kind 只有除權息、減資、面額變更（引擎只記錄、不影響計算）；來源為上游上市／上櫃 exright、reduce、parvalue 六個目錄，
+     以股數比例推導的列不收。新上市、恢復交易（非減資）沒有官方來源、不收，這些日子 no_compare＝1 → 不進場、出場順延（D-090 ②）。
+     date＝適用交易日；ref_price 空白或 ≤ 0 → error 2。封存日 ≤ 適用日者才可用；同一鍵多筆（事前公告重複出現）取最晚封存者。
   A3 MANIFEST missing 可含 ref_official → 照常交易（該日不比價股無官方值即不進場、出場順延）。
   A4 SEALED_LOG 欄位：date,sha256,sha256_shares,engine_sha256,manifest_sha256,written_utc,status,error_code；status ∈ ok、env_mismatch。
   A5 config.json 必填 python_version（D-088 ①；引擎只用標準函式庫，無其他相依套件）。
