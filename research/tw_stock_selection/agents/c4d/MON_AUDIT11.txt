@@ -1,0 +1,83 @@
+MON_AUDIT11　C4-D 第十一輪複審（依 D-089、D-090 審 MON_AUDIT10 的 11 項阻擋）
+稽核組 MON　2026-12-09
+================================================================
+
+〇、範圍與受審檔 sha256（審前記錄，審後逐檔核對未變）
+  engine/c4d_engine.py (v0.4)      a344aa6e5f85e82b696e009d3d8a422a3ad263e317589c6a3185861f2543f561
+  engine/README.txt                7bf54e403bd840cf505a2ebae372ade46b8803029f0bfa11467c3865c1f876f5
+  engine/TEST_LOG.txt              f4ea16688f0deeb13f8538ec3ddb3b3ca90362cd376460f3f345e74489ea6fe4
+  engine/test_c4d_engine.py        352b810aa3ecb318…
+  PREREG_v2.0_DRAFT.txt            a763ddaebacc73b2…
+  ARCHIVE_FORMAT.txt               15f033f56f2dc1f9…
+  tools/c4d_archive_inputs.py      f3ddef9fd9a6d23e…　tools/c4d_e50_events.py 74e391461206347e…
+  tools/c4d_list_snap.py           9190edc2c4edd84d…　tools/RUNBOOK.txt 96fa2681f84b0b59…
+  tools/README.txt                 33df67fa6774ae0f…　tools/TEST_LOG.txt 3d001eaf93c8dede…
+  tools/test_c4d_archive.py 2d64c6f7…　test_c4d_e50.py 951a0f0e…　test_c4d_list.py 2da1dc0d…
+  （disp_fetch 05e2b3e7、disp_verify e30205b0、test_disp efbe33e7、v_calc 35b035c3：與前輪同）
+
+  本輪作法：不連網（測試在 unshare -n 下跑）；git 只在主 repo /home/user/- 執行，一律
+  GIT_NO_LAZY_FETCH=1 git -c gc.auto=0 …（只用 diff 看 v0.3→v0.4 與 ARCHIVE_FORMAT 差異）；
+  未觸碰 raw/ 下任何 clone；未讀受限資料；未改任何受審檔、未 commit。
+
+一、測試（全部不連網）
+  engine 63 OK；disp 51 OK；archive 16 OK；e50 7 OK；list 14 OK。
+  註：test_c4d_archive 的 test_load_ref_official_git 在本容器預設 git 設定下失敗（全域 commit.gpgsign＝true，
+  簽章程式需連外，在 unshare -n 下 git commit 回 128）；以 GIT_CONFIG_GLOBAL=/dev/null 重跑即 16 OK。
+  屬稽核環境設定，非工具缺陷；建議（非阻擋）測試內以 -c commit.gpgsign=false 建暫存 repo，避免誤報。
+
+二、MON_AUDIT10 的 11 項阻擋：逐項結論＝全部解決
+  E-1／B-5（0050 分割晚到）　解決。引擎 _split_guard：0050 開盤 < 前一已接受封存日收盤 × 0.6，且
+      (前封存日, 當日] 內無已封存（src ≤ 當日）分割事件 → 當日記封存缺並丟棄該日價格，至事件封存為止；
+      補股只對除權前一日持股（add＝sh×(ratio−1)，sh＝prev_td(ex) 持股）。草稿 7.4(c) 文字與程式一致。
+      測試 test_split_on_time_with_entry、test_split_late_days_are_gaps。
+  B-1（執行環境鎖）　解決。草稿依 D-088 ①②③；引擎 load_cfg 必填 python_version，不符寫 env_mismatch
+      （error_code python）、同日已寫拒絕；compare 以 python_lock 判參照重播，env_mismatch 列入 compare_failed。test_env_lock。
+  B-2（資料來源與 sha）　解決。來源改專用複本與 derived 檔。唯草稿 1.4 記 ARCHIVE_FORMAT sha b2165c74…，
+      現檔為 15f033f5…（D-090 ③ 已知，下版更新；此處只列出，不計阻擋）。
+  B-3／D-2（參考價）　解決。價格檔新增 no_compare；ref_price 只在比價日填（＝前一有成交日收盤，
+      與 close − change 差 > 0.0051 即判不比價）；ref_official.csv 由上游 exright／otcexright／reduce／otcreduce／
+      parvalue／otcparvalue 建，排除 derived_from＝shares_ratio。引擎 ref()：官方值（封存日 ≤ 當日、取最晚封存）
+      → no_compare 無官方值 → None（不進場、出場順延）→ 比價日用前收。σ60 無參考價日不計。
+      新上市／恢復交易依 D-090 ② 一律 no_compare＝1 且不收官方檔。測試 test_official_ref_used_on_no_compare_day、
+      test_official_ref_late_not_used、test_exit_deferred_without_ref、test_ref_blank_no_entry。
+  B-4（下市結算）　解決。R-09：結算價＝最後有價格列交易日收盤、結算日＝其次一交易日、於第一個帶旗標封存日入帳；
+      20 個封存日兜底（總監已確認）。引擎以 h['last'] 結算、基準日 td(last_day,1)。test_delist_after_suspension。
+  C-1（共用 clone）　解決。RUNBOOK 寫死 TSD=agents/c4d/forward/upstream，匯出 GIT_NO_LAZY_FETCH 與 gc／maintenance
+      關閉；list_snap、e50、archive_inputs 遇 raw/ 下 clone 或輸出一律拒絕（結束碼 2）；upstream 與 tsd_extra 不進版控。
+  C-2（日曆）　解決。daily() 於 covered_year < D 年+1 時追加 calendar_<年>.txt（一次一年）；
+      取不到且已缺當年 → notes calendar_missing，引擎把該年記封存缺。
+  C-3（下市旗標只比代號）　解決。delisted_map 以 (code, market) 為鍵，delist_date ≤ D ≤ +400 天，旗標日後有成交則
+      跳過、跨市場衝突不標並記 note；引擎遇「旗標＋有價格」忽略旗標、記 anomalies（test_delisted_flag_with_price_ignored）。
+  D-1（格式不一致）　解決。ARCHIVE_FORMAT 已補 missing 語意（只有 prices 整日封存缺；etf_0050_events、ref_official
+      照常交易＝引擎 NONGAP_MISSING）、SEALED_LOG 欄位、python_version、upstream 目錄、5a／7a ref_official、第七節。
+  D-2　併 B-3，解決。
+  另核 D-090 ①：共用 clone 的 staged deletions 依裁示不清理、不重建；本輪未觸碰。
+
+三、ARCHIVE_FORMAT 與引擎 README〇節（A1～A5）一致性
+  欄位層一致，引擎可讀：
+    價格檔 code,market,open,close,value,ref_price,limit,no_compare,delisted ↔ A1（缺欄 error 2）一致。
+    ref_official.csv 資料組 8 欄（date,code,market,ref_price,kind,source,prev_close,upstream_blob）⊇ 引擎 REF_COLS 6 欄；
+      引擎只檢查必要欄存在，多欄可容；ref_price 只收 > 0，與 A2「空白或 ≤ 0 → error 2」相容。
+    missing 類別 ↔ A3／NONGAP_MISSING 一致；SEALED_LOG ↔ A4 一致；python_version ↔ A5 一致。
+  文字落差（非阻擋，建議下版改 README〇節）：
+    (1) A2 kind 舉例「新上市／恢復交易」，實際只有 除權息／減資／面額變更（D-090 ② 新上市、恢復交易無官方檔）。
+        kind 引擎只記錄，不影響計算。
+    (2) A1「比價日 ref_price 仍＝收盤 − 漲跌價差」；格式改為「值取前一有成交日收盤」。兩者在 0.0051 容差內相等，
+        語意宜統一為後者。
+    (3) A2「來源建議同 exright」已被格式 5a 的六個目錄取代。
+
+四、新發現（0 項阻擋；以下皆非阻擋）
+  N-1 草稿 7.4(a)（第 284～286 行）仍寫參考價取「官方除權息／減資／新上市／恢復交易參考價檔」，與 D-090 ②
+      （新上市、恢復交易無官方來源、一律不比價）不符；結果相同（取不到即不進場／出場順延），但文字應改。
+  N-2 R-02、R-04 條文未加引 7.4(a)(3)（無參考價不進場、出場順延），17.10 卻列為改動位置；建議補交叉引用。
+  N-3 恢復交易日若 change 為 0 且收盤恰等於前收（容差內）會被判比價、用前收當參考價；官方定義恢復交易為不比價。
+      機率低、方向與官方值相近，列為已知邊界，建議 notes 標記或於 7.5 情境註明。
+  N-4 daily() 只往前讀 20 個交易日取前收；停牌 > 20 交易日後首日 prev 為 None → no_compare＝1（取嚴，與「前一日無收盤」
+      同向），可接受，建議於 ARCHIVE_FORMAT 第 1 項註明。
+  N-5 python_version 精確比對到 patch 版，容器更新即 env_mismatch；建議 RUNBOOK 固定直譯器路徑與版本。
+  N-6 草稿 1.4 ARCHIVE_FORMAT sha 過期（b2165c74… → 現 15f033f5…），D-090 ③ 已知，列出。
+  N-7 測試 gpgsign 環境依賴（見第一節）。
+
+五、結論
+  MON_AUDIT10 的 11 項阻擋全部解決；本輪新阻擋 0 項；非阻擋 7 項（N-1～N-7）＋README〇節文字落差 3 處。
+  定版前建議一併處理 N-1、N-2、N-6 與 README〇節文字，皆不涉規則變更。
