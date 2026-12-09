@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""C4-D 處置名單核對（D-077 ④；D-079 B-3；PREREG v1.3／v1.4 15.1(0)）。
+"""C4-D 處置名單核對（D-077 ④；D-079 B-3；D-081 T-2；PREREG v1.4 15.1(0)）。
 
 兩側來源寫死（不接受任何路徑參數）：
   官方側 A＝agents/c4d/verify_official/（MODE＝prefreeze；MON 於 2027-01-01 後以 c4d_disp_fetch --start/--end 整月查詢一次）：
-        每個市場取 runs.jsonl 中「取得」且查詢區間涵蓋 --from～--to 的最後一份快照，保留同鍵重複列（多重集合）。
+        每個市場取 runs.jsonl 中「取得」、指定區間（--start/--end）、請求時刻在 7.1(i) 三窗內（2027-01-01 後），
+        且查詢區間涵蓋 --from～--to 的最後一份快照，保留同鍵重複列（多重集合）；不合格快照只列筆數。
   管道側 B＝agents/c4d/disp_pipeline/（MODE＝forward；每日快照）：全部「取得」快照的 first_seen 聯集——
-        每鍵一次，first_seen 取最早；快照 sha 須與 runs.jsonl／.sha256 相符。
-        首見來源是 backfill 時段（管道上線前單次回補）的鍵另列筆數，揭露該段不測 PIT；另報首見早於起日台北 09:00 的比例（參考）。
+        只計符合前推排定條件的快照（D-081 T-2：slot ∈ 18:30／23:30／08:15／retry、基準日區間、基準日＝請求當日台北日期、
+        請求時刻在排定時刻後 2 小時內；與 c4d_disp_fetch.forward_schedule_check 同一函式），每鍵一次、first_seen 取該等快照中最早；
+        不合格快照只列筆數、不計入。快照 sha 須與 runs.jsonl／.sha256 相符。另報首見早於起日台北 09:00 的比例（參考）。
 拒絕執行（結束碼 2）：兩側目錄相同或互相包含、MODE 不符、任一快照 sha 同時出現在兩側、快照 sha 不符、缺 runs.jsonl。
 通過（D-077 ④）：上市、上櫃分開，筆數相同且（代號, 公告日, 起日, 迄日）逐筆一致；任一市場不符或兩邊皆 0 筆即不通過。
 
@@ -17,6 +19,8 @@ from __future__ import annotations
 import argparse, collections, csv, datetime as dt, hashlib, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import c4d_disp_fetch as FX  # noqa: E402
 C4D = os.path.dirname(HERE)
 OFFICIAL_DIR = os.path.join(C4D, 'verify_official')
 PIPELINE_DIR = os.path.join(C4D, 'disp_pipeline')
@@ -67,9 +71,17 @@ def check_dirs(off, pipe):
         raise Refuse('管道側 MODE 須為 forward')
 
 
+def _req_time(r):
+    return FX.parse_ts(r.get('start_utc') or r['received_utc'])
+
+
 def load_official(off, d0, d1, markets):
-    runs = [r for r in _runs(off) if r.get('status') == 'ok' and r.get('query_start', '9') <= d0 and r.get('query_end', '0') >= d1]
-    A, used, shas = [], {}, set()
+    ok = [r for r in _runs(off) if r.get('status') == 'ok']
+    runs = [r for r in ok if r.get('mode') == 'prefreeze' and r.get('range_kind') == 'explicit' and FX.pf_window(_req_time(r))
+            and r.get('query_start', '9') <= d0 and r.get('query_end', '0') >= d1]
+    A, used, shas = [], {'_excluded': len(ok) - len(runs)}, set()
+    for r in ok:
+        shas.add(r['snapshot_sha256'])
     for m in markets:
         rs = [r for r in runs if r['market'] == m]
         if not rs:
@@ -82,19 +94,22 @@ def load_official(off, d0, d1, markets):
 
 
 def load_pipeline(pipe):
-    best, shas = {}, set()
+    best, shas, excl = {}, set(), 0
     for r in _runs(pipe):
         if r.get('status') != 'ok':
             continue
+        shas.add(r['snapshot_sha256'])
+        if r.get('mode') != 'forward' or FX.forward_schedule_check(r.get('slot'), r.get('asof'), r.get('range_kind'), _req_time(r)):
+            excl += 1
+            continue
         sha, rows = _read_snapshot(pipe, r['snapshot'], r['snapshot_sha256'])
-        shas.add(sha)
         for x in rows:
             k = (x['market'],) + tuple(x[c] for c in KEY)
             cand = (x['first_seen_utc'], r.get('slot', ''))
             if k not in best or cand[0] < best[k][0]:
                 best[k] = cand
     B = [dict(market=k[0], **dict(zip(KEY, k[1:])), first_seen_utc=v[0], first_slot=v[1]) for k, v in best.items()]
-    return B, shas
+    return B, shas, excl
 
 
 def compare(A, B, d0, d1, markets):
@@ -111,31 +126,30 @@ def compare(A, B, d0, d1, markets):
 
 def pit_stats(B, d0, d1, m):
     xs = [r for r in B if r['market'] == m and d0 <= r['announce_date'] <= d1]
-    bf = sum(1 for r in xs if r['first_slot'] == 'backfill')
     ontime = 0
     for r in xs:
         dl = dt.datetime.combine(dt.date.fromisoformat(r['start_date']), dt.time(9, 0), TPE)
         if dt.datetime.fromisoformat(r['first_seen_utc'].replace('Z', '+00:00')) < dl:
             ontime += 1
-    return len(xs), bf, ontime
+    return len(xs), ontime
 
 
 def run(d0, d1, markets, off=OFFICIAL_DIR, pipe=PIPELINE_DIR):
     check_dirs(off, pipe)
     A, used, sa = load_official(off, d0, d1, markets)
-    B, sb = load_pipeline(pipe)
+    B, sb, excl = load_pipeline(pipe)
     if sa & sb:
         raise Refuse(f'同一快照（sha）同時出現在兩側：{sorted(sa & sb)[:3]}')
     res = compare(A, B, d0, d1, markets)
     L = [f'處置名單核對（D-077 ④、D-079 B-3）：公告日 {d0}～{d1}',
-         f'官方側 A＝{off}（prefreeze）；管道側 B＝{pipe}（forward，每日快照 first_seen 聯集）',
+         f'官方側 A＝{off}（prefreeze，窗內指定區間查詢；不合格取得快照 {used["_excluded"]} 份未用）',
+         f'管道側 B＝{pipe}（forward，合格排定快照 first_seen 聯集；不合格取得快照 {excl} 份未計入）',
          '鍵＝(代號, 公告日, 起日, 迄日)；市場分開；通過＝筆數相同且逐筆一致']
     for m, r in res.items():
         u = used.get(m)
         L.append(f'[{m}] 官方快照：' + (f'{u["snapshot"]}（查詢 {u["query"]}，收到 {u["received_utc"]}）' if u else '無（官方側沒有涵蓋此區間的取得紀錄）'))
-        n, bf, ot = pit_stats(B, d0, d1, m)
-        L.append(f'[{m}] A {r["n_a"]} 筆／B {r["n_b"]} 筆 → {r["status"]}；B 中首見來源為 backfill {bf} 筆（不測 PIT）；'
-                 f'首見早於起日台北 09:00 {ot}／{n}（參考）')
+        n, ot = pit_stats(B, d0, d1, m)
+        L.append(f'[{m}] A {r["n_a"]} 筆／B {r["n_b"]} 筆 → {r["status"]}；首見早於起日台北 09:00 {ot}／{n}（參考）')
         for lab, xs in (('只在 A', r['only_a']), ('只在 B', r['only_b']), ('A 同鍵重複', r['dup_a'])):
             if xs:
                 L.append(f'  {lab} {len(xs)}：' + '；'.join(','.join(x) for x in xs[:50]) + (' …' if len(xs) > 50 else ''))

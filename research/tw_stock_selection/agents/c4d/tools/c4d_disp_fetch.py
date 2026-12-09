@@ -7,20 +7,24 @@
   （兩站日期格式相反；寫錯不報錯、會回「今天」——以回應自報日期核對，不符整發丟棄。）
   User-Agent 為中性字串（見 UA），不偽裝瀏覽器。
 
-模式（D-079 B-1；寫在輸出目錄的 MODE 檔，不是執行參數；一經寫入不可改）：
-  forward   ＝前推（F 段每日管道；固定目錄 agents/c4d/disp_pipeline/）：D-078 M2——
-              某站在某台北查詢日被擋後，當日最多再重試 3 次（被擋累計 4 次即當日停止），每次與上次請求間隔 ≥ 10 分鐘；
-              次一台北查詢日自動恢復，跨日不累計、不永久停止。只能用基準日區間（不得 --start/--end）。
-  prefreeze ＝定版前核對（固定目錄 agents/c4d/verify_official/，MON 於 2027-01-01 後整月查詢；D-079 B-3）：D-077 ④＋7.1——
-              被擋後隔 ≥ 24 小時才可單次重試；每個順延窗（～2027-01-29、～02-28、～03-31，台北日期）最多重試 3 次，
-              窗切換自動歸零，不需人手；2027-03-31 後上市不再查詢（D-078 M2：C4-D 縮為只做上櫃）。
+模式（D-079 B-1、D-081 T-1／T-2；寫在輸出目錄的 MODE 檔，不是執行參數；一經寫入不可改）：
+  被擋分兩類（D-081 T-1）：證交所 307（限流）＝可重試；403、429、挑戰頁＝硬擋，兩種模式都立即停止、不重試。
+  forward   ＝前推（F 段每日管道；固定目錄 agents/c4d/disp_pipeline/）：
+              只接受排定時段（--slot 18:30／23:30／08:15，或 retry）、基準日＝執行當日（台北）、執行時間在該排定時刻後 2 小時內（台北當日內），
+              查詢區間固定為 −30 日、+10 營業日；拒絕過去基準日、--start/--end、manual（D-081 T-2）。
+              證交所 307：同一台北查詢日首次＋最多 3 次重試（被擋 4 次即當日停止），重試與上次請求間隔 ≥ 10 分鐘（D-078 M2、D-079 B-1、D-081 C-1）；
+              硬擋：該站當日停止。兩者都在次一台北查詢日自動恢復，跨日不累計、不永久停止。
+  prefreeze ＝定版前核對（固定目錄 agents/c4d/verify_official/；PREREG 7.1(i)、D-077 ④、D-081）：
+              只在三個窗內請求（UTC）：W1 2027-01-04T02:00～01-29T16:00、W2 02-01T02:00～02-28T16:00、W3 03-01T02:00～03-31T16:00；
+              窗外（含 2027-01-01 前、各窗起始時刻前、W3 之後）一律拒絕。每窗每站最多 4 次請求（首次＋3 次重試），相鄰請求間隔 ≥ 24 小時；
+              硬擋 → 該站本窗停止並記「回報總監」。窗切換自動歸零，不需人手。只用 --slot manual。
   其他目錄（測試、試跑）須先以 --init-mode 寫入 MODE（只可寫一次；固定目錄不可用）。兩種模式都沒有任何繞過參數；
   狀態目錄固定為 <out>/.state，不可另指。
 
 查詢區間：起＝基準日 − lookback 個日曆日（預設 30）；終＝基準日之後第 N 個營業日（預設 10；D-077 ⑦）。
   營業日＝週一～週五扣除證交所休市日（raw/official/twse_holiday 的 holidaySchedule JSON；缺年份時退回只扣週末並記錄）。
   排定時段（--slot；寫入 runs.jsonl 供 MON 核對漏跑）：18:30（每交易日）、23:30（週五與連假前，--extra）、08:15（每交易日開盤前）、
-  retry（forward 當日被擋後的重試；當日未被擋或已成功即不發請求）、backfill（管道上線前單次回補，核對時揭露該段不測 PIT）、manual。
+  retry（forward：當日最近一次請求是證交所 307 才發請求，否則不發）；manual 只限 prefreeze。
 
 輸出（--out 目錄；全部 append-only，既有檔不覆寫）：
   snapshots/<UTC 時戳>_<market>.csv  每次每市場一檔，只有名單欄位：
@@ -33,7 +37,8 @@
   vanished.jsonl  前次快照有、本次查詢區間應涵蓋卻消失的鍵（撤銷／更正偵測，供事件帳揭露）。
 狀態（<out>/.state）：.last_request（請求間隔）、.fetch.lock、.write.lock、attempts.json（每站每次請求結果）。
 
-結束碼：0 全部取得（或 retry 時段無需重試）；1 解析或程式錯誤；2 其他未取得；3 被擋／冷卻／達上限。多種並存取最大。
+結束碼：0 全部取得（或 retry 時段無需重試）；1 解析或程式錯誤；2 其他未取得；3 被擋／間隔未滿／達上限／窗外。多種並存取最大。
+  不符排定條件（forward）或模式規則的執行：程式直接拒絕（SystemExit，未發請求、不寫 runs）。
 間隔：相鄰請求開始時間 ≥ 3.2 秒（跨程序檔案鎖）。不跟重導。被擋（403、429、證交所 307、200 挑戰頁）→ 本站本次停止、本次執行內不重試。
 
 用法：
@@ -53,16 +58,22 @@ PIPELINE_DIR = os.path.join(C4D, 'disp_pipeline')
 OFFICIAL_DIR = os.path.join(C4D, 'verify_official')
 CANON_MODE = {os.path.realpath(PIPELINE_DIR): 'forward', os.path.realpath(OFFICIAL_DIR): 'prefreeze'}
 MODES = ('forward', 'prefreeze')
-SLOTS = ('18:30', '23:30', '08:15', 'retry', 'backfill', 'manual')
+SLOTS = ('18:30', '23:30', '08:15', 'retry', 'manual')
+SCHED = {'18:30': dt.time(18, 30), '23:30': dt.time(23, 30), '08:15': dt.time(8, 15)}
+FW_SLOTS = ('18:30', '23:30', '08:15', 'retry')
+FW_LATE_H = 2                      # 排定時刻後 2 小時內（D-081 T-2）
+FW_LOOKBACK, FW_AHEAD = 30, 10     # 15.2 凍結
 UA = 'c4d-disp-fetch/1.1 (research data pipeline; curl)'
 GAP = 3.2
 TPE = dt.timezone(dt.timedelta(hours=8))
 # prefreeze（D-077 ④、7.1）
-PF_COOLDOWN_H = 24
-PF_MAX_BLOCKS = 4                  # 每窗：首次被擋＋最多 3 次重試
-PF_WINDOWS = [('W1', dt.date(2027, 1, 29)), ('W2', dt.date(2027, 2, 28)), ('W3', dt.date(2027, 3, 31))]
+PF_GAP_H = 24
+PF_MAX_REQ = 4                     # 每窗每站：首次＋最多 3 次重試（D-081 C-1）
+_U = lambda *a: dt.datetime(*a, tzinfo=dt.timezone.utc)
+PF_WINDOWS = [('W1', _U(2027, 1, 4, 2), _U(2027, 1, 29, 16)), ('W2', _U(2027, 2, 1, 2), _U(2027, 2, 28, 16)),
+              ('W3', _U(2027, 3, 1, 2), _U(2027, 3, 31, 16))]
 # forward（D-078 M2、D-079 B-1）
-FW_MAX_BLOCKS = 4                  # 每台北查詢日：首次被擋＋最多 3 次重試
+FW_MAX_BLOCKS = 4                  # 每台北查詢日：證交所 307 首次＋最多 3 次重試（D-081 C-1）
 FW_RETRY_GAP_MIN = 10
 ENDPOINTS = {
     'twse': ('www.twse.com.tw', 'https://www.twse.com.tw/rwd/zh/announcement/punish?startDate={s}&endDate={e}&response=json', '%Y%m%d'),
@@ -252,11 +263,30 @@ def tpe_date(t):
     return t.astimezone(TPE).date()
 
 
-def pf_window(d):
-    for name, last in PF_WINDOWS:
-        if d <= last:
+def pf_window(t):
+    """UTC 時刻 → 所在窗名；窗外回 None。"""
+    for name, a, b in PF_WINDOWS:
+        if a <= t < b:
             return name
     return None
+
+
+def forward_schedule_check(slot, asof, range_kind, t):
+    """前推排定條件（D-081 T-2）：回 None（合格）或原因。t＝請求時刻（UTC）。核對工具以同一函式篩管道側快照。"""
+    if slot not in FW_SLOTS:
+        return f'時段 {slot!r} 不是排定時段（18:30／23:30／08:15／retry）'
+    if range_kind != 'asof':
+        return '查詢區間不是基準日區間'
+    today = tpe_date(t)
+    if str(asof) != today.isoformat():
+        return f'基準日 {asof} 不是執行當日（台北 {today}）'
+    lt = t.astimezone(TPE)
+    names = [slot] if slot in SCHED else list(SCHED)
+    for n in names:
+        st = dt.datetime.combine(today, SCHED[n], TPE)
+        if st <= lt < st + dt.timedelta(hours=FW_LATE_H):
+            return None
+    return f'執行時間 {lt:%H:%M}（台北）不在排定時刻後 {FW_LATE_H} 小時內'
 
 
 def resolve_mode(out, init_mode=None):
@@ -329,45 +359,50 @@ class Runner:
 
     def register_block(self, host, ts, why):
         parse_ts(ts)
-        self.add_attempt(host, dict(ts=ts, result='blocked', why=why, source='register-block（程式外事件）', mode=self.mode))
-
-    def _since_ok(self, host):
-        """最後一次成功之後的請求紀錄（含被擋與失敗）。"""
-        att = self.attempts().get(host, [])
-        last_ok = max((i for i, x in enumerate(att) if x['result'] == 'ok'), default=-1)
-        return att[last_ok + 1:]
+        res = 'blocked' if '307' in why else 'hard_blocked'
+        self.add_attempt(host, dict(ts=ts, result=res, why=why, source='register-block（程式外事件）', mode=self.mode))
 
     def gate(self, host, now, slot):
         """回 (None 可請求 | 'skip' 無需請求 | 原因字串)。"""
-        pend = self._since_ok(host)
-        blocks = [x for x in pend if x['result'] == 'blocked']
+        att = self.attempts().get(host, [])
         if self.mode == 'forward':
             today = tpe_date(now)
-            bt = [x for x in blocks if tpe_date(parse_ts(x['ts'])) == today]
-            if slot == 'retry' and not bt:
+            at = [x for x in att if tpe_date(parse_ts(x['ts'])) == today]
+            if any(x['result'] == 'hard_blocked' for x in at):
+                return (f'forward_hard_stop：台北查詢日 {today} 已遇 403／429／挑戰頁（D-081 T-1），該站當日不再請求；'
+                        '下一個排定查詢日自動恢復')
+            last_ok = max((i for i, x in enumerate(at) if x['result'] == 'ok'), default=-1)
+            pend = at[last_ok + 1:]
+            b307 = [x for x in at if x['result'] == 'blocked']
+            pending_307 = bool(pend) and pend[-1]['result'] == 'blocked'
+            if slot == 'retry' and not pending_307:
                 return 'skip'
-            if bt:
-                if len(bt) >= FW_MAX_BLOCKS:
-                    return (f'forward_day_limit：台北查詢日 {today} 已被擋 {len(bt)} 次（首次＋3 次重試，D-078 M2），'
-                            '當日不再請求；次一查詢日自動恢復')
-                last = max(parse_ts(x['ts']) for x in pend)
+            if len(b307) >= FW_MAX_BLOCKS:
+                return (f'forward_day_limit：台北查詢日 {today} 證交所 307 已 {len(b307)} 次（首次＋3 次重試，D-078 M2、D-081 C-1），'
+                        '當日不再請求；次一查詢日自動恢復')
+            if pending_307:
+                last = parse_ts(pend[-1]['ts'])
                 if (now - last).total_seconds() < FW_RETRY_GAP_MIN * 60:
-                    return f'forward_gap：距上次請求 {last.isoformat()} 未滿 {FW_RETRY_GAP_MIN} 分鐘（D-079 B-1），不發請求'
+                    return f'forward_gap：距上次 307 {last.isoformat()} 未滿 {FW_RETRY_GAP_MIN} 分鐘（D-079 B-1），不發請求'
             return None
         # prefreeze
-        if slot == 'retry':
-            return 'prefreeze 模式不用 retry 時段'
-        win = pf_window(tpe_date(now))
-        if win is None and host == ENDPOINTS['twse'][0]:
-            return 'prefreeze_after_w3：2027-03-31 後上市不再查詢（D-078 M2：C4-D 縮為只做上櫃）'
-        bw = [x for x in blocks if pf_window(tpe_date(parse_ts(x['ts']))) == win]
-        if len(bw) >= PF_MAX_BLOCKS:
-            return (f'prefreeze_window_limit：順延窗 {win} 已被擋 {len(bw)} 次（首次＋3 次重試，D-077 ④），'
-                    '本窗不再請求；下一順延窗自動恢復（7.1）')
-        if blocks:
-            last = parse_ts(blocks[-1]['ts'])
-            if (now - last).total_seconds() < PF_COOLDOWN_H * 3600:
-                return f'prefreeze_cooldown：上次被擋 {blocks[-1]["ts"]}（{blocks[-1].get("why", "")}）未滿 {PF_COOLDOWN_H} 小時，不發請求'
+        if slot != 'manual':
+            return 'prefreeze 模式只用 manual 時段'
+        win = pf_window(now)
+        if win is None:
+            if now >= PF_WINDOWS[-1][2]:
+                return ('prefreeze_after_w3：窗 3 已結束（上市 → 縮為只做上櫃；上櫃 → 無法定版，D-078 M2、D-080 ②），不再請求')
+            return 'prefreeze_outside_window：不在 7.1(i) 三窗內（含 2027-01-01 前與各窗起始時刻前），不發請求'
+        wa = [x for x in att if pf_window(parse_ts(x['ts'])) == win]
+        if any(x['result'] == 'hard_blocked' for x in wa):
+            return f'prefreeze_hard_stop：窗 {win} 已遇 403／429／挑戰頁（D-081 T-1），本窗停止，須回報總監'
+        if len(wa) >= PF_MAX_REQ:
+            return (f'prefreeze_window_limit：窗 {win} 已請求 {len(wa)} 次（首次＋3 次重試，D-077 ④、D-081 C-1），'
+                    '本窗不再請求；下一窗自動恢復（7.1）')
+        if wa:
+            last = max(parse_ts(x['ts']) for x in wa)
+            if (now - last).total_seconds() < PF_GAP_H * 3600:
+                return f'prefreeze_gap：本窗上次請求 {iso(last)} 未滿 {PF_GAP_H} 小時，不發請求'
         return None
 
     def append(self, name, obj):
@@ -412,6 +447,10 @@ class Runner:
             raise SystemExit(f'拒絕：主機不在白名單 {u.hostname}')
         base = dict(run_meta, mode=self.mode, slot=slot, market=market, url=url)
         now = self.now()
+        if self.mode == 'forward':
+            bad = forward_schedule_check(slot, run_meta.get('asof'), run_meta.get('range_kind'), now)
+            if bad:
+                raise SystemExit(f'拒絕（forward 排定條件，D-081 T-2）：{bad}')
         why = self.gate(host, now, slot)
         if why == 'skip':
             self.append('runs.jsonl', dict(base, ts=iso(now), result='無需重試', status='skip', requested=False,
@@ -433,11 +472,15 @@ class Runner:
                    gap_prev_start_s=info['gap_prev'], http=r['code'], ctype=r['ctype'], location=r.get('location', ''), bytes=len(body),
                    raw_sha256=sha, curl_rc=r['rc'], requested=True)
         att = dict(ts=iso(recv), mode=self.mode, slot=slot, http=r['code'])
-        blocked = r['code'] in ('403', '429') or (market == 'twse' and r['code'] == '307') or (r['code'] == '200' and challenge)
-        if blocked:
+        hard = r['code'] in ('403', '429') or (r['code'] == '200' and challenge)
+        soft = market == 'twse' and r['code'] == '307'
+        if hard or soft:
             why = f'HTTP {r["code"]}' + ('（挑戰頁）' if challenge else '')
-            self.add_attempt(host, dict(att, result='blocked', why=why))
-            rec.update(result='未取得', status='blocked', reason=f'{why}：本站本次停止，本次執行內不重試、不繞過')
+            self.add_attempt(host, dict(att, result='hard_blocked' if hard else 'blocked', why=why))
+            tail = ('硬擋：' + ('該站當日不再請求' if self.mode == 'forward' else '該站本窗停止，須回報總監') if hard
+                    else '證交所 307：依模式的重試規則另行重試')
+            rec.update(result='未取得', status='hard_blocked' if hard else 'blocked',
+                       reason=f'{why}：本站本次停止，本次執行內不重試、不繞過；{tail}')
             self.unfetched(rec)
             return 3, None
         if r['code'] != '200' or r['rc'] != 0 or not body:
@@ -555,7 +598,7 @@ def main(argv=None, transport=curl_transport, clock=time.time, sleep=time.sleep)
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--out', required=True)
     ap.add_argument('--init-mode', choices=MODES, help='非固定目錄第一次使用時寫入 MODE（只可一次）')
-    ap.add_argument('--slot', choices=SLOTS, default='manual')
+    ap.add_argument('--slot', choices=SLOTS)
     ap.add_argument('--asof', help='基準日（台北日期）；預設今天')
     ap.add_argument('--markets', default='twse,tpex')
     ap.add_argument('--lookback-days', type=int, default=30)
@@ -574,7 +617,18 @@ def main(argv=None, transport=curl_transport, clock=time.time, sleep=time.sleep)
         R.register_block(host, ts, why)
         print('已記錄被擋事件', host, ts, why, '模式', mode)
         return 0
+    if not a.slot:
+        raise SystemExit('須指定 --slot')
     asof = dt.date.fromisoformat(a.asof) if a.asof else R.now().astimezone(TPE).date()
+    if mode == 'forward':
+        if a.slot not in FW_SLOTS:
+            raise SystemExit(f'拒絕：forward 只接受排定時段 {FW_SLOTS}（D-081 T-2）')
+        if asof != R.now().astimezone(TPE).date():
+            raise SystemExit('拒絕：forward 基準日須為執行當日（台北），不得用過去或未來基準日（D-081 T-2）')
+        if (a.lookback_days, a.ahead_bd) != (FW_LOOKBACK, FW_AHEAD):
+            raise SystemExit('拒絕：forward 查詢區間固定為 −30 日、+10 營業日（15.2）')
+    elif a.slot != 'manual':
+        raise SystemExit('拒絕：prefreeze 只用 --slot manual')
     hol, missing = load_holidays([asof.year, asof.year + 1], a.holiday_dir)
     if a.start or a.end:
         if mode == 'forward':
@@ -594,7 +648,7 @@ def main(argv=None, transport=curl_transport, clock=time.time, sleep=time.sleep)
         rc, rows = R.fetch_market(m, s, e, run_meta, slot=a.slot)
         rcs.append(rc)
         summary.append(f'{m}：' + (f'取得 {len(rows)} 筆' if (rc == 0 and rows is not None) else
-                                   {0: '無需重試', 1: '解析錯誤（未落檔）', 2: '未取得', 3: '未取得（被擋／冷卻／達上限）'}[rc]))
+                                   {0: '無需重試', 1: '解析錯誤（未落檔）', 2: '未取得', 3: '未取得（被擋／間隔未滿／達上限／窗外）'}[rc]))
     rc = 3 if 3 in rcs else (1 if 1 in rcs else (2 if 2 in rcs else 0))
     print(f'模式 {mode}；時段 {a.slot}；查詢 {s}～{e}（基準日 {asof}；加查 {a.extra}；應加查 {run_meta["needs_extra"]}；'
           f'缺休市表年份 {missing or "無"}）；實際請求 {R.n_requests} 次；' + '；'.join(summary) + f'；結束碼 {rc}')

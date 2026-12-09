@@ -77,6 +77,23 @@ class Base(unittest.TestCase):
         self.tr = FakeTransport(responses, default)
         return F.Runner(out or self.d, mode=mode, transport=self.tr, clock=self.clk, sleep=self.clk.sleep)
 
+    def meta(self, explicit=False):
+        if explicit:
+            return dict(asof=self.clk_tpe().isoformat(), range_kind='explicit', query_start='2026-12-01', query_end='2027-01-15')
+        return dict(asof=self.clk_tpe().isoformat(), range_kind='asof', query_start=S.isoformat(), query_end=E.isoformat())
+
+    def clk_tpe(self):
+        return dt.datetime.fromtimestamp(self.clk(), UTC).astimezone(F.TPE).date()
+
+    def fm(self, R, market='twse', slot='18:30', s=S, e=E):
+        """forward：以假時鐘當日為基準日；prefreeze：slot manual、指定區間。"""
+        if R.mode == 'prefreeze':
+            return R.fetch_market(market, s, e, self.meta(True), 'manual')
+        return R.fetch_market(market, s, e, self.meta(), slot)
+
+    def at(self, y, m, d, hh, mm):            # 台北時間
+        self.clk.set(dt.datetime(y, m, d, hh, mm, tzinfo=F.TPE))
+
 
 class TestParse(unittest.TestCase):
     def test_twse_fields(self):
@@ -145,6 +162,7 @@ class TestCalendar(unittest.TestCase):
             shutil.rmtree(d)
 
 
+
 class TestMode(Base):
     def test_noncanonical_needs_init_and_is_immutable(self):
         with self.assertRaises(SystemExit):
@@ -160,37 +178,67 @@ class TestMode(Base):
         F.CANON_MODE = {os.path.realpath(pipe): 'forward', os.path.realpath(off): 'prefreeze'}
         try:
             self.assertEqual(F.resolve_mode(pipe), 'forward'); self.assertEqual(F.resolve_mode(off), 'prefreeze')
-            self.assertEqual(rd(os.path.join(off, 'MODE')).strip(), 'prefreeze')
             with self.assertRaises(SystemExit):
-                F.resolve_mode(pipe, 'prefreeze')                      # 固定目錄不可 --init-mode
+                F.resolve_mode(pipe, 'prefreeze')
             with open(os.path.join(off, 'MODE'), 'w') as fh:
                 fh.write('forward\n')
             with self.assertRaises(SystemExit):
-                F.resolve_mode(off)                                     # 被改成錯模式即拒絕
+                F.resolve_mode(off)
         finally:
             F.CANON_MODE = old
 
-    def test_forward_refuses_explicit_range(self):
+    def main(self, args, tr):
+        return F.main(['--out', self.d] + args, transport=tr, clock=self.clk, sleep=self.clk.sleep)
+
+    def test_forward_refusals(self):
+        """D-081 T-2：拒絕 --start/--end、manual、backfill、過去基準日、排定時刻外、改查詢區間；皆不發請求。"""
         F.resolve_mode(self.d, 'forward')
-        tr = FakeTransport()
+        tr = FakeTransport(default=('200', twse_payload('20261109')))
+        self.at(2026, 12, 9, 18, 40)
+        for args in (['--slot', '18:30', '--start', '2026-12-01', '--end', '2027-01-15'],
+                     ['--slot', 'manual'], ['--slot', '18:30', '--asof', '2026-12-08'],
+                     ['--slot', '08:15'], ['--slot', '23:30'], ['--slot', '18:30', '--ahead-bd', '15'], []):
+            with self.assertRaises(SystemExit, msg=args):
+                self.main(args + ['--markets', 'twse'], tr)
         with self.assertRaises(SystemExit):
-            F.main(['--out', self.d, '--start', '2026-12-01', '--end', '2027-01-15'], transport=tr, clock=self.clk, sleep=self.clk.sleep)
+            self.main(['--slot', 'backfill', '--markets', 'twse'], tr)       # argparse 已無 backfill
+        self.at(2026, 12, 9, 20, 31)
+        with self.assertRaises(SystemExit):
+            self.main(['--slot', '18:30', '--markets', 'twse'], tr)          # 超過 2 小時
         self.assertEqual(tr.urls, [])
 
-    def test_mode_and_slot_in_runs(self):
+    def test_forward_scheduled_ok_and_recorded(self):
         F.resolve_mode(self.d, 'forward')
         tr = FakeTransport([('200', twse_payload('20261109'))])
-        rc = F.main(['--out', self.d, '--markets', 'twse', '--asof', '2026-12-09', '--slot', '18:30'], transport=tr, clock=self.clk,
-                    sleep=self.clk.sleep)
-        self.assertEqual(rc, 0)
+        self.at(2026, 12, 9, 18, 30)
+        self.assertEqual(self.main(['--slot', '18:30', '--markets', 'twse'], tr), 0)
         r = jl(os.path.join(self.d, 'runs.jsonl'))[0]
-        self.assertEqual((r['mode'], r['slot'], r['range_kind']), ('forward', '18:30', 'asof'))
+        self.assertEqual((r['mode'], r['slot'], r['range_kind'], r['asof']), ('forward', '18:30', 'asof', '2026-12-09'))
+
+    def test_prefreeze_refusals(self):
+        F.resolve_mode(self.d, 'prefreeze')
+        tr = FakeTransport(default=('200', twse_payload()))
+        self.at(2027, 1, 5, 10, 0)
+        with self.assertRaises(SystemExit):
+            self.main(['--slot', '18:30', '--start', '2026-12-01', '--end', '2027-01-15'], tr)
+        self.assertEqual(tr.urls, [])
+
+    def test_schedule_check_fn(self):
+        t = lambda *a: dt.datetime(*a, tzinfo=F.TPE)
+        c = F.forward_schedule_check
+        self.assertIsNone(c('08:15', '2026-12-10', 'asof', t(2026, 12, 10, 8, 15)))
+        self.assertIsNone(c('23:30', '2026-12-11', 'asof', t(2026, 12, 11, 23, 59)))
+        self.assertIsNotNone(c('23:30', '2026-12-11', 'asof', t(2026, 12, 12, 0, 5)))    # 跨日：基準日≠執行當日
+        self.assertIsNone(c('retry', '2026-12-10', 'asof', t(2026, 12, 10, 18, 45)))
+        self.assertIsNotNone(c('retry', '2026-12-10', 'asof', t(2026, 12, 10, 14, 0)))
+        self.assertIsNotNone(c('18:30', '2026-12-10', 'explicit', t(2026, 12, 10, 18, 31)))
+        self.assertIsNotNone(c('backfill', '2026-12-10', 'asof', t(2026, 12, 10, 18, 31)))
 
 
 class TestRunnerBasics(Base):
     def test_ok_snapshot_sha_firstseen(self):
         R = self.runner([('200', twse_payload())])
-        rc, rows = R.fetch_market('twse', S, E, {})
+        rc, rows = self.fm(R)
         self.assertEqual(rc, 0); self.assertEqual(len(rows), 2)
         self.assertIn('startDate=20261201&endDate=20261223', self.tr.urls[0])
         snaps = sorted(f for f in os.listdir(os.path.join(self.d, 'snapshots')) if f.endswith('.csv'))
@@ -201,10 +249,10 @@ class TestRunnerBasics(Base):
 
     def test_firstseen_not_overwritten_and_append_only(self):
         R = self.runner([('200', twse_payload()), ('200', twse_payload())])
-        R.fetch_market('twse', S, E, {})
+        self.fm(R)
         fs1 = rd(os.path.join(self.d, 'first_seen.csv'))
         self.clk.adv(seconds=100)
-        R.fetch_market('twse', S, E, {})
+        self.fm(R)
         self.assertEqual(rd(os.path.join(self.d, 'first_seen.csv')), fs1)
         self.assertEqual(len([f for f in os.listdir(os.path.join(self.d, 'snapshots')) if f.endswith('.csv')]), 2)
         self.assertEqual(len(rd(os.path.join(self.d, 'SHA256SUMS')).splitlines()), 2)
@@ -221,115 +269,142 @@ class TestRunnerBasics(Base):
 
     def test_gap_32s(self):
         R = self.runner([('200', twse_payload()), ('200', tpex_payload())])
-        R.fetch_market('twse', S, E, {}); R.fetch_market('tpex', S, E, {})
+        self.fm(R, 'twse'); self.fm(R, 'tpex')
         self.assertEqual(len(self.clk.slept), 1); self.assertGreaterEqual(self.clk.slept[0], 3.2 - 1e-9)
-
-    def test_403_429_challenge_stop(self):
-        for code, body in (('403', b'x'), ('429', b'x'), ('200', '因為安全性考量'.encode())):
-            self.tearDown(); self.setUp()
-            R = self.runner([(code, body)])
-            self.assertEqual(R.fetch_market('tpex', S, E, {})[0], 3, code)
-            self.assertEqual(len(self.tr.urls), 1)
 
     def test_echo_mismatch_and_redirect(self):
         R = self.runner([('200', twse_payload(start='20261209')), ('302', b'')])
-        self.assertEqual(R.fetch_market('twse', S, E, {})[0], 2)
-        self.assertEqual(R.fetch_market('tpex', S, E, {})[0], 2)
+        self.assertEqual(self.fm(R, 'twse')[0], 2)
+        self.assertEqual(self.fm(R, 'tpex')[0], 2)
 
     def test_parse_error_goes_to_unfetched(self):
         p = twse_payload(); p['total'] = 9
         R = self.runner([('200', p)])
-        self.assertEqual(R.fetch_market('twse', S, E, {})[0], 1)
+        self.assertEqual(self.fm(R)[0], 1)
         self.assertEqual(jl(os.path.join(self.d, 'unfetched.jsonl'))[0]['status'], 'parse_error')
 
     def test_vanished(self):
         two = twse_payload()
         one = twse_payload(rows=[two['data'][0]])
         R = self.runner([('200', two), ('200', one)])
-        R.fetch_market('twse', S, E, {}); self.clk.adv(minutes=5)
-        R.fetch_market('twse', S, E, {})
+        self.fm(R); self.clk.adv(minutes=5)
+        self.fm(R)
         v = jl(os.path.join(self.d, 'vanished.jsonl'))
         self.assertEqual(len(v), 1); self.assertEqual(v[0]['key']['code'], '2330')
 
 
 class TestForward(Base):
-    """D-078 M2／D-079 B-1：每台北查詢日最多重試 3 次、間隔 ≥10 分鐘、跨日不累計、不永久停止。"""
-    def at(self, y, m, d, hh, mm):            # 台北時間
-        self.clk.set(dt.datetime(y, m, d, hh, mm, tzinfo=F.TPE))
+    """D-078 M2／D-079 B-1／D-081：307 每台北查詢日首次＋3 次重試、間隔 ≥10 分鐘、跨日不累計；403／429／挑戰頁當日停。"""
 
-    def test_same_day_retry_rules(self):
+    def test_same_day_307_retry_rules(self):
         R = self.runner(default=('307', b'x'))
-        self.at(2026, 12, 9, 18, 30); self.assertEqual(R.fetch_market('twse', S, E, {}, '18:30')[0], 3)
-        self.at(2026, 12, 9, 18, 35); self.assertEqual(R.fetch_market('twse', S, E, {}, 'retry')[0], 3)   # 未滿 10 分鐘
+        self.at(2026, 12, 9, 18, 30); self.assertEqual(self.fm(R, slot='18:30')[0], 3)
+        self.at(2026, 12, 9, 18, 35); self.assertEqual(self.fm(R, slot='retry')[0], 3)       # 未滿 10 分鐘
         self.assertEqual(len(self.tr.urls), 1)
         for mm in (40, 50):
-            self.at(2026, 12, 9, 18, mm); R.fetch_market('twse', S, E, {}, 'retry')
-        self.at(2026, 12, 9, 19, 0); R.fetch_market('twse', S, E, {}, 'retry')
-        self.assertEqual(len(self.tr.urls), 4)                                                           # 首次＋3 次重試
-        self.at(2026, 12, 9, 23, 30); self.assertEqual(R.fetch_market('twse', S, E, {}, '23:30')[0], 3)   # 當日第 4 次重試：不請求
+            self.at(2026, 12, 9, 18, mm); self.fm(R, slot='retry')
+        self.at(2026, 12, 9, 19, 0); self.fm(R, slot='retry')
+        self.assertEqual(len(self.tr.urls), 4)                                               # 首次＋3 次重試
+        self.at(2026, 12, 9, 23, 30); self.assertEqual(self.fm(R, slot='23:30')[0], 3)       # 當日第 5 次：不請求
         self.assertEqual(len(self.tr.urls), 4)
         self.assertIn('forward_day_limit', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
-        self.at(2026, 12, 10, 8, 15); R.fetch_market('twse', S, E, {}, '08:15')                          # 次日自動恢復
+        self.at(2026, 12, 10, 8, 15); self.fm(R, slot='08:15')                               # 次日自動恢復
         self.assertEqual(len(self.tr.urls), 5)
 
     def test_four_days_307_then_fifth_day_still_tries(self):
         R = self.runner(default=('307', b'x'))
-        for day in (9, 10, 11, 12):                          # 連續 4 個查詢日，每日首次＋3 次重試都 307
-            self.at(2026, 12, day, 18, 30); R.fetch_market('twse', S, E, {}, '18:30')
+        for day in (9, 10, 11, 12):
+            self.at(2026, 12, day, 18, 30); self.fm(R, slot='18:30')
             for mm in (45, 55):
-                self.at(2026, 12, day, 18, mm); R.fetch_market('twse', S, E, {}, 'retry')
-            self.at(2026, 12, day, 19, 5); R.fetch_market('twse', S, E, {}, 'retry')
+                self.at(2026, 12, day, 18, mm); self.fm(R, slot='retry')
+            self.at(2026, 12, day, 19, 5); self.fm(R, slot='retry')
         self.assertEqual(len(self.tr.urls), 16)
         self.tr.default = ('200', twse_payload('20261113'))
         self.at(2026, 12, 13, 18, 30)
-        rc, rows = R.fetch_market('twse', dt.date(2026, 11, 13), E, {}, '18:30')
+        rc, rows = self.fm(R, slot='18:30', s=dt.date(2026, 11, 13))
         self.assertEqual(len(self.tr.urls), 17); self.assertEqual(rc, 0)
+
+    def test_hard_block_stops_day_no_retry(self):
+        for code, body in (('403', b'x'), ('429', b'x'), ('200', '因為安全性考量'.encode())):
+            self.tearDown(); self.setUp()
+            R = self.runner(default=(code, body))
+            self.at(2026, 12, 9, 18, 30); self.assertEqual(self.fm(R, 'tpex', '18:30')[0], 3)
+            self.at(2026, 12, 9, 18, 45); self.assertEqual(self.fm(R, 'tpex', 'retry')[0], 3)    # 硬擋不重試
+            self.at(2026, 12, 9, 23, 30); self.assertEqual(self.fm(R, 'tpex', '23:30')[0], 3)    # 當日停
+            self.assertEqual(len(self.tr.urls), 1, code)
+            self.assertIn('forward_hard_stop', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
+            self.at(2026, 12, 10, 8, 15); self.fm(R, 'tpex', '08:15')                           # 下一排定查詢日恢復
+            self.assertEqual(len(self.tr.urls), 2, code)
+
+    def test_tpex_307_is_not_retryable_block(self):
+        R = self.runner([('307', b'')])
+        self.assertEqual(self.fm(R, 'tpex')[0], 2)                                          # 上櫃 307＝未跟重導的失敗
 
     def test_retry_slot_skips_when_not_needed(self):
         R = self.runner([('200', twse_payload())])
-        self.at(2026, 12, 9, 18, 30); self.assertEqual(R.fetch_market('twse', S, E, {}, 'retry'), (0, None))
+        self.at(2026, 12, 9, 18, 30); self.assertEqual(self.fm(R, slot='retry'), (0, None))
         self.assertEqual(self.tr.urls, [])
-        R.fetch_market('twse', S, E, {}, '18:30')
-        self.at(2026, 12, 9, 18, 45); self.assertEqual(R.fetch_market('twse', S, E, {}, 'retry'), (0, None))
+        self.fm(R, slot='18:30')
+        self.at(2026, 12, 9, 18, 45); self.assertEqual(self.fm(R, slot='retry'), (0, None))
         self.assertEqual(len(self.tr.urls), 1)
 
-    def test_success_clears_day_count(self):
-        R = self.runner([('307', b'x'), ('200', twse_payload()), ('307', b'x'), ('307', b'x')])
-        self.at(2026, 12, 9, 18, 30); R.fetch_market('twse', S, E, {}, '18:30')
-        self.at(2026, 12, 9, 18, 40); self.assertEqual(R.fetch_market('twse', S, E, {}, 'retry')[0], 0)
-        self.at(2026, 12, 9, 23, 30); self.assertEqual(R.fetch_market('twse', S, E, {}, '23:30')[0], 3)
-        self.at(2026, 12, 9, 23, 41); R.fetch_market('twse', S, E, {}, 'retry')
-        self.assertEqual(len(self.tr.urls), 4)
+    def test_success_does_not_reset_day_307_count(self):
+        R = self.runner([('307', b'x'), ('200', twse_payload()), ('307', b'x'), ('307', b'x'), ('307', b'x')])
+        self.at(2026, 12, 9, 18, 30); self.fm(R, slot='18:30')
+        self.at(2026, 12, 9, 18, 40); self.assertEqual(self.fm(R, slot='retry')[0], 0)
+        self.at(2026, 12, 9, 23, 30); self.assertEqual(self.fm(R, slot='23:30')[0], 3)
+        self.at(2026, 12, 9, 23, 41); self.fm(R, slot='retry')
+        self.at(2026, 12, 9, 23, 52); self.fm(R, slot='retry')                                # 當日第 4 次 307
+        self.assertEqual(len(self.tr.urls), 5)
+        self.at(2026, 12, 9, 23, 59); self.assertEqual(self.fm(R, slot='23:30')[0], 3)       # 成功不歸零：當日 307 已 4 次
+        self.assertEqual(len(self.tr.urls), 5)
+        self.assertIn('forward_day_limit', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
 
 
 class TestPrefreeze(Base):
-    def test_24h_and_window_reset_and_w3_end(self):
+    def test_windows_gap_and_limit(self):
         R = self.runner(mode='prefreeze', default=('307', b'x'))
-        t0 = dt.datetime(2027, 1, 2, 10, 0, tzinfo=F.TPE)
-        self.clk.set(t0); self.assertEqual(R.fetch_market('twse', S, E, {})[0], 3)
-        self.clk.set(t0 + dt.timedelta(hours=23)); R.fetch_market('twse', S, E, {})
-        self.assertEqual(len(self.tr.urls), 1)                                  # 未滿 24 小時
-        self.assertIn('prefreeze_cooldown', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
+        for when in (dt.datetime(2026, 12, 10, 10, 0, tzinfo=UTC), dt.datetime(2027, 1, 2, 10, 0, tzinfo=UTC),
+                     dt.datetime(2027, 1, 4, 1, 59, tzinfo=UTC)):
+            self.clk.set(when); self.assertEqual(self.fm(R)[0], 3)                         # 2027-01-01 前、窗 1 起始前
+        self.assertEqual(self.tr.urls, [])
+        self.assertIn('prefreeze_outside_window', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
+        t0 = dt.datetime(2027, 1, 4, 2, 0, tzinfo=UTC)
+        self.clk.set(t0); self.fm(R)
+        self.clk.set(t0 + dt.timedelta(hours=23)); self.fm(R)
+        self.assertEqual(len(self.tr.urls), 1)                                              # 未滿 24 小時
         for k in (1, 2, 3):
-            self.clk.set(t0 + dt.timedelta(hours=25 * k)); R.fetch_market('twse', S, E, {})
-        self.assertEqual(len(self.tr.urls), 4)                                  # W1：首次＋3 次重試
-        self.clk.set(t0 + dt.timedelta(days=10)); R.fetch_market('twse', S, E, {})
+            self.clk.set(t0 + dt.timedelta(hours=25 * k)); self.fm(R)
+        self.assertEqual(len(self.tr.urls), 4)                                              # 首次＋3 次重試
+        self.clk.set(t0 + dt.timedelta(days=10)); self.fm(R)
         self.assertEqual(len(self.tr.urls), 4)
         self.assertIn('prefreeze_window_limit', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
-        self.clk.set(dt.datetime(2027, 2, 1, 10, 0, tzinfo=F.TPE)); R.fetch_market('twse', S, E, {})
-        self.assertEqual(len(self.tr.urls), 5)                                  # W2 自動歸零，不需人手
-        self.clk.set(dt.datetime(2027, 4, 2, 10, 0, tzinfo=F.TPE)); R.fetch_market('twse', S, E, {})
-        self.assertEqual(len(self.tr.urls), 5)                                  # 03-31 後上市不查
+        self.clk.set(dt.datetime(2027, 1, 31, 10, 0, tzinfo=UTC)); self.fm(R)                # 窗 1、2 之間
+        self.clk.set(dt.datetime(2027, 2, 1, 2, 0, tzinfo=UTC)); self.fm(R)                  # 窗 2 自動歸零
+        self.assertEqual(len(self.tr.urls), 5)
+        self.clk.set(dt.datetime(2027, 3, 31, 16, 0, tzinfo=UTC)); self.fm(R)
         self.tr.default = ('200', tpex_payload())
-        self.assertEqual(R.fetch_market('tpex', S, E, {})[0], 0)                # 上櫃照常
+        self.assertEqual(self.fm(R, 'tpex')[0], 3)
+        self.assertEqual(len(self.tr.urls), 5)
+        self.assertIn('prefreeze_after_w3', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
+
+    def test_hard_block_stops_window(self):
+        R = self.runner(mode='prefreeze', default=('403', b'x'))
+        t0 = dt.datetime(2027, 1, 4, 2, 0, tzinfo=UTC)
+        self.clk.set(t0); self.assertEqual(self.fm(R)[0], 3)
+        self.clk.set(t0 + dt.timedelta(days=3)); self.assertEqual(self.fm(R)[0], 3)
+        self.assertEqual(len(self.tr.urls), 1)
+        self.assertIn('回報總監', jl(os.path.join(self.d, 'unfetched.jsonl'))[-1]['reason'])
+        self.tr.default = ('200', twse_payload())
+        self.clk.set(dt.datetime(2027, 2, 1, 2, 0, tzinfo=UTC)); self.assertEqual(self.fm(R)[0], 0)
 
     def test_register_block(self):
         R = self.runner([('200', twse_payload())], mode='prefreeze')
-        self.clk.set(dt.datetime(2026, 12, 9, 13, 0, tzinfo=F.TPE))
-        R.register_block('www.twse.com.tw', '2026-12-09T04:47:41Z', '307')
-        self.assertEqual(R.fetch_market('twse', S, E, {})[0], 3); self.assertEqual(self.tr.urls, [])
-        self.clk.set(dt.datetime(2026, 12, 10, 13, 0, tzinfo=F.TPE))
-        self.assertEqual(R.fetch_market('twse', S, E, {})[0], 0)
+        R.register_block('www.twse.com.tw', '2027-01-04T02:10:00Z', 'HTTP 307')
+        self.clk.set(dt.datetime(2027, 1, 4, 12, 0, tzinfo=UTC))
+        self.assertEqual(self.fm(R)[0], 3); self.assertEqual(self.tr.urls, [])
+        self.clk.set(dt.datetime(2027, 1, 5, 3, 0, tzinfo=UTC))
+        self.assertEqual(self.fm(R)[0], 0)
 
 
 class TestVerify(Base):
@@ -338,32 +413,70 @@ class TestVerify(Base):
         self.off, self.pipe = os.path.join(self.d, 'verify_official'), os.path.join(self.d, 'disp_pipeline')
         F.resolve_mode(self.off, 'prefreeze'); F.resolve_mode(self.pipe, 'forward')
 
-    def fill(self, off_resp, pipe_resps, pipe_slots=None):
-        Ro = self.runner([off_resp], mode='prefreeze', out=self.off)
-        Ro.fetch_market('twse', S, dt.date(2027, 1, 15), {'query_start': '2026-12-01', 'query_end': '2027-01-15'})
-        Rp = self.runner(pipe_resps, mode='forward', out=self.pipe)
-        for i, _ in enumerate(pipe_resps):
-            self.clk.adv(minutes=11)
-            Rp.fetch_market('twse', S, E, {'query_start': S.isoformat(), 'query_end': E.isoformat()},
-                            (pipe_slots or ['18:30'] * len(pipe_resps))[i])
+    def official(self, resp):
+        Ro = self.runner([resp], mode='prefreeze', out=self.off)
+        self.clk.set(dt.datetime(2027, 1, 4, 2, 5, tzinfo=UTC))
+        self.assertEqual(Ro.fetch_market('twse', S, dt.date(2027, 1, 15), self.meta(True), 'manual')[0], 0)
 
-    def vf(self):
-        return VF.main(['--from', '2026-12-01', '--to', '2026-12-31', '--markets', 'twse'], _official=self.off, _pipeline=self.pipe)
+    def daily(self, resps, start=(2026, 12, 9)):
+        Rp = self.runner(resps, mode='forward', out=self.pipe)
+        d0 = dt.date(*start)
+        for i, _ in enumerate(resps):
+            d = d0 + dt.timedelta(days=i)
+            self.at(d.year, d.month, d.day, 18, 31)
+            self.assertEqual(self.fm(Rp, 'twse', '18:30')[0], 0)
+
+    def vf(self, d0='2026-12-01', d1='2026-12-31'):
+        return VF.main(['--from', d0, '--to', d1, '--markets', 'twse'], _official=self.off, _pipeline=self.pipe)
 
     def test_pass_union_of_daily_snapshots(self):
-        a, b = twse_payload(), twse_payload()
-        p1 = twse_payload(rows=[b['data'][1]]); p2 = twse_payload(rows=[b['data'][0]])
-        self.fill(('200', a), [('200', p1), ('200', p2)], ['backfill', '18:30'])
+        a = twse_payload()
+        self.daily([('200', twse_payload(rows=[a['data'][1]])), ('200', twse_payload(rows=[a['data'][0]]))])
+        self.official(('200', a))
         self.assertEqual(self.vf(), 0)
 
     def test_fail_when_pipeline_missing_row(self):
         a = twse_payload()
-        self.fill(('200', a), [('200', twse_payload(rows=[a['data'][0]]))])
+        self.daily([('200', twse_payload(rows=[a['data'][0]]))])
+        self.official(('200', a))
         self.assertEqual(self.vf(), 1)
+
+    def test_single_after_the_fact_backfill_rejected(self):
+        """MON_AUDIT5 T-2 情境：管道側只有一次事後回補 → 寫不進管道目錄；硬塞紀錄也不計入 → 不通過。"""
+        a = twse_payload()
+        Rp = self.runner([('200', a)], mode='forward', out=self.pipe)
+        self.at(2026, 12, 21, 18, 31)
+        for slot, asof in (('manual', '2026-12-21'), ('backfill', '2026-12-21'), ('18:30', '2026-12-08')):
+            with self.assertRaises(SystemExit):
+                Rp.fetch_market('twse', S, E, dict(asof=asof, range_kind='asof', query_start='2026-12-01', query_end='2026-12-23'), slot)
+        self.assertEqual(self.tr.urls, [])
+        # 即使有人用另一個目錄取得後把快照與紀錄搬進管道目錄（slot＝manual／過去 asof），核對也不計入
+        other = os.path.join(self.d, 'other'); F.resolve_mode(other, 'prefreeze')
+        Rx = self.runner([('200', a)], mode='prefreeze', out=other)
+        self.clk.set(dt.datetime(2027, 1, 4, 3, 0, tzinfo=UTC))
+        Rx.fetch_market('twse', S, E, dict(asof='2026-12-21', range_kind='asof', query_start='2026-12-01', query_end='2026-12-23'), 'manual')
+        r = jl(os.path.join(other, 'runs.jsonl'))[-1]
+        for suf in ('', '.sha256'):
+            shutil.copy(os.path.join(other, r['snapshot'] + suf), os.path.join(self.pipe, 'snapshots', os.path.basename(r['snapshot']) + suf))
+        for fake in (dict(r, mode='forward', slot='manual'), dict(r, mode='forward', slot='backfill'),
+                     dict(r, mode='forward', slot='18:30', asof='2026-12-21')):
+            with open(os.path.join(self.pipe, 'runs.jsonl'), 'a', encoding='utf-8') as fh:
+                fh.write(json.dumps(fake, ensure_ascii=False) + '\n')
+        self.official(('200', a))
+        self.assertEqual(self.vf(), 1)
+
+    def test_official_must_be_in_window(self):
+        a = twse_payload()
+        self.daily([('200', a)])
+        Ro = self.runner([('200', a)], mode='prefreeze', out=self.off)
+        self.clk.set(dt.datetime(2026, 12, 31, 3, 0, tzinfo=UTC))
+        self.assertEqual(Ro.fetch_market('twse', S, dt.date(2027, 1, 15), self.meta(True), 'manual')[0], 3)   # 窗外不發請求
+        self.assertEqual(self.vf(), 1)                                                   # 官方側無合格快照 → A 0 筆
 
     def test_official_duplicate_rows_kept(self):
         a = twse_payload(); a['data'].append(list(a['data'][0])); a['total'] = 3
-        self.fill(('200', a), [('200', twse_payload())])
+        self.daily([('200', twse_payload())])
+        self.official(('200', a))
         self.assertEqual(self.vf(), 1)
 
     def test_refuse_same_dir_and_nested(self):
@@ -372,11 +485,11 @@ class TestVerify(Base):
         self.assertEqual(VF.main(['--from', '2026-12-01', '--to', '2026-12-31'], _official=self.off, _pipeline=inner), 2)
 
     def test_refuse_mode_mismatch(self):
-        self.fill(('200', twse_payload()), [('200', twse_payload())])
+        self.daily([('200', twse_payload())]); self.official(('200', twse_payload()))
         self.assertEqual(VF.main(['--from', '2026-12-01', '--to', '2026-12-31'], _official=self.pipe, _pipeline=self.off), 2)
 
     def test_refuse_shared_snapshot(self):
-        self.fill(('200', twse_payload()), [('200', twse_payload())])
+        self.daily([('200', twse_payload())]); self.official(('200', twse_payload()))
         r = jl(os.path.join(self.off, 'runs.jsonl'))[-1]
         for suf in ('', '.sha256'):
             shutil.copy(os.path.join(self.off, r['snapshot'] + suf), os.path.join(self.pipe, r['snapshot'] + suf))
@@ -385,16 +498,15 @@ class TestVerify(Base):
         self.assertEqual(self.vf(), 2)
 
     def test_refuse_tampered_snapshot(self):
-        self.fill(('200', twse_payload()), [('200', twse_payload())])
+        self.daily([('200', twse_payload())]); self.official(('200', twse_payload()))
         r = jl(os.path.join(self.pipe, 'runs.jsonl'))[-1]
         with open(os.path.join(self.pipe, r['snapshot']), 'a', encoding='utf-8') as fh:
             fh.write('twse,9999,x,2026-12-05,2026-12-08,2026-12-12,,,,,2026-12-01T00:00:00Z,2026-12-01T00:00:00Z\n')
         self.assertEqual(self.vf(), 2)
 
     def test_empty_is_not_pass(self):
-        self.fill(('200', twse_payload()), [('200', twse_payload())])
-        self.assertEqual(VF.main(['--from', '2027-02-01', '--to', '2027-02-28', '--markets', 'twse'], _official=self.off,
-                                 _pipeline=self.pipe), 1)
+        self.daily([('200', twse_payload())]); self.official(('200', twse_payload()))
+        self.assertEqual(self.vf('2027-02-01', '2027-02-28'), 1)
 
 
 if __name__ == '__main__':
