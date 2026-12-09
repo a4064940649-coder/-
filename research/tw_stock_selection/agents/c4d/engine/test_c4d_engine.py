@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C4-D 逐日引擎合成測試（PREREG v1.8 第 7.5 節；D-085 ④、D-086 H-1～H-4）。
+"""C4-D 逐日引擎合成測試（PREREG v1.9 第 7.5 節；D-085 ④、D-086 H-1～H-4、D-087 ②③④；ARCHIVE_FORMAT C4D-ARCHIVE-1）。
 只用本檔產生的合成資料（日期在 2031 年、代號與價格皆虛構），不讀任何真實價格或處置事件。
 執行：TMPDIR=<scratchpad> python3 -I -B -W error::ResourceWarning test_c4d_engine.py -v
 """
@@ -27,14 +27,15 @@ class Syn:
     """合成市場，輸出 ARCHIVE_PROPOSAL（去加密）格式的封存輸入。"""
     H = 70        # 基期前歷史日數
 
-    def __init__(self, n=200):
-        self.cal = weekdays('2031-01-06', n)
+    def __init__(self, n=200, first='2031-01-06'):
+        self.cal = weekdays(first, n)
         self.start = self.cal[self.H]; self.base = self.cal[self.H - 1]
         self.stocks = {E.ETF: (100.0, 5e9, 'TWSE')}
         for i in range(25):
             self.stocks[f'9{i:03d}'] = (30.0 + i, 5e7 + i * 1e7, 'TWSE')
         self.ov = {}; self.drop_rows = set(); self.disp = []; self.list_add = {}; self.list_drop = set(); self.list_late = set()
         self.etf_events = []; self.coverage_start = self.cal[0]; self.missing_cat = {}
+        self.init_cal_year = None; self.cal_deliver = None; self.no_ref = set()
 
     def d(self, k): return self.cal[self.H + k]
 
@@ -57,8 +58,9 @@ class Syn:
             for code, (p0, v, mk) in self.stocks.items():
                 pc = last.get(code, p0)
                 close = round(p0 * (1 + 0.01 * math.sin(i + len(code) + int(code) % 7)), 2)
-                r = {'code': code, 'market': mk.lower(), 'open': pc, 'high': '', 'low': '', 'close': close, 'ref_price': pc,
+                r = {'code': code, 'market': mk.lower(), 'open': pc, 'close': close, 'ref_price': pc, 'limit': '',
                      'value': v, 'delisted': 0}
+                if (day, code) in self.no_ref: r['ref_price'] = ''
                 r.update(self.ov.get((day, code), {}))
                 if (day, code) in self.drop_rows: continue
                 rows[code] = r
@@ -66,7 +68,7 @@ class Syn:
             out[day] = rows
         return out
 
-    PCOLS = ['code', 'market', 'open', 'high', 'low', 'close', 'value', 'ref_price', 'delisted']
+    PCOLS = ['code', 'market', 'open', 'close', 'value', 'ref_price', 'limit', 'delisted']     # ARCHIVE_FORMAT 三-1
     DCOLS = ['market', 'code', 'name', 'announce_date', 'start_date', 'end_date', 'cumulative', 'reason', 'measure', 'content',
              'first_seen_utc', 'received_utc']
     UCOLS = ['market', 'code', 'announce_date', 'start_date', 'end_date', 'name', 'sec_kind', 'count', 'reason',
@@ -100,12 +102,13 @@ class Syn:
         return files
 
     def _etf_file(self, dd, upto):
-        rows = [{'date': ex, 'kind': k, 'value': v, 'factor': f} for ex, k, v, f, src in self.etf_events if src <= upto]
-        self._write_csv(dd / 'etf_0050_events.csv', ['date', 'kind', 'value', 'factor'], rows)
+        rows = [{'date': ex, 'kind': k, 'value': v, 'factor': f, 'source': 'syn'} for ex, k, v, f, src in self.etf_events if src <= upto]
+        self._write_csv(dd / 'etf_0050_events.csv', ['date', 'kind', 'prev_close', 'ref_price', 'value', 'factor', 'source',
+                                                     'prev_close_matches_daily'], rows)
 
     def _manifest(self, dd, day, files, prev, missing=()):
         ent = [{'path': rel, 'sha256': sha(dd / rel), 'bytes': (dd / rel).stat().st_size, 'acquired_utc': acq} for rel, acq in sorted(files)]
-        (dd / 'MANIFEST.json').write_text(json.dumps({'date': day, 'prev_manifest_sha256': prev, 'missing': list(missing), 'files': ent}),
+        (dd / 'MANIFEST.json').write_text(json.dumps({'format': 'C4D-ARCHIVE-1', 'date': day, 'prev_manifest_sha256': prev, 'missing': list(missing), 'files': ent}),
                                           encoding='utf-8')
         return sha(dd / 'MANIFEST.json')
 
@@ -114,7 +117,8 @@ class Syn:
         px = self.prices()
         ini = root / '_init'; ini.mkdir()
         files = []
-        (ini / 'calendar.txt').write_text('\n'.join(self.cal) + '\n', encoding='utf-8'); files.append(('calendar.txt', ''))
+        icals = [d for d in self.cal if self.init_cal_year is None or int(d[:4]) <= self.init_cal_year]
+        (ini / 'calendar.txt').write_text('\n'.join(icals) + '\n', encoding='utf-8'); files.append(('calendar.txt', ''))
         self._write_csv(ini / 'prices_hist.csv.gz', ['date'] + self.PCOLS,
                         [dict(r, date=day) for day in self.cal[:self.H] for r in px[day].values()], gz=True)
         files.append(('prices_hist.csv.gz', ''))
@@ -124,7 +128,8 @@ class Syn:
                 hist.append(dict(o, received_utc='' if o['no_ts'] else o['recv'], upstream_commit_time='', baseline=1 if o['no_ts'] else 0))
         self._write_csv(ini / 'disposal_history.csv', self.UCOLS, hist); files.append(('disposal_history.csv', ''))
         files += self._lists(ini, self.base, 'T10:00:00Z')
-        (ini / 'coverage.json').write_text(json.dumps({'start': self.coverage_start, 'end': self.base}), encoding='utf-8')
+        (ini / 'coverage.json').write_text(json.dumps({mk: {'start': self.coverage_start, 'end': self.base} for mk in ('TWSE', 'TPEX')}),
+                                           encoding='utf-8')
         files.append(('coverage.json', ''))
         self._etf_file(ini, self.base); files.append(('etf_0050_events.csv', ''))
         prev = self._manifest(ini, '_init', files, None)
@@ -149,8 +154,15 @@ class Syn:
             if ups:
                 self._write_csv(dd / 'disp_upstream_firstseen.csv', self.UCOLS, ups); files.append(('disp_upstream_firstseen.csv', day + 'T10:40:00Z'))
             files += self._lists(dd, day, 'T10:00:00Z')
-            self._etf_file(dd, day); files.append(('etf_0050_events.csv', day + 'T10:00:00Z'))
-            prev = self._manifest(dd, day, files, prev, self.missing_cat.get(day, ()))
+            miss = self.missing_cat.get(day, ())
+            if 'etf_0050_events' not in miss:
+                self._etf_file(dd, day); files.append(('etf_0050_events.csv', day + 'T10:00:00Z'))
+            if self.cal_deliver == day:                       # D-087 ②：後續年度日曆隨封存追加
+                for y in sorted({int(d[:4]) for d in self.cal} - {int(d[:4]) for d in icals}):
+                    rel = f'calendar_{y}.txt'
+                    (dd / rel).write_text('\n'.join(d for d in self.cal if int(d[:4]) == y) + '\n', encoding='utf-8')
+                    files.append((rel, day + 'T10:00:00Z'))
+            prev = self._manifest(dd, day, files, prev, miss)
         return root
 
     def cfg(self, **kw):
@@ -233,7 +245,7 @@ class TestBasics(unittest.TestCase):
             self.assertEqual(cm.exception.code, E.ERR_SHA)
 
     def test_manifest_missing_category_is_gap(self):
-        s = Syn(); s.missing_cat[Syn().d(3)] = ['disp']
+        s = Syn(); s.missing_cat[Syn().d(3)] = ['prices']
         out = run(s, s.d(5))
         self.assertTrue([d for d in out['days'] if d['day'] == s.d(3)][0]['gap'])
 
@@ -596,7 +608,7 @@ class TestGapReplayAndGuards(unittest.TestCase):
                 self.assertEqual(E.main(['daily', '--inputs', str(root), '--config', str(cfgp), '--sealed-log', str(slog),
                                          '--ops-log', str(olog), '--date', s.d(20)]), E.ERR_ORDER)
             txt = slog.read_text(encoding='utf-8').splitlines()
-            row = txt[3].split(','); row[1] = 'f' * 64; txt[3] = ','.join(row)
+            row = txt[3].split(','); row[2] = 'f' * 64; txt[3] = ','.join(row)     # 股數 sha 被改 → error 6
             txt = [l for l in txt if not l.startswith(until + ',')]
             slog.write_text('\n'.join(txt) + '\n', encoding='utf-8')
             with contextlib.redirect_stdout(io.StringIO()):
@@ -615,8 +627,9 @@ class TestGapReplayAndGuards(unittest.TestCase):
                     if d == s.d(12) or d == s.d(15): continue          # d15：輸入在但當日引擎未執行
                     E.main(['daily', '--inputs', str(root), '--config', str(cfgp), '--sealed-log', str(slog), '--ops-log', str(olog), '--date', d])
             out = E.replay(root, s.cfg(), SPEC, until)
-            mism, missing = E.compare(out, slog)
-            self.assertEqual(mism, []); self.assertEqual(missing, [s.d(12), s.d(15)])
+            res = E.compare(out, slog)
+            self.assertFalse(E.compare_failed(res)); self.assertEqual(res['money_diff'], [])
+            self.assertEqual(res['missing'], [s.d(12), s.d(15)])
             self.assertGreater(len(trades(out, 'P|4.1')), 4)
             # 竄改偵測：重播輸出改一股 → sha 不符
             bad = json.loads(json.dumps(out))
@@ -624,7 +637,8 @@ class TestGapReplayAndGuards(unittest.TestCase):
                 for t in d['paths']['P|4.1']['trades']:
                     if t[1] == '1101': t[3] += 1
             bad['day_sha'] = {d['day']: E.day_sha(d) for d in bad['days']}
-            self.assertNotEqual(E.compare(bad, slog)[0], [])
+            bad['day_sha_shares'] = {d['day']: E.day_sha_shares(d) for d in bad['days']}
+            self.assertNotEqual(E.compare(bad, slog)['shares_mismatch'], [])
 
     def test_tm_paths_filter(self):
         s = self._scenario()
@@ -633,6 +647,175 @@ class TestGapReplayAndGuards(unittest.TestCase):
             out = E.replay(root, s.cfg(), SPEC, s.d(10), paths=['P'])
             self.assertEqual(sorted(out['days'][-1]['paths']), ['P|4.1', 'P|4.2'])
             with self.assertRaises(E.EngineError): E.compare(out, Path(td) / 'none.csv')
+
+
+class TestArchiveFormatV03(unittest.TestCase):            # ARCHIVE_FORMAT、D-087
+    def test_format_field_checked(self):
+        s = Syn()
+        with tempfile.TemporaryDirectory() as td:
+            root = s.write(Path(td) / 'in', s.d(3))
+            m = root / '_init' / 'MANIFEST.json'; j = json.loads(m.read_text(encoding='utf-8')); j['format'] = 'X'
+            m.write_text(json.dumps(j), encoding='utf-8')
+            with self.assertRaises(E.EngineError) as cm: E.replay(root, s.cfg(), SPEC, s.d(3))
+            self.assertEqual(cm.exception.code, E.ERR_INPUT)
+
+    def test_price_columns_required(self):
+        s = Syn(); s.PCOLS = [c for c in Syn.PCOLS if c != 'ref_price']
+        with tempfile.TemporaryDirectory() as td:
+            root = s.write(Path(td) / 'in', s.d(3))
+            with self.assertRaises(E.EngineError) as cm: E.replay(root, s.cfg(), SPEC, s.d(3))
+            self.assertEqual(cm.exception.code, E.ERR_INPUT)
+
+    def test_missing_prices_is_gap_unknown_too(self):           # D-087 ③
+        s = Syn(); s.missing_cat[Syn().d(3)] = ['prices', 'etf_0050_events']; s.missing_cat[Syn().d(4)] = ['xyz']
+        out = run(s, s.d(6))
+        g = {d['day']: d['gap'] for d in out['days']}
+        self.assertTrue(g[s.d(3)]); self.assertTrue(g[s.d(4)]); self.assertFalse(g[s.d(5)])
+
+    def test_missing_etf_only_trades_and_defers_dividend(self):  # D-087 ③
+        s = Syn(); s.add_stock('1101'); ev(s, '1101', 3)
+        s.etf_events.append((s.d(4), '息', 1.5, '', s.d(4)))
+        s.missing_cat[s.d(4)] = ['etf_0050_events']
+        out = run(s, s.d(8))
+        d4 = [d for d in out['days'] if d['day'] == s.d(4)][0]
+        self.assertFalse(d4['gap'])
+        self.assertEqual(trades(out, 'P|4.1', '1101')[0][0], s.d(4))              # 照常交易
+        cr = [l for l in logs(out, 'P|4.1') if '除息' in l[2]]
+        self.assertEqual(cr[0][0], s.d(5)); self.assertIn('補入帳', cr[0][2])
+        self.assertIn(f"× {state(out, 'P|4.1', s.d(3))['etf']} 股", cr[0][2])       # 除息前一交易日收盤持股
+
+    def test_ref_blank_falls_back_to_previous_close(self):     # ARCHIVE_FORMAT 七-2
+        s = Syn(); s.add_stock('1101'); ev(s, '1101', 3)
+        pc = s.prices()[s.d(4)]['1101']['ref_price']
+        s.no_ref.add((s.d(4), '1101')); s.set(s.d(4), '1101', open=E.limit_prices(pc)[0])
+        self.assertEqual(trades(run(s, s.d(8)), 'P|4.1', '1101'), [])               # 以前一收盤自算漲停 → 不買
+        s2 = Syn(); s2.add_stock('1101'); ev(s2, '1101', 3); s2.no_ref.add((s2.d(4), '1101'))
+        self.assertEqual(trades(run(s2, s2.d(8)), 'P|4.1', '1101')[0][0], s2.d(4))
+
+    def test_split_factor_definition(self):
+        s = Syn(); s.etf_events.append((s.d(5), '分割', '', 4.0, s.d(2)))
+        out = run(s, s.d(6))
+        self.assertEqual(state(out, 'P|4.1', s.d(5))['etf'], 4 * state(out, 'P|4.1', s.d(4))['etf'])
+        s2 = Syn(); s2.etf_events.append((s2.d(5), '分割', '', 0.25, s2.d(2)))
+        with self.assertRaises(E.EngineError) as cm: run(s2, s2.d(6))
+        self.assertEqual(cm.exception.code, E.ERR_INPUT)
+
+
+class TestCalendarAppend(unittest.TestCase):              # D-087 ②
+    def _syn(self):
+        s = Syn(n=200, first='2031-06-02'); s.init_cal_year = 2031
+        self.ye = max(k for k in range(-s.H, len(s.cal) - s.H) if s.d(k).startswith('2031'))
+        return s
+
+    def _hold_to_year_end(self, s):
+        s.add_stock('1101'); s.disposal('1101', s.d(self.ye - 5), s.d(self.ye - 4), s.d(self.ye))
+
+    def test_delivered_in_december_equals_full_calendar(self):
+        s = self._syn(); self._hold_to_year_end(s); s.cal_deliver = s.d(self.ye - 3)
+        a = run(s, s.d(self.ye + 6))
+        s.init_cal_year = None; s.cal_deliver = None
+        b = run(s, s.d(self.ye + 6))
+        self.assertEqual([d['day'] for d in a['days']], [d['day'] for d in b['days']])
+        for pid in E.PATHS: self.assertEqual(trades(a, pid), trades(b, pid))
+        self.assertEqual(a['day_sha'], b['day_sha'])
+        self.assertEqual([t[0] for t in trades(a, 'P|4.1', '1101')], [s.d(self.ye - 4), s.d(self.ye + 1)])
+
+    def test_late_calendar_days_are_gaps(self):
+        s = self._syn(); self._hold_to_year_end(s); s.cal_deliver = s.d(self.ye + 3)
+        out = run(s, s.d(self.ye + 6))
+        g = {d['day']: d['gap'] for d in out['days']}
+        self.assertTrue(g[s.d(self.ye + 1)]); self.assertTrue(g[s.d(self.ye + 2)]); self.assertFalse(g[s.d(self.ye + 3)])
+        self.assertEqual([t[0] for t in trades(out, 'P|4.1', '1101')], [s.d(self.ye - 4), s.d(self.ye + 3)])
+        with tempfile.TemporaryDirectory() as td:          # 逐日：缺年度日曆當日 → error 2（封存缺，不寫 SEALED_LOG）
+            root = s.write(Path(td) / 'in', s.d(self.ye + 3))
+            cfgp = Path(td) / 'c.json'; cfgp.write_text(json.dumps(s.cfg()), encoding='utf-8')
+            a = ['--inputs', str(root), '--config', str(cfgp), '--sealed-log', str(Path(td) / 'S.csv'), '--ops-log', str(Path(td) / 'O.csv')]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(E.main(['daily'] + a + ['--date', s.d(self.ye + 1)]), E.ERR_INPUT)
+                self.assertEqual(E.main(['daily'] + a + ['--date', s.d(self.ye + 3)]), 0)
+
+    def test_never_delivered_stops_at_year_end(self):
+        s = self._syn(); out = run(s, s.d(self.ye + 6))
+        self.assertEqual(out['days'][-1]['day'], s.d(self.ye))
+
+    def test_extension_needs_next_year_calendar(self):
+        s = self._syn(); self._hold_to_year_end(s)
+        s.disposal('1101', s.d(self.ye - 1), s.d(self.ye + 1), s.d(self.ye + 5))
+        s.cal_deliver = s.d(self.ye + 1)
+        out = run(s, s.d(self.ye + 8))
+        self.assertTrue(any(l[0] == s.d(self.ye) and '日曆不足' in l[2] for l in logs(out, 'P|4.1')))
+        self.assertEqual([t[0] for t in trades(out, 'P|4.1', '1101')], [s.d(self.ye - 4), s.d(self.ye + 6)])
+
+    def test_calendar_file_must_be_contiguous(self):
+        s = self._syn(); s.cal_deliver = s.d(self.ye - 3)
+        with tempfile.TemporaryDirectory() as td:
+            root = s.write(Path(td) / 'in', s.d(self.ye - 3))
+            dd = root / s.d(self.ye - 3); bad = dd / 'calendar_2033.txt'; (dd / 'calendar_2032.txt').rename(bad)
+            m = dd / 'MANIFEST.json'; j = json.loads(m.read_text(encoding='utf-8'))
+            for e in j['files']:
+                if e['path'] == 'calendar_2032.txt': e['path'] = 'calendar_2033.txt'
+            m.write_text(json.dumps(j), encoding='utf-8')
+            with self.assertRaises(E.EngineError) as cm: E.replay(root, s.cfg(), SPEC, s.d(self.ye - 3))
+            self.assertIn(cm.exception.code, (E.ERR_INPUT,))
+
+
+class TestToleranceCompare(unittest.TestCase):            # D-087 ④
+    def test_tolerance_and_ref_replay(self):
+        s = TestGapReplayAndGuards()._scenario(); until = s.d(18)
+        with tempfile.TemporaryDirectory() as td:
+            root = s.write(Path(td) / 'in', until)
+            cfgp = Path(td) / 'cfg.json'; cfgp.write_text(json.dumps(s.cfg()), encoding='utf-8')
+            slog = Path(td) / 'S.csv'; olog = Path(td) / 'O.csv'
+            with contextlib.redirect_stdout(io.StringIO()):
+                for d in s.cal[s.H:]:
+                    if d > until: break
+                    E.main(['daily', '--inputs', str(root), '--config', str(cfgp), '--sealed-log', str(slog), '--ops-log', str(olog), '--date', d])
+            ref = E.replay(root, s.cfg(), SPEC, until)
+
+            def perturb(delta, shares=False):
+                o = json.loads(json.dumps(ref))
+                d = o['days'][8]
+                d['paths']['P|4.1']['nav'] += delta
+                if shares: d['paths']['P|4.1']['etf'] += 1
+                o['day_sha'] = {x['day']: E.day_sha(x) for x in o['days']}
+                o['day_sha_shares'] = {x['day']: E.day_sha_shares(x) for x in o['days']}
+                return o, d['day']
+            ok, day = perturb(0.6)                          # 模擬跨平台浮點：金額差 < 1 元
+            r = E.compare(ok, slog)
+            self.assertEqual(r['money_diff'], [day]); self.assertEqual(r['money_unverified'], [day]); self.assertTrue(E.compare_failed(r))
+            r = E.compare(ok, slog, ref)
+            self.assertFalse(E.compare_failed(r)); self.assertEqual(r['tol_fail'], [])
+            big, _ = perturb(1.5)
+            r = E.compare(big, slog, ref); self.assertEqual(r['tol_fail'], [day]); self.assertTrue(E.compare_failed(r))
+            sh, _ = perturb(0.0, shares=True)
+            r = E.compare(sh, slog, ref); self.assertEqual(r['shares_mismatch'], [day]); self.assertTrue(E.compare_failed(r))
+            self.assertEqual(E.compare_tol(ok, ref), []); self.assertEqual(E.compare_tol(big, ref), [day])
+            # ref 必須重現 SEALED_LOG（證明是逐日執行的結果）
+            r = E.compare(ok, slog, ok); self.assertEqual(r['ref_mismatch'], [day]); self.assertTrue(E.compare_failed(r))
+            # CLI：--ref-replay
+            p1 = Path(td) / 'ev.bin'; p2 = Path(td) / 'ref.bin'; p1.write_bytes(E.dump(ok)); p2.write_bytes(E.dump(ref))
+            with clock(s.cal[-1] + 'T02:00:00'), contextlib.redirect_stdout(io.StringIO()):
+                base = ['compare', '--config', str(cfgp), '--ops-log', str(olog), '--replay', str(p1), '--sealed-log', str(slog)]
+                self.assertEqual(E.main(base), 1)
+                self.assertEqual(E.main(base + ['--ref-replay', str(p2)]), 0)
+
+    def test_daily_money_only_diff_does_not_halt(self):
+        s = TestGapReplayAndGuards()._scenario(); until = s.d(12)
+        with tempfile.TemporaryDirectory() as td:
+            root = s.write(Path(td) / 'in', until)
+            cfgp = Path(td) / 'cfg.json'; cfgp.write_text(json.dumps(s.cfg()), encoding='utf-8')
+            slog = Path(td) / 'S.csv'; olog = Path(td) / 'O.csv'
+            a = ['--inputs', str(root), '--config', str(cfgp), '--sealed-log', str(slog), '--ops-log', str(olog)]
+            with contextlib.redirect_stdout(io.StringIO()):
+                for d in s.cal[s.H:]:
+                    if d >= until: break
+                    E.main(['daily'] + a + ['--date', d])
+                txt = slog.read_text(encoding='utf-8').splitlines()
+                row = txt[2].split(','); row[1] = 'e' * 64; txt[2] = ','.join(row)      # 只改完整 sha（模擬浮點差）
+                slog.write_text('\n'.join(txt) + '\n', encoding='utf-8')
+                self.assertEqual(E.main(['daily'] + a + ['--date', until]), 0)
+            with open(olog, encoding='utf-8') as fh: last = list(csv.DictReader(fh))[-1]
+            self.assertIn('金額 sha 不同', last['note'])
 
 
 if __name__ == '__main__':

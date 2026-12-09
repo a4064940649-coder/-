@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""C4-D 逐日引擎（PREREG v1.8 草稿第 7.4、7.5 節；R-01～R-10、5.2 候選、第六節成本；D-085 ④ 明文封存、D-086 H-1～H-4）。
+"""C4-D 逐日引擎 v0.3（PREREG v1.9 草稿第 7.4、7.5 節；R-01～R-10、5.2 候選、第六節成本；D-085 ④、D-086 H-1～H-4、D-087 ②③④）。
 
-只讀封存輸入 agents/c4d/forward/inputs/（明文＋MANIFEST sha 鏈），不連網、不讀其他資料、不讀任何先前輸出。
+只讀封存輸入 agents/c4d/forward/inputs/（明文＋MANIFEST sha 鏈；格式 agents/c4d/ARCHIVE_FORMAT.txt「C4D-ARCHIVE-1」），不連網、不讀其他資料、不讀任何先前輸出。
 路徑＝4 帳戶（P、N、L、A）× 2 成本版本（COST_RULES 4.1、4.2）＝8 條；壓力（+0.2%）與成本×2 只在 replay 以 --variant 產生。
 
 指令（每次執行都追加 --ops-log）：
-  daily    每日例行程序：自 strategy_start 只用 inputs/ 全部重播到 --date，把 --date 當日正規化輸出的 sha256 追加到 SEALED_LOG；
-           同時核對 SEALED_LOG 先前各日 sha。不存、不印任何數值；終端只印「written <日> sha256 <sha>」或「error <碼>」。
-  replay   評估日（MON）：重播到 --until，輸出全部成交、每日淨值（--late-gaps 加逾時缺日 → 判定用；不加 → 一致性用）。
-  compare  評估日（MON）：以不加逾時缺日的重播逐日 sha 與 SEALED_LOG 比對。
+  daily    每日例行程序：自 strategy_start 只用 inputs/ 全部重播到 --date，把 --date 當日正規化輸出的完整 sha256 與股數 sha256 追加到 SEALED_LOG；
+           核對先前各日：股數 sha 不符 → error 6；只有完整 sha 不同（金額浮點）→ 照寫並記 OPS_LOG。不存、不印任何數值。
+  replay   評估日（MON）：重播到 --until（--late-gaps 加逾時缺日 → 判定用；不加 → 一致性用）。
+  compare  評估日（MON）：7.4(d) 容差（D-087 ④）：股數 sha 須與 SEALED_LOG 全等；只有金額 sha 不同的日子，以 --ref-replay（逐日執行機器上的重播，
+           完整 sha 須與 SEALED_LOG 全等）核對每日淨值差 ≤ 1 元。sha 只作完整性。
   replay／compare 只在 config 的評估日表允許的日子執行（D-085 ④），否則 error 7。
 
-封存輸入格式（ARCHIVE_PROPOSAL 第一、二、四節去掉加密；細節見 README 第四節）：
-  inputs/_init/  MANIFEST.json、calendar.txt、prices_hist.csv.gz、disposal_history.csv、lists/<feed>/<資料日>__*.csv、coverage.json、etf_0050_events.csv
-  inputs/<D>/    MANIFEST.json、prices_<D>.csv.gz、disp/<UTC>_<market>.csv、disp_upstream_firstseen.csv、lists/<feed>/<資料日>__*.csv、etf_0050_events.csv
+封存缺日：無 MANIFEST、MANIFEST missing 含 prices（或未知類別）、所在年度日曆尚未封存（D-087 ②）、或列在 --late-gaps。
+只缺 etf_0050_events → 照常交易，除息待資料封存後補入帳（D-087 ③、H-1）。日曆可由封存日追加 calendar_<年>.txt（列入 MANIFEST）。
 """
 import argparse, csv, gzip, hashlib, io, json, math, os, platform, re, sys, datetime as dt
 from bisect import bisect_left
 from pathlib import Path
 
-ENGINE_VERSION = 'c4d-engine 0.2 (PREREG v1.8)'
+ENGINE_VERSION = 'c4d-engine 0.3 (PREREG v1.9)'
 ACCOUNTS = ('P', 'N', 'L', 'A')
 COSTS = ('4.1', '4.2')
 PATHS = tuple(f'{a}|{c}' for a in ACCOUNTS for c in COSTS)
@@ -55,6 +55,12 @@ DEFAULT_SPEC = Path(__file__).resolve().parents[2] / 'o_exec_capacity_tiers' / '
 MARKETS = {'twse': 'TWSE', 'tpex': 'TPEX', 'TWSE': 'TWSE', 'TPEX': 'TPEX'}
 FEEDS = {'fulldelivery_twse': 'TWSE', 'chtm_tpex': 'TPEX'}
 NO_TS = '0000-00-00T00:00:00Z'   # _init 歷史紀錄缺時間戳：仍計入回看（D-086）
+FORMAT = 'C4D-ARCHIVE-1'          # ARCHIVE_FORMAT.txt（D-087）
+DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+CAL_RE = re.compile(r'^calendar_(\d{4})\.txt$')     # D-087 ②：封存日追加的年度日曆
+PRICE_COLS = ('code', 'market', 'open', 'close', 'value', 'ref_price', 'delisted')
+REF_LOOKBACK = 400               # ref_price 空白時往前找最近有成交收盤的交易日數上限
+NAV_TOL = 1.0                    # 7.4(d) 容差：每日淨值差 ≤ 1 元（D-087 ④）
 
 ERR_INPUT, ERR_SHA, ERR_ORDER, ERR_CHAIN, ERR_EVAL = 2, 3, 5, 6, 7
 NOW = lambda: dt.datetime.now(dt.timezone.utc)      # 測試可替換
@@ -146,20 +152,33 @@ class Inputs:
         self.sealed_days = set()
         self.manifest_sha = {}
         self.late_gaps = set(late_gaps)
+        self.gap_reason = {}      # day -> 封存缺原因（只供記錄）
+        self.etf_missing_days = set()
+        self.asof = None          # 引擎逐日設定；向前查日曆只用 asof 當時已封存的年度（D-087 ②）
         prev_sha = self._load_init()
-        for d in self.cal:
-            if d > until: break
-            if d < first_day: continue          # strategy_start 前的資料只取自 _init/
+        # 依目錄日期走訪（MANIFEST 鏈＝上一個存在者）；日曆可由封存日追加（calendar_<年>.txt）
+        dirs = sorted(p.name for p in self.root.iterdir() if p.is_dir() and DATE_RE.match(p.name)
+                      and first_day <= p.name <= until)
+        for d in dirs:
             dd = self.root / d
             man = dd / 'MANIFEST.json'
             if not man.exists(): continue       # 輸入缺 → 封存缺日
             m = json.loads(man.read_text(encoding='utf-8'))
+            if m.get('format', FORMAT) != FORMAT: raise EngineError(ERR_INPUT, f'{d} MANIFEST format 不符')
             if m.get('prev_manifest_sha256') != prev_sha:
                 raise EngineError(ERR_SHA, f'{d} MANIFEST 鏈不符')
             prev_sha = sha256_file(man); self.manifest_sha[d] = prev_sha
             self._verify(dd, m)
-            if m.get('missing') or d in self.late_gaps: continue     # 缺類別或逾時 → 封存缺日（檔案不用）
-            self._load_day(d, dd, m)
+            if d in self.late_gaps: self.gap_reason[d] = '逾時（--late-gaps）'; continue
+            self._calendar_from(dd, m, d)                       # 先讀日曆（同日到者當日可用）
+            if int(d[:4]) > self.cal_year_end:
+                self.gap_reason[d] = '缺年度日曆'; continue      # D-087 ②
+            if d not in self.idx: raise EngineError(ERR_INPUT, f'{d} 不是交易日')
+            miss = set(m.get('missing') or [])
+            if miss - {'etf_0050_events'}:                       # D-087 ③：價格缺（或未知類別）→ 整日封存缺
+                self.gap_reason[d] = '缺：' + ','.join(sorted(miss)); continue
+            self._load_day(d, dd, m, etf='etf_0050_events' not in miss)
+            if miss: self.etf_missing_days.add(d)               # 只缺 0050 事件 → 照常交易、除息延後（H-1）
             self.sealed_days.add(d)
         self._dedupe()
 
@@ -179,14 +198,46 @@ class Inputs:
         return {e['path']: norm_utc(e.get('acquired_utc')) for e in m.get('files', [])}
 
     def _price_row(self, r):
-        if 'delisted' not in r: raise EngineError(ERR_INPUT, '價格檔缺 delisted 欄（R-09 下市細則）')
+        """ARCHIVE_FORMAT 三-1：code,market,open,close,value,ref_price,limit,delisted。ref_price＝close − change（官方參考價，
+        除權息日即除權息參考價）；漲跌停價由引擎以 ref_price ±10% 依跳動自算；limit 欄不讀。"""
+        for c in PRICE_COLS:
+            if c not in r: raise EngineError(ERR_INPUT, f'價格檔缺 {c} 欄')
         o = {'code': r['code'].strip(), 'market': MARKETS.get(r.get('market', '').strip(), r.get('market', '').strip())}
         for k in ('open', 'close', 'value'): o[k] = fnum(r.get(k))
-        o['prev_close'] = fnum(r.get('ref_price')) or fnum(r.get('prev_close'))
-        o['limit_up'] = fnum(r.get('limit_up_price')); o['limit_down'] = fnum(r.get('limit_down_price'))
+        o['prev_close'] = fnum(r.get('ref_price'))
         o['delisted'] = (r.get('delisted') or '0').strip() == '1'
         o['traded'] = o['open'] is not None and o['close'] is not None and not o['delisted']
         return o
+
+    def ref(self, day, code):
+        """當日參考價：ref_price；空白（無成交或缺 change）→ 前一個有成交日的收盤（ARCHIVE_FORMAT 七-2）；都沒有 → None。"""
+        r = self.row(day, code)
+        if r and r['prev_close']: return r['prev_close']
+        i = self.idx.get(day, bisect_left(self.cal, day))
+        for d in reversed(self.cal[max(0, i - REF_LOOKBACK):i]):
+            rr = self.row(d, code)
+            if rr and rr['traded'] and rr['close']: return rr['close']
+        return None
+
+    def _calendar_from(self, base, m, src):
+        """D-087 ②：封存日可追加 calendar_<年>.txt（列入 MANIFEST）；只能接在現有日曆最後一年之後；已涵蓋年度須逐字相同。"""
+        for rel in sorted(e['path'] for e in m.get('files', [])):
+            mm = CAL_RE.match(rel)
+            if not mm: continue
+            y = int(mm.group(1))
+            days = [l.strip() for l in (base / rel).read_text(encoding='utf-8').splitlines() if l.strip()]
+            if not days or days != sorted(set(days)) or any(not DATE_RE.match(x) or int(x[:4]) != y for x in days):
+                raise EngineError(ERR_INPUT, f'{rel} 格式錯')
+            if y <= self.cal_year_end:
+                if [x for x in self.cal if int(x[:4]) == y] != days: raise EngineError(ERR_INPUT, f'{rel} 與已封存日曆不同')
+                continue
+            if y != self.cal_year_end + 1: raise EngineError(ERR_INPUT, f'{rel} 年度不連續')
+            self.cal += days; self.idx = {d: i for i, d in enumerate(self.cal)}
+            self.cal_year_end = y; self.cal_years.append((y, days[-1], src))
+
+    def cal_end_at(self, day):
+        """day 當時（封存日 ≤ day）已可用的日曆最後一日。"""
+        return max(last for y, last, src in self.cal_years if available(src, day))
 
     def _disp(self, r, recvs, src, no_ts_ok=False):
         o = {'market': MARKETS.get(r.get('market', '').strip(), r.get('market', '').strip()),
@@ -218,6 +269,7 @@ class Inputs:
             self.lists.append({'market': FEEDS[feed], 'data_date': dd, 'acq': a, 'codes': frozenset(codes), 'src': src})
 
     def _etf_events_from(self, p, src):
+        """ARCHIVE_FORMAT 三-5：息 → value＝每股息值；分割 → factor＝每 1 股變成 factor 股（取最接近整數，須 ≥ 2）。"""
         if not p.exists(): return
         for r in self._csv(p):
             k = (r['date'].strip(), r['kind'].strip())
@@ -225,8 +277,11 @@ class Inputs:
             if k[1] == '息':
                 self.etf_events[k] = {'cash': float(r['value']), 'src': src}
             elif k[1] == '分割':
-                f = float(r['factor']); ratio = f if f > 1 else 1.0 / f
-                self.etf_events[k] = {'ratio': int(round(ratio)), 'src': src}
+                f = float(r['factor'])
+                if f < 2 - 1e-9 or abs(f - round(f)) > 1e-6: raise EngineError(ERR_INPUT, f'0050 分割 factor 非整數倍：{k[0]}')
+                self.etf_events[k] = {'ratio': int(round(f)), 'src': src}
+            else:
+                raise EngineError(ERR_INPUT, f'0050 事件 kind 未知：{k[1]}')
 
     # ---- _init
     def _load_init(self):
@@ -234,11 +289,14 @@ class Inputs:
         man = ini / 'MANIFEST.json'
         if not man.exists(): raise EngineError(ERR_INPUT, '_init/MANIFEST.json 缺')
         m = json.loads(man.read_text(encoding='utf-8')); self._verify(ini, m)
+        if m.get('format', FORMAT) != FORMAT: raise EngineError(ERR_INPUT, '_init MANIFEST format 不符')
         cal = ini / 'calendar.txt'
         if not cal.exists(): raise EngineError(ERR_INPUT, '_init/calendar.txt 缺')
         self.cal = [l.strip() for l in cal.read_text(encoding='utf-8').splitlines() if l.strip()]
-        if self.cal != sorted(set(self.cal)): raise EngineError(ERR_INPUT, 'calendar.txt 未排序或重複')
+        if not self.cal or self.cal != sorted(set(self.cal)): raise EngineError(ERR_INPUT, 'calendar.txt 未排序或重複')
         self.idx = {d: i for i, d in enumerate(self.cal)}
+        self.cal_year_end = int(self.cal[-1][:4])       # _init 日曆涵蓋到最後一年 12/31（ARCHIVE_FORMAT 三-6）
+        self.cal_years = [(self.cal_year_end, self.cal[-1], '_init')]
         p = ini / 'prices_hist.csv.gz'
         if p.exists():
             for r in self._csv(p):
@@ -254,13 +312,13 @@ class Inputs:
         if p.exists():
             c = json.loads(p.read_text(encoding='utf-8'))
             for mk in ('TWSE', 'TPEX'):
-                cc = c.get(mk, c)
-                self.coverage.append((mk, cc['start'], cc['end'], NO_TS, '_init'))
+                cc = c.get(mk)                          # ARCHIVE_FORMAT 三-9：{"TWSE": {start, end}, "TPEX": {...}}
+                if cc: self.coverage.append((mk, cc['start'], cc['end'], NO_TS, '_init'))
         self._etf_events_from(ini / 'etf_0050_events.csv', '_init')
         return sha256_file(man)
 
     # ---- 每日
-    def _load_day(self, d, dd, m):
+    def _load_day(self, d, dd, m, etf=True):
         pf = dd / f'prices_{d}.csv.gz'
         if not pf.exists(): raise EngineError(ERR_INPUT, f'{d} 價格檔缺')
         self.prices[d] = {r['code'].strip(): self._price_row(r) for r in self._csv(pf)}
@@ -283,7 +341,7 @@ class Inputs:
                 self.disp.append(self._disp(r, [norm_utc(r.get('received_utc')),
                                                 None if bl else norm_utc(r.get('upstream_commit_time'))], d))
         self._lists_from(dd, m, d)
-        self._etf_events_from(dd / 'etf_0050_events.csv', d)
+        if etf: self._etf_events_from(dd / 'etf_0050_events.csv', d)
 
     def _dedupe(self):
         seen = {}
@@ -304,7 +362,13 @@ class Inputs:
         return self.cal[j]
 
     def prev_td(self, day): return self.td(day, -1)
-    def next_td(self, day): return self.td(day, 1)
+
+    def next_td_pit(self, day):
+        """向前一個交易日，只用 asof 當時已封存的日曆（D-087 ②）；超出 → None。"""
+        i = self.idx.get(day)
+        j = (i + 1) if i is not None else bisect_left(self.cal, day)
+        if j >= len(self.cal) or self.cal[j] > self.cal_end_at(self.asof): return None
+        return self.cal[j]
 
     def row(self, day, code):
         return self.prices.get(day, {}).get(code)
@@ -383,7 +447,7 @@ class Cost:
         """單邊滑價率；flag：'pick'、'drop' 或 None（順延日）。回傳 None ＝ 4.2 D 級買進不可交易。"""
         prev = self.inp.prev_td(day)
         r = self.inp.row(day, code)
-        pc = (r['prev_close'] if r and r['prev_close'] else None) or price
+        pc = self.inp.ref(day, code) or price
         v60 = self.stats.vol(code, prev)[0] or 0.0
         tk = tick(pc) / pc
         oddfrac = 1.0 if shares < LOT else (shares % LOT) / shares
@@ -557,6 +621,7 @@ class Engine:
         if day <= st['last_day']: raise EngineError(ERR_ORDER, f'{day} 已推進過')
         prev = st['last_day']
         sealed = day in self.inp.sealed_days
+        self.inp.asof = day
         out = {'day': day, 'gap': not sealed, 'paths': {}}
         start = self.cfg['strategy_start']
         cands = {}
@@ -571,16 +636,16 @@ class Engine:
                 days = (dt.date.fromisoformat(day) - dt.date.fromisoformat(prev)).days
                 a['reserve'] *= (1 + self.rf_rate(prev)) ** (days / 365.0)
                 keep = []
-                for av, amt in a['pending']:
-                    if av <= day: a['reserve'] += amt
-                    else: keep.append([av, amt])
+                for left, amt in a['pending']:            # T+2：以經過的交易日數計（不向前查日曆）
+                    if left <= 1: a['reserve'] += amt
+                    else: keep.append([left - 1, amt])
                 a['pending'] = keep
             if sealed:
                 self._open(a, acct, cm, day, rec, cands)
             else:
                 rec['log'].append(['*', '封存缺：不成交、出場順延、進場不順延'])
                 for code, h in a['hold'].items():          # MON O-1：順延日 drop＝0
-                    if h['changed'] or day >= self.inp.next_td(h['end']): h['tried'] = True
+                    if h['changed'] or day > h['end']: h['tried'] = True
             self._close(a, day)
             rec['nav'] = a['nav']
             rec['hold'] = sorted([c, h['shares']] for c, h in a['hold'].items())
@@ -660,7 +725,10 @@ class Engine:
                     changed = False
                     for k, o in sorted(known.items()):
                         if k[0] != h['market'] or k[1] != code or o['start'] <= h['start'] or k[2] in h['ext_keys']: continue
-                        if o['start'] <= self.inp.next_td(h['end']):
+                        nx = self.inp.next_td_pit(h['end'])
+                        if nx is None and o['start'] > h['end']:      # 下一年度日曆未封存：只認重疊（D-087 ②）
+                            rec['log'].append([code, f"R-05 日曆不足，未判延長（新起日 {o['start']}）"]); continue
+                        if o['start'] <= (nx or h['end']):
                             h['ext_keys'].append(k[2]); h['ext_ends'].append(o['end'])
                             if o['end'] > h['end']: h['end'] = o['end']
                             rec['log'].append([code, f"R-05 延長至 {h['end']}（新起日 {o['start']}）"])
@@ -670,11 +738,11 @@ class Engine:
                 rec['log'].append([code, 'R-09 名單缺，不據以出場'])
             elif code in L['codes'] and not h['changed']:
                 h['changed'] = True; rec['log'].append([code, 'R-09 變更交易方法 → 出場'])
-            due = h['changed'] or day >= self.inp.next_td(h['end'])
+            due = h['changed'] or day > h['end']
             if not due: continue
             if r is None or not r['traded']:
                 rec['log'].append([code, '出場順延：無成交']); h['tried'] = True; continue
-            lu, ld = (r['limit_up'], r['limit_down']) if r['limit_up'] else limit_prices(r['prev_close'] or h['last'])
+            lu, ld = limit_prices(self.inp.ref(day, code) or h['last'])
             if r['open'] <= ld + 1e-9:
                 rec['log'].append([code, '出場順延：開盤跌停']); h['tried'] = True; continue
             self._sell(a, acct, code, h, day, r['open'], rec, cost, flag=None if h['tried'] else 'drop')
@@ -690,7 +758,7 @@ class Engine:
         if acct == 'A':
             need = max(0.0, RESERVE_W * a['nav_prev'] - a['reserve'] - sum(x for _, x in a['pending']))
             top = min(need, net)
-            if top > 0: a['pending'].append([self.inp.td(day, 2), top])
+            if top > 0: a['pending'].append([2, top])
             net -= top
         a['cash'] += net
         a['buy_etf'] = True
@@ -703,7 +771,9 @@ class Engine:
             if len(a['hold']) >= SLOTS: rec['log'].append([tag, 'R-03 名額不足']); continue
             r = self.inp.row(day, code)
             if not r or not r['traded']: rec['log'].append([tag, 'R-02 無開盤價／停牌']); continue
-            lu, ld = (r['limit_up'], r['limit_down']) if r['limit_up'] else limit_prices(r['prev_close'] or r['open'])
+            ref = self.inp.ref(day, code)
+            if ref is None: rec['log'].append([tag, 'R-02 無參考價']); continue
+            lu, ld = limit_prices(ref)
             if r['open'] >= lu - 1e-9: rec['log'].append([tag, 'R-02 開盤漲停']); continue
             px = r['open']
             target = W * a['nav_prev']
@@ -786,8 +856,16 @@ def canon_day(d):
     return {'day': d['day'], 'gap': d['gap'], 'paths': paths}
 
 
-def day_sha(d):
-    return sha256_bytes(json.dumps(canon_day(d), ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8'))
+def canon_shares(d):
+    """股數層正規化（7.4(d) 須完全一致的部分）：每筆成交的日期、代號、方向、股數；持股；0050 股數；封存缺旗標。"""
+    return {'day': d['day'], 'gap': d['gap'],
+            'paths': {pid: {'hold': rec['hold'], 'etf': rec['etf'], 'trades': [[t[0], t[1], t[2], t[3]] for t in rec['trades']]}
+                      for pid, rec in d['paths'].items()}}
+
+
+def _h(obj): return sha256_bytes(json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8'))
+def day_sha(d): return _h(canon_day(d))              # 完整性（金額取至 0.01 元）
+def day_sha_shares(d): return _h(canon_shares(d))    # 股數一致性
 
 
 def dump(obj):
@@ -831,15 +909,22 @@ def replay(inputs, cfg, spec, until, variant='base', late_gaps=(), paths=None):
         for d in days: d['paths'] = {p: v for p, v in d['paths'].items() if p.split('|')[0] in paths}
     return {'engine': ENGINE_VERSION, 'engine_sha': engine_sha(), 'variant': variant, 'until': until,
             'late_gaps': sorted(late_gaps), 'sigma_fallbacks': fb, 'paths': sorted(paths) if paths else list(ACCOUNTS),
-            'days': days, 'day_sha': {d['day']: day_sha(d) for d in days} if not paths else {}}
+            'days': days, 'day_sha': {d['day']: day_sha(d) for d in days} if not paths else {},
+            'day_sha_shares': {d['day']: day_sha_shares(d) for d in days} if not paths else {}}
+
+
+SEALED_COLS = ['date', 'sha256', 'sha256_shares', 'engine_sha256', 'manifest_sha256', 'written_utc', 'status', 'error_code']
 
 
 def read_sealed_log(p):
+    """{date: (sha256, sha256_shares)}（status＝ok 者）。"""
     rows = {}
     if Path(p).exists():
         with open(p, encoding='utf-8', newline='') as f:
-            for r in csv.DictReader(f):
-                if r['status'] == 'ok': rows[r['date']] = r['sha256']
+            rd = csv.DictReader(f)
+            if rd.fieldnames != SEALED_COLS: raise EngineError(ERR_INPUT, 'SEALED_LOG 欄位不符')
+            for r in rd:
+                if r['status'] == 'ok': rows[r['date']] = (r['sha256'], r['sha256_shares'])
     return rows
 
 
@@ -865,17 +950,20 @@ def cmd_daily(args):
     if args.date in prior: raise EngineError(ERR_ORDER, '當日已有 ok 列')
     days, st, inp, _ = run_engine(args.inputs, cfg, spec, args.date)
     if args.date not in inp.sealed_days: raise EngineError(ERR_INPUT, f'{args.date} 封存輸入缺')
-    shas = {d['day']: day_sha(d) for d in days}
-    bad = [d for d, s in prior.items() if d < args.date and shas.get(d) != s]
-    if bad: raise EngineError(ERR_CHAIN, f'先前 {len(bad)} 日 sha 不符')
+    full = {d['day']: day_sha(d) for d in days}; sh = {d['day']: day_sha_shares(d) for d in days}
+    # D-087 ④：股數層不符 → error 6；只有金額 sha 不同（跨平台浮點）→ 照寫，記 OPS_LOG note
+    bad = [d for d, (_, s2) in prior.items() if d < args.date and sh.get(d) != s2]
+    if bad: raise EngineError(ERR_CHAIN, f'先前 {len(bad)} 日股數 sha 不符')
+    money = [d for d, (s1, _) in prior.items() if d < args.date and full.get(d) != s1]
     new = not log.exists()
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, 'a', encoding='utf-8', newline='') as f:
         w = csv.writer(f, lineterminator='\n')
-        if new: w.writerow(['date', 'sha256', 'engine_sha256', 'manifest_sha256', 'written_utc', 'status', 'error_code'])
-        w.writerow([args.date, shas[args.date], engine_sha(), inp.manifest_sha.get(args.date, ''),
+        if new: w.writerow(SEALED_COLS)
+        w.writerow([args.date, full[args.date], sh[args.date], engine_sha(), inp.manifest_sha.get(args.date, ''),
                     NOW().strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok', ''])
-    print(f'written {args.date} sha256 {shas[args.date]}')
+    print(f'written {args.date} sha256 {full[args.date]}')
+    return f'先前 {len(money)} 日金額 sha 不同（股數相同）' if money else ''
 
 
 def _gaps(p):
@@ -893,22 +981,58 @@ def cmd_replay(args):
     print(f'written {args.out} sha256 {sha256_bytes(blob)}')
 
 
-def compare(replay_out, sealed_log):
-    if replay_out['late_gaps']: raise EngineError(ERR_ORDER, '一致性比對須用不加逾時缺日的重播（7.4(d)）')
-    if replay_out['variant'] != 'base' or not replay_out['day_sha']: raise EngineError(ERR_ORDER, '一致性比對須用 base、全部路徑的重播')
-    logged = read_sealed_log(sealed_log)
-    mism = sorted(d for d, s in logged.items() if d <= replay_out['until'] and replay_out['day_sha'].get(d) != s)
-    missing = sorted(d for d in replay_out['day_sha'] if d not in logged)
-    return mism, missing
+def _check_consistency_replay(o):
+    if o['late_gaps']: raise EngineError(ERR_ORDER, '一致性比對須用不加逾時缺日的重播（7.4(d)）')
+    if o['variant'] != 'base' or not o['day_sha']: raise EngineError(ERR_ORDER, '一致性比對須用 base、全部路徑的重播')
+
+
+def compare_tol(a, b, days=None):
+    """7.4(d) 容差（D-078 M1、D-087 ④）：兩份重播逐日逐路徑，成交（日期、代號、方向、股數）、持股、0050 股數完全一致，淨值差 ≤ 1 元。
+    回傳不符日期（不回傳數值）。"""
+    A = {d['day']: d for d in a['days']}; B = {d['day']: d for d in b['days']}
+    bad = []
+    for day in sorted(set(A) & set(B) if days is None else days):
+        x, y = A.get(day), B.get(day)
+        if x is None or y is None or canon_shares(x) != canon_shares(y): bad.append(day); continue
+        if any(abs(x['paths'][p]['nav'] - y['paths'][p]['nav']) > NAV_TOL for p in x['paths']): bad.append(day)
+    return bad
+
+
+def compare(replay_out, sealed_log, ref=None):
+    """D-087 ④：sha 只作完整性，一致性依 7.4(d) 容差。
+    - 股數 sha（sha256_shares）與 SEALED_LOG 不同 → 不符（股數須完全一致）。
+    - 只有完整 sha 不同（股數相同）→ 金額差異，須以 ref（在逐日執行機器上的重播，其完整 sha 須與 SEALED_LOG 全等，證明它就是逐日執行的結果）
+      依容差核對淨值差 ≤ 1 元；沒有 ref → 列為「待核」。
+    回傳 dict：shares_mismatch、money_diff、money_unverified、ref_mismatch、tol_fail、missing（皆為日期清單）。"""
+    _check_consistency_replay(replay_out)
+    logged = {d: v for d, v in read_sealed_log(sealed_log).items() if d <= replay_out['until']}
+    S, S2 = replay_out['day_sha'], replay_out['day_sha_shares']
+    res = {'shares_mismatch': sorted(d for d, (_, s2) in logged.items() if S2.get(d) != s2)}
+    res['money_diff'] = sorted(d for d, (s1, s2) in logged.items() if S2.get(d) == s2 and S.get(d) != s1)
+    res['missing'] = sorted(d for d in S if d not in logged)
+    res['ref_mismatch'], res['tol_fail'], res['money_unverified'] = [], [], []
+    if res['money_diff']:
+        if ref is None:
+            res['money_unverified'] = list(res['money_diff'])
+        else:
+            _check_consistency_replay(ref)
+            res['ref_mismatch'] = sorted(d for d, (s1, _) in logged.items() if ref['day_sha'].get(d) != s1)
+            res['tol_fail'] = compare_tol(replay_out, ref, res['money_diff'])
+    return res
+
+
+def compare_failed(res):
+    return bool(res['shares_mismatch'] or res['money_unverified'] or res['ref_mismatch'] or res['tol_fail'])
 
 
 def cmd_compare(args):
     cfg = load_cfg(args.config)
     out = load(Path(args.replay).read_bytes())
     if not eval_allowed(cfg, out['until']): raise EngineError(ERR_EVAL, '非評估日')
-    mism, missing = compare(out, args.sealed_log)
-    print(f'sha 不符 {len(mism)} 日：{",".join(mism)}；SEALED_LOG 無 ok 列 {len(missing)} 日')
-    return 1 if mism else 0
+    ref = load(Path(args.ref_replay).read_bytes()) if args.ref_replay else None
+    res = compare(out, args.sealed_log, ref)
+    print('；'.join(f'{k} {len(v)} 日' + (f'：{",".join(v)}' if v and k != 'missing' else '') for k, v in sorted(res.items())))
+    return 1 if compare_failed(res) else 0
 
 
 def main(argv=None):
@@ -925,13 +1049,15 @@ def main(argv=None):
     r.add_argument('--late-gaps', default=None, help='逾時缺日清單（FREEZE_C4D.txt 所列；判定用重播）')
     r.add_argument('--paths', default=None, help='只輸出這些帳戶，例 P（8.6(b) t_m）')
     c.add_argument('--replay', required=True); c.add_argument('--sealed-log', required=True)
+    c.add_argument('--ref-replay', default=None, help='逐日執行機器上的重播（金額 sha 不同時依容差核對）')
     args = ap.parse_args(argv)
     arg = getattr(args, 'date', None) or getattr(args, 'until', None) or getattr(args, 'replay', '')
     try:
-        if args.cmd == 'daily': cmd_daily(args); rc = 0
+        note = ''
+        if args.cmd == 'daily': note = cmd_daily(args); rc = 0
         elif args.cmd == 'replay': cmd_replay(args); rc = 0
         else: rc = cmd_compare(args)
-        ops_log(args.ops_log, args.cmd, arg, rc)
+        ops_log(args.ops_log, args.cmd, arg, rc, note)
         return rc
     except EngineError as e:
         ops_log(args.ops_log, args.cmd, arg, e.code, 'refused' if e.code == ERR_EVAL else 'error')

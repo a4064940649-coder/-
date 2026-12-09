@@ -64,3 +64,26 @@ C4-D 逐日引擎 測試紀錄
   | σ60 不足 → 0.05 並計數 | test_42_tiers_and_sigma_fallback |
   其餘第一輪情境（8 路徑、先出後進與名額、跌停順延再處置、變更交易方法、督導會報、名單缺／晚到、未及收到／上游、零股、29,000 股、零頭現金、
   A 準備金 T+2、延長／不延長／迄日更正、L 第 3 日、漲停不買、壓力與×2、缺日順延與 V60）照新格式改寫後保留。
+
+五、第三輪 v0.3（2026-12-09T06:43Z，研究員；D-087、ARCHIVE_FORMAT.txt C4D-ARCHIVE-1）
+  環境同前（Python 3.13.18、不連網、TMPDIR 放 scratchpad）。指令同上。
+  結果：Ran 54 tests，OK（41 項舊測試改用定案格式後全過，新增 13 項）。
+  sha256：
+    c4d_engine.py       bb415d0ed8eca2504b1c845f3dbe59a341c9126489a1b7bb03f357f79246dfaf
+    test_c4d_engine.py  57c70e504c55d4f4b6a6d35790a836aa34f138a8db0fac4f85a30ebc4a85a6ce
+    README.txt          見 README 本身（本紀錄寫入後計）
+    model_spec.json     3f313582e11d6eb34dcd8e99fcc01914dd130f2d81fe97c9a62d3008c5d27b76
+  合成資料改為定案格式：MANIFEST format、價格欄 code,market,open,close,value,ref_price,limit,delisted、coverage.json 分市場、0050 事件檔 8 欄、calendar_<年>.txt。
+
+  新增測試對照：
+  | 項目 | 測試 |
+  | MANIFEST format 欄核對、價格檔缺欄 → error 2 | test_format_field_checked、test_price_columns_required |
+  | D-087 ③ 價格缺／未知類別 → 整日封存缺 | test_missing_prices_is_gap_unknown_too |
+  | D-087 ③ 只缺 0050 事件 → 照常交易、除息次日補入帳（股數取除息前一交易日） | test_missing_etf_only_trades_and_defers_dividend |
+  | ref_price 空白 → 前一有成交收盤自算漲停 | test_ref_blank_falls_back_to_previous_close |
+  | 0050 分割 factor＝每股變成股數；factor < 2 → error 2 | test_split_factor_definition |
+  | D-087 ② 日曆 12 月追加＝完整日曆（成交與 sha 全同）；晚到 → 1 月前兩日封存缺、出場順延、daily error 2；未到 → 重播停在年底；
+    跨年延長需次年日曆（記「日曆不足」，日曆到後才延長）；年度不連續 → error 2 | TestCalendarAppend 5 項 |
+  | D-087 ④ 容差：金額差 0.6 元無參照 → 待核失敗、有參照 → 通過；1.5 元 → tol_fail；股數差 → shares_mismatch；參照未重現 SEALED_LOG → ref_mismatch；CLI --ref-replay；
+    daily 先前只有金額 sha 不同 → 不停止並記 OPS_LOG | TestToleranceCompare 2 項 |
+  修改：test_daily_sha_chain_and_two_replays 的竄改改為改股數 sha（error 6）；test_manifest_missing_category_is_gap 改用 prices。
