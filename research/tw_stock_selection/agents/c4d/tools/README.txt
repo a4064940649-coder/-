@@ -75,7 +75,7 @@ MON-C4D-B1～B3 稽核後依 D-079、D-081、D-082 修訂；待 MON-C4D-B 複審
   $PY agents/c4d/tools/c4d_list_snap.py --repo <上游 clone> [--no-fetch]     → agents/c4d/list_pipeline/（只追加）
   $PY agents/c4d/tools/c4d_list_snap.py --pick tpex 2027-01-05 2027-01-04      → U-03／R-09 該用的名單檔（或「名單缺」）
   只讀上游 clone 的 git 物件（data/universe/fulldelivery、data/universe/chtm、data/meta/disposal.csv、data/meta/delisted.csv；
-  另補抓 exright／etfsplit／reduce／parvalue 新檔內容供 0050 除息檔產生程式），不連官方端點；
+  另補抓 exright／etfsplit 新檔內容供 c4d_e50_events.py），不連官方端點；
   每次 ≤ 2 次網路動作、間隔 ≥ 3.2 秒；403／429／307 → 未取得、結束碼 3、不重試。詳見檔頭說明與 agents/c4d/DATA_PREREQ_R8.txt。
   測試：python3 -I -B -W error::ResourceWarning agents/c4d/tools/test_c4d_list.py（本機假上游 git 倉庫，不連網）。
   trial_list_run/ 為 2026-12-09 試跑輸出。
@@ -83,7 +83,13 @@ MON-C4D-B1～B3 稽核後依 D-079、D-081、D-082 修訂；待 MON-C4D-B 複審
 六、c4d_archive_inputs.py：7.4(a) 每日封存輸入（格式寫死於 agents/c4d/ARCHIVE_FORMAT.txt；明文＋MANIFEST sha 鏈）
   $PY agents/c4d/tools/c4d_archive_inputs.py --date D                 → agents/c4d/forward/inputs/D/＋INPUT_LOG.csv（只追加）
   $PY agents/c4d/tools/c4d_archive_inputs.py --init --strategy-start S → inputs/_init/（一次）
+  價格來源：agents/c4d/forward/tsd_extra/daily（D-087 ①：update_daily.py --out 導出的 C4-D 專用複本，不 commit；共用 raw/tsd_extra 不讀不寫）。
   測試：python3 -I -B -W error::ResourceWarning agents/c4d/tools/test_c4d_archive.py（合成資料；以引擎 v0.2 Inputs 實讀核對，不改引擎）。
+
+六之一、c4d_e50_events.py：0050 除息／分割事件檔（D-087 ①；取代 build_raw_archives.py --install）
+  $PY agents/c4d/tools/c4d_e50_events.py --tsd <上游 clone> → agents/c4d/forward/derived/etf_0050_events.csv（＋build.json）
+  輸入只讀（raw/twt49u、上游 exright／etfsplit、指名檔作歷史基準）；輸出拒絕寫在 raw/ 底下；既有事件不符 → 結束碼 4 不寫。
+  測試：python3 -I -B -W error::ResourceWarning agents/c4d/tools/test_c4d_e50.py
 
 七、RUNBOOK.txt：排程執行者每時段的確切指令、commit／push、失敗記錄。
 

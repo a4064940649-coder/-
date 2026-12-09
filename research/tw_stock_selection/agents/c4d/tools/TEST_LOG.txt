@@ -203,3 +203,46 @@ C4-D 工具測試與試跑紀錄（資料組＋GOV；2026-12-09 UTC）
   RUNBOOK.txt           e6c860182d7ae945ba9b766c799c48e470c21cc573c5a3c3c10bb4031fe3852f
   README.txt            b1c15e01fcb17bb63ece726dd678f44dd17fce55dd7edfaeaef3b24a16b9d5af
   ../ARCHIVE_FORMAT.txt 0b06277183503f8f95a6694a3932211b6f4d248ec2104c4c74277e0077851deb
+
+==== 第八輪（D-087 ①：禁止 build_raw_archives.py --install）2026-12-09，不連網、未改草稿／引擎／governance、未 commit ====
+一、判斷：build_raw_archives.py 不論參數都同時產出 0050 含息序列（etf_0050_tr.csv，需日 K）與 twse_reduce 封存，加 --install 會覆寫共用 raw/，
+    無法只產 0050 事件檔 → 新寫 c4d_e50_events.py（只產 etf_0050_events.csv）。
+二、c4d_e50_events.py：輸入只讀（raw/twt49u 月檔、上游 clone 的 exright／etfsplit〔GIT_NO_LAZY_FETCH〕、歷史基準＝前一版 derived 檔，第一次為 D-085 ③ 指名檔）；
+    輸出只到 agents/c4d/forward/derived/（etf_0050_events.csv＋build.json，暫存後原子改名）；輸出路徑在 raw/ 底下即拒絕。
+    算法照抄 build_raw_archives.py（聯集、同日以上游為準、factor 公式、repr 格式）；不讀日 K，故無 prev_close_matches_daily 欄。
+    既有事件（date、kind、value、factor）須與基準逐筆相同、不得減少，新事件只可在尾端，否則結束碼 4 不寫；本機缺上游內容 → 結束碼 2 不寫。
+    未對真實資料執行（會讀價格欄）；首次正式執行時以結束碼 0／4 檢驗與指名檔一致。
+三、連帶修改：c4d_archive_inputs.py 的 0050 事件檔來源改為 forward/derived/；c4d_list_snap.py 補抓目錄縮為 exright、etfsplit；
+    RUNBOOK 第三節改用 c4d_e50_events.py、明文禁止 build_raw_archives.py 與寫入 raw/e50_tr_official、raw/twse_reduce，commit 路徑移除 raw/e50_tr_official；
+    ARCHIVE_FORMAT 第三節第 5 項改來源；README 補說明。
+四、單元測試：test_c4d_e50.py → Ran 6 tests，OK（合成資料：與基準一致寫出、輸入樹 sha 前後不變、只產兩檔、引擎讀檔層讀得到息值與分割倍數 4；
+    基準不符 → 4 不寫；插入歷史 → 4 輸出不變；尾端新事件追加；部分 clone 缺內容 → 2；輸出指到 raw/ → 2 且未建立）。
+    test_c4d_archive.py 10、test_c4d_list.py 12、test_c4d_disp.py 51，全 OK。
+五、sha256
+  c4d_e50_events.py     aa5dd1f55a53f929a67bf8dd043937df25a26b2519d45c44dbe7bd0e73dc01c9
+  test_c4d_e50.py       cf3684f1bd8c625735769129a19847af66550912fb4edaed5c9e14a57fb8642c
+  c4d_archive_inputs.py 0beb334799a697a585ba7d6dd9aaf5be5fe49cc795e1977aeb4274d97077e05d
+  c4d_list_snap.py      371c18fac41d6f9de174d770c162da2fb5c528dc15d1f6575889f2ca126f39a1
+  RUNBOOK.txt           f17e5181b76626a1b14bbfdac4cab0f7d9af6baa96321fb0ce92d7aab795322d
+  README.txt            d20737d6452d7022d697be46ade902baa1a3d640638ccd143f04684c3bf9b114
+  ../ARCHIVE_FORMAT.txt 1dcf83e2d232e82dc7f5478ef9189495ff6ee3942306cedb444ea49c7f4fd748
+
+==== 第九輪（D-087 ① 擴及 update_daily.py：C4-D 不得寫共用 raw/tsd_extra）2026-12-09，不連網、未實跑 update_daily、未改草稿／引擎／governance、未 commit ====
+一、判斷（只讀程式碼）：raw/tsd_extra/update_daily.py 有 --out（預設＝本檔所在資料夾）與 --only；update_table、write_manifest 等所有寫入都在
+    os.path.join(out, …) 之下，不寫其他位置 → 採前案：輸出導到 agents/c4d/forward/tsd_extra/，C4-D 封存只讀這份。
+二、修改
+  RUNBOOK 第三節 3：$PY raw/tsd_extra/update_daily.py "$TSD" --out agents/c4d/forward/tsd_extra --only daily；
+    上線前一次性 cp -a raw/tsd_extra/daily agents/c4d/forward/tsd_extra/daily 當起點（不連網；只讀共用目錄）；
+    複本約 130 MB、不 commit（git add 加 ':(exclude)agents/c4d/forward/tsd_extra'，已用暫存 git 倉庫驗證排除有效）；commit 路徑移除 raw/tsd_extra。
+  c4d_archive_inputs.py：價格來源預設改 agents/c4d/forward/tsd_extra/daily（MANIFEST source 同步改）。
+  ARCHIVE_FORMAT 三-1：來源改專用複本；加註「08:47 封存時複本若尚未更新到 D → 當日 missing=["prices"]，記價格缺，不得補做」。README 補說明。
+三、測試
+  test_c4d_e50.py 6、test_c4d_list.py 12、test_c4d_disp.py 51：OK。
+  test_c4d_archive.py：10 項中 6 項 OK；4 項以引擎 Inputs 實讀的測試報錯 NameError: name 'FORMAT' is not defined——
+    來自研究員正在修改的引擎（c4d_engine.py sha c98496bf…367e，第 161、286 行引用未定義的 FORMAT；同版新增 calendar_<年>.txt 追加與只缺 0050 事件仍交易）。
+    非本輪修改造成；本程式寫入的 MANIFEST format 為 "C4D-ARCHIVE-1"，引擎補上定義後應重跑本測試。
+四、sha256
+  c4d_archive_inputs.py 5cdf95e1a5d2bc865e8f30a43781364ded42cf67809f0a64fcb7ca2a7468c2d3
+  RUNBOOK.txt           cb8c11603100149c668e1963faf0ba95ab68af608862b0937a211c109bbf9962
+  README.txt            2a33cdf1ff55421afa0a9f84d0d1099e3ce11e89204417fcca5d0a46406de2b9
+  ../ARCHIVE_FORMAT.txt b2165c7481210858904b9f7cb1a5d78649569d09a9bb60a285ed831fb142cd5c

@@ -8,7 +8,7 @@ D-078 M2／M3、D-084 ②；MON_AUDIT8 第四節 P7、P8）。
     上櫃變更交易方法等 data/universe/chtm/<日期>.csv         → feed chtm_tpex
     上游處置名單備份  data/meta/disposal.csv                → 逐列 git 首見（14.1(2)、U-07 備援收到來源）
     上游下市名單      data/meta/delisted.csv                → feed delisted_meta（整檔；7.4(a) 價格快照 delisted 旗標用）
-    另只補抓（不快照）data/universe/exright、etfsplit、reduce、parvalue 中資料日期 ≥ since 的檔，供 0050 除息檔產生程式離線讀取。
+    另只補抓（不快照）data/universe/exright、etfsplit 中資料日期 ≥ since 的檔，供 c4d_e50_events.py 離線讀取。
   不連官方端點、不 checkout、不執行上游任何程式；clone 的 origin 必須是上列網址（否則拒絕）。
 
 每次執行最多 2 次網路動作（間隔 ≥ 3.2 秒；跨程序以 <out>/.state/.last_request 計；--no-fetch 時略過 ①）：
@@ -57,8 +57,8 @@ FEEDS = {
 META_FEEDS = {
     'delisted_meta': dict(market='', path='data/meta/delisted.csv', cols={'delist_date', 'stock_id', 'name', 'asof', 'market'}),
 }
-# 只補抓、不快照：0050 除息檔產生程式（build_raw_archives.py）需要的上游事件檔內容（不另發網路動作，併入 ②）
-PREFETCH_DIRS = ('data/universe/exright', 'data/universe/etfsplit', 'data/universe/reduce', 'data/universe/parvalue')
+# 只補抓、不快照：0050 事件檔產生程式（c4d_e50_events.py，D-087 ①）需要的上游事件檔內容（不另發網路動作，併入 ②）
+PREFETCH_DIRS = ('data/universe/exright', 'data/universe/etfsplit')
 DISP_PATH = 'data/meta/disposal.csv'
 DISP_IN = {'stock_id', 'name', 'market', 'sec_kind', 'announce_date', 'start_date', 'end_date', 'count', 'reason', 'source', 'asof'}
 DISP_KEY = ('market', 'code', 'announce_date', 'start_date', 'end_date')

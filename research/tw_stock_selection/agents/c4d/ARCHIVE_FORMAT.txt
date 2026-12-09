@@ -30,8 +30,10 @@ C4-D 封存輸入格式（寫死版；C4D-ARCHIVE-1）
 
 三、檔案（欄名寫死；CSV 一律 UTF-8、逗號、LF、首列欄名；.gz 為 gzip mtime=0、等級 9，重產逐位元相同）
   1. prices_<D>.csv.gz　欄位 code,market,open,close,value,ref_price,limit,delisted（依此順序；列依 code 排序）
-     來源：raw/tsd_extra/daily/<年>/<年-月>.parquet 的 date＝D 列（raw/tsd_extra/update_daily.py 自上游 data/universe/daily 每日增量；
+     來源：agents/c4d/forward/tsd_extra/daily/<年>/<年-月>.parquet 的 date＝D 列（D-087 ①：C4-D 專用複本，由 raw/tsd_extra/update_daily.py
+           以 --out agents/c4d/forward/tsd_extra --only daily 自上游 data/universe/daily 每日增量；不讀、不寫共用 raw/tsd_extra；複本不 commit；
            欄位 date,code,market,open,close,amount,change,limit；只讀這幾欄）。
+     **08:47 封存時，複本若尚未更新到 D（無 date＝D 的列，例：上游日 K 未到或 update_daily 失敗）→ 當日 missing=["prices"]，記價格缺（整日封存缺，7.4(c)），不得補做。**
      收錄：market ∈ {twse, tpex}（興櫃不收），代號符合 [1-9]\d{3} 或等於 0050。
      code：字串；market：twse／tpex（引擎轉大寫）。
      open、close：未還原價；無成交（上游為空）→ 空白。小數至多 4 位、去尾 0。
@@ -52,11 +54,12 @@ C4-D 封存輸入格式（寫死版；C4D-ARCHIVE-1）
      引擎收到時間＝min(received_utc, upstream_commit_time)，baseline＝1 不取上游時間。
   4. lists/<feed>/<資料日期>__<blob 前 12 碼>.csv　feed ∈ {fulldelivery_twse, chtm_tpex}；上游名單原檔逐位元複製（欄位 date,stock_id,name,…）；
      acquired_utc＝list_pipeline/first_seen.csv 的 received_utc（＝U-03／R-09 的取得時間戳）。
-  5. etf_0050_events.csv　raw/e50_tr_official/etf_0050_events.csv 每日整檔複製（D-085 ③；sha 於 INPUT_LOG）；acquired_utc＝複製時間。
-     欄位 date,kind,prev_close,ref_price,value,factor,source,prev_close_matches_daily。
+  5. etf_0050_events.csv　agents/c4d/forward/derived/etf_0050_events.csv 每日整檔複製（D-087 ①：由 agents/c4d/tools/c4d_e50_events.py 產生，
+     不寫共用 raw/；歷史事件須與 D-085 ③ 指名檔 raw/e50_tr_official/etf_0050_events.csv 逐筆相同，新事件只可接在尾端；sha 於 INPUT_LOG）；acquired_utc＝複製時間。
+     欄位 date,kind,prev_close,ref_price,value,factor,source（無指名檔的 prev_close_matches_daily 欄：本程式不讀日 K）。
      kind＝「息」：value＝每股息值（元）；factor＝前收 ÷（前收 − 息值），是還原倍數、> 1，引擎不用。
      kind＝「分割」：value 空白；**factor＝前收 ÷ 分割後參考價，取最接近整數（例 2025-06-18 一拆四＝4.0），即每 1 股變成 factor 股**；
-       引擎「factor > 1 視為股數倍數」與此一致（產生程式 agents/eng_v2_candidate_and_site/build_raw_archives.py 第 238 行）。
+       引擎「factor > 1 視為股數倍數」與此一致（與指名檔產生程式 build_raw_archives.py 第 238 行同式，c4d_e50_events.py 照抄）。
      引擎以事件首次出現的封存日為資料可用日（D-086 H-1）。缺此檔 → missing 含 "etf_0050_events"。
 
   _init/（--init；須在 strategy_start 台北 09:00 前建立）

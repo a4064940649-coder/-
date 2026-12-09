@@ -10,7 +10,7 @@
     執行時間須早於「D 的次一交易日台北 09:00」，逾時拒絕（7.4(c) 封存缺，之後不得補做）。
   - 收件窗：上一個 MANIFEST 的 window_end_utc（含）～本次執行時間（不含）之間收到的處置快照、上游首見列、名單檔，全部放進本日；
     之後收到的放下一個封存日。收到時間以來源紀錄為準（disp runs.jsonl、list_pipeline first_seen.csv）。
-  - 價格：raw/tsd_extra/daily 的 D 日列（只取上市上櫃、代號 [1-9]\\d{3} 與 0050）；D 日無任何列 → missing=["prices"]（整日封存缺）。
+  - 價格：agents/c4d/forward/tsd_extra/daily（C4-D 專用複本，D-087 ①；不讀共用 raw/tsd_extra）的 D 日列（只取上市上櫃、代號 [1-9]\\d{3} 與 0050）；D 日無任何列 → missing=["prices"]（整日封存缺）。
   - delisted：取 list_pipeline 中 received_utc 早於 D 日台北 09:00 的最新 delisted_meta 快照；delist_date ≤ D 的代號 delisted=1，
     並在 delist_date 後 400 個日曆日內每日都帶一列（無價格），取不到下市名單 → 全部 0 並在 MANIFEST notes 記錄。
 結束碼：0 完成；1 程式或資料錯誤（未寫入）；2 拒絕（未寫入）。
@@ -27,8 +27,8 @@ import c4d_disp_fetch as FX  # noqa: E402
 TPE = FX.TPE
 FWD = os.path.join(C4D, 'forward')
 DIRS = dict(forward=FWD, disp=os.path.join(C4D, 'disp_pipeline'), lists=os.path.join(C4D, 'list_pipeline'),
-            daily=os.path.join(ROOT, 'raw', 'tsd_extra', 'daily'),
-            e50=os.path.join(ROOT, 'raw', 'e50_tr_official', 'etf_0050_events.csv'), holidays=FX.HOLIDAY_DIR)
+            daily=os.path.join(FWD, 'tsd_extra', 'daily'),   # D-087 ①：update_daily.py --out 的 C4-D 專用複本
+            e50=os.path.join(FWD, 'derived', 'etf_0050_events.csv'), holidays=FX.HOLIDAY_DIR)   # D-087 ①：c4d_e50_events.py 產出
 PRICE_COLS = ['code', 'market', 'open', 'close', 'value', 'ref_price', 'limit', 'delisted']
 HIST_COLS = ['date'] + PRICE_COLS
 CODE_RE = re.compile(r'^[1-9]\d{3}$')
@@ -100,7 +100,7 @@ def git_commit(path):
 
 # ---------------------------------------------------------------- 價格
 def load_daily(daily_dir, days):
-    """raw/tsd_extra/daily 的指定日列（只讀需要的欄；不印）。回 {日: [列]}。"""
+    """forward/tsd_extra/daily 的指定日列（只讀需要的欄；不印）。回 {日: [列]}。"""
     import pyarrow.parquet as pq
     want = sorted(set(days))
     out = {d: [] for d in want}
@@ -252,7 +252,7 @@ class Archiver:
             return None
         with open(p, 'rb') as fh:
             b = fh.read()
-        return ('etf_0050_events.csv', b, 'raw/e50_tr_official/etf_0050_events.csv', git_commit(p), iso(now))
+        return ('etf_0050_events.csv', b, 'agents/c4d/forward/derived/etf_0050_events.csv', git_commit(p), iso(now))
 
     def daily(self, D):
         now = self.now()
@@ -284,7 +284,7 @@ class Archiver:
         raw = self.load_daily(self.d['daily'], [D]).get(D, [])
         if raw:
             rows = build_prices(raw, D, dm, mm)
-            files.append((f'prices_{D}.csv.gz', gz(csv_text(PRICE_COLS, rows)), 'raw/tsd_extra/daily', '', iso(now)))
+            files.append((f'prices_{D}.csv.gz', gz(csv_text(PRICE_COLS, rows)), 'agents/c4d/forward/tsd_extra/daily', '', iso(now)))
         else:
             missing.append('prices')
         e = self.e50_file(now)
@@ -326,7 +326,7 @@ class Archiver:
             dm, mm, _ = delisted_map(self.d['lists'], cut09(dt.date.fromisoformat(hd)))
             rows += [dict(r, date=hd) for r in build_prices(got.get(hd, []), hd, dm, mm)] if got.get(hd) else []
         absent = [hd for hd in hist_days if not got.get(hd)]
-        files.append(('prices_hist.csv.gz', gz(csv_text(HIST_COLS, rows)), 'raw/tsd_extra/daily', '', iso(now)))
+        files.append(('prices_hist.csv.gz', gz(csv_text(HIST_COLS, rows)), 'agents/c4d/forward/tsd_extra/daily', '', iso(now)))
         # 處置歷史：上游首見列＋管道快照列（只取 strategy_start 台北 09:00 前收到者）
         cut = cut09(s)
         dh = []
