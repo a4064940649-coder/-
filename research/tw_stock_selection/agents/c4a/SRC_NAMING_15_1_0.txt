@@ -1,0 +1,123 @@
+C4-A 定版前置 15.1(0)：0050 延伸資料（1.5）上游檔名與程式 sha 指名
+資料組　實測時間 2026-12-11T22:55Z（台北 2026-12-12）　只做本機讀檔與 sha256sum；不連網、未執行任何抓取／產生程式、未改任何既有檔、未 commit
+依據：PREREG_v1.7_DRAFT.txt 第 44 行（1.0 表 E50 列）、1.5(a)～(c)（第 112～137 行）、15.1(0)（第 381 行）；MON_AUDIT7.txt 第六節第 2 項；DECISIONS D-097 m1、D-098 ②、D-100
+==========================================================================================
+
+〇、說明
+  - 下列 sha256 皆為本次實測值。所有被指名的程式與資料檔在 git 工作樹皆為乾淨狀態（git status 無變更）；程式最後 commit 見各列。
+  - raw/twt49u（2026-11、2026-12 月檔）、raw/twse_reduce、raw/official_snapshots 都是「活檔」：每次重產或抓取後內容與 SHA256SUMS 會變
+    （本次實測前最近一次更新＝commit 2e71c5a4，2026-12-11T13:35Z「signal day … archives refreshed」）。
+    因此本文件指名的是「路徑／檔名樣式＋產生程式 sha」；資料檔 sha 只是指名當下的快照，c4a_e50_ext.py 每版實際讀到的版本須另行記錄（見第三節建議 4）。
+  - 讀過：PREREG v1.7 上列各行、MON_AUDIT7 第六節、DECISIONS D-094～D-101 列、raw/twt49u/README.md、raw/twse_reduce/README.md 與 build_info.json、
+    raw/e50_tr_official/README.md 與 build_info.json 前 30 行、raw/tsd_extra/manifest.json（daily、stophalt 兩項）、各程式檔頭說明與 import／寫檔相關行（grep）、
+    agents/c4d/DATA_PREREQ_R8.txt 與 c4d/tools/README.txt（先例）。看過的資料內容只有：日期欄、代號欄、0050 列的息值與種類、列數；未看任何價格數值。
+
+一、上游逐列指名
+------------------------------------------------------------------------------------------
+U1｜twt49u 除權息封存（1.5(a)「證交所除權除息計算結果表（TWT49U）」；1.5(c) 息值、同日有息值判定）
+  路徑樣式：raw/twt49u/twse-exright/YYYY/YYYY-MM.csv.gz（欄位 date,code,prev_close,ref_price,value,type；0050 以代號字串 "0050" 出現）
+  封存清單：raw/twt49u/SHA256SUMS　sha256 c767c566e892b64754a2f51dd775e64176222fb703a176df65d96fc0ff09392f（156 列＝156 個月檔，sha256sum -c 全部 OK）
+  README：raw/twt49u/README.md　sha256 164f2b8f98c2508bebb0adb8ec757d63a98e7d6c70bf44255f033ad141a3ab02
+  產生來源分兩段：
+    (a) 2014-01～2026-10 月檔：外部公開鏡像 joeycchen72/taiwan-market-history data/twse-exright（commit fb838a00719a31b5e7591b17070bd5a3b616c6c7），
+        原樣複製封存，本機無產生程式（下載者 agents/o_0050_tilt_pit/s0_collect.py）。此段全在 2026-11-20 之前，1.5 延伸期間用不到。
+    (b) 2026-11 起月檔（目前 2026-11.csv.gz、2026-12.csv.gz）：agents/eng_audit_fixes_2026-11/convert_exright.py
+        sha256 702fb22747d9ebf9ffc06f91e8baf8557cc8b64f93e59141855337ced43558ee（最後 commit 6c0c633f，2026-11-21T07:07Z）
+        輸入＝官方日 K 倉庫 tsd（github jb7k6295r7-bot/tw-stock-data）的 data/universe/exright（讀 git HEAD）；用法 verify／build，只寫到暫存資料夾，
+        再人工複製 .csv.gz 到封存並以 README 所記一行指令重算 SHA256SUMS：find twse-exright -name '*.csv.gz' | sort | xargs sha256sum > SHA256SUMS（無程式）。
+    指名當下月檔：2026-11.csv.gz ab1bc6959d999248d5fa0f0897f9d4a243ca8891a45aa4c95c8d3194739edf88；2026-12.csv.gz 70e19681c989318e1b3f36e65d445ecf3a25693f7981b02d960ad6f57144300f
+  目前涵蓋：2014-01-16～2026-12-11（2026-12 月檔末筆 2026-12-11；部分月份，每次重產延伸）。
+    注意：README「涵蓋」仍寫 2026-11-20、「155 個月檔」，已過時（實為 156 檔至 2026-12-11）；本文件不改 README，僅揭露。
+  0050 列（2025 起）：2025-01-17 息、2025-07-21 息、2026-01-22 息、2026-07-21 息；2025-06 一拆四不在本封存（D-100 已揭露之限制）。
+
+U2｜twse_reduce 減資／面額變更封存（1.5(c) R＝ref_price；reason「面額變更」判定）
+  路徑：raw/twse_reduce/twse_reduce_events.csv（欄位逐字 date,code,prev_close,ref_price,reason；本次實讀表頭相符）
+        sha256 9044fa822fdcefa610232b08a79a1ed51a843f5e7d4e891af54f6b23ca2edd45
+  封存清單：raw/twse_reduce/SHA256SUMS　sha256 d2861da28bb15fa4c07e9e59a7c998cd09aaf0a897ebae7c589800dae130c608（sha256sum -c OK）
+  build_info：raw/twse_reduce/build_info.json　sha256 cb5c43c8a5c92ebc7356ff4c7fc0add5c80bce5f177cea2baa03246362a373c6（tsd HEAD a88e4b529b6a73daf41bf63b8e581e43ae3da72f）
+  README：raw/twse_reduce/README.md　sha256 37c78001d94a5908ba773605036e52105e0bf3b99f636a9293564d491d1c0337
+  產生程式（唯一）：agents/eng_v2_candidate_and_site/build_raw_archives.py
+        sha256 115be91950de384a8f8aa24d961e2b2aeb6c19001b12ab4771f7be5ca26eed78（最後 commit 2924e4b7，2026-11-30T23:10Z；build_info.json "program" 欄同此路徑）
+        輸入＝tsd 的 data/universe/reduce（減資）與 data/universe/parvalue（面額變更；原檔 reason 空白，程式填「面額變更」）。
+        本程式同時寫 raw/e50_tr_official；加 --install 才覆蓋正式封存（C4-D 先例 D-087 ① 已禁止題目流程執行；C4-A 亦只讀）。
+  目前涵蓋：2015-08-24～2026-11-23，321 列（彌補虧損 132、退還股款 179、面額變更 10）；0050 列 0 筆。
+    注意：README 仍寫「～2026-11-16，320 列、退還股款 178」，已過時；以 build_info.json 為準。本文件不改 README，僅揭露。
+
+U3｜官方核對來源 TWT49U（證交所除權除息計算結果表；核對 U1）
+  原始回應：raw/official_snapshots/exright/<UTC 時戳>_twt49u_<起>_<迄>.json.gz（gzip，mtime 0，原封不動）
+  索引：raw/official_snapshots/exright/index.csv　sha256 d0ed4cd453a39faf6b9c80180df91ae785254c1d423b8e078614efcdbed830ea
+  轉換檔：raw/official_snapshots/derived/twt49u/<起>_<迄>.csv（與 U1 同欄位）
+  請求紀錄：raw/official_snapshots/_requests.csv　sha256 dbf555620dbaa08ab8a0af97fa45efd54b2d3bf77f2e72e82ba133e34bdf6637
+  寫檔程式（唯一；所有寫檔與連網函式都在此檔）：agents/eng_official_second_source/fetch_official.py
+        sha256 b63daf9833493c892500199e5ed2ae858cdf727a8857e9b70ec450be45bd6ace（最後 commit 0132e06d，2026-11-21T12:20Z；只 import 標準函式庫）
+        端點 https://www.twse.com.tw/rwd/zh/exRight/TWT49U?response=json&startDate=…&endDate=…；主站一天 ≤4 次、間隔 ≥20 秒、遇 3xx／403／429 當日停止。
+    呼叫入口（皆 import fetch_official，屬同一份寫檔碼，列出供追溯）：
+        fetch_official.py exright（直接）
+        agents/eng_official_second_source/daily_source_check.py　sha256 df7600a02369182622de6f7629f93f0e01dbce4a6eee8e33fc55f214cc29325b（每日例行，近 30 日）
+        agents/eng_official_second_source/rebalance_readiness.py　sha256 e6242bec21462e00df35c0b7a1cc563d2909a7498d95d98d795ba5af2e49d375（訊號日總檢查）
+        （比對用輔助：ss_lib.py 5eae41df20d6f8f9d4dbb54b29b2c87574ffc896337ae17dd5f2c2efbfb92a23、cross_check.py 2fccf5ac52faf021b752131454cd6fda042f5b849138b98619b1870f858e4549；不寫快照）
+  目前涵蓋：最新快照 20261211T133404Z_twt49u_2026-11-06_2026-12-11.json.gz（sha256 8f97c18cca420265fb96a981788646b02c97257a854b48a08111db3047cb8fe4；74 列），
+        轉換檔末筆 2026-12-11；另有 2026-07 整月與 2026-11-01～11-20 快照（共 9 份）。非連續封存，只有各次抓取視窗（近 30 日左右）。
+  （另：agents/s55_pre2015_oos/fetch_twse.py 也抓 TWT49U，但只寫 raw/pre2015/，屬 2007～2013 舊資料，非本題核對來源，不指名。）
+
+U4｜官方核對來源 TWTAUU（證交所減資恢復買賣參考價；核對 U2，不含面額變更）
+  原始回應：raw/official_snapshots/reduce/<UTC 時戳>_twtauu_<起>_<迄>.json.gz
+  索引：raw/official_snapshots/reduce/index.csv　sha256 10d9632e11c467c71ebb23b7b4fa970812c49d40d6df0eaf49adb9c733f97d79
+  轉換檔：raw/official_snapshots/derived/twtauu/<起>_<迄>.csv（date,code,prev_close,ref_price,reason）
+  寫檔程式（唯一）：同 U3，agents/eng_official_second_source/fetch_official.py（sha256 b63daf98…6ace）的 reduce 子命令；呼叫入口同 U3（rebalance_readiness.py 第 (d) 項）。
+        端點 https://www.twse.com.tw/rwd/zh/reducation/TWTAUU?response=json&startDate=…&endDate=…
+  目前涵蓋：唯一快照 20261211T103118Z_twtauu_2026-08-13_2026-12-11.json.gz（sha256 fb0437c391ab7a34fe2fd6fc0ce3ca5a10b42d166d41856244a22442598c73ed；14 列，
+        13:34Z 再抓內容未變），轉換檔末筆事件 2026-11-23（與 U2 末筆相同）。2026-11-21 另有一次探查（2026-08-01～11-20）未存快照。0050 列 0 筆。
+
+U5｜e50_spliced（錨；1.5(b) 第一列逐字抄自末列）
+  路徑：agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv　sha256 54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7（與 PREREG 1.1 所鎖相同）
+  產生程式：同資料夾 run_v2.py　sha256 37896da900167cc78d63c8e50ed52dd0400e09e5a5fba7d0c77e96d7fb6a7774（v2 模式；2015-01-05 起取 raw/e50_tr_official，之前接舊來源）
+  涵蓋：至 2026-11-20（5,754 個資料列）。固定檔，不延伸（1.5(a) 禁止原地延伸）。
+
+U6｜trading_days.txt（1.5(b) 2026-11-20～2026-12-03 重疊段逐行抄自此檔）
+  路徑：raw/ext_ownership/trading_days.txt　sha256 eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738（與 PREREG 1.1 所鎖、raw/ext_ownership/SHA256SUMS.txt 第 831 行相同）
+  產生程式：raw/ext_ownership/build_lists.py　sha256 bb9342c585c7ed7cb0597cd3f2f6cc5fd33fa150c29e5bd9ef9e3be3ea4c0ba4（取 raw/tsd_extra/daily 上市＋上櫃有資料的日期）
+  涵蓋：2015-01-05～2026-12-03，2,904 行。固定檔，不延伸。
+
+U7｜官方 0050 未調整日收盤價（1.5(a)(c)「官方 0050 日收盤價」）→ PREREG 未寫明檔名，見第二節 P1
+  本機候選（唯一合格者）：官方日 K 倉庫 tsd 的 data/universe/daily/<日>.csv，經 raw/tsd_extra/update_daily.py 轉成 raw/tsd_extra/daily/YYYY/YYYY-MM.parquet
+        （close＝未還原收盤；price_basis 欄有「無成交」等註記）。
+        update_daily.py　sha256 e56438a89433f2ff6327b63f5398f55d59260704b3f16c43021812d70928923e（最後 commit 473497b3，2026-11-22T03:31Z）
+        raw/tsd_extra/daily/2026/SHA256SUMS　sha256 d37ddaddced5fc220c2d71a60c2cca6c67bccf7a200cdb2fc3a0b685ad3d5852；raw/tsd_extra/manifest.json　sha256 174318f5179f13130d1596889577b2f155db881d87eaadd3774ac4d546ddaccd
+        涵蓋：至 2026-12-11（2026/_parts.tsv：2026-12.parquet 2026-12-01～2026-12-11）。
+  不合格：raw/e50_tr_official/etf_0050_tr.csv 為含息還原序列（1.5(c) 禁用回溯調整價）；只能作核對。
+
+U8｜停牌資料與延伸交易日（1.5(a)「停牌資料」、1.5(b)「上游官方交易日資料」、halt_days）→ PREREG 未寫明檔名，見第二節 P1
+  本機候選：(a) 交易日與 0050 無成交日：同 U7 的 raw/tsd_extra/daily（與 U6 build_lists.py 同口徑：上市＋上櫃有資料的日期；0050 該日無列或 price_basis「無成交」＝halt）；
+            (b) raw/tsd_extra/stophalt/YYYY/YYYY.parquet（停止買賣名單；同 update_daily.py 產生；2026/SHA256SUMS sha256 ee87dc4173900a698aad59525ead60d1fac4d128fc0627e549a3c99e956dd1ee）。
+            stophalt 上游自 2026-09-11 才開始收、本機最後一日 2026-11-17（43 日），目前未跟上，不宜作 halt_days 唯一來源。
+
+U9（參考，非指名）｜raw/e50_tr_official/etf_0050_events.csv　sha256 6bf27f1a7d3159f8b661517d081a887ca7ed9fe5adcf7ff66a926953c1c7e345（C4-D 已指名；由 U1∪tsd exright 經 build_raw_archives.py 衍生，非獨立來源）。
+  1.5 未列為上游；只可作 0050 除息日的核對參考。
+
+二、待總監裁決
+------------------------------------------------------------------------------------------
+P1　0050 日收盤價、停牌資料、延伸交易日的上游（U7、U8）PREREG 1.5(a) 只寫「其既有已核准的每日資料上游」，沒有檔名，15.1(0) 須由資料組指名。
+    本機唯一可用的未調整日收盤來源是 tsd 官方日 K（經 update_daily.py）；問題在於「讀共用 raw/tsd_extra/daily」或「比照 C4-D D-087 ① 用 update_daily.py --out 產生本題專用複本」。
+    建議：比照 C4-D，以 update_daily.py（sha e56438a8…923e）--out agents/c4a/forward/data/E50/ 下的本題專用複本（只取 daily），共用 raw/ 不讀不寫；
+          交易日與 halt_days 由同一份日 K 判定（上市＋上櫃有資料日＝交易日，與 U6 同口徑；0050 無成交＝halt），stophalt 只作核對，不作判定來源。
+          若總監認為只讀共用 raw/tsd_extra/daily 即可，也不增加來源；兩案擇一寫入 DECISIONS。不新增任何來源。
+P2　U1 的「封存來源」在延伸期間（2026-11-20 以後）實際是 tsd data/universe/exright 經 convert_exright.py 轉換，不是證交所 TWT49U 本身；官方 TWT49U（U3）只作核對。
+    歷史段（～2026-10）來自外部鏡像，無本機產生程式；SHA256SUMS 由 README 所記一行 shell 指令產生，無程式 sha 可指名。
+    建議：U1 的產生程式指名 convert_exright.py（sha 702fb227…58ee）為延伸期間唯一程式，歷史段記鏡像 commit fb838a00719a31b5e7591b17070bd5a3b616c6c7；SHA256SUMS 指令逐字記入 DECISIONS。
+          此點與 D-097 m1「raw/twt49u 同一端點」的字面（TWT49U）不完全一致，請總監確認「封存來源＝tsd exright 轉換、官方 TWT49U 為核對」的寫法。
+P3　官方核對 U3、U4 的寫檔碼唯一（fetch_official.py），但有三個呼叫入口（fetch_official.py 直接、daily_source_check.py、rebalance_readiness.py），快照 index 不記錄由哪一入口產生。
+    建議：指名 fetch_official.py（sha b63daf98…6ace）為唯一程式，兩個入口 sha 一併揭露；c4a_e50_ext.py 只讀既有快照、不自行呼叫 fetch_official（避免占用證交所主站一天 ≤4 次的額度、也不形成新的抓取路徑）。
+P4　（揭露，不需裁決亦可）raw/twt49u/README.md 與 raw/twse_reduce/README.md 的「涵蓋」與列數已過時（分別寫 2026-11-20／155 檔、2026-11-16／320 列）。本任務不得改檔，未修；建議由封存維護者另行更新。
+
+三、其他建議（供 MON-C4A-B 與 T4 參考，不改 PREREG）
+------------------------------------------------------------------------------------------
+1. U1、U2 封存會隨每次重產變動；MON 每版核對時以當時 SHA256SUMS 重驗（sha256sum -c）即可，不以本文件的資料檔 sha 作為定值。
+2. 0050 不在 raw/twse_reduce（0 筆）與 TWTAUU（0 筆）；2025 一拆四亦不在 U1。依 D-100 已揭露之限制，0050 若再分割即記未完成。
+3. U2 的 tsd HEAD（a88e4b52）與 U1 2026-11 起月檔的 tsd HEAD 應為同一次同步；建議 c4a_e50_ext.py 讀取時檢查兩者封存日期是否涵蓋評估窗末日。
+4. benchlib load_extension 的 MANIFEST 格式固定（version、e50、trading_days、halt_days），建議另以本題目錄的旁檔記錄每版所讀 U1／U2／U3／U4／U7 檔的 sha256，
+   不加欄位到 MANIFEST_D_C4A.json，以免載入失敗。
+
+四、建議記入 DECISIONS 的一句話摘要
+------------------------------------------------------------------------------------------
+15.1(0) 指名（資料組 agents/c4a/SRC_NAMING_15_1_0.txt）：0050 延伸檔上游為 除息 raw/twt49u/twse-exright/YYYY/YYYY-MM.csv.gz（延伸期間產生程式 agents/eng_audit_fixes_2026-11/convert_exright.py sha 702fb22747d9ebf9ffc06f91e8baf8557cc8b64f93e59141855337ced43558ee，來源 tsd data/universe/exright，指名時 SHA256SUMS sha c767c566e892b64754a2f51dd775e64176222fb703a176df65d96fc0ff09392f，涵蓋至 2026-12-11）、減資／面額變更 raw/twse_reduce/twse_reduce_events.csv（agents/eng_v2_candidate_and_site/build_raw_archives.py sha 115be91950de384a8f8aa24d961e2b2aeb6c19001b12ab4771f7be5ca26eed78，SHA256SUMS sha d2861da28bb15fa4c07e9e59a7c998cd09aaf0a897ebae7c589800dae130c608，涵蓋至 2026-11-23）、官方核對 TWT49U／TWTAUU 快照 raw/official_snapshots/{exright,reduce}/（agents/eng_official_second_source/fetch_official.py sha b63daf9833493c892500199e5ed2ae858cdf727a8857e9b70ec450be45bd6ace，皆涵蓋至 2026-12-11），錨 e50_spliced.csv（54b94cda…）與 trading_days.txt（eb1b083c…）沿用 1.1 鎖定值；0050 日收盤／停牌／延伸交易日上游依 P1 裁決（建議 tsd 日 K 經 raw/tsd_extra/update_daily.py sha e56438a89433f2ff6327b63f5398f55d59260704b3f16c43021812d70928923e 產生本題專用複本），不新增任何來源。
