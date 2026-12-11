@@ -45,6 +45,8 @@ def main(data_dir, owner_dir):
             if r.get("代號") and float(r.get("股數") or 0) > 0: hold[r["代號"]] = float(r["股數"])
     except Exception: pass
     today = st.get("今天", ""); sig = st.get("下次訊號日", ""); exe = st.get("下次執行日", "")
+    # 名單已產生後 status 的「下次」會跳到下個月；本月執行日還沒過（含當天）就以本月為準
+    if st.get("本月執行日") and today <= st["本月執行日"]: sig, exe = st.get("本月訊號日", sig), st["本月執行日"]
     month = sig[:7] if sig else ""
     od = load(os.path.join(owner_dir, "orders", f"owner_orders_{month}.json")) if month else None
     if od and od.get("演練"): od = None

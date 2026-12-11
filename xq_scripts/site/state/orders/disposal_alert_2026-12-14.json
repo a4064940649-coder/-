@@ -1,0 +1,207 @@
+{
+ "meta": {
+  "tool": "xq_scripts/site/disposal_alert.py",
+  "generated_at": "2026-12-11T22:17:05+08:00",
+  "exec_date": "2026-12-14",
+  "coverage": {
+   "hist_last_announce": "2026-12-10",
+   "snapshot_date": "2026-12-10",
+   "needed_through": "2026-12-11",
+   "gap_trading_days": [
+    "2026-12-11"
+   ],
+   "complete": false,
+   "text": "處置資料只涵蓋到 2026-12-10 的公告；2026-12-11～2026-12-11 公告、2026-12-14 生效的處置還沒涵蓋。「未見處置」只代表到 2026-12-10 為止沒有，2026-12-11 盤後（每日流程更新後）要再跑一次，或到證交所／櫃買「處置有價證券」公告確認"
+  },
+  "sources_sha256": {
+   "research/tw_stock_selection/agents/o_forward_infra_live/raw/screener/data/extras/warnings_hist.csv.gz": "db313fce78fe67d2607a0a7c272cc4778df0990ea3b848f93473e563c18678c0",
+   "research/tw_stock_selection/agents/o_forward_infra_live/raw/screener/data/extras/warnings.csv": "bc0b51fe801da99f4fd58b32c1254e55020337fbadbe15169f9b5a2ed9f91e8a",
+   "research/tw_stock_selection/agents/o_forward_infra_live/raw/screener/data/extras/updated.json": "d3b846e0b706e4202ea543b1d3ecd76f4af2b578af7ec7836705509ed271d7ab",
+   "xq_scripts/site/state/orders/orders_2026-12_strategy.csv": "09eb2378becb48d6163799322f963083920a026a52cabfdd1f06c1873d57ec9e",
+   "xq_scripts/site/state/orders/orders_2026-12_new1m.csv": "370c2ef74e6e1bf4cc85c1a945bfb801e185d93b5e6b49e843e910aefa7c3dfe",
+   "xq_scripts/site/state/holdings_after_2026-11.csv": "246cc8c8f0ac2b29ec0859886fe4b311b6281449ba195735b57d863b3e532790",
+   "research/tw_stock_selection/agents/o_disposal_list_pit_audit_pkl18/data/DISP_OFFICIAL_v2.csv": "8f97b304411c6d013635ccc8fad9976f21f0fb4c9f0704bb0ee1bf678f052326"
+  },
+  "rule": "處置中＝warnings_hist 處置記錄 start ≤ 執行日 ≤ end；撮合間隔／預收款券只依官方處置措施文字，沒有文字寫「需查證」。只提醒，不改選股與下單規則。"
+ },
+ "rows": [
+  {
+   "code": "3311",
+   "name": "閎暉",
+   "market": "TWSE",
+   "side": "賣",
+   "source": "orders_2026-12_strategy.csv",
+   "held_now": true,
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": []
+  },
+  {
+   "code": "4938",
+   "name": "和碩",
+   "market": "TWSE",
+   "side": "賣",
+   "source": "orders_2026-12_strategy.csv",
+   "held_now": true,
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": []
+  },
+  {
+   "code": "2480",
+   "name": "敦陽科",
+   "market": "TWSE",
+   "side": "賣",
+   "source": "orders_2026-12_strategy.csv",
+   "held_now": true,
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": []
+  },
+  {
+   "code": "1802",
+   "name": "台玻",
+   "market": "TWSE",
+   "side": "賣",
+   "source": "orders_2026-12_strategy.csv",
+   "held_now": true,
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": [
+    "近 10 個交易日列注意股 1 次（最後 2026-12-07）"
+   ]
+  },
+  {
+   "code": "6614",
+   "name": "資拓宏宇",
+   "market": "TWSE",
+   "side": "買",
+   "source": "orders_2026-12_strategy.csv",
+   "held_now": false,
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": [
+    "近 10 個交易日列注意股 3 次（最後 2026-12-08）"
+   ]
+  },
+  {
+   "code": "0050",
+   "name": "元大台灣50",
+   "market": "",
+   "side": "買",
+   "source": "orders_2026-12_strategy.csv",
+   "held_now": true,
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": []
+  }
+ ],
+ "sold_holdings": [
+  {
+   "code": "3311",
+   "name": "閎暉",
+   "market": "TWSE",
+   "how": "名單標賣出",
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": []
+  },
+  {
+   "code": "4938",
+   "name": "和碩",
+   "market": "TWSE",
+   "how": "名單標賣出",
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": []
+  },
+  {
+   "code": "2480",
+   "name": "敦陽科",
+   "market": "TWSE",
+   "how": "名單標賣出",
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": []
+  },
+  {
+   "code": "1802",
+   "name": "台玻",
+   "market": "TWSE",
+   "how": "名單標賣出",
+   "in_disposal": false,
+   "status": "未見處置",
+   "start": null,
+   "end": null,
+   "announce": null,
+   "match_interval": "",
+   "prepay": "",
+   "measure_text": null,
+   "notes": [
+    "近 10 個交易日列注意股 1 次（最後 2026-12-07）"
+   ]
+  }
+ ],
+ "summary": {
+  "n_rows": 6,
+  "n_in_disposal": 0,
+  "in_disposal_codes": [],
+  "check_codes": [],
+  "sold_in_disposal_codes": [],
+  "data_complete": false
+ }
+}
