@@ -1,0 +1,117 @@
+# -*- coding: utf-8 -*-
+# 產生網站「換股操作指南」兩個資料集（2026-12-11 加；產品擁有者要求：什麼時候換股、換什麼股、當天要做什麼，每天更新）。
+# 用法：python3 -I -B xq_scripts/site/make_guide.py <網站資料夾 data> <state/owner 資料夾>
+# 讀：data/status.json、data/preview.json、state/owner/account.json、holdings.csv、orders/owner_orders_<月>.json（訊號日晚上 owner_orders.py 產生；有就用正式下單表）
+# 寫：data/guide.json（今天的步驟）、data/guide_orders.json（要下的單：正式或試算）
+# 只產生說明與下單表，不下單、不改任何帳戶檔。
+import csv, json, math, os, sys
+from datetime import date
+
+E50 = "0050"
+
+
+def tick_of(p, etf):                       # 與 monthly_rebalance.tick_of 相同
+    if etf: return 0.01 if p < 50 else 0.05
+    return 0.01 if p < 10 else 0.05 if p < 50 else 0.1 if p < 100 else 0.5 if p < 500 else 1.0 if p < 1000 else 5.0
+
+
+def limit_prices(ref, etf=False):          # 與 monthly_rebalance.limit_prices 相同
+    t = tick_of(ref * 1.10, etf); lu = round(math.floor(ref * 1.10 / t + 1e-9) * t, 2)
+    t = tick_of(ref * 0.90, etf); ld = round(math.ceil(ref * 0.90 / t - 1e-9) * t, 2)
+    return lu, ld, round(lu - tick_of(lu - 1e-9, etf), 2), round(ld + tick_of(ld, etf), 2)
+
+
+def md(s):
+    return f"{int(s[5:7])}/{int(s[8:10])}" if s and len(s) >= 10 else (s or "—")
+
+
+def wd(s):
+    try: return "一二三四五六日"[date.fromisoformat(s).weekday()]
+    except Exception: return ""
+
+
+def load(p, default=None):
+    try: return json.load(open(p, encoding="utf-8"))
+    except Exception: return default
+
+
+def main(data_dir, owner_dir):
+    st = (load(os.path.join(data_dir, "status.json"), {}) or {}).get("rows", [{}])[0]
+    pv = load(os.path.join(data_dir, "preview.json"), {}) or {}
+    acct = load(os.path.join(owner_dir, "account.json"), {}) or {}
+    hold = {}
+    try:
+        for r in csv.DictReader(open(os.path.join(owner_dir, "holdings.csv"), encoding="utf-8-sig")):
+            if r.get("代號") and float(r.get("股數") or 0) > 0: hold[r["代號"]] = float(r["股數"])
+    except Exception: pass
+    today = st.get("今天", ""); sig = st.get("下次訊號日", ""); exe = st.get("下次執行日", "")
+    month = sig[:7] if sig else ""
+    od = load(os.path.join(owner_dir, "orders", f"owner_orders_{month}.json")) if month else None
+    if od and od.get("演練"): od = None
+    official = bool(od) and today <= (od.get("預計執行日") or exe)
+    cash = float(acct.get("現金") or 0)
+
+    # ---------- 下單表 ----------
+    orders = []
+    if official:
+        src = f"正式下單表（{md(od.get('訊號日'))} 收盤後產生，用你的帳戶現金與持股計算）"
+        for r in od.get("下單表", []):
+            orders.append({k: r.get(k) for k in ("動作", "代號", "名稱", "股數", "整張數", "零股數", "參考價", "漲停價", "跌停價", "掛單價", "約金額")} | {"來源": "正式", "備註": r.get("備註")})
+    else:
+        base = pv.get("rows", []); pmeta = {m["label"]: m["value"] for m in pv.get("meta", []) if isinstance(m, dict)}
+        src = f"試算（用 {md(pmeta.get('試算基準日'))} 收盤與 {pmeta.get('營收月份', '舊一期')} 營收；不是正式名單，不要照這張下單）"
+        if not hold:                       # 你的帳戶空手：照規則從現金算（新開始＝總資產 × 0.97 × 7% 一檔，其餘 0050）
+            total = cash * 0.97; unit = cash * 0.97 * 0.07; used = 0.0
+            for r in base:
+                if r.get("動作") != "試算買進" or not r.get("收盤"): continue
+                px = float(r["收盤"]); sh = int(round(unit / px)); lu, ld, bp, sp = limit_prices(px)
+                used += sh * px
+                orders.append(dict(動作="買進", 代號=r["代號"], 名稱=r["名稱"], 股數=sh, 整張數=sh // 1000, 零股數=sh % 1000, 參考價=px, 漲停價=lu, 跌停價=ld, 掛單價=bp, 約金額=round(sh * px), 來源="試算", 備註=r.get("原因")))
+            e = next((r for r in base if r.get("代號") == E50 and r.get("收盤")), None)
+            if e:
+                px = float(e["收盤"]); sh = int((total - used) // px); lu, ld, bp, sp = limit_prices(px, True)
+                orders.append(dict(動作="買進", 代號=E50, 名稱="元大台灣50", 股數=sh, 整張數=sh // 1000, 零股數=sh % 1000, 參考價=px, 漲停價=lu, 跌停價=ld, 掛單價=bp, 約金額=round(sh * px), 來源="試算", 備註="底倉 30%＋沒選滿的空位"))
+        else:                              # 你已有持股：只列試算的動作，股數等訊號日晚上正式下單表
+            for r in base:
+                a = str(r.get("動作", "")).replace("試算", "")
+                orders.append(dict(動作=a, 代號=r.get("代號"), 名稱=r.get("名稱"), 股數=None, 整張數=None, 零股數=None, 參考價=r.get("收盤"), 漲停價=None, 跌停價=None, 掛單價=None, 約金額=None, 來源="試算", 備註=(r.get("原因") or "") + ("（你持有）" if r.get("代號") in hold else "")))
+
+    # ---------- 今天的步驟 ----------
+    steps = []
+    def add(when, what, how): steps.append(dict(順序=len(steps) + 1, 時間=when, 要做什麼=what, 怎麼做=how))
+    if official:
+        stage, headline = "名單已出", f"正式名單已出：{md(exe)}（週{wd(exe)}）開盤照下面的下單表換股"
+        add(f"{md(exe)} 前一天晚上", "確認錢夠", "銀行交割戶要有足夠的錢：下單表「約金額」合計＋手續費；交割日是成交後第 2 個營業日上午扣款。")
+        add(f"{md(exe)} 08:30～08:59", "送整張的單", "整股、限價、ROD。先送賣單、再送買單。價格照下單表「掛單價」（買＝漲停價往下一檔、賣＝跌停價往上一檔）。只送「整張數」的部分。")
+        add(f"{md(exe)} 09:00", "看開盤", "開盤就漲停的買單、開盤就跌停的賣單不會成交：立刻刪單，不追價、不改買別檔，錢留著下個月再分配。")
+        add(f"{md(exe)} 09:00 起", "送零股的單", "盤中零股、限價、ROD，價格和整張同一個掛單價，只送「零股數」的部分。該檔開盤漲停（買）或跌停（賣）就不要送。收盤前沒成交的刪掉。")
+        add(f"{md(exe)} 收盤後", "把成交結果告訴我", "每一筆委託（整張、零股分開，沒成交的也要）：代號、買或賣、股數、成交價、手續費、交易稅。我幫你記帳、算損益。")
+        add("之後到下個月訊號日", "不用動作", "平常跌破季線也不賣；只在每月訊號日收盤後重新檢查。")
+    elif today and today == sig:
+        stage, headline = "今天是訊號日", f"今天（{md(today)}）收盤後出正式名單，{md(exe)}（週{wd(exe)}）開盤換股"
+        add("今天白天", "不用動作", "盤中不要先買。下面的表是試算，正式名單會改用新一期營收重新排名。")
+        add("今天 22:00 後", "看正式名單", "本頁「換股操作指南」會換成正式下單表：要賣哪幾檔、要買哪幾檔、各幾股、掛什麼價。我也會傳給你。")
+        add(f"{md(exe)} 開盤", "照正式下單表下單", "08:30～08:59 送整張（先賣後買），09:00 起送零股，價格照表上的「掛單價」。")
+    elif today and today == exe:
+        stage, headline = "今天開盤換股", "今天開盤換股，但正式下單表還沒產生"
+        add("08:30 前", "先問我", "正式下單表應該在昨晚產生；本頁還沒有，請先問我，不要照試算下單。")
+    else:
+        stage = "等待"
+        try: left = (date.fromisoformat(sig) - date.fromisoformat(today)).days
+        except Exception: left = None
+        headline = f"今天不用買賣。下次換股：{md(sig)}（週{wd(sig)}）收盤後出名單、{md(exe)}（週{wd(exe)}）開盤換股" + (f"，還有 {left} 天" if left is not None else "")
+        add("今天", "不用動作", "策略每月只換股一次，平常跌破季線也不賣。")
+        add(f"{md(sig)} 22:00 後", "看正式名單", "那天收盤後用新一期營收篩選，本頁會換成正式下單表。")
+        add(f"{md(exe)} 開盤", "照正式下單表下單", "08:30～08:59 送整張（先賣後買），09:00 起送零股，價格照表上的「掛單價」。")
+
+    meta = [dict(label="產生程式", value="xq_scripts/site/make_guide.py"), dict(label="今天", value=today), dict(label="階段", value=stage),
+            dict(label="重點", value=headline), dict(label="下次訊號日", value=sig), dict(label="下次執行日", value=exe), dict(label="下單表來源", value=src),
+            dict(label="你的帳戶", value=f"現金 {cash:,.0f} 元；持股 {len(hold)} 檔（截至 {acct.get('截至', '—')}，依你回報的成交紀錄）")]
+    json.dump(dict(rows=steps, meta=meta), open(os.path.join(data_dir, "guide.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump(dict(rows=orders, meta=meta), open(os.path.join(data_dir, "guide_orders.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(headline); print(src); print(f"{len(steps)} 步、{len(orders)} 筆單")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3: raise SystemExit(__doc__ or "用法：make_guide.py <data> <state/owner>")
+    main(sys.argv[1], sys.argv[2])

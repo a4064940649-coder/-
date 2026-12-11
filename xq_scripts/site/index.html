@@ -154,6 +154,49 @@
     <p class="lede">今天的決定：<b data-draw="act-inline" data-source="status" data-field="動作" data-row="0">—</b>。策略（XQ 20＋21 號）每月只換股一次：每月第一個日期 ≥ 11 的交易日收盤後產生名單，隔天開盤先賣後買。</p>
   </header>
 
+  <section class="card hero" id="guide">
+    <h2>換股操作指南（每天更新）</h2>
+    <p class="act" style="font-size:clamp(1.2rem,4.5vw,1.6rem)" data-draw="gd-head" data-source="guide">—</p>
+    <p class="note" style="margin-top:0">你的帳戶：<span data-draw="gd-acct" data-source="guide">—</span></p>
+    <h3>今天起要做的事</h3>
+    <div class="tw">
+      <table data-source="guide" data-row-key="順序">
+        <thead><tr><th data-field="順序">#</th><th class="l" data-field="時間">時間</th><th class="l" data-field="要做什麼">要做什麼</th><th class="l" data-field="怎麼做">怎麼做</th></tr></thead>
+        <tbody data-draw="guide"></tbody>
+      </table>
+    </div>
+    <h3>下單表：<span data-draw="gd-src" data-source="guide_orders">—</span></h3>
+    <div class="tw">
+      <table data-source="guide_orders" data-row-key="動作,代號">
+        <thead><tr><th class="l" data-field="動作">動作</th><th class="l" data-field="代號">代號</th><th class="l" data-field="名稱">名稱</th><th data-field="股數">股數</th><th data-field="整張數">整張</th><th data-field="零股數">零股</th><th data-field="參考價">參考價</th><th data-field="掛單價">掛單價</th><th data-field="約金額">約金額</th><th class="l" data-field="備註">備註</th></tr></thead>
+        <tbody data-draw="guide_orders"></tbody>
+      </table>
+    </div>
+    <p class="note">整張數 08:30～08:59 送「整股、限價、ROD」；零股數 09:00 起送「盤中零股、限價、ROD」，同一個掛單價。掛單價：買＝漲停價往下一檔、賣＝跌停價往上一檔（以參考價＝前一交易日收盤計算；當天請以券商顯示的漲跌停價為準）。開盤就漲停（買）或跌停（賣）沒成交就刪單，不追價。<b>標「試算」的表不要照著下單</b>，訊號日晚上會換成正式下單表。</p>
+  </section>
+
+  <section class="card" id="flow">
+    <h2>先看這裡：名單怎麼來、什麼時候買</h2>
+    <ol class="steps">
+      <li><b>每月只換股一次。</b>每月 10 日左右公司公布上個月營收，之後第一個「日期 ≥ 11 的交易日」就是<b>訊號日</b>。</li>
+      <li><b>訊號日收盤後</b>（建議晚上 22 點後），程式照固定規則篩出<b>正式名單</b>，本頁「本月換股清單」會更新成要賣、要買的股票和股數。</li>
+      <li><b>隔天開盤（執行日）</b>照正式名單下單：先賣後買，掛限價單（買進掛漲停價往下一檔、賣出掛跌停價往上一檔）。</li>
+      <li><b>到下個月訊號日之前不買不賣</b>，平常跌破季線也不賣。</li>
+    </ol>
+    <div class="tw">
+      <table>
+        <thead><tr><th class="l">本頁的表</th><th class="l">是什麼</th><th class="l">可以照著下單嗎</th></tr></thead>
+        <tbody>
+          <tr><td class="l">本月換股清單</td><td class="l">訊號日收盤後產生的<b>正式名單</b></td><td class="l"><b>可以</b>，在執行日開盤照做</td></tr>
+          <tr><td class="l">策略目前持股</td><td class="l">上一次換股後實際持有的股票（模擬帳戶）</td><td class="l">不用下單，只是現況</td></tr>
+          <tr><td class="l">試算：如果今天就是換股日</td><td class="l">每天用當天收盤價和<b>舊一期營收</b>先跑跑看</td><td class="l"><b>不可以</b>，訊號日會改用新營收重排，結果可能不同</td></tr>
+          <tr><td class="l">盤後選股表、本月排名前 20</td><td class="l">每天收盤後的參考資料</td><td class="l">不可以，只是參考</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">選股規則：只看收盤站上季線（60 日均線）的上市股票，依營收驚奇分數（SURGE）排名；前 10 名而且前 20 個交易日漲超過 10% 的才買。資金：總資產 30% 放 0050 底倉，其餘分 10 份、每檔 1 份；選不滿 10 檔，空出來的錢也買 0050。賣出：只在訊號日檢查，掉出前 20 名或跌破季線就在執行日開盤賣。</p>
+  </section>
+
   <section class="card" id="account">
     <h2>帳戶總覽（策略模擬帳戶）</h2>
     <div class="acct-top">
@@ -307,7 +350,7 @@
   </section>
 
   <section class="card" id="preview">
-    <h2>試算：如果今天就是換股日，會買什麼、賣什麼</h2>
+    <h2>試算：如果今天就是換股日，會買什麼、賣什麼（只是試算，不是正式名單）</h2>
     <div class="tw">
       <table data-source="preview" data-row-key="動作,代號">
         <thead><tr><th class="l" data-field="動作">動作</th><th class="l" data-field="代號">代號</th><th class="l" data-field="名稱">名稱</th><th data-field="名次">名次</th><th data-field="SURGE">SURGE</th><th data-field="前20日漲幅%">前 20 日漲幅 %</th><th data-field="距季線%">距季線 %</th><th data-field="收盤">收盤</th><th class="l" data-field="原因">原因</th><th class="l" data-field="基準日">基準日</th></tr></thead>
@@ -1136,6 +1179,14 @@
   dash.draw('sc-all', (el) => { el.textContent = rowsOf('screener') ? String(scView().all) : '—'; });
   dash.draw('sc-shown', (el) => { el.textContent = rowsOf('screener') ? String(scView().rows.length) : '—'; });
   dash.draw('sc-asof', (el) => { const r = rowsOf('screener'); el.textContent = metaOf('screener', '基準日') || (r && r[0] ? txt(r[0]['基準日']) : '—'); });
+  dash.draw('guide', (tb) => fillTable(tb, 'guide', { key: '順序', list: [['順序', ''], ['時間', 'l', txt], ['要做什麼', 'l', (v) => { const b = document.createElement('b'); b.textContent = txt(v); return b; }], ['怎麼做', 'l', txt]] }));
+  dash.draw('guide_orders', (tb) => fillTable(tb, 'guide_orders', { key: '動作,代號', list: [
+    ['動作', 'l', (v, r) => { const sp = pill(v); sp.textContent = txt(v) + (r['來源'] === '試算' ? '（試算）' : ''); return sp; }], ['代號', 'l'], ['名稱', 'l'],
+    ['股數', '', (v) => cInt(v)], ['整張數', '', (v) => cInt(v)], ['零股數', '', (v) => cInt(v)], ['參考價', '', (v) => nv(v) === null ? '—' : fmt(v, 2)],
+    ['掛單價', '', (v) => nv(v) === null ? '—' : fmt(v, 2)], ['約金額', '', (v) => cInt(v)], ['備註', 'l', txt]] }));
+  dash.draw('gd-head', (el) => { el.textContent = metaOf('guide', '重點') || '—'; });
+  dash.draw('gd-acct', (el) => { el.textContent = metaOf('guide', '你的帳戶') || '—'; });
+  dash.draw('gd-src', (el) => { el.textContent = metaOf('guide_orders', '下單表來源') || '—'; });
   dash.draw('sc-rev', (el) => { el.textContent = metaOf('screener', '營收月份') || '最新一期'; });
   dash.draw('sc-fh', (el) => { el.textContent = metaOf('screener', '外資持股資料日') || '—'; });
   dash.onData(() => {

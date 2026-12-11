@@ -214,3 +214,8 @@
 - 已知限制與沙盒測試紀錄：`research/tw_stock_selection/agents/eng_owner_account_2026-12/CHANGES.txt`、`test_log.txt`。
 
 【2026-12-05 產品擁有者決定】營收首見紀錄（revenue_seen）的檔名時間是台北時間，程式把它當 UTC 比對；所以 12 月起截止字串一律寫「訊號日T22:00:00Z」＝台北 22:00（原意）。舊寫法 T14:00:00Z 實際截在台北 14:00。程式不改。rebalance_readiness.py、check_revenue_ready.py 的預設值仍是 T14:00:00Z，當晚一定要明確給 --rev-cutoff／--cutoff 2026-12-11T22:00:00Z。證據：agents/eng_rehearsal_2026-12-05/logs/finding_revenue_seen_timezone.log。
+
+## 換股操作指南（2026-12-11；`make_guide.py`，產品擁有者要求「什麼時候換股、換什麼股、當天要做什麼」每天寫在網站上）
+- 每天在 build_site_data.py、make_thermo.py 之後跑：`python3 -I -B xq_scripts/site/make_guide.py xq_scripts/site/data xq_scripts/site/state/owner`，寫 `data/guide.json`（今天起的步驟）與 `data/guide_orders.json`（下單表），上傳成網站資料集 `guide`、`guide_orders`（頁面最上方「換股操作指南」）。
+- 下單表來源：`state/owner/orders/owner_orders_<訊號日月份>.json` 存在（訊號日晚上 owner_orders.py 產生、非演練）且今天 ≤ 執行日 → 用正式下單表；否則用 preview.json 試算（他的帳戶空手時照「總資產 × 0.97 × 7% 一檔、其餘 0050」算股數與掛單價；已有持股時只列試算動作）。試算一律標「試算」。
+- 階段：訊號日當天、正式名單已出、執行日但下單表未出、平常（倒數到下次訊號日）四種，各有對應步驟。掛單價算法與 monthly_rebalance.limit_prices() 相同。
