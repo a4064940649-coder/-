@@ -1,0 +1,548 @@
+#!/usr/bin/env python3
+"""C4-A 0050 延伸資料產生程式（PREREG v1.7 1.5(a)～(e)；D-094 J2、D-095 P1、D-096 n1／n2、D-097 Q1／m1／m2、D-098 ①～④、D-099、D-100、D-101、D-103）。
+
+純本機：只讀下列已指名上游（D-103），不連網、不呼叫任何抓取程式（fetch_official.py 等）、不跑 build_raw_archives.py、不呼叫 git、不寫 raw/。
+輸入（全部只讀；路徑寫死，只有 --daily 與 --out 可由命令列指定）：
+  錨    agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv（PREREG 1.1 鎖定 sha；末列＝2026-11-20，逐字抄為第一列）
+        raw/ext_ownership/trading_days.txt（1.1 鎖定 sha；2026-11-20～原檔末日逐行抄錄）
+  U7/U8 0050 未調整日收盤、停牌、延伸交易日＝tsd 官方日 K 經 raw/tsd_extra/update_daily.py --out 產生之本題專用複本的 daily 資料集
+        （--daily 指向該複本的 daily/ 資料夾，內含 <年>/<年-月>.parquet 與各年 SHA256SUMS；D-103 P1）。
+        交易日＝上市（twse）或上櫃（tpex）有任何列的日期（與 trading_days.txt 之 build_lists.py 同口徑）；
+        0050 該日無列或 price_basis＝「無成交」＝停牌；price_basis 空白且 close 為正＝成交；其他註記 → 未完成。
+  U1    除息 raw/twt49u/twse-exright/<年>/<年-月>.csv.gz（欄 date,code,prev_close,ref_price,value,type），以 raw/twt49u/SHA256SUMS 驗證。
+  U2    減資／面額變更 raw/twse_reduce/twse_reduce_events.csv（欄逐字 date,code,prev_close,ref_price,reason），以 raw/twse_reduce/SHA256SUMS 驗證。
+  U3/U4 官方核對快照轉換檔 raw/official_snapshots/derived/{twt49u,twtauu}/<起>_<迄>.csv：只讀、只記核對差異於旁檔，不作判定（D-103 P2／P3）。
+算法（1.5(c)，寫死）：Decimal 精度 28 位；對 2026-11-20 之後每個 0050 成交日 t，t′＝前一個 0050 成交日：
+  一般日   adj(t)＝ROUND_HALF_UP(Decimal(adj(t′) 檔內字串) × (Decimal(收盤 t)＋息值 t) ÷ Decimal(收盤 t′)，小數 10 位)
+           息值 t＝除息交易日為 t 之每單位現金股利；除息交易日為停牌日者併入其後第一個成交日（多筆相加，D-096 n2）。
+  股權變動 生效日 t（非成交日則其後第一個成交日）：adj(t)＝ROUND_HALF_UP(adj(t′) × (收盤 t＋k×D舊＋D新) ÷ (R＋k×C)，10 位)；
+           本題 R＝twse_reduce ref_price、C＝0（D-101 ⑵）。只有 reason＝「面額變更」且生效日無任何息值（含停牌期間除息併入者，D-099 ⑵）才推導：
+           n＝prev_close÷ref_price 最接近之 n 或 1/n（n＝1～20），核對 |ref_price×n − prev_close| ≤ prev_close 所在價位一個升降單位，k＝1÷n（D-100 B1）；
+           其他一律「未完成（輸入不符）」（現金減資、彌補虧損、非面額變更之分割／反分割、同日有息、核對不符；D-098 ①、D-099）。
+  漲跌幅   （1.5(d)，D-098 ④）收盤 t÷收盤 t′−1 ＞ (1＋L)^m−1 或 ＜ −(1−(1−L)^m)，L＝0.10，m＝t′ 至 t 之市場交易日數（不含 t′），
+           且 t 無對應公告（U1 或 U2 之生效日＝t）→ 該版不可用（不產生任何檔）。
+輸出（--out，預設 agents/c4a/forward/data/E50/；不得在 raw/ 底下；不覆寫既有檔）：
+  <UTC 時戳>_e50_ext.csv（date,adj；首列＝錨列逐字）、<UTC 時戳>_trading_days_ext.txt、
+  <UTC 時戳>_MANIFEST_D_C4A.json（只含 benchlib v1.5 load_extension 之鍵 version、e50、trading_days、halt_days）、
+  <UTC 時戳>_e50_ext_sources.json（旁檔：所讀上游檔 sha256、涵蓋、事件、檢查與核對結果；不加任何鍵到 MANIFEST）。
+  寫檔後以 benchmark/benchlib.py load_extension 實際載入；失敗 → 刪除本次寫出之檔、結束碼 4。終端只印列數、日期與 sha，不印任何價格或指數值。
+用法：python3 -I -B agents/c4a/forward/tools/c4a_e50_ext.py --daily <本題專用日 K 複本>/daily [--out <輸出資料夾>]
+結束碼：0 已寫入；1 程式錯誤；2 輸入缺／完整性不符／路徑不允許（未寫）；3 未完成（輸入不符，未寫）；4 load_extension 載入失敗（已刪除，該版不可用）；
+        5 漲跌幅超限且無對應公告（該版不可用，未寫）。
+"""
+from __future__ import annotations
+import argparse, csv, datetime as dt, glob, gzip, hashlib, io, json, math, os, re, sys
+from decimal import Decimal, Context, ROUND_HALF_UP, InvalidOperation
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+C4A = os.path.dirname(os.path.dirname(HERE))                      # agents/c4a
+ROOT = os.path.abspath(os.path.join(C4A, '..', '..'))              # research/tw_stock_selection
+RAW = os.path.join(ROOT, 'raw')
+
+# 錨（PREREG 1.1 鎖定 sha；不可由參數更改）
+E50_SPLICED = os.path.join(ROOT, 'agents', 's75_continuous_2008_2026', 'v2_2026-11-21', 'e50_spliced.csv')
+E50_SPLICED_SHA = '54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7'
+TD_FILE = os.path.join(RAW, 'ext_ownership', 'trading_days.txt')
+TD_FILE_SHA = 'eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738'
+ANCHOR_DATE = '2026-11-20'
+E50_HEADER = 'date,adj'
+
+# 上游（D-103 指名）
+PATHS = dict(
+    twt49u=os.path.join(RAW, 'twt49u', 'twse-exright'),
+    twt49u_sums=os.path.join(RAW, 'twt49u', 'SHA256SUMS'),
+    reduce=os.path.join(RAW, 'twse_reduce', 'twse_reduce_events.csv'),
+    reduce_sums=os.path.join(RAW, 'twse_reduce', 'SHA256SUMS'),
+    reduce_build=os.path.join(RAW, 'twse_reduce', 'build_info.json'),
+    snap_twt49u=os.path.join(RAW, 'official_snapshots', 'derived', 'twt49u'),
+    snap_twtauu=os.path.join(RAW, 'official_snapshots', 'derived', 'twtauu'),
+)
+DEFAULT_OUT = os.path.join(C4A, 'forward', 'data', 'E50')
+FORMAL_DATA = os.path.join(C4A, 'forward', 'data')                 # 正式產出區：日 K 只准用本題專用複本（D-103 P1）
+
+CODE = '0050'
+TWT_COLS = ['date', 'code', 'prev_close', 'ref_price', 'value', 'type']
+REDUCE_COLS = ['date', 'code', 'prev_close', 'ref_price', 'reason']      # D-100 m2 逐字
+PARVALUE = '面額變更'                                                     # D-100 m2 逐字
+DIV_TYPE = '息'
+L_LIMIT = Decimal('0.10')                                                  # 1.5(d) 現行漲跌幅限制
+N_MAX = 20                                                                  # D-098 ① n＝1～20
+DAILY_COLS = ['date', 'code', 'market', 'close', 'price_basis']
+MARKETS = ('twse', 'tpex')
+HALT_BASIS = '無成交'
+CTX = Context(prec=28)                                                      # 1.5(c) 精度 28 位
+Q10 = Decimal('1E-10')
+MANIFEST_KEYS = ['version', 'e50', 'trading_days', 'halt_days']            # benchlib v1.5 load_extension 所接受之鍵（不得加欄）
+
+
+class Stop(Exception):
+    def __init__(self, code, msg):
+        super().__init__(msg); self.code = code
+
+
+# ================================================================ 小工具
+def sha256_file(p):
+    h = hashlib.sha256()
+    with open(p, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    return h.hexdigest()
+
+
+def rel(p):
+    a = os.path.realpath(p)
+    return os.path.relpath(a, ROOT) if a == ROOT or a.startswith(ROOT + os.sep) else a
+
+
+def under(p, base):
+    a, b = os.path.realpath(p), os.path.realpath(base)
+    return a == b or a.startswith(b + os.sep)
+
+
+def iso(s, where):
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', s or ''):
+        raise Stop(3, f'{where}：日期不是 ISO：{s!r}')
+    try:
+        dt.date.fromisoformat(s)
+    except ValueError:
+        raise Stop(3, f'{where}：無效日期 {s!r}')
+    return s
+
+
+def dec(s, where, positive=True):
+    try:
+        v = Decimal(str(s).strip())
+    except InvalidOperation:
+        raise Stop(3, f'{where}：不是數值：{s!r}')
+    if not v.is_finite() or (positive and v <= 0):
+        raise Stop(3, f'{where}：非正或非有限：{s!r}')
+    return v
+
+
+def read_sums(path):
+    if not os.path.isfile(path):
+        raise Stop(2, f'缺校驗清單 {rel(path)}')
+    out = {}
+    with open(path, encoding='utf-8') as fh:
+        for ln in fh:
+            ln = ln.rstrip('\r\n')
+            if not ln.strip():
+                continue
+            sha, name = ln.split(None, 1)
+            out[name.lstrip('*').strip()] = sha
+    return out
+
+
+def verified(path, sums, key, log):
+    """讀檔前以 SHA256SUMS 驗證；不符或未列 → 結束碼 2。回傳 sha 並記入旁檔清單。"""
+    sha = sha256_file(path)
+    if sums.get(key) != sha:
+        raise Stop(2, f'{rel(path)} 與 SHA256SUMS 不符或未列（{key}）')
+    log.append(dict(path=rel(path), sha256=sha))
+    return sha
+
+
+def tick(price):
+    """prev_close 所在價位之一個升降單位：ETF 檔位（未滿 50 元 0.01；50 元以上 0.05）。0050 為 ETF（見待裁決）。"""
+    return Decimal('0.01') if price < 50 else Decimal('0.05')
+
+
+def q10(x):
+    return x.quantize(Q10, rounding=ROUND_HALF_UP, context=CTX)
+
+
+def close_dec(v, where):
+    """parquet 之 float64 收盤 → 十進位字串（repr 最短還原）；須來回相等且不超過 2 位小數，否則未完成。"""
+    if v is None or not isinstance(v, float) or not math.isfinite(v) or v <= 0:
+        raise Stop(3, f'{where}：收盤非正或缺值')
+    d = Decimal(repr(v))
+    if float(d) != v or d.as_tuple().exponent < -2:
+        raise Stop(3, f'{where}：收盤無法無誤差轉為 2 位小數十進位')
+    return d
+
+
+# ================================================================ 讀上游
+def read_anchor():
+    for p, sha in ((E50_SPLICED, E50_SPLICED_SHA), (TD_FILE, TD_FILE_SHA)):
+        if not os.path.isfile(p):
+            raise Stop(2, f'缺錨檔 {rel(p)}')
+        if sha256_file(p) != sha:
+            raise Stop(2, f'{rel(p)} 與 PREREG 1.1 鎖定 sha 不符')
+    with open(E50_SPLICED, encoding='utf-8', newline='') as fh:
+        e = [ln.rstrip('\r\n') for ln in fh if ln.strip()]
+    with open(TD_FILE, encoding='utf-8', newline='') as fh:
+        td = [ln.rstrip('\r\n') for ln in fh if ln.strip()]
+    if e[0] != E50_HEADER:
+        raise Stop(3, 'e50_spliced 表頭不是 date,adj')
+    anchor = e[-1]
+    a_date, a_val = anchor.split(',')
+    if a_date != ANCHOR_DATE:
+        raise Stop(3, f'e50_spliced 末日不是 {ANCHOR_DATE}')
+    a_adj = dec(a_val, 'e50_spliced 末值')
+    td_ov = [x for x in td if x.strip() >= ANCHOR_DATE]
+    if not td_ov or td_ov[0] != ANCHOR_DATE:
+        raise Stop(3, f'trading_days.txt 不含 {ANCHOR_DATE}')
+    for x in td_ov:
+        iso(x, 'trading_days.txt')
+    return dict(header=e[0], anchor_line=anchor, anchor_adj=a_adj, td_overlap=td_ov,
+                inputs=[dict(path=rel(E50_SPLICED), sha256=E50_SPLICED_SHA), dict(path=rel(TD_FILE), sha256=TD_FILE_SHA)])
+
+
+def read_daily(daily_dir, log):
+    """本題專用日 K 複本（update_daily.py --out 結構：daily/<年>/<年-月>.parquet＋各年 SHA256SUMS）。只讀 2026-11 起月檔。"""
+    import pyarrow.parquet as pq
+    if not os.path.isdir(daily_dir):
+        raise Stop(2, f'缺日 K 資料夾 {daily_dir}')
+    first = ANCHOR_DATE[:7]
+    files = sorted(f for f in glob.glob(os.path.join(daily_dir, '[0-9][0-9][0-9][0-9]', '[0-9][0-9][0-9][0-9]-[0-9][0-9].parquet'))
+                   if os.path.basename(f)[:7] >= first)
+    if not files or os.path.basename(files[0])[:7] != first:
+        raise Stop(2, f'日 K 複本缺 {first} 月檔')
+    months = [os.path.basename(f)[:7] for f in files]
+    for a, b in zip(months, months[1:]):
+        y, m = int(a[:4]), int(a[5:7])
+        nxt = f'{y + (m == 12):04d}-{m % 12 + 1:02d}'
+        if b != nxt:
+            raise Stop(2, f'日 K 複本月檔不連續（{a} 之後為 {b}）')
+    sums = {}
+    td, z = set(), {}
+    for f in files:
+        ydir = os.path.dirname(f)
+        if ydir not in sums:
+            sums[ydir] = read_sums(os.path.join(ydir, 'SHA256SUMS'))
+            log.append(dict(path=rel(os.path.join(ydir, 'SHA256SUMS')), sha256=sha256_file(os.path.join(ydir, 'SHA256SUMS'))))
+        verified(f, sums[ydir], os.path.basename(f), log)
+        t = pq.read_table(f, columns=DAILY_COLS)
+        cols = {c: t.column(c).to_pylist() for c in DAILY_COLS}
+        for i in range(t.num_rows):
+            d = cols['date'][i]
+            d = d.isoformat() if hasattr(d, 'isoformat') else str(d)
+            if d < ANCHOR_DATE:
+                continue
+            if cols['market'][i] in MARKETS:
+                td.add(d)
+            if cols['code'][i] == CODE:
+                if d in z:
+                    raise Stop(3, f'日 K {d} 有多列 {CODE}')
+                z[d] = (cols['market'][i], cols['close'][i], cols['price_basis'][i] or '')
+    for d in td:
+        iso(d, '日 K 日期')
+    return sorted(td), z
+
+
+def months_between(a, b):
+    y, m = int(a[:4]), int(a[5:7])
+    out = []
+    while f'{y:04d}-{m:02d}' <= b[:7]:
+        out.append(f'{y:04d}-{m:02d}')
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def read_twt49u(paths, last_day, log):
+    sums = read_sums(paths['twt49u_sums'])
+    log.append(dict(path=rel(paths['twt49u_sums']), sha256=sha256_file(paths['twt49u_sums'])))
+    rows, cover = [], None
+    for ym in months_between(ANCHOR_DATE, last_day):
+        f = os.path.join(paths['twt49u'], ym[:4], ym + '.csv.gz')
+        if not os.path.isfile(f):
+            raise Stop(2, f'除息封存缺月檔 {rel(f)}')
+        verified(f, sums, f'twse-exright/{ym[:4]}/{ym}.csv.gz', log)
+        with gzip.open(f, 'rt', encoding='utf-8-sig', newline='') as fh:
+            r = csv.DictReader(fh)
+            if r.fieldnames != TWT_COLS:
+                raise Stop(3, f'{rel(f)} 欄位不是 {",".join(TWT_COLS)}')
+            for x in r:
+                cover = max(cover or x['date'], x['date'])
+                if x['code'] == CODE:
+                    rows.append(x)
+    return rows, cover
+
+
+def read_reduce(paths, log):
+    sums = read_sums(paths['reduce_sums'])
+    log.append(dict(path=rel(paths['reduce_sums']), sha256=sha256_file(paths['reduce_sums'])))
+    verified(paths['reduce'], sums, 'twse_reduce_events.csv', log)
+    info = {}
+    if os.path.isfile(paths['reduce_build']):
+        log.append(dict(path=rel(paths['reduce_build']), sha256=sha256_file(paths['reduce_build'])))
+        with open(paths['reduce_build'], encoding='utf-8') as fh:
+            b = json.load(fh)
+        info = dict(heads=b.get('heads'))
+    with open(paths['reduce'], encoding='utf-8-sig', newline='') as fh:
+        r = csv.DictReader(fh)
+        if r.fieldnames != REDUCE_COLS:
+            raise Stop(3, f'twse_reduce 欄位不是逐字 {",".join(REDUCE_COLS)}（D-100 m2）')
+        allr = list(r)
+    info['last_event_date'] = max((x['date'] for x in allr), default=None)
+    info['n_rows'] = len(allr)
+    return [x for x in allr if x['code'] == CODE], info
+
+
+def read_snapshots(paths, lo, hi, log):
+    """官方核對快照（只讀轉換檔；期間與 (lo, hi] 重疊者）。回傳 {種類: [(期間起, 期間迄, 0050 列)]}。"""
+    out = {}
+    for kind, key, cols in (('twt49u', 'snap_twt49u', TWT_COLS), ('twtauu', 'snap_twtauu', REDUCE_COLS)):
+        out[kind] = []
+        for f in sorted(glob.glob(os.path.join(paths[key], '*.csv'))):
+            m = re.match(r'^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})\.csv$', os.path.basename(f))
+            if not m or m.group(2) <= lo or m.group(1) > hi:
+                continue
+            log.append(dict(path=rel(f), sha256=sha256_file(f)))
+            with open(f, encoding='utf-8-sig', newline='') as fh:
+                r = csv.DictReader(fh)
+                if r.fieldnames != cols:
+                    out[kind].append((m.group(1), m.group(2), None))
+                    continue
+                out[kind].append((m.group(1), m.group(2), [x for x in r if x['code'] == CODE]))
+    return out
+
+
+# ================================================================ 核心（純函式；合成測試直接用）
+def compute(anchor_adj, anchor_line, td_overlap, up_td, z, divs, reduces):
+    """回傳 dict(e50_lines, td_lines, halt_days, end, events, limit_checks)；違規 → Stop(3) 或 Stop(5)。
+    anchor_adj：錨值 Decimal；td_overlap：trading_days.txt 自錨日起之原列文字；up_td：日 K 交易日（≥錨日）；
+    z：日 K 之 0050 {日: (market, close float, price_basis)}；divs：U1 之 0050 列；reduces：U2 之 0050 列。"""
+    td_end = td_overlap[-1]
+    ov_up = [d for d in up_td if d <= td_end]
+    if ov_up != [x.strip() for x in td_overlap]:
+        raise Stop(3, f'日 K 交易日與 trading_days.txt 在 {ANCHOR_DATE}～{td_end} 不一致（重疊段須相同，1.5(b)）')
+    all_td = [x.strip() for x in td_overlap] + [d for d in up_td if d > td_end]
+    traded = {}
+    for d in all_td:
+        r = z.get(d)
+        if r is None or r[2] == HALT_BASIS:
+            continue
+        mk, cl, basis = r
+        if mk != 'twse' or basis != '':
+            raise Stop(3, f'日 K {d} {CODE} 市場別或 price_basis 非預期（{mk!r}／{basis!r}）')
+        traded[d] = close_dec(cl, f'日 K {d} {CODE}')
+    extra = sorted(set(z) - set(all_td))
+    if extra:
+        raise Stop(3, f'日 K {CODE} 有非交易日列 {extra[0]}')
+    if ANCHOR_DATE not in traded:
+        raise Stop(3, f'日 K {ANCHOR_DATE} 無 {CODE} 成交（錨日須有成交）')
+    tdays = [d for d in all_td if d in traded]
+    end = tdays[-1]
+    td_cut = max(end, td_end)
+    td_lines = [x for x in td_overlap] + [d for d in all_td if td_end < d <= td_cut]
+    halt_days = [d for d in all_td if ANCHOR_DATE < d <= end and d not in traded]
+    all_set = set(all_td)
+
+    def eff_day(d):
+        nx = [t for t in tdays if t >= d]
+        return nx[0] if nx else None
+
+    # U1 除息（只取 錨日 < 除息交易日 ≤ end）
+    ev = dict(dividends=[], reduces=[], after_end=[])
+    div_at, seen = {}, set()
+    for x in sorted(divs, key=lambda r: r['date']):
+        d = iso(x['date'], 'twt49u')
+        if d <= ANCHOR_DATE:
+            continue
+        if d > end:
+            ev['after_end'].append(dict(kind='除息', date=d)); continue
+        if d in seen:
+            raise Stop(3, f'twt49u {d} {CODE} 有多列')
+        seen.add(d)
+        if x['type'] != DIV_TYPE:
+            raise Stop(3, f'twt49u {d} {CODE} 種類為「{x["type"]}」，非現金息（無法依 1.5(c) 處理）')
+        if d not in all_set:
+            raise Stop(3, f'twt49u {d} {CODE} 除息交易日不是市場交易日')
+        v = dec(x['value'], f'twt49u {d} 息值')
+        t = eff_day(d)
+        div_at.setdefault(t, []).append((d, v))
+        ev['dividends'].append(dict(ex_date=d, effective=t, value=x['value'], merged_from_halt=(d != t)))
+    # U2 減資／面額變更
+    red_at = {}
+    for x in sorted(reduces, key=lambda r: r['date']):
+        d = iso(x['date'], 'twse_reduce')
+        if d <= ANCHOR_DATE:
+            continue
+        t = eff_day(d)
+        if t is None:
+            ev['after_end'].append(dict(kind='股權變動', date=d)); continue
+        if t in red_at:
+            raise Stop(3, f'twse_reduce {CODE} 同一生效日 {t} 有多筆')
+        red_at[t] = x
+    # 遞推
+    lines, prev_d, prev_adj = [], ANCHOR_DATE, anchor_adj
+    for t in tdays[1:]:
+        c_t, c_p = traded[t], traded[prev_d]
+        dv = sum((v for _, v in div_at.get(t, [])), Decimal(0))
+        if t in red_at:
+            x = red_at[t]
+            if x['reason'] != PARVALUE:
+                raise Stop(3, f'twse_reduce {x["date"]} {CODE} reason「{x["reason"]}」非「{PARVALUE}」→ 未完成（D-098 ①、D-099 ⑶）')
+            if t in div_at:
+                raise Stop(3, f'股權變動生效日 {t} 同日有息值（含停牌期間除息併入，D-099 ⑵）→ 未完成')
+            pc, R = dec(x['prev_close'], 'twse_reduce prev_close'), dec(x['ref_price'], 'twse_reduce ref_price')
+            ratio = CTX.divide(pc, R)
+            cands = [(Decimal(i), Decimal(i), f'{i}') for i in range(1, N_MAX + 1)] + \
+                    [(CTX.divide(Decimal(1), Decimal(i)), Decimal(i), f'1/{i}') for i in range(2, N_MAX + 1)]
+            dist = sorted((abs(CTX.subtract(ratio, c[0])), j) for j, c in enumerate(cands))
+            if dist[0][0] == dist[1][0]:
+                raise Stop(3, f'股權變動 {t}：比值同時最接近兩個 n → 未完成')
+            nval, m_, ntxt = cands[dist[0][1]]
+            refn = CTX.multiply(R, m_) if '/' not in ntxt else CTX.divide(R, m_)          # ref_price×n
+            if abs(CTX.subtract(refn, pc)) > tick(pc):
+                raise Stop(3, f'股權變動 {t}：|ref_price×n − prev_close| 超過一個升降單位（n＝{ntxt}）→ 未完成（D-100 B1）')
+            k = CTX.divide(Decimal(1), m_) if '/' not in ntxt else m_                      # k＝1÷n
+            C, D_old, D_new = Decimal(0), Decimal(0), Decimal(0)                            # D-101 ⑵；同日有息已排除
+            num = CTX.add(CTX.add(c_t, CTX.multiply(k, D_old)), D_new)
+            den = CTX.add(R, CTX.multiply(k, C))
+            adj = q10(CTX.divide(CTX.multiply(prev_adj, num), den))
+            ev['reduces'].append(dict(date=x['date'], effective=t, reason=x['reason'], n=ntxt, k=str(k)))
+        else:
+            adj = q10(CTX.divide(CTX.multiply(prev_adj, CTX.add(c_t, dv)), c_p))
+        s = format(adj, 'f')
+        if not re.match(r'^\d+\.\d{10}$', s) or adj <= 0:
+            raise Stop(3, f'{t} 指數值格式異常')
+        lines.append(f'{t},{s}')
+        prev_d, prev_adj = t, Decimal(s)
+    # 1.5(d) 漲跌幅檢查
+    pos = {d: i for i, d in enumerate(all_td)}
+    viol, exempt, mmax = [], [], 0
+    for a, b in zip(tdays, tdays[1:]):
+        m = pos[b] - pos[a]
+        mmax = max(mmax, m)
+        r = CTX.subtract(CTX.divide(traded[b], traded[a]), Decimal(1))
+        up = CTX.subtract(CTX.power(CTX.add(Decimal(1), L_LIMIT), m), Decimal(1))
+        dn = CTX.subtract(Decimal(1), CTX.power(CTX.subtract(Decimal(1), L_LIMIT), m))
+        if r > up or r < -dn:
+            if b in div_at or b in red_at:
+                exempt.append(dict(date=b, m=m))
+            else:
+                viol.append(dict(date=b, m=m))
+    if viol:
+        raise Stop(5, '漲跌幅超限且無對應股權變動公告 → 該版不可用（1.5(d)）：' + '、'.join(f'{v["date"]}(m={v["m"]})' for v in viol))
+    return dict(e50_lines=[anchor_line] + lines, td_lines=td_lines, halt_days=halt_days, end=end, events=ev,
+                trailing_halts=[d for d in all_td if d > end],
+                limit_checks=dict(pairs=len(tdays) - 1, max_m=mmax, exceeded_with_announcement=exempt))
+
+
+def snapshot_diffs(snaps, divs, reduces, end):
+    """官方快照 vs U1／U2（只記錄，不判定）：快照期間內、錨日後 0050 列之差異。"""
+    out = []
+    for kind, base, key in (('twt49u', divs, ('date', 'value', 'type')), ('twtauu', reduces, ('date', 'prev_close', 'ref_price', 'reason'))):
+        for lo, hi, rows in snaps.get(kind, []):
+            if rows is None:
+                out.append(dict(kind=kind, period=f'{lo}_{hi}', diff='表頭不符')); continue
+            a_lo, a_hi = max(lo, ANCHOR_DATE), min(hi, end)
+            s = {tuple(x[k] for k in key) for x in rows if a_lo < x['date'] <= a_hi}
+            b = {tuple(x[k] for k in key) for x in base if a_lo < x['date'] <= a_hi}
+            if kind == 'twtauu':                                                  # TWTAUU 不含面額變更
+                b = {x for x in b if x[3] != PARVALUE}
+            if s != b:
+                out.append(dict(kind=kind, period=f'{lo}_{hi}', only_snapshot=sorted(s - b), only_archive=sorted(b - s)))
+    return out
+
+
+# ================================================================ 主流程
+def run(daily, out, paths=None, now=None):
+    p = dict(PATHS, **(paths or {}))
+    out = os.path.abspath(out)
+    if under(out, RAW):
+        raise Stop(2, '輸出不得在共用 raw/ 底下（1.5(a)）')
+    shared_daily = under(daily, RAW)
+    if shared_daily and under(out, FORMAL_DATA):
+        raise Stop(2, '正式產出區只准用本題專用日 K 複本（D-103 P1）；共用 raw/ 日 K 只可乾跑到其他資料夾')
+    ts = (now or dt.datetime.now(dt.timezone.utc)).strftime('%Y%m%dT%H%M%SZ')
+    names = dict(e50=f'{ts}_e50_ext.csv', td=f'{ts}_trading_days_ext.txt', man=f'{ts}_MANIFEST_D_C4A.json', src=f'{ts}_e50_ext_sources.json')
+    for n in names.values():
+        if os.path.exists(os.path.join(out, n)):
+            raise Stop(2, f'不得覆寫既有檔 {n}')
+    log = []
+    A = read_anchor()
+    up_td, z = read_daily(daily, log)
+    last_day = up_td[-1] if up_td else ANCHOR_DATE
+    if last_day < A['td_overlap'][-1]:
+        raise Stop(2, f'日 K 複本只到 {last_day}，未涵蓋 trading_days.txt 末日 {A["td_overlap"][-1]}')
+    divs, div_cover = read_twt49u(p, last_day, log)
+    reds, red_info = read_reduce(p, log)
+    R = compute(A['anchor_adj'], A['anchor_line'], A['td_overlap'], up_td, z, divs, reds)
+    snaps = read_snapshots(p, ANCHOR_DATE, R['end'], log)
+    # 寫檔（新檔、不覆寫）
+    os.makedirs(out, exist_ok=True)
+    fp = {k: os.path.join(out, n) for k, n in names.items()}
+    written = []
+
+    def put(key, data):
+        tmp = fp[key] + '.tmp'
+        with open(tmp, 'xb') as fh:
+            fh.write(data)
+        if os.path.exists(fp[key]):
+            os.remove(tmp); raise Stop(2, f'不得覆寫既有檔 {names[key]}')
+        os.replace(tmp, fp[key]); written.append(fp[key])
+
+    try:
+        e50_txt = (A['header'] + '\n' + '\n'.join(R['e50_lines']) + '\n').encode('utf-8')
+        td_txt = ('\n'.join(R['td_lines']) + '\n').encode('utf-8')
+        put('e50', e50_txt); put('td', td_txt)
+        man = dict(version=f'C4A-E50-{ts}',
+                   e50=dict(path=rel(fp['e50']), sha256=hashlib.sha256(e50_txt).hexdigest()),
+                   trading_days=dict(path=rel(fp['td']), sha256=hashlib.sha256(td_txt).hexdigest()),
+                   halt_days=R['halt_days'])
+        assert list(man) == MANIFEST_KEYS
+        put('man', (json.dumps(man, ensure_ascii=False, indent=1) + '\n').encode('utf-8'))
+        # benchlib v1.5 load_extension 實際載入
+        sys.path.insert(0, os.path.join(ROOT, 'benchmark'))
+        try:
+            import benchlib
+        finally:
+            sys.path.pop(0)
+        try:
+            X = benchlib.load_extension(fp['man'])
+        except Exception as e:                                                    # noqa: BLE001（任何載入錯誤皆＝該版不可用）
+            raise Stop(4, f'benchlib.load_extension 載入失敗：{type(e).__name__} {e}')
+        got = [(str(d.date()), v) for d, v in X['e50_rows']]
+        want = [(ln.split(',')[0], float(ln.split(',')[1])) for ln in R['e50_lines'][1:]]
+        if got != want or [str(h.date()) for h in X['halt_days']] != R['halt_days'] \
+                or [str(d.date()) for d in X['td_days']] != [d for d in R['td_lines'] if d > A['td_overlap'][-1]]:
+            raise Stop(4, 'load_extension 載入內容與本程式輸出不一致')
+        src = dict(program=dict(path=rel(__file__), sha256=sha256_file(__file__)),
+                   run_utc=ts, version=man['version'], manifest=dict(path=rel(fp['man']), sha256=sha256_file(fp['man'])),
+                   daily_dir=rel(daily), daily_is_shared_raw=shared_daily,
+                   daily_note=('共用 raw/tsd_extra/daily 唯讀乾跑；非 D-103 P1 本題專用複本，不得作為核可版' if shared_daily else '本題專用日 K 複本'),
+                   inputs=A['inputs'] + log,
+                   coverage=dict(daily_last_day=last_day, twt49u_last_row_date=div_cover, twse_reduce=red_info,
+                                 snapshots={k: [f'{lo}_{hi}' for lo, hi, _ in v] for k, v in snaps.items()}),
+                   output=dict(e50_rows_total=len(R['e50_lines']), e50_first=ANCHOR_DATE, e50_last=R['end'],
+                               td_rows=len(R['td_lines']), td_last=R['td_lines'][-1], halt_days=R['halt_days'],
+                               trailing_halts_not_listed=R['trailing_halts']),
+                   events=R['events'], limit_check=R['limit_checks'],
+                   snapshot_check=snapshot_diffs(snaps, divs, reds, R['end']),
+                   load_extension=X['info'])
+        put('src', (json.dumps(src, ensure_ascii=False, indent=1, sort_keys=True) + '\n').encode('utf-8'))
+    except BaseException:
+        for f in written:
+            try:
+                os.remove(f)
+            except OSError:
+                pass
+        raise
+    return dict(files=fp, rows=len(R['e50_lines']), end=R['end'], td_rows=len(R['td_lines']), halt_days=R['halt_days'],
+                sha=dict(e50=man['e50']['sha256'], td=man['trading_days']['sha256'], man=sha256_file(fp['man'])),
+                snapshot_diffs=len(src['snapshot_check']))
+
+
+def main(argv=None, _paths=None, _now=None):
+    ap = argparse.ArgumentParser(description='C4-A 0050 延伸檔（PREREG v1.7 1.5）；只讀指名上游、只寫 --out')
+    ap.add_argument('--daily', required=True, help='本題專用日 K 複本的 daily/ 資料夾（update_daily.py --out 產生；D-103 P1）')
+    ap.add_argument('--out', default=DEFAULT_OUT)
+    a = ap.parse_args(argv)
+    try:
+        r = run(a.daily, a.out, _paths, _now)
+        print(f'written e50_ext rows {r["rows"]}（含錨列） last {r["end"]}；trading_days_ext rows {r["td_rows"]}；halt_days {len(r["halt_days"])}；'
+              f'snapshot diffs {r["snapshot_diffs"]}')
+        for k, v in r['sha'].items():
+            print(f'  sha256 {k} {v}')
+        return 0
+    except Stop as e:
+        print(f'停止（{e.code}）：{e}'); return e.code
+    except (OSError, KeyError, ValueError, ImportError) as e:
+        print('錯誤：', type(e).__name__, str(e)[:300]); return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
