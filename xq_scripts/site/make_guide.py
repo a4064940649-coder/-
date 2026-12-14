@@ -52,10 +52,20 @@ def main(data_dir, owner_dir):
     if od and od.get("演練"): od = None
     official = bool(od) and today <= (od.get("預計執行日") or exe)
     cash = float(acct.get("現金") or 0)
+    # 本月已換股、新一期營收還沒出：試算和本月正式名單用同一期營收，只差股價，容易被誤認為新名單 → 改列本月已執行的正式下單表（參考）
+    done = None
+    if not official and st.get("本月執行日") and today > st["本月執行日"]:
+        od_cur = load(os.path.join(owner_dir, "orders", f"owner_orders_{st.get('本月訊號日', '')[:7]}.json"))
+        pmeta0 = {m["label"]: m["value"] for m in (pv.get("meta") or []) if isinstance(m, dict)}
+        if od_cur and not od_cur.get("演練") and od_cur.get("營收月份") and od_cur.get("營收月份") == pmeta0.get("營收月份"): done = od_cur
 
     # ---------- 下單表 ----------
     orders = []
-    if official:
+    if done:
+        src = f"本月正式下單表（{md(st['本月執行日'])} 已執行，只供對照；下次名單 {md(sig)} 收盤後才出，在那之前沒有新的試算）"
+        for r in done.get("下單表", []):
+            orders.append({k: r.get(k) for k in ("動作", "代號", "名稱", "股數", "整張數", "零股數", "參考價", "漲停價", "跌停價", "掛單價", "約金額")} | {"來源": f"{md(st['本月執行日'])} 已執行", "備註": r.get("備註")})
+    elif official:
         src = f"正式下單表（{md(od.get('訊號日'))} 收盤後產生，用你的帳戶現金與持股計算）"
         for r in od.get("下單表", []):
             orders.append({k: r.get(k) for k in ("動作", "代號", "名稱", "股數", "整張數", "零股數", "參考價", "漲停價", "跌停價", "掛單價", "約金額")} | {"來源": "正式", "備註": r.get("備註")})
