@@ -433,7 +433,12 @@ if ACC:
     div_tot = mv_i[-1] - cost_i[-1]                       # 現金列增加的金額＝已領現金股利（100 萬帳戶口徑，整數元）
     div_i = [0] * len(hold)
     if not ACC["log"]:
-        if div_tot != 0: raise SystemExit("現金在成本與市值兩邊四捨五入後不同")
+        if div_tot != 0:                                   # 沒有股利事件時現金兩邊應相同：最大餘數法把尾差分到不同列時，改成現金列先四捨五入、其餘列再分配（合計仍逐元相同）
+            c_i = round(cash_cost * f)
+            if abs(cash_now * f - cash_cost * f) > 1e-6: raise SystemExit("現金在成本與市值兩邊不同（沒有股利事件）")
+            cost_i = alloc([POS[x["代號"]]["cb"] * f for x in hold], START_CAPITAL + REAL_i - c_i) + [c_i]
+            mv_i = alloc([shn[x["代號"]] * x["最新收盤"] * f for x in hold], total_i - c_i) + [c_i]
+            div_tot = 0
     else:
         dv = [DIV.get(x["代號"], 0.0) * f for x in hold]
         div_i = [round(v) for v in dv]; left = div_tot - sum(div_i)
