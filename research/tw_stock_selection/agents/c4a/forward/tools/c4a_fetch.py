@@ -1,0 +1,1153 @@
+#!/usr/bin/env python3
+"""C4-A 前推匯率／美國公債 CMT 抓取、MANIFEST_FX、版本拼接與第二來源比對（資料組 T3；PREREG v1.7 1.4、1.2(c)、R-05、R-06、12.1、13.3、13.4；
+D-093 B3、D-094 N1／J3、D-104 ③、D-105 ⑨⑩）。
+
+一律 python3 -I -B 執行。不呼叫 git、不寫 raw/、不讀任何目錄檔（網址寫死）；只寫 agents/c4a/forward/ 底下（data/<F代號>/ 與 MANIFEST_FX.csv）。
+本檔核准前（MON-C4A-B、CODE_C4A.sha256＋approval_pin＋DECISIONS 核定列）一律拒跑，不發任何請求。
+
+一、網址（1.4(a)；寫死；以 UTF-8 百分比編碼送出，MANIFEST_FX 記編碼後網址；import 時核對編碼結果與寫死字串逐位元相同）
+  F1 https://www.cbc.gov.tw/public/data/OpenData/外匯局/FTDOpenData015.csv
+  F2 https://www.cbc.gov.tw/public/data/OpenData/經研處/EG51D01.csv
+  F3 https://www.cbc.gov.tw/public/data/OpenData/經研處/BP01D01.csv
+  F4 https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{Y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={Y}&page&_format=csv
+     （只限 U1；Y 只限執行當年與前一年〔台北日期〕，每次執行兩個年份都抓）
+  只准連 www.cbc.gov.tw 與 home.treasury.gov（https）。本程式不連證交所任何網站（www.twse.com.tw 不在白名單；另設每日 3 次上限常數作為防線）。
+
+二、兩種模式（1.4(b)、D-094 J3）：只由 agents/c4a/forward/config.json 的 treasury_enabled 決定（false＝U0：F4 停用；true＝U1：F4 啟用）。
+  不讀任何環境變數、沒有任何切換參數。設定檔整檔只准 {"treasury_enabled": <bool>}。設定檔 sha 須等於核准檔（CODE_C4A.sha256）所列值，否則拒跑。
+  U1 另須 DECISIONS 有產品擁有者核准列（表格列含逐字「產品擁有者核准美國財政部殖利率為本題可用來源」與「C4-A」，且不含否定字詞），
+  否則拒跑整次執行（設定與 4.0 不一致；待總監裁決項 Q1）。
+  核准（比照 D-071～D-073、c4a_engine.py）：approval_pin.txt（純文字）→ CODE_C4A.sha256 sha → DECISIONS 最後一個提到 CODE_C4A.sha256 的列須含
+  「CODE_C4A.sha256 <pin>」「approval_pin <pin 檔 sha>」且無撤銷／停用 → 核准檔所列每一檔 sha 相符，且須列本程式與 config.json。
+
+三、抓取紀律（1.4(d)(e)；寫死）
+  時刻：台北 18:30 起、2 小時內、同一台北日；只在市場交易日（證交所休市日檔 raw/official/twse_holiday，只讀，以該資料夾 SHA256SUMS 驗證；缺年份即拒跑）。
+  排程類別（程式依日期自行判定，不可由參數指定）：
+    評估：7.9 各評估日之後第 1～20 個市場交易日（含）；U0 時 F1 已有涵蓋評估窗末日的 MON 核可版即不再抓（1.4(d) 完成條件的匯率部分；E50 另由 c4a_e50_ext.py 管）。
+    例行：每月第 3 個市場交易日（＝上月最後市場交易日之後第 3 個市場交易日），自 FIRST_ROUTINE_MONTH 起。兩者同日 → 評估。
+  每個台北日最多一次執行（以 MANIFEST_FX 既有列判定，跨程序以檔案鎖保護）；單程序；相鄰請求開始時間 ≥3.2 秒。
+  HTTP 403、429、307、其他 3xx（不跟重導）、驗證／挑戰頁（200 但為 HTML）→ 本次執行立即停止、不重試，其餘單位記「未請求」；
+  其他錯誤（逾時、連線錯誤、5xx、其他 4xx）→ 首次＋最多 3 次重試，同一單位相鄰請求間隔 ≥10 分鐘，須在 18:30 後 2 小時內且同一台北日；
+  不送 cookie、金鑰或任何個人資料；User-Agent 為中性字串。不繞過任何 WAF／挑戰頁。
+
+四、輸出（1.4(c)）：agents/c4a/forward/data/<F代號>/<請求 UTC YYYYMMDDTHHMMSSZ>_<原檔名>（原樣位元組，不轉碼；以 'xb' 開檔，不覆寫既有檔）。
+  原檔名：F1 FTDOpenData015.csv、F2 EG51D01.csv、F3 BP01D01.csv、F4 par_yield_<Y>.csv（與 1.2 鎖定檔名一致；待裁決 Q6）。
+  只有 HTTP 200、非空、非挑戰頁的回應才寫檔；表頭與鎖定檔不同、日期不可解析或未嚴格遞增 → 結果碼 FORMAT_MISMATCH（檔照寫，該版不可用）。
+  MANIFEST_FX.csv（只追加；UTF-8、LF；欄位見 MANIFEST_COLS，前 14 欄依 1.4(c) 順序）：每次請求一列（row_type＝fetch），被擋後未請求的單位一列
+  （row_type＝skip），MON 核可另追加一列（row_type＝mon_ok，帶 mon_utc、mon_by、同一 sha256 與 out_path；1.4(f)「該列追加 MON 核可 UTC」
+  以追加列表示，不改既有列；待裁決 Q3）。
+
+五、MON 核對（1.4(f)）mon_check()：重算 sha256 與位元組數；表頭與鎖定檔表頭相同；日期可解析且嚴格遞增；首末日與列數與 MANIFEST 相符；
+  與 1.2 鎖定檔及前一 MON 核可版做重疊日期比對（超過 1.4(g) 門檻者逐筆列出，只揭露）。通過者以 mon_approve() 追加 mon_ok 列。
+
+六、版本規則（1.4(g)）assemble()：評估截止時點＝評估執行開始 UTC。每個版本單位（F1、F2、F3、F4 每年份）取「請求與 MON 核可都早於截止時點」之最新一份
+  （依請求 UTC），不得挑選舊版；評估用序列＝1.2 鎖定檔（至其末日）＋該核可版在鎖定檔末日之後的值。重疊日期（鎖定檔、及同單位較早的核可版）
+  差異超過門檻者記「版本不一致日」逐筆揭露：F1～F3 相對差 ＞0.1%，F4 絕對差 ＞0.01 個百分點；評估窗內 ＞5 日，或任一日匯率相對差 ＞1%／
+  殖利率絕對差 ＞0.10 個百分點 →「未完成（輸入不符）」。逾期（1.4(h)）eval_readiness()。
+  第二來源比對（12.1）second_source_check()：7232 對 EG51D01、7232 對 BP01D01 分別比對，只比兩者同日都有值的日期；缺值日另報不計門檻；
+  相對差 ＞0.1% 的日數 ＞ 該對有值日數 1% →「未完成（輸入不符）」（R-05 仍用 7232）。D 段（鎖定檔）同樣適用：second_source_locked()。
+  與引擎的介面：to_pandas()（日期 → float；None→NaN）供 c4a_engine.run_cell 的 fx（F1）與 cmt（F4）；MANIFEST_FX sha＝manifest_sha256()。
+
+七、本題專用日 K 複本（D-104 ③）：daily_copy_command() 只回傳呼叫 raw/tsd_extra/update_daily.py --out 的指令，本程式**不執行**；執行時機由總監另定。
+
+用法：
+  python3 -I -B agents/c4a/forward/tools/c4a_fetch.py run                       # 排程執行（18:30 台北；cron 每交易日呼叫，非排定日程式自行拒絕）
+  python3 -I -B agents/c4a/forward/tools/c4a_fetch.py mon-check <out_path>      # MON 核對（只印日期、計數、sha，不印匯率／殖利率數值）
+  python3 -I -B agents/c4a/forward/tools/c4a_fetch.py mon-approve <out_path> --by MON-C4A-xx
+  python3 -I -B agents/c4a/forward/tools/c4a_fetch.py status [--cutoff <UTC>] [--eval-date YYYY-MM-DD]
+  python3 -I -B agents/c4a/forward/tools/c4a_fetch.py daily-copy-cmd --tsd <tsd clone 路徑>   # 只印指令，不執行
+結束碼：0 完成；1 程式錯誤；2 拒跑（未發請求）；3 有單位未取得（被擋、錯誤、格式不符或逾時限）。
+"""
+from __future__ import annotations
+import argparse, contextlib, csv, datetime as dt, glob, gzip, hashlib, io, json, os, re, socket, sys, tempfile, time
+import urllib.error, urllib.parse, urllib.request
+from decimal import Decimal, InvalidOperation
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+C4A = os.path.dirname(os.path.dirname(HERE))                          # agents/c4a
+ROOT = os.path.realpath(os.path.join(C4A, '..', '..'))                 # research/tw_stock_selection
+
+# ---------------------------------------------------------------- 路徑（相對 root；寫死）
+FETCH_REL = 'agents/c4a/forward/tools/c4a_fetch.py'
+CONFIG_REL = 'agents/c4a/forward/config.json'
+APPROVAL_REL = 'agents/c4a/CODE_C4A.sha256'
+PIN_REL = 'agents/c4a/forward/tools/approval_pin.txt'
+DECISIONS_REL = 'governance/DECISIONS.md'
+FORWARD_REL = 'agents/c4a/forward'
+DATA_REL = 'agents/c4a/forward/data'
+MANIFEST_REL = 'agents/c4a/forward/MANIFEST_FX.csv'
+HOLIDAY_REL = 'raw/official/twse_holiday'
+UPDATE_DAILY_REL = 'raw/tsd_extra/update_daily.py'
+UPDATE_DAILY_SHA = 'e56438a89433f2ff6327b63f5398f55d59260704b3f16c43021812d70928923e'   # D-103 P1
+DAILY_COPY_REL = 'agents/c4a/forward/data/daily'                                         # D-104 ③（--out 目標；待裁決 Q8）
+
+PIN_RX = re.compile(rb"APPROVAL_FILE_SHA256 = '([0-9a-f]{64})'\n")
+DEC_ROW_RX = re.compile(r'^\| \d{4}-\d{2}-\d{2} \| (D-\d{3,}) \|')
+PO_MARKER = '產品擁有者核准美國財政部殖利率為本題可用來源'                      # PREREG 4.0 逐字
+PO_NEG = ('查無', '未核准', '不核准', '不同意', '撤銷', '尚未', '未決', '否決', '停用')
+MODE_PROD, MODE_TEST = 'production', 'test'
+
+# ---------------------------------------------------------------- 版本單位（1.4(a)(f)、1.2）
+CBC = 'https://www.cbc.gov.tw/public/data/OpenData/'
+UNITS = {
+    'F1': dict(url=CBC + '外匯局/FTDOpenData015.csv',
+               enc='https://www.cbc.gov.tw/public/data/OpenData/%E5%A4%96%E5%8C%AF%E5%B1%80/FTDOpenData015.csv',
+               fname='FTDOpenData015.csv', kind='fx_plain',
+               locked='raw/ext_macro/cbc/7232_銀行間市場新臺幣對美元收盤匯率/FTDOpenData015.csv.gz',
+               locked_sha='7e68e47f01afcf8230d965889c48bf0ed11b88a4e8655c5a4e40faf18338da84', col='NTD/USD'),
+    'F2': dict(url=CBC + '經研處/EG51D01.csv',
+               enc='https://www.cbc.gov.tw/public/data/OpenData/%E7%B6%93%E7%A0%94%E8%99%95/EG51D01.csv',
+               fname='EG51D01.csv', kind='fx_quoted',
+               locked='raw/ext_macro/cbc/10818_美元即期匯率及遠期信用狀美金利率/EG51D01.csv.gz',
+               locked_sha='d8ae1620747ae39fb165c7cf77e9656aa1524c8822b2aed43d087029f63d6c76', col='美元即期匯率-銀行間收盤匯率(%)'),
+    'F3': dict(url=CBC + '經研處/BP01D01.csv',
+               enc='https://www.cbc.gov.tw/public/data/OpenData/%E7%B6%93%E7%A0%94%E8%99%95/BP01D01.csv',
+               fname='BP01D01.csv', kind='fx_quoted',
+               locked='raw/ext_macro/cbc/6563_我國與主要貿易對手通貨對美元之匯率/BP01D01.csv.gz',
+               locked_sha='7f1a0e1bf89226ece2256c623e93c77bf40b97b7226a19494e2b7a69ae14f3e0', col='新台幣NTD/USD'),
+}
+F4_URL = ('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{Y}/all'
+          '?type=daily_treasury_yield_curve&field_tdr_date_value={Y}&page&_format=csv')
+F4_LOCKED_DIR = 'raw/ext_usmkt/raw_dl/ustreasury'
+F4_LOCKED_YEARS = tuple(range(2007, 2027))
+F4_LOCKED_CONCAT_SHA = '8d2f4d8148f4516ac5c464230432bfe561072af57f4f5349d37aed3a6417071f'   # 1.2（只限 U1）
+CMT_COL = '3 Mo'
+ALLOWED_HOSTS = ('www.cbc.gov.tw', 'home.treasury.gov')
+HOST_DAILY_CAP = {'www.cbc.gov.tw': 12, 'home.treasury.gov': 8, 'www.twse.com.tw': 3}       # 每台北日請求上限（證交所主站 ≤3；本程式不連）
+
+# ---------------------------------------------------------------- 參數（寫死）
+GAP_S = 3.2                       # 相鄰請求開始時間（PREREG ≥3 秒；取嚴 3.2）
+RETRY_GAP_S = 600                 # 同一單位重試間隔 ≥10 分鐘
+MAX_RETRIES = 3                   # 首次＋最多 3 次重試
+SCHED_HM = (18, 30)               # 台北 18:30
+WINDOW_S = 2 * 3600               # 排定時刻後 2 小時內
+TIMEOUT_S = 60
+BODY_MAX = 64 << 20
+UA = 'c4a-fetch/1.0 (research data pipeline)'
+TPE = dt.timezone(dt.timedelta(hours=8))
+F_EVAL_DATES = ('2027-12-31', '2028-12-31', '2029-12-31', '2030-12-31')    # 7.9
+EVAL_MAX_TD = 20                                                             # 1.4(d)(h)
+BASE_MONTH = '2027-02'            # 0.3 基期 B 所屬月份（15.2 順延時須改程式並重新核准；待裁決 Q5）
+FIRST_ROUTINE_MONTH = '2027-03'   # 1.4(d) 首次例行＝基期月份之次月
+FX_REL_TH, FX_REL_HARD = Decimal('0.001'), Decimal('0.01')     # 1.4(g)：0.1%、1%
+CMT_ABS_TH, CMT_ABS_HARD = Decimal('0.01'), Decimal('0.10')    # 1.4(g)：0.01、0.10 個百分點
+MAX_INCONS_DAYS = 5
+SS_REL_TH, SS_FRAC = Decimal('0.001'), Decimal('0.01')         # 12.1
+ST_INCOMPLETE = '未完成（輸入不符）'
+
+MANIFEST_COLS = ['f_code', 'year', 'url_encoded', 'request_utc', 'schedule', 'http_status', 'n_bytes', 'sha256', 'out_path',
+                 'first_date', 'last_date', 'n_rows', 'header_sha256', 'result_code',
+                 'row_type', 'run_id', 'attempt', 'eval_date', 'spec', 'approval_mode', 'code_sha256', 'config_sha256',
+                 'mon_utc', 'mon_by', 'note']
+SCHED_ROUTINE, SCHED_EVAL = '例行', '評估'
+BLOCK_CODES = ('BLOCKED_403', 'BLOCKED_429', 'BLOCKED_307', 'BLOCKED_3XX', 'CHALLENGE')
+RETRY_CODES = ('HTTP_5XX', 'HTTP_4XX', 'TIMEOUT', 'NET_ERROR')
+
+
+class Refuse(RuntimeError):
+    """拒跑：核准、設定、鎖定檔、排程或路徑與 PREREG 不符；未發任何請求。"""
+
+
+class FormatError(ValueError):
+    """格式不符（1.4(f)）：表頭不同、日期不可解析或未遞增、值不是十進位字串。"""
+
+
+# ================================================================ 網址
+def encode_url(u):
+    return urllib.parse.quote(u, safe=':/?&=')
+
+
+def f4_url(year):
+    y = int(year)
+    return F4_URL.format(Y=y)
+
+
+for _k, _u in UNITS.items():
+    assert encode_url(_u['url']) == _u['enc'], _k                     # 編碼可逐位元重現（1.4(a)、k4）
+assert encode_url(f4_url(2027)) == f4_url(2027)
+
+
+def unit_url(code, year=None):
+    if code in UNITS:
+        if year is not None:
+            raise Refuse('%s 沒有年份' % code)
+        return UNITS[code]['enc']
+    if code == 'F4':
+        return encode_url(f4_url(year))
+    raise Refuse('未知版本單位 %r' % code)
+
+
+def unit_fname(code, year=None):
+    return UNITS[code]['fname'] if code in UNITS else 'par_yield_%d.csv' % int(year)
+
+
+def unit_key(code, year=None):
+    return code if code in UNITS else 'F4:%d' % int(year)
+
+
+# ================================================================ 小工具
+def sha256_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    return h.hexdigest()
+
+
+def _under(child, parent):
+    c, p = os.path.realpath(child), os.path.realpath(parent)
+    return c == p or c.startswith(p.rstrip(os.sep) + os.sep)
+
+
+def tmp_root_ok():
+    """比照 D-072 N1：暫存根不得是 /、repo 本身、repo 上層或位於 repo 內。"""
+    t = os.path.realpath(tempfile.gettempdir())
+    return t != os.path.dirname(t) and not _under(ROOT, t) and not _under(t, ROOT)
+
+
+def utc_iso(t):
+    return t.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def utc_stamp(t):
+    return t.astimezone(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+
+
+def parse_utc(s):
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', s or ''):
+        raise ValueError('UTC 時刻格式須為 YYYY-MM-DDTHH:MM:SSZ：%r' % s)
+    return dt.datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+
+
+def tpe_date(t):
+    return t.astimezone(TPE).date()
+
+
+# ================================================================ 執行環境（正式／測試）
+def urllib_transport(url, timeout=TIMEOUT_S, proxies=None):
+    """發一次 GET（不跟重導、不帶 cookie）。回 dict(status, ctype, body, kind, error)。kind：None／'timeout'／'net'。"""
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+    handlers = [_NoRedirect()]
+    if proxies is not None:
+        handlers.append(urllib.request.ProxyHandler(proxies))
+    opener = urllib.request.build_opener(*handlers)
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'text/csv,text/plain,*/*'}, method='GET')
+    try:
+        with opener.open(req, timeout=timeout) as r:
+            body = r.read(BODY_MAX + 1)
+            return dict(status=int(r.status), ctype=r.headers.get('Content-Type', '') or '', body=body, kind=None, error=None)
+    except urllib.error.HTTPError as e:
+        try:
+            body = e.read(BODY_MAX + 1) or b''
+        except Exception:
+            body = b''
+        return dict(status=int(e.code), ctype=(e.headers.get('Content-Type', '') if e.headers else ''), body=body, kind=None, error=None)
+    except (socket.timeout, TimeoutError) as e:
+        return dict(status=None, ctype='', body=b'', kind='timeout', error=str(e)[:200])
+    except urllib.error.URLError as e:
+        kind = 'timeout' if isinstance(getattr(e, 'reason', None), (socket.timeout, TimeoutError)) else 'net'
+        return dict(status=None, ctype='', body=b'', kind=kind, error=str(e)[:200])
+    except OSError as e:
+        return dict(status=None, ctype='', body=b'', kind='net', error=str(e)[:200])
+
+
+class Env:
+    """正式：Env()——root＝repo、transport／clock／sleep 不可注入。
+    測試：Env(root＝系統暫存目錄內、repo 外之資料夾, transport＝假傳輸, clock, sleep)——所有讀寫都在該 root 下（含合成鎖定檔、DECISIONS、核准檔），
+    不得使用真實傳輸（不連網）。比照 D-072 N1：暫存根不合格即拒絕。"""
+    def __init__(self, root=None, transport=None, clock=None, sleep=None, locked_sha=None):
+        self.lsha = {c: u['locked_sha'] for c, u in UNITS.items()}
+        self.lsha['F4'] = F4_LOCKED_CONCAT_SHA
+        if root is None:
+            if transport is not None or clock is not None or sleep is not None or locked_sha is not None:
+                raise Refuse('正式模式不得注入 transport／clock／sleep／locked_sha')
+            self.root, self.mode = ROOT, MODE_PROD
+            self.transport, self.clock, self.sleep = urllib_transport, time.time, time.sleep
+        else:
+            r = os.path.realpath(root)
+            if not tmp_root_ok():
+                raise Refuse('暫存根不合格（/、repo 本身、repo 上層或在 repo 內），不得使用測試模式')
+            if not _under(r, tempfile.gettempdir()) or r == os.path.realpath(tempfile.gettempdir()) or _under(r, ROOT):
+                raise Refuse('測試 root 須在系統暫存目錄內、且不在 repo 內：%s' % root)
+            if transport is None or transport is urllib_transport:
+                raise Refuse('測試模式須注入假傳輸，不得使用真實傳輸')
+            self.root, self.mode = r, MODE_TEST
+            if locked_sha:                                     # 測試模式：合成鎖定檔的 sha（只在暫存 root 內有效）
+                if set(locked_sha) - set(self.lsha):
+                    raise Refuse('locked_sha 鍵不合')
+                self.lsha.update(locked_sha)
+            self.transport, self.clock, self.sleep = transport, (clock or time.time), (sleep or time.sleep)
+
+    def p(self, rel):
+        return os.path.join(self.root, rel)
+
+    def now(self):
+        return dt.datetime.fromtimestamp(self.clock(), dt.timezone.utc)
+
+
+# ================================================================ 核准、設定、鎖定檔
+def load_pin(env):
+    p = env.p(PIN_REL)
+    if not os.path.isfile(p):
+        raise Refuse('找不到 approval_pin.txt（MON-C4A-B 尚未通過），一律拒跑')
+    with open(p, 'rb') as f:
+        raw = f.read()
+    m = PIN_RX.fullmatch(raw)
+    if not m:
+        raise Refuse('approval_pin.txt 未填或格式不符，拒跑')
+    return m.group(1).decode('ascii'), sha256_bytes(raw)
+
+
+def decision_rows(env):
+    p = env.p(DECISIONS_REL)
+    if not os.path.isfile(p):
+        raise Refuse('找不到 DECISIONS')
+    out = []
+    with open(p, encoding='utf-8') as f:
+        for ln in f:
+            m = DEC_ROW_RX.match(ln)
+            if m:
+                out.append((m.group(1), ln))
+    return out
+
+
+def check_decisions_approval(env, pin, pin_sha):
+    rows = [(d, ln) for d, ln in decision_rows(env) if 'CODE_C4A.sha256' in ln]
+    if not rows:
+        raise Refuse('DECISIONS 沒有任何 CODE_C4A.sha256 核定列，拒跑')
+    did, ln = rows[-1]
+    if ('CODE_C4A.sha256 %s' % pin) not in ln or ('approval_pin %s' % pin_sha) not in ln:
+        raise Refuse('DECISIONS 最後一個提到 CODE_C4A.sha256 的列（%s）不是本核准檔與 pin 的核定，拒跑' % did)
+    if '撤銷' in ln or '停用' in ln:
+        raise Refuse('DECISIONS 最後一個 CODE_C4A.sha256 列（%s）含撤銷／停用，拒跑' % did)
+    return did
+
+
+def parse_approval_file(raw):
+    try:
+        txt = raw.decode('ascii')
+    except UnicodeDecodeError:
+        raise Refuse('核准檔不是純 ASCII')
+    if not txt.endswith('\n') or '\r' in txt:
+        raise Refuse('核准檔須以 LF 結尾、不得含 CR')
+    out = {}
+    for ln in txt[:-1].split('\n'):
+        m = re.fullmatch(r'([0-9a-f]{64})  (agents/c4a/[^\s]+)', ln)
+        if not m or '..' in m.group(2) or m.group(2) in out:
+            raise Refuse('核准檔行格式不符：%r' % ln)
+        out[m.group(2)] = m.group(1)
+    for need in (FETCH_REL, CONFIG_REL):
+        if need not in out:
+            raise Refuse('核准檔未列 %s（13.3：核准檔含本程式與 config.json sha），拒跑' % need)
+    return out
+
+
+def verify_approval(env):
+    pin, pin_sha = load_pin(env)
+    did = check_decisions_approval(env, pin, pin_sha)
+    p = env.p(APPROVAL_REL)
+    if not os.path.isfile(p):
+        raise Refuse('核准檔不存在（MON-C4A-B 尚未通過），拒跑')
+    with open(p, 'rb') as f:
+        raw = f.read()
+    got = sha256_bytes(raw)
+    if got != pin:
+        raise Refuse('核准檔 sha256 %s ≠ pin %s，拒跑' % (got, pin))
+    listed = parse_approval_file(raw)
+    for rel, sha in listed.items():
+        q = env.p(rel)
+        if not os.path.isfile(q) or sha256_file(q) != sha:
+            raise Refuse('%s 不存在或 sha256 與核准檔不符（程式或設定已改動），拒跑' % rel)
+    if env.mode == MODE_PROD and os.path.realpath(os.path.abspath(__file__)) != os.path.realpath(env.p(FETCH_REL)):
+        raise Refuse('執行中的程式不是 %s（不得執行複本），拒跑' % FETCH_REL)
+    return dict(approval_sha256=got, decisions_row=did, listed=listed)
+
+
+def load_config(env):
+    """1.4(b)：整檔須為 JSON 物件，只有 treasury_enabled 一鍵且為布林。"""
+    p = env.p(CONFIG_REL)
+    try:
+        with open(p, encoding='utf-8') as f:
+            cfg = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Refuse('config.json 無法讀取或不是 JSON：%s' % e)
+    if not isinstance(cfg, dict) or set(cfg) != {'treasury_enabled'} or not isinstance(cfg['treasury_enabled'], bool):
+        raise Refuse('config.json 須為 {"treasury_enabled": true|false}，不得有其他鍵')
+    return cfg
+
+
+def check_po_approval(env):
+    """U1 前提：DECISIONS 有產品擁有者核准列（逐字 PO_MARKER＋C4-A，且不含否定字詞）。回該列 D 編號；沒有 → Refuse。"""
+    for did, ln in decision_rows(env):
+        if PO_MARKER in ln and 'C4-A' in ln and not any(w in ln for w in PO_NEG):
+            return did
+    raise Refuse('config.json 為 treasury_enabled＝true（U1），但 DECISIONS 無產品擁有者核准列（「%s」），拒跑（4.0）' % PO_MARKER)
+
+
+def f4_locked_paths(env):
+    return [env.p('%s/par_yield_%d.csv' % (F4_LOCKED_DIR, y)) for y in F4_LOCKED_YEARS]
+
+
+def verify_locked(env, spec):
+    """1.2(c)：所用鎖定檔 sha 須與 1.2 相符，不符即停止。"""
+    for code, u in UNITS.items():
+        p = env.p(u['locked'])
+        if not os.path.isfile(p) or sha256_file(p) != env.lsha[code]:
+            raise Refuse('%s 鎖定檔 %s sha256 與 1.2 不符或不存在，拒跑' % (code, u['locked']))
+    if spec == 'U1':
+        h = hashlib.sha256()
+        for p in f4_locked_paths(env):
+            if not os.path.isfile(p):
+                raise Refuse('F4 鎖定檔缺 %s' % p)
+            with open(p, 'rb') as f:
+                h.update(f.read())
+        if h.hexdigest() != env.lsha['F4']:
+            raise Refuse('par_yield_2007～2026 串接 sha256 與 1.2 不符，拒跑')
+
+
+def startup(env):
+    """每次啟動：核准 → 設定（sha 已由核准檔核對）→ 規格 → U1 產品擁有者核准列 → 鎖定檔。任一不符 → Refuse（未發請求）。"""
+    ap = verify_approval(env)
+    cfg = load_config(env)
+    spec = 'U1' if cfg['treasury_enabled'] else 'U0'
+    po = check_po_approval(env) if spec == 'U1' else None
+    verify_locked(env, spec)
+    return dict(spec=spec, po_row=po, approval_sha256=ap['approval_sha256'], decisions_row=ap['decisions_row'],
+                code_sha256=ap['listed'][FETCH_REL], config_sha256=ap['listed'][CONFIG_REL])
+
+
+# ================================================================ 解析（1.4(f)）
+_DEC_RX = re.compile(r'-?\d+(\.\d+)?')
+
+
+def _dec(s, where, allow_neg=False):
+    if not _DEC_RX.fullmatch(s) or (s.startswith('-') and not allow_neg):
+        raise FormatError('%s：值不是十進位字串：%r' % (where, s))
+    return s
+
+
+def _ymd(s, where):
+    if not re.fullmatch(r'\d{8}', s):
+        raise FormatError('%s：日期不是 YYYYMMDD：%r' % (where, s))
+    try:
+        return dt.date(int(s[:4]), int(s[4:6]), int(s[6:])).isoformat()
+    except ValueError:
+        raise FormatError('%s：無效日期 %r' % (where, s))
+
+
+def _us_date(s, where):
+    m1 = re.fullmatch(r'(\d{2})/(\d{2})/(\d{4})', s); m2 = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})', s)
+    try:
+        if m1:
+            return dt.date(int(m1.group(3)), int(m1.group(1)), int(m1.group(2))).isoformat()
+        if m2:
+            return dt.date(int(m2.group(1)), int(m2.group(2)), int(m2.group(3))).isoformat()
+    except ValueError:
+        pass
+    raise FormatError('%s：日期格式不符 %r' % (where, s))
+
+
+def _text(raw):
+    try:
+        return raw.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        raise FormatError('不是 UTF-8')
+
+
+def parse_unit(code, raw):
+    """原樣位元組 → dict(header, header_sha256, rows=[(ISO 日期, 十進位字串或 None)], first_date, last_date, n_rows)。
+    表頭＝第一行文字（去 BOM、去行尾）；header_sha256＝其 UTF-8 位元組 sha256。日期須嚴格遞增（1.4(f)）。無值＝None。"""
+    if not raw:
+        raise FormatError('空檔')
+    txt = _text(raw)
+    lines = txt.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    header = lines[0]
+    rows = []
+    if code == 'F1':
+        if header.split(',') != ['日期', UNITS['F1']['col']]:
+            raise FormatError('F1 表頭不符')
+        for ln in lines[1:]:
+            if ln == '':
+                continue
+            p = ln.split(',')
+            if len(p) != 2:
+                raise FormatError('F1 列欄數不符')
+            v = p[1].strip()
+            rows.append((_ymd(p[0], 'F1'), None if v == '' else _dec(v, 'F1')))
+    elif code in ('F2', 'F3'):
+        rd = list(csv.reader(io.StringIO(txt)))
+        hdr = rd[0] if rd else []
+        col = UNITS[code]['col']
+        if hdr.count(col) != 1 or not hdr:
+            raise FormatError('%s 表頭無「%s」欄' % (code, col))
+        iv = hdr.index(col)
+        for r in rd[1:]:
+            if not r or all(c.strip() == '' for c in r):
+                continue
+            if len(r) != len(hdr):
+                raise FormatError('%s 列欄數不符' % code)
+            v = r[iv].strip()
+            rows.append((_ymd(r[0].strip(), code), None if v in ('', '-') else _dec(v, code)))
+    elif code == 'F4':
+        rd = list(csv.reader(io.StringIO(txt)))
+        hdr = [h.strip() for h in rd[0]] if rd else []
+        if 'Date' not in hdr or hdr.count(CMT_COL) != 1:
+            raise FormatError('F4 表頭無 Date 或「3 Mo」欄（欄名改變，12.1）')
+        i_d, i_v = hdr.index('Date'), hdr.index(CMT_COL)
+        for r in rd[1:]:
+            if not r or all(c.strip() == '' for c in r):
+                continue
+            if len(r) != len(hdr):
+                raise FormatError('F4 列欄數不符')
+            v = r[i_v].strip()
+            rows.append((_us_date(r[i_d].strip(), 'F4'), None if v in ('', 'N/A') else _dec(v, 'F4', allow_neg=True)))
+    else:
+        raise FormatError('未知單位 %r' % code)
+    if not rows:
+        raise FormatError('%s 無資料列' % code)
+    ds = [d for d, _ in rows]
+    if any(b <= a for a, b in zip(ds, ds[1:])):
+        raise FormatError('%s 日期未嚴格遞增（1.4(f)）' % code)
+    return dict(header=header, header_sha256=sha256_bytes(header.encode('utf-8')), rows=rows,
+                first_date=ds[0], last_date=ds[-1], n_rows=len(rows))
+
+
+def read_locked(env, code, year=None):
+    """1.2 鎖定檔（只讀；sha 先核對）→ parse_unit 結果。F4：year 為 None 時回 2007～2026 合併（rows 依日期），否則回該年（Y≥2027 → 2026 年檔，供表頭比對）。"""
+    if code in UNITS:
+        p = env.p(UNITS[code]['locked'])
+        if sha256_file(p) != env.lsha[code]:
+            raise Refuse('%s 鎖定檔 sha256 與 1.2 不符' % code)
+        with gzip.open(p, 'rb') as f:
+            return parse_unit(code, f.read())
+    verify_locked(env, 'U1')
+    paths = f4_locked_paths(env)
+    if year is not None:
+        y = min(int(year), F4_LOCKED_YEARS[-1])
+        with open(paths[F4_LOCKED_YEARS.index(y)], 'rb') as f:
+            return parse_unit('F4', f.read())
+    parts = []
+    for p in paths:
+        with open(p, 'rb') as f:
+            parts.append(parse_unit('F4', f.read()))
+    rows = [r for pt in parts for r in pt['rows']]
+    ds = [d for d, _ in rows]
+    if any(b <= a for a, b in zip(ds, ds[1:])):
+        raise FormatError('F4 鎖定檔跨年日期重複或未遞增')
+    return dict(header=parts[-1]['header'], header_sha256=parts[-1]['header_sha256'], rows=rows,
+                first_date=ds[0], last_date=ds[-1], n_rows=len(rows))
+
+
+def check_against_locked(env, code, year, raw):
+    """parse_unit＋表頭與鎖定檔表頭相同（不同 → FormatError 格式不符）。"""
+    got = parse_unit(code, raw)
+    lk = read_locked(env, code, year if code == 'F4' else None)
+    if got['header'] != lk['header']:
+        raise FormatError('%s 表頭與 1.2 鎖定檔表頭不同（格式不符）' % code)
+    return got
+
+
+# ================================================================ 市場日曆（排程用）
+def load_holidays(env, years):
+    """證交所 holidaySchedule JSON（只讀；最新抓取資料夾優先，以該資料夾 SHA256SUMS 驗證）。名稱含「交易日」者為交易日，其餘為休市。缺年份 → Refuse。"""
+    hol = set()
+    for y in sorted(set(int(x) for x in years)):
+        cands = sorted(glob.glob(os.path.join(env.p(HOLIDAY_REL), '*', 'twse_holidaySchedule_%d.json' % y)))
+        if not cands:
+            raise Refuse('休市日檔缺 %d 年，無法判定市場交易日，拒跑（待裁決 Q4）' % y)
+        p = cands[-1]
+        sums = os.path.join(os.path.dirname(p), 'SHA256SUMS')
+        ok = False
+        if os.path.isfile(sums):
+            with open(sums, encoding='utf-8') as f:
+                for ln in f:
+                    t = ln.split()
+                    if len(t) >= 2 and t[1] == os.path.basename(p):
+                        ok = (t[0] == sha256_file(p))
+        if not ok:
+            raise Refuse('休市日檔 %s 未列於 SHA256SUMS 或 sha 不符，拒跑' % os.path.basename(p))
+        with open(p, encoding='utf-8') as f:
+            d = json.load(f)
+        for r in d.get('data') or []:
+            if len(r) >= 2 and '交易日' not in str(r[1]):
+                try:
+                    hol.add(dt.date.fromisoformat(str(r[0])[:10]))
+                except ValueError:
+                    pass
+    return hol
+
+
+def is_td(d, hol):
+    return d.weekday() < 5 and d not in hol
+
+
+def tds_after(d, n, hol):
+    out, x = [], d
+    while len(out) < n:
+        x += dt.timedelta(days=1)
+        if is_td(x, hol):
+            out.append(x)
+    return out
+
+
+def last_td_on_or_before(d, hol):
+    x = d
+    while not is_td(x, hol):
+        x -= dt.timedelta(days=1)
+    return x
+
+
+def nth_td_of_month(y, m, n, hol):
+    x, k = dt.date(y, m, 1), 0
+    while x.month == m:
+        if is_td(x, hol):
+            k += 1
+            if k == n:
+                return x
+        x += dt.timedelta(days=1)
+    return None
+
+
+def eval_days(env, eval_date):
+    """評估日之後第 1～20 個市場交易日（含）。"""
+    e = dt.date.fromisoformat(eval_date)
+    hol = load_holidays(env, [e.year, e.year + 1])
+    return tds_after(e, EVAL_MAX_TD, hol), last_td_on_or_before(e, hol)
+
+
+def classify_schedule(env, t):
+    """回 (排程類別, 評估日或 '')；不符排程 → Refuse。"""
+    lt = t.astimezone(TPE); today = lt.date()
+    hol = load_holidays(env, [today.year])
+    if not is_td(today, hol):
+        raise Refuse('今日（台北 %s）不是市場交易日，不執行' % today)
+    st = dt.datetime(today.year, today.month, today.day, SCHED_HM[0], SCHED_HM[1], tzinfo=TPE)
+    if not (st <= lt < st + dt.timedelta(seconds=WINDOW_S)):
+        raise Refuse('執行時刻 %s（台北）不在 18:30 後 2 小時內，不執行' % lt.strftime('%H:%M'))
+    for e in F_EVAL_DATES:
+        ed = dt.date.fromisoformat(e)
+        if ed < today <= ed + dt.timedelta(days=60):          # 20 個市場交易日必在 60 個日曆天內
+            days, _ = eval_days(env, e)
+            if today in days:
+                return SCHED_EVAL, e
+    if today.strftime('%Y-%m') >= FIRST_ROUTINE_MONTH and nth_td_of_month(today.year, today.month, 3, hol) == today:
+        return SCHED_ROUTINE, ''
+    raise Refuse('今日（台北 %s）不是例行（每月第 3 個市場交易日）或評估排程日，不執行' % today)
+
+
+# ================================================================ MANIFEST_FX（只追加）
+def read_manifest(env):
+    p = env.p(MANIFEST_REL)
+    if not os.path.exists(p):
+        return []
+    with open(p, 'rb') as f:
+        raw = f.read()
+    txt = raw.decode('utf-8')
+    if not txt.endswith('\n') or '\r' in txt:
+        raise Refuse('MANIFEST_FX.csv 不以 LF 結尾或含 CR（疑遭改動），拒跑')
+    rd = list(csv.reader(io.StringIO(txt)))
+    if not rd or rd[0] != MANIFEST_COLS:
+        raise Refuse('MANIFEST_FX.csv 表頭與程式不符（疑遭改動），拒跑')
+    out = []
+    for r in rd[1:]:
+        if len(r) != len(MANIFEST_COLS):
+            raise Refuse('MANIFEST_FX.csv 列欄數不符，拒跑')
+        out.append(dict(zip(MANIFEST_COLS, r)))
+    return out
+
+
+def manifest_sha256(env):
+    return sha256_file(env.p(MANIFEST_REL))
+
+
+def append_manifest(env, row):
+    """只追加一列；檔不存在則以 'x' 建立並寫表頭。不改既有內容。"""
+    p = env.p(MANIFEST_REL)
+    if not _under(p, env.p(FORWARD_REL)) or _under(p, env.p('raw')):
+        raise Refuse('MANIFEST_FX 路徑不合')
+    read_manifest(env)                              # 既有內容先核對
+    buf = io.StringIO(); w = csv.writer(buf, lineterminator='\n')
+    if not os.path.exists(p):
+        w.writerow(MANIFEST_COLS)
+        with open(p, 'x', encoding='utf-8', newline='') as f:
+            f.write(buf.getvalue())
+        buf = io.StringIO(); w = csv.writer(buf, lineterminator='\n')
+    full = {k: '' for k in MANIFEST_COLS}
+    for k, v in row.items():
+        if k not in full:
+            raise Refuse('MANIFEST 欄位不合：%s' % k)
+        full[k] = '' if v is None else str(v)
+    w.writerow([full[k] for k in MANIFEST_COLS])
+    with open(p, 'a', encoding='utf-8', newline='') as f:
+        f.write(buf.getvalue())
+
+
+@contextlib.contextmanager
+def manifest_lock(env):
+    import fcntl
+    os.makedirs(env.p(FORWARD_REL), exist_ok=True)
+    with open(env.p(MANIFEST_REL + '.lock'), 'a') as lk:
+        try:
+            fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Refuse('另一個 c4a_fetch 程序執行中（單程序），拒跑')
+        try:
+            yield
+        finally:
+            fcntl.flock(lk, fcntl.LOCK_UN)
+
+
+# ================================================================ 請求
+def classify_response(resp):
+    """回結果碼：OK（待解析）、BLOCK_CODES 之一、RETRY_CODES 之一、或 FORMAT_MISMATCH（空本體）。"""
+    if resp.get('kind') == 'timeout':
+        return 'TIMEOUT'
+    if resp.get('kind') == 'net' or resp.get('status') is None:
+        return 'NET_ERROR'
+    s = int(resp['status'])
+    if s == 403:
+        return 'BLOCKED_403'
+    if s == 429:
+        return 'BLOCKED_429'
+    if s == 307:
+        return 'BLOCKED_307'
+    if 300 <= s < 400:
+        return 'BLOCKED_3XX'
+    if s >= 500:
+        return 'HTTP_5XX'
+    if s != 200:
+        return 'HTTP_4XX' if 400 <= s < 500 else 'NET_ERROR'
+    body = resp.get('body') or b''
+    head = body[:4096].lstrip(b'\xef\xbb\xbf \t\r\n').lower()
+    if head.startswith(b'<') or b'<html' in head or b'captcha' in head or b'challenge' in head or b'access denied' in head:
+        return 'CHALLENGE'
+    if len(body) > BODY_MAX:
+        return 'FORMAT_MISMATCH'
+    if not body:
+        return 'FORMAT_MISMATCH'
+    return 'OK'
+
+
+class Fetcher:
+    def __init__(self, env, st, schedule, eval_date, run_id):
+        self.env, self.st, self.schedule, self.eval_date, self.run_id = env, st, schedule, eval_date, run_id
+        self.last_req = None
+        self.host_count = {}
+
+    def _gap(self):
+        if self.last_req is not None:
+            d = GAP_S - (self.env.clock() - self.last_req)
+            if d > 0:
+                self.env.sleep(d)
+
+    def base_row(self, code, year, url, attempt):
+        return dict(f_code=code, year=('' if year is None else int(year)), url_encoded=url, schedule=self.schedule,
+                    run_id=self.run_id, attempt=attempt, eval_date=self.eval_date, spec=self.st['spec'],
+                    approval_mode=self.env.mode, code_sha256=self.st['code_sha256'], config_sha256=self.st['config_sha256'])
+
+    def request(self, code, year, attempt):
+        url = unit_url(code, year)
+        u = urllib.parse.urlsplit(url)
+        if u.scheme != 'https' or u.hostname not in ALLOWED_HOSTS:
+            raise Refuse('網址不在白名單：%s' % url)
+        if code == 'F4' and self.st['spec'] != 'U1':
+            raise Refuse('U0 不得請求 F4')
+        cap = HOST_DAILY_CAP.get(u.hostname, 0)
+        if self.host_count.get(u.hostname, 0) >= cap:
+            raise Refuse('%s 本日請求已達上限 %d' % (u.hostname, cap))
+        self._gap()
+        t0 = self.env.clock(); self.last_req = t0
+        self.host_count[u.hostname] = self.host_count.get(u.hostname, 0) + 1
+        treq = dt.datetime.fromtimestamp(t0, dt.timezone.utc)
+        resp = self.env.transport(url)
+        code_r = classify_response(resp)
+        row = self.base_row(code, year, url, attempt)
+        row.update(request_utc=utc_iso(treq), http_status=('' if resp.get('status') is None else resp['status']),
+                   n_bytes=len(resp.get('body') or b''), row_type='fetch')
+        if code_r == 'OK':
+            body = resp['body']
+            d = self.env.p('%s/%s' % (DATA_REL, code))
+            os.makedirs(d, exist_ok=True)
+            out = os.path.join(d, '%s_%s' % (utc_stamp(treq), unit_fname(code, year)))
+            if not _under(out, self.env.p(DATA_REL)) or _under(out, self.env.p('raw')):
+                raise Refuse('輸出路徑不合：%s' % out)
+            with open(out, 'xb') as f:                    # 不覆寫既有檔
+                f.write(body)
+            row.update(sha256=sha256_bytes(body), out_path=os.path.relpath(out, self.env.root))
+            try:
+                pr = check_against_locked(self.env, code, year, body)
+                row.update(first_date=pr['first_date'], last_date=pr['last_date'], n_rows=pr['n_rows'],
+                           header_sha256=pr['header_sha256'], result_code='OK')
+            except FormatError as e:
+                code_r = 'FORMAT_MISMATCH'
+                row.update(result_code=code_r, note=str(e)[:200])
+        else:
+            row.update(result_code=code_r, note=(resp.get('error') or '')[:200])
+        append_manifest(self.env, row)
+        return code_r, t0
+
+    def skip(self, code, year, why, attempt):
+        row = self.base_row(code, year, unit_url(code, year), attempt)
+        row.update(request_utc=utc_iso(self.env.now()), row_type='skip', result_code=why)
+        append_manifest(self.env, row)
+
+
+def plan_units(spec, t):
+    units = [('F1', None), ('F2', None), ('F3', None)]
+    if spec == 'U1':
+        y = tpe_date(t).year
+        units += [('F4', y - 1), ('F4', y)]
+    return units
+
+
+def ran_today(rows, today):
+    return [r for r in rows if r['row_type'] in ('fetch', 'skip') and tpe_date(parse_utc(r['request_utc'])) == today]
+
+
+def run(env):
+    """排程執行。回 (結束碼, 摘要 dict)。拒跑 → Refuse（未發請求、不寫 MANIFEST）。"""
+    st = startup(env)
+    t = env.now()
+    schedule, eval_date = classify_schedule(env, t)
+    today = tpe_date(t)
+    deadline = dt.datetime(today.year, today.month, today.day, SCHED_HM[0], SCHED_HM[1], tzinfo=TPE) + dt.timedelta(seconds=WINDOW_S)
+    with manifest_lock(env):
+        rows = read_manifest(env)
+        if ran_today(rows, today):
+            raise Refuse('台北 %s 已執行過（每個市場交易日最多一次），拒跑' % today)
+        if schedule == SCHED_EVAL and st['spec'] == 'U0':
+            days, oos_end = eval_days(env, eval_date)
+            ch = choose_version(rows, 'F1', None, utc_iso(t))
+            if ch is not None and ch['last_date'] >= oos_end.isoformat():
+                raise Refuse('評估日 %s：F1 已有涵蓋評估窗末日 %s 的 MON 核可版，評估抓取已完成，不再抓' % (eval_date, oos_end))
+        F = Fetcher(env, st, schedule, eval_date, utc_stamp(t))
+        pending = plan_units(st['spec'], t)
+        last = {}
+        result = {unit_key(c, y): None for c, y in pending}
+        attempt = 0
+        while pending:
+            nxt = []
+            for i, (c, y) in enumerate(pending):
+                k = unit_key(c, y)
+                if attempt > 0:
+                    w = last[k] + RETRY_GAP_S - env.clock()
+                    if w > 0:
+                        env.sleep(w)
+                if env.now() >= deadline or tpe_date(env.now()) != today:
+                    F.skip(c, y, 'SKIPPED_DEADLINE', attempt); result[k] = 'SKIPPED_DEADLINE'
+                    continue
+                code_r, t0 = F.request(c, y, attempt)
+                last[k] = t0; result[k] = code_r
+                if code_r in BLOCK_CODES:                                  # 立即停止，不重試
+                    rest = pending[i + 1:] + nxt
+                    for c2, y2 in rest:
+                        F.skip(c2, y2, 'SKIPPED_BLOCKED', attempt)
+                    return 3, dict(stopped=code_r, schedule=schedule, eval_date=eval_date, spec=st['spec'], result=result)
+                if code_r in RETRY_CODES and attempt < MAX_RETRIES:
+                    nxt.append((c, y))
+            pending = nxt; attempt += 1
+    bad = [k for k, v in result.items() if v != 'OK']
+    return (3 if bad else 0), dict(schedule=schedule, eval_date=eval_date, spec=st['spec'], result=result)
+
+
+# ================================================================ MON 核對（1.4(f)）與核可
+def _diff(code, new, old):
+    a, b = Decimal(new), Decimal(old)
+    if code == 'F4':
+        return abs(a - b)
+    if b == 0:
+        return Decimal('Infinity')
+    return abs(a - b) / abs(b)
+
+
+def _thresholds(code):
+    return (CMT_ABS_TH, CMT_ABS_HARD) if code == 'F4' else (FX_REL_TH, FX_REL_HARD)
+
+
+def overlap_diffs(code, new_rows, old_rows, upto=None):
+    """重疊日期（兩者都有值；upto 為 None 或日期 ≤ upto）中差異超過門檻者 → [(日期, 差異)]。"""
+    th, _ = _thresholds(code)
+    old = {d: v for d, v in old_rows if v is not None and (upto is None or d <= upto)}
+    out = []
+    for d, v in new_rows:
+        if v is not None and d in old:
+            x = _diff(code, v, old[d])
+            if x > th:
+                out.append((d, x))
+    return out
+
+
+def find_fetch_row(rows, out_path):
+    hit = [r for r in rows if r['row_type'] == 'fetch' and r['out_path'] == out_path]
+    if len(hit) != 1:
+        raise Refuse('MANIFEST_FX 中 out_path＝%s 的抓取列數為 %d（須恰為 1）' % (out_path, len(hit)))
+    return hit[0]
+
+
+def approved(rows):
+    """{(out_path, sha256): mon_utc}（每檔只認第一筆 mon_ok）。"""
+    out = {}
+    for r in rows:
+        if r['row_type'] == 'mon_ok':
+            out.setdefault((r['out_path'], r['sha256']), r['mon_utc'])
+    return out
+
+
+def approved_versions(rows, code, year, cutoff):
+    """請求 UTC 與 MON 核可 UTC 都嚴格早於 cutoff 的核可版（依請求 UTC 排序）。"""
+    ap = approved(rows); yk = '' if year is None else str(int(year))
+    out = [r for r in rows if r['row_type'] == 'fetch' and r['result_code'] == 'OK' and r['f_code'] == code and r['year'] == yk
+           and (r['out_path'], r['sha256']) in ap and r['request_utc'] < cutoff and ap[(r['out_path'], r['sha256'])] < cutoff]
+    return sorted(out, key=lambda r: r['request_utc'])
+
+
+def choose_version(rows, code, year, cutoff):
+    v = approved_versions(rows, code, year, cutoff)
+    return v[-1] if v else None
+
+
+def load_version(env, row):
+    p = env.p(row['out_path'])
+    if not _under(p, env.p(DATA_REL)):
+        raise Refuse('版本檔不在 data/ 底下')
+    with open(p, 'rb') as f:
+        raw = f.read()
+    if sha256_bytes(raw) != row['sha256']:
+        raise Refuse('%s sha256 與 MANIFEST_FX 不符' % row['out_path'])
+    return parse_unit(row['f_code'], raw)
+
+
+def mon_check(env, out_path):
+    """1.4(f)。回 dict(ok, problems, incons_locked, incons_prev, ...)；不印、不回傳任何匯率／殖利率數值（只日期與差異量）。"""
+    rows = read_manifest(env)
+    r = find_fetch_row(rows, out_path)
+    probs = []
+    if r['result_code'] != 'OK':
+        probs.append('抓取結果碼 %s，不可核可' % r['result_code'])
+    if (r['out_path'], r['sha256']) in approved(rows):
+        probs.append('已核可過')
+    code = r['f_code']; year = int(r['year']) if r['year'] else None
+    p = env.p(out_path)
+    if not os.path.isfile(p):
+        return dict(ok=False, problems=probs + ['檔案不存在'])
+    with open(p, 'rb') as f:
+        raw = f.read()
+    if sha256_bytes(raw) != r['sha256'] or str(len(raw)) != r['n_bytes']:
+        probs.append('sha256 或位元組數與 MANIFEST_FX 不符')
+    try:
+        pr = check_against_locked(env, code, year, raw)
+    except FormatError as e:
+        return dict(ok=False, problems=probs + ['格式不符：%s' % e])
+    for k in ('first_date', 'last_date', 'header_sha256'):
+        if str(pr[k]) != r[k]:
+            probs.append('%s 與 MANIFEST_FX 不符' % k)
+    if str(pr['n_rows']) != r['n_rows']:
+        probs.append('n_rows 與 MANIFEST_FX 不符')
+    lk = read_locked(env, code)
+    inc_l = overlap_diffs(code, pr['rows'], lk['rows'], upto=lk['last_date'])
+    prevs = [x for x in approved_versions(rows, code, year, '9999-12-31T23:59:59Z') if x['request_utc'] < r['request_utc']]
+    prev = prevs[-1] if prevs else None                     # 前一 MON 核可版
+    inc_p = overlap_diffs(code, pr['rows'], load_version(env, prev)['rows']) if prev else []
+    return dict(ok=not probs, problems=probs, f_code=code, year=year, first_date=pr['first_date'], last_date=pr['last_date'],
+                n_rows=pr['n_rows'], sha256=r['sha256'], prev_approved=(prev['out_path'] if prev else None),
+                incons_locked=[(d, str(x)) for d, x in inc_l], incons_prev=[(d, str(x)) for d, x in inc_p])
+
+
+def mon_approve(env, out_path, by):
+    if not re.fullmatch(r'MON[-A-Za-z0-9]{1,40}', by or ''):
+        raise Refuse('--by 須為 MON 稽核代號（如 MON-C4A-F1）')
+    st = startup(env)
+    with manifest_lock(env):
+        rep = mon_check(env, out_path)
+        if not rep['ok']:
+            return rep
+        r = find_fetch_row(read_manifest(env), out_path)
+        append_manifest(env, dict(f_code=r['f_code'], year=r['year'], url_encoded=r['url_encoded'], request_utc=r['request_utc'],
+                                  schedule=r['schedule'], sha256=r['sha256'], out_path=r['out_path'], first_date=r['first_date'],
+                                  last_date=r['last_date'], n_rows=r['n_rows'], header_sha256=r['header_sha256'], result_code='MON_OK',
+                                  row_type='mon_ok', run_id=r['run_id'], spec=st['spec'], approval_mode=env.mode,
+                                  code_sha256=st['code_sha256'], config_sha256=st['config_sha256'],
+                                  mon_utc=utc_iso(env.now()), mon_by=by))
+    rep['approved'] = True
+    return rep
+
+
+# ================================================================ 版本拼接（1.4(g)）與第二來源（12.1）
+def _in(d, window):
+    return window is None or (window[0] <= d <= window[1])
+
+
+def assemble(env, code, cutoff, window=None, rows=None, f4_years=None):
+    """1.4(g)。code＝F1／F2／F3，或 F4（f4_years＝需要的年份；預設 2026～cutoff 年）。window＝(首日, 末日) 含兩端（評估窗）。
+    回 dict(series＝[(日期, 十進位字串或 None)] 依日期, locked_end, chosen＝[out_path], incons＝[(日期, 差異, 對照)], status, reasons, last_date)。
+    status＝'ok' 或 ST_INCOMPLETE（版本不一致超限）。涵蓋與逾期另由 eval_readiness() 判定。"""
+    rows = read_manifest(env) if rows is None else rows
+    parse_utc(cutoff)
+    lk = read_locked(env, code)
+    lend = lk['last_date']
+    series = dict(lk['rows'])
+    chosen, incons = [], {}
+    if code == 'F4':
+        ys = f4_years if f4_years is not None else range(F4_LOCKED_YEARS[-1], parse_utc(cutoff).year + 1)
+        keys = [('F4', int(y)) for y in ys]
+    else:
+        keys = [(code, None)]
+    for c, y in keys:
+        ch = choose_version(rows, c, y, cutoff)
+        if ch is None:
+            continue
+        v = load_version(env, ch)
+        chosen.append(ch['out_path'])
+        for d, x in overlap_diffs(code, v['rows'], lk['rows'], upto=lend):
+            incons.setdefault(d, []).append((x, 'locked'))
+        for older in approved_versions(rows, c, y, cutoff)[:-1]:
+            for d, x in overlap_diffs(code, v['rows'], load_version(env, older)['rows']):
+                incons.setdefault(d, []).append((x, older['out_path']))
+        for d, val in v['rows']:
+            if d > lend:
+                series[d] = val
+    th, hard = _thresholds(code)
+    inc_list = sorted((d, max(x for x, _ in lst), [w for _, w in lst]) for d, lst in incons.items())
+    in_win = [(d, x) for d, x, _ in inc_list if _in(d, window)]
+    reasons = []
+    if len(in_win) > MAX_INCONS_DAYS:
+        reasons.append('評估窗內版本不一致日 %d ＞%d' % (len(in_win), MAX_INCONS_DAYS))
+    big = [d for d, x in in_win if x > hard]
+    if big:
+        reasons.append('評估窗內有 %d 日差異超過 %s（首例 %s）' % (len(big), hard, big[0]))
+    ser = sorted(series.items())
+    return dict(code=code, series=ser, locked_end=lend, chosen=chosen, incons=inc_list, n_incons_window=len(in_win),
+                status=(ST_INCOMPLETE if reasons else 'ok'), reasons=reasons, last_date=(ser[-1][0] if ser else None), cutoff=cutoff)
+
+
+def second_source_check(main, other, window, dates=None):
+    """12.1：main＝7232 序列、other＝EG51D01 或 BP01D01 序列（[(日期, 值或 None)]）。只比兩者同日都有值的日期（window 內，含兩端；
+    dates 給定時只限其中的日期，例如市場日曆）。缺值日另報不計門檻。相對差＝|other−main|／main。
+    相對差 ＞0.1% 的日數 ＞ 有值日數 × 1% → ST_INCOMPLETE。有值日數 0 → 'ok'（F2／F3 落後不影響執行），另以 n_both 揭露。"""
+    m = {d: v for d, v in main if _in(d, window)}
+    o = {d: v for d, v in other if _in(d, window)}
+    universe = sorted(set(dates) if dates is not None else (set(m) | set(o)))
+    universe = [d for d in universe if _in(d, window)]
+    both, miss, over = [], [], []
+    for d in universe:
+        a, b = m.get(d), o.get(d)
+        if a is None or b is None:
+            miss.append(d); continue
+        both.append(d)
+        if Decimal(a) == 0 or abs(Decimal(b) - Decimal(a)) / abs(Decimal(a)) > SS_REL_TH:
+            over.append(d)
+    bad = Decimal(len(over)) > SS_FRAC * Decimal(len(both))
+    return dict(n_dates=len(universe), n_both=len(both), n_missing=len(miss), n_over=len(over), over_dates=over,
+                status=(ST_INCOMPLETE if bad else 'ok'))
+
+
+def second_source_locked(env, window=('2008-01-02', '2026-11-20'), dates=None):
+    """D 段（只用 1.2 鎖定檔；6.1、12.1）：7232 對 EG51D01、7232 對 BP01D01。"""
+    f1, f2, f3 = (read_locked(env, c)['rows'] for c in ('F1', 'F2', 'F3'))
+    return dict(EG51D01=second_source_check(f1, f2, window, dates), BP01D01=second_source_check(f1, f3, window, dates))
+
+
+def eval_readiness(env, spec, eval_date, now=None, cutoff=None, rows=None):
+    """1.4(d)(h)（匯率／CMT 部分；E50 另由 c4a_e50_ext 與 MON 判定）。
+    ready：F1 核可版涵蓋評估窗末日，且（U1）2027～末日年份每年都有核可版。now 已過評估日之後第 20 個市場交易日（台北日期）仍未 ready → 'overdue'（未完成，終局）。"""
+    if eval_date not in F_EVAL_DATES:
+        raise Refuse('評估日須為 %s 之一' % (F_EVAL_DATES,))
+    rows = read_manifest(env) if rows is None else rows
+    now = now or env.now()
+    cutoff = cutoff or utc_iso(now)
+    days, oos_end = eval_days(env, eval_date)
+    f1 = choose_version(rows, 'F1', None, cutoff)
+    f1_ok = f1 is not None and f1['last_date'] >= oos_end.isoformat()
+    years = list(range(int(BASE_MONTH[:4]), oos_end.year + 1)) if spec == 'U1' else []
+    f4 = {y: choose_version(rows, 'F4', y, cutoff) for y in years}
+    f4_missing = [y for y, r in f4.items() if r is None]
+    ready = f1_ok and not f4_missing
+    over = tpe_date(now) > days[-1]
+    status = 'ready_fx' if ready else ('overdue：' + ST_INCOMPLETE if over else 'pending')
+    return dict(eval_date=eval_date, oos_end=oos_end.isoformat(), day20=days[-1].isoformat(), f1_version=(f1['out_path'] if f1 else None),
+                f1_last=(f1['last_date'] if f1 else None), f4_missing_years=f4_missing,
+                status=status)
+
+
+def to_pandas(series):
+    """[(日期, 十進位字串或 None)] → pd.Series（DatetimeIndex → float64；None→NaN）；供 c4a_engine（fx：F1；cmt：F4）。"""
+    import numpy as np
+    import pandas as pd
+    return pd.Series([np.nan if v is None else float(v) for _, v in series], index=pd.DatetimeIndex([d for d, _ in series]), dtype=float)
+
+
+# ================================================================ 本題專用日 K 複本（D-104 ③；只組指令，不執行）
+def daily_copy_command(tsd_repo, root=ROOT):
+    """回 dict(argv, env_add, note)。本程式不執行此指令（執行時機由總監另定）。
+    指令：python3 -I -B raw/tsd_extra/update_daily.py <tsd clone> --out agents/c4a/forward/data/daily --only daily
+    update_daily.py sha 須為 D-103 P1 所記值；tsd clone 不得在 raw/ 底下（不碰共用 clone）。
+    注意：update_daily.py 遇本機缺 blob 時會 git fetch 補抓（網路動作），且會在 --out 下寫 daily/ 與 manifest.json；
+    c4a_e50_ext.py 的 --daily 屆時為 agents/c4a/forward/data/daily/daily（待裁決 Q8）。"""
+    upd = os.path.join(root, UPDATE_DAILY_REL)
+    if not os.path.isfile(upd) or sha256_file(upd) != UPDATE_DAILY_SHA:
+        raise Refuse('update_daily.py sha256 與 D-103 P1 所記不符或不存在')
+    repo = os.path.realpath(tsd_repo)
+    if _under(repo, os.path.join(root, 'raw')):
+        raise Refuse('tsd clone 不得在 raw/ 底下（不碰共用 clone）')
+    out = os.path.join(root, DAILY_COPY_REL)
+    return dict(argv=[sys.executable, '-I', '-B', upd, repo, '--out', out, '--only', 'daily'],
+                env_add={'GIT_NO_LAZY_FETCH': '1'},
+                note='不由 c4a_fetch 執行；執行時機由總監另定（D-104 ③）。update_daily 可能 git fetch 補抓 blob。')
+
+
+# ================================================================ CLI
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='C4-A 前推匯率／CMT 抓取（PREREG 1.4）；模式只由 config.json 決定')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    sub.add_parser('run')
+    a1 = sub.add_parser('mon-check'); a1.add_argument('out_path')
+    a2 = sub.add_parser('mon-approve'); a2.add_argument('out_path'); a2.add_argument('--by', required=True)
+    a3 = sub.add_parser('status'); a3.add_argument('--cutoff'); a3.add_argument('--eval-date')
+    a4 = sub.add_parser('daily-copy-cmd'); a4.add_argument('--tsd', required=True)
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == 'daily-copy-cmd':
+            c = daily_copy_command(a.tsd)
+            print(' '.join(['%s=%s' % kv for kv in c['env_add'].items()] + c['argv']))
+            print('# ' + c['note'])
+            return 0
+        env = Env()
+        if a.cmd == 'run':
+            rc, info = run(env)
+            print(json.dumps(info, ensure_ascii=False))
+            return rc
+        if a.cmd == 'mon-check':
+            startup(env)
+            rep = mon_check(env, a.out_path)
+            print(json.dumps(rep, ensure_ascii=False))
+            return 0 if rep['ok'] else 3
+        if a.cmd == 'mon-approve':
+            rep = mon_approve(env, a.out_path, a.by)
+            print(json.dumps({k: v for k, v in rep.items()}, ensure_ascii=False))
+            return 0 if rep.get('approved') else 3
+        if a.cmd == 'status':
+            st = startup(env)
+            cutoff = a.cutoff or utc_iso(env.now())
+            out = {}
+            for code in ('F1', 'F2', 'F3') + (('F4',) if st['spec'] == 'U1' else ()):
+                r = assemble(env, code, cutoff)
+                out[code] = dict(chosen=r['chosen'], locked_end=r['locked_end'], last_date=r['last_date'], n_incons=len(r['incons']))
+            if a.eval_date:
+                out['readiness'] = eval_readiness(env, st['spec'], a.eval_date, cutoff=cutoff)
+            out['manifest_fx_sha256'] = manifest_sha256(env) if os.path.exists(env.p(MANIFEST_REL)) else None
+            print(json.dumps(out, ensure_ascii=False))
+            return 0
+    except Refuse as e:
+        print('拒跑：%s' % e, file=sys.stderr)
+        return 2
+    return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
