@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """c4a_engine.py 合成測試（PREREG v1.7 4.1 驗收條件與 13.3 引擎案例）。
 全部為合成資料（虛構價格、虛構匯率、虛構 CMT、虛構日曆）；不讀任何真實價格、匯率或殖利率檔，不連網、不寫 repo。
-唯一讀取的真實檔：benchlib_v14.py／benchlib.py（import 前核對 1.1 鎖定 sha）與引擎本身（核准檔測試算 sha）。
+讀取的真實檔：benchlib_v14.py／benchlib.py（import 前核對 1.1 鎖定 sha）、核准必列七檔與 PREREG（只算 sha）、config.json 與 governance/DECISIONS.md（B2／m8 規格判定）。
 python3 -I -B agents/c4a/forward/tools/test_c4a_engine.py
 """
 import gzip, hashlib, os, sys, tempfile, unittest
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -12,7 +13,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import c4a_engine as E  # noqa: E402
-B14, B15 = E.B14, E.B15
+B14, B15, F = E.B14, E.B15, E.F
 
 
 # ---------------------------------------------------------------- 合成資料
@@ -57,12 +58,12 @@ def d_segment_idx(seed=5):
 
 
 class Approval:
-    """暫存目錄內自產測試核准檔（列本引擎現檔 sha）。"""
-    def __init__(self):
+    """暫存目錄內自產測試核准檔（列 REQUIRED_LISTED 七檔之 repo 現檔 sha，依路徑排序）。"""
+    def __init__(self, files=F.REQUIRED_LISTED):
         self.td = tempfile.TemporaryDirectory(prefix='c4a_engine_test_')
         self.path = os.path.join(self.td.name, 'CODE_C4A.sha256')
         with open(self.path, 'w', newline='\n') as f:
-            f.write('%s  %s\n' % (E.sha256_file(E.__file__), E.ENGINE_REL))
+            f.write(''.join('%s  %s\n' % (E.sha256_file(os.path.join(E.ROOT, r)), r) for r in sorted(files)))
         self.sha = E.sha256_file(self.path)
 
     def kw(self):
@@ -379,8 +380,8 @@ class T08_U0AndRunCell(unittest.TestCase):
     def test_u0_ru_identically_zero(self):
         cmt = pd.Series(5.0, index=pd.bdate_range('2007-01-01', '2026-12-31'))
         a = E.run_cell(self.D, 'D', 'A1', 'U0', E.D_END, fx=self.fx, **self.ap.kw())
-        b = E.run_cell(self.D, 'D', 'A1', 'U0', E.D_END, fx=self.fx, cmt=cmt, **self.ap.kw())   # U0 不使用 CMT
-        self.assertEqual(a['nav'].to_numpy().tobytes(), b['nav'].to_numpy().tobytes())
+        with self.assertRaisesRegex(E.Refuse, 'U0'):                                   # m8(b)：U0 給 CMT 一律拒跑
+            E.run_cell(self.D, 'D', 'A1', 'U0', E.D_END, fx=self.fx, cmt=cmt, **self.ap.kw())
         z = E.simulate_fx(self.D.IDX, self.D.C, self.D.TRADED, self.D.rf, E.align_fx(self.D.IDX, self.fx), np.zeros(len(self.D.IDX)),
                           E.build_targets(self.D, 'A1'), t0=0)
         self.assertEqual(a['nav'].to_numpy().tobytes(), z['nav'].to_numpy().tobytes())
@@ -411,6 +412,9 @@ class T08_U0AndRunCell(unittest.TestCase):
         self.assertEqual(rec['series_sha256'], B15.series_sha256(r))
         self.assertEqual(rec['approval_mode'], E.MODE_TEST)
         self.assertEqual(set(E.FREEZE_FIELDS) - set(rec), set())
+        self.assertIn('prereg_sha256', E.FREEZE_FIELDS)                                # m6
+        self.assertEqual(rec['prereg_sha256'], F.PREREG_SHA256)
+        self.assertIn('"prereg_sha256":"%s"' % F.PREREG_SHA256, E.freeze_line(rec))
         self.assertIn('"segment":"D"', E.freeze_line(rec))
         with self.assertRaises(E.Refuse):
             E.append_freeze(rec)                                       # 測試模式不得寫 FREEZE_C4A.txt
@@ -461,6 +465,9 @@ class T09_FSegment(unittest.TestCase):
             E.run_cell(self.D, 'F', 'A1', 'U0', '2028-06-30', fx=self.fx, **self.ap.kw())
         with self.assertRaises(E.Refuse):
             E.run_cell(self.D, 'F', 'A1', 'U0', '2027-12-31', base_month='2027-03', fx=self.fx, **self.ap.kw())
+        sim3 = E.run_cell(self.D, 'F', 'A3', 'U0', '2027-12-31', base_month=F.BASE_MONTH, fx=self.fx, **self.ap.kw())
+        self.assertEqual(sim3.attrs['base_month'], F.BASE_MONTH)                       # m8(c)：三支程式共用同一基期月份常數
+        self.assertEqual(E.BASE_MONTH, '2027-02')
         with self.assertRaises(E.Refuse):
             E.run_cell(self.D, 'F', 'A2', 'U0', '2027-12-31', 'cost2', fx=self.fx, **self.ap.kw())   # 敏感度只跑 A1
 
@@ -522,13 +529,83 @@ class T10_ApprovalGate(unittest.TestCase):
     def test_decisions_row_check(self):
         with tempfile.TemporaryDirectory() as td:
             p = os.path.join(td, 'DEC.md'); pin = 'a' * 64; ps = 'b' * 64
+            ok = '| 2027-01-20 | D-120 | x | 核准 CODE_C4A.sha256 %s；approval_pin %s |\n' % (pin, ps)
             with open(p, 'w', encoding='utf-8') as f:
-                f.write('| 2027-01-20 | D-120 | x | 核准 CODE_C4A.sha256 %s；approval_pin %s |\n' % (pin, ps))
+                f.write(ok)
             self.assertEqual(E.check_decisions_approval(pin, ps, p), 'D-120')
             with open(p, 'a', encoding='utf-8') as f:
                 f.write('| 2027-01-21 | D-121 | 撤銷 CODE_C4A.sha256 |\n')
             with self.assertRaises(E.Refuse):
                 E.check_decisions_approval(pin, ps, p)
+            # n2：須含正面字樣「核准 CODE_C4A.sha256 <pin>」，且否定詞（不予核准、駁回…）一律拒跑
+            for bad in ('| 2027-01-20 | D-120 | x | CODE_C4A.sha256 %s；approval_pin %s |\n' % (pin, ps),
+                        '| 2027-01-20 | D-120 | x | 核准 CODE_C4A.sha256 %s；approval_pin %s；不予核准 |\n' % (pin, ps),
+                        '| 2027-01-20 | D-120 | x | 駁回：核准 CODE_C4A.sha256 %s；approval_pin %s |\n' % (pin, ps)):
+                with self.subTest(bad=bad[:40]):
+                    with open(p, 'w', encoding='utf-8') as f:
+                        f.write(bad)
+                    with self.assertRaises(E.Refuse):
+                        E.check_decisions_approval(pin, ps, p)
+
+    def test_approval_file_must_list_all_required(self):
+        for miss in (F.E50_REL, F.FETCH_REL, F.CONFIG_REL, 'agents/c4a/forward/tools/test_c4a_e50_ext.py'):
+            with self.subTest(miss=miss):
+                ap = Approval(files=[r for r in F.REQUIRED_LISTED if r != miss])
+                try:
+                    with self.assertRaisesRegex(E.Refuse, '未列'):
+                        E.verify_approval(ap.path, ap.sha)
+                finally:
+                    ap.close()
+
+    def test_prereg_sha_checked(self):
+        ap = Approval()
+        try:
+            with mock.patch.object(F, 'PREREG_SHA256', '0' * 64):
+                with self.assertRaisesRegex(E.Refuse, 'PREREG'):
+                    E.verify_approval(ap.path, ap.sha)
+        finally:
+            ap.close()
+
+    def test_production_gate_is_shared_and_checks_running_file(self):
+        with self.assertRaisesRegex(E.Refuse, 'approval_pin'):                        # 正式模式走 c4a_fetch.gate_verify
+            E.verify_approval()
+        calls = []
+        orig = F.gate_verify
+        def spy(root, mode, rel, f):
+            calls.append((root, mode, rel, f)); return orig(root, mode, rel, f)
+        with mock.patch.object(F, 'gate_verify', spy):
+            with self.assertRaises(E.Refuse):
+                E.verify_approval()
+        self.assertEqual(calls[0][1:3], (E.MODE_PROD, E.ENGINE_REL))                 # n1：核對執行中程式即 ENGINE_REL
+        self.assertEqual(os.path.realpath(calls[0][3]), os.path.realpath(E.__file__))
+
+
+class T12_SpecAndInputBinding(unittest.TestCase):
+    """B2（真實 DECISIONS 目前「未核准」）、m8(a) 設定檔同一口徑、m1／m2 正式模式不接受呼叫端給 fx／cmt。"""
+    def test_real_decisions_owner_not_approved_and_spec_u0(self):
+        oa = F.owner_approval(E.DECISIONS_PATH)
+        self.assertFalse(oa['approved'])
+        self.assertEqual(E.spec_from_config({E.CONFIG_REL: 'x'}), 'U0')
+
+    def test_production_refuses_caller_inputs(self):
+        D = SynD(pd.bdate_range('2027-01-04', '2028-01-31'), seed=1)
+        fx = pd.Series(syn_fx(len(D.IDX)), index=D.IDX)
+        fake = lambda *a, **k: ('f' * 64, E.MODE_PROD, {E.CONFIG_REL: 'x'})             # 只為測輸入綁定（不讀真實資料、不模擬）
+        for seg, spec, kw in (('D', 'U0', dict(fx=fx)), ('F', 'U0', dict(fx=fx)), ('F', 'U0', dict(fx_manifest_sha256='0' * 64)),
+                              ('D', 'U1', dict(cmt=pd.Series([1.0]))), ('F', 'U1', dict(cmt=pd.Series([1.0])))):
+            with self.subTest(seg=seg, kw=list(kw)):
+                with mock.patch.object(E, 'verify_approval', fake), mock.patch.object(E, 'spec_from_config', lambda listed: spec):
+                    with self.assertRaisesRegex(E.Refuse, '不得由呼叫端給'):
+                        E.run_cell(D, seg, 'A1', spec, E.D_END if seg == 'D' else '2027-12-31', **kw)
+
+    def test_parse_par_yield_descending_and_dup(self):
+        txt = 'Date,"1 Mo","3 Mo"\n01/04/2099,1.0,1.30\n01/03/2099,1.0,1.25\n01/02/2099,1.0,1.20\n'
+        s = E.parse_par_yield_csv(txt)                                                  # B3：新到舊 → 排序後接受
+        self.assertEqual(list(s.index.strftime('%Y-%m-%d')), ['2099-01-02', '2099-01-03', '2099-01-04'])
+        with self.assertRaises(E.Incomplete):
+            E.parse_par_yield_csv('Date,"1 Mo","3 Mo"\n01/03/2099,1.0,1.25\n01/03/2099,1.0,1.20\n')
+        with self.assertRaises(E.Incomplete):
+            E.parse_par_yield_csv('Date,"1 Mo","3 Mo"\n01/03/2099,1.0\n')            # 欄數不符（與 c4a_fetch 同口徑）
 
 
 # ---------------------------------------------------------------- 輸入解析（合成檔）

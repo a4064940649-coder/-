@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""c4a_fetch.py 合成測試（PREREG v1.7 13.3 抓取程式各項；1.4、1.2(c)、12.1；D-104 ③、D-105 ⑨）。
-全部用合成資料：合成鎖定檔、合成 DECISIONS／核准檔／pin、合成休市日檔、假傳輸（不連網）；另有一項以本機假伺服器（127.0.0.1）測真實傳輸函式。
+"""c4a_fetch.py 合成測試（PREREG v1.7 13.3 抓取程式各項；1.4、1.2(c)、12.1；D-104 ③、D-105 ⑨、D-106、D-107 B2～B5、m4、m5、m7、m8、n2、n6、n9）。
+全部用合成資料：合成鎖定檔、合成 DECISIONS／核准檔／pin／MON 簽核清單、合成休市日檔、假傳輸（不連網）；另有一項以本機假伺服器（127.0.0.1）測真實傳輸函式。
 所有寫入都在系統暫存目錄內的測試 root；不寫 repo、不寫 raw/。測試期間 socket 只准連 loopback，其他連線一律 AssertionError。
-唯讀的真實檔：c4a_fetch.py 本身（複製到測試 root 算 sha）、1.2 鎖定之 F1～F3 匯率檔（只解析表頭與日期，不輸出任何數值）、
+唯讀的真實檔：核准必列七檔與 PREREG（複製到測試 root 算 sha）；1.2 鎖定之 F1～F3 匯率檔與 par_yield_2007～2026（只讀表頭與日期欄，m7／B3：
+不拆值欄、不建立任何匯率或殖利率數值；F1～F3 只讀至 2026-11-20）；governance/DECISIONS.md（B2：只判定 OWNER-APPROVAL 是否成立）；
 raw/tsd_extra/update_daily.py（只算 sha，不執行）。
 python3 -I -B agents/c4a/forward/tools/test_c4a_fetch.py
 """
@@ -91,8 +92,8 @@ def q(xs):
     return ','.join('"%s"' % x for x in xs)
 
 
-def body_for(code, rows, header=None):
-    """rows＝[(ISO 日期, 值或 None)] → 原樣位元組（模仿各來源格式：F1 BOM＋CRLF；F2／F3 全引號；F4 MM/DD/YYYY）。"""
+def body_for(code, rows, header=None, keep_order=False):
+    """rows＝[(ISO 日期, 值或 None)] → 原樣位元組（模仿各來源格式：F1 BOM＋CRLF；F2／F3 全引號；F4 MM/DD/YYYY 且新到舊，keep_order 時照給定順序）。"""
     if code == 'F1':
         lines = [header or F1_HDR] + ['%s,%s' % (d.replace('-', ''), v or '') for d, v in rows]
         return b'\xef\xbb\xbf' + ('\r\n'.join(lines) + '\r\n').encode('utf-8')
@@ -102,6 +103,7 @@ def body_for(code, rows, header=None):
     if code == 'F3':
         lines = [q(header or F3_HDR)] + [q([d.replace('-', ''), v or '', '150.0']) for d, v in rows]
         return b'\xef\xbb\xbf' + ('\r\n'.join(lines) + '\r\n').encode('utf-8')
+    rows = sorted(rows, key=lambda r: r[0], reverse=True) if not keep_order else rows   # B3：財政部實檔為新到舊
     lines = [','.join(header or F4_HDR)] + ['%s/%s/%s,1.0,1.1,%s,1.2' % (d[5:7], d[8:10], d[:4], v or '') for d, v in rows]
     return ('\n'.join(lines) + '\n').encode('utf-8')
 
@@ -117,9 +119,16 @@ def lock_f4(y):
     return [(d, cmtv(d)) for d in wdays('2026-11-02', '2026-12-03')]
 
 
+PO_OK = '| OWNER-APPROVAL | 2027-01-10 | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者 |'
+
+
+def tf_line(spec='U1', date='2027-01-28'):
+    return '| %s | D-310 | C4-A 定版 | MON-C4A-F0 | C4-A 定版：PREREG sha256 %s；採 %s；config.json 依 4.0 | 總監 |' % (date, F.PREREG_SHA256, spec)
+
+
 class Fx:
-    """測試 root（系統暫存目錄內）：合成鎖定檔、休市日檔、程式複本、config、核准檔、pin、DECISIONS。"""
-    def __init__(self, spec='U0', po_row=None, hol_years=(2026, 2027, 2028), holidays=(), approve=True):
+    """測試 root（系統暫存目錄內）：合成鎖定檔、休市日檔、必列七檔與 PREREG 複本、config、核准檔、pin、DECISIONS（po＝True 時另含 OWNER-APPROVAL 列與定版列）。"""
+    def __init__(self, spec='U0', po=False, hol_years=(2026, 2027, 2028), holidays=(), approve=True):
         self.T = tempfile.mkdtemp(prefix='c4a_fetch_test_')
         self.spec = spec
         P = lambda rel: os.path.join(self.T, rel)
@@ -150,11 +159,12 @@ class Fx:
         with open(os.path.join(hd, 'SHA256SUMS'), 'w') as f:
             f.write('\n'.join(sums) + '\n')
         os.makedirs(P('agents/c4a/forward/tools')); os.makedirs(P('governance'))
-        shutil.copyfile(os.path.join(HERE, 'c4a_fetch.py'), P(F.FETCH_REL))
+        for rel in tuple(F.REQUIRED_LISTED) + (F.PREREG_REL,):
+            shutil.copyfile(os.path.join(F.ROOT, rel), P(rel))
         self.write_config({'treasury_enabled': spec == 'U1'})
-        self.dec_rows = []
-        if po_row:
-            self.dec_rows.append('| 2027-01-10 | D-299 | C4-A 美國財政部資料 | 產品擁有者 | %s | 產品擁有者 |' % po_row)
+        self.dec_rows, self.post_rows = [], []
+        if po:
+            self.dec_rows.append(PO_OK); self.post_rows.append(tf_line('U1'))
         if approve:
             self.approve()
         self.clock = Clock(ts(2027, 3, 3))
@@ -164,7 +174,7 @@ class Fx:
         with open(self.P(F.CONFIG_REL), 'w', encoding='utf-8') as f:
             f.write(raw if raw is not None else json.dumps(obj) + '\n')
 
-    def approve(self, extra_rows=(), files=(F.FETCH_REL, F.CONFIG_REL)):
+    def approve(self, extra_rows=(), files=F.REQUIRED_LISTED):
         lines = ''.join('%s  %s\n' % (F.sha256_file(self.P(r)), r) for r in sorted(files))
         with open(self.P(F.APPROVAL_REL), 'w', newline='') as f:
             f.write(lines)
@@ -173,7 +183,7 @@ class Fx:
         with open(self.P(F.PIN_REL), 'wb') as f:
             f.write(pb)
         rows = self.dec_rows + ['| 2027-01-20 | D-300 | C4-A MON-C4A-B 核准 | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s | 總監 |'
-                                % (pin, hashlib.sha256(pb).hexdigest())] + list(extra_rows)
+                                % (pin, hashlib.sha256(pb).hexdigest())] + list(self.post_rows) + list(extra_rows)
         with open(self.P(F.DECISIONS_REL), 'w', encoding='utf-8') as f:
             f.write('# DECISIONS（合成）\n\n| 日期 | 編號 | 事項 | 依據 | 決定 | 決定者 |\n|---|---|---|---|---|---|\n' + '\n'.join(rows) + '\n')
 
@@ -182,6 +192,19 @@ class Fx:
 
     def manifest(self):
         return F.read_manifest(self.env())
+
+    def sign_last(self, kind='FX-SIGNOFF'):
+        """MON 本人動作之模擬：把 MANIFEST 最後一列 mon_ok 之簽核行追加至 MON 簽核清單（程式本身從不寫此檔）。"""
+        ln = F.signoff_line_for_last(self.env(), kind)
+        with open(self.P(F.SIGNOFF_FX_REL), 'a', encoding='ascii', newline='') as f:
+            f.write(ln + '\n')
+        return ln
+
+    def approve_version(self, out_path, by='MON-C4A-T'):
+        rep = F.mon_approve(self.env(), out_path, by)
+        assert rep.get('approved') == 'pending_signoff', rep
+        self.sign_last()
+        return rep
 
     def close(self):
         shutil.rmtree(self.T, ignore_errors=True)
@@ -229,10 +252,10 @@ def resp(status, body=b'', kind=None, ctype='text/plain'):
 
 
 class Base(unittest.TestCase):
-    spec, po = 'U0', None
+    spec, po = 'U0', False
 
     def setUp(self):
-        self.fx = Fx(spec=self.spec, po_row=self.po)
+        self.fx = Fx(spec=self.spec, po=self.po)
 
     def tearDown(self):
         self.fx.close()
@@ -334,6 +357,20 @@ class TestModeU0(Base):
         self.assertEqual(self.fx.tr.calls, [])
 
     def test_approval_failures(self):
+        for miss in (F.E50_REL, F.ENGINE_REL, 'agents/c4a/forward/tools/test_c4a_fetch.py'):  # n9：必列七檔缺一即拒跑
+            with self.subTest(miss=miss):
+                self.fx.approve(files=[r for r in F.REQUIRED_LISTED if r != miss])
+                with self.assertRaisesRegex(F.Refuse, '未列'):
+                    self.run_ok()
+        self.fx.approve(extra_rows=['| 2027-02-01 | D-302 | x | MON | 核准 CODE_C4A.sha256 %s；駁回 | 總監 |' % ('0' * 64)])
+        with self.assertRaisesRegex(F.Refuse, 'D-302'):                                # n2
+            self.run_ok()
+        self.fx.approve()
+        with open(self.fx.P(F.PREREG_REL), 'a') as f:
+            f.write('x')
+        with self.assertRaisesRegex(F.Refuse, 'PREREG'):                               # m6
+            self.run_ok()
+        shutil.copyfile(os.path.join(F.ROOT, F.PREREG_REL), self.fx.P(F.PREREG_REL))
         os.remove(self.fx.P(F.PIN_REL))
         with self.assertRaisesRegex(F.Refuse, 'approval_pin'):
             self.run_ok()
@@ -357,6 +394,18 @@ class TestModeU0(Base):
             self.run_ok()
         self.assertEqual(self.fx.tr.calls, [])
 
+    def test_test_mode_blocks_real_network_even_if_wrapped(self):
+        """m5：測試模式注入「包裝真實傳輸」之傳輸 → 呼叫期間 socket 全封鎖（含名稱解析與代理），不發任何連線。"""
+        seen = []
+        def wrapped(url):
+            seen.append(url)
+            return F.urllib_transport(url, timeout=1)
+        env = F.Env(root=self.fx.T, transport=wrapped, clock=self.fx.clock, sleep=self.fx.clock.sleep, locked_sha=self.fx.lsha)
+        with self.assertRaisesRegex(F.Refuse, '不得連網'):
+            F.run(env)
+        self.assertEqual(len(seen), 1)
+        self.assertNotEqual(socket.getaddrinfo.__name__, '_deny')                       # 封鎖只在呼叫期間
+
     def test_env_guards(self):
         with self.assertRaises(F.Refuse):
             F.Env(transport=self.fx.tr)
@@ -379,7 +428,7 @@ class TestModeU0(Base):
 
 
 class TestModeU1(Base):
-    spec, po = 'U1', '產品擁有者核准美國財政部殖利率為本題可用來源（C4-A）'
+    spec, po = 'U1', True
 
     def test_u1_requests_f4_current_and_previous_year_only(self):
         rc, info = self.run_ok()
@@ -389,23 +438,82 @@ class TestModeU1(Base):
         rows = self.fx.manifest()
         self.assertEqual([(r['f_code'], r['year']) for r in rows][3:], [('F4', '2026'), ('F4', '2027')])
         self.assertTrue(rows[4]['out_path'].endswith('_par_yield_2027.csv'))
-        self.assertEqual(rows[4]['result_code'], 'OK')
+        self.assertEqual(rows[4]['result_code'], 'OK')                                # B3：新到舊之 F4 照常可用
+        self.assertEqual(F.startup(self.fx.env())['po_row'], 'OWNER-APPROVAL@5')
 
-    def test_u1_without_po_row_refuses(self):
-        self.fx.dec_rows = []; self.fx.approve()
-        with self.assertRaisesRegex(F.Refuse, '產品擁有者'):
+    def refuse_u1(self, dec_rows, post_rows=None, rx='產品擁有者'):
+        self.fx.dec_rows = list(dec_rows)
+        self.fx.post_rows = [tf_line('U1')] if post_rows is None else list(post_rows)
+        self.fx.approve()
+        with self.assertRaisesRegex(F.Refuse, rx):
             self.run_ok()
-        self.fx.dec_rows = ['| 2026-12-10 | D-092 | C4-A | x | 查無產品擁有者核准美國財政部殖利率為本題可用來源之紀錄 | 總監 |']
+        self.assertEqual(self.fx.tr.calls, [])
+
+    def test_u1_owner_approval_cases_refused(self):
+        """D-107 B2：說明性 D 列（D-106 型、D-107 型）、晚於 T_F、同日、撤銷、無定版列、格式不符，一律不成立。"""
+        d106 = ('| 2026-12-15 | D-106 | C4-A T3 | 資料組 | ① U1 核准列格式照實作（逐字「產品擁有者核准美國財政部殖利率為本題可用來源」＋「C4-A」、無否定字詞） | 總監 |')
+        d107 = ('| 2026-12-16 | D-107 | C4-A | MON | B2 U1 核准改認專用格式列（列首欄位標「OWNER-APPROVAL」且含核准日期）；產品擁有者核准美國財政部殖利率為本題可用來源 | 總監 |')
+        cases = {
+            'no_row': ([], None),
+            'd106_description_row': ([d106], None),
+            'd107_description_row': ([d107], None),
+            'owner_row_after_tf': ([], [tf_line('U1'), PO_OK.replace('2027-01-10', '2027-01-29')]),
+            'owner_row_dated_after_tf_but_placed_before': ([PO_OK.replace('2027-01-10', '2027-01-29')], None),
+            'owner_row_same_day_as_tf': ([PO_OK.replace('2027-01-10', '2027-01-28')], None),
+            'approved_then_revoked': ([PO_OK, '| OWNER-APPROVAL | 2027-01-12 | C4-A | 產品擁有者撤銷美國財政部殖利率之核准 | 產品擁有者 |'], None),
+            'negation_in_row': (['| OWNER-APPROVAL | 2027-01-10 | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 尚未決定 |'], None),
+            'other_topic_only': (['| OWNER-APPROVAL | 2027-01-10 | C4-B | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者 |'], None),
+            'no_tf_row': ([PO_OK], []),
+            'tf_row_states_u0': ([PO_OK], [tf_line('U0')]),
+        }
+        for name, (pre, post) in cases.items():
+            with self.subTest(case=name):
+                self.fx.tr.calls.clear()
+                self.refuse_u1(pre, post, rx=('不一致' if name == 'tf_row_states_u0' else '產品擁有者'))
+
+    def test_u1_malformed_owner_row_refused(self):
+        self.refuse_u1(['| OWNER-APPROVAL | 2027/01/10 | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者 |'], rx='格式不符')
+
+    def test_real_decisions_owner_not_approved(self):
+        """B2：以真實 governance/DECISIONS.md 判定，目前回傳「未核准」（D-106、D-107 等說明列皆不滿足）。"""
+        real = os.path.join(F.ROOT, F.DECISIONS_REL)
+        oa = F.owner_approval(real)
+        self.assertFalse(oa['approved'])
+        with open(real, encoding='utf-8') as f:
+            txt = f.read()
+        self.assertIn(F.PO_MARKER, txt); self.assertIn(F.OWNER_TAG, txt)               # 說明性文字含逐字句與標記，仍不得滿足
+        self.assertFalse(any(ln.startswith('| OWNER-APPROVAL |') for ln in txt.splitlines()))
+        # 真實 DECISIONS 全文＋合成核准列放入測試 root，config＝U1 → 拒跑
+        self.fx.dec_rows = [ln for ln in txt.splitlines() if ln.startswith('| ')]
+        self.fx.post_rows = []
         self.fx.approve()
         with self.assertRaisesRegex(F.Refuse, '產品擁有者'):
             self.run_ok()
         self.assertEqual(self.fx.tr.calls, [])
 
-    def test_f4_descending_dates_is_format_mismatch(self):
-        rows = [(d, cmtv(d)) for d in wdays('2027-01-01', '2027-03-03')][::-1]
-        self.fx.tr.script['F4:2027'] = [resp(200, body_for('F4', rows), ctype='text/csv')]
+    def test_f4_descending_ok_and_duplicates_format_mismatch(self):
+        rows = [(d, cmtv(d)) for d in wdays('2027-01-01', '2027-03-03')]
+        p = F.parse_unit('F4', body_for('F4', rows))                                    # 新到舊 → 排序後嚴格遞增
+        self.assertEqual([d for d, _ in p['rows']], [d for d, _ in rows])
+        self.assertEqual((p['first_date'], p['last_date']), ('2027-01-01', '2027-03-03'))
+        shuffled = rows[5:] + rows[:5]
+        self.assertEqual(F.parse_unit('F4', body_for('F4', shuffled, keep_order=True))['rows'], rows)
+        with self.assertRaisesRegex(F.FormatError, '重複'):
+            F.parse_unit('F4', body_for('F4', rows + [rows[3]]))
+        with self.assertRaisesRegex(F.FormatError, '遞增'):                             # F1～F3 仍依檔內順序須嚴格遞增
+            F.parse_unit('F1', body_for('F1', rows[::-1]))
+        self.fx.tr.script['F4:2027'] = [resp(200, body_for('F4', rows + [rows[3]]), ctype='text/csv')]
         rc, info = self.run_ok()
         self.assertEqual(rc, 3); self.assertEqual(info['result']['F4:2027'], 'FORMAT_MISMATCH')
+        self.assertEqual(info['result']['F4:2026'], 'OK')
+
+    def test_engine_and_fetch_parse_f4_identically(self):
+        import c4a_engine as EN
+        rows = [(d, cmtv(d)) for d in wdays('2027-01-01', '2027-02-26')]
+        b = body_for('F4', rows)
+        pe = EN.parse_par_yield_csv(b)
+        pf = F.to_pandas(F.parse_unit('F4', b)['rows'])
+        self.assertTrue(pe.index.equals(pf.index)); self.assertEqual(pe.to_numpy().tobytes(), pf.to_numpy().tobytes())
 
 
 # ================================================================ 抓取紀律
@@ -416,7 +524,8 @@ class TestDiscipline(Base):
         self.assertTrue(all(b - a >= 3.2 - 1e-9 for a, b in zip(t, t[1:])), t)
 
     def test_block_codes_stop_immediately(self):
-        cases = {'BLOCKED_403': resp(403), 'BLOCKED_429': resp(429), 'BLOCKED_307': resp(307),
+        cases = {'BLOCKED_401': resp(401), 'BLOCKED_407': resp(407),                     # m4：驗證 → 當日即停、不重試
+                 'BLOCKED_403': resp(403), 'BLOCKED_429': resp(429), 'BLOCKED_307': resp(307),
                  'BLOCKED_3XX': resp(302), 'CHALLENGE': resp(200, b'<!DOCTYPE html><html>verify you are human</html>', ctype='text/html')}
         for code, r in cases.items():
             with self.subTest(code=code):
@@ -549,7 +658,7 @@ class TestSchedule(Base):
         r = [x for x in fx.manifest() if x['f_code'] == 'F1'][0]
         self.assertGreaterEqual(r['last_date'], '2027-12-31')
         fx.clock.t = ts(2028, 1, 3, 21, 0)
-        F.mon_approve(fx.env(), r['out_path'], 'MON-C4A-T')
+        fx.approve_version(r['out_path'])
         fx.clock.t = ts(2028, 1, 4)
         n = len(fx.tr.calls)
         with self.assertRaisesRegex(F.Refuse, '已完成'):
@@ -588,12 +697,125 @@ class TestManifestMon(Base):
         with self.assertRaisesRegex(F.Refuse, 'MON'):
             F.mon_approve(env, r['out_path'], 'someone')
         rep = F.mon_approve(env, r['out_path'], 'MON-C4A-T')
-        self.assertTrue(rep['approved'])
+        self.assertEqual(rep['approved'], 'pending_signoff')
+        self.assertTrue(F.SIGNOFF_FX_RX.fullmatch(rep['signoff_line']))
+        self.assertFalse(os.path.exists(self.fx.P(F.SIGNOFF_FX_REL)))                  # 程式從不寫簽核清單
+        with self.assertRaisesRegex(F.Refuse, '簽核'):                                 # 未簽核前一律拒跑
+            self.fx.manifest()
+        self.fx.sign_last()
         last = self.fx.manifest()[-1]
         self.assertEqual((last['row_type'], last['result_code'], last['sha256'], last['mon_by']), ('mon_ok', 'MON_OK', r['sha256'], 'MON-C4A-T'))
+        self.assertTrue(last['_signed'])
+        self.assertIn((r['out_path'], r['sha256']), F.approved(self.fx.manifest()))
         rep2 = F.mon_approve(env, r['out_path'], 'MON-C4A-T')
         self.assertFalse(rep2['ok']); self.assertIn('已核可過', rep2['problems'])
 
+
+class TestManifestChainB5(Base):
+    """D-107 B5：雜湊鏈＋MON 簽核清單；刪列、改列、插列、截斷、偽造 mon_ok、偽造簽核行皆拒跑。"""
+    def setUp(self):
+        super().setUp()
+        self.run_ok()
+        self.rows = self.fx.manifest()
+        self.fx.approve_version(self.rows[0]['out_path'])
+        self.fx.clock.t = ts(2027, 4, 5)
+        self.run_ok()                                                                  # 簽核後再一次例行抓取（未簽核列在後）
+        self.p = self.fx.P(F.MANIFEST_REL)
+        self.raw = rbytes(self.p)
+
+    def lines(self):
+        return self.raw.split(b'\n')[:-1]
+
+    def put(self, lines):
+        wbytes(self.p, b'\n'.join(lines) + b'\n')
+
+    def refused(self, rx='拒跑'):
+        with self.assertRaisesRegex(F.Refuse, rx):
+            self.fx.manifest()
+        self.fx.clock.t = ts(2027, 5, 5)
+        n = len(self.fx.tr.calls)
+        with self.assertRaises(F.Refuse):
+            self.run_ok()
+        self.assertEqual(len(self.fx.tr.calls), n)                                     # 拒跑：不發請求
+        with self.assertRaises(F.Refuse):
+            F.assemble(self.fx.env(), 'F1', '2030-01-01T00:00:00Z')
+
+    def test_chain_ok_and_every_row_links(self):
+        rows = self.fx.manifest()
+        self.assertEqual(rows[0]['prev_sha256'], hashlib.sha256(self.lines()[0] + b'\n').hexdigest())
+        self.assertEqual([r['row_type'] for r in rows], ['fetch'] * 3 + ['mon_ok'] + ['fetch'] * 3)
+        off = len(self.lines()[0]) + 1
+        for r, ln in zip(rows, self.lines()[1:]):
+            self.assertEqual(r['prev_sha256'], hashlib.sha256(self.raw[:off]).hexdigest()); off += len(ln) + 1
+        self.assertTrue(rows[3]['_signed'])
+
+    def test_delete_middle_row_refused(self):
+        L = self.lines(); self.put(L[:2] + L[3:])
+        self.refused('雜湊鏈')
+
+    def test_delete_signed_rows_by_truncation_refused(self):
+        L = self.lines(); self.put(L[:4])                                              # 截掉 mon_ok 列（已簽核範圍）
+        self.refused('簽核')
+
+    def test_delete_last_row_after_signoff_not_used(self):
+        L = self.lines(); self.put(L[:-1])                                             # 簽核範圍外之末列：鏈仍一致（殘餘風險，以 git 歷史補）
+        self.assertEqual(len(self.fx.manifest()), len(L) - 2)
+
+    def test_modify_fetch_row_sha_refused(self):
+        L = self.lines(); r = L[1].decode()
+        sha = self.rows[0]['sha256']
+        L[1] = r.replace(sha, '0' * 64).encode(); self.put(L)
+        self.refused('雜湊鏈')
+
+    def test_modify_and_rechain_tail_still_refused_by_signoff(self):
+        """改寫已簽核範圍內之列，並把其後各列 prev_sha256 全部重算（偽造整條鏈）→ 簽核清單之前綴 sha 不符 → 拒跑。"""
+        rows = [dict(r) for r in self.fx.manifest()]
+        rows[0]['n_rows'] = str(int(rows[0]['n_rows']) + 1)
+        buf = io.StringIO(); w = F.csv.writer(buf, lineterminator='\n'); w.writerow(F.MANIFEST_COLS)
+        out = buf.getvalue().encode()
+        for r in rows:
+            r['prev_sha256'] = hashlib.sha256(out).hexdigest()
+            buf = io.StringIO(); w = F.csv.writer(buf, lineterminator='\n'); w.writerow([r[k] for k in F.MANIFEST_COLS])
+            out += buf.getvalue().encode()
+        wbytes(self.p, out)
+        self.refused('簽核')
+
+    def test_forged_mon_ok_refused(self):
+        r = self.fx.manifest()[4]
+        F.append_manifest(self.fx.env(), dict(f_code=r['f_code'], year=r['year'], url_encoded=r['url_encoded'], request_utc=r['request_utc'],
+                                              schedule=r['schedule'], sha256=r['sha256'], out_path=r['out_path'], first_date=r['first_date'],
+                                              last_date=r['last_date'], n_rows=r['n_rows'], header_sha256=r['header_sha256'],
+                                              result_code='MON_OK', row_type='mon_ok', mon_utc='2027-04-05T12:00:00Z', mon_by='NOT-MON'))
+        self.refused('偽造')
+
+    def test_forged_signoff_line_refused(self):
+        with open(self.fx.P(F.SIGNOFF_FX_REL), 'a') as f:
+            f.write('FX-SIGNOFF 2027-04-05T12:00:00Z MON-X %s %s 5 %s\n' % (self.rows[0]['out_path'], self.rows[0]['sha256'], '0' * 64))
+        self.refused('前綴')
+
+    def test_deleted_signoff_line_makes_mon_ok_unsigned(self):
+        wbytes(self.fx.P(F.SIGNOFF_FX_REL), b'')
+        self.refused('偽造或未完成簽核')
+
+    def test_prev_sha_cannot_be_supplied(self):
+        with self.assertRaisesRegex(F.Refuse, 'prev_sha256'):
+            F.append_manifest(self.fx.env(), dict(f_code='F1', row_type='skip', prev_sha256='0' * 64))
+
+    def test_void_signoff_not_approved(self):
+        r = self.fx.manifest()[4]
+        F.mon_approve(self.fx.env(), r['out_path'], 'MON-C4A-T')
+        self.fx.sign_last('FX-VOID')
+        rows = self.fx.manifest()
+        self.assertTrue(rows[-1]['_void'])
+        self.assertNotIn((r['out_path'], r['sha256']), F.approved(rows))
+        self.assertIn((self.rows[0]['out_path'], self.rows[0]['sha256']), F.approved(rows))
+
+    def test_newline_in_note_cannot_break_rows(self):
+        F.append_manifest(self.fx.env(), dict(f_code='F1', row_type='skip', note='a\nb\rc', request_utc='2027-04-05T11:00:00Z'))
+        self.assertEqual(self.fx.manifest()[-1]['note'], 'a b c')
+
+
+class TestManifestMonMore(Base):
     def test_mon_check_detects_altered_file_and_inconsistency(self):
         self.run_ok()
         env = self.fx.env()
@@ -645,6 +867,7 @@ def add_version(fx, code, year, rows, req, mon=None):
     F.append_manifest(env, base)
     if mon:
         F.append_manifest(env, dict(base, row_type='mon_ok', result_code='MON_OK', mon_utc=mon, mon_by='MON-C4A-T'))
+        fx.sign_last()                                                                 # MON 簽核清單（B5）
     return rel
 
 
@@ -697,7 +920,7 @@ class TestAssemble(Base):
         self.assertEqual(a['status'], F.ST_INCOMPLETE); self.assertTrue(any('0.01' in x for x in a['reasons']))
 
     def test_f4_absolute_thresholds_and_year_units(self):
-        fx = Fx(spec='U1', po_row='產品擁有者核准美國財政部殖利率為本題可用來源（C4-A）'); self.addCleanup(fx.close)
+        fx = Fx(spec='U1', po=True); self.addCleanup(fx.close)
         r27 = [(d, cmtv(d)) for d in wdays('2027-01-04', '2027-03-31')]
         add_version(fx, 'F4', 2027, r27, '2027-04-01T10:30:00Z', mon='2027-04-01T12:00:00Z')
         bump = {d: str(Decimal(cmtv(d)) + Decimal('0.02')) for d in wdays('2027-03-01', '2027-03-05')}
@@ -821,7 +1044,8 @@ class TestDailyCopyCommand(unittest.TestCase):
         self.assertEqual(calls, [])
         a = c['argv']
         self.assertEqual(a[1:4], ['-I', '-B', os.path.join(F.ROOT, 'raw/tsd_extra/update_daily.py')])
-        self.assertEqual(a[5:], ['--out', os.path.join(F.ROOT, 'agents/c4a/forward/data/daily'), '--only', 'daily'])
+        self.assertEqual(a[5:], ['--out', os.path.join(F.ROOT, 'agents/c4a/forward/data'), '--only', 'daily'])   # B4（D-106 ⑧）
+        self.assertEqual(F.DAILY_DIR_REL, F.DAILY_COPY_OUT_REL + '/daily')
         self.assertEqual(c['env_add'], {'GIT_NO_LAZY_FETCH': '1'})
         self.assertFalse(os.path.exists(os.path.join(F.ROOT, 'agents/c4a/forward/data/daily')))
 
@@ -838,16 +1062,53 @@ class TestDailyCopyCommand(unittest.TestCase):
 
 
 class TestRealLockedParse(unittest.TestCase):
-    """1.2 鎖定之 F1～F3（只讀；sha 先核對）：解析器可讀真實表頭與日期格式。不輸出任何數值。"""
-    def test_locked_f1_f3_parse(self):
+    """m7：1.2 鎖定之 F1～F3（只讀；sha 先核對）只驗表頭與日期欄，且只讀至 2026-11-20（之後之列不拆欄），不建立任何匯率數值。"""
+    def test_locked_f1_f3_header_and_dates(self):
         for code in ('F1', 'F2', 'F3'):
-            p = os.path.join(F.ROOT, F.UNITS[code]['locked'])
-            self.assertEqual(F.sha256_file(p), F.UNITS[code]['locked_sha'])
-            with gzip.open(p, 'rb') as f:
-                pr = F.parse_unit(code, f.read())
-            self.assertGreater(pr['n_rows'], 1000)
-            self.assertIn(F.UNITS[code]['col'], pr['header'])
-        self.assertEqual(pr['last_date'], '2026-11-30')
+            with self.subTest(code=code):
+                p = os.path.join(F.ROOT, F.UNITS[code]['locked'])
+                self.assertEqual(F.sha256_file(p), F.UNITS[code]['locked_sha'])
+                with gzip.open(p, 'rt', encoding='utf-8-sig', newline='') as f:
+                    hdr = next(F.csv.reader([f.readline().rstrip('\r\n')]))
+                    self.assertEqual(hdr.count(F.UNITS[code]['col']), 1)
+                    if code == 'F1':
+                        self.assertEqual(hdr, ['日期', 'NTD/USD'])
+                    ds = []
+                    for ln in f:
+                        d0 = ln.split(',', 1)[0].strip().strip('"')
+                        if not d0:
+                            continue
+                        d = F._ymd(d0, code)
+                        if d > '2026-11-20':
+                            break
+                        ds.append(d)
+                self.assertGreater(len(ds), 1000)
+                self.assertTrue(all(b > a for a, b in zip(ds, ds[1:])))
+
+
+class TestRealF4HeaderAndOrderB3(unittest.TestCase):
+    """B3：par_yield_2007～2026 實檔只讀表頭與 Date 欄（不拆值欄、不輸出任何殖利率）；實檔為新到舊；以實檔表頭＋實檔日期順序＋合成值，
+    c4a_fetch.parse_unit 與 c4a_engine.parse_par_yield_csv 皆接受且日期一致。"""
+    def test_real_f4_descending_and_parsers_accept(self):
+        import c4a_engine as EN
+        n_files = 0
+        for y in F.F4_LOCKED_YEARS:
+            p = os.path.join(F.ROOT, F.F4_LOCKED_DIR, 'par_yield_%d.csv' % y)
+            with open(p, encoding='utf-8-sig', newline='') as f:
+                hdr_line = f.readline().rstrip('\r\n')
+                dates = [ln.split(',', 1)[0].strip() for ln in f if ln.strip()]
+            hdr = [h.strip() for h in next(F.csv.reader([hdr_line]))]
+            self.assertEqual(hdr[0], 'Date'); self.assertEqual(hdr.count('3 Mo'), 1)
+            iso = [F._us_date(d, 'F4') for d in dates]
+            self.assertTrue(all(b < a for a, b in zip(iso, iso[1:])), y)                  # 實檔新到舊
+            body = (hdr_line + '\n' + ''.join('%s%s\n' % (d, ',1.00' * (len(hdr) - 1)) for d in dates)).encode('utf-8')
+            pf = F.parse_unit('F4', body)
+            self.assertEqual([d for d, _ in pf['rows']], sorted(iso))
+            self.assertEqual((pf['first_date'], pf['last_date'], pf['n_rows']), (min(iso), max(iso), len(iso)))
+            pe = EN.parse_par_yield_csv(body)
+            self.assertEqual(list(pe.index.strftime('%Y-%m-%d')), sorted(iso))
+            n_files += 1
+        self.assertEqual(n_files, 20)
 
 
 if __name__ == '__main__':

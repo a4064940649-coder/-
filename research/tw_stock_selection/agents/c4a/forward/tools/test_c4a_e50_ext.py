@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""c4a_e50_ext.py 合成測試（PREREG v1.7 13.3 之 c4a_e50_ext.py 全部案例）。
-合成資料：虛構收盤、虛構事件；日 K、除息、減資封存與官方快照皆為暫存目錄內之合成檔。不連網、不寫 raw/、不寫正式 E50 目錄。
-錨檔（e50_spliced.csv、trading_days.txt）為 1.1 鎖定之真實檔，只讀（程式路徑寫死、無測試旁路）；測試不印任何錨值。
-另含一項實檔核對（13.3、D-100 m2）：raw/twse_reduce/twse_reduce_events.csv 表頭逐字與「面額變更」reason 逐字值（只讀表頭與 reason 欄）。
+"""c4a_e50_ext.py 合成測試（PREREG v1.7 13.3 之 c4a_e50_ext.py 全部案例；D-107 B1／B4 修正後）。
+合成資料：虛構收盤、虛構事件；日 K、除息、減資封存、官方快照、核准檔、pin、DECISIONS、日 K 核可清單皆在系統暫存目錄內之測試 root（E.Ctx(test_root)，
+唯一替身入口）。不連網、不寫 raw/、不寫 repo（含正式 E50 目錄）。
+錨檔（e50_spliced.csv、trading_days.txt）為 1.1 鎖定之真實檔，只讀（路徑寫死）；測試不印任何錨值。測試 root 內另複製核准必列七檔與 PREREG（只算 sha）。
+另含一項實檔核對（13.3、D-100 m2）：raw/twse_reduce/twse_reduce_events.csv 表頭逐字與「面額變更」reason 逐字值（只看表頭與 2026-11-20 以前各列之 reason 欄）。
 python3 -I -B -W error::ResourceWarning agents/c4a/forward/tools/test_c4a_e50_ext.py
 """
-import contextlib, csv, datetime as dt, gzip, hashlib, io, json, os, shutil, sys, tempfile, unittest
+import contextlib, csv, datetime as dt, gzip, hashlib, inspect, io, json, os, shutil, sys, tempfile, unittest
 from decimal import Decimal, localcontext, ROUND_HALF_UP
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import c4a_e50_ext as E  # noqa: E402
+F = E.F
 sys.path.insert(0, os.path.join(E.ROOT, 'benchmark'))
 import benchlib  # noqa: E402
 
@@ -54,20 +56,38 @@ def tree_sha(root):
     return h.hexdigest()
 
 
+def approve_root(T, files=F.REQUIRED_LISTED, dec_extra=(), copy=True):
+    """測試 root 內：複製必列七檔與 PREREG（原樣位元組），寫核准檔、pin、DECISIONS 核定列。"""
+    if copy:
+        for rel in tuple(F.REQUIRED_LISTED) + (F.PREREG_REL,):
+            d = os.path.join(T, rel); os.makedirs(os.path.dirname(d), exist_ok=True)
+            shutil.copyfile(os.path.join(E.ROOT, rel), d)
+    lines = ''.join('%s  %s\n' % (E.sha256_file(os.path.join(T, r)), r) for r in sorted(files))
+    os.makedirs(os.path.join(T, 'agents/c4a/forward/tools'), exist_ok=True); os.makedirs(os.path.join(T, 'governance'), exist_ok=True)
+    with open(os.path.join(T, F.APPROVAL_REL), 'w', newline='') as fh:
+        fh.write(lines)
+    pin = hashlib.sha256(lines.encode()).hexdigest()
+    pb = ("APPROVAL_FILE_SHA256 = '%s'\n" % pin).encode()
+    with open(os.path.join(T, F.PIN_REL), 'wb') as fh:
+        fh.write(pb)
+    rows = ['| 2027-01-20 | D-300 | C4-A MON-C4A-B 核准 | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s | 總監 |' % (pin, hashlib.sha256(pb).hexdigest())]
+    with open(os.path.join(T, F.DECISIONS_REL), 'w', encoding='utf-8') as fh:
+        fh.write('# DECISIONS（合成）\n\n' + '\n'.join(rows + list(dec_extra)) + '\n')
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(prefix='c4a_e50_test_')
-        self.daily = os.path.join(self.d, 'tsd_copy', 'daily')
-        self.out = os.path.join(self.d, 'out')
-        self.paths = dict(twt49u=os.path.join(self.d, 'twt49u', 'twse-exright'), twt49u_sums=os.path.join(self.d, 'twt49u', 'SHA256SUMS'),
-                          reduce=os.path.join(self.d, 'twse_reduce', 'twse_reduce_events.csv'),
-                          reduce_sums=os.path.join(self.d, 'twse_reduce', 'SHA256SUMS'),
-                          reduce_build=os.path.join(self.d, 'twse_reduce', 'build_info.json'),
-                          snap_twt49u=os.path.join(self.d, 'snap', 'twt49u'), snap_twtauu=os.path.join(self.d, 'snap', 'twtauu'))
+        self.ctx = E.Ctx(self.d)
+        self.daily = self.ctx.daily
+        self.out = self.ctx.out
+        self.paths = self.ctx.paths
+        approve_root(self.d)
         # 預設：每日小幅變動、無停牌、無事件
         self.close = {d: round(60.0 + 0.05 * i, 2) for i, d in enumerate(DAYS)}
         self.days = list(DAYS)
         self.divs, self.reds = [], []
+        self.sign_skip = set()                                                         # 不簽核之月檔（B1 測試）
 
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)
@@ -89,7 +109,7 @@ class Base(unittest.TestCase):
             else:
                 rows[ym].append((d, '0050', 'twse', c, ''))
         rows.setdefault('2026-11', []).append(('2026-11-19', '0050', 'twse', 1.0, ''))   # 錨日前資料（應忽略）
-        sums = {}
+        sign = []
         for ym, rs in sorted(rows.items()):
             yd = os.path.join(self.daily, ym[:4]); os.makedirs(yd, exist_ok=True)
             rs.sort()
@@ -98,10 +118,10 @@ class Base(unittest.TestCase):
                           'close': pa.array([r[3] for r in rs], pa.float64()), 'price_basis': [r[4] for r in rs]})
             f = os.path.join(yd, ym + '.parquet')
             pq.write_table(t, f)
-            sums.setdefault(yd, []).append(f'{E.sha256_file(f)}  {ym}.parquet\n')
-        for yd, ls in sums.items():
-            with open(os.path.join(yd, 'SHA256SUMS'), 'w', encoding='utf-8') as fh:
-                fh.write(''.join(ls))
+            if ym not in self.sign_skip:
+                sign.append('DAILY-SIGNOFF 2031-01-01T00:00:00Z MON-C4A-T %s %s/%s.parquet\n' % (E.sha256_file(f), ym[:4], ym))
+        with open(self.ctx.signoff_daily, 'w', encoding='utf-8', newline='') as fh:
+            fh.write(''.join(sign))
 
     def write_twt49u(self):
         base = self.paths['twt49u']
@@ -126,15 +146,27 @@ class Base(unittest.TestCase):
         with open(self.paths['reduce_build'], 'w', encoding='utf-8') as fh:
             json.dump({'heads': {'tsd': 'synthetic'}}, fh)
 
-    def go(self, out=None, daily=None):
+    def write_all(self):
         self.write_daily(); self.write_twt49u(); self.write_reduce()
         os.makedirs(self.paths['snap_twt49u'], exist_ok=True); os.makedirs(self.paths['snap_twtauu'], exist_ok=True)
-        self.before = tree_sha(os.path.join(self.d, 'twt49u')) + tree_sha(os.path.join(self.d, 'twse_reduce')) + tree_sha(self.daily)
+
+    def call(self):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = E.main(['--daily', daily or self.daily, '--out', out or self.out], _paths=self.paths, _now=NOW)
+            try:
+                E.run(self.ctx, now=NOW); rc = 0
+            except E.Stop as e:
+                print(f'停止（{e.code}）：{e}'); rc = e.code
         self.msg = buf.getvalue()
-        self.assertEqual(self.before, tree_sha(os.path.join(self.d, 'twt49u')) + tree_sha(os.path.join(self.d, 'twse_reduce')) + tree_sha(self.daily))
+        return rc
+
+    def go(self, write=True):
+        if write:
+            self.write_all()
+        ins = lambda: tree_sha(os.path.join(self.d, 'raw')) + tree_sha(self.daily)
+        self.before = ins()
+        rc = self.call()
+        self.assertEqual(self.before, ins())
         return rc
 
     def f(self, suffix):
@@ -153,8 +185,8 @@ class Base(unittest.TestCase):
         X = benchlib.load_extension(self.f('MANIFEST_D_C4A.json'))                   # 實際載入
         return X
 
-    def assert_stop(self, code, needle=None):
-        rc = self.go()
+    def assert_stop(self, code, needle=None, write=True):
+        rc = self.go(write)
         self.assertEqual(rc, code, self.msg)
         self.assertFalse(os.path.exists(self.out) and os.listdir(self.out), '失敗時不得留下任何檔')
         if needle:
@@ -187,7 +219,9 @@ class TestPlain(Base):
         with open(self.f('e50_ext_sources.json'), encoding='utf-8') as fh:
             s = json.load(fh)
         self.assertTrue(all(len(x['sha256']) == 64 for x in s['inputs']))
-        self.assertFalse(s['daily_is_shared_raw'])
+        self.assertEqual(s['approval_mode'], 'test'); self.assertEqual(s['approval']['approval_mode'], 'test')   # B1：測試模式輸出標 test
+        self.assertTrue(m['version'].startswith('C4A-E50-TEST-'))
+        self.assertIn(os.path.join(self.d, F.SIGNOFF_DAILY_REL), [x['path'] for x in s['inputs']])
         # 一般日遞推（逐位元獨立重算）
         a, prev = anchor_adj(), E.ANCHOR_DATE
         for d, v in self.e50()[1:]:
@@ -383,25 +417,10 @@ class TestRefusals(Base):
         self.assert_stop(3, 'price_basis')
 
     def test_sha256sums_mismatch_refused(self):
-        self.write_daily(); self.write_twt49u(); self.write_reduce()
+        self.write_all()
         with open(self.paths['reduce'], 'a', encoding='utf-8') as fh:
             fh.write('2026-12-08,9999,10.00,9.00,退還股款\n')
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            os.makedirs(self.paths['snap_twt49u'], exist_ok=True); os.makedirs(self.paths['snap_twtauu'], exist_ok=True)
-            rc = E.main(['--daily', self.daily, '--out', self.out], _paths=self.paths, _now=NOW)
-        self.assertEqual(rc, 2, buf.getvalue()); self.assertFalse(os.path.exists(self.out))
-
-    def test_refuse_output_under_raw(self):
-        tgt = os.path.join(E.ROOT, 'raw', 'x_c4a_test_never')
-        self.assertEqual(self.go(out=tgt), 2)
-        self.assertFalse(os.path.exists(tgt))
-
-    def test_refuse_shared_daily_into_formal_area(self):
-        tgt = os.path.join(E.C4A, 'forward', 'data', 'E50_test_never')
-        self.assertEqual(self.go(out=tgt, daily=os.path.join(E.ROOT, 'raw', 'tsd_extra', 'daily')), 2)
-        self.assertIn('D-103', self.msg)
-        self.assertFalse(os.path.exists(tgt))
+        self.assert_stop(2, 'SHA256SUMS', write=False)
 
     def test_snapshot_mismatch_recorded_not_gated(self):
         self.divs = [('2026-12-08', '0050', '61.00', '60.25', '0.75', '息')]
@@ -415,12 +434,122 @@ class TestRefusals(Base):
         self.assertEqual(len(s['snapshot_check']), 1)
 
 
+class TestApprovalGateB1(Base):
+    """D-107 B1：核准閘門（與引擎、抓取程式共用）、上游路徑寫死不可注入、日 K 只認本題複本＋MON 核可清單。"""
+    def test_unapproved_refused_before_reading_anything(self):
+        os.remove(os.path.join(self.d, F.PIN_REL))
+        self.assert_stop(2, 'approval_pin')
+
+    def test_program_changed_refused(self):
+        with open(os.path.join(self.d, F.E50_REL), 'a', encoding='utf-8') as fh:
+            fh.write('\n# changed\n')
+        self.assert_stop(2, 'c4a_e50_ext.py')
+
+    def test_approval_file_must_list_e50(self):
+        approve_root(self.d, files=[r for r in F.REQUIRED_LISTED if r != F.E50_REL], copy=False)
+        self.assert_stop(2, 'c4a_e50_ext.py')
+
+    def test_decisions_revoked_or_rejected_refused(self):
+        for extra in ('| 2027-02-01 | D-301 | 撤銷 CODE_C4A.sha256 核准 | MON | 撤銷 | 總監 |',
+                      '| 2027-02-01 | D-301 | x | MON | 核准 CODE_C4A.sha256 %s 不予核准 | 總監 |' % ('0' * 64)):
+            with self.subTest(extra=extra[:30]):
+                approve_root(self.d, dec_extra=(extra,), copy=False)
+                self.assert_stop(2, 'D-301')
+
+    def test_prereg_sha_checked(self):
+        with open(os.path.join(self.d, F.PREREG_REL), 'a', encoding='utf-8') as fh:
+            fh.write('x')
+        self.assert_stop(2, 'PREREG')
+
+    def test_config_strict_shared(self):
+        with open(os.path.join(self.d, F.CONFIG_REL), 'w', encoding='utf-8') as fh:
+            fh.write('{"treasury_enabled": false, "x": 1}\n')
+        approve_root(self.d, copy=False)                                              # 即使重新核准，設定檔口徑同抓取程式（m8）
+        self.assert_stop(2, 'config.json')
+
+    def test_daily_month_not_signed_refused(self):
+        self.sign_skip = {'2026-12'}
+        self.assert_stop(2, '核可清單')
+
+    def test_daily_self_certified_sha256sums_not_accepted(self):
+        self.write_all()
+        sums = []
+        for y in os.listdir(self.daily):
+            for fn in sorted(os.listdir(os.path.join(self.daily, y))):
+                sums.append('%s  %s\n' % (E.sha256_file(os.path.join(self.daily, y, fn)), fn))
+            with open(os.path.join(self.daily, y, 'SHA256SUMS'), 'w', encoding='utf-8') as fh:
+                fh.write(''.join(sums))
+        with open(self.ctx.signoff_daily, 'w', encoding='utf-8') as fh:
+            fh.write('')
+        self.assert_stop(2, '核可清單', write=False)
+
+    def test_daily_changed_after_signoff_refused(self):
+        self.write_all()
+        f = os.path.join(self.daily, '2026', '2026-12.parquet')
+        t = pq.read_table(f); pq.write_table(t.slice(0, t.num_rows - 1), f)
+        self.assert_stop(2, '2026/2026-12.parquet', write=False)
+
+    def test_missing_signoff_list_refused(self):
+        self.write_all(); os.remove(self.ctx.signoff_daily)
+        self.assert_stop(2, 'MON 日 K 核可清單', write=False)
+
+    def test_daily_symlink_redirect_refused(self):
+        self.write_all()
+        alt = os.path.join(self.d, 'elsewhere'); shutil.move(self.daily, alt); os.symlink(alt, self.daily)
+        rc = self.call()
+        self.assertEqual(rc, 2, self.msg); self.assertIn('實體資料夾', self.msg)
+
+    def test_test_root_must_be_tmp_outside_repo(self):
+        for bad in (E.ROOT, os.path.join(E.ROOT, 'agents'), os.path.join(E.C4A, 'forward', 'data'), tempfile.gettempdir()):
+            with self.subTest(bad=bad):
+                with self.assertRaises(E.Stop):
+                    E.Ctx(bad)
+
+    def test_no_path_injection(self):
+        self.assertEqual(list(inspect.signature(E.run).parameters), ['ctx', 'now'])
+        self.assertEqual(list(inspect.signature(E.main).parameters), ['argv'])
+        with self.assertRaises(E.Stop):
+            E.run(object())                                                            # 非 Ctx 一律拒絕
+        with contextlib.redirect_stderr(io.StringIO()):
+            for argv in (['run', '--daily', self.daily], ['run', '--out', self.out], ['--daily', self.daily]):
+                with self.assertRaises(SystemExit):
+                    E.main(argv)
+
+    def test_production_unapproved_refuses_and_writes_nothing(self):
+        self.assertFalse(os.path.exists(os.path.join(E.ROOT, F.PIN_REL)))
+        formal = os.path.join(E.ROOT, E.OUT_REL)
+        existed = os.path.exists(formal)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = E.main(['run'])
+        self.assertEqual(rc, 2, buf.getvalue()); self.assertIn('approval_pin', buf.getvalue())
+        self.assertEqual(os.path.exists(formal), existed)
+
+    def test_daily_path_matches_copy_command_b4(self):
+        self.assertEqual(E.DAILY_REL, 'agents/c4a/forward/data/daily')
+        self.assertEqual(F.DAILY_COPY_OUT_REL + '/daily', E.DAILY_REL)
+        self.assertEqual(E.Ctx().daily, os.path.join(os.path.realpath(E.ROOT), 'agents/c4a/forward/data/daily'))
+
+    def test_daily_check_lists_signoff_lines_only(self):
+        self.write_all()
+        lines = E.daily_check(self.ctx, 'MON-C4A-T', now=NOW)
+        self.assertEqual([ln.split()[-1] for ln in lines], ['2026/2026-11.parquet', '2026/2026-12.parquet'])
+        self.assertTrue(all(E.DAILY_SIGNOFF_RX.fullmatch(ln) for ln in lines))
+        with self.assertRaises(E.Stop):
+            E.daily_check(self.ctx, 'someone')
+
+
 class TestRealReduceHeader(unittest.TestCase):
     def test_real_twse_reduce_columns_and_parvalue_reason(self):
+        """只解析表頭與 2026-11-20 以前各列之 reason 欄（之後之列先以行首日期略過，不拆欄）。"""
         with open(E.PATHS['reduce'], encoding='utf-8-sig', newline='') as fh:
-            r = csv.reader(fh)
-            self.assertEqual(next(r), ['date', 'code', 'prev_close', 'ref_price', 'reason'])
-            reasons = {row[4] for row in r}
+            hdr = next(csv.reader([fh.readline()]))
+            self.assertEqual(hdr, ['date', 'code', 'prev_close', 'ref_price', 'reason'])
+            reasons = set()
+            for ln in fh:
+                if ln[:10] > E.ANCHOR_DATE:
+                    continue
+                reasons.add(next(csv.reader([ln]))[4])
         self.assertIn('面額變更', reasons)
 
 

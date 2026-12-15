@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """C4-A T1 引擎：simulate_fx（0050＋新台幣現金＋美元現金）與 7.1 序列匯出。
 
-依據：agents/c4a/PREREG_v1.7_DRAFT.txt（草稿；開工時 sha256 見 PREREG_DRAFT_SHA256）4.0、R-01～R-11、4.1、5.1、5.2、6.1、7.1、12.1、13.3；
-      DECISIONS D-092～D-104。核准機制比照 D-071～D-073（C4-B）：路徑寫死、無依資料型別的豁免。
+依據：agents/c4a/PREREG_v1.7_DRAFT.txt（草稿；路徑與 sha256 見 c4a_fetch.PREREG_REL／PREREG_SHA256，每次執行實際核對，m6）4.0、R-01～R-11、4.1、5.1、5.2、6.1、7.1、12.1、13.3；
+      DECISIONS D-092～D-107。核准機制比照 D-071～D-073（C4-B）：路徑寫死、無依資料型別的豁免；正式核准與規格判定與 c4a_fetch.py、c4a_e50_ext.py
+      共用 c4a_fetch.gate_verify／spec_gate（D-107 n9、m8、B2）。
 一律 python3 -I -B 執行。不連網、不呼叫 git、不寫 raw/；本檔只有 append_freeze() 會寫檔（agents/c4a/FREEZE_C4A.txt，只限正式核准模式）。
 
 引擎（4.1，逐字）：
@@ -17,7 +18,7 @@
   R-05：S 為 7232「NTD/USD」第 t 個市場交易日當日值（NaN＝該日無值）；無值 → 用市場日曆上最近一個較早的有值日（只影響估值）。
     在評估窗 (t0, T−1] 內：任一日「連續無值」（含窗前延續之無值日）＞5 個市場交易日，或無值日數 ＞ 窗日數 1% →「未完成（輸入不符）」。
     S 只在 u＞0（讀 S[t]、S[t−1]）或成交日 q＞0（讀 S[t]）時讀取；需要讀而回補後仍無值 →「未完成（輸入不符）」。
-  R-06（U1）：見 build_ru()。U0：ru≡0（傳 None 或全 0；其他值拒跑）。
+  R-06（U1）：見 build_ru()。U0：run_cell 一律傳 ru＝None（≡0）；U0 時呼叫端給 cmt → 拒跑（m8(b)）。simulate_fx 只接受 ru＝None 或長度 T 之有限陣列。
 序列匯出（7.1）：export_series()；凍結列 append_freeze()（只追加；正式核准模式才可寫）。
 """
 import hashlib, json, math, os, re, sys, tempfile, datetime as _dt
@@ -28,10 +29,12 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 C4A = os.path.dirname(os.path.dirname(HERE))                         # agents/c4a
 ROOT = os.path.abspath(os.path.join(C4A, '..', '..'))                 # research/tw_stock_selection
+sys.path.insert(0, HERE)
+import c4a_fetch as F            # noqa: E402  共用核准閘門、REQUIRED_LISTED、PREREG、BASE_MONTH、MANIFEST_FX 拼接（n9、m1、m6、m8）
 sys.path.insert(0, os.path.join(ROOT, 'benchmark'))
 
-PREREG_DRAFT_SHA256 = '715eb5abd5dfb20e658726d4290fa821a717739afd63ead83a6e26d64fb38d16'   # PREREG_v1.7_DRAFT.txt（草稿；定版後須改記定版 sha）
-ENGINE_REL = 'agents/c4a/forward/tools/c4a_engine.py'
+PREREG_REL, PREREG_SHA256 = F.PREREG_REL, F.PREREG_SHA256           # m6：定版後於 c4a_fetch.py 改為定版檔與定版 sha
+ENGINE_REL = F.ENGINE_REL
 APPROVAL_REL = 'agents/c4a/CODE_C4A.sha256'                           # 4.1、13.3：寫死
 APPROVAL_PATH = os.path.join(ROOT, APPROVAL_REL)
 CONFIG_REL = 'agents/c4a/forward/config.json'                         # 1.4(b)：treasury_enabled（false＝U0、true＝U1）
@@ -39,8 +42,6 @@ CONFIG_PATH = os.path.join(ROOT, CONFIG_REL)
 FREEZE_PATH = os.path.join(C4A, 'FREEZE_C4A.txt')                     # 7.1：寫死
 DECISIONS_PATH = os.path.join(ROOT, 'governance', 'DECISIONS.md')
 PIN_NAME = 'approval_pin.txt'                                         # 比照 D-072 N2：純文字資料，只讀不執行
-PIN_RX = re.compile(rb"APPROVAL_FILE_SHA256 = '([0-9a-f]{64})'\n")
-DEC_ROW_RX = re.compile(r'^\| \d{4}-\d{2}-\d{2} \| (D-\d{3,}) \|')
 MODE_PROD, MODE_TEST = 'production', 'test'
 
 # PREREG 1.1／1.2 鎖定檔（正式模式每次執行前核對；不符即停止，1.2(c)）
@@ -71,7 +72,7 @@ CMT_MAX_GAP_DAYS = 10                # R-06：τ 與 IDX[t−1] 差 ＞10 個日
 ST_INCOMPLETE = '未完成（輸入不符）'
 
 D_BASE, D_END, D_N = '2007-12-31', '2026-11-20', 4637                 # 第六節、6.1
-F_BASE_MONTHS = ('2027-02', '2027-03', '2027-04')                     # 0.3、15.2（2027-03-31T16:00Z 前完成 → 至多 2027-04）
+BASE_MONTH = F.BASE_MONTH                                             # 0.3、15.2；三支程式共用寫死常數（m8(c)；順延時改 c4a_fetch.BASE_MONTH 並重新核准）
 F_EVAL_DATES = ('2027-12-31', '2028-12-31', '2029-12-31', '2030-12-31')   # 7.9
 CELLS = ('A1', 'A2', 'A3')                                            # 5.1
 SPECS = ('U0', 'U1')
@@ -136,103 +137,79 @@ import benchlib_v14 as B14      # noqa: E402  （所鎖規則：w、成本、sim
 import benchlib as B15          # noqa: E402  （series_sha256、F 段 Data(ext)）
 
 
-# ================================================================ 核准（比照 D-071～D-073）
+# ================================================================ 核准（比照 D-071～D-073；共用 c4a_fetch 閘門，n9）
 def _load_pin(code_dir=HERE):
-    p = os.path.join(code_dir, PIN_NAME)
-    if not os.path.isfile(p):
-        raise Refuse('找不到 %s（MON-C4A-B 尚未通過、核准檔 sha 尚未記入），一律拒跑' % PIN_NAME)
-    with open(p, 'rb') as f:
-        raw = f.read()
-    m = PIN_RX.fullmatch(raw)
-    if not m:
-        raise Refuse('%s 未填或格式不符（整檔須為 APPROVAL_FILE_SHA256 = \'<64 位小寫 hex>\' 加換行），拒跑' % PIN_NAME)
-    return m.group(1).decode('ascii'), hashlib.sha256(raw).hexdigest()
+    return F.gate_load_pin(os.path.join(code_dir, PIN_NAME))
 
 
 def check_decisions_approval(pin, pin_sha, path=None):
-    """DECISIONS 表格列中「最後一列提到 CODE_C4A.sha256 的列」須含「CODE_C4A.sha256 <pin>」「approval_pin <pin 檔 sha>」且不含撤銷／停用。"""
-    path = path or DECISIONS_PATH
-    if not os.path.isfile(path):
-        raise Refuse('找不到 DECISIONS')
-    rows = []
-    with open(path, encoding='utf-8') as f:
-        for ln in f:
-            m = DEC_ROW_RX.match(ln)
-            if m and 'CODE_C4A.sha256' in ln:
-                rows.append((m.group(1), ln))
-    if not rows:
-        raise Refuse('DECISIONS 沒有任何 CODE_C4A.sha256 核定列，拒跑')
-    did, ln = rows[-1]
-    if ('CODE_C4A.sha256 %s' % pin) not in ln or ('approval_pin %s' % pin_sha) not in ln:
-        raise Refuse('DECISIONS 最後一個提到 CODE_C4A.sha256 的列（%s）不是本核准檔與 pin 的核定，拒跑' % did)
-    if '撤銷' in ln or '停用' in ln:
-        raise Refuse('DECISIONS 最後一個 CODE_C4A.sha256 列（%s）含撤銷／停用，拒跑' % did)
-    return did
+    """DECISIONS 最後一個提到 CODE_C4A.sha256 的一般 D 列須含「核准 CODE_C4A.sha256 <pin>」「approval_pin <pin 檔 sha>」且不含否定詞（n2）。"""
+    try:
+        return F.gate_check_decisions(path or DECISIONS_PATH, pin, pin_sha)
+    except F.Refuse as e:
+        raise Refuse(str(e))
 
 
 def parse_approval_file(raw):
-    """核准檔嚴格格式：ASCII、LF 結尾、無 CR、每行「<64 hex>␣␣<相對路徑>」、路徑不重複；須含本引擎。回 {相對路徑: sha}。
-    其餘應列之檔（c4a_fetch.py、c4a_e50_ext.py、config.json 等）由 MON-C4A-B 決定，本程式逐一核對所列全部檔案。"""
+    """核准檔嚴格格式（c4a_fetch.parse_approval_file）：須列 REQUIRED_LISTED 七檔（n9）。"""
     try:
-        txt = raw.decode('ascii')
-    except UnicodeDecodeError:
-        raise Refuse('核准檔不是純 ASCII')
-    if not txt.endswith('\n') or '\r' in txt:
-        raise Refuse('核准檔須以 LF 結尾、不得含 CR')
-    out = {}
-    for ln in txt[:-1].split('\n'):
-        m = re.fullmatch(r'([0-9a-f]{64})  (agents/c4a/[^\s]+)', ln)
-        if not m or '..' in m.group(2) or m.group(2) in out:
-            raise Refuse('核准檔行格式不符：%r' % ln)
-        out[m.group(2)] = m.group(1)
-    if ENGINE_REL not in out:
-        raise Refuse('核准檔未列 %s' % ENGINE_REL)
-    return out
+        return F.parse_approval_file(raw)
+    except F.Refuse as e:
+        raise Refuse(str(e))
+
+
+def check_prereg():
+    """m6：PREREG 檔 sha＝PREREG_SHA256（每次執行核對；正式與測試模式皆同，只讀 repo 內 PREREG）。"""
+    try:
+        return F.gate_check_prereg(ROOT)
+    except F.Refuse as e:
+        raise Refuse(str(e))
 
 
 def verify_approval(approval_path=None, approval_sha=None, data_paths=()):
-    """回 (核准檔 sha256, 模式, 核准檔所列 {相對路徑: sha})。正式模式：路徑寫死＋pin＋DECISIONS 核定列。
-    測試模式（approval_path 與 approval_sha 同時給）：核准檔與 data_paths 全部須在系統暫存目錄內、不在 repo 內，且不得為正式核准檔。"""
+    """回 (核准檔 sha256, 模式, 核准檔所列 {相對路徑: sha})。
+    正式模式：c4a_fetch.gate_verify（路徑寫死＋pin＋DECISIONS 核定列＋必列七檔＋執行中程式即 ENGINE_REL〔n1〕＋PREREG sha〔m6〕）。
+    測試模式（approval_path 與 approval_sha 同時給）：核准檔與 data_paths 全部須在系統暫存目錄內、不在 repo 內，且不得為正式核准檔；所列各檔對 repo 實檔核對；PREREG sha 同樣核對。"""
     if approval_path is None and approval_sha is None:
-        pin, pin_sha = _load_pin()
-        check_decisions_approval(pin, pin_sha)
-        path, expect, mode = APPROVAL_PATH, pin, MODE_PROD
-    else:
-        if not (approval_path and approval_sha):
-            raise Refuse('測試核准須同時給 approval_path 與 approval_sha')
-        if not tmp_root_ok():
-            raise Refuse('暫存根不合格（/、repo 本身、repo 上層或在 repo 內），不得使用測試核准')
-        for p in [approval_path] + [x for x in data_paths if x is not None]:
-            if os.path.realpath(p) in (os.path.realpath(APPROVAL_PATH), os.path.realpath(DECISIONS_PATH), os.path.realpath(CONFIG_PATH)):
-                raise Refuse('測試模式不得使用正式核准檔、設定檔或 DECISIONS：%s' % p)
-            if not in_tmp(p):
-                raise Refuse('測試核准的核准檔與輸入檔須在系統暫存目錄內、且不在 repo 內：%s' % p)
-        path, expect, mode = approval_path, approval_sha, MODE_TEST
-    if not os.path.isfile(path):
-        raise Refuse('核准檔 %s 不存在（MON-C4A-B 尚未通過），拒跑' % path)
-    with open(path, 'rb') as f:
+        try:
+            g = F.gate_verify(ROOT, MODE_PROD, ENGINE_REL, os.path.abspath(__file__))
+        except F.Refuse as e:
+            raise Refuse(str(e))
+        return g['approval_sha256'], MODE_PROD, g['listed']
+    if not (approval_path and approval_sha):
+        raise Refuse('測試核准須同時給 approval_path 與 approval_sha')
+    if not tmp_root_ok():
+        raise Refuse('暫存根不合格（/、repo 本身、repo 上層或在 repo 內），不得使用測試核准')
+    for p in [approval_path] + [x for x in data_paths if x is not None]:
+        if os.path.realpath(p) in (os.path.realpath(APPROVAL_PATH), os.path.realpath(DECISIONS_PATH), os.path.realpath(CONFIG_PATH)):
+            raise Refuse('測試模式不得使用正式核准檔、設定檔或 DECISIONS：%s' % p)
+        if not in_tmp(p):
+            raise Refuse('測試核准的核准檔與輸入檔須在系統暫存目錄內、且不在 repo 內：%s' % p)
+    if not os.path.isfile(approval_path):
+        raise Refuse('核准檔 %s 不存在，拒跑' % approval_path)
+    with open(approval_path, 'rb') as f:
         raw = f.read()
     got = hashlib.sha256(raw).hexdigest()
-    if got != expect:
-        raise Refuse('核准檔 sha256 %s ≠ 核定值 %s，拒跑' % (got, expect))
+    if got != approval_sha:
+        raise Refuse('核准檔 sha256 %s ≠ 核定值 %s，拒跑' % (got, approval_sha))
     listed = parse_approval_file(raw)
     for rel, sha in listed.items():
         p = os.path.join(ROOT, rel)
         if not os.path.isfile(p) or sha256_file(p) != sha:
             raise Refuse('%s 不存在或 sha256 與核准檔不符（程式或設定已改動），拒跑' % rel)
-    return got, mode, listed
+    check_prereg()
+    return got, MODE_TEST, listed
 
 
 def spec_from_config(listed):
-    """4.0／1.4(b)：正式模式規格只由核准過的 config.json 的 treasury_enabled 決定（false＝U0、true＝U1）。"""
+    """4.0／1.4(b)：正式模式規格只由核准過的 config.json 決定；與抓取程式同一口徑（c4a_fetch.spec_gate：整檔只准一鍵、
+    U1 須產品擁有者 OWNER-APPROVAL 列早於 T_F〔B2〕、定版列所記規格須一致）。"""
     if CONFIG_REL not in listed:
         raise Refuse('核准檔未列 %s（13.3：核准檔含 config.json sha），拒跑' % CONFIG_REL)
-    with open(CONFIG_PATH, encoding='utf-8') as f:
-        cfg = json.load(f)
-    te = cfg.get('treasury_enabled') if isinstance(cfg, dict) else None
-    if not isinstance(te, bool):
-        raise Refuse('config.json 的 treasury_enabled 須為 true／false')
-    return 'U1' if te else 'U0'
+    try:
+        return F.spec_gate(ROOT)['spec']
+    except F.Refuse as e:
+        raise Refuse(str(e))
 
 
 # ================================================================ 輸入
@@ -276,7 +253,8 @@ def align_fx(IDX, fx):
 
 def parse_par_yield_csv(raw):
     """美國財政部 par yield CSV（只限 U1）→ pd.Series（美國日期 → 「3 Mo」值，百分點；空白＝NaN）。
-    表頭須含 Date 與「3 Mo」欄（欄名改變 → 未完成，12.1）；日期 MM/DD/YYYY 或 YYYY-MM-DD。本函式只以合成資料測試過，未讀任何實檔。"""
+    表頭須含 Date 與「3 Mo」欄（欄名改變 → 未完成，12.1）；日期 MM/DD/YYYY 或 YYYY-MM-DD；各列欄數須等於表頭欄數。
+    日期口徑與 c4a_fetch.parse_unit('F4') 相同（D-107 B3）：解析後依日期排序、無重複（實檔為新到舊）。測試只以實檔表頭與日期欄＋合成數值驗證。"""
     import csv, io
     txt = raw.decode('utf-8-sig') if isinstance(raw, bytes) else raw
     rd = list(csv.reader(io.StringIO(txt)))
@@ -290,7 +268,9 @@ def parse_par_yield_csv(raw):
     for row in rd[1:]:
         if not row or all(not c.strip() for c in row):
             continue
-        ds, vs = row[i_d].strip(), (row[i_v].strip() if i_v < len(row) else '')
+        if len(row) != len(hdr):
+            raise Incomplete('par yield 列欄數不符')
+        ds, vs = row[i_d].strip(), row[i_v].strip()
         m1 = re.fullmatch(r'(\d{2})/(\d{2})/(\d{4})', ds); m2 = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})', ds)
         if m1:
             d = _dt.date(int(m1.group(3)), int(m1.group(1)), int(m1.group(2)))
@@ -478,14 +458,13 @@ def code_sha():
     return {ENGINE_REL: sha256_file(os.path.abspath(__file__))}
 
 
-def _segment_checks(D, segment, base_month):
+def _segment_checks(D, segment):
     IDX = pd.DatetimeIndex(D.IDX)
     if segment == 'D':
         if IDX[D.t0] != pd.Timestamp(D_BASE):
             raise Refuse('D 段基期須為 %s' % D_BASE)
     elif segment == 'F':
-        if base_month not in F_BASE_MONTHS:
-            raise Refuse('F 段基期月份須為 %s 之一（0.3、15.2）' % (F_BASE_MONTHS,))
+        base_month = BASE_MONTH
         inm = IDX[IDX.to_period('M') == pd.Period(base_month, 'M')]
         if len(inm) == 0 or IDX[-1] <= inm[-1] or IDX[D.t0] != inm[-1]:
             raise Refuse('F 段基期 B 須為 MANIFEST_D 之 IDX 中 %s 月最後一個日期（1.5(e)），且該月已完整' % base_month)
@@ -493,25 +472,54 @@ def _segment_checks(D, segment, base_month):
         raise Refuse('segment 須為 D 或 F')
 
 
-def run_cell(D, segment, cell, spec, eval_date, variant='main', *, fx=None, cmt=None, base_month='2027-02',
+def _f_inputs_from_manifest(D, spec, variant, eval_date):
+    """m1：正式 F 段之 fx（U1 另 cmt）由引擎依 1.4(g) 以 c4a_fetch.assemble 自 MANIFEST_FX 之 MON 簽核核可版組成；截止時點＝本次執行開始 UTC。
+    回 (fx Series, cmt Series 或 None, MANIFEST_FX sha256, 組成資訊)。未備妥、逾期或版本不一致超限 → Incomplete。E50 核可版綁定待 m3（見 FIX_B1_NOTES）。"""
+    env = F.Env()
+    cutoff = F.utc_iso(env.now())
+    rd = F.eval_readiness(env, spec, str(eval_date), cutoff=cutoff)
+    if rd['status'] != 'ready_fx':
+        raise Incomplete('MANIFEST_FX 未備妥或逾期（1.4(h)；%s）' % rd['status'], rd)
+    IDX = pd.DatetimeIndex(D.IDX)
+    win = (str(IDX[D.t0 + 1].date()), rd['oos_end'])
+    a1 = F.assemble(env, 'F1', cutoff, window=win)
+    if a1['status'] != 'ok':
+        raise Incomplete('F1 版本不一致超限（1.4(g)）：%s' % '；'.join(a1['reasons']))
+    cmt = None
+    if spec == 'U1' and variant != 'usd_zero':
+        a4 = F.assemble(env, 'F4', cutoff, window=win, f4_years=range(F.F4_LOCKED_YEARS[-1], int(rd['oos_end'][:4]) + 1))
+        if a4['status'] != 'ok':
+            raise Incomplete('F4 版本不一致超限（1.4(g)）：%s' % '；'.join(a4['reasons']))
+        cmt = F.to_pandas(a4['series'])
+    return F.to_pandas(a1['series']), cmt, F.manifest_sha256(env), dict(cutoff=cutoff, f1=a1['chosen'], readiness=rd['status'])
+
+
+def run_cell(D, segment, cell, spec, eval_date, variant='main', *, fx=None, cmt=None, base_month=None,
              fx_manifest_sha256=None, approval_path=None, approval_sha=None, data_paths=()):
-    """一個（段、格、規格、變體）的序列。正式模式：核准檔（寫死路徑）＋pin＋DECISIONS；鎖定檔 sha；規格須與 config.json 一致；
-    D 段：D 須為 benchlib_v14.Data('2007-12-31')（無 ext），匯率一律讀 1.2 鎖定之 7232（fx 不得由呼叫端給）；
-    F 段：D 須為 benchlib.Data(B, ext＝MANIFEST_D_C4A.json)，fx（與 U1 的 cmt）由呼叫端依 1.4(g) 組成並給 MANIFEST_FX sha。
+    """一個（段、格、規格、變體）的序列。正式模式：核准（共用閘門）；鎖定檔 sha；規格須與 config.json／spec_gate 一致；
+    D 段：D 須為 benchlib_v14.Data('2007-12-31')（無 ext），匯率一律讀 1.2 鎖定之 7232；U1 之 CMT 一律讀 1.2 鎖定之 par_yield_2007～2026（m2）；
+    F 段：D 須為 benchlib.Data(B, ext＝MANIFEST_D_C4A.json)；fx（U1 另 cmt）與 MANIFEST_FX sha 由引擎自 MANIFEST_FX 組成（m1）。
+    正式模式一律不接受呼叫端給 fx、cmt、fx_manifest_sha256。
     測試模式：D 不得是 benchlib Data、不得帶 ext；fx（與 U1 的 cmt）必須由呼叫端給（合成）。
+    U0：一律 ru≡0；呼叫端給 cmt → 拒跑（m8(b)）。基期月份寫死 BASE_MONTH（m8(c)）；base_month 參數只容許 None 或等於 BASE_MONTH。
     eval_date：D 段＝2026-11-20；F 段限 7.9 四個日期。模擬只跑到 tE＝searchsorted(IDX, eval_date, 'right')−1（7.1），
     R-05／R-06 上限只核對評估窗 (t0, tE]；targets 以完整 D 計算（R-01 只用 t 日以前資料，截斷不改變 tE 以前之值）。"""
     appr, mode, listed = verify_approval(approval_path, approval_sha, data_paths)
     if segment not in ('D', 'F') or cell not in CELLS or spec not in SPECS or variant not in VARIANTS:
         raise Refuse('segment／cell／spec／variant 不合')
+    if base_month is not None and base_month != BASE_MONTH:
+        raise Refuse('基期月份寫死為 %s（0.3、15.2；順延須改程式並重新核准）' % BASE_MONTH)
     if spec not in VARIANTS[variant]['specs']:
         raise Refuse('變體 %s 只限規格 %s（5.2）' % (variant, VARIANTS[variant]['specs']))
     if variant != 'main' and cell != 'A1':
         raise Refuse('敏感度序列只跑 A1（5.2）')
     if segment == 'D' and cell != 'A1':
         raise Refuse('D 段閘門只跑 A1（5.2、6.1）')
+    if spec == 'U0' and cmt is not None:
+        raise Refuse('U0：美元利率≡0，不得給 cmt（m8(b)）')
     is_real = isinstance(D, (B14.Data, B15.Data)) or getattr(D, 'ext', None) is not None
     ext = getattr(D, 'ext', None)
+    fxinfo = None
     if mode == MODE_TEST:
         if is_real:
             raise Refuse('測試核准不得用於 benchlib Data 或帶 MANIFEST 的資料（真實資料），拒跑')
@@ -521,23 +529,21 @@ def run_cell(D, segment, cell, spec, eval_date, variant='main', *, fx=None, cmt=
     else:
         if spec_from_config(listed) != spec:
             raise Refuse('規格 %s 與 config.json（4.0／1.4(b)）不符，拒跑' % spec)
+        if fx is not None or cmt is not None or fx_manifest_sha256 is not None:
+            raise Refuse('正式模式之 fx、cmt 與 MANIFEST_FX sha 一律由引擎自鎖定檔／MANIFEST_FX 組成，不得由呼叫端給（m1、m2）')
         verify_locks(with_data=True, fx=(segment == 'D'))
         if segment == 'D':
             if type(D) is not B14.Data or ext is not None:
                 raise Refuse('D 段 D 須為 benchlib_v14.Data(\'2007-12-31\')（4.1）')
-            if fx is not None or fx_manifest_sha256 is not None:
-                raise Refuse('D 段匯率只讀 1.2 鎖定之 7232，不得由呼叫端給')
             fx = load_fx_7232()
             fsha = FX_7232_SHA
-            if spec == 'U1' and variant != 'usd_zero' and cmt is None:
-                raise Refuse('D 段 U1 須給 load_par_yield_files() 讀入之鎖定 CMT')
+            if spec == 'U1' and variant != 'usd_zero':
+                cmt = load_par_yield_files([os.path.join(ROOT, F.F4_LOCKED_DIR, 'par_yield_%d.csv' % y) for y in PAR_YIELD_YEARS])
         else:
             if type(D) is not B15.Data or ext is None:
                 raise Refuse('F 段 D 須為 benchlib.Data(B, ext＝MANIFEST_D_C4A.json)（4.1）')
-            if fx is None or not (isinstance(fx_manifest_sha256, str) and re.fullmatch(r'[0-9a-f]{64}', fx_manifest_sha256)):
-                raise Refuse('F 段須給依 1.4(g) 組成之 fx 與 MANIFEST_FX sha256')
-            fsha = fx_manifest_sha256
-    _segment_checks(D, segment, base_month)
+            fx, cmt, fsha, fxinfo = _f_inputs_from_manifest(D, spec, variant, eval_date)
+    _segment_checks(D, segment)
     if (segment == 'D' and str(eval_date) != D_END) or (segment == 'F' and str(eval_date) not in F_EVAL_DATES):
         raise Refuse('評估日不合（D 段 %s；F 段 %s）' % (D_END, F_EVAL_DATES))
     IDX = pd.DatetimeIndex(D.IDX)
@@ -554,9 +560,9 @@ def run_cell(D, segment, cell, spec, eval_date, variant='main', *, fx=None, cmt=
     targets = {d: wq for d, wq in build_targets(D, cell).items() if d < n}
     sim = simulate_fx(IDXn, np.asarray(D.C, float)[:n], np.asarray(D.TRADED, bool)[:n], np.asarray(D.rf, float)[:n], S, ru, targets,
                       lag=LAG, t0=D.t0, capital=CAPITAL, cost_mult=VARIANTS[variant]['cost_mult'], c_fx=C_FX)
-    sim.attrs.update(segment=segment, eval_date=str(eval_date), cell=cell, spec=spec, variant=variant, base_month=(base_month if segment == 'F' else None),
-                     manifest_d_sha256=(sha256_file(ext) if ext else None), manifest_fx_sha256=fsha, ru=ruinfo,
-                     approval_sha256=appr, approval_mode=mode, code_sha256=code_sha(), prereg_draft_sha256=PREREG_DRAFT_SHA256,
+    sim.attrs.update(segment=segment, eval_date=str(eval_date), cell=cell, spec=spec, variant=variant, base_month=(BASE_MONTH if segment == 'F' else None),
+                     manifest_d_sha256=(sha256_file(ext) if ext else None), manifest_fx_sha256=fsha, fx_assembly=fxinfo, ru=ruinfo,
+                     approval_sha256=appr, approval_mode=mode, code_sha256=code_sha(), prereg_sha256=check_prereg(),
                      pandas_version=pd.__version__, numpy_version=np.__version__)
     return sim
 
@@ -595,7 +601,7 @@ def export_series(sim, D, eval_date):
                 cell=a['cell'], spec=a['spec'], variant=a['variant'], strategy_start=str(ss.date()), oos_end=str(IDX[tE].date()),
                 n=int(len(r)), series_sha256=B15.series_sha256(r), manifest_d_sha256=a.get('manifest_d_sha256'),
                 manifest_fx_sha256=a.get('manifest_fx_sha256'), code_sha256=a.get('code_sha256'), approval_sha256=a.get('approval_sha256'),
-                approval_mode=a.get('approval_mode'), prereg_draft_sha256=a.get('prereg_draft_sha256'),
+                approval_mode=a.get('approval_mode'), prereg_sha256=a.get('prereg_sha256'),
                 fx_missing_in_window=len(miss), r=r)
 
 
@@ -609,7 +615,7 @@ def check_prefix(rec, prev):
 
 
 FREEZE_FIELDS = ('utc', 'segment', 'eval_date', 'cell', 'spec', 'variant', 'strategy_start', 'oos_end', 'n', 'series_sha256',
-                 'manifest_d_sha256', 'manifest_fx_sha256', 'code_sha256', 'approval_sha256')
+                 'manifest_d_sha256', 'manifest_fx_sha256', 'code_sha256', 'approval_sha256', 'prereg_sha256')   # m6：PREREG sha 列入凍結欄位
 
 
 def freeze_line(rec):
