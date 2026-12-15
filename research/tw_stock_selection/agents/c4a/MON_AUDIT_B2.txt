@@ -1,0 +1,189 @@
+MON-C4A-B2  C4-A 前推程式第二輪稽核（複審 D-107 修正；PREREG v1.7 草稿 13.3、15.1(3)；D-105 ①、D-108 ③）
+==========================================================================================================
+稽核員：MON-C4A-B2（稽核組；與 MON-C4A-B1 不同人）。日期：2026-12-15（UTC）。
+本輪只寫本檔；未改任何程式、未 git commit、未連網、未寫 raw/、xq_scripts/、agents/c4a/forward/data/ 或任何簽核清單。
+
+結論：**可核准（附條件）**。B1～B5、m4、m6、m8 全部確實修好；**新阻擋 0**。另新次要 2（m9、m10，須併入 D-108 ④ 之定版常數修改一起改）、
+新建議 9（n10～n18）。三支既有測試全過（44／68／42＝154）；MON 對抗測試 59 項全部依預期重現。
+D-105 ① 真實 D 段 q≡0 與 benchlib_v14.b_vol 逐位元核對：**逐日差異全為 0（差異日數 0）**。
+核准檔 CODE_C4A.sha256：列 9 檔（含定版 PREREG 與 SRC_NAMING_15_1_0.txt，見第六節）；須依第七節順序產生，不得以本輪 sha 直接產生。
+
+一、受審檔（sha256 實測，與 D-108 所記逐字相同）
+------------------------------------------------------------------------------------------
+  10a602a96380a05fc1fc37cdc81229eb351a2e894beeacadffc89d90ec8f3e31  agents/c4a/forward/tools/c4a_e50_ext.py
+  a04a68d3751753ae85047ce9b8b1e3e9fb80949d31906d431d865779b2044703  agents/c4a/forward/tools/c4a_engine.py
+  f3cfc24d318ae593abfd82c71aab586705279d5c5bfada16840205c078d91329  agents/c4a/forward/tools/c4a_fetch.py
+  04a656dd5ae0c23c8768f9db688d379eeb29eb0a9d03324eefb4c3ee2cd71e72  agents/c4a/forward/tools/test_c4a_e50_ext.py
+  4abb6a5e3e55632fb11f96b0eb463add290b5e9be163707743c33edb438511e1  agents/c4a/forward/tools/test_c4a_engine.py
+  d5f7028e6d58cfb554caf041194f610995dc6467c730b617c11ae89dfdf6658d  agents/c4a/forward/tools/test_c4a_fetch.py
+  b88eeaee8311e3138a62c7c8ae815db9d42d052f445f3d34c230d7f6883a076d  agents/c4a/forward/config.json（{"treasury_enabled": false}＝U0）
+  依據：MON_AUDIT_B1.txt（e0b829b3…）、FIX_B1_NOTES.txt（c5925d56…）、PREREG_v1.7_DRAFT.txt（715eb5ab…）、SRC_NAMING_15_1_0.txt（5efcc27e…）、
+        governance/DECISIONS.md D-103～D-108。repo 現況：MON_SIGNOFF_FX.txt、MON_SIGNOFF_DAILY.txt、CODE_C4A.sha256、approval_pin.txt、MANIFEST_FX.csv
+        皆尚不存在；agents/c4a 下無 __pycache__／.pyc。
+
+二、測試結果
+------------------------------------------------------------------------------------------
+  TMPDIR＝scratchpad；python3 -I -B -W error::ResourceWarning
+    test_c4a_engine.py   Ran 44，OK（44/44）
+    test_c4a_fetch.py    Ran 68，OK（68/68）
+    test_c4a_e50_ext.py  Ran 42，OK（42/42）
+  合計 154/154，與 D-108 相符。執行前後 git status 皆乾淨（無新增、無改動）。
+  MON 對抗測試（scratchpad/mon_c4ab2/scripts/adv.py，59 項，合成資料，已刪）：59 項全部依預期（含 4 項「殘餘／新發現」之重現）。
+
+三、阻擋項逐項判定（B1～B5：全部修好）
+------------------------------------------------------------------------------------------
+B1 c4a_e50_ext.py 核准閘門、上游寫死、日 K 只認核可清單 —— **已修**
+   位置：c4a_e50_ext.py:512 gate()→c4a_fetch.py:421 gate_verify＋:497 spec_gate；:523 run(ctx, now)；:98 Ctx；:228 read_daily_signoffs；:250 daily_month_files；:273 read_daily；:621 main。
+   重現（MON 自設計）：
+     (a) 正式 Ctx() 未核准 → Stop(2)，且以替身攔截 read_anchor／read_daily 證實「閘門前未讀任何上游」。
+     (b) CLI run --daily／--out／多餘位置參數 → argparse 結束碼 2；run 簽名只剩 (ctx, now)、Ctx 只收 test_root（無 _paths 注入）。
+     (c) 測試 root 在 repo 內、等於暫存根、或以符號連結指向 repo → 拒；測試 root 內 agents/c4a/forward/data 以符號連結指向 repo 正式資料區 → Ctx 即拒，
+         run 內第二道 under(out, ROOT) 亦判真。
+     (d) 日 K 月檔於簽核後被改、並在同資料夾自寫 SHA256SUMS → 拒（「未列於 MON 日 K 核可清單」）；日 K 資料夾或單一月檔改為符號連結（內容與 sha 皆同）→ 拒。
+     (e) 測試 root 內 e50 被改 → 拒；DECISIONS 其後一列提到 CODE_C4A.sha256 並含「駁回」→ 拒。
+     (f) 正向對照：合格測試 root 可產出，版本字串 C4A-E50-TEST-…、旁檔 approval_mode＝test。
+   新問題檢查：測試模式輸出不可能落入 repo（兩道防線）；正式模式路徑全部寫死。殘餘見 n11（E50 版本核可為人工，複製測試產出改名之偽造須由 MON 重建核對）、n16。
+
+B2 U1 產品擁有者核准只認 OWNER-APPROVAL 列、須早於 T_F —— **已修**
+   位置：c4a_fetch.py:118 OWNER_ROW_RX、:458 tf_row、:467 owner_approval、:497 spec_gate（三支共用）。
+   真實 DECISIONS 驗證（必做）：owner_approval → approved＝False（「DECISIONS 尚無 C4-A 定版列（T_F）」）；tf_row → None；行首為「| OWNER-APPROVAL |」之行數 0；
+     含 OWNER-APPROVAL 字樣者只有第 111 行（D-107，列中引用，非行首，不被認列）；含 PO 逐字句者只有第 110 行（D-106，一般 D 列，不被認列）；
+     spec_gate(repo) → U0；gate_verify(repo) → 拒跑（無 approval_pin.txt）。
+   重現（以真實 DECISIONS 全文＋合成定版列為底）：
+     無 OWNER 列 → 未核准、U1 拒跑、0 請求；行首多一空白 → 不算；說明列內嵌整段 OWNER 列文字 → 不算；與 T_F 同日 → 不算；日期晚於 T_F 但置前 → 不算；
+     位於 T_F 之後 → 不算；先核准後以 OWNER 列撤銷 → 不算；核准人欄含否定詞 → 不算；他題（C4-B）→ 不算；無定版列 → 不成立；
+     較早一列同含「C4-A」「定版」全長 PREREG sha 且寫「採 U0」→ config U1 拒跑（取嚴）。正向對照：合格列早於 T_F → U1 成立並可執行。
+   新問題：(1) 正式模式不要求 T_F 列存在（m10）；(2) 行首位於程式碼區塊內之 OWNER 列會被認列（n13，屬治理規則）。皆不影響本項判定。
+
+B3 F4 日期：解析後排序、嚴格遞增、無重複；引擎與抓取口徑一致 —— **已修**
+   位置：c4a_fetch.py:611 parse_unit（:665 排序）、:673 read_locked；c4a_engine.py:254 parse_par_yield_csv。
+   重現（合成）：新到舊／舊到新／亂序三種 F4 → 解析結果完全相同；重複日期 → FormatError「日期重複」；引擎解析器日期與值與抓取一致、亦拒重複；
+     F1～F3 仍要求檔內嚴格遞增（倒序 F1 → 拒）；新到舊合成鎖定 F4 2007～2026 跨年串接可讀。未解析任何真實殖利率值。
+
+B4 日 K 複本 --out —— **已修**
+   位置：c4a_fetch.py:94-95、:1329 daily_copy_command；c4a_e50_ext.py:73 DAILY_REL＝F.DAILY_DIR_REL。
+   重現：argv 之 --out＝<repo>/agents/c4a/forward/data（非 …/data/daily）；DAILY_DIR_REL＝--out＋/daily；update_daily.py 原始碼確認寫入 <out>/daily（:735）；
+     tsd clone 在 raw/ 下 → 拒。與 D-104 ③、D-106 ⑧ 一致。
+
+B5 MANIFEST_FX 雜湊鏈＋MON 簽核清單 —— **已修（D-107 所列三種偽造皆拒）**；另發現未簽核尾端列仍可影響版本選取（m9，非阻擋）
+   位置：c4a_fetch.py:798 read_signoffs、:840 read_manifest、:889 append_manifest、:1133 approved、:1202 mon_approve。
+   重現（合成，含「有寫權者整鏈重算」之強攻擊）：
+     偽造 mon_ok 並整鏈重算 → 拒（無對應簽核）；改已簽範圍內之列並整鏈重算 → 拒（簽核前綴 sha 不符）；刪中間列 → 拒（鏈斷）；
+     截斷至已簽範圍前並重算 → 拒；已簽資料檔被改 → assemble 拒（sha 不符）。
+   殘餘（已揭露，接受）：同時偽造 mon_ok 列與簽核清單行 → 程式無法辨識（信任錨＝MON 擁有之 git 追蹤檔，D-108 ①）；刪除最後簽核點後之未簽核尾端列 → 鏈仍一致。
+   新發現見 m9。
+
+四、次要（m）
+------------------------------------------------------------------------------------------
+〔B1 輪 m4、m6、m8 —— 已修〕
+  m4 c4a_fetch.py:174、:942-950：假傳輸回 401、407 → 各只請求 1 次即停（BLOCKED_401／407），其餘單位記 SKIPPED_BLOCKED。重現通過。
+  m6 c4a_fetch.py:109-110、:413 gate_check_prereg（三支程式每次核對）；c4a_engine.py:617-618 FREEZE_FIELDS 含 prereg_sha256。測試 root 內 PREREG 改 1 位元組 → 拒。
+  m8 (a) 多鍵 config.json → 共用 spec_gate 拒（三支同口徑）；(b) U0 給 cmt → 引擎拒；(c) 基期月份唯一常數 c4a_fetch.BASE_MONTH＝2027-02，引擎引用、FIRST_ROUTINE_MONTH＝2027-03。
+
+〔本輪新增〕
+m9 未經簽核的 MANIFEST_FX 尾端「fetch」列仍被用作版本選取與完備判定之依據（B5 修正之剩餘缺口）
+   位置：c4a_fetch.py:1142-1152 approved_versions／choose_version（以任何 fetch 列之 request_utc 排序，只要其 (out_path, sha256) 曾被簽核）；
+        :1309 eval_readiness（f1_ok 用 MANIFEST 列之 last_date 欄，不由檔案重算）；:840 read_manifest（不檢查 fetch 列 out_path 唯一、檔名時戳＝request_utc、
+        approval_mode＝production、code_sha256／config_sha256＝核准值）；:1166 mon_check 同樣不核 approval_mode／code_sha256。
+   依據：PREREG 1.4(g)「不得挑選舊版」、1.4(f)、13.3「版本單位與核可版選取」；D-107 B5「MON 核可只認簽核清單內之列」。
+   重現（合成，scratchpad；有 MANIFEST 寫權者整鏈重算追加 1 列，不需動簽核清單）：
+     (g) 追加一列 fetch，out_path／sha 指向已簽 F1 檔、request_utc 改晚、last_date 改為 2028-01-31 → read_manifest 通過、choose_version 採用該列、
+         eval_readiness 依該欄判定涵蓋（實檔末日 2027-03-03）→ 評估抓取可被提前「已齊即停」（導致逾期未完成）。
+     (h) 兩個已簽 F1 版 v1（03-03）、v2（04-05）；追加 v1 之複製列並把 request_utc 改為 04-06 → choose_version 由 v2 改選 v1（挑舊版）。
+   影響評估（不列阻擋之理由）：所用數值仍全部來自 MON 已簽、位元組已核對之檔，無法注入未核可數值；可操縱者限於「在已簽版本間挑選」或促成未完成；
+     兩版在評估窗內差異受 1.4(g) 門檻約束（＞5 日或任一日 ＞1% 即未完成）。但屬核可版選取規則之程式缺口，須修。
+   修法（最小）：版本選取與涵蓋只用「已簽 mon_ok 列本身」所帶欄位（mon_approve 已複製 request_utc、f_code、year、first_date、last_date，且在簽核前綴內受保護），
+     或只採位於對應簽核前綴內之 fetch 列；read_manifest 拒絕 fetch 列 out_path 重複、out_path 檔名時戳 ≠ request_utc；eval_readiness 之 last_date 改由
+     load_version 重算；mon_check 對 approval_mode ≠ production、code_sha256／config_sha256 ≠ 現行核准檔所列者一律不可核可（防測試列混入）。
+     補測試：上列 (g)(h) 兩案例預期拒跑或不受影響。**定版前必改（與 D-108 ④ 同一次修改）。**
+
+m10 正式模式不要求 T_F（定版）列存在；PREREG 常數與 DECISIONS 定版列未機械綁定
+   位置：c4a_fetch.py:503（tf 為 None 時跳過規格一致核對）、:421 gate_verify（只核 PREREG 檔 sha＝常數）。
+   依據：PREREG 4.0（定版列須寫明採 U0 或 U1）、D-105 ⑦、D-108 ④。
+   重現：合成 U0 測試 root、DECISIONS 無定版列 → spec_gate 回 U0 並放行（tf＝None）。意即若 D-108 ④ 漏改常數（仍為草稿 sha，草稿檔又在），三支程式照常通過。
+   修法：正式模式（mode＝production）之 gate_verify／spec_gate 要求 tf_row() 非 None（即 DECISIONS 已有含「C4-A」「定版」與 PREREG_SHA256 之列），
+     且其 spec_stated 必須存在（不得為 None）；不符拒跑。測試模式維持現狀。補測試。**定版前必改（與 m9 同一次）。**
+
+五、修正小組對 m1、m2、m3、m5、m7、n1～n9 之採否理由評估
+------------------------------------------------------------------------------------------
+  m1 採用（部分）：F 段 fx／cmt／MANIFEST_FX sha 由引擎自組（c4a_engine.py:475、:532）——MON 以替身閘門驗證呼叫端給 fx → 拒。ext（E50）仍由呼叫端給：
+     **可接受**（D-108 ② 已裁定 E50 人工核可；後盾為 7.1 MON 獨立重建）。建議見 n11。
+  m2 採用：D 段 U1 自讀 par_yield_2007～2026 並核串接 sha（c4a_engine.py:541、load_par_yield_files）。**可接受**（代碼核對）。
+  m3 不採程式化、改人工七點檢核表：**可接受**（D-108 ② 已裁定）。另請加第 ⑧ 點（n11），並注意 ⑥ 之 MON_SIGNOFF_E50.txt 目前無任何程式讀取，純屬人工紀錄。
+  m5 採用：no_network()（c4a_fetch.py:295、:1007）——程序內連 loopback 亦被拒，重現通過。殘餘：假傳輸改用子程序即可連線（重現：子程序連 127.0.0.1 成功 12 次）。
+     **可接受**（測試模式所有寫入限於暫存 root，不可能產生正式產物；殘餘於定版版本揭露，n12）。
+  m7 採用：TestRealLockedParse 只拆日期欄、遇 2026-11-20 之後即停（test_c4a_fetch.py:1064-1088）。**可接受**。
+  n1 採用（gate_verify 正式模式核對執行中程式路徑）——可接受。  n2 採用（APPROVAL_NEG）——可接受，重現「駁回」列被拒；寫法注意見 n15。
+  n3 不採程式修改、定版版本揭露（D-105 ⑫）——可接受。  n4 不採、揭露並列記休市日檔 sha——可接受（只影響涵蓋判定之保守度）。
+  n5 採用——c4a_fetch.py 已無「待裁決」；c4a_e50_ext.py:183 尚餘一處「見待裁決」（D-104 ① 已裁，文字瑕疵，n17）。
+  n6 採用（U0／U1 皆已齊即停）——可接受（但其判定受 m9 影響）。  n7 採用（標示全期計數）——可接受。
+  n8 不採、揭露並由排程先確認封存涵蓋——可接受。  n9 採用（共用閘門模組）——可接受；耦合評估見 n10～n18 前言。
+
+六、D-108 ③：核准檔清單（CODE_C4A.sha256）
+------------------------------------------------------------------------------------------
+  決定：**PREREG 定版檔與 SRC_NAMING_15_1_0.txt 皆列入。**
+  理由：(1) PREREG：程式雖以常數核對，列入後核准檔本身即自足（任何人以 sha256sum -c 即可核對全部依據，不需讀程式），且與定版列、常數三方互證（配合 m10）；
+        (2) SRC_NAMING_15_1_0.txt：c4a_e50_ext.py 之上游路徑寫死依此文件（D-103）；列入後指名文件被改即三支程式拒跑，迫使重新核准，符合「上游變更須重審」。
+        兩檔皆靜態、不會持續追加，列入無運作負擔；parse_approval_file 容許多列（c4a_fetch.py:391-411，路徑在 agents/c4a/ 下、依路徑排序）。
+  完整清單（9 行；格式「<64 位小寫 hex>␣␣<相對路徑>」、ASCII、LF 結尾、依路徑碼位排序）：
+    agents/c4a/PREREG_v1.x.txt                         ← 定版檔實際檔名；須與 c4a_fetch.PREREG_REL 逐字相同
+    agents/c4a/SRC_NAMING_15_1_0.txt                   （現 sha 5efcc27e7f20e16c916b6218adf91434f6426b60a359aa9ef45e83b382480732，＝D-103）
+    agents/c4a/forward/config.json                     （依 4.0；U0 時現值 b88eeaee…）
+    agents/c4a/forward/tools/c4a_e50_ext.py
+    agents/c4a/forward/tools/c4a_engine.py
+    agents/c4a/forward/tools/c4a_fetch.py              ← 須為改完 PREREG 常數與 m9、m10 後之版本
+    agents/c4a/forward/tools/test_c4a_e50_ext.py
+    agents/c4a/forward/tools/test_c4a_engine.py
+    agents/c4a/forward/tools/test_c4a_fetch.py
+  不得列：approval_pin.txt（循環）、MANIFEST_FX.csv、MANIFEST_FX.csv.lock、MON_SIGNOFF_FX.txt、MON_SIGNOFF_DAILY.txt、MON_SIGNOFF_E50.txt、FREEZE_C4A.txt、
+    data/ 下任何檔（含 E50 版本與日 K 複本）、PREREG 草稿檔、本報告。benchmark/benchlib*.py 不在 agents/c4a/ 下，維持由引擎 LOCKED 常數核對（另見 n16）。
+
+七、核准前置順序（附條件之內容）
+------------------------------------------------------------------------------------------
+  (1) 產生 PREREG 定版檔；總監寫 DECISIONS 定版列（T_F）：含「C4-A」「定版」「PREREG sha256 <全長定版 sha>」「採 U0」或「採 U1」（只能其一），寫法見 n15。
+  (2) 修正小組同一次修改：c4a_fetch.py PREREG_REL／PREREG_SHA256 改為定版檔（D-108 ④）＋ m9 ＋ m10（n10、n16、n17 可一併）；補測試，三支測試全過。
+  (3) MON 對 (2) 做差異複核（範圍限該次 diff）。若 c4a_engine.py 之 simulate_fx、build_targets 與其所用 benchlib_v14 路徑未變，本報告第八節 q≡0 結果沿用；否則重做。
+  (4) 依第六節產生 CODE_C4A.sha256、approval_pin.txt，DECISIONS 核定列含「核准 CODE_C4A.sha256 <pin>」「approval_pin <pin 檔 sha>」，同一 commit（比照 D-073）。
+  (5) MON 建立並擁有 MON_SIGNOFF_FX.txt（可暫不存在；存在時須 ASCII、LF）與 MON_SIGNOFF_DAILY.txt（e50 要求必須存在且非空、每行 DAILY-SIGNOFF 格式；
+      日 K 首批月檔於 D-106 ⑧ 複本建立後由 MON 以 daily-check 核對簽入），每次追加後由總監 commit（D-108 ①）。
+
+八、D-105 ①：真實 D 段 q≡0 與 benchlib_v14.b_vol 逐位元等價核對（已執行；只報差異是否為 0）
+------------------------------------------------------------------------------------------
+  前提：本輪判定 B1～B5 全部修好、無新阻擋（m9、m10 為次要），故依 D-105 ① 執行。
+  方法：import c4a_engine（核對 benchlib_v14.py、benchlib.py 鎖定 sha）＋ verify_locks(with_data=True)（e50_spliced、trading_days、A13Rate 鎖定 sha）；
+    D＝benchlib_v14.Data('2007-12-31')（IDX 5,759 列，末日 2026-11-20，基期列 2007-12-31，窗內 4,637 日）；
+    引擎：targets＝{判斷日: (w, 0)}（w＝vol_target_weights(realized_vol(IDX, e50, 63), dec, 0.15)；w 為 NaN 者 (NaN, NaN)），並核對與 build_targets(D,'A1') 之 w 逐一相同；
+    S＝常數序列（q≡0 時 u 恆為 0，4.1(i) 不讀 S；為免解析 2026-11-20 之後之 7232 值，未載入 7232），ru＝None；
+    simulate_fx(cost_mult＝1.0 與 2.0) 對 b_vol(D, 0.15, cost_mult＝同)；逐日比較 nav、ret、x、cost、traded_value 之 float64 位元（view uint64）。
+  結果：
+    cost_mult 1.0：索引相同；逐日差異日數 nav 0、ret 0、x 0、cost 0、traded_value 0（基期至 2026-11-20 共 4,638 列，含基期列）；**逐日差異全為 0**。
+    cost_mult 2.0：同上，**逐日差異全為 0**。另：u 恆為 0、讀 S 日數 0、cost_fx 恆為 0。
+  未輸出、未檢視任何 nav、報酬、績效數字；僅於記憶體比較後丟棄。峰值記憶體 121 MB。
+
+九、建議（n）
+------------------------------------------------------------------------------------------
+  共用核准模組耦合評估：三支程式 import c4a_fetch（純標準庫、import 只做網址編碼 assert，無副作用）；七檔互相列入核准檔，任一改動三支同時失效——一致性提高、
+  無新增旁路。引擎仍為函式庫（呼叫端可替換模組物件），屬 D-105 ⑫ 已記殘餘。以下為本輪新建議：
+  n10 append_freeze 只信 rec 字典之 approval_mode（c4a_engine.py:626-628）：測試模式（或鴨子型別真實陣列，n3）之序列改字典欄位即可寫入 FREEZE。
+      建議核對 rec['approval_sha256']＝現行正式核准檔 sha、rec['code_sha256'] 與核准檔所列一致、rec['prereg_sha256']＝PREREG_SHA256。後盾：7.1 MON 獨立重建。
+  n11 E50 人工檢核表加第 ⑧ 點：MON 以同一批已簽日 K 與封存重跑 c4a_e50_ext（e50_ext.csv 內容不含時戳，具決定性），比對 e50_ext.csv 與 trading_days_ext.txt sha；
+      並核對引擎 F 段凍結列之 manifest_d_sha256 存在於 MON_SIGNOFF_E50.txt。用以防「測試產出改名改旁檔」之偽造（旁檔 approval_mode 為純文字，可被改）。
+  n12 m5 殘餘（子程序可連線）於定版版本揭露。
+  n13 OWNER-APPROVAL 只看行首，程式碼區塊或引用區塊內行首為該標記之行亦被認列（重現 B2-m）。治理規則：DECISIONS 除產品擁有者本人核准／撤銷列外，任何行不得以
+      「| OWNER-APPROVAL |」起首；MON 於定版稽核以 git 歷史核對該列之 commit 早於定版列之 commit。
+  n14 運作：mon-approve 追加 mon_ok 後至 MON 寫入簽核行前，任何讀 MANIFEST_FX 之動作（含當日排程抓取）一律拒跑而不發請求。MON 須在同一次作業內完成簽核或 FX-VOID，
+      避免錯過評估窗抓取日。
+  n15 DECISIONS 寫法（配合 c4a_fetch.py:377 與 :458）：核定列須為「最後一個提到 CODE_C4A.sha256 之列」且不得含 APPROVAL_NEG 任一詞（含「尚未」「未決」「暫停」「未核准」）——
+      故核定列勿與可能寫「產品擁有者尚未核准」之定版列合併；定版列只能出現一個「採 Ux」；定版列之前任何列不得同時含「C4-A」「定版」與全長定版 sha（否則該列被當成 T_F）。
+  n16 c4a_e50_ext.py:572-574 import benchmark/benchlib.py 未核鎖定 sha（引擎有：c4a_engine.py LOCKED）。建議載入前核對 063fab08…；後盾為引擎 F 段 verify_locks。
+  n17 c4a_e50_ext.py:183 docstring「0050 為 ETF（見待裁決）」改記 D-104 ①。
+  n18 -B 只禁止寫入 .pyc，不禁止讀取既有 __pycache__；目前 agents/c4a 下無 __pycache__。建議 MON 每次稽核與每次評估前確認該目錄不存在（或閘門拒絕 tools/__pycache__ 存在）。
+
+十、本輪接觸揭露
+------------------------------------------------------------------------------------------
+  未連網（對抗測試只用本機 127.0.0.1 socket）；未讀 2026-11-20 之後任何價格或匯率數值；未讀 live_tracking、agents/o_forward_infra_live、agents/mix05/forward、NEW-06*、MIX-07 系列。
+  真實檔接觸：governance/DECISIONS.md 全文（判定 OWNER-APPROVAL；並複製至暫存測試 root 作對抗測試，已刪）；raw/tsd_extra/update_daily.py 原始碼（--out 寫入位置）；
+    benchmark/benchlib_v14.py 原始碼；D 段真實資料經 benchlib_v14.Data 載入（e50、C、rf 至 2026-11-20），simulate_fx 與 b_vol 只在記憶體比較位元，未輸出數值。
+    既有測試依其設計讀：F1～F3 鎖定檔表頭與 2026-11-20 以前日期欄、par_yield_2007～2026 表頭與 Date 欄、twse_reduce 表頭與 2026-11-20 以前 reason 欄、e50_spliced 錨值
+    （2026-11-20）、trading_days.txt 日期；MON 未檢視。本輪未載入 7232 匯率檔、未解析任何真實殖利率值。
+  暫存：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon_c4ab2/（結束時刪除）。
