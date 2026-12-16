@@ -142,16 +142,17 @@ def _load_pin(code_dir=HERE):
     return F.gate_load_pin(os.path.join(code_dir, PIN_NAME))
 
 
-def check_decisions_approval(pin, pin_sha, path=None):
-    """DECISIONS 最後一個提到 CODE_C4A.sha256 的一般 D 列須含「核准 CODE_C4A.sha256 <pin>」「approval_pin <pin 檔 sha>」且不含否定詞（n2）。"""
+def check_decisions_approval(pin, pin_sha, path=None, mode=MODE_PROD):
+    """核定列判定（c4a_fetch.gate_check_decisions；P7～P9、D-116 ①②）：回核定列 D 編號。mode 預設正式（取嚴；正式模式另做位置與 P9 核對）。"""
     try:
-        return F.gate_check_decisions(path or DECISIONS_PATH, pin, pin_sha)
+        dec = path or DECISIONS_PATH
+        return F.gate_check_decisions(dec, pin, pin_sha, mode, F.tf_row(dec))['did']
     except F.Refuse as e:
         raise Refuse(str(e))
 
 
 def parse_approval_file(raw):
-    """核准檔嚴格格式（c4a_fetch.parse_approval_file）：須列 REQUIRED_LISTED 七檔（n9）。"""
+    """核准檔嚴格格式（c4a_fetch.parse_approval_file）：須列 REQUIRED_LISTED 九檔（n9、13.3）。"""
     try:
         return F.parse_approval_file(raw)
     except F.Refuse as e:
@@ -166,15 +167,27 @@ def check_prereg():
         raise Refuse(str(e))
 
 
+def check_src_naming(listed):
+    """P12：SRC_NAMING_15_1_0.txt 實際 sha 與核准檔該行皆須＝c4a_fetch.SRC_NAMING_SHA256（測試模式亦核對 repo 實檔）。"""
+    try:
+        return F.gate_check_src_naming(ROOT, listed)
+    except F.Refuse as e:
+        raise Refuse(str(e))
+
+
+_LAST_GATE = {}                                  # P11：最近一次 verify_approval 之核定列（D 編號、類別）；只供 run_cell 寫入 attrs
+
+
 def verify_approval(approval_path=None, approval_sha=None, data_paths=()):
-    """回 (核准檔 sha256, 模式, 核准檔所列 {相對路徑: sha})。
-    正式模式：c4a_fetch.gate_verify（路徑寫死＋pin＋DECISIONS 核定列＋必列七檔＋執行中程式即 ENGINE_REL〔n1〕＋PREREG sha〔m6〕）。
+    """回 (核准檔 sha256, 模式, 核准檔所列 {相對路徑: sha})；生效核定列之 D 編號與類別另見 approval_info()（P11）。
+    正式模式：c4a_fetch.gate_verify（路徑寫死＋pin＋DECISIONS 核定列〔P7～P9〕＋必列九檔＋執行中程式即 ENGINE_REL〔n1〕＋PREREG sha〔m6〕＋SRC_NAMING〔P12〕）。
     測試模式（approval_path 與 approval_sha 同時給）：核准檔與 data_paths 全部須在系統暫存目錄內、不在 repo 內，且不得為正式核准檔；所列各檔對 repo 實檔核對；PREREG sha 同樣核對。"""
     if approval_path is None and approval_sha is None:
         try:
             g = F.gate_verify(ROOT, MODE_PROD, ENGINE_REL, os.path.abspath(__file__))
         except F.Refuse as e:
             raise Refuse(str(e))
+        _LAST_GATE.clear(); _LAST_GATE.update(decisions_row=g['decisions_row'], approval_class=g['approval_class'])
         return g['approval_sha256'], MODE_PROD, g['listed']
     if not (approval_path and approval_sha):
         raise Refuse('測試核准須同時給 approval_path 與 approval_sha')
@@ -198,16 +211,26 @@ def verify_approval(approval_path=None, approval_sha=None, data_paths=()):
         if not os.path.isfile(p) or sha256_file(p) != sha:
             raise Refuse('%s 不存在或 sha256 與核准檔不符（程式或設定已改動），拒跑' % rel)
     check_prereg()
+    check_src_naming(listed)
+    _LAST_GATE.clear(); _LAST_GATE.update(decisions_row=None, approval_class='test')
     return got, MODE_TEST, listed
 
 
-def spec_from_config(listed):
+def approval_info():
+    """P11：最近一次 verify_approval 所認定之核定列 D 編號與類別（一般、定版後修正、恢復；測試模式為 None／'test'）。"""
+    if not _LAST_GATE:
+        raise Refuse('尚未核准')
+    return dict(_LAST_GATE)
+
+
+def spec_from_config(listed, mode):
     """4.0／1.4(b)：正式模式規格只由核准過的 config.json 決定；與抓取程式同一口徑（c4a_fetch.spec_gate：整檔只准一鍵、
-    U1 須產品擁有者 OWNER-APPROVAL 列早於 T_F〔B2〕、定版列所記規格須一致）。"""
+    U1 須產品擁有者 OWNER-APPROVAL 列早於 T_F〔B2〕、定版列所記「美元腿：U0／U1」與 config sha 須一致〔P1〕）。
+    P5（m10）：mode 由呼叫端傳入；正式模式要求 T_F 列存在。"""
     if CONFIG_REL not in listed:
         raise Refuse('核准檔未列 %s（13.3：核准檔含 config.json sha），拒跑' % CONFIG_REL)
     try:
-        return F.spec_gate(ROOT)['spec']
+        return F.spec_gate(ROOT, mode, listed)['spec']
     except F.Refuse as e:
         raise Refuse(str(e))
 
@@ -527,7 +550,7 @@ def run_cell(D, segment, cell, spec, eval_date, variant='main', *, fx=None, cmt=
             raise Refuse('測試模式須由呼叫端給合成 fx（U1 另給 cmt）')
         fsha = None
     else:
-        if spec_from_config(listed) != spec:
+        if spec_from_config(listed, mode) != spec:
             raise Refuse('規格 %s 與 config.json（4.0／1.4(b)）不符，拒跑' % spec)
         if fx is not None or cmt is not None or fx_manifest_sha256 is not None:
             raise Refuse('正式模式之 fx、cmt 與 MANIFEST_FX sha 一律由引擎自鎖定檔／MANIFEST_FX 組成，不得由呼叫端給（m1、m2）')
@@ -560,9 +583,11 @@ def run_cell(D, segment, cell, spec, eval_date, variant='main', *, fx=None, cmt=
     targets = {d: wq for d, wq in build_targets(D, cell).items() if d < n}
     sim = simulate_fx(IDXn, np.asarray(D.C, float)[:n], np.asarray(D.TRADED, bool)[:n], np.asarray(D.rf, float)[:n], S, ru, targets,
                       lag=LAG, t0=D.t0, capital=CAPITAL, cost_mult=VARIANTS[variant]['cost_mult'], c_fx=C_FX)
+    ginfo = approval_info()                                                       # P11：本次 verify_approval 認定之核定列
     sim.attrs.update(segment=segment, eval_date=str(eval_date), cell=cell, spec=spec, variant=variant, base_month=(BASE_MONTH if segment == 'F' else None),
                      manifest_d_sha256=(sha256_file(ext) if ext else None), manifest_fx_sha256=fsha, fx_assembly=fxinfo, ru=ruinfo,
                      approval_sha256=appr, approval_mode=mode, code_sha256=code_sha(), prereg_sha256=check_prereg(),
+                     decisions_row=ginfo['decisions_row'], approval_class=ginfo['approval_class'],
                      pandas_version=pd.__version__, numpy_version=np.__version__)
     return sim
 
@@ -602,6 +627,7 @@ def export_series(sim, D, eval_date):
                 n=int(len(r)), series_sha256=B15.series_sha256(r), manifest_d_sha256=a.get('manifest_d_sha256'),
                 manifest_fx_sha256=a.get('manifest_fx_sha256'), code_sha256=a.get('code_sha256'), approval_sha256=a.get('approval_sha256'),
                 approval_mode=a.get('approval_mode'), prereg_sha256=a.get('prereg_sha256'),
+                decisions_row=a.get('decisions_row'), approval_class=a.get('approval_class'),
                 fx_missing_in_window=len(miss), r=r)
 
 
@@ -615,7 +641,8 @@ def check_prefix(rec, prev):
 
 
 FREEZE_FIELDS = ('utc', 'segment', 'eval_date', 'cell', 'spec', 'variant', 'strategy_start', 'oos_end', 'n', 'series_sha256',
-                 'manifest_d_sha256', 'manifest_fx_sha256', 'code_sha256', 'approval_sha256', 'prereg_sha256')   # m6：PREREG sha 列入凍結欄位
+                 'manifest_d_sha256', 'manifest_fx_sha256', 'code_sha256', 'approval_sha256', 'prereg_sha256',   # m6：PREREG sha 列入凍結欄位
+                 'decisions_row', 'approval_class')   # P11（15.3 續 (e)）：當次生效核定列之 D 編號與類別（一般、定版後修正或恢復）
 
 
 def freeze_line(rec):
@@ -623,11 +650,34 @@ def freeze_line(rec):
     return json.dumps(d, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
 
 
+def check_freeze_rec(rec, appr, listed, info):
+    """n10＋P11：rec 不得只信 approval_mode；approval_sha256 須＝現行正式核准檔 sha、code_sha256 須＝核准檔所列引擎 sha、
+    prereg_sha256 須＝PREREG_SHA256、decisions_row 與 approval_class 須＝現行生效核定列（且類別限一般、定版後修正、恢復）。不符 → Refuse。"""
+    bad = []
+    if rec.get('approval_mode') != MODE_PROD:
+        bad.append('approval_mode')
+    if rec.get('approval_sha256') != appr:
+        bad.append('approval_sha256')
+    if rec.get('code_sha256') != listed.get(ENGINE_REL):
+        bad.append('code_sha256')
+    if rec.get('prereg_sha256') != F.PREREG_SHA256:
+        bad.append('prereg_sha256')
+    if rec.get('decisions_row') != info.get('decisions_row') or not rec.get('decisions_row'):
+        bad.append('decisions_row')
+    if rec.get('approval_class') != info.get('approval_class') or rec.get('approval_class') not in (F.CLS_GENERAL, F.CLS_POSTFIX, F.CLS_RESTORE):
+        bad.append('approval_class')
+    if bad:
+        raise Refuse('FREEZE 紀錄與現行正式核准不符（%s），拒寫（n10、P11）' % '、'.join(bad))
+    return True
+
+
 def append_freeze(rec):
-    """7.1：把凍結欄位追加寫入 agents/c4a/FREEZE_C4A.txt（路徑寫死、只追加）。只限正式核准模式的序列。"""
+    """7.1：把凍結欄位追加寫入 agents/c4a/FREEZE_C4A.txt（路徑寫死、只追加）。只限正式核准模式的序列；
+    寫入前重新核准並以 check_freeze_rec 核對 rec（n10、P11）。"""
     if rec.get('approval_mode') != MODE_PROD:
         raise Refuse('只有正式核准模式的序列可寫入 FREEZE_C4A.txt')
-    verify_approval()
+    appr, _, listed = verify_approval()
+    check_freeze_rec(rec, appr, listed, approval_info())
     with open(FREEZE_PATH, 'a', encoding='utf-8') as f:
         f.write(freeze_line(rec) + '\n')
     return FREEZE_PATH

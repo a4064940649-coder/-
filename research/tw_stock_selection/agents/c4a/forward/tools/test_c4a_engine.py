@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """c4a_engine.py 合成測試（PREREG v1.7 4.1 驗收條件與 13.3 引擎案例）。
 全部為合成資料（虛構價格、虛構匯率、虛構 CMT、虛構日曆）；不讀任何真實價格、匯率或殖利率檔，不連網、不寫 repo。
-讀取的真實檔：benchlib_v14.py／benchlib.py（import 前核對 1.1 鎖定 sha）、核准必列七檔與 PREREG（只算 sha）、config.json 與 governance/DECISIONS.md（B2／m8 規格判定）。
+讀取的真實檔：benchlib_v14.py／benchlib.py（import 前核對 1.1 鎖定 sha）、核准必列九檔（含 PREREG、SRC_NAMING_15_1_0.txt）（只算 sha）、config.json 與 governance/DECISIONS.md（B2／m8 規格判定）。
 python3 -I -B agents/c4a/forward/tools/test_c4a_engine.py
 """
 import gzip, hashlib, os, sys, tempfile, unittest
@@ -58,7 +58,7 @@ def d_segment_idx(seed=5):
 
 
 class Approval:
-    """暫存目錄內自產測試核准檔（列 REQUIRED_LISTED 七檔之 repo 現檔 sha，依路徑排序）。"""
+    """暫存目錄內自產測試核准檔（列 REQUIRED_LISTED 九檔之 repo 現檔 sha，依路徑排序）。"""
     def __init__(self, files=F.REQUIRED_LISTED):
         self.td = tempfile.TemporaryDirectory(prefix='c4a_engine_test_')
         self.path = os.path.join(self.td.name, 'CODE_C4A.sha256')
@@ -527,25 +527,30 @@ class T10_ApprovalGate(unittest.TestCase):
             ap.close()
 
     def test_decisions_row_check(self):
+        """P7（議題欄前綴分類）＋n2；測試模式只做分類，正式模式（預設）另要求定版列存在（P8）。"""
         with tempfile.TemporaryDirectory() as td:
             p = os.path.join(td, 'DEC.md'); pin = 'a' * 64; ps = 'b' * 64
-            ok = '| 2027-01-20 | D-120 | x | 核准 CODE_C4A.sha256 %s；approval_pin %s |\n' % (pin, ps)
+            ok = '| 2027-01-20 | D-120 | C4-A 核准 CODE_C4A.sha256 | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s | 總監 |\n' % (pin, ps)
             with open(p, 'w', encoding='utf-8') as f:
                 f.write(ok)
-            self.assertEqual(E.check_decisions_approval(pin, ps, p), 'D-120')
+            self.assertEqual(E.check_decisions_approval(pin, ps, p, mode=E.MODE_TEST), 'D-120')
+            with self.assertRaisesRegex(E.Refuse, '定版列'):
+                E.check_decisions_approval(pin, ps, p)                               # 預設正式模式：無定版列 → 拒跑
             with open(p, 'a', encoding='utf-8') as f:
-                f.write('| 2027-01-21 | D-121 | 撤銷 CODE_C4A.sha256 |\n')
-            with self.assertRaises(E.Refuse):
-                E.check_decisions_approval(pin, ps, p)
-            # n2：須含正面字樣「核准 CODE_C4A.sha256 <pin>」，且否定詞（不予核准、駁回…）一律拒跑
-            for bad in ('| 2027-01-20 | D-120 | x | CODE_C4A.sha256 %s；approval_pin %s |\n' % (pin, ps),
-                        '| 2027-01-20 | D-120 | x | 核准 CODE_C4A.sha256 %s；approval_pin %s；不予核准 |\n' % (pin, ps),
-                        '| 2027-01-20 | D-120 | x | 駁回：核准 CODE_C4A.sha256 %s；approval_pin %s |\n' % (pin, ps)):
-                with self.subTest(bad=bad[:40]):
+                f.write('| 2027-01-21 | D-121 | C4-A 撤銷 CODE_C4A.sha256 | MON | x | 總監 |\n')
+            with self.assertRaisesRegex(E.Refuse, 'D-121'):
+                E.check_decisions_approval(pin, ps, p, mode=E.MODE_TEST)
+            # n2：須含正面字樣「核准 CODE_C4A.sha256 <pin>」，且否定詞（不予核准、駁回…）一律拒跑；P7：議題欄前綴須為核准前綴
+            for bad in ('| 2027-01-20 | D-120 | C4-A 核准 CODE_C4A.sha256 | MON | CODE_C4A.sha256 %s；approval_pin %s | 總監 |\n' % (pin, ps),
+                        '| 2027-01-20 | D-120 | C4-A 核准 CODE_C4A.sha256 | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s；不予核准 | 總監 |\n' % (pin, ps),
+                        '| 2027-01-20 | D-120 | C4-A 核准 CODE_C4A.sha256 | MON | 駁回：核准 CODE_C4A.sha256 %s；approval_pin %s | 總監 |\n' % (pin, ps),
+                        '| 2027-01-20 | D-120 | x | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s | 總監 |\n' % (pin, ps),
+                        '| 2027-01-20 | D-120 | C4-A MON 核准 CODE_C4A.sha256 | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s | 總監 |\n' % (pin, ps)):
+                with self.subTest(bad=bad[:60]):
                     with open(p, 'w', encoding='utf-8') as f:
                         f.write(bad)
                     with self.assertRaises(E.Refuse):
-                        E.check_decisions_approval(pin, ps, p)
+                        E.check_decisions_approval(pin, ps, p, mode=E.MODE_TEST)
 
     def test_approval_file_must_list_all_required(self):
         for miss in (F.E50_REL, F.FETCH_REL, F.CONFIG_REL, 'agents/c4a/forward/tools/test_c4a_e50_ext.py'):
@@ -585,7 +590,9 @@ class T12_SpecAndInputBinding(unittest.TestCase):
     def test_real_decisions_owner_not_approved_and_spec_u0(self):
         oa = F.owner_approval(E.DECISIONS_PATH)
         self.assertFalse(oa['approved'])
-        self.assertEqual(E.spec_from_config({E.CONFIG_REL: 'x'}), 'U0')
+        self.assertEqual(E.spec_from_config({E.CONFIG_REL: 'x'}, E.MODE_TEST), 'U0')
+        with self.assertRaisesRegex(E.Refuse, '定版列'):                                # P5（m10）：正式模式、真實 DECISIONS 無定版列 → 拒跑
+            E.spec_from_config({E.CONFIG_REL: 'x'}, E.MODE_PROD)
 
     def test_production_refuses_caller_inputs(self):
         D = SynD(pd.bdate_range('2027-01-04', '2028-01-31'), seed=1)
@@ -594,7 +601,7 @@ class T12_SpecAndInputBinding(unittest.TestCase):
         for seg, spec, kw in (('D', 'U0', dict(fx=fx)), ('F', 'U0', dict(fx=fx)), ('F', 'U0', dict(fx_manifest_sha256='0' * 64)),
                               ('D', 'U1', dict(cmt=pd.Series([1.0]))), ('F', 'U1', dict(cmt=pd.Series([1.0])))):
             with self.subTest(seg=seg, kw=list(kw)):
-                with mock.patch.object(E, 'verify_approval', fake), mock.patch.object(E, 'spec_from_config', lambda listed: spec):
+                with mock.patch.object(E, 'verify_approval', fake), mock.patch.object(E, 'spec_from_config', lambda listed, mode: spec):
                     with self.assertRaisesRegex(E.Refuse, '不得由呼叫端給'):
                         E.run_cell(D, seg, 'A1', spec, E.D_END if seg == 'D' else '2027-12-31', **kw)
 
@@ -606,6 +613,92 @@ class T12_SpecAndInputBinding(unittest.TestCase):
             E.parse_par_yield_csv('Date,"1 Mo","3 Mo"\n01/03/2099,1.0,1.25\n01/03/2099,1.0,1.20\n')
         with self.assertRaises(E.Incomplete):
             E.parse_par_yield_csv('Date,"1 Mo","3 Mo"\n01/03/2099,1.0\n')            # 欄數不符（與 c4a_fetch 同口徑）
+
+
+class T13_FixP8(unittest.TestCase):
+    """FIX_P8：P5（spec_from_config 由呼叫端傳 mode）、P11＋n10（FREEZE 記錄核定列 D 編號與類別，寫入前核對 rec）、P12（SRC_NAMING）。不讀真實市場資料、不模擬真實序列。"""
+    def setUp(self):
+        self.D = SynD(pd.bdate_range('2019-01-01', periods=420), halts=(30,))
+        self.fx = pd.Series(syn_fx(len(self.D.IDX)), index=self.D.IDX)
+
+    def test_p5_run_cell_passes_mode_and_production_without_tf_refused(self):
+        seen = []
+        fake = lambda *a, **k: ('f' * 64, E.MODE_PROD, {E.CONFIG_REL: 'x'})
+        orig = E.spec_from_config
+        spy_fn = lambda listed, mode: (seen.append(mode), orig(listed, mode))[1]
+        with mock.patch.object(E, 'verify_approval', fake), mock.patch.object(E, 'spec_from_config', spy_fn):
+            with self.assertRaisesRegex(E.Refuse, '定版列'):                             # 真實 DECISIONS 無定版列 → 正式模式拒跑
+                E.run_cell(self.D, 'D', 'A1', 'U0', E.D_END)
+        self.assertEqual(seen, [E.MODE_PROD])
+
+    def test_p11_freeze_fields_and_test_mode_record(self):
+        self.assertEqual(E.FREEZE_FIELDS[-2:], ('decisions_row', 'approval_class'))
+        ap = Approval()
+        try:
+            IDX = pd.bdate_range('2026-06-01', '2028-03-31')
+            D = SynD(IDX, t0=int(np.where(IDX == pd.Timestamp('2027-02-26'))[0][0]), seed=21)
+            sim = E.run_cell(D, 'F', 'A1', 'U0', '2027-12-31', fx=pd.Series(syn_fx(len(D.IDX)), index=D.IDX), **ap.kw())
+            rec = E.export_series(sim, D, '2027-12-31')
+        finally:
+            ap.close()
+        self.assertEqual((sim.attrs['decisions_row'], sim.attrs['approval_class']), (None, 'test'))
+        self.assertEqual((rec['decisions_row'], rec['approval_class']), (None, 'test'))
+        self.assertIn('"approval_class":"test"', E.freeze_line(rec))
+        with self.assertRaises(E.Refuse):
+            E.append_freeze(rec)                                                              # 測試模式不得寫
+
+    def _rec(self, **over):
+        rec = dict(approval_mode=E.MODE_PROD, approval_sha256='a' * 64, code_sha256='c' * 64, prereg_sha256=F.PREREG_SHA256,
+                   decisions_row='D-300', approval_class=F.CLS_GENERAL)
+        rec.update(over)
+        return rec
+
+    def test_p11_n10_check_freeze_rec(self):
+        listed = {E.ENGINE_REL: 'c' * 64}
+        info = dict(decisions_row='D-300', approval_class=F.CLS_GENERAL)
+        self.assertTrue(E.check_freeze_rec(self._rec(), 'a' * 64, listed, info))
+        for k, v in (('approval_mode', E.MODE_TEST), ('approval_sha256', 'b' * 64), ('code_sha256', 'd' * 64), ('prereg_sha256', '0' * 64),
+                     ('decisions_row', 'D-299'), ('decisions_row', None), ('approval_class', F.CLS_POSTFIX), ('approval_class', 'test')):
+            with self.subTest(k=k, v=v):
+                with self.assertRaisesRegex(E.Refuse, k):
+                    E.check_freeze_rec(self._rec(**{k: v}), 'a' * 64, listed, info)
+        for cls in (F.CLS_POSTFIX, F.CLS_RESTORE):
+            self.assertTrue(E.check_freeze_rec(self._rec(approval_class=cls, decisions_row='D-330'), 'a' * 64, listed,
+                                               dict(decisions_row='D-330', approval_class=cls)))
+
+    def test_p11_append_freeze_writes_row_and_class(self):
+        with tempfile.TemporaryDirectory() as td:
+            fp = os.path.join(td, 'FREEZE_C4A.txt')
+            rec = dict(self._rec(approval_class=F.CLS_RESTORE, decisions_row='D-330'), utc='2028-01-01T00:00:00Z', segment='F',
+                       eval_date='2027-12-31', cell='A1', spec='U0', variant='main', strategy_start='2027-03-01', oos_end='2027-12-31', n=1,
+                       series_sha256='e' * 64, manifest_d_sha256=None, manifest_fx_sha256=None)
+            fake_v = lambda: ('a' * 64, E.MODE_PROD, {E.ENGINE_REL: 'c' * 64})
+            with mock.patch.object(E, 'FREEZE_PATH', fp), mock.patch.object(E, 'verify_approval', fake_v), \
+                    mock.patch.object(E, 'approval_info', lambda: dict(decisions_row='D-330', approval_class=F.CLS_RESTORE)):
+                E.append_freeze(rec)
+                with open(fp, encoding='utf-8') as f:
+                    ln = f.read()
+                self.assertIn('"approval_class":"恢復"', ln); self.assertIn('"decisions_row":"D-330"', ln)
+                with self.assertRaisesRegex(E.Refuse, 'decisions_row'):
+                    E.append_freeze(dict(rec, decisions_row='D-320'))
+                with open(fp, encoding='utf-8') as f:
+                    self.assertEqual(f.read(), ln)                                        # 不符者未寫入
+
+    def test_p12_src_naming_checked_in_test_mode(self):
+        ap = Approval()
+        try:
+            with mock.patch.object(F, 'SRC_NAMING_SHA256', '0' * 64):
+                with self.assertRaisesRegex(E.Refuse, 'SRC_NAMING'):
+                    E.verify_approval(ap.path, ap.sha)
+            self.assertEqual(E.verify_approval(ap.path, ap.sha)[1], E.MODE_TEST)            # 正向對照
+        finally:
+            ap.close()
+        ap = Approval(files=[r for r in F.REQUIRED_LISTED if r != F.SRC_NAMING_REL])
+        try:
+            with self.assertRaisesRegex(E.Refuse, '未列'):
+                E.verify_approval(ap.path, ap.sha)
+        finally:
+            ap.close()
 
 
 # ---------------------------------------------------------------- 輸入解析（合成檔）

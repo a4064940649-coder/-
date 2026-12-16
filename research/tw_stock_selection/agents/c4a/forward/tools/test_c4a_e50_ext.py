@@ -2,11 +2,12 @@
 """c4a_e50_ext.py 合成測試（PREREG v1.7 13.3 之 c4a_e50_ext.py 全部案例；D-107 B1／B4 修正後）。
 合成資料：虛構收盤、虛構事件；日 K、除息、減資封存、官方快照、核准檔、pin、DECISIONS、日 K 核可清單皆在系統暫存目錄內之測試 root（E.Ctx(test_root)，
 唯一替身入口）。不連網、不寫 raw/、不寫 repo（含正式 E50 目錄）。
-錨檔（e50_spliced.csv、trading_days.txt）為 1.1 鎖定之真實檔，只讀（路徑寫死）；測試不印任何錨值。測試 root 內另複製核准必列七檔與 PREREG（只算 sha）。
+錨檔（e50_spliced.csv、trading_days.txt）為 1.1 鎖定之真實檔，只讀（路徑寫死）；測試不印任何錨值。測試 root 內另複製核准必列九檔（含 PREREG、SRC_NAMING_15_1_0.txt）（只算 sha）。
 另含一項實檔核對（13.3、D-100 m2）：raw/twse_reduce/twse_reduce_events.csv 表頭逐字與「面額變更」reason 逐字值（只看表頭與 2026-11-20 以前各列之 reason 欄）。
 python3 -I -B -W error::ResourceWarning agents/c4a/forward/tools/test_c4a_e50_ext.py
 """
 import contextlib, csv, datetime as dt, gzip, hashlib, inspect, io, json, os, shutil, sys, tempfile, unittest
+from unittest import mock
 from decimal import Decimal, localcontext, ROUND_HALF_UP
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,8 +57,8 @@ def tree_sha(root):
     return h.hexdigest()
 
 
-def approve_root(T, files=F.REQUIRED_LISTED, dec_extra=(), copy=True):
-    """測試 root 內：複製必列七檔與 PREREG（原樣位元組），寫核准檔、pin、DECISIONS 核定列。"""
+def approve_root(T, files=F.REQUIRED_LISTED, dec_extra=(), copy=True, dec_pre=()):
+    """測試 root 內：複製必列九檔（含 PREREG、SRC_NAMING_15_1_0.txt）（原樣位元組），寫核准檔、pin、DECISIONS 核定列。"""
     if copy:
         for rel in tuple(F.REQUIRED_LISTED) + (F.PREREG_REL,):
             d = os.path.join(T, rel); os.makedirs(os.path.dirname(d), exist_ok=True)
@@ -70,9 +71,11 @@ def approve_root(T, files=F.REQUIRED_LISTED, dec_extra=(), copy=True):
     pb = ("APPROVAL_FILE_SHA256 = '%s'\n" % pin).encode()
     with open(os.path.join(T, F.PIN_REL), 'wb') as fh:
         fh.write(pb)
-    rows = ['| 2027-01-20 | D-300 | C4-A MON-C4A-B 核准 | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s | 總監 |' % (pin, hashlib.sha256(pb).hexdigest())]
+    rows = list(dec_pre) + ['| 2027-01-20 | D-300 | C4-A 核准 CODE_C4A.sha256 | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s | 總監 |'
+                            % (pin, hashlib.sha256(pb).hexdigest())]
     with open(os.path.join(T, F.DECISIONS_REL), 'w', encoding='utf-8') as fh:
         fh.write('# DECISIONS（合成）\n\n' + '\n'.join(rows + list(dec_extra)) + '\n')
+    return pin, hashlib.sha256(pb).hexdigest()
 
 
 class Base(unittest.TestCase):
@@ -537,6 +540,49 @@ class TestApprovalGateB1(Base):
         self.assertTrue(all(E.DAILY_SIGNOFF_RX.fullmatch(ln) for ln in lines))
         with self.assertRaises(E.Stop):
             E.daily_check(self.ctx, 'someone')
+
+
+class TestFixP8Gate(Base):
+    """FIX_P8：P5（gate 傳 ctx.mode；正式模式無定版列拒跑）、P7／D-116 ①（核定列前綴與撤銷列）、P11（閘門回傳核定列類別）、P12（SRC_NAMING）。"""
+    def test_p5_gate_passes_ctx_mode(self):
+        seen = []
+        orig = F.spec_gate
+        def spy(root, mode, listed=None):
+            seen.append(mode); return orig(root, mode, listed)
+        with mock.patch.object(F, 'spec_gate', spy):
+            self.assert_ok()
+        self.assertEqual(seen, [F.MODE_TEST])
+
+    def test_p5_production_without_tf_refused(self):
+        ap = F.gate_verify(self.d, F.MODE_TEST, F.E50_REL, os.path.join(self.d, F.E50_REL))   # 只借核准檔所列 sha（測試 root）
+        self.ctx.mode = F.MODE_PROD                                                           # 模擬正式模式（仍在測試 root、不讀真實上游）
+        with mock.patch.object(F, 'gate_verify', lambda *a, **k: ap):
+            self.assert_stop(2, '定版列')
+
+    def test_p7_prefix_and_d116_revoke_in_ruling_refused(self):
+        approve_root(self.d, copy=False)
+        dec = os.path.join(self.d, F.DECISIONS_REL)
+        txt = open(dec, encoding='utf-8').read()
+        for name, new in (('wrong_prefix', txt.replace('C4-A 核准 CODE_C4A.sha256', 'C4-A MON-C4A-B 核准 CODE_C4A.sha256')),
+                          ('ruling_revoke_after', txt + '| 2027-02-01 | D-301 | C4-A 程式 | MON | 撤銷 CODE_C4A.sha256 之核准 | 總監 |\n')):
+            with self.subTest(case=name):
+                with open(dec, 'w', encoding='utf-8') as fh:
+                    fh.write(new)
+                self.assert_stop(2, 'D-30')
+
+    def test_p11_gate_reports_decision_row_and_class(self):
+        self.assert_ok()
+        with open(self.f('e50_ext_sources.json'), encoding='utf-8') as fh:
+            s = json.load(fh)
+        self.assertEqual((s['approval']['decisions_row'], s['approval']['approval_class']), ('D-300', F.CLS_GENERAL))
+        self.assertEqual(s['approval']['src_naming_sha256'], F.SRC_NAMING_SHA256)
+
+    def test_p12_src_naming_changed_refused(self):
+        p = os.path.join(self.d, F.SRC_NAMING_REL)
+        with open(p, 'a', encoding='utf-8') as fh:
+            fh.write(' ')
+        approve_root(self.d, copy=False)
+        self.assert_stop(2, 'SRC_NAMING')
 
 
 class TestRealReduceHeader(unittest.TestCase):

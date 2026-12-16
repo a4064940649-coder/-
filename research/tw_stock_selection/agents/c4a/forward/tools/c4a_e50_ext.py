@@ -3,8 +3,9 @@
 D-106 ⑧、D-107〔MON-C4A-B1 修正：B1 核准閘門、B4 日 K 路徑、m8、n9〕）。
 
 純本機：只讀下列已指名上游（D-103），不連網、不呼叫任何抓取程式（fetch_official.py 等）、不跑 build_raw_archives.py、不呼叫 git、不寫 raw/。
-核准閘門（B1；與 c4a_engine.py、c4a_fetch.py 共用 c4a_fetch.gate_verify，D-107 n9）：approval_pin.txt → CODE_C4A.sha256（須列本程式等七檔）→
-  DECISIONS 核定列 → 所列各檔 sha → 執行中程式即 agents/c4a/forward/tools/c4a_e50_ext.py → PREREG sha（m6）；另以 c4a_fetch.spec_gate 核對 config.json（m8）。
+核准閘門（B1；與 c4a_engine.py、c4a_fetch.py 共用 c4a_fetch.gate_verify，D-107 n9）：approval_pin.txt → CODE_C4A.sha256（須列本程式等九檔）→
+  DECISIONS 核定列（P7～P9、D-116 ①②）→ 所列各檔 sha → 執行中程式即 agents/c4a/forward/tools/c4a_e50_ext.py → PREREG sha（m6）→ SRC_NAMING sha（P12）；
+  另以 c4a_fetch.spec_gate(root, ctx.mode, 核准檔所列) 核對 config.json、定版列與產品擁有者列（m8、P1、P5、P6）。
   未核准一律拒跑（結束碼 2）、不讀上游、不寫任何檔。
 輸入（全部只讀；路徑一律寫死，命令列與函式參數皆不得指定任何上游或輸出路徑）：
   錨    agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv（PREREG 1.1 鎖定 sha；末列＝2026-11-20，逐字抄為第一列）
@@ -513,10 +514,11 @@ def gate(ctx):
     """B1：與引擎、抓取程式相同之核准閘門（c4a_fetch.gate_verify）＋設定檔口徑（spec_gate，m8）。不符 → Stop(2)。"""
     try:
         ap = F.gate_verify(ctx.root, ctx.mode, F.E50_REL, os.path.abspath(__file__))
-        sg = F.spec_gate(ctx.root)
+        sg = F.spec_gate(ctx.root, ctx.mode, ap['listed'])                        # P5（m10）：傳 ctx.mode；P1 定版列 config sha 對核准檔
     except F.Refuse as e:
         raise Stop(2, f'未核准或核准不符，拒跑：{e}')
-    return dict(approval_sha256=ap['approval_sha256'], decisions_row=ap['decisions_row'], prereg_sha256=ap['prereg_sha256'],
+    return dict(approval_sha256=ap['approval_sha256'], decisions_row=ap['decisions_row'], approval_class=ap['approval_class'],
+                prereg_sha256=ap['prereg_sha256'], src_naming_sha256=ap['src_naming_sha256'],
                 code_sha256=ap['listed'][F.E50_REL], spec=sg['spec'], approval_mode=ctx.mode)
 
 

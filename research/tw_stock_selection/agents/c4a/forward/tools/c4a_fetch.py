@@ -17,14 +17,22 @@ parse_approval_file、gate_verify、spec_gate、PREREG_SHA256、BASE_MONTH 等�
 
 二、兩種模式（1.4(b)、D-094 J3）：只由 agents/c4a/forward/config.json 的 treasury_enabled 決定（false＝U0：F4 停用；true＝U1：F4 啟用）。
   不讀任何環境變數、沒有任何切換參數。設定檔整檔只准 {"treasury_enabled": <bool>}。設定檔 sha 須等於核准檔（CODE_C4A.sha256）所列值，否則拒跑。
-  U1 另須產品擁有者核准（4.0；D-106 ①、D-107 B2）：只認 DECISIONS 中「列首欄位為 OWNER-APPROVAL」之專用格式列，逐字：
+  U1 另須產品擁有者核准（4.0；D-106 ①、D-107 B2、D-112 ①、D-115 ③〔P6〕）：只認 DECISIONS 中「列首欄位為 OWNER-APPROVAL」之專用格式列，逐字：
       | OWNER-APPROVAL | <核准日期 YYYY-MM-DD> | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | <核准人> |
-    且該列於 DECISIONS 中位於 T_F 列（C4-A 定版列：一般 D 列，含「C4-A」「定版」與 PREREG_SHA256）之前、核准日期嚴格早於定版列日期；
-    取 T_F 前最後一個 C4-A 之 OWNER-APPROVAL 列，須為上列核准句且不含任何否定字詞（撤銷亦以 OWNER-APPROVAL 列記）；
-    任何一般 D 列（說明性文字，含 D-106、D-107）一律不算；定版列不存在 → U1 一律拒跑。定版列若寫明「採 U0」或「採 U1」，須與 config.json 一致（spec_gate）。
-  核准（比照 D-071～D-073；三支程式共用 gate_verify，D-107 n9）：approval_pin.txt（純文字）→ CODE_C4A.sha256 sha → DECISIONS 最後一個提到
-  CODE_C4A.sha256 的列須含「核准 CODE_C4A.sha256 <pin>」「approval_pin <pin 檔 sha>」且不含否定詞（APPROVAL_NEG，n2）→ 核准檔須列 REQUIRED_LISTED
-  全部七檔且每一檔 sha 相符 → 執行中的程式即該程式之寫死路徑（正式模式）→ PREREG 檔 sha＝PREREG_SHA256（m6）。
+    只看位於 T_F 列之前者：核准列須日期嚴格早於 T_F 列日期；撤銷列（第 5 欄含「撤銷」或整列含 PO_NEG）日期早於或等於 T_F 列日期即納入；
+    取納入者最後一列，為撤銷列、非核准句或含否定詞 → 未核准。T_F 前（無 T_F 時全部）之 C4-A OWNER 列日期須依行序不遞減且不晚於 T_F 日期，
+    格式不符或日期錯置 → 不論 U0／U1 一律拒跑（spec_gate 兩種規格都呼叫）。任何一般 D 列（說明性文字，含 D-106、D-107）一律不算；定版列不存在 → U1 一律拒跑。
+  T_F 列（4.0 (iv)；P1、P2）：議題欄（第 3 欄）以「C4-A 定版列」起首、含 PREREG_SHA256 之一般 D 列；議題欄以此起首者兩列以上即拒跑。
+    須恰含「美元腿：U0」或「美元腿：U1」一次（不得寫「採 U0／採 U1」）、「PREREG sha256 <全長>」、「config.json sha256 <64 hex>」一處（須＝實檔與核准檔所列），
+    不得含 APPROVAL_NEG／PO_NEG 任一詞、不得提及 CODE_C4A.sha256。正式模式（P5）T_F 列必須存在且所記規格＝config.json；測試模式不強制、存在時同樣核對。
+  核准（比照 D-071～D-073；三支程式共用 gate_verify，D-107 n9）：approval_pin.txt（純文字）→ CODE_C4A.sha256 sha →
+  DECISIONS 核定列（P7～P9、D-116 ①②；gate_check_decisions）：取議題欄含 CODE_C4A.sha256 之最後一列 R；R 之後任何列在任何欄提到 CODE_C4A.sha256 → 拒跑；
+    R 為撤銷列（議題以「C4-A 撤銷 CODE_C4A.sha256」起首，或議題欄／裁決欄含「撤銷」）、或前綴不是「C4-A 核准 CODE_C4A.sha256」（一般核定列）／
+    「C4-A 定版後修正核准 CODE_C4A.sha256」（定版後修正核准列；裁決含「無程式差異」者為恢復列）→ 拒跑；R 須含「核准 CODE_C4A.sha256 <pin>」
+    「approval_pin <pin 檔 sha>」且不含 APPROVAL_NEG。正式模式另：一般核定列須在 T_F 列之前、定版後修正核准列須在其後（P8）；
+    定版後修正核准列之 MON 報告檔與 sha 前 12 碼、核准檔 PREREG／SRC_NAMING／config.json 三行（P9 (a)(b)）；恢復列 pin＝最後一次撤銷前最後一個有效核定列之 pin（P9 (d)、D-116 ②）。
+  → 核准檔須列 REQUIRED_LISTED 全部九檔且每一檔 sha 相符 → 執行中的程式即該程式之寫死路徑（正式模式）→ PREREG 檔 sha＝PREREG_SHA256（m6）→
+  SRC_NAMING_15_1_0.txt 實檔與核准檔該行皆＝SRC_NAMING_SHA256（P12）。
 
 三、抓取紀律（1.4(d)(e)；寫死）
   時刻：台北 18:30 起、2 小時內、同一台北日；只在市場交易日（證交所休市日檔 raw/official/twse_holiday，只讀，以該資料夾 SHA256SUMS 驗證；缺年份即拒跑；D-106 ④）。
@@ -97,17 +105,22 @@ SIGNOFF_FX_REL = 'agents/c4a/MON_SIGNOFF_FX.txt'                                
 SIGNOFF_DAILY_REL = 'agents/c4a/MON_SIGNOFF_DAILY.txt'                                   # B1：日 K 複本核可清單（MON 擁有；程式不寫）
 ENGINE_REL = 'agents/c4a/forward/tools/c4a_engine.py'
 E50_REL = 'agents/c4a/forward/tools/c4a_e50_ext.py'
-# D-106 ⑬、MON_AUDIT_B1 第八節、n9：三支程式共用之核准檔必列清單（路徑排序）
-REQUIRED_LISTED = ('agents/c4a/forward/config.json',
-                   'agents/c4a/forward/tools/c4a_e50_ext.py',
-                   'agents/c4a/forward/tools/c4a_engine.py',
-                   'agents/c4a/forward/tools/c4a_fetch.py',
-                   'agents/c4a/forward/tools/test_c4a_e50_ext.py',
-                   'agents/c4a/forward/tools/test_c4a_engine.py',
-                   'agents/c4a/forward/tools/test_c4a_fetch.py')
 # m6（D-105 ⑦）：PREREG 檔路徑與 sha256，三支程式每次執行實際核對；**定版版本產生後、MON-C4A-B 核准前改為定版檔路徑與定版 sha**（現為 v1.7 草稿）
+# 〔P4 待辦：定版檔 agents/c4a/PREREG_C4A_FINAL.txt 產生後另做；本次（FIX_P8）依任務指示不改〕
 PREREG_REL = 'agents/c4a/PREREG_v1.7_DRAFT.txt'
 PREREG_SHA256 = '715eb5abd5dfb20e658726d4290fa821a717739afd63ead83a6e26d64fb38d16'
+# P12（D-115 ②）：上游指名文件之執行期錨；三支程式共用；T_F 後依 15.3 續 (a) 不得改
+SRC_NAMING_REL = 'agents/c4a/SRC_NAMING_15_1_0.txt'
+SRC_NAMING_SHA256 = '5efcc27e7f20e16c916b6218adf91434f6426b60a359aa9ef45e83b382480732'
+# D-106 ⑬、MON_AUDIT_B1 第八節、n9、D-109（13.3 九行）：三支程式共用之核准檔必列清單（路徑碼位排序；只增不減）
+REQUIRED_LISTED = tuple(sorted((PREREG_REL, SRC_NAMING_REL,
+                                'agents/c4a/forward/config.json',
+                                'agents/c4a/forward/tools/c4a_e50_ext.py',
+                                'agents/c4a/forward/tools/c4a_engine.py',
+                                'agents/c4a/forward/tools/c4a_fetch.py',
+                                'agents/c4a/forward/tools/test_c4a_e50_ext.py',
+                                'agents/c4a/forward/tools/test_c4a_engine.py',
+                                'agents/c4a/forward/tools/test_c4a_fetch.py')))
 
 PIN_RX = re.compile(rb"APPROVAL_FILE_SHA256 = '([0-9a-f]{64})'\n")
 DEC_ROW_RX = re.compile(r'^\| (\d{4}-\d{2}-\d{2}) \| (D-\d{3,}) \|')
@@ -117,6 +130,21 @@ PO_NEG = ('查無', '未核准', '不核准', '不同意', '撤銷', '尚未', '
 OWNER_TAG = 'OWNER-APPROVAL'                                                   # D-107 B2：列首欄位標記
 OWNER_ROW_RX = re.compile(r'^\| OWNER-APPROVAL \| (\d{4}-\d{2}-\d{2}) \| ([^|]*?) \| ([^|]*?) \| ([^|]*?) \|[ \t]*$')
 MODE_PROD, MODE_TEST = 'production', 'test'
+# P2、P7～P9（D-111 ①、D-112 ②③、D-113 ①、D-114 ①②、D-115 ①、D-116 ①②）：議題欄（DECISIONS 表頭第 3 欄）前綴
+CODE_TAG = 'CODE_C4A.sha256'
+TOPIC_TF = 'C4-A 定版列'                                      # T_F 列（4.0 (iv)）
+TOPIC_GENERAL = 'C4-A 核准 CODE_C4A.sha256'                   # 一般核定列（13.3）
+TOPIC_POSTFIX = 'C4-A 定版後修正核准 CODE_C4A.sha256'         # 定版後修正核准列（15.3 續 (c)；含恢復用者 (g)）
+TOPIC_REVOKE = 'C4-A 撤銷 CODE_C4A.sha256'                    # 撤銷列（13.3；D-114 ②）
+CLS_GENERAL, CLS_POSTFIX, CLS_RESTORE = '一般', '定版後修正', '恢復'   # P11：FREEZE 記錄之核定列類別（15.3 續 (e)）
+RESTORE_MARK = '無程式差異'                                   # P9 (d)：裁決含此字樣者視為恢復列（取嚴：全列含即視為恢復列、加做恢復核對）
+REVOKE_WORD = '撤銷'                                          # D-116 ①：議題欄或裁決欄含此字且同列含 CODE_C4A.sha256 → 撤銷列
+USD_LEG = ('美元腿：U0', '美元腿：U1')                        # P1：全形冒號逐字
+_UNESC_PIPE = re.compile(r'(?<!\\)\|')
+ROW_PIN_RX = re.compile(r'核准 CODE_C4A\.sha256 ([0-9a-f]{64})(?![0-9a-f])')
+ROW_APIN_RX = re.compile(r'approval_pin ([0-9a-f]{64})(?![0-9a-f])')
+TF_CONFIG_RX = re.compile(r'config\.json sha256 ([0-9a-f]{64})(?![0-9a-f])')
+MON_REPORT_RX = re.compile(r'MON 報告 agents/c4a/([A-Za-z0-9][A-Za-z0-9._-]*) sha256 ([0-9a-f]{12})(?![0-9A-Za-z])')
 
 # ---------------------------------------------------------------- 版本單位（1.4(a)(f)、1.2）
 CBC = 'https://www.cbc.gov.tw/public/data/OpenData/'
@@ -374,22 +402,157 @@ def decision_rows_at(path):
     return out
 
 
-def gate_check_decisions(path, pin, pin_sha):
-    """DECISIONS 最後一個提到 CODE_C4A.sha256 的一般 D 列須含「核准 CODE_C4A.sha256 <pin>」與「approval_pin <pin 檔 sha>」，且不含 APPROVAL_NEG 任一詞（n2）。"""
-    rows = [(d, ln) for d, ln, _, _ in decision_rows_at(path) if 'CODE_C4A.sha256' in ln]
-    if not rows:
-        raise Refuse('DECISIONS 沒有任何 CODE_C4A.sha256 核定列，拒跑')
-    did, ln = rows[-1]
-    if ('核准 CODE_C4A.sha256 %s' % pin) not in ln or ('approval_pin %s' % pin_sha) not in ln:
-        raise Refuse('DECISIONS 最後一個提到 CODE_C4A.sha256 的列（%s）不是「核准 CODE_C4A.sha256 <pin>」＋「approval_pin <pin 檔 sha>」之核定，拒跑' % did)
+def decision_cells(ln):
+    """一般 D 列 → 各欄文字（以未跳脫之「|」切分、去首尾空白）；不是一般 D 列或列尾不是未跳脫之「|」→ None（不認列）。"""
+    if not DEC_ROW_RX.match(ln):
+        return None
+    parts = _UNESC_PIPE.split(ln)
+    if len(parts) < 3 or parts[0].strip() != '' or parts[-1].strip() != '':
+        return None
+    return [c.strip() for c in parts[1:-1]]
+
+
+def decision_topic(ln):
+    """P2、P7 共用（13.3；MON_AUDIT_P8R m2）：一般 D 列之議題欄（第 3 欄）。為空、含跳脫「\\|」或格式不明 → None（不認列）。"""
+    cells = decision_cells(ln)
+    if cells is None or len(cells) < 3:
+        return None
+    t = cells[2]
+    if t == '' or '\\|' in t:
+        return None
+    return t
+
+
+def decision_ruling(ln):
+    """一般 D 列之裁決欄（DECISIONS 表頭第 5 欄）；欄數不足或格式不明 → None。"""
+    cells = decision_cells(ln)
+    if cells is None or len(cells) < 5:
+        return None
+    return cells[4]
+
+
+def is_revocation_row(ln):
+    """撤銷列（13.3、D-114 ②、D-116 ①〔m5 採（乙）從嚴〕）：同列含 CODE_C4A.sha256，且議題欄以「C4-A 撤銷 CODE_C4A.sha256」起首、
+    或議題欄含「撤銷」、或裁決欄含「撤銷」。議題欄或裁決欄無法擷取（跳脫、欄數不足）時，全列含「撤銷」即視為撤銷列（不確定取嚴）。"""
+    if CODE_TAG not in ln:
+        return False
+    t, r = decision_topic(ln), decision_ruling(ln)
+    if t is None or r is None:
+        return REVOKE_WORD in ln
+    return t.startswith(TOPIC_REVOKE) or REVOKE_WORD in t or REVOKE_WORD in r
+
+
+def classify_code_row(ln):
+    """P7：議題欄含 CODE_C4A.sha256 之列依前綴分類 → 'revoke'、CLS_GENERAL、CLS_POSTFIX 或 None（其他前綴、暫停、格式不明）。"""
+    if is_revocation_row(ln):
+        return 'revoke'
+    t = decision_topic(ln)
+    if t is None or decision_ruling(ln) is None:
+        return None
+    if t.startswith(TOPIC_GENERAL):
+        return CLS_GENERAL
+    if t.startswith(TOPIC_POSTFIX):
+        return CLS_POSTFIX
+    return None
+
+
+def code_row_pins(ln):
+    """核定列之 (pin, approval_pin 檔 sha)：「核准 CODE_C4A.sha256 <pin>」「approval_pin <sha>」各須至少一處且各處一致，全列不含 APPROVAL_NEG；否則 None。"""
+    pins, apins = set(ROW_PIN_RX.findall(ln)), set(ROW_APIN_RX.findall(ln))
+    if len(pins) != 1 or len(apins) != 1 or any(w in ln for w in APPROVAL_NEG):
+        return None
+    return pins.pop(), apins.pop()
+
+
+def _code_topic_rows(rows):
+    return [r for r in rows if CODE_TAG in r[1] and (decision_topic(r[1]) or '').find(CODE_TAG) >= 0]
+
+
+def _position_ok(cls, lineno, tf):
+    """P8：一般核定列行號須小於 T_F 列；定版後修正核准列（含恢復）行號須大於 T_F 列（T_F 列須存在）。"""
+    if tf is None:
+        return False
+    return lineno < tf['lineno'] if cls == CLS_GENERAL else lineno > tf['lineno']
+
+
+def _check_restore(rows, R, tf, pin):
+    """P9 (d)（D-115 ①、D-116 ②、MON_AUDIT_P8R2 m2）：恢復列 R 之核對。
+    X＝R 之前最後一列撤銷列（is_revocation_row），須在 T_F 列之後；X 與 R 之間不得有議題欄含 CODE_C4A.sha256 之列；
+    P＝X 之前最後一列「議題欄含 CODE_C4A.sha256 且非撤銷列」之列，須為依前綴、位置、pin／approval_pin 格式與 APPROVAL_NEG 判定有效之核定列
+    （取嚴：P 本身無效即拒跑，不再往前找）；R 之 pin 須等於 P 之 pin。任一不符 → Refuse。"""
+    before = [r for r in rows if r[3] < R[3] and CODE_TAG in r[1]]
+    xs = [r for r in before if is_revocation_row(r[1])]
+    if not xs:
+        raise Refuse('恢復列（%s）之前無撤銷列，拒跑（15.3 續 (g)、P9 (d)）' % R[0])
+    X = xs[-1]
+    if X[3] <= tf['lineno']:
+        raise Refuse('恢復列（%s）所對應之撤銷列（%s）不在定版列之後，拒跑（P9 (d)）' % (R[0], X[0]))
+    mid = [r for r in _code_topic_rows(before) if r[3] > X[3]]
+    if mid:
+        raise Refuse('撤銷列（%s）與恢復列（%s）之間另有議題欄含 CODE_C4A.sha256 之列（%s），拒跑（P9 (d)）' % (X[0], R[0], mid[0][0]))
+    prev = [r for r in _code_topic_rows(before) if r[3] < X[3] and not is_revocation_row(r[1])]
+    if not prev:
+        raise Refuse('撤銷列（%s）之前無核定列，恢復列（%s）無可恢復之 pin，拒跑（P9 (d)）' % (X[0], R[0]))
+    P = prev[-1]
+    cls = classify_code_row(P[1])
+    pp = code_row_pins(P[1])
+    if cls not in (CLS_GENERAL, CLS_POSTFIX) or pp is None or not _position_ok(cls, P[3], tf):
+        raise Refuse('撤銷列（%s）之前最後一個核定列（%s）不是有效核定列，恢復列（%s）不成立，拒跑（P9 (d)）' % (X[0], P[0], R[0]))
+    if pp[0] != pin:
+        raise Refuse('恢復列（%s）之 pin 與最後一次撤銷（%s）前最後一個有效核定列（%s）之 pin 不同，拒跑（15.3 續 (g)、D-116 ②）' % (R[0], X[0], P[0]))
+    return dict(revoke_row=X[0], restored_row=P[0])
+
+
+def gate_check_decisions(path, pin, pin_sha, mode, tf):
+    """P7～P9（13.3、15.3 續；D-112 ③、D-113 ①、D-114 ①②、D-115 ①、D-116 ①②）：核定列判定。回 dict(did, cls, lineno, line, mon_report, restore)。
+    R＝所有一般 D 列中議題欄含 CODE_C4A.sha256 之最後一列（無 → 拒跑）。
+    D-116 ①〔m5（乙）〕：R 之後若有任何一般 D 列在任何欄提到 CODE_C4A.sha256 → 拒跑（不寬於舊程式「最後一個提到該字樣之列」）。
+    R 為撤銷列（is_revocation_row）、前綴不屬兩種核准前綴、格式不明 → 拒跑；R 須含「核准 CODE_C4A.sha256 <pin>」「approval_pin <pin 檔 sha>」且不含 APPROVAL_NEG。
+    正式模式另：T_F 列須存在；位置（P8）；定版後修正核准列須寫「MON 報告 agents/c4a/<檔名> sha256 <12 hex>」恰一處（檔案核對見 gate_check_postfix）；
+    恢復列（含「無程式差異」之定版後修正核准列）依 _check_restore（P9 (d)）。測試模式只做分類與 pin 核對，不做位置與 P9 核對（P8）。"""
+    if mode not in (MODE_PROD, MODE_TEST):
+        raise Refuse('mode 不合')
+    rows = decision_rows_at(path)
+    mention = [r for r in rows if CODE_TAG in r[1]]
+    topic_rows = _code_topic_rows(rows)
+    if not topic_rows:
+        raise Refuse('DECISIONS 沒有任何議題欄含 CODE_C4A.sha256 之核定列，拒跑（13.3）')
+    R = topic_rows[-1]
+    did, ln, _, i = R
+    if mention[-1][3] != i:
+        raise Refuse('DECISIONS 核定列（%s）之後另有列（%s）提到 CODE_C4A.sha256，拒跑（D-116 ①、m5（乙））' % (did, mention[-1][0]))
+    cls = classify_code_row(ln)
+    if cls == 'revoke':
+        raise Refuse('DECISIONS 議題欄含 CODE_C4A.sha256 之最後一列（%s）為撤銷列，拒跑（13.3、D-114 ②、D-116 ①）' % did)
+    if cls is None:
+        raise Refuse('DECISIONS 議題欄含 CODE_C4A.sha256 之最後一列（%s）不是「%s」或「%s」起首之核定列（或欄位格式不明），拒跑（P7）'
+                     % (did, TOPIC_GENERAL, TOPIC_POSTFIX))
+    pp = code_row_pins(ln)
     bad = [w for w in APPROVAL_NEG if w in ln]
     if bad:
-        raise Refuse('DECISIONS 最後一個 CODE_C4A.sha256 列（%s）含否定詞 %s，拒跑' % (did, '、'.join(bad)))
-    return did
+        raise Refuse('DECISIONS 核定列（%s）含否定詞 %s，拒跑' % (did, '、'.join(bad)))
+    if pp is None or pp != (pin, pin_sha):
+        raise Refuse('DECISIONS 核定列（%s）不是「核准 CODE_C4A.sha256 <pin>」＋「approval_pin <pin 檔 sha>」之核定（或與 pin 不符），拒跑' % did)
+    if cls == CLS_POSTFIX and RESTORE_MARK in ln:
+        cls = CLS_RESTORE
+    info = dict(did=did, cls=cls, lineno=i, line=ln, mon_report=None, restore=None)
+    if mode == MODE_PROD:
+        if tf is None:
+            raise Refuse('正式模式 DECISIONS 須有 C4-A 定版列（T_F），拒跑（P8、D-109 m10）')
+        if not _position_ok(cls, i, tf):
+            raise Refuse('核定列（%s，%s）位置不符：一般核定列須在定版列（%s）之前、定版後修正核准列須在其後，拒跑（P8）' % (did, cls, tf['did']))
+        if cls in (CLS_POSTFIX, CLS_RESTORE):
+            mons = MON_REPORT_RX.findall(ln)
+            if ln.count('MON 報告') != 1 or len(mons) != 1:
+                raise Refuse('定版後修正核准列（%s）須恰一處「MON 報告 agents/c4a/<檔名> sha256 <前 12 碼>」，拒跑（P9 (a)）' % did)
+            info['mon_report'] = mons[0]
+        if cls == CLS_RESTORE:
+            info['restore'] = _check_restore(rows, R, tf, pin)
+    return info
 
 
 def parse_approval_file(raw):
-    """核准檔嚴格格式：ASCII、LF 結尾、無 CR、每行「<64 hex>␣␣agents/c4a/<路徑>」、路徑不重複、依路徑排序；須含 REQUIRED_LISTED 全部（n9）。"""
+    """核准檔嚴格格式：ASCII、LF 結尾、無 CR、每行「<64 hex>␣␣agents/c4a/<路徑>」、路徑不重複、依路徑排序；須含 REQUIRED_LISTED 全部（n9、13.3 九行）。"""
     try:
         txt = raw.decode('ascii')
     except UnicodeDecodeError:
@@ -406,7 +569,7 @@ def parse_approval_file(raw):
         raise Refuse('核准檔各行須依路徑排序')
     miss = [r for r in REQUIRED_LISTED if r not in out]
     if miss:
-        raise Refuse('核准檔未列 %s（D-106 ⑬：三支程式、三支測試與 config.json 皆須列），拒跑' % '、'.join(miss))
+        raise Refuse('核准檔未列 %s（D-106 ⑬、13.3：PREREG、SRC_NAMING、config.json、三支程式與三支測試皆須列），拒跑' % '、'.join(miss))
     return out
 
 
@@ -418,11 +581,48 @@ def gate_check_prereg(root):
     return PREREG_SHA256
 
 
+def gate_check_src_naming(root, listed):
+    """P12（D-115 ②）：SRC_NAMING_15_1_0.txt 實際 sha256＝SRC_NAMING_SHA256，且核准檔該行 sha＝SRC_NAMING_SHA256；核准檔 PREREG 一行亦須＝PREREG_SHA256。"""
+    p = os.path.join(root, SRC_NAMING_REL)
+    if os.path.islink(p) or not os.path.isfile(p) or sha256_file(p) != SRC_NAMING_SHA256:
+        raise Refuse('%s 不存在、為符號連結或 sha256 ≠ SRC_NAMING_SHA256（%s…），拒跑（P12）' % (SRC_NAMING_REL, SRC_NAMING_SHA256[:12]))
+    if listed.get(SRC_NAMING_REL) != SRC_NAMING_SHA256:
+        raise Refuse('核准檔 %s 一行之 sha256 ≠ SRC_NAMING_SHA256，拒跑（P12）' % SRC_NAMING_REL)
+    if listed.get(PREREG_REL) != PREREG_SHA256:
+        raise Refuse('核准檔 %s 一行之 sha256 ≠ PREREG_SHA256，拒跑' % PREREG_REL)
+    return SRC_NAMING_SHA256
+
+
+def gate_check_postfix(root, info, listed, tf):
+    """P9 (a)(b)（只限正式模式、R 為定版後修正核准列〔含恢復〕）：
+    (a) MON 報告 agents/c4a/<檔名> 存在、不是符號連結、直接位於 agents/c4a/ 下，實際 sha256 開頭＝所記 12 碼；
+    (b) 核准檔 PREREG 一行＝PREREG_SHA256、SRC_NAMING 一行＝SRC_NAMING_SHA256、config.json 一行＝定版列所記 config.json sha。"""
+    name, pre = info['mon_report']
+    c4a_dir = os.path.join(root, 'agents', 'c4a')
+    p = os.path.join(c4a_dir, name)
+    if os.path.islink(p) or not os.path.isfile(p) or os.path.realpath(os.path.dirname(p)) != os.path.realpath(c4a_dir):
+        raise Refuse('定版後修正核准列（%s）所記 MON 報告 agents/c4a/%s 不存在或為符號連結，拒跑（P9 (a)）' % (info['did'], name))
+    if not sha256_file(p).startswith(pre):
+        raise Refuse('MON 報告 agents/c4a/%s 之 sha256 開頭 ≠ 核准列所記 %s，拒跑（P9 (a)）' % (name, pre))
+    if listed.get(PREREG_REL) != PREREG_SHA256 or listed.get(SRC_NAMING_REL) != SRC_NAMING_SHA256:
+        raise Refuse('定版後修正之核准檔 PREREG／SRC_NAMING 一行與常數不符，拒跑（P9 (b)、15.3 續 (a)）')
+    if tf is None or tf.get('config_sha') is None or listed.get(CONFIG_REL) != tf['config_sha']:
+        raise Refuse('定版後修正之核准檔 config.json 一行與定版列所記 config.json sha 不符，拒跑（P9 (b)、15.3 續 (a)）')
+    return True
+
+
 def gate_verify(root, mode, self_rel, self_file):
-    """三支程式共用之正式／測試核准（root＝repo 或測試 root）。回 dict(approval_sha256, decisions_row, listed, prereg_sha256)。
-    步驟：pin → DECISIONS 核定列 → 核准檔 sha＝pin → 必列七檔 → 所列每檔 sha → （正式）執行中程式即 self_rel（n1）→ PREREG sha（m6）。"""
+    """三支程式共用之正式／測試核准（root＝repo 或測試 root）。回 dict(approval_sha256, decisions_row, approval_class, decisions_lineno, listed, prereg_sha256, src_naming_sha256)。
+    步驟：mode → pin → T_F 列（P2；正式模式須存在）→ DECISIONS 核定列（P7～P9）→ 核准檔 sha＝pin → 必列九檔 → 所列每檔 sha →
+    （正式）執行中程式即 self_rel（n1）→ PREREG sha（m6）→ SRC_NAMING（P12）→（正式、定版後修正核准列）P9 (a)(b)。"""
+    if mode not in (MODE_PROD, MODE_TEST):
+        raise Refuse('mode 不合')
     pin, pin_sha = gate_load_pin(os.path.join(root, PIN_REL))
-    did = gate_check_decisions(os.path.join(root, DECISIONS_REL), pin, pin_sha)
+    dec = os.path.join(root, DECISIONS_REL)
+    tf = tf_row(dec)
+    if mode == MODE_PROD and tf is None:
+        raise Refuse('正式模式 DECISIONS 須有 C4-A 定版列（T_F），拒跑（D-109 m10、P5／P8）')
+    info = gate_check_decisions(dec, pin, pin_sha, mode, tf)
     p = os.path.join(root, APPROVAL_REL)
     if not os.path.isfile(p):
         raise Refuse('核准檔不存在（MON-C4A-B 尚未通過），拒跑')
@@ -440,7 +640,12 @@ def gate_verify(root, mode, self_rel, self_file):
         raise Refuse('核准檔未列 %s，拒跑' % self_rel)
     if mode == MODE_PROD and os.path.realpath(self_file) != os.path.realpath(os.path.join(root, self_rel)):
         raise Refuse('執行中的程式不是 %s（不得執行複本），拒跑' % self_rel)
-    return dict(approval_sha256=got, decisions_row=did, listed=listed, prereg_sha256=gate_check_prereg(root))
+    prereg = gate_check_prereg(root)
+    srcn = gate_check_src_naming(root, listed)
+    if mode == MODE_PROD and info['cls'] in (CLS_POSTFIX, CLS_RESTORE):
+        gate_check_postfix(root, info, listed, tf)
+    return dict(approval_sha256=got, decisions_row=info['did'], approval_class=info['cls'], decisions_lineno=info['lineno'],
+                listed=listed, prereg_sha256=prereg, src_naming_sha256=srcn)
 
 
 def load_config_at(path):
@@ -456,18 +661,64 @@ def load_config_at(path):
 
 
 def tf_row(path):
-    """T_F 列（4.0）＝第一個含「C4-A」「定版」與 PREREG_SHA256 的一般 D 列；回 dict(did, date, lineno, spec_stated) 或 None。"""
+    """P2（D-111 ①、D-112 ②；4.0 (iv)）：T_F 列＝議題欄以「C4-A 定版列」起首、且含 PREREG_SHA256 之一般 D 列；回 dict 或 None。
+    議題欄以「C4-A 定版列」起首之列兩列以上（不論是否含 sha）、或議題欄有此起首但無法擷取（跳脫「\\|」）→ Refuse。
+    同時解析（P1）：spec_stated（只認「美元腿：U0」「美元腿：U1」，全形冒號逐字、全列恰一次，「美元腿」字樣亦只一次）、
+    config_sha（「config.json sha256 <64 hex>」恰一處）與 problems（任一項不符之說明；tf_check 時即拒跑）。"""
+    cands = []
     for did, ln, date, i in decision_rows_at(path):
-        if 'C4-A' in ln and '定版' in ln and PREREG_SHA256 in ln:
-            st = sorted(set(re.findall(r'採\s*(U[01])', ln)))
-            return dict(did=did, date=date, lineno=i, spec_stated=(st[0] if len(st) == 1 else None), spec_ambiguous=len(st) > 1)
-    return None
+        cells = decision_cells(ln)
+        raw_topic = cells[2] if cells is not None and len(cells) >= 3 else None
+        if raw_topic is None:
+            parts = _UNESC_PIPE.split(ln)
+            raw_topic = parts[3].strip() if len(parts) > 3 else ''
+        if raw_topic.startswith(TOPIC_TF):
+            if decision_topic(ln) is None:
+                raise Refuse('DECISIONS 第 %d 行（%s）議題欄以「%s」起首但無法擷取（含跳脫「\\|」或欄位格式不明），拒跑（P2）' % (i, did, TOPIC_TF))
+            cands.append((did, ln, date, i))
+    if len(cands) >= 2:
+        raise Refuse('DECISIONS 議題欄以「%s」起首之列有 %d 列（%s），拒跑（4.0 (iv)、P2）' % (TOPIC_TF, len(cands), '、'.join(c[0] for c in cands)))
+    if not cands or PREREG_SHA256 not in cands[0][1]:
+        return None
+    did, ln, date, i = cands[0]
+    problems = []
+    n0, n1 = ln.count(USD_LEG[0]), ln.count(USD_LEG[1])
+    if n0 + n1 != 1 or ln.count('美元腿') != 1:
+        problems.append('美元腿未以「美元腿：U0」或「美元腿：U1」恰記一次')
+    if re.search(r'採\s*U[01]', ln):
+        problems.append('含「採 U0／採 U1」寫法')
+    neg = [w for w in APPROVAL_NEG + PO_NEG if w in ln]
+    if neg:
+        problems.append('含否定詞 %s' % '、'.join(sorted(set(neg))))
+    if CODE_TAG in ln:
+        problems.append('提及 CODE_C4A.sha256')
+    if ('PREREG sha256 %s' % PREREG_SHA256) not in ln:
+        problems.append('未含「PREREG sha256 <定版檔全長 sha256>」')
+    cs = TF_CONFIG_RX.findall(ln)
+    if len(cs) != 1 or ln.count('config.json sha256') != 1:
+        problems.append('未恰含一處「config.json sha256 <64 hex>」')
+    spec = ('U0' if n0 == 1 else 'U1') if (n0 + n1 == 1) else None
+    return dict(did=did, date=date, lineno=i, line=ln, spec_stated=(spec if not problems else None),
+                config_sha=(cs[0] if len(cs) == 1 else None), problems=problems)
+
+
+def tf_check(tf, root, listed):
+    """P1：定版列規格與 config.json 綁定。problems 非空、或所記 config.json sha ≠ 實際 config.json sha、或（給 listed 時）≠ 核准檔所列 → Refuse。回 spec_stated。"""
+    if tf['problems']:
+        raise Refuse('DECISIONS 定版列（%s）不合 4.0 (iv)：%s，拒跑' % (tf['did'], '；'.join(tf['problems'])))
+    real = sha256_file(os.path.join(root, CONFIG_REL)) if os.path.isfile(os.path.join(root, CONFIG_REL)) else None
+    if tf['config_sha'] != real or (listed is not None and listed.get(CONFIG_REL) != tf['config_sha']):
+        raise Refuse('DECISIONS 定版列（%s）所記 config.json sha256 與實際 config.json 或核准檔所列不符，拒跑（P1）' % tf['did'])
+    return tf['spec_stated']
 
 
 def owner_approval(path):
-    """D-107 B2：產品擁有者核准（U1 前提）。只認列首欄位為 OWNER-APPROVAL 的專用格式列；一般 D 列（任何說明性文字）一律不算。
-    回 dict(approved, reason, row_lineno, tf)。approved＝T_F 列存在，且位於 T_F 列之前、核准日期嚴格早於 T_F 列日期之最後一個 C4-A OWNER-APPROVAL 列
-    第 3 欄逐字為 PO_MARKER，且整列不含 PO_NEG 任一詞。格式不符之 OWNER-APPROVAL 列 → Refuse（不得猜測）。"""
+    """D-107 B2、D-112 ①、D-115 ③（P6）：產品擁有者核准（U1 前提）。只認列首為 OWNER-APPROVAL 之專用格式列；一般 D 列一律不算。
+    格式不符之 OWNER-APPROVAL 列 → Refuse（不得猜測；不論 config）。
+    (b) T_F 列之前（無 T_F 時為全部）之 C4-A OWNER 列，日期須依行序不遞減，且（有 T_F 時）不得晚於 T_F 列日期；不符 → Refuse（不論 config）。
+    (a) 只看行號小於 T_F 列者：核准列須日期 < T_F 列日期；撤銷列（第 5 欄含「撤銷」或整列含 PO_NEG 任一詞）日期 ≤ T_F 列日期即納入；
+        取納入者最後一列，為撤銷列、第 4 欄非核准句或含 PO_NEG → 未核准。無 T_F 列 → 未核准。
+    回 dict(approved, reason, row_lineno, tf)。"""
     lines = decision_lines(path)
     tf = tf_row(path)
     cands = []
@@ -482,29 +733,50 @@ def owner_approval(path):
         except ValueError:
             raise Refuse('DECISIONS 第 %d 行 OWNER-APPROVAL 列核准日期無效' % i)
         if m.group(2) == 'C4-A':
-            cands.append((i, m.group(1), m.group(3), ln))
+            revoke = ('撤銷' in m.group(4)) or any(w in ln for w in PO_NEG)
+            cands.append((i, m.group(1), m.group(3), ln, revoke))
+    scope = [c for c in cands if tf is None or c[0] < tf['lineno']]
+    for a, b in zip(scope, scope[1:]):
+        if b[1] < a[1]:
+            raise Refuse('DECISIONS 產品擁有者 OWNER-APPROVAL 列日期未依行序不遞減（第 %d 行 %s 在第 %d 行 %s 之後），拒跑（4.0 (i)、P6 (b)）' % (b[0], b[1], a[0], a[1]))
+    if tf is not None:
+        late = [c for c in scope if c[1] > tf['date']]
+        if late:
+            raise Refuse('DECISIONS 產品擁有者 OWNER-APPROVAL 列（第 %d 行）位於定版列之前但日期晚於定版列日期，拒跑（4.0 (i)、P6 (b)）' % late[0][0])
     if tf is None:
         return dict(approved=False, reason='DECISIONS 尚無 C4-A 定版列（T_F），U1 不成立', row_lineno=None, tf=None)
-    before = [c for c in cands if c[0] < tf['lineno'] and c[1] < tf['date']]
-    if not before:
-        return dict(approved=False, reason='T_F 前無 C4-A 之 OWNER-APPROVAL 列', row_lineno=None, tf=tf)
-    i, d, sentence, ln = before[-1]
-    if sentence != PO_MARKER or any(w in ln for w in PO_NEG):
-        return dict(approved=False, reason='T_F 前最後一個 OWNER-APPROVAL 列（第 %d 行）不是核准句或含否定詞' % i, row_lineno=i, tf=tf)
+    incl = [c for c in scope if (c[4] and c[1] <= tf['date']) or (not c[4] and c[1] < tf['date'])]
+    if not incl:
+        return dict(approved=False, reason='T_F 前無有效之 C4-A OWNER-APPROVAL 列', row_lineno=None, tf=tf)
+    i, d, sentence, ln, revoke = incl[-1]
+    if revoke or sentence != PO_MARKER or any(w in ln for w in PO_NEG):
+        return dict(approved=False, reason='T_F 前最後一個納入之 OWNER-APPROVAL 列（第 %d 行）為撤銷列、不是核准句或含否定詞' % i, row_lineno=i, tf=tf)
     return dict(approved=True, reason='ok', row_lineno=i, approval_date=d, tf=tf)
 
 
-def spec_gate(root):
-    """三支程式共用（m8）：config.json → U0／U1；U1 須 owner_approval()；定版列寫明之規格須與 config.json 一致（4.0、1.4(b)）。"""
+def spec_gate(root, mode, listed=None):
+    """三支程式共用（m8、P5〔m10〕、P1、P6）：config.json → U0／U1。
+    owner_approval 在 U0／U1 下都呼叫（P6 (b)：格式不符或日期錯置一律拒跑）。
+    正式模式：須給 listed（核准檔所列）、T_F 列須存在，且其「美元腿：U0／U1」與 config.json 一致、所記 config.json sha 與實檔及核准檔一致（P1）。
+    測試模式：T_F 列不強制；但若存在，核對同正式模式。U1 須產品擁有者核准成立。"""
+    if mode not in (MODE_PROD, MODE_TEST):
+        raise Refuse('mode 不合')
     cfg = load_config_at(os.path.join(root, CONFIG_REL))
     spec = 'U1' if cfg['treasury_enabled'] else 'U0'
     dec = os.path.join(root, DECISIONS_REL)
     tf = tf_row(dec)
-    if tf is not None and (tf['spec_ambiguous'] or (tf['spec_stated'] is not None and tf['spec_stated'] != spec)):
-        raise Refuse('DECISIONS 定版列（%s）所記規格與 config.json（%s）不一致或不明確，拒跑（4.0）' % (tf['did'], spec))
+    oa = owner_approval(dec)
+    if mode == MODE_PROD:
+        if listed is None:
+            raise Refuse('正式模式 spec_gate 須給核准檔所列 sha（P1）')
+        if tf is None:
+            raise Refuse('正式模式 DECISIONS 須有 C4-A 定版列（議題欄以「%s」起首、含 PREREG_SHA256），拒跑（4.0 (v)、D-109 m10）' % TOPIC_TF)
+    if tf is not None:
+        st = tf_check(tf, root, listed)
+        if st != spec:
+            raise Refuse('DECISIONS 定版列（%s）所記規格（%s）與 config.json（%s）不一致，拒跑（4.0）' % (tf['did'], st, spec))
     po = None
     if spec == 'U1':
-        oa = owner_approval(dec)
         if not oa['approved']:
             raise Refuse('config.json 為 treasury_enabled＝true（U1），但產品擁有者核准不成立（%s），拒跑（4.0）' % oa['reason'])
         po = 'OWNER-APPROVAL@%d' % oa['row_lineno']
@@ -521,7 +793,8 @@ def decision_rows(env):
 
 
 def check_decisions_approval(env, pin, pin_sha):
-    return gate_check_decisions(env.p(DECISIONS_REL), pin, pin_sha)
+    dec = env.p(DECISIONS_REL)
+    return gate_check_decisions(dec, pin, pin_sha, env.mode, tf_row(dec))['did']
 
 
 def verify_approval(env):
@@ -564,9 +837,10 @@ def verify_locked(env, spec):
 def startup(env):
     """每次啟動：核准（共用閘門）→ 規格（spec_gate：設定檔、U1 產品擁有者核准、定版列一致）→ 鎖定檔。任一不符 → Refuse（未發請求）。"""
     ap = verify_approval(env)
-    sg = spec_gate(env.root)
+    sg = spec_gate(env.root, env.mode, ap['listed'])                       # P5（m10）：傳 env.mode
     verify_locked(env, sg['spec'])
     return dict(spec=sg['spec'], po_row=sg['po_row'], approval_sha256=ap['approval_sha256'], decisions_row=ap['decisions_row'],
+                approval_class=ap['approval_class'],
                 code_sha256=ap['listed'][FETCH_REL], config_sha256=ap['listed'][CONFIG_REL], prereg_sha256=ap['prereg_sha256'])
 
 

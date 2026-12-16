@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""c4a_fetch.py 合成測試（PREREG v1.7 13.3 抓取程式各項；1.4、1.2(c)、12.1；D-104 ③、D-105 ⑨、D-106、D-107 B2～B5、m4、m5、m7、m8、n2、n6、n9）。
+"""c4a_fetch.py 合成測試（PREREG v1.7 13.3 抓取程式各項；FIX_P8：PREREG v1.12 CHANGES 第三節 P1、P2、P5～P12 與 D-116 ①②；1.4、1.2(c)、12.1；D-104 ③、D-105 ⑨、D-106、D-107 B2～B5、m4、m5、m7、m8、n2、n6、n9）。
 全部用合成資料：合成鎖定檔、合成 DECISIONS／核准檔／pin／MON 簽核清單、合成休市日檔、假傳輸（不連網）；另有一項以本機假伺服器（127.0.0.1）測真實傳輸函式。
 所有寫入都在系統暫存目錄內的測試 root；不寫 repo、不寫 raw/。測試期間 socket 只准連 loopback，其他連線一律 AssertionError。
-唯讀的真實檔：核准必列七檔與 PREREG（複製到測試 root 算 sha）；1.2 鎖定之 F1～F3 匯率檔與 par_yield_2007～2026（只讀表頭與日期欄，m7／B3：
+唯讀的真實檔：核准必列九檔（含 PREREG、SRC_NAMING_15_1_0.txt）（複製到測試 root 算 sha）；1.2 鎖定之 F1～F3 匯率檔與 par_yield_2007～2026（只讀表頭與日期欄，m7／B3：
 不拆值欄、不建立任何匯率或殖利率數值；F1～F3 只讀至 2026-11-20）；governance/DECISIONS.md（B2：只判定 OWNER-APPROVAL 是否成立）；
 raw/tsd_extra/update_daily.py（只算 sha，不執行）。
 python3 -I -B agents/c4a/forward/tools/test_c4a_fetch.py
 """
 import contextlib, datetime as dt, gzip, hashlib, http.server, io, json, os, shutil, socket, subprocess, sys, tempfile, threading, unittest
+import unittest.mock
 from decimal import Decimal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -122,12 +123,24 @@ def lock_f4(y):
 PO_OK = '| OWNER-APPROVAL | 2027-01-10 | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者 |'
 
 
-def tf_line(spec='U1', date='2027-01-28'):
-    return '| %s | D-310 | C4-A 定版 | MON-C4A-F0 | C4-A 定版：PREREG sha256 %s；採 %s；config.json 依 4.0 | 總監 |' % (date, F.PREREG_SHA256, spec)
+def cfg_sha(spec):
+    return hashlib.sha256((json.dumps({'treasury_enabled': spec == 'U1'}) + '\n').encode()).hexdigest()
+
+
+def tf_line(spec='U1', date='2027-01-28', did='D-310', body=None):
+    """P1／P2（4.0 (iv)）：議題欄以「C4-A 定版列」起首；含 PREREG sha256 全長、config.json sha256 與「美元腿：U0／U1」恰一次。"""
+    if body is None:
+        body = 'PREREG sha256 %s；config.json sha256 %s；美元腿：%s' % (F.PREREG_SHA256, cfg_sha(spec), spec)
+    return '| %s | %s | C4-A 定版列 | MON-C4A-F0 | %s | 總監 |' % (date, did, body)
+
+
+def appr_line(pin, pin_sha, date='2027-01-20', did='D-300', topic='C4-A 核准 CODE_C4A.sha256', extra=''):
+    """13.3 一般核定列（議題欄前綴）；topic／extra 可改作其他類別。"""
+    return '| %s | %s | %s | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s%s | 總監 |' % (date, did, topic, pin, pin_sha, extra)
 
 
 class Fx:
-    """測試 root（系統暫存目錄內）：合成鎖定檔、休市日檔、必列七檔與 PREREG 複本、config、核准檔、pin、DECISIONS（po＝True 時另含 OWNER-APPROVAL 列與定版列）。"""
+    """測試 root（系統暫存目錄內）：合成鎖定檔、休市日檔、必列九檔（含 PREREG、SRC_NAMING_15_1_0.txt） 複本、config、核准檔、pin、DECISIONS（po＝True 時另含 OWNER-APPROVAL 列與定版列）。"""
     def __init__(self, spec='U0', po=False, hol_years=(2026, 2027, 2028), holidays=(), approve=True):
         self.T = tempfile.mkdtemp(prefix='c4a_fetch_test_')
         self.spec = spec
@@ -182,10 +195,14 @@ class Fx:
         pb = ("APPROVAL_FILE_SHA256 = '%s'\n" % pin).encode()
         with open(self.P(F.PIN_REL), 'wb') as f:
             f.write(pb)
-        rows = self.dec_rows + ['| 2027-01-20 | D-300 | C4-A MON-C4A-B 核准 | MON | 核准 CODE_C4A.sha256 %s；approval_pin %s | 總監 |'
-                                % (pin, hashlib.sha256(pb).hexdigest())] + list(self.post_rows) + list(extra_rows)
+        self.pin, self.pin_sha = pin, hashlib.sha256(pb).hexdigest()
+        rows = self.dec_rows + [appr_line(pin, self.pin_sha)] + list(self.post_rows) + list(extra_rows)
+        self.write_decisions(rows)
+        return pin, self.pin_sha
+
+    def write_decisions(self, rows):
         with open(self.P(F.DECISIONS_REL), 'w', encoding='utf-8') as f:
-            f.write('# DECISIONS（合成）\n\n| 日期 | 編號 | 事項 | 依據 | 決定 | 決定者 |\n|---|---|---|---|---|---|\n' + '\n'.join(rows) + '\n')
+            f.write('# DECISIONS（合成）\n\n| 日期 | 編號 | 議題 | 各方意見 | 裁決 | 決定者 |\n|---|---|---|---|---|---|\n' + '\n'.join(rows) + '\n')
 
     def env(self):
         return F.Env(root=self.T, transport=self.tr, clock=self.clock, sleep=self.clock.sleep, locked_sha=self.lsha)
@@ -357,7 +374,7 @@ class TestModeU0(Base):
         self.assertEqual(self.fx.tr.calls, [])
 
     def test_approval_failures(self):
-        for miss in (F.E50_REL, F.ENGINE_REL, 'agents/c4a/forward/tools/test_c4a_fetch.py'):  # n9：必列七檔缺一即拒跑
+        for miss in (F.E50_REL, F.ENGINE_REL, 'agents/c4a/forward/tools/test_c4a_fetch.py'):  # n9：必列九檔缺一即拒跑
             with self.subTest(miss=miss):
                 self.fx.approve(files=[r for r in F.REQUIRED_LISTED if r != miss])
                 with self.assertRaisesRegex(F.Refuse, '未列'):
@@ -464,7 +481,7 @@ class TestModeU1(Base):
             'negation_in_row': (['| OWNER-APPROVAL | 2027-01-10 | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 尚未決定 |'], None),
             'other_topic_only': (['| OWNER-APPROVAL | 2027-01-10 | C4-B | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者 |'], None),
             'no_tf_row': ([PO_OK], []),
-            'tf_row_states_u0': ([PO_OK], [tf_line('U0')]),
+            'tf_row_states_u0': ([PO_OK], [tf_line('U0', body='PREREG sha256 %s；config.json sha256 %s；美元腿：U0' % (F.PREREG_SHA256, cfg_sha('U1')))]),
         }
         for name, (pre, post) in cases.items():
             with self.subTest(case=name):
@@ -514,6 +531,371 @@ class TestModeU1(Base):
         pe = EN.parse_par_yield_csv(b)
         pf = F.to_pandas(F.parse_unit('F4', b)['rows'])
         self.assertTrue(pe.index.equals(pf.index)); self.assertEqual(pe.to_numpy().tobytes(), pf.to_numpy().tobytes())
+
+
+# ================================================================ FIX_P8：PREREG v1.12 CHANGES 第三節 P1、P2、P5～P12 與 D-116 ①②
+RPT = 'agents/c4a/MON_AUDIT_FIX1.txt'
+
+
+def rv_line(did, date, topic='C4-A 撤銷 CODE_C4A.sha256', ruling='暫停程式核准'):
+    return '| %s | %s | %s | MON | %s | 總監 |' % (date, did, topic, ruling)
+
+
+class GateBase(unittest.TestCase):
+    """正式模式閘門之合成情境：在測試 root 內以 F.gate_verify(root, MODE_PROD, FETCH_REL, <root 內之 c4a_fetch.py 複本>) 核對
+    （純函式；不讀真實 DECISIONS、不連網、不抓資料）。各列日期：一般核定列 01-20、定版列 01-28、其後 02-xx。"""
+    spec = 'U0'
+
+    def setUp(self):
+        self.fx = Fx(spec=self.spec)
+        self.pin, self.ps = self.fx.approve()
+        with open(self.fx.P(RPT), 'w', encoding='utf-8') as f:
+            f.write('MON-C4A-FIX1：只修正錯誤、未改規則或數字（合成）\n')
+        self.rpt12 = F.sha256_file(self.fx.P(RPT))[:12]
+
+    def tearDown(self):
+        self.fx.close()
+
+    def A(self, did='D-300', date='2027-01-20', pin=None, ps=None, topic='C4-A 核准 CODE_C4A.sha256', extra=''):
+        return appr_line(pin or self.pin, ps or self.ps, date=date, did=did, topic=topic, extra=extra)
+
+    def PF(self, did='D-320', date='2027-02-10', pin=None, ps=None, rpt=RPT, pre=None, tail='只修正錯誤，不改規則、門檻或數字'):
+        return appr_line(pin or self.pin, ps or self.ps, date=date, did=did, topic='C4-A 定版後修正核准 CODE_C4A.sha256',
+                         extra='；MON 報告 %s sha256 %s；%s' % (rpt, pre or self.rpt12, tail))
+
+    def RS(self, did='D-330', date='2027-02-20', pin=None, ref='D-300'):
+        return self.PF(did=did, date=date, pin=pin, tail='無程式差異，恢復執行，核准檔內容與 %s 相同' % ref)
+
+    def TF(self, **k):
+        k.setdefault('spec', self.spec)
+        return tf_line(**k)
+
+    def prod(self, rows):
+        self.fx.write_decisions(rows)
+        return F.gate_verify(self.fx.T, F.MODE_PROD, F.FETCH_REL, self.fx.P(F.FETCH_REL))
+
+    def prod_full(self, rows):
+        ap = self.prod(rows)
+        sg = F.spec_gate(self.fx.T, F.MODE_PROD, ap['listed'])
+        return ap, sg
+
+    def refused(self, rows, rx, full=False):
+        with self.assertRaisesRegex(F.Refuse, rx):
+            (self.prod_full if full else self.prod)(rows)
+
+
+class TestP1P2TfRow(GateBase):
+    """P1（tf_row 規格只認「美元腿：U0／U1」、定版列加嚴）與 P2（T_F 列＝議題欄以「C4-A 定版列」起首且含 PREREG_SHA256；兩列以上拒跑）。"""
+    def test_p1_usd_leg_u0_with_config_u0_ok(self):
+        ap, sg = self.prod_full([self.A(), self.TF()])
+        self.assertEqual(sg['spec'], 'U0'); self.assertEqual(sg['tf'], 'D-310')
+        self.assertEqual((ap['decisions_row'], ap['approval_class']), ('D-300', F.CLS_GENERAL))
+        tf = F.tf_row(self.fx.P(F.DECISIONS_REL))
+        self.assertEqual((tf['spec_stated'], tf['config_sha'], tf['problems']), ('U0', cfg_sha('U0'), []))
+
+    def test_p1_usd_leg_u1_with_config_u0_refused(self):
+        body = 'PREREG sha256 %s；config.json sha256 %s；美元腿：U1' % (F.PREREG_SHA256, cfg_sha('U0'))
+        self.refused([self.A(), self.TF(body=body)], '不一致', full=True)
+
+    def test_p1_only_cai_u0_refused_in_production(self):
+        body = 'PREREG sha256 %s；config.json sha256 %s；採 U0' % (F.PREREG_SHA256, cfg_sha('U0'))
+        self.refused([self.A(), self.TF(body=body)], '美元腿', full=True)
+        body2 = 'PREREG sha256 %s；config.json sha256 %s；美元腿：U0；採 U0' % (F.PREREG_SHA256, cfg_sha('U0'))
+        self.refused([self.A(), self.TF(body=body2)], '採 U0', full=True)
+
+    def test_p1_both_or_repeated_or_halfwidth_refused(self):
+        for leg in ('美元腿：U0；美元腿：U1', '美元腿：U0；美元腿：U0', '美元腿:U0', '美元腿：U0（美元腿不計息）'):
+            with self.subTest(leg=leg):
+                body = 'PREREG sha256 %s；config.json sha256 %s；%s' % (F.PREREG_SHA256, cfg_sha('U0'), leg)
+                self.refused([self.A(), self.TF(body=body)], '美元腿', full=True)
+
+    def test_p1_tf_row_negation_code_mention_refused(self):
+        base = 'PREREG sha256 %s；config.json sha256 %s；美元腿：U0' % (F.PREREG_SHA256, cfg_sha('U0'))
+        for add, rx in (('；產品擁有者尚未回覆', '否定詞'), ('；查無核准', '否定詞'), ('；見 CODE_C4A.sha256', 'CODE_C4A')):
+            with self.subTest(add=add):
+                rx2 = rx if 'CODE' not in add else '提到 CODE_C4A.sha256'                 # 提及 CODE_C4A.sha256 之定版列在核定列之後 → D-116 ① 先擋
+                self.refused([self.A(), self.TF(body=base + add)], rx2, full=True)
+        self.fx.write_decisions([self.A(), self.TF(body=base + '；見 CODE_C4A.sha256')])
+        self.assertIn('提及 CODE_C4A.sha256', F.tf_row(self.fx.P(F.DECISIONS_REL))['problems'])
+        # 測試模式：定版列存在即同樣核對（不比現行寬）
+        self.fx.write_decisions([self.A(), self.TF(body=base + '；尚未')])
+        with self.assertRaisesRegex(F.Refuse, '否定詞'):
+            F.run(self.fx.env())
+
+    def test_p1_tf_config_sha_mismatch_refused(self):
+        body = 'PREREG sha256 %s；config.json sha256 %s；美元腿：U0' % (F.PREREG_SHA256, '0' * 64)
+        self.refused([self.A(), self.TF(body=body)], 'config.json sha256', full=True)
+        body2 = 'PREREG sha256 %s；美元腿：U0' % F.PREREG_SHA256                        # 未記 config.json sha
+        self.refused([self.A(), self.TF(body=body2)], 'config.json sha256', full=True)
+        with self.assertRaisesRegex(F.Refuse, 'config.json sha256'):                    # 定版列 sha 與實檔相符但核准檔所列不符
+            self.fx.write_decisions([self.A(), self.TF()])
+            F.spec_gate(self.fx.T, F.MODE_PROD, dict(F.parse_approval_file(open(self.fx.P(F.APPROVAL_REL), 'rb').read()), **{F.CONFIG_REL: '1' * 64}))
+
+    def test_p2_topic_must_start_with_tf_prefix(self):
+        bad = '| 2027-01-28 | D-310 | C4-A 定版 | MON-C4A-F0 | PREREG sha256 %s；config.json sha256 %s；美元腿：U0 | 總監 |' % (F.PREREG_SHA256, cfg_sha('U0'))
+        self.fx.write_decisions([self.A(), bad])
+        self.assertIsNone(F.tf_row(self.fx.P(F.DECISIONS_REL)))                          # 議題不符、含全長 sha → 不算 T_F
+        self.refused([self.A(), bad], '定版列')                                         # 正式模式即無定版列 → 拒跑
+        prefixed_in_other_col = '| 2027-01-28 | D-310 | x | C4-A 定版列 | PREREG sha256 %s；美元腿：U0 | 總監 |' % F.PREREG_SHA256
+        self.fx.write_decisions([self.A(), prefixed_in_other_col])
+        self.assertIsNone(F.tf_row(self.fx.P(F.DECISIONS_REL)))
+
+    def test_p2_two_tf_prefixed_rows_refused(self):
+        other = '| 2027-01-27 | D-309 | C4-A 定版列（預告） | MON | 明日寫定版列 | 總監 |'            # 不含 sha 亦計
+        for rows in ([self.A(), other, self.TF()], [self.A(), self.TF(), self.TF(did='D-311', date='2027-01-29')]):
+            with self.subTest(n=len(rows)):
+                self.refused(rows, '2 列')
+                self.fx.write_decisions(rows)
+                with self.assertRaisesRegex(F.Refuse, '2 列'):
+                    F.run(self.fx.env())                                                 # 測試模式亦拒跑
+        esc = '| 2027-01-28 | D-310 | C4-A 定版列 \\| x | MON | PREREG sha256 %s | 總監 |' % F.PREREG_SHA256
+        self.refused([self.A(), esc], '跳脫')
+
+
+class TestP5SpecGateMode(GateBase):
+    """P5（m10）：spec_gate(root, mode)；正式模式要求定版列存在且所寫規格與 config 一致；測試模式維持（定版列不強制）。三處呼叫點傳 mode。"""
+    def test_fetch_production_without_tf_refused(self):
+        self.fx.write_decisions([self.A()])
+        listed = F.parse_approval_file(open(self.fx.P(F.APPROVAL_REL), 'rb').read())
+        with self.assertRaisesRegex(F.Refuse, '定版列'):
+            F.spec_gate(self.fx.T, F.MODE_PROD, listed)
+        with self.assertRaisesRegex(F.Refuse, '核准檔所列'):
+            F.spec_gate(self.fx.T, F.MODE_PROD)                                            # 正式模式不給 listed 亦拒跑
+        self.assertEqual(F.spec_gate(self.fx.T, F.MODE_TEST, listed)['spec'], 'U0')          # 測試模式維持
+        self.refused([self.A()], '定版列')                                                  # gate_verify 正式模式亦要求
+        with self.assertRaises(F.Refuse):
+            F.spec_gate(self.fx.T, 'other', listed)
+
+    def test_fetch_startup_passes_env_mode(self):
+        seen = []
+        orig = F.spec_gate
+        def spy(root, mode, listed=None):
+            seen.append(mode); return orig(root, mode, listed)
+        with unittest.mock.patch.object(F, 'spec_gate', spy):
+            F.startup(self.fx.env())
+        self.assertEqual(seen, [F.MODE_TEST])
+
+
+class TestP6OwnerApproval(GateBase):
+    """P6（D-112 ①、D-115 ③）：owner_approval 撤銷從嚴與日期錯置拒跑；spec_gate 在 U0／U1 下都呼叫。"""
+    def owner(self, d, revoke=False):
+        return '| OWNER-APPROVAL | %s | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者%s |' % (d, ' 撤銷' if revoke else '')
+
+    def oa(self, pre, tf_date='2027-01-28'):
+        self.fx.write_decisions(list(pre) + [self.A(), self.TF(spec='U1', date=tf_date)])
+        return F.owner_approval(self.fx.P(F.DECISIONS_REL))
+
+    def test_approval_cases(self):
+        self.assertTrue(self.oa([self.owner('2027-01-27')])['approved'])                             # 定版前一日核准 → 成立
+        self.assertFalse(self.oa([self.owner('2027-01-27'), self.owner('2027-01-28', True)])['approved'])   # 撤銷與定版同日 → 未核准
+        self.assertFalse(self.oa([self.owner('2027-01-10'), self.owner('2027-01-12', True)])['approved'])   # 皆早於定版日 → 未核准
+        self.assertFalse(self.oa([self.owner('2027-01-28')])['approved'])                             # 與定版同日之核准 → 不算
+        self.assertFalse(self.oa([self.owner('2027-01-27', True)])['approved'])
+
+    def test_misordered_rows_refused_regardless_of_config(self):
+        cases = {'revoke_dated_after_tf_placed_before': [self.owner('2027-01-10'), self.owner('2027-01-29', True)],
+                 'approval_dated_after_tf_placed_before': [self.owner('2027-01-29')],
+                 'earlier_dated_approval_after_revoke': [self.owner('2027-01-12', True), self.owner('2027-01-10')]}
+        for name, pre in cases.items():
+            for spec in ('U0', 'U1'):
+                with self.subTest(case=name, spec=spec):
+                    self.fx.write_config({'treasury_enabled': spec == 'U1'})
+                    self.fx.dec_rows, self.fx.post_rows = list(pre), [tf_line(spec)]
+                    self.fx.approve()
+                    with self.assertRaisesRegex(F.Refuse, 'OWNER-APPROVAL 列'):
+                        F.run(self.fx.env())                                              # 測試模式
+                    with self.assertRaisesRegex(F.Refuse, 'OWNER-APPROVAL 列'):
+                        self.prod_full(list(pre) + [self.A(pin=self.fx.pin, ps=self.fx.pin_sha), tf_line(spec)])
+        self.fx.write_decisions([self.owner('2027-01-12', True), self.owner('2027-01-10')])           # 無 T_F 時全部列皆核對
+        with self.assertRaisesRegex(F.Refuse, '不遞減'):
+            F.owner_approval(self.fx.P(F.DECISIONS_REL))
+
+    def test_u0_malformed_owner_row_refused(self):
+        """MON_AUDIT_P8R2 m4（從嚴）：U0 下格式不符之 OWNER-APPROVAL 列亦拒跑。"""
+        self.fx.dec_rows = ['| OWNER-APPROVAL | 2027/01/10 | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者 |']
+        self.fx.approve()
+        with self.assertRaisesRegex(F.Refuse, '格式不符'):
+            F.run(self.fx.env())
+
+    def test_owner_rows_after_tf_ignored_for_order(self):
+        rows = [self.owner('2027-01-10'), self.A(), self.TF(spec='U1'), self.owner('2027-01-05', True)]
+        self.fx.write_decisions(rows)
+        self.assertTrue(F.owner_approval(self.fx.P(F.DECISIONS_REL))['approved'])               # T_F 後之列不影響（4.0）
+
+
+class TestP7toP10Decisions(GateBase):
+    """P7～P10（D-112 ③、D-113 ①、D-114 ①②、D-115 ①）與 D-116 ①②：核定列前綴分類、位置、定版後修正、撤銷、恢復。編號對應 P10 (1)～(15)、m2 (16)(17)、n3。"""
+    def test_01_general_before_tf_ok(self):
+        ap = self.prod([self.A(), self.TF()])
+        self.assertEqual((ap['decisions_row'], ap['approval_class']), ('D-300', F.CLS_GENERAL))
+
+    def test_02_general_after_tf_refused(self):
+        self.refused([self.TF(), self.A(date='2027-02-01')], '位置不符')
+
+    def test_03_postfix_after_tf_with_report_ok(self):
+        ap = self.prod([self.A(pin='c' * 64), self.TF(), self.PF()])
+        self.assertEqual((ap['decisions_row'], ap['approval_class']), ('D-320', F.CLS_POSTFIX))
+        self.assertEqual(F.gate_check_decisions(self.fx.P(F.DECISIONS_REL), self.pin, self.ps, F.MODE_TEST,
+                                                F.tf_row(self.fx.P(F.DECISIONS_REL)))['cls'], F.CLS_POSTFIX)
+
+    def test_04_postfix_before_tf_refused(self):
+        self.refused([self.PF(date='2027-01-21'), self.TF()], '位置不符')
+
+    def test_05_report_prefix_mismatch_or_missing_refused(self):
+        self.refused([self.A(pin='c' * 64), self.TF(), self.PF(pre='0' * 12)], 'sha256 開頭')
+        self.refused([self.A(pin='c' * 64), self.TF(), self.PF(rpt='agents/c4a/NO_SUCH.txt')], '不存在')
+        no_report = appr_line(self.pin, self.ps, date='2027-02-10', did='D-320', topic='C4-A 定版後修正核准 CODE_C4A.sha256')
+        self.refused([self.A(pin='c' * 64), self.TF(), no_report], 'MON 報告')
+        link = self.fx.P('agents/c4a/MON_LINK.txt'); os.symlink(self.fx.P(RPT), link)
+        self.refused([self.A(pin='c' * 64), self.TF(), self.PF(rpt='agents/c4a/MON_LINK.txt')], '符號連結')
+        self.refused([self.A(pin='c' * 64), self.TF(), self.PF(rpt='agents/c4a/forward/x.txt')], 'MON 報告')   # 只認 agents/c4a/ 下
+
+    def test_06_revoke_row_after_valid_row_refused(self):
+        self.refused([self.A(), self.TF(), rv_line('D-321', '2027-02-11')], '撤銷列')
+        self.refused([self.A(), rv_line('D-301', '2027-01-21'), self.TF()], '撤銷列')
+
+    def test_07_other_column_mentions_before_r_do_not_matter(self):
+        note = '| 2027-01-19 | D-299 | C4-A 稽核 | MON | 產生 CODE_C4A.sha256 之前置作業完成 | 總監 |'
+        ap = self.prod([note, self.A(), self.TF()])
+        self.assertEqual(ap['decisions_row'], 'D-300')
+
+    def test_08_postfix_approval_file_config_u1_refused(self):
+        self.fx.write_config({'treasury_enabled': True})
+        pin, ps = self.fx.approve()
+        self.refused([self.A(pin='c' * 64), self.TF(spec='U0', body='PREREG sha256 %s；config.json sha256 %s；美元腿：U0'
+                                                     % (F.PREREG_SHA256, cfg_sha('U0'))), self.PF(pin=pin, ps=ps)], 'config.json')
+
+    def test_09_postfix_without_tf_refused(self):
+        self.refused([self.A(pin='c' * 64), self.PF()], '定版列')
+
+    def test_10_other_prefix_last_row_refused(self):
+        for topic in ('C4-A 暫停 CODE_C4A.sha256', 'C4-A MON 核准 CODE_C4A.sha256', 'C4-B 核准 CODE_C4A.sha256', '核准 CODE_C4A.sha256'):
+            with self.subTest(topic=topic):
+                self.refused([self.A(), self.TF(), self.A(did='D-321', date='2027-02-11', topic=topic)], 'D-321')
+
+    def test_11_escaped_pipe_in_topic_not_recognized(self):
+        esc = self.A(topic='C4-A 核准 CODE_C4A.sha256 \\| x')
+        self.assertIsNone(F.decision_topic(esc))
+        self.refused([esc, self.TF()], '沒有任何議題欄')
+        self.refused([self.A(), esc.replace('D-300', 'D-301'), self.TF()], 'D-301')             # 在有效列之後 → D-116 ① 拒跑
+        self.fx.write_decisions([esc])
+        with self.assertRaisesRegex(F.Refuse, '沒有任何議題欄'):
+            F.run(self.fx.env())
+
+    def test_12_restore_after_revoke_ok(self):
+        ap = self.prod([self.A(), self.TF(), rv_line('D-321', '2027-02-11'), self.RS()])
+        self.assertEqual((ap['decisions_row'], ap['approval_class']), ('D-330', F.CLS_RESTORE))
+        info = F.gate_check_decisions(self.fx.P(F.DECISIONS_REL), self.pin, self.ps, F.MODE_PROD, F.tf_row(self.fx.P(F.DECISIONS_REL)))
+        self.assertEqual(info['restore'], dict(revoke_row='D-321', restored_row='D-300'))
+        ap = self.prod([self.A(pin='c' * 64), self.TF(), self.PF(), rv_line('D-321', '2027-02-11'), self.RS(ref='D-320')])
+        self.assertEqual(ap['approval_class'], F.CLS_RESTORE)                                   # 恢復到定版後修正核准列之 pin
+
+    def test_13_restore_pin_differs_refused(self):
+        self.refused([self.A(pin='c' * 64), self.TF(), rv_line('D-321', '2027-02-11'), self.RS()], 'pin')
+
+    def test_14_restore_without_revoke_refused(self):
+        self.refused([self.A(), self.TF(), self.RS()], '之前無撤銷列')
+
+    def test_15_restore_written_with_revoke_word_refused(self):
+        rs = self.PF(did='D-330', date='2027-02-20', tail='恢復撤銷前之核准，無程式差異')
+        self.refused([self.A(), self.TF(), rv_line('D-321', '2027-02-11'), rs], '撤銷列')
+
+    def test_16_restore_to_pin_before_earlier_revoke_refused(self):
+        """D-116 ②（m2）：兩次撤銷之間有一次定版後修正，恢復列 pin 等於第一次撤銷前之 pin → 拒跑。"""
+        rows = [self.A(), self.TF(), rv_line('D-321', '2027-02-11'), self.PF(did='D-322', date='2027-02-12', pin='c' * 64),
+                rv_line('D-323', '2027-02-13'), self.RS()]
+        self.refused(rows, 'pin')
+
+    def test_17_two_consecutive_revokes_then_restore_ok(self):
+        ap = self.prod([self.A(), self.TF(), rv_line('D-321', '2027-02-11'), rv_line('D-322', '2027-02-12'), self.RS()])
+        self.assertEqual(ap['approval_class'], F.CLS_RESTORE)
+
+    def test_n3_revoke_before_tf_then_general_ok_and_restore_after_tf_refused(self):
+        ap = self.prod([self.A(did='D-298', date='2027-01-18'), rv_line('D-299', '2027-01-19'), self.A(), self.TF()])
+        self.assertEqual((ap['decisions_row'], ap['approval_class']), ('D-300', F.CLS_GENERAL))
+        self.refused([self.A(), rv_line('D-301', '2027-01-21'), self.TF(), self.RS()], '不在定版列之後')
+
+    def test_restore_extra_code_row_between_refused(self):
+        rows = [self.A(), self.TF(), rv_line('D-321', '2027-02-11'),
+                self.A(did='D-322', date='2027-02-12', topic='C4-A 說明 CODE_C4A.sha256', pin='c' * 64), self.RS()]
+        self.refused(rows, '之間另有')
+
+    def test_restore_base_row_invalid_refused(self):
+        bad_base = self.A(extra='；不予核准')                                                    # 撤銷前最後一個核定列本身無效（取嚴，不再往前找）
+        self.refused([self.A(did='D-298', date='2027-01-18'), bad_base, self.TF(), rv_line('D-321', '2027-02-11'), self.RS()],
+                     '不是有效核定列')
+
+    def test_d116_1_revoke_word_in_ruling_column(self):
+        """D-116 ①（m5 採（乙））：議題欄或裁決欄含「撤銷」且同列含 CODE_C4A.sha256 → 撤銷列；R 之後任何欄提到 CODE_C4A.sha256 → 拒跑。"""
+        ruling_revoke = '| 2027-02-11 | D-321 | C4-A 程式 | MON | 撤銷 CODE_C4A.sha256 之核准 | 總監 |'
+        self.assertTrue(F.is_revocation_row(ruling_revoke))
+        self.refused([self.A(), self.TF(), ruling_revoke], 'D-321')
+        pause = '| 2027-02-11 | D-321 | C4-A 程式 | MON | 暫停 CODE_C4A.sha256 | 總監 |'            # 非「撤銷」字樣，仍因 (乙) 拒跑
+        self.refused([self.A(), self.TF(), pause], 'D-321')
+        topic_revoke = self.A(did='D-321', date='2027-02-11', topic='C4-A 核准 CODE_C4A.sha256（撤銷）')
+        self.refused([self.A(), self.TF(), topic_revoke], '撤銷列')
+        ap = self.prod([self.A(), self.TF(), ruling_revoke, self.RS()])                          # 裁決欄撤銷列亦可作為恢復之撤銷列 X
+        self.assertEqual(ap['approval_class'], F.CLS_RESTORE)
+        self.fx.write_decisions([self.A(), ruling_revoke])                                       # 測試模式亦同
+        with self.assertRaisesRegex(F.Refuse, 'D-321'):
+            F.run(self.fx.env())
+
+    def test_test_mode_classifies_but_no_position_check(self):
+        self.fx.write_decisions([self.TF(), self.A(date='2027-02-01')])                          # 一般核定列在定版列之後：測試模式不核位置
+        rc, info = F.run(self.fx.env())
+        self.assertEqual(rc, 0, info)
+        self.fx.write_decisions([self.A(topic='C4-A 暫停 CODE_C4A.sha256')])                     # 但仍做 P7 分類
+        with self.assertRaisesRegex(F.Refuse, 'D-300'):
+            F.run(self.fx.env())
+
+
+class TestP12SrcNaming(GateBase):
+    """P12（D-115 ②）：SRC_NAMING_15_1_0.txt 實際 sha 與核准檔該行皆須＝常數 SRC_NAMING_SHA256。"""
+    def test_constant_matches_repo_file(self):
+        self.assertEqual(F.SRC_NAMING_SHA256, '5efcc27e7f20e16c916b6218adf91434f6426b60a359aa9ef45e83b382480732')
+        self.assertEqual(F.sha256_file(os.path.join(F.ROOT, F.SRC_NAMING_REL)), F.SRC_NAMING_SHA256)
+        self.assertIn(F.SRC_NAMING_REL, F.REQUIRED_LISTED); self.assertIn(F.PREREG_REL, F.REQUIRED_LISTED)
+        self.assertEqual(len(F.REQUIRED_LISTED), 9); self.assertEqual(list(F.REQUIRED_LISTED), sorted(F.REQUIRED_LISTED))
+
+    def test_positive_control_runs(self):
+        rc, info = F.run(self.fx.env())
+        self.assertEqual(rc, 0, info)
+        self.assertEqual(self.prod([self.A(), self.TF()])['src_naming_sha256'], F.SRC_NAMING_SHA256)
+
+    def test_file_one_bit_changed_refused(self):
+        p = self.fx.P(F.SRC_NAMING_REL)
+        b = bytearray(open(p, 'rb').read()); b[10] ^= 1
+        with open(p, 'wb') as f:
+            f.write(bytes(b))
+        self.fx.approve()                                                                         # 即使重新核准（核准檔列改後 sha）
+        with self.assertRaisesRegex(F.Refuse, 'SRC_NAMING'):
+            F.run(self.fx.env())
+        self.assertEqual(self.fx.tr.calls, [])
+
+    def test_approval_line_differs_from_constant_refused(self):
+        listed = F.parse_approval_file(open(self.fx.P(F.APPROVAL_REL), 'rb').read())
+        self.assertEqual(F.gate_check_src_naming(self.fx.T, listed), F.SRC_NAMING_SHA256)
+        with self.assertRaisesRegex(F.Refuse, '核准檔 .*SRC_NAMING'):
+            F.gate_check_src_naming(self.fx.T, dict(listed, **{F.SRC_NAMING_REL: '0' * 64}))
+        with unittest.mock.patch.object(F, 'SRC_NAMING_SHA256', '0' * 64):
+            with self.assertRaisesRegex(F.Refuse, 'SRC_NAMING'):
+                F.run(self.fx.env())
+
+    def test_missing_from_approval_file_refused(self):
+        self.fx.approve(files=[r for r in F.REQUIRED_LISTED if r != F.SRC_NAMING_REL])
+        with self.assertRaisesRegex(F.Refuse, '未列'):
+            F.run(self.fx.env())
+
+    def test_postfix_requires_listed_lines(self):
+        listed = F.parse_approval_file(open(self.fx.P(F.APPROVAL_REL), 'rb').read())
+        self.fx.write_decisions([self.A(pin='c' * 64), self.TF(), self.PF()])
+        tf = F.tf_row(self.fx.P(F.DECISIONS_REL))
+        info = F.gate_check_decisions(self.fx.P(F.DECISIONS_REL), self.pin, self.ps, F.MODE_PROD, tf)
+        self.assertTrue(F.gate_check_postfix(self.fx.T, info, listed, tf))
+        for rel in (F.PREREG_REL, F.SRC_NAMING_REL, F.CONFIG_REL):
+            with self.subTest(rel=rel):
+                with self.assertRaises(F.Refuse):
+                    F.gate_check_postfix(self.fx.T, info, dict(listed, **{rel: '0' * 64}), tf)
 
 
 # ================================================================ 抓取紀律
