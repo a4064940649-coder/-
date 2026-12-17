@@ -1,0 +1,204 @@
+MON_AUDIT_CS1　C4-D 雲端新容器冷啟動程序草稿稽核（MON-C4D-CS1；D-135 ①、D-147）
+稽核組 MON　2026-12-18（台北 06:55～07:15 執行）
+================================================================
+
+〇、範圍、受審檔 sha256（審前記錄，審後逐檔核對未變）與作法
+  tools/RUNBOOK_COLDSTART_DRAFT.txt  ac62109537e613b9…（下稱「草稿」）
+  tools/COLDSTART_NOTES.txt          cdb8016a2ac802f1…（下稱「筆記」）
+  tools/RUNBOOK.txt 96fa2681f84b0b59…　tools/README.txt 33df67fa6774ae0f…
+  tools/c4d_list_snap.py 9190edc2…　c4d_archive_inputs.py f3ddef9f…　c4d_e50_events.py 74e39146…
+  tools/c4d_disp_fetch.py 05e2b3e7…　c4d_disp_verify.py e30205b0…
+  raw/tsd_extra/update_daily.py e56438a89433f2ff…　engine/c4d_engine.py a344aa6e…
+  ARCHIVE_FORMAT.txt 15f033f5…　PREREG_v2.1_DRAFT.txt cfca967ef97ff77b…　governance/DECISIONS.md e6711d79…
+  環境：Python 3.13.18、git 2.43.0、numpy 2.5.3、pandas 3.0.5、pyarrow 26.0.1、zlib 1.3；主 repo HEAD 6bfeaf0c。
+
+  作法：讀程式逐行驗證；另在 scratchpad 建兩棵互相獨立的暫存樹 A、B（各自以 git archive HEAD 取出 tools、update_daily.py、
+  raw/tsd_extra/daily、twse_holiday、twt49u、e50_tr_official，再各自向 github.com 重新 clone 上游），照草稿 C2～C6 原樣執行。
+  封存步驟以原檔 c4d_archive_inputs.Archiver.daily() 執行，forward 目錄與 _init 都在暫存區（_init/MANIFEST.json 為手寫樁，
+  **未執行 --init**），時鐘固定 2026-12-18T00:59Z，D＝2026-12-17。
+  對外連線：只連 github.com 共 15 次（上游 clone 4〔其中 1 次為刻意測試的失敗〕、內容補抓 9、加深 1、主 repo fetch 1），相鄰間隔皆 ≥ 4 秒，
+  未遇 403／429／307。未執行 c4d_disp_fetch.py；未觸碰 raw/ 下任何 clone；未讀受限目錄；
+  未寫入正式的 forward、list_pipeline、disp_pipeline、SEALED_LOG、OPS_LOG；未改任何既有檔、未 commit、未 push；
+  暫存樹與測試腳本已全部刪除。另以只讀方式查了三支排程任務目前的指示全文（未修改）。
+  agents/mix05/ERRATA.txt 第 105 行（非 forward 子目錄）為查證第四節 B-1 而讀。
+
+一、三個「不報錯地做錯」是否屬實
+  G1　depth 1 clone 使 c4d_list_snap 每天退回 baseline：**屬實，實測重現。**
+      程式：c4d_list_snap.py 第 309 行 baseline = not prev or not self.git.has(prev)；第 310～312 行只取 tip 一版；
+      第 372～374 行 baseline 時 upstream_commit、upstream_commit_time 寫空白、baseline＝1；第 379～381 行仍記 status ok、結束碼 0。
+      實測：disp_tip 設為上游 827384d5（2026-12-14，四天前的真實 commit）。
+        depth 1 clone：cat-file -e 回 128 → runs.jsonl「status ok、baseline true、disp_versions 1」，6,589 鍵全部 baseline＝1、上游時間空白。
+        shallow-since 21 天 clone（同一 disp_tip）：baseline false、disp_versions 6，鍵數 6,590。
+        兩者差 1 鍵：四天內就有一個鍵出現在中間版本、到 tip 已不在——「跳過中間版本」不是理論風險。
+      對前推紀錄的影響：引擎收到時間＝min(received_utc, upstream_commit_time)，baseline＝1 只用 received_utc
+      （engine 第 391～393 行；ARCHIVE_FORMAT 第 72 行）。所以 (a) 上游備援列的收到時間一律變成本程序 08:20 的同步時間，
+      比真實上游首見晚；方向是取嚴（只會少進場，不會多進場），但前一日同步失敗時，本來依 PREREG 14.1(2)（第 513 行）
+      可認定「已收到」的事件會被判成未收到，進出場序列因此不同；(b) 中間版本的鍵整筆遺失；(c) baseline 欄的語意
+      （D-085 ⑤：第一次同步就已在檔內）被破壞，MON 日後無法分辨真 baseline 與假 baseline。
+      結論：不會讓成績變好，但會靜默改變序列與證據品質；啟用第三節前必須修。
+  G2　c4d_e50_events 每天回 2、封存沿用舊事件檔且不記缺：**屬實，實測重現；三項中最嚴重。**
+      程式：c4d_e50_events.py 第 54～57 行要求 exright、etfsplit 全部檔內容在本機；c4d_list_snap.py 第 298～302 行只補抓
+      資料日期 ≥ since（40 天）的檔；c4d_archive_inputs.py 第 446～452、502～506 行只要 derived 檔存在就照抄，missing 不加 etf_0050_events。
+      實測：只做過名單補抓的 clone 上執行 → 「停止（2）：exright 本機缺 1791 檔內容」。補做草稿 C3 後回 0（23 筆）。
+      RUNBOOK.txt 第 63 行寫「2＝…第 4 步補抓後明日再跑」是錯的：第 4 步永遠不會補到 40 天以前的檔，所以明日仍是 2。
+      **持久機器照 RUNBOOK 原文做同樣會發生**（筆記第 54 行的說法正確）。
+      影響：--init 需要事件檔存在（第 589～591 行），所以檔案停在 --init 當時的版本；之後 0050 每次除息（一年兩次）都不會入帳，
+      四個帳戶的 0050 部位少算股利，MANIFEST 沒有任何缺漏標記，7.4(c) 的 H-1 補入帳機制也不會啟動（它要等資料封存）。
+      分割則會被引擎 0.6 門檻判成封存缺，一路缺到事件檔修好。方向是低估策略，但屬於不留痕跡的序列錯誤。
+  G3　日 K 工作複本不存在：**缺口屬實，但「不報錯地做錯」的定性不準確。**
+      不先複製時 update_daily 會從零補抓全部歷史（update_daily.py 第 573～599 行，依年份分批、每批一次 fetch、批與批之間不間隔）。
+      結果只有兩種：抓完（結果正確，但約 12 次連發請求，違反間隔 ≥ 3.2 秒的守則，這一點確實沒有任何錯誤訊息）；
+      或中途失敗（封存記 missing prices，是留有紀錄的封存缺）。它不會產生錯的價格。本項未實測從零補抓（會連發請求）。
+      若每天如此且常失敗，封存缺累計超過 5% 即「未完成」（7.4(c)），所以仍須在啟用前解決。
+
+二、草稿的修正做法：正確性與新風險
+  2.1 可重現性實測（A、B 兩棵獨立樹；上游 tip 同為 c6a0fb46，2026-12-17T20:27Z）
+      步驟結果兩邊相同：clone 185 個 commit、C3 1,829 檔、截掉 25 日（11-09～12-11）、重抓 29 日、--verify 144 檔 0 不符、
+      名單 59 檔、補抓 51 檔、事件檔 23 筆，結束碼全 0。
+      | 封存檔 | A、B 的 sha256 | 結果 |
+      | prices_2026-12-17.csv.gz | 75da753d9f97a527b2ef28f7985a996b3041628d9fc905493d2fc2349d723e50 | 逐位元相同 |
+      | ref_official.csv | 67c6215d30a2e2daf21dc262f836590493b4096db4144edf19076bbe39859799 | 逐位元相同 |
+      | etf_0050_events.csv | 06e555ae96f76b799ca8fde6b4ec3dae7d8554efaff56132c1b9e7511271745e | 逐位元相同 |
+      | lists/ 59 檔 | 逐檔相同 | 逐位元相同 |
+      | disp_upstream_firstseen.csv | A 26149361…　B d6977f4c… | **不同**：received_utc、run_id 是各自的執行時間 |
+      | MANIFEST.json | A 2414788c…　B 5b07dc57… | **不同**：上一列的 sha 與 acquired_utc |
+      forward/tsd_extra 整個資料夾（含月檔、索引、manifest.json）A、B 逐位元相同。
+      結論：**內容類的檔可逐位元重現；帶時間戳的兩個檔本來就不可能相同**，這是設計使然，不是缺陷。
+      所以「可重現」只能定義為「價格、參考價、事件、名單四類檔的內容相同」，不能拿 MANIFEST sha 當重現標準；
+      草稿與筆記沒有講清楚這一點（次要 m-6）。
+  2.2 --truncate 是否改變封存位元組
+      同一棵樹另做「只增量、不截尾」（筆記的 A′）：prices_2026-12-17.csv.gz sha 同為 75da753d…；日 K 資料夾只差 _revisions.tsv
+      （A′ 把上游改版過的一個舊檔記成改版，截尾路徑把它當新檔）。**截尾不改變任何封存檔的位元組。**
+      截尾的實際作用：封存用到的 D 與前 20 個交易日都由上游內容重建，不必相信共用月檔裡那幾天的列。
+      update_daily.py 第 848～851 行的防呆只比對「輸出＝程式所在資料夾」；實測後 raw/tsd_extra/daily 與 git 內容逐檔相同，未被寫入。
+  2.3 是否違反 D-087 ① 或 D-089 C-1
+      D-087 ① 與 PREREG 7.4(a)（第 284 行）禁止的是**寫入**共用 raw/；草稿 C4 只讀取複製，實測未寫入。不違反。
+      D-089 C-1：草稿的 clone 在 agents/c4d/forward/upstream，沿用 GIT_NO_LAZY_FETCH 與 gc 關閉，未碰 raw/ 下的 clone。不違反。
+      但 README.txt 第 87 行、c4d_archive_inputs.py 第 13 行寫「共用 raw/tsd_extra 不讀不寫／不讀」，與每日讀取當起點的做法字面不合，須改寫（m-7）。
+      真正的風險在操作面：C4 三行指令只要有一行漏了 --out，update_daily 就直接寫進共用 raw/tsd_extra，而且不報錯
+      （第 837 行預設輸出＝程式所在資料夾；只有 --truncate 有防呆）。執行者是逐步下指令的模型，這個風險不小（m-3）。
+  2.4 shallow-since 21 天夠不夠
+      正常與長假：disp_tip 每個交易日更新，農曆年最長約 10 個日曆日，21 天足夠；不足時草稿有加深到 90 天的後備，
+      實測可用（2.5 秒、937 個 commit、.git 21 MB、加深後找得到 disp_tip、HEAD 與 origin/main 不變）。
+      **上游停更超過 21 天時 clone 直接失敗**：實測 --shallow-since 指定的日期之後沒有 commit →
+      「fatal: error processing shallow info: 4」、結束碼 128、不產生目錄。草稿第 43 行此時 C3～C5 全部不跑，
+      連名單、參考價、事件檔都一併放棄；原本的 --depth 1 在這種情況仍可成功。須補後備（m-1）。
+      另：草稿第 10 行寫「只連 github.com 共 4 次」，加深後備是第 5 次，文字須改。
+  2.5 新發現的風險
+      (a) **跨年時 C4 會連發兩次請求。** update_daily.py 第 593～599 行依「年份」分批、每批一次 fetch，批與批之間不等待。
+          截尾 25 日的視窗跨年時（每年 1 月初到約 2 月上旬，**正好包含預定上線的 2027-01-04**）會連續發 2 次，
+          違反草稿自己寫的「相鄰兩次先 sleep 4」與「共 4 次」（m-2）。
+          修法不必改程式：把日 K 最後約 45 個檔的 blob 併進 C3 那一次 fetch，update_daily 發現本機都有就不再連網，
+          網路動作反而由 4 次降為 3 次。
+      (b) **--init 仍依賴共用月檔的列內容。** 草稿第 88 行要 --init 先做 C0～C6，但 --init 讀 120＋20 個交易日
+          （c4d_archive_inputs.py 第 48、56、532～536 行），截尾 25 日只涵蓋最後 25 日，其餘約 115 日取自共用檔，
+          與草稿第 59～60 行「不依賴共用檔的列內容」不符，而 prices_hist 一經封存不能重做（m-4）。
+          本次另測截尾 160 日重建（1 次請求、10 秒）：2026-04～10 七個月檔與共用檔**內容逐列相同**，
+          只有檔案位元組不同——原因是寫檔的 pyarrow 版本字串（共用檔 26.0.0、本機 26.0.1）。所以目前共用檔內容是對的，
+          但程序上 --init 應改用截尾 150 日以上。
+      (c) 月檔位元組隨 pyarrow 小版本改變（上一項）；封存檔是由讀出的數值另寫 CSV，不受影響。csv.gz 的位元組另取決於 zlib 實作，
+          換映像後同內容可能壓出不同位元組；重現比對應以解壓後內容為準（n-3）。
+      (d) C3 當天失敗時，草稿第 52 行寫「C6 回 2 屬預期，當日沿用既有 derived 檔」——那一天就是 G2 的同一個靜默狀態，
+          只有 RUN_LOG 一行可查。可接受（隔日補上後 H-1 機制會補入帳），但 RUNBOOK 應寫明這一天 MANIFEST 不會記缺（n-1）。
+      (e) 主 repo 在容器內是淺 clone：封存的事件檔 source_commit（第 110～116 行 git log -1）與 c4d_disp_verify 的首次 commit 時間
+          （第 100～108 行 --diff-filter=A）在淺 clone 裡會指到邊界 commit。筆記 G8 已列；MON 核對一律在完整歷史的 clone 做（n-2）。
+
+三、10 項待裁事項的稽核意見
+  1. 每天讀共用 raw/tsd_extra/daily 當起點：**附條件同意。** 不違反 D-087 ①（只讀，實測未寫入）；內容經截尾 160 日比對與上游一致。
+     條件：(i) commit 前加一行檢查 git status --porcelain -- raw/ 必須為空，不為空即停、不 commit、通知資料組；
+     (ii) update_daily.py 不是 C4-D 的程式（網站例行程序隨時可改），其 sha（現 e56438a8…）須列入 CODE_C4D.sha256，每次執行比對，不符照跑但記錄並通知；
+     (iii) --init 用截尾 150 日以上；(iv) 改寫 README 第 87 行與封存程式第 13 行的「不讀」字樣。
+     不必改用方案 C（多 125 MB 且起點逐日變舊）。
+  2. 正式程序使用 --truncate：**附條件同意。** 實測不改變封存位元組、兩棵樹結果相同、不寫共用檔。
+     條件：N 寫死 25（--init 另寫死），不得省略 --out；本次的等價測試（截尾與純增量封存檔相同）補進 TEST_LOG；同上 (ii)。
+  3. clone 改 --shallow-since 21 天：**附條件同意。** G1 的修正實測有效。
+     條件：補「clone 失敗且訊息為 shallow info → sleep 4 後改 --depth 1 重試一次」的後備（此時 baseline＝true 是真實狀態，記 RUN_LOG）；修正網路次數的文字。
+  4. pyarrow：**附條件同意，建議由雲端環境的 setup script 預裝並鎖版**（numpy、pandas、pyarrow 三者），C1 只做檢查與同版本的後備安裝。
+     理由：缺 pyarrow 時 C4 與封存都失敗，等於每天封存缺。版本寫入 config.json 作為「封存工具相依」（封存檔內容不隨小版本變，實測 26.0.0／26.0.1 內容相同）。
+     **安裝步驟未實測、版本待定的狀態下不得啟用第三節**（併入 B-3）。
+  5. Python 版本：**不同意「接受 env_mismatch 揭露」。** PREREG 7.4(d)(3)（第 330 行之後）規定 env_mismatch 的日子記「未完成（序列不一致）」；
+     引擎比對到 patch 版（engine 第 1031 行），雲端映像一升級，之後每一天都是未完成，整個前推紀錄報廢。
+     這必須在定版前解決，二選一：(a) 引擎改比對 major.minor、OPS_LOG 照記完整版本（要改引擎，MON 重審；引擎只用標準函式庫，patch 版差異不影響整數與浮點運算）；
+     (b) 由 setup script 安裝固定 patch 版直譯器並在 RUNBOOK 寫死路徑。MON 建議 (a)。列阻擋 B-2。
+  6. 請求後立即 push、禁止手動觸發：**同意**（D-147 ③ 已執行）。重跑拒絕只看 .state/slot_runs.json（c4d_disp_fetch.py 第 482～488 行），
+     不 push 就擋不住。條件見第四節 m-8、m-9。殘餘風險：請求到 push 之間仍有數十秒到數分鐘的空窗，只能靠「不得手動觸發」。
+  7. 合併方式：**不同意統一為合併（pull --no-rebase）。** 見第四節 B-1。建議改為「只對尚未推上遠端的本地 commit 做 pull --rebase」，
+     並把 RUNBOOK〇之 3 的「不 rebase」改寫成「不得改寫已推上遠端的 commit」。
+  8. G9「09:00 前未推上即記產出已失」：**同意**（是事實）。條件：排程回報須附當次 runs.jsonl 新增列的原文，總監隔日記入 RUN_LOG，
+     否則「曾對官方端點發出請求」這件事在 repo 內完全沒有紀錄（m-10）。
+  9. RUNBOOK 第三節原文補全量取回事件檔：**同意，必須做。** G2 與容器無關；第 63 行的錯誤說明一併改。
+  10. 是否做程式修改：**附條件同意，建議做兩項**：(a) 把 C0～C6 包成一支腳本（消除漏 --out、順序錯、忘記 sleep 的人為風險，
+      這是本草稿最大的操作風險）；(b) c4d_list_snap 在 prev 不在 clone 內時於 runs.jsonl 明記原因。
+      事件檔過期標記（改 e50 與封存程式）可不做，前提是第 9 項落實。條件：2027-01-15 前交付並附測試、送 MON 重審；趕不上就照方案 A 純改 RUNBOOK。
+
+四、已上線抓取時段（D-147 ③）
+  4.1 一致性
+      「抓完立刻 commit＋push、retry 後再推」：與 PREREG 14.1(1) 第 509 行「亦可更早或每日 commit」一致；RUNBOOK 二節時刻表（第 40、43、46 行）
+      只寫時段末 push 一次，須同步改寫。
+      「pull --no-rebase」：與 RUNBOOK〇之 3（第 24 行，不 rebase）一致，與五之 4（第 102 行，只可 pull --rebase）牴觸——RUNBOOK 自相矛盾在先。
+      合併 commit 不算改寫：既有 commit 的雜湊與 committer date 都不變；c4d_disp_verify 第 100～108 行取 --diff-filter=A 的最早一筆，
+      合併後仍會沿原本的新增 commit 找到正確時間。就 C4-D 自己的規則而言，合併沒有作廢風險。
+  4.2 **B-1 合併 commit 會讓 MIX-05 v6 的例行程序停下。**
+      agents/mix05/ERRATA.txt 第 105 行（MON-57 條件 K2）：「每步前 git rev-list --merges --count HEAD＝0…否則停，請監控組核對」。
+      這條是為了防止用合併 commit 繞過定案核對而設。目前遠端分支合併數＝0（本次 fetch 後實測）。
+      三支 C4-D 排程與研究例行程序共用同一分支，研究端整天有 commit 推上來，push 被拒是常態（筆記第 91 行自己也這樣寫）；
+      只要 C4-D 容器有一次走到 pull --no-rebase，分支上就多一個合併 commit，2027-01-06 起的 MIX-05 一月名單程序（register／acceptance／picks）
+      每一步都會被 K2 擋下，而該程序有第 15 個交易日的期限。**今天 08:15 第一次正式抓取就可能發生。**
+      建議：三支排程的指示立即改為 pull --rebase（只重放本容器尚未推上的那個 commit，不改寫任何已推上的紀錄；
+      committer date 變成 rebase 當下，比原本晚，對 D-083 G-1 的時限判定是取嚴方向）；
+      若總監要保留合併，須先由 MON 修訂 K2，並在 01-06 前完成。
+  4.3 push 失敗時的處置
+      指示寫最多 4 次、最後失敗只在回報第一行註明。容器結束後快照與 runs.jsonl 都消失：該時段快照不計入（D-083 G-1，後果已有規則）；
+      但 slot_runs.json 沒上遠端，之後同時段若再被觸發會再發請求，而 repo 裡只看得到一次，D-083 G-2 的「多次執行作廢」無從判定（m-10）。
+      指示沒有寫合併或 rebase 出現衝突時怎麼辦（RUNBOOK 第 102 行：有衝突就停）。模型可能自行解衝突而改到既有紀錄（m-9）。
+  4.4 指示文字的其他問題
+      m-8　第 3 步寫「只 git add 新增或追加的檔」，沒有引用 RUNBOOK 四節第 88 行的確切指令。attempts.json、slot_runs.json 是整檔重寫的 JSON
+           （第 367～370、427～430 行），第二次執行起屬「修改」而非新增或追加；執行者若照字面略過，立即 push 的目的就落空。
+           反過來若整個資料夾 git add，.state/.last_request 等點檔會進版控。兩種錯都不報錯。
+      m-11 指示只叫執行者照 RUNBOOK〇、一、二節，沒有要求寫 ops/RUN_LOG.csv（五節 2）與記錄 push 後的 HEAD（四節第 92 行）。筆記 H5 已列。
+  4.5 今天 08:15 時段：本稽核於台北 07:04 fetch 遠端分支，頭為 6bfeaf0c（2026-12-17T22:53Z 的每日例行），
+      分支上沒有 agents/c4d/disp_pipeline 的任何檔。**第一次正式抓取尚未發生，產出格式未能檢查。**
+      建議第一次產出後由 MON 補查：快照欄位、.sha256、SHA256SUMS、runs.jsonl 的 slot／asof／needs_extra、.state 兩個 JSON 是否進版控、
+      點檔是否被排除、分支合併數是否仍為 0。
+
+五、問題清單
+  阻擋（B）——B-1 立即處理；B-2、B-3 為啟用 RUNBOOK 第三節（--init）前必須解決
+  B-1 合併 commit 與 MIX-05 K2 衝突。三支排程指示第 3 步（D-147 ③；governance/DECISIONS.md 第 152 行）、草稿第 76 行、筆記第 92～93 行（H3）；
+      對照 agents/mix05/ERRATA.txt 第 105 行、RUNBOOK.txt 第 24、102 行。
+  B-2 Python patch 版不符即整日「未完成」，雲端無法固定映像。草稿第 24～25 行、筆記第 62、110 行；
+      engine/c4d_engine.py 第 1031～1033 行；PREREG_v2.1_DRAFT.txt 7.4(d)(3)（第 330 行後）。
+  B-3 pyarrow 版本待定、安裝未實測、新容器是否內建不明；缺了就每天封存缺。草稿第 27～29 行、筆記第 30～31、61、108 行；
+      update_daily.py 第 29～31 行、c4d_archive_inputs.py 第 122 行。
+  （G1、G2 在 RUNBOOK 原文屬阻擋級；草稿 C2、C3 已修正且經實測有效，併入 RUNBOOK 後即解決，不另計。）
+
+  次要（m）
+  m-1 上游停更超過 21 天時 shallow-since clone 直接失敗，無後備。草稿第 32～33、43 行。
+  m-2 截尾視窗跨年時 C4 連發 2 次請求。草稿第 10～11、54～57 行；update_daily.py 第 593～599 行。
+  m-3 C4 漏 --out 會靜默寫入共用 raw/tsd_extra；commit 前無檢查。草稿第 55～58、62 行；update_daily.py 第 837、848～851 行。
+  m-4 --init 只截尾 25 日，其餘約 115 日依賴共用檔列內容。草稿第 59～60、88 行；c4d_archive_inputs.py 第 48、56、532～536 行。
+  m-5 update_daily.py 的 sha 未列入 C4-D 版本鎖。PREREG_v2.1_DRAFT.txt 第 284、527 行只提檔名。
+  m-6 草稿與筆記未定義「可重現」的範圍（哪些檔應逐位元相同）。筆記第 22 行只比了月檔。
+  m-7 「共用 raw/tsd_extra 不讀不寫」字樣與方案 A 不合。README.txt 第 87 行、c4d_archive_inputs.py 第 13 行、RUNBOOK.txt 第 57～59 行。
+  m-8 排程指示的 git add 範圍不明確。三支排程指示第 3 步；RUNBOOK.txt 第 88～89 行；c4d_disp_fetch.py 第 367～370、427～430 行。
+  m-9 排程指示未規定衝突時停止。三支排程指示第 3 步；RUNBOOK.txt 第 102 行；草稿第 77 行（草稿有寫，排程指示沒有）。
+  m-10 push 最終失敗時，已發出的請求在 repo 內無紀錄。三支排程指示第 3、5 步；草稿第 78 行；筆記第 90 行（H2）。
+  m-11 排程指示未要求寫 RUN_LOG 與 push 後 HEAD。RUNBOOK.txt 第 92、96～98 行；筆記第 97 行（H5）。
+  m-12 RUNBOOK 原文對結束碼 2 的說明錯誤，且持久機器同樣缺全量取回步驟。RUNBOOK.txt 第 14～16、63～64 行。
+
+  建議（n）
+  n-1 RUNBOOK 寫明 C3 失敗當日 MANIFEST 不會記事件檔缺。草稿第 52 行。
+  n-2 MON 核對（source_commit、首次 commit 時間）一律在完整歷史的 clone 做。筆記第 63～64 行；c4d_archive_inputs.py 第 110～116 行；c4d_disp_verify.py 第 100～108 行。
+  n-3 重現比對以解壓後內容為準（csv.gz 位元組取決於 zlib；月檔位元組取決於 pyarrow 版本）。c4d_archive_inputs.py 第 82～86 行；update_daily.py 第 207～209 行。
+  n-4 草稿第 47 行的管線若 ls-tree 失敗、送進空清單，git fetch 會退化成一般 fetch，使 origin/main 與 HEAD 不同步
+      （封存讀 origin/main，update_daily 與事件檔讀 HEAD）；先把清單存檔並檢查行數 > 0 再 fetch。
+  n-5 把日 K 近 45 檔併入 C3 的單次 fetch（同 m-2 的修法），網路動作降為 3 次。
+  n-6 2028 年休市日檔（筆記 H4、D-147 ④）與 23:30 時段離跨日只有 29 分鐘（筆記 H6）：同意資料組的判斷，無補充。
+  n-7 update_daily.py 第 849 行的防呆用 abspath 比對，經符號連結可繞過；改用 realpath（程式屬網站組，僅提醒）。
+
+六、結論
+  資料組指出的三個缺口：G1、G2 屬實且確為靜默錯誤（G2 最嚴重，持久機器也會發生）；G3 缺口屬實，但後果是留有紀錄的封存缺或違反請求間隔，不是錯資料。
+  草稿 C2～C6 的修正經兩棵獨立樹實測有效：價格、官方參考價、0050 事件、名單四類封存檔逐位元相同；--truncate 不改變封存位元組；未寫入共用 raw/。
+  本輪阻擋 3 項：B-1（合併 commit 與 MIX-05 K2 衝突，今天起就可能發生，建議立即把排程改為 rebase 未推送的本地 commit）、
+  B-2（Python 版本）、B-3（pyarrow）；後兩項擋的是第三節啟用，不擋目前的抓取時段。次要 12 項、建議 7 項。
+  10 項裁決：同意 3（第 6、8、9 項）、附條件同意 5（第 1、2、3、4、10 項）、不同意 2（第 5、7 項）。
+  今天 08:15 的第一次正式抓取在稽核時尚未發生，產出格式待補查。
