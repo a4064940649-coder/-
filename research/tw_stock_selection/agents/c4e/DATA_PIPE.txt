@@ -1,0 +1,76 @@
+C4-E 前置 2：PEAD-M 前推資料管道盤點（依 D-122 ①）
+==========================================================================================================
+2026-12-17，策略研究部。只看本機檔案、不連網、不寫 raw/、不 commit。
+raw/jb7k6295r7-bot_tw-stock-data 沒有工作目錄（只有 .git），目錄與日期都是用唯讀的 git ls-tree／log（--no-optional-locks）讀的，沒有 fetch、沒有 checkout。
+
+〇、一句話
+--------------------------------------------------------------
+三類資料在本機都有歷史，而且最近有在更新；但 PEAD-M 的程式現在跑不起來（缺 panel.npz、缺工作目錄、兩個外部檔已經過期），
+0050 成分表從 2015-07 起就沒有更新（o10 的股池定義有瑕疵）。前推要先補一條「季報 EPS＋0050 成分＋處置名單」的固定更新管道，
+其中 EPS 的唯一本機來源是上游倉庫的 data/mops/fin_hist，還沒有納入 tsd_extra 的每日更新。
+
+一、三類資料前推時從哪裡來
+--------------------------------------------------------------
+| 資料 | o10 實際用的來源（frozen_spec.txt L5～L11；s0a_ingest.py） | 本機最新 | 前推每月怎麼取得 | 狀態 |
+|---|---|---|---|---|
+| 單季 EPS、營收、毛利、營益（SUE、REVSUE、SUE⊥） | 上游倉庫 data/mops/fin_hist/<年>Q<季>.csv（s0a_ingest.py L42 用 glob 讀工作目錄） | git HEAD（commit 3223a61，「data: 2026-12-04 01:58 台北」）有 2013Q1～2026Q3 共 55 檔 | 只能從上游倉庫取（每季 1 檔，期限 3/31、5/15、8/14、11/14 後陸續補齊） | 缺口：tsd_extra 沒有這個資料集（manifest 的 datasets 只有 bs_hist、fs_xbrl、rd_hist 等，fs_xbrl 有 net_income_ytd 但沒有 EPS）。要嘛加進 tsd_extra，要嘛每季由資料組從上游讀 fin_hist |
+| 本益比、淨值比、財報年季欄（推市場可得日 A） | data/universe/per（上市）、otcper（上櫃），用「財報年/季」欄切換日（frozen_spec.txt L7～L10） | raw/tsd_extra/per_twse、per_tpex 到 2026-12-11（manifest last_key；commit 時間 2026-12-11T11:01:08Z）；git HEAD 到 2026-12-03 | tsd_extra 已每日更新（update_daily.py），fs_quarter 欄有保留 | 可用。另有 tsd_extra/filing_dates（財報實際上傳時戳），可當 A 日的第二來源，但它最後一筆上傳時間是 2026-09-30，2026Q3 還沒進來 → 需查證為何停在 9/30 |
+| 月營收（只用在控制變數與描述：營收 3 月年增率；SUE⊥ 本身用季營收） | data/mops/revenue_hist（s0a_ingest.py L113；s1_events.py L64～L69） | git HEAD 有 2015-01～2026-11（twse、tpex）；tsd_extra/revenue_raw 快照最後變動 2026-12-11 | tsd_extra revenue_raw 已每日追蹤 | 可用；MAIN 的進出場不需要它 |
+| 價格（進出場、V60、漲停、處置判斷） | data/universe/daily（s0a_ingest.py L94 用 git cat-file 直接讀 pack） | tsd_extra/daily 到 2026-12-11；git HEAD 到 2026-12-03 | tsd_extra 每日更新 | 可用 |
+| 0050 含息（空槽放 0050；B-VOL） | o10：外部檔 /home/user/jonatw/finlab-txd/data/raw/etf_0050.csv（pcore.py L11）；BENCH-01：agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv | etf_0050.csv 最後一筆 2026-10-22；e50_spliced 最後一筆 2026-11-20 | BENCH-01 規定 F 段只能經 load_extension 版本檔延伸（benchlib.py 檔頭第 10 行） | 缺口：o10 的外部 0050 檔已停在 10-22，要改成和 BENCH-01 同一條延伸版本檔 |
+| 0050 成分（股池排除 0050） | agents/o_0050_tilt_pit/data/membership_pit.json（s1_events.py L72） | 只有 2013-12-20～2015-06-19 共 7 期 | 每季臺灣50 審核公告（3、6、9、12 月）；本機另有 agents/o_largecap_leg/tw50_members.json（current_2026-10-09＋往回推的異動） | **缺口＋瑕疵**，見第四節 |
+| 處置股（進場日在處置中就放棄） | 外部檔 /home/user/stevenhsiehsheng-ctrl/tw-stock-screener/data/extras/disposal_5y.csv.gz（s1_events.py L84） | 最後一筆公告日 2026-10-05 | C4-D 已有處置股每日封存（DECISIONS D-087）；能不能共用需查證（本題沒讀 c4d/forward） | 缺口：外部檔停在 10-05 |
+
+二、本機官方日 K 倉庫的檔案與日期
+--------------------------------------------------------------
+(a) raw/jb7k6295r7-bot_tw-stock-data（上游 https://github.com/jb7k6295r7-bot/tw-stock-data 的淺層 clone，沒有工作目錄）
+  - HEAD＝3223a615（commit 訊息「data: 2026-12-04 01:58 台北」）；.git/FETCH_HEAD 檔案時間 2026-12-09。
+  - 與 PEAD-M 有關的目錄（git ls-tree HEAD）：
+    data/mops/fin_hist：2013Q1～2026Q3，55 檔
+    data/mops/revenue_hist：2015-01～2026-11（twse／tpex／esb），427 檔；data/mops/revenue：最近幾個月原表 6 檔
+    data/universe/daily、per、otcper：各 2,904 檔，2015-01-05～2026-12-03
+    data/early（2015 前資料）、data/meta、data/latest 等其他目錄與本題無關
+  - o10 原本用的是 commit 107f9073（frozen_spec.txt L5），現在 HEAD 已更新；o10 的程式用 glob 讀工作目錄（s0a_ingest.py L21、L42、L113），
+    現在工作目錄不存在，照原樣重跑會讀不到 fin_hist、per、revenue（只有 daily 走 git cat-file，L76～L94）。
+(b) raw/tsd_extra（上游的自有 parquet 快照；manifest.json）
+  - 更新指令：python3 -I -B research/tw_stock_selection/raw/tsd_extra/update_daily.py <官方倉庫 clone 路徑>（需要連上 GitHub 抓上游）。
+  - 各資料集最後一天（manifest last_key）：daily、per_twse、per_tpex、inst、breadth、tib 2026-12-11；margin、sbl 2026-12-10；
+    otc_reduce 2026-11-30；tdcc 2026-12-04；bs_hist 到 2026Q2；rd_hist 到 2026Q3；fs_xbrl、filing_dates 到 2026 年（filing_dates 實際最後上傳 2026-09-30）。
+  - tsd_extra 比 raw/jb7k6295r7 新一週：代表有另一份上游 clone 在別處被拿來更新，路徑需查證。
+  - **tsd_extra 沒有 EPS（fin_hist）。**
+
+三、live_signal.py 需要什麼、缺什麼
+--------------------------------------------------------------
+live_signal.py（L1～L4 說明「紙上追蹤用」）只讀兩樣東西：
+  1. data/panel.npz（pcore.load_panel，pcore.py L41～L43）→ **檔案不存在**（data/ 目錄沒有 panel.npz，也沒有產生它的 daily_long.parquet）。
+     由 s0a_ingest.py → s0b_panel.py 產生。
+  2. data/events.parquet → 存在，但事件只到 A＝2026-09-01（最後財報季 2026Q2），不會自己長新事件。
+所以現在執行 live_signal.py 一定失敗；就算補了 panel.npz，也只會列出 2026Q2 的舊名單。
+要產生新一季名單，必須整條重跑 s0a_ingest → s0b_panel → s0c_dates → s1_events。缺：
+  - 工作目錄或改寫 s0a_ingest 改讀 git pack／tsd_extra（fin_hist、per、otcper、revenue_hist）；
+  - 0050 成分 PIT 表（2015-07 以後）；
+  - 處置名單更新到當天；
+  - 0050 含息檔更新到當天。
+另外，s1_events 每次重跑都會順便算所有事件的未來報酬欄（r20～r120），前推時要拆掉或忽略，避免「看結果」的爭議；
+訊號計算與 frozen_spec 一致性要由 MON 對歷史事件逐筆比對（重建後的 2016Q1～2026Q2 名單要和現有 events.parquet 相同，0050 成分修正造成的差異另列）。
+
+四、0050 成分瑕疵（影響 o10 全部歷史數字，前推一定要修）
+--------------------------------------------------------------
+- frozen_spec.txt L17～L18 寫「不是當時 0050 成分（PIT 成分表）」，但 s1_events.py L72～L80 讀的 membership_pit.json 只有 7 期（2013-12-20～2015-06-19），
+  函式取「最後一個 ≤ 訊號日的名單」，所以 2015-07 以後永遠用 2015-06-19 的名單。
+- 驗證：events.parquet 2019 年後被標為 0050 成分的 32 檔，仍包括 2498、2409、3481、2105 等早已退出的股票；後來新進 0050 的股票則被當成「非 0050」留在股池。
+- o_0050_tilt_pit 原設計 2015-09-18 起應改用 tw50_members.json（agents/o_0050_tilt_pit/s5_freeze.py L14），o10 沒有接上。
+  本機 agents/o_largecap_leg/tw50_members.json 有 2026-10-09 的現行名單與往回的異動，可補 2015-09～2026-10，但還要接 2026-12 審核。
+- 處理建議：規則文字不改（本來就是「當時 0050 成分」），只修實作；PREREG 要寫明以修正版為準，並由 MON 列出修正前後名單差異。
+  修正後的歷史數字會變（量級需查證），但前推判定只看未來資料，不受影響。
+
+五、需要產品擁有者（或總監）同意的新資料來源
+--------------------------------------------------------------
+1. 上游倉庫 jb7k6295r7-bot/tw-stock-data 的 data/mops/fin_hist（季報單季 EPS 等）納入固定更新：上游本身已在用（tsd_extra 的來源），
+   但目前只有 raw/ 下的一次性 clone，沒有更新紀錄、也沒有第二來源核對（o10 當年的一致率 98.8%，FINDINGS.md L16）。
+   是否要納入 tsd_extra 每日更新，屬資料組工程，請總監裁；若被認定為新增資料集，再報產品擁有者。
+2. 臺灣50 成分異動（每季公告）：本機名單是過去研究用新聞與維基整理的（agents/etf_rebalance/FINDINGS.md L32～L35），
+   前推要每季人工記錄官方公告。來源屬公開資料，但「新聞／網站人工整理」是否可當正式來源，需產品擁有者同意。
+3. 處置股名單：若不能共用 C4-D 的封存，就需要新的處置公告來源（外部檔 disposal_5y 已停在 2026-10-05）。
+4. 0050 含息延伸：照 BENCH-01 規定走 load_extension 版本檔，應與 C4-B／C4-D 共用，不是新來源。
+本題沒有連網，以上每一項都沒有試抓。
