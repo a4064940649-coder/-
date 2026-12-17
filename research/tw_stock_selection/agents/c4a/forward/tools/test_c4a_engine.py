@@ -701,6 +701,21 @@ class T13_FixP8(unittest.TestCase):
             ap.close()
 
 
+    def test_n18_pycache_checked_in_test_mode(self):
+        calls = []
+        def spy(root, f):
+            calls.append((root, f)); raise F.Refuse('tools 下有 __pycache__（模擬）')
+        ap = Approval()
+        try:
+            with mock.patch.object(F, 'gate_check_pycache', spy):
+                with self.assertRaisesRegex(E.Refuse, '__pycache__'):
+                    E.verify_approval(ap.path, ap.sha)
+            self.assertEqual(os.path.realpath(calls[0][1]), os.path.realpath(E.__file__))
+            self.assertEqual(E.verify_approval(ap.path, ap.sha)[1], E.MODE_TEST)                # 正向對照（repo tools 下無 __pycache__）
+        finally:
+            ap.close()
+
+
 # ---------------------------------------------------------------- 輸入解析（合成檔）
 class T11_Parsers(unittest.TestCase):
     def test_fx_7232_parser(self):

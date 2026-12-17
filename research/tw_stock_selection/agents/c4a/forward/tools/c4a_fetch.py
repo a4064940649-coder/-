@@ -211,6 +211,7 @@ class FormatError(ValueError):
     """格式不符（1.4(f)）：表頭不同、日期不可解析或未遞增（F4：排序後重複）、值不是十進位字串。"""
 
 
+SIGNED_COPY_COLS = ('f_code', 'year', 'request_utc', 'sha256', 'out_path', 'first_date', 'last_date', 'n_rows', 'header_sha256')   # m9：mon_approve 抄入 mon_ok 列之欄位
 SIGNOFF_FX_RX = re.compile(r'FX-SIGNOFF (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) (MON[-A-Za-z0-9]{1,40}) (agents/c4a/forward/data/[^\s]+) ([0-9a-f]{64}) ([1-9]\d*) ([0-9a-f]{64})')
 
 
@@ -611,12 +612,25 @@ def gate_check_postfix(root, info, listed, tf):
     return True
 
 
+TOOLS_REL = 'agents/c4a/forward/tools'
+
+
+def gate_check_pycache(root, self_file):
+    """n18（MON_AUDIT_B2）：-B 只禁止寫 .pyc、不禁止讀既有 __pycache__；root 下 agents/c4a/forward/tools/__pycache__ 或執行中程式所在資料夾之 __pycache__
+    存在（含符號連結）→ 拒跑。"""
+    for d in {os.path.join(root, TOOLS_REL), os.path.dirname(os.path.realpath(self_file))}:
+        if os.path.lexists(os.path.join(d, '__pycache__')):
+            raise Refuse('%s 下有 __pycache__（可能載入未核准之位元組碼），拒跑（n18）' % d)
+    return True
+
+
 def gate_verify(root, mode, self_rel, self_file):
     """三支程式共用之正式／測試核准（root＝repo 或測試 root）。回 dict(approval_sha256, decisions_row, approval_class, decisions_lineno, listed, prereg_sha256, src_naming_sha256)。
     步驟：mode → pin → T_F 列（P2；正式模式須存在）→ DECISIONS 核定列（P7～P9）→ 核准檔 sha＝pin → 必列九檔 → 所列每檔 sha →
     （正式）執行中程式即 self_rel（n1）→ PREREG sha（m6）→ SRC_NAMING（P12）→（正式、定版後修正核准列）P9 (a)(b)。"""
     if mode not in (MODE_PROD, MODE_TEST):
         raise Refuse('mode 不合')
+    gate_check_pycache(root, self_file)
     pin, pin_sha = gate_load_pin(os.path.join(root, PIN_REL))
     dec = os.path.join(root, DECISIONS_REL)
     tf = tf_row(dec)
@@ -1135,6 +1149,21 @@ def read_manifest(env):
             raise Refuse('MANIFEST_FX.csv 第 %d 列雜湊鏈不符（列被刪除、改寫或插入），拒跑' % (j + 1))
         r['_end'] = end
         out.append(r); start = end
+    # m9（MON_AUDIT_B2）：fetch 列 out_path 不得重複；out_path 須為 data/<F代號>/<request_utc 之時戳>_<原檔名>（檔名時戳＝request_utc）
+    paths = set()
+    for j, r in enumerate(out):
+        if r['row_type'] != 'fetch' or not r['out_path']:
+            continue
+        if r['out_path'] in paths:
+            raise Refuse('MANIFEST_FX 第 %d 列 out_path 與前列重複（%s），拒跑（m9）' % (j + 1, r['out_path']))
+        paths.add(r['out_path'])
+        try:
+            want = '%s/%s/%s_%s' % (DATA_REL, r['f_code'], utc_stamp(parse_utc(r['request_utc'])),
+                                    unit_fname(r['f_code'], int(r['year']) if r['year'] else None))
+        except (ValueError, KeyError, TypeError, Refuse):
+            want = None
+        if r['out_path'] != want:
+            raise Refuse('MANIFEST_FX 第 %d 列 out_path 檔名時戳或路徑與 request_utc／F代號不符，拒跑（m9）' % (j + 1))
     seen = set()
     for s_ in sig:
         n = s_['n']
@@ -1146,9 +1175,11 @@ def read_manifest(env):
         if n in seen:
             raise Refuse('MON 簽核清單對第 %d 列重複簽核，拒跑' % n)
         seen.add(n)
-        if not any(x['row_type'] == 'fetch' and x['result_code'] == 'OK' and x['out_path'] == r['out_path'] and x['sha256'] == r['sha256']
-                   for x in out[:n - 1]):
-            raise Refuse('MON 簽核清單第 %d 行所指之版本在 MANIFEST_FX 中無對應之 OK 抓取列，拒跑' % s_['lineno'])
+        fr = [x for x in out[:n - 1] if x['row_type'] == 'fetch' and x['result_code'] == 'OK' and x['out_path'] == r['out_path'] and x['sha256'] == r['sha256']]
+        if len(fr) != 1:
+            raise Refuse('MON 簽核清單第 %d 行所指之版本在 MANIFEST_FX 中無（或不只一列）對應之 OK 抓取列，拒跑' % s_['lineno'])
+        if any(fr[0][k] != r[k] for k in SIGNED_COPY_COLS):                     # m9：已簽 mon_ok 列所帶欄位須與其簽核前綴內之抓取列一致
+            raise Refuse('MON 簽核清單第 %d 行所指 mon_ok 列之欄位與對應抓取列不一致，拒跑（m9）' % s_['lineno'])
         r['_signed' if s_['kind'] == 'FX-SIGNOFF' else '_void'] = True
     bad = [j + 1 for j, r in enumerate(out) if r['row_type'] == 'mon_ok' and not (r.get('_signed') or r.get('_void'))]
     if bad:
@@ -1414,11 +1445,21 @@ def approved(rows):
 
 
 def approved_versions(rows, code, year, cutoff):
-    """請求 UTC 與 MON 核可 UTC 都嚴格早於 cutoff 的核可版（依請求 UTC 排序）。"""
-    ap = approved(rows); yk = '' if year is None else str(int(year))
-    out = [r for r in rows if r['row_type'] == 'fetch' and r['result_code'] == 'OK' and r['f_code'] == code and r['year'] == yk
-           and (r['out_path'], r['sha256']) in ap and r['request_utc'] < cutoff and ap[(r['out_path'], r['sha256'])] < cutoff]
-    return sorted(out, key=lambda r: r['request_utc'])
+    """請求 UTC 與 MON 核可 UTC 都嚴格早於 cutoff 的核可版（依請求 UTC 排序）。
+    m9：只用「已簽 mon_ok 列本身」所帶欄位（f_code、year、request_utc、out_path、sha256、first_date、last_date；位於簽核前綴內、受雜湊鏈保護），
+    不採簽核前綴之外任何 fetch 列之欄位；同一 (out_path, sha256) 只認第一筆已簽 mon_ok 列。"""
+    yk = '' if year is None else str(int(year))
+    seen, out = set(), []
+    for r in rows:
+        if r['row_type'] != 'mon_ok' or not r.get('_signed') or r.get('_void'):
+            continue
+        k = (r['out_path'], r['sha256'])
+        if k in seen:
+            continue
+        seen.add(k)
+        if r['f_code'] == code and r['year'] == yk and r['request_utc'] < cutoff and r['mon_utc'] < cutoff:
+            out.append(r)
+    return sorted(out, key=lambda r: (r['request_utc'], r['out_path']))
 
 
 def choose_version(rows, code, year, cutoff):
@@ -1446,6 +1487,11 @@ def mon_check(env, out_path):
         probs.append('抓取結果碼 %s，不可核可' % r['result_code'])
     if (r['out_path'], r['sha256']) in approved(rows):
         probs.append('已核可過')
+    st = startup(env)                                                               # m9：與現行核准比對（防測試列混入）
+    if r['approval_mode'] != env.mode:                                               # 正式模式只核可 approval_mode＝production 之列
+        probs.append('approval_mode＝%s 與本次執行模式 %s 不符，不可核可' % (r['approval_mode'] or '空', env.mode))
+    if r['code_sha256'] != st['code_sha256'] or r['config_sha256'] != st['config_sha256']:
+        probs.append('code_sha256／config_sha256 與現行核准檔所列不符，不可核可')
     code = r['f_code']; year = int(r['year']) if r['year'] else None
     p = env.p(out_path)
     if not os.path.isfile(p):
@@ -1580,7 +1626,8 @@ def eval_readiness(env, spec, eval_date, now=None, cutoff=None, rows=None):
     cutoff = cutoff or utc_iso(now)
     days, oos_end = eval_days(env, eval_date)
     f1 = choose_version(rows, 'F1', None, cutoff)
-    f1_ok = f1 is not None and f1['last_date'] >= oos_end.isoformat()
+    f1_last = load_version(env, f1)['last_date'] if f1 is not None else None      # m9：涵蓋由核可檔重算，不讀 MANIFEST 欄位
+    f1_ok = f1_last is not None and f1_last >= oos_end.isoformat()
     years = list(range(int(BASE_MONTH[:4]), oos_end.year + 1)) if spec == 'U1' else []
     f4 = {y: choose_version(rows, 'F4', y, cutoff) for y in years}
     f4_missing = [y for y, r in f4.items() if r is None]
@@ -1588,7 +1635,7 @@ def eval_readiness(env, spec, eval_date, now=None, cutoff=None, rows=None):
     over = tpe_date(now) > days[-1]
     status = 'ready_fx' if ready else ('overdue：' + ST_INCOMPLETE if over else 'pending')
     return dict(eval_date=eval_date, oos_end=oos_end.isoformat(), day20=days[-1].isoformat(), f1_version=(f1['out_path'] if f1 else None),
-                f1_last=(f1['last_date'] if f1 else None), f4_missing_years=f4_missing,
+                f1_last=f1_last, f4_missing_years=f4_missing,
                 status=status)
 
 

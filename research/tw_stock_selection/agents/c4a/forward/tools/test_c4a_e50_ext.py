@@ -585,6 +585,35 @@ class TestFixP8Gate(Base):
         self.assert_stop(2, 'SRC_NAMING')
 
 
+    def test_n16_benchlib_sha_checked_before_reading(self):
+        self.assertEqual(E.BENCHLIB_SHA, '063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9')
+        self.assertEqual(E.check_benchlib(benchlib), E.BENCHLIB_SHA)                         # 正向對照（已載入之模組即鎖定檔）
+        with mock.patch.object(E, 'BENCHLIB_SHA', '0' * 64):
+            self.assert_stop(2, 'benchlib')
+        fake = type('M', (), {'__file__': os.path.join(self.d, 'benchlib.py')})
+        with open(fake.__file__, 'w') as fh:
+            fh.write('# fake\n')
+        with self.assertRaises(E.Stop):
+            E.check_benchlib(fake)
+
+    def test_n16_benchlib_module_checked_after_import_and_files_removed(self):
+        orig = E.check_benchlib
+        def second_fails(module=None):
+            if module is not None:
+                raise E.Stop(2, 'benchlib 模組不符（模擬）')
+            return orig()
+        with mock.patch.object(E, 'check_benchlib', second_fails):
+            self.assert_stop(2, 'benchlib')                                               # 載入後核對失敗 → 已寫檔全部刪除
+
+    def test_n17_docstring_no_pending(self):
+        self.assertNotIn('待裁決', inspect.getsource(E))
+        self.assertIn('D-104 ①', E.tick.__doc__)
+
+    def test_n18_pycache_refused(self):
+        os.makedirs(os.path.join(self.d, F.TOOLS_REL, '__pycache__'))
+        self.assert_stop(2, '__pycache__')
+
+
 class TestRealReduceHeader(unittest.TestCase):
     def test_real_twse_reduce_columns_and_parvalue_reason(self):
         """只解析表頭與 2026-11-20 以前各列之 reason 欄（之後之列先以行首日期略過，不拆欄）。"""

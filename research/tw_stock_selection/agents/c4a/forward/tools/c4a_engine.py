@@ -191,6 +191,10 @@ def verify_approval(approval_path=None, approval_sha=None, data_paths=()):
         return g['approval_sha256'], MODE_PROD, g['listed']
     if not (approval_path and approval_sha):
         raise Refuse('測試核准須同時給 approval_path 與 approval_sha')
+    try:
+        F.gate_check_pycache(ROOT, os.path.abspath(__file__))                     # n18：測試模式亦核（正式模式由 gate_verify 核）
+    except F.Refuse as e:
+        raise Refuse(str(e))
     if not tmp_root_ok():
         raise Refuse('暫存根不合格（/、repo 本身、repo 上層或在 repo 內），不得使用測試核准')
     for p in [approval_path] + [x for x in data_paths if x is not None]:

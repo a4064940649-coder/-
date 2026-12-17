@@ -58,6 +58,8 @@ E50_SPLICED_SHA = '54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e
 TD_FILE = os.path.join(RAW, 'ext_ownership', 'trading_days.txt')
 TD_FILE_SHA = 'eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738'
 ANCHOR_DATE = '2026-11-20'
+BENCHLIB_PATH = os.path.join(ROOT, 'benchmark', 'benchlib.py')        # n16：load_extension 來源（PREREG 1.1 鎖定 sha，與 c4a_engine.LOCKED 同值）
+BENCHLIB_SHA = '063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9'
 E50_HEADER = 'date,adj'
 
 # 上游（D-103 指名；相對 root 寫死）
@@ -181,7 +183,7 @@ def verified(path, sums, key, log):
 
 
 def tick(price):
-    """prev_close 所在價位之一個升降單位：ETF 檔位（未滿 50 元 0.01；50 元以上 0.05）。0050 為 ETF（見待裁決）。"""
+    """prev_close 所在價位之一個升降單位：ETF 檔位（未滿 50 元 0.01；50 元以上 0.05）。0050 為 ETF，升降單位採 ETF 檔位（D-104 ①；n17）。"""
     return Decimal('0.01') if price < 50 else Decimal('0.05')
 
 
@@ -510,6 +512,18 @@ def snapshot_diffs(snaps, divs, reduces, end):
 
 
 # ================================================================ 主流程
+def check_benchlib(module=None):
+    """n16：benchmark/benchlib.py 須為實體檔且 sha256＝BENCHLIB_SHA；給 module 時另核其 __file__ 即該檔。不符 → Stop(2)。"""
+    p = BENCHLIB_PATH
+    if os.path.islink(p) or not os.path.isfile(p) or sha256_file(p) != BENCHLIB_SHA:
+        raise Stop(2, f'benchmark/benchlib.py 不存在、為符號連結或 sha256 ≠ 鎖定值 {BENCHLIB_SHA[:12]}…，拒跑（n16、PREREG 1.1）')
+    if module is not None:
+        f = getattr(module, '__file__', None)
+        if not f or os.path.realpath(f) != os.path.realpath(p) or sha256_file(f) != BENCHLIB_SHA:
+            raise Stop(2, '已載入之 benchlib 模組不是鎖定之 benchmark/benchlib.py，拒跑（n16）')
+    return BENCHLIB_SHA
+
+
 def gate(ctx):
     """B1：與引擎、抓取程式相同之核准閘門（c4a_fetch.gate_verify）＋設定檔口徑（spec_gate，m8）。不符 → Stop(2)。"""
     try:
@@ -527,6 +541,7 @@ def run(ctx, now=None):
     if not isinstance(ctx, Ctx):
         raise Stop(2, 'ctx 須為 Ctx')
     G = gate(ctx)
+    check_benchlib()                                                              # n16：未讀上游、未寫檔前先核
     p, out, daily = ctx.paths, ctx.out, ctx.daily
     if under(out, ctx.raw) or under(out, RAW):
         raise Stop(2, '輸出不得在 raw/ 底下（1.5(a)）')
@@ -576,6 +591,7 @@ def run(ctx, now=None):
             import benchlib
         finally:
             sys.path.pop(0)
+        check_benchlib(benchlib)                                                  # n16：載入後核對模組來源與 sha（失敗則刪除已寫檔）
         try:
             X = benchlib.load_extension(fp['man'])
         except Exception as e:                                                    # noqa: BLE001（任何載入錯誤皆＝該版不可用）

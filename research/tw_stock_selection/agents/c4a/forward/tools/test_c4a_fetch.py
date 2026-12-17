@@ -1356,6 +1356,130 @@ class TestAssemble(Base):
         self.assertEqual(F.eval_readiness(env, 'U0', '2027-12-31', now=late, cutoff='2028-01-03T11:00:00Z')['status'].startswith('overdue'), True)
 
 
+class TestM9VersionSelection(Base):
+    """m9（MON_AUDIT_B2；D-117 ①）：版本選取與涵蓋只依已簽 mon_ok 列本身；fetch 列 out_path 唯一、檔名時戳＝request_utc；
+    eval_readiness 之末日由核可檔重算；mon_check 不核可 approval_mode／code_sha256／config_sha256 與現行不符之列。"""
+    def forged(self, rel, **over):
+        r = [x for x in self.fx.manifest() if x['row_type'] == 'fetch' and x['out_path'] == rel][0]
+        row = {k: v for k, v in r.items() if k in F.MANIFEST_COLS and k != 'prev_sha256'}
+        row.update(over)
+        return row
+
+    def test_g_forged_late_row_to_signed_file(self):
+        fx = self.fx; env = fx.env()
+        v1 = add_version(fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z', mon='2027-03-04T01:00:00Z')
+        rows0 = fx.manifest()
+        forged = self.forged(v1, request_utc='2027-12-31T10:30:00Z', last_date='2028-01-31')
+        # 不經 read_manifest 之記憶體列表：選版與涵蓋不受影響
+        rows_mem = rows0 + [dict(forged, _end=0)]
+        self.assertEqual(F.choose_version(rows_mem, 'F1', None, '2028-01-10T00:00:00Z')['request_utc'], '2027-03-03T10:30:00Z')
+        now = dt.datetime.fromtimestamp(ts(2028, 1, 10), dt.timezone.utc)
+        self.assertEqual(F.eval_readiness(env, 'U0', '2027-12-31', now=now, rows=rows_mem)['status'], 'pending')
+        # 整鏈追加（有寫權者）→ read_manifest 拒跑（out_path 重複）
+        self.append_raw(forged)
+        with self.assertRaisesRegex(F.Refuse, 'out_path 與前列重複'):
+            fx.manifest()
+
+    def append_raw(self, row):
+        """模擬有 MANIFEST 寫權者正確重算雜湊鏈後追加一列（繞過 append_manifest 之既有內容核對）。"""
+        p = self.fx.P(F.MANIFEST_REL)
+        full = {k: '' for k in F.MANIFEST_COLS}
+        full.update({k: str(v) for k, v in row.items()})
+        full['prev_sha256'] = F.sha256_file(p)
+        buf = io.StringIO(); csv_w = __import__('csv').writer(buf, lineterminator='\n')
+        csv_w.writerow([full[k] for k in F.MANIFEST_COLS])
+        with open(p, 'a', encoding='utf-8', newline='') as f:
+            f.write(buf.getvalue())
+
+    def test_h_copy_of_old_version_with_later_request(self):
+        fx = self.fx
+        v1 = add_version(fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z', mon='2027-03-04T01:00:00Z')
+        v2 = add_version(fx, 'F1', None, f1_rows('2027-04-05'), '2027-04-05T10:30:00Z', mon='2027-04-06T01:00:00Z')
+        rows0 = fx.manifest()
+        forged = self.forged(v1, request_utc='2027-04-06T10:30:00Z')
+        rows_mem = rows0 + [dict(forged, _end=0)]
+        self.assertEqual(F.choose_version(rows_mem, 'F1', None, '2027-05-01T00:00:00Z')['out_path'], v2)   # 仍選 v2
+        self.append_raw(forged)
+        with self.assertRaisesRegex(F.Refuse, 'out_path 與前列重複'):
+            fx.manifest()
+
+    def test_forged_row_to_new_name_not_signed_not_used(self):
+        fx = self.fx
+        v1 = add_version(fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z', mon='2027-03-04T01:00:00Z')
+        rel = 'agents/c4a/forward/data/F1/20271231T103000Z_FTDOpenData015.csv'
+        shutil.copyfile(fx.P(v1), fx.P(rel))
+        self.append_raw(self.forged(v1, request_utc='2027-12-31T10:30:00Z', out_path=rel, last_date='2028-01-31'))
+        ch = F.choose_version(fx.manifest(), 'F1', None, '2028-01-10T00:00:00Z')
+        self.assertEqual((ch['out_path'], ch['last_date']), (v1, '2027-03-03'))
+
+    def test_out_path_timestamp_or_dir_mismatch_refused(self):
+        fx = self.fx; env = fx.env()
+        add_version(fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z')
+        r = self.forged([x for x in fx.manifest()][0]['out_path'], request_utc='2027-03-03T10:30:01Z')
+        self.append_raw(dict(r, out_path=r['out_path'].replace('20270303T103000Z', '20270303T103002Z')))
+        with self.assertRaisesRegex(F.Refuse, '時戳'):
+            fx.manifest()
+        self.addCleanup(fx.close)                                                       # 原測試 root 亦清除
+        fx2 = Fx(); self.addCleanup(fx2.close)
+        self.fx = fx2
+        add_version(fx2, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z')
+        r2 = self.forged(fx2.manifest()[0]['out_path'])
+        self.append_raw(dict(r2, request_utc='2027-03-05T10:30:00Z', out_path='agents/c4a/forward/data/F2/20270305T103000Z_FTDOpenData015.csv'))
+        with self.assertRaisesRegex(F.Refuse, '時戳或路徑'):
+            fx2.manifest()
+
+    def test_readiness_last_date_recomputed_from_file(self):
+        fx = self.fx; env = fx.env()
+        add_version(fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z', mon='2027-03-04T01:00:00Z')
+        now = dt.datetime.fromtimestamp(ts(2028, 1, 10), dt.timezone.utc)
+        rows = fx.manifest()
+        for r in rows:
+            if r['row_type'] in ('mon_ok', 'fetch'):
+                r['last_date'] = '2028-01-31'                                          # 記憶體改欄位：判定不採
+        rd = F.eval_readiness(env, 'U0', '2027-12-31', now=now, rows=rows)
+        self.assertEqual((rd['status'], rd['f1_last']), ('pending', '2027-03-03'))
+
+    def test_mon_check_refuses_foreign_mode_or_code_rows(self):
+        fx = self.fx; env = fx.env()
+        st = F.startup(env)
+        base_ok = dict(approval_mode=F.MODE_TEST, code_sha256=st['code_sha256'], config_sha256=st['config_sha256'])
+        cases = {'ok': base_ok, 'prod_row_in_test': dict(base_ok, approval_mode=F.MODE_PROD),
+                 'code': dict(base_ok, code_sha256='0' * 64), 'config': dict(base_ok, config_sha256='0' * 64), 'blank': {}}
+        for i, (name, extra) in enumerate(cases.items()):
+            with self.subTest(case=name):
+                rel = add_version(fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-0%dT10:30:00Z' % (i + 3))
+                # add_version 不帶模式欄；改以帶欄位之列取代：直接再追加一份同內容、不同時戳之版本
+                rel2 = 'agents/c4a/forward/data/F1/2027031%dT103000Z_FTDOpenData015.csv' % i
+                shutil.copyfile(fx.P(rel), fx.P(rel2))
+                F.append_manifest(env, dict(self.forged(rel, request_utc='2027-03-1%dT10:30:00Z' % i, out_path=rel2), **extra))
+                rep = F.mon_check(env, rel2)
+                if name == 'ok':
+                    self.assertTrue(rep['ok'], rep['problems'])
+                else:
+                    self.assertFalse(rep['ok'])
+                    self.assertTrue(any(('approval_mode' in p) or ('code_sha256' in p) for p in rep['problems']), rep['problems'])
+                    rep2 = F.mon_approve(env, rel2, 'MON-C4A-T')
+                    self.assertNotIn('approved', rep2)                                   # 不可核可、未追加 mon_ok
+        self.assertFalse(any(r['row_type'] == 'mon_ok' for r in fx.manifest()))
+
+
+class TestN18Pycache(Base):
+    """n18：root 下 tools/__pycache__（或執行中程式所在資料夾之 __pycache__）存在 → 閘門拒跑。"""
+    def test_pycache_in_root_tools_refused(self):
+        os.makedirs(self.fx.P('agents/c4a/forward/tools/__pycache__'))
+        with self.assertRaisesRegex(F.Refuse, '__pycache__'):
+            self.run_ok()
+        self.assertEqual(self.fx.tr.calls, [])
+
+    def test_pycache_next_to_running_file_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, '__pycache__'))
+            with self.assertRaisesRegex(F.Refuse, '__pycache__'):
+                F.gate_check_pycache(self.fx.T, os.path.join(td, 'c4a_fetch.py'))
+        self.assertTrue(F.gate_check_pycache(self.fx.T, F.__file__))
+        self.assertFalse(os.path.exists(os.path.join(HERE, '__pycache__')))
+
+
 # ================================================================ 真實傳輸（本機假伺服器）、日 K 複本指令、實檔解析
 class _H(http.server.BaseHTTPRequestHandler):
     seen = []
