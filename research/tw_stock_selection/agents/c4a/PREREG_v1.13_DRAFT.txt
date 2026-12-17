@@ -1,0 +1,849 @@
+C4-A FX-CASH 事前登記（PREREG）v1.13 草稿
+==========================================================================================================
+版本 v1.13 草稿（不是定版，不得作為執行依據）。起草：C4-A 研究席（策略研究部，台股研究中心），2026-12-17（UTC）。
+版本紀錄：
+  v1.0 草稿  agents/c4a/PREREG_v1.0_DRAFT.txt  sha256 5c21c0cdee2d758651963ef5ee0fa8e546d7309456f53be69277973e4467a2ff（保留不改）
+  v1.1 草稿  agents/c4a/PREREG_v1.1_DRAFT.txt  sha256 cefb244ecb58a9d2a90137f309670b6a4d5441200ce4c79cb4cbc91a72c8fe13（依 D-092、D-093、MON_AUDIT1 修改；保留不改）
+  v1.2 草稿  agents/c4a/PREREG_v1.2_DRAFT.txt  sha256 9cb993fb8c8179a35ddbda373c575079f2e20cdef6a1b80a7ae524b50bface83（依 D-094、MON_AUDIT2 修改；保留不改）
+  v1.3 草稿  agents/c4a/PREREG_v1.3_DRAFT.txt  sha256 359a05beb5b4410f0831d5c72ac524aa990e4c416dbc9022621a1d2fd8e358a3（依 D-095、MON_AUDIT3 修改；差異 agents/c4a/v1.2_to_v1.3.diff；保留不改）
+  v1.4 草稿  agents/c4a/PREREG_v1.4_DRAFT.txt  sha256 b33c0bfa6adcf567e157fe33d17367ce24bd58285a3bcaae8336d91e104b8ffc（依 D-096、MON_AUDIT4 修改；差異 agents/c4a/v1.3_to_v1.4.diff；保留不改）
+  v1.5 草稿  agents/c4a/PREREG_v1.5_DRAFT.txt  sha256 09a29ff019351c8c6236c893274ee191d2f3c1878724e988ec7728aea1206aac（依 D-097、MON_AUDIT5 修改；差異 agents/c4a/v1.4_to_v1.5.diff；保留不改）
+  v1.6 草稿  agents/c4a/PREREG_v1.6_DRAFT.txt  sha256 f96d7fa517beeff961f8903a2f3ee9b8bad15593eee304c6b1c317329e0244d8（依 D-098、D-099 修改；差異 agents/c4a/v1.5_to_v1.6.diff；已 commit；保留不改）
+  v1.7 草稿  agents/c4a/PREREG_v1.7_DRAFT.txt  sha256 715eb5abd5dfb20e658726d4290fa821a717739afd63ead83a6e26d64fb38d16（依 D-100、D-101、MON_AUDIT6 修改；差異 agents/c4a/v1.6_to_v1.7.diff；MON-C4A-A7 審畢（D-102）；保留不改）
+  v1.8 草稿  agents/c4a/PREREG_v1.8_DRAFT.txt  sha256 c2cdb8e6dbe00dd8336b1728836b1456d3368887afa59c5fcd21d6aabfea36ac（依 D-102～D-109 修改；差異 agents/c4a/v1.7_to_v1.8.diff；MON-C4A-P8 審畢（D-110 ①、D-111）；保留不改）
+  v1.9 草稿  agents/c4a/PREREG_v1.9_DRAFT.txt  sha256 829f548c714a7fcd941b3795437c4196b0b24146b685517a995e2c556516c0ca（依 D-111 修改 MON-C4A-P8 B1～B3、m1～m8、n1～n6；差異 agents/c4a/v1.8_to_v1.9.diff；D-112 收件；保留不改）
+  v1.10 草稿 agents/c4a/PREREG_v1.10_DRAFT.txt sha256 525d311a01efdcaeab4ae8fc6fcdf557fd120cde17b843847f19ccf75f3e0fc5（依 D-112 小改；差異 agents/c4a/v1.9_to_v1.10.diff；MON-C4A-P8R 審畢（D-113 ③、D-114）；保留不改）
+  v1.11 草稿 agents/c4a/PREREG_v1.11_DRAFT.txt sha256 efd9965ff2f242d4d660c047c01f9d114bd959d3a0d36c652caef47ef0048d4e（依 D-114 修改 MON-C4A-P8R B1、B2、m1～m6、n1～n7；差異 agents/c4a/v1.10_to_v1.11.diff；D-115 收件；保留不改）
+  v1.12 草稿 agents/c4a/PREREG_v1.12_DRAFT.txt sha256 e170db98a195396cce3b4d0bd99c74f2b6f5b4054b2900e80d0bb7f941e946b6（依 D-115 ①～③ 小改；差異 agents/c4a/v1.11_to_v1.12.diff；MON-C4A-P8R2 審畢（D-116：附條件核准、阻擋 0）；保留不改）
+  v1.13（本版） 依 D-116 ①～④ 處理 MON-C4A-P8R2 m1～m5（m5 採（乙）從嚴；m2 恢復只回到最後一次撤銷之前最後一個有效核定列之 pin）；
+             依 D-117、D-118 ④ 寫入 FIX_P8_NOTES 第四節 11 點（7 點程式較嚴照實作寫入、4 點如實寫成範圍限制）；依 D-119 ①②、D-121 ①②③ 寫入正式執行指令、13.2 (8) 實跑核對與 import 副作用揭露；
+             美元腿現況改記：產品擁有者已同意，OWNER-APPROVAL 專用列已登錄（2026-12-17；D-135 ②），依 4.0 預期為 U1（0.2、4.0、1.4(b)、15.1(1)）；
+             依 15.1(3a) 填入 (4)(5) 數字現值、依 D-144 更新帳尾引用（8.1、8.3、8.5；推導見 agents/c4a/V_VALUES_C4A_DRAFT.txt）。
+             差異見 agents/c4a/v1.12_to_v1.13.diff，對照見第二十九節與 agents/c4a/CHANGES_v1.12_to_v1.13.txt。
+             R-01～R-11 規則本體、N 22、V、判定欄門檻數字、評估日、截止日、換匯成本都沒有改動或放寬；8.5 只重算「全帳／N_upper」揭露欄與中期 T 估計列；核定列、撤銷與 OWNER 列判定只更嚴。
+依據：GOVERNANCE.md 第六節；DECISIONS D-020、D-025、D-026、D-043(4)、D-051、D-054（Q-12、Q-14 先例）、D-055、D-057、D-058、D-059、D-071～D-073（C4-B 核准檔先例）、D-074～D-082（C4-D 先例）、**D-092～D-121、D-135、D-144**，及 DECISIONS 之 C4-A OWNER-APPROVAL 專用列（2026-12-17）；
+  agents/idea_c4/REPORT.md 第二節 C4-A。格式範本：agents/c4b/PREREG_v1.2.txt（定版 34ecae74…）。
+狀態：草稿。MON-C4A-A7 已審 v1.6→v1.7（D-102：阻擋 0，可定版文字；次要 m1、m2 依 D-102 併入 v1.8、不再送審）；MON-C4A-B2 程式複審附條件核准（D-109）；
+  v1.7→v1.8 差異由 MON-C4A-P8 只審差異（D-110 ①；D-102 兩項不另審）：不可核准（D-111），阻擋 B1～B3 依 D-111 ①～③、次要 m1～m8 與建議 n1～n6 依 D-111 ④ 於本版處理；
+  v1.9 依 D-111 處理、v1.10 依 D-112 小改；v1.8→v1.10 由 MON-C4A-P8R 複審（D-113 ③）：不可核准（D-114），v1.11 依 D-114 ①～③ 處理；v1.12 依 D-115 ①～③ 小改，依 D-115 ④ 由 MON-C4A-P8R2 一次審 v1.10→v1.12：附條件核准、阻擋 0（D-116）；
+  本版 v1.13 依 D-116 ④ 併入 m1～m5 與 (4)(5) 數字，由定版當日 MON-C4A-F0 確認，不再單獨送審；程式（P1～P12 等）經 MON-C4A-C1（D-118）、MON-C4A-C2（D-121）附條件核准，P4 常數等待辦見 15.1(3)；
+  之後依 15.1 順序：定版檔定稿 → 程式常數修改與 MON 差異複核 → CODE_C4A 核定列 → 定版當日 MON-C4A-F0（13.2）→ 總監寫 C4-A 定版列（T_F）。
+  **定版時限 2027-01-29T16:00:00Z**（台北 2027-01-30 00:00；D-093 B1）。定版前置見 15.1。
+本文件沒有跑任何回測、沒有計算任何候選規則（或其基準）的報酬、沒有讀取任何 nav 或報酬序列。唯一的計算：(a) governance/mtlib.py 的 expected_max_sr／dsr 反解 DSR 門檻；
+  (b) MDE 封閉式；(c) v1.0 資料關卡的涵蓋核對（只比對日期欄與表頭，2.4）。程式在 scratchpad，未入 repo，已刪。
+  v1.8 起草另只做 sha256sum 實測（1.3、1.4(d)），沒有任何其他計算。v1.9～v1.12 起草只做 sha256sum 實測（1.3）與 DECISIONS 字樣計數（grep -c；4.0 現況）；v1.11 另以短程式解析 DECISIONS 各列議題欄是否含 CODE_C4A.sha256（13.3 現況），沒有任何其他計算。
+  v1.13 起草另做（全部不涉任何候選規則或其基準之報酬、nav；明細見 agents/c4a/V_VALUES_C4A_DRAFT.txt）：sha256sum 實測（第一節）；DECISIONS 字樣計數與 c4a_fetch 之 tf_row、owner_approval、decision_topic 唯讀執行（4.0、13.3 現況）；
+  (a) 之 mtlib 反解重算（8.5 全帳欄與中期 T 列）；以 1.4(d) 休市日檔計數 2027 年市場交易日（T）；帳本 F08 列計數（8.1）；查閱 governance 既有 V 值檔所列 F08 判欄條數並對三個序列檔做 sha256sum（8.3；未讀任何 F08 序列內容）。他人於程式稽核中所做之 q≡0 等價核對（B-VOL 本身，非 A1～A3）見 2.5 揭露。
+
+〇、摘要與定位
+------------------------------------------------------------------------------------------
+0.1 規則（主候選 A1）：0050 曝險 w 照 B-VOL 規則（目標波動 15%、63 日實現波動、月底判斷、次一交易日收盤成交，不槓桿），**非股票腿 1−w 全部持美元現金**
+    （B-VOL 原本持新台幣現金）。只換「1−w」那一塊的資產，w 規則與 B-VOL 逐字相同。
+0.2 美元腿是否計息（D-093 B2，兩種情形都在此寫死，定版時依 4.0 唯一決定，之後不變）：
+    規格 U1：產品擁有者於定版前核准美國財政部 3 個月殖利率為可用來源並記入 DECISIONS → 美元腿以該殖利率減 0.75 個百分點計息（R-06）。
+    規格 U0：產品擁有者不同意，或定版時尚未決定 → **美元腿不計息（R_usd≡0）為主規格**，不使用任何未核准來源。
+    U0／U1 只由產品擁有者是否核准決定，與任何計算結果無關（D-094 J1）。
+    **現況（至 D-145）：產品擁有者已於 2026-12-17 回覆同意，總監已依 4.0 (i) 登錄 OWNER-APPROVAL 專用列（D-135 ② 記錄）；依 4.0，只要定版列日期晚於 2026-12-17 且其前無依 4.0 (i) 生效之撤銷列，本題規格即為 U1。**
+    本文件不替產品擁有者做任何決定；規格仍只依 4.0 於 T_F 機械決定（T_F 前出現生效之撤銷列 → U0）；兩種規格的完整內容如下，定版版本只依 4.0 機械決定其一。
+      | 項目 | U0（預設；不計利息） | U1（須產品擁有者本人同意使用美國財政部殖利率資料） |
+      | 成立條件 | 4.0 所定之產品擁有者核准列在 T_F 時不存在（不同意、未回覆、已撤銷、晚於 T_F）；另：以「| OWNER-APPROVAL |」起首但格式不符之列，或日期錯置之 C4-A OWNER 列，不論 config 為 U0 或 U1、正式或測試模式，程式一律拒跑、不猜測（D-107 B2；MON_AUDIT_P8R2 m4 從嚴）；不論何種規格，該列都不構成核准（4.0 (i)），由 F0 列為不合格 | 4.0 所定之 OWNER-APPROVAL 專用列存在、位置在定版列之前、核准日期嚴格早於定版列日期，且其後沒有依 4.0 (i) 生效的撤銷列 |
+      | 美元腿利率 R_usd | ≡0（R-06 U0 段） | max(0, CMT3M(τ)−0.75)／100（R-06 U1 段） |
+      | 美國財政部資料 | 不使用、不抓取（F4 停用；1.2 「只限 U1」三列不適用） | 1.2「只限 U1」三列鎖定檔＋1.4(a) F4（Y 只限執行當年與前一年） |
+      | config.json | {"treasury_enabled": false}（sha256 b88eeaee8311e3138a62c7c8ae815db9d42d052f445f3d34c230d7f6883a076d；v1.13 起草時實檔仍為此值） | {"treasury_enabled": true}：依現況本題採此值，須於 15.1(3b) 與 P4 常數同批修改並經 MON 核准（D-135 ②、15.1(3)）；檔案位元組為該 26 個字元加 LF 時 sha256 601f3972eb187b5866c460c39b9604f1ac753a52ed4a01ea74c94dc8c1a80c82（預計值；以修改後實檔為準，記入 CODE_C4A.sha256 與定版列） |
+      | N_upper 敏感度序列（5.2） | 每段＋1（成本×2） | 每段＋3（成本×2、不扣 0.75、利率＝0） |
+      | 待辦 | 無 | 財政部 CSV 實檔解析驗證（D-105 ⑩、D-106 ②；D-135 ②：須在定版前實際核對一次；v1.13 起草時尚未辦理），須在 T_F 前完成；config.json 改 true → 15.1(3c) 差異複核 → (3d) 重新核准，皆須在 F0 之前（15.1 順序；MON_AUDIT_P8 n5）；未能於 2027-01-29T16:00:00Z 前完成 15.1 全部前置 → 依 15.2 處理 |
+    兩種規格的正式 N（22）、V、門檻、評估日、中期否證門檻、換匯成本 0.20% 完全相同；U0 對 B-VOL 是確定的負持有成本（取嚴，3.1、14.4）。
+0.3 判定資料：**F 段**前推為主要判定，**基期 B＝2027-02 月最後市場交易日**（D-093 B1；不論 1 月何時定版；15.2 順延時依 15.2 公式）；**D 段**（2008～2026，已看過）只當否證閘門（D-043(1)、D-051(1)），
+    全帳 N 只揭露。**不設 2004～2007 保留段（D-092 ③）。**
+0.4 判定口徑（D-051）：F 段符合三條件時，S6／DSR／p_bonf 的 N＝本題族群 **22**（F08 帳列 18＋本題 D 段 1＋F 段 3；8.1 逐列核對；只增不減）；全帳 N 照實並列揭露。
+    B-VOL 主基準、0050 第二關、S1～S5、PBO 不變。
+0.5 **定位：否證型前推紀錄。**在 V 3.48997654194804、N 22 下，S6 所需年化 Sharpe 主評估（2028-12-31，T 約 450）約 **4.89**、最晚（2030-12-31，T 約 950）約 **4.49**（第十節）。
+    0050 全期 Sharpe 約 0.69、B-VOL15 約 0.688（REPORT 第三節），A1 的 S6 結構上不可達，**通過先驗實質為 0**。任何結果都不得表述為「FX-CASH 已證明有效」。
+
+一、資料與逐字引用的檔案（起草時以 sha256sum 實測；MON-C4A-A1 第一節重測相符）
+------------------------------------------------------------------------------------------
+1.0 資料關卡結果（v1.0 第一步，不變）：本機已有可用資料，不需新增外部資料來源。
+    | 用途 | 檔案 | 涵蓋 | 來源 | 規格 |
+    | 匯率 S（主，估值與換匯） | raw/ext_macro/cbc/7232_銀行間市場新臺幣對美元收盤匯率/FTDOpenData015.csv.gz（日期, NTD/USD） | 2008-01-02～2026-12-04，日；涵蓋 D 段 0050 全部 4,632 個成交日，缺 0 日 | 央行開放資料（外匯局） | U0、U1 |
+    | 匯率第二來源 | raw/ext_macro/cbc/10818_…/EG51D01.csv.gz（「美元即期匯率-銀行間收盤匯率」欄） | 1992-01-04～2026-10-30，日（落後約 1 個月） | 央行開放資料（經研處） | U0、U1 |
+    | 匯率第二來源 | raw/ext_macro/cbc/6563_…/BP01D01.csv.gz（「新台幣NTD/USD」欄） | 1993-01-05～2026-11-30，日 | 央行開放資料（經研處） | U0、U1 |
+    | 美元利率 | raw/ext_usmkt/raw_dl/ustreasury/par_yield_YYYY.csv（「3 Mo」欄） | 1999-01-04～2026-12-03，日 | 美國財政部 | **只限 U1** |
+    | 新台幣現金腿 | A13Rate（benchlib rf） | 至 2025-11，之後沿用最後值 | 央行開放資料 | U0、U1（14.6） |
+    | 0050 含息收盤（F 段延伸） | 本題另備 agents/c4a/forward/data/E50/（1.5；D-094 J2），不與其他題共用 | 每版為累積全檔，**起日 2026-11-20**（與 e50_spliced 末日重疊 1 日）；交易日延伸檔與 trading_days.txt 至少重疊 1 日（1.5(b)） | 資料組既有已核准上游（15.1(0) 已指名，D-103；見 1.5(a)） | U0、U1 |
+    換匯成本：**D-092 ② 總監核定本題專用 0.20%／次**（R-07）。COST_RULES 日後納入換匯條文時**不回溯改變本題 R-07**，新條文的結果只可另報。
+    以上皆非每日自動更新；前推更新只准用 1.4 的專用程式（D-093 B3），**不得執行 agents/data02_collect/fetch_macro.py --refresh 與 raw/ext_usmkt/fetch_usmkt.py**。
+1.1 治理與基準（版本鎖；比照 C4-B PREREG 1.1）
+    9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900  benchmark/benchlib_v14.py（所鎖規則，BENCH-01 v1.4；w 規則、成本與 metrics 來源）
+    2ec9a540648ac4fa8c2e93b5a304cb8b4d9032c77a7fe8697ec9a234e020a62c  benchmark/benchlib_v13.py（v1.4 內含底線）
+    83a95957ea1e83c7c0aeaef8e667a6295af49b076995ec9fdf0519ba0a85fd2e  benchmark/benchlib_v12.py（v1.4 內含底線）
+    063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9  benchmark/benchlib.py（v1.5，附加底線，D-026）
+    1ae448eb36980b949d59460f3651dbbd9b9aae46bd92ecae83b6566a8c67c200  benchmark/BENCHMARK_SPEC.txt
+    ad927a3bb9f4e27e2c088d002c424a2a33f523e23c94bfc0cc1d0a9b3d6249f3  benchmark/COST_RULES.txt（v1.3；不含換匯成本，本題用 R-07）
+    9f89103e5531762f438e8052472796a74994d5741213f3e86e429da8e69fbb9b  governance/MULTIPLE_TESTING_SPEC.txt（MT v1.3）
+    6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b  governance/mtlib.py
+    1a23a29d06cc190d5eb6880ebca8cd88e1c591e9398068ccfb88165cf77ef209  governance/MIX05_V_VALUES_v11.txt（V 來源）
+    8c58cedd076b4998b838d86d9b42bf0f0bbecf83991396c15ae258dae7f80634  governance/C3_V_VALUES_v11.txt（V_F 敏感度）
+    54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7  agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv
+    eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738  raw/ext_ownership/trading_days.txt
+    9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba  raw/ext_macro/cbc/10359_五大銀行存放款利率歷史月資料/A13Rate.csv.gz
+1.2 本題資料鎖（D 段與 F 段 2026-12 以前的值一律取自下列檔，不得換檔）
+    7e68e47f01afcf8230d965889c48bf0ed11b88a4e8655c5a4e40faf18338da84  raw/ext_macro/cbc/7232_銀行間市場新臺幣對美元收盤匯率/FTDOpenData015.csv.gz
+    d8ae1620747ae39fb165c7cf77e9656aa1524c8822b2aed43d087029f63d6c76  raw/ext_macro/cbc/10818_美元即期匯率及遠期信用狀美金利率/EG51D01.csv.gz
+    7f1a0e1bf89226ece2256c623e93c77bf40b97b7226a19494e2b7a69ae14f3e0  raw/ext_macro/cbc/6563_我國與主要貿易對手通貨對美元之匯率/BP01D01.csv.gz
+    （只限 U1）d614f653f2688fde7bd03680b2497bdcebbbd472db007e2db5af6a81c231e197  raw/ext_usmkt/raw_dl.tar.gz
+    （只限 U1）26ac5a72368857d5a3071191c868f2172b670cd945d476df3f6be9288f606d46  raw/ext_usmkt/fetch_manifest.json
+    （只限 U1）8d2f4d8148f4516ac5c464230432bfe561072af57f4f5349d37aed3a6417071f  par_yield_2007.csv～par_yield_2026.csv 依年序串接後的 sha256
+    規則：(a) 打贏＝ v1.4 規則判打贏（含 v1.3、v1.2 底線）∧ v1.5 判打贏（同 C4-B 1.1(a)）。(b) 2027～2030 判定沿用上表檔與 sha；新版只能另加為底線。
+    (c) 每次執行前 MON 以 sha256sum 核對全部鎖定檔、MANIFEST_FX 與所用 MANIFEST_D_C4A.json（1.5）；不符即停止。
+1.3 起草時參考、會持續追加的文件（只記引用時點值）：
+    8548a3384a2a7b7c967ec55ad4826be4d3b15d2eece516898abb4faeeb7bac18  governance/trial_registry.csv（v1.13 起草時：帳尾序 361；N 6,478、N_upper 12,009；D-144。前 343 列（含表頭 344 行）之 sha256 仍為 6c0dff62c50983381217f696264caa43ee21b363d0f3a4f8fe9652ad5605c182，即 v1.12 所記值，原有列未改。
+      D-144 ④ 之 +5 更正列尚未入帳（入帳後 N 6,483）；本文件凡引帳尾處一律以定版當時帳尾為準，定版檔於 15.1(3a) 定稿時另記當時值）
+    5e747c287acad78c8b56326957e4f502775ead15d521c6d983e8179cee8f2c56  governance/strategy_families.csv
+    5acc4f8698a1d23866b026c9f760a9e3027dd9db093153d3b79d21bbe610cbe8  GOVERNANCE.md
+    0d7f6af535fb135e8cf7f9810054bed35641a07bd1d42be038d5ec6d1318eafa  agents/idea_c4/REPORT.md
+    bc88954a251d7495e02847efc89cdd0bcc8f83dca8dd160bd013d8281b7e1e24  agents/c4a/MON_AUDIT1.txt
+    abb7f71b8965a6fcd94576aeb14a0a12a42f4d34a0c9d838c42a6410602d0fdf  agents/c4a/MON_AUDIT2.txt
+    513d60d8f7a9fa2fd1b9c9b5df2cbcf414ed9f7bd02f8f31433e86f5dee4a8e3  agents/c4a/MON_AUDIT3.txt
+    4b35708e53069357e3da261abb05992409e4f1f9056e7a7af38ed3b34a29cfd3  agents/c4a/MON_AUDIT4.txt
+    c0d8f423bfefc8032df73abf96b06bf4d5f75b876b2eb5517d8d71d46e036813  agents/c4a/MON_AUDIT5.txt
+    284509b89b8631f41f0e778d9c5a1400ed87ad7c8231bdd06566e2ef951732fa  agents/c4a/MON_AUDIT6.txt
+    0d4a98e59af5c4ffe743c1f054524910083c5ce9886465616b68ea383ccf8c77  agents/c4a/MON_AUDIT7.txt（MON-C4A-A7；D-102）
+    e0b829b3a0f8d635e30ed61e94f02adc3b27d5c27d176e1dbb0a2bdaa4b617f1  agents/c4a/MON_AUDIT_B1.txt（MON-C4A-B1；D-107）
+    c5925d56b8d927b68cff58065f5a8b5a8cbeeec7f8ffed40158425489bda07c8  agents/c4a/FIX_B1_NOTES.txt（修正說明；D-108）
+    db0bd8cb4e90b0561d110d25dd0ed956b12228a897108370561c6606a84a83f9  agents/c4a/MON_AUDIT_B2.txt（MON-C4A-B2；D-109）
+    5efcc27e7f20e16c916b6218adf91434f6426b60a359aa9ef45e83b382480732  agents/c4a/SRC_NAMING_15_1_0.txt（15.1(0) 指名；D-103；靜態檔，列入 CODE_C4A.sha256，13.3；執行期另以常數 SRC_NAMING_SHA256 核對，D-115 ②）
+    e505c0ccfd50798ca0f35c21a1c5cf5b9b438c287bac7e3a4fcebfb70b435da8  agents/c4a/MON_AUDIT_P8.txt（MON-C4A-P8；D-111）
+    f2619265c84a3c6b0fae874db284efe10c6e73f488df0d3895999c00bfe25fdc  agents/c4a/MON_AUDIT_P8R.txt（MON-C4A-P8R；D-114）
+    c8bc1f0bf87c452db6b0dbb0e192fa972860027eb71c71a6209f408424c1dac7  agents/c4a/MON_AUDIT_P8R2.txt（MON-C4A-P8R2；D-116）
+    84e6f8e1a74b69a250b84b1e7cba295f0136f371019d9ef22641d50493f0ff12  agents/c4a/FIX_P8_NOTES.txt（程式修正說明；D-117、D-119、D-120）
+    1d5ac436fda597e14fbb93f45404da602ce087cc9fea71286906dea5d3c12fe6  agents/c4a/MON_AUDIT_C1.txt（MON-C4A-C1；D-118）
+    9ad10f6e8a6a1b86402f6dc963ce77e8f739aeb29a1ebed98bad441d9de49f48  agents/c4a/MON_AUDIT_C2.txt（MON-C4A-C2；D-121）
+    a656f41b96ab3da1c914f74eaa05c6f98caf0386cf4be799533eb102ba910d94  governance/DECISIONS.md（v1.13 起草時：至 D-145，150 行；定版檔於 15.1(3a) 定稿時另記當時值）
+1.4 前推資料更新（D-093 B3、D-094 N1／J3、D-106、D-107 B3／B5／m4／m8、D-108 ①、D-109 m9／m10；寫死）
+    (a) 程式：資料組新寫 agents/c4a/forward/tools/c4a_fetch.py，只抓下列網址；網址在程式內寫死，以 UTF-8 百分比編碼送出，MANIFEST_FX 記編碼後網址（可逐位元重現）；不讀任何目錄檔、不得抓其他網址：
+        F1 https://www.cbc.gov.tw/public/data/OpenData/外匯局/FTDOpenData015.csv
+        F2 https://www.cbc.gov.tw/public/data/OpenData/經研處/EG51D01.csv
+        F3 https://www.cbc.gov.tw/public/data/OpenData/經研處/BP01D01.csv
+        F4 https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{Y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={Y}&page&_format=csv
+           （Y 只限執行當年與前一年）
+    (b) 兩種模式（D-094 J3）：程式同時支援「F4 停用」（U0）與「F4 啟用」（U1），**兩種模式一起送 MON-C4A-B 稽核**；實際模式只由設定檔 agents/c4a/forward/config.json
+        的 treasury_enabled（false＝U0、true＝U1）決定，執行時不得以參數或環境變數切換。定版時設定檔須與 4.0 結果一致，其 sha256 記入定版列與 CODE_C4A.sha256；
+        程式每次啟動核對設定檔 sha，與核准值不符即拒跑。程式與設定檔核准後，任何改動都須經 MON 重新核准；T_F 之後只准依 15.3 續 (a)～(g) 修正程式錯誤或恢復撤銷前之核准（D-113 ①、D-115 ①）。
+        現值（D-106；v1.13 起草時實測未變）：{"treasury_enabled": false}＝U0，sha256 b88eeaee8311e3138a62c7c8ae815db9d42d052f445f3d34c230d7f6883a076d。依 OWNER-APPROVAL 列與 D-135 ②，須於 15.1(3b) 與 P4 常數同批改為 {"treasury_enabled": true}＝U1
+        （該 26 個字元加 LF 時 sha256 601f3972eb187b5866c460c39b9604f1ac753a52ed4a01ea74c94dc8c1a80c82，預計值，以修改後實檔為準），經 MON 核准後其 sha256 記入 CODE_C4A.sha256 與定版列；設定檔須恰為一鍵，多鍵或其他格式即拒跑（D-107 m8，三支程式同口徑）。
+        正式執行指令（D-119 ①、D-121 ①）：三支程式之正式執行一律加 `-X pycache_prefix=/dev/null/c4a_no_pycache`；13.3 列為 MON 人工確認項，程式於正式模式另核對（13.3、14.20）。
+        正式模式另要求 DECISIONS 已有定版列（4.0 (iv) 之 T_F 列：事件欄以「C4-A 定版列」起首，含全長定版 PREREG sha256，美元腿恰記一次「美元腿：U0」或「美元腿：U1」），且所寫規格與 config.json 一致；無定版列或不一致即拒跑（D-109 m10；程式修改待辦見 15.1(3)）。
+        T_F 之前三支程式一律只在測試模式執行（D-110 ③、D-111 ②），故本項與定版前之程式修改、稽核與核准不衝突。
+    (c) 輸出：agents/c4a/forward/data/<F代號>/<UTC 時戳 YYYYMMDDTHHMMSSZ>_<原檔名>（原樣位元組，不轉碼）；**不得寫入 raw/ 任何路徑，不得覆寫任何既有檔**；
+        每次請求追加一列至 agents/c4a/forward/MANIFEST_FX.csv（只追加）：F代號、年份 Y（F4）、編碼後網址、請求 UTC、排程類別（例行／評估）、HTTP 狀態、位元組數、sha256、輸出路徑、
+        首日、末日、列數、表頭 sha256、結果碼；末欄 prev_sha256＝追加該列前 MANIFEST_FX 整檔位元組之 sha256（雜湊鏈，由程式計算、呼叫端不得給；D-107 B5）。
+        每次讀取 MANIFEST_FX 皆逐列重算雜湊鏈；刪列、改列、插列即拒跑。每次抓取後由總監 commit MANIFEST_FX，MON 以 git 歷史核對只追加（D-108 ①）。
+    (d) 排程（執行者：資料組；時刻一律台北 18:30）：
+        例行：每月最後市場交易日之後第 3 個市場交易日一次；首次＝基期 B 所屬月份之次月第 3 個市場交易日（未順延時＝2027-03 月；涵蓋 F 段基期）。
+        評估：自每個評估日之後第 1 個市場交易日起，**每個市場交易日最多執行一次**，直到「評估所需全部版本單位（含 1.5 的 E50）都有 MON 核可版，且 F1 與 E50 涵蓋評估窗末日」為止，
+        最長到評估日之後第 20 個市場交易日（含）。
+        排程所用「市場交易日」＝證交所休市日檔 raw/official/twse_holiday（既有資料，非新來源；只讀，以該資料夾 SHA256SUMS 驗證；缺年份即拒跑；D-106 ④）。
+        起草時實測：raw/official/twse_holiday/20261207/SHA256SUMS sha256 e1dbc38912b40fc6d464f48d6060987a51a955fb37fece6d3dc5d07c95c93a73、
+        twse_holidaySchedule_2027.json sha256 5e534be7086049d6cfaa8ea949f32265cc8c58d4745571569d734059c7d038c8（v1.13 起草時重測，兩值相同；定版檔於 15.1(3a) 定稿時重測並記當時值；F0 再重測核對）；
+        依該 2027 年檔計數（只作預計，判定一律以 1.5(e) 之 IDX 為準）：2027 年市場交易日 242 日；基期 B 預計 2027-02-26、strategy_start 預計 2027-03-02（2027-03-01 補假休市）、首次例行抓取預計 2027-03-04；2027-12-31 為休市日（補假），2027 年最後市場交易日為 2027-12-30；
+        2028 年檔尚無，須由資料組於 2027-12-31 前補上（D-106 ④，非定版前置）。休市日檔與 E50 市場日曆（1.5(e)）之差異揭露見 14.13（n4）。
+    (e) 抓取紀律：同一次執行內請求間隔 ≥3 秒、單程序；遇 HTTP 401、403、407、429 或驗證／挑戰頁 → 當日執行立即停止、不重試，記結果碼，**下一個市場交易日再試**（評估排程內；401、407 依 D-107 m4 加入，只更嚴）；
+        其他錯誤（逾時、5xx）＝首次＋最多 3 次重試，每次間隔 ≥10 分鐘，須在排定時刻後 2 小時內且同一台北日內；仍失敗記結果碼，次一交易日再試（評估排程內）。不送 cookie、金鑰或任何個人資料。
+    (f) 版本單位（D-094 N1）＝「F 代號＋檔名」：F1、F2、F3 各一個單位；F4 每個年份檔 par_yield Y 各為一個單位。
+        MON 核對（每次抓取後）：重算 sha256；表頭與鎖定檔表頭相同（不同 →「格式不符」，該版不可用）；日期可解析且遞增；與同單位的 1.2 鎖定檔及前一 MON 核可版做重疊日期比對；
+        通過者依下列方式記為 MON 核可（記錄 MON 核可 UTC）。
+        「日期遞增」之口徑（D-106 ②、D-107 B3）：F1～F3 須檔內順序嚴格遞增；F4（實檔為新到舊排列）先解析、依日期排序，排序後須嚴格遞增、無重複日期（重複 →「格式不符」）；引擎與抓取程式同一口徑。
+        核可之記錄方式（D-106 ③、D-107 B5、D-108 ①）：核對通過時由程式另追加一列 row_type＝mon_ok（帶 MON 核可 UTC；只追加，不改原抓取列），
+        並由 MON 本人於 MON 擁有之 agents/c4a/MON_SIGNOFF_FX.txt 追加簽核行
+          FX-SIGNOFF <mon_utc> <MON 代號> <out_path> <sha256> <至該 mon_ok 列之資料列數 n> <至第 n 列為止之 MANIFEST_FX 位元組 sha256>
+        （不擬核可時以 FX-VOID 行作廢）；程式從不寫簽核清單。**只有簽核清單內、未作廢之 mon_ok 才是「MON 核可版」**；任何沒有簽核行之 mon_ok 列即拒跑。
+        每次追加簽核行後由總監 commit，MON 以 git 歷史核對（D-108 ①）。
+        揭露（B2 n14；未經 DECISIONS 另行裁決，只揭露）：mon_ok 追加後至簽核行寫入前，任何讀 MANIFEST_FX 之動作（含排程抓取）一律拒跑而不發請求；
+        MON 宜在同一次作業內完成簽核或 FX-VOID，以免錯過評估排程之抓取日。
+    (g) 版本規則：評估截止時點＝評估執行開始的 UTC 時刻。每個版本單位各自取「評估截止時點前最新一份 MON 核可版」；評估用序列＝1.2 鎖定檔（至其末日）接上該核可版在鎖定檔末日之後的值，
+        不得挑選舊版。「最新」與涵蓋判定只依已簽核 mon_ok 列本身所帶（受簽核前綴保護）之 request_utc、首日、末日，或由核可檔重算，
+        不得依簽核前綴之外的抓取列欄位（D-109 m9；程式修改待辦見 15.1(3)）。
+        重疊日期數值差異超過門檻者記為「版本不一致日」，逐筆揭露；門檻：匯率（F1～F3）相對差 ＞0.1%，殖利率（F4）絕對差 ＞0.01 個百分點。
+        評估窗內版本不一致日 ＞5 日，或任一不一致日匯率相對差 ＞1%／殖利率絕對差 ＞0.10 個百分點 →「未完成（輸入不符）」。
+    (h) 逾期（D-094 N1，採原 1.4(g)）：評估日之後第 20 個市場交易日（含）結束時，仍未取得 F1 涵蓋評估窗末日的核可版，或（U1）評估窗所需任一年份檔無核可版
+        ，或 E50（1.5）沒有涵蓋評估窗末日的核可版 → 該評估日「未完成（輸入不符）」，**為終局狀態，之後不得以較晚取得的資料照跑**。F2、F3 落後或缺版不影響執行（12.1）。
+1.5 0050 延伸資料（D-094 J2、D-095 P1、D-096 n1／n2、D-097 Q1／m1／m2、D-098 ①②④、D-099、D-100、D-101、D-103、D-104、D-107 B1、D-108 ②、D-109 n11；本題另備，不與其他題共用）
+    (a) 程式與輸出：資料組以程式 agents/c4a/forward/tools/c4a_e50_ext.py，從其既有已核准的每日資料上游（官方 0050 日收盤價、除息資料與停牌資料；
+        以及股權變動公告：除權息資料與減資／變更面額恢復買賣參考價，
+        其來源＝本中心 raw/twt49u、raw/twse_reduce 目前之封存來源（官方核對來源為 TWT49U、TWTAUU 快照），不新增任何來源（D-098 ②）；兩者屬本中心既有資料源之延伸、非新外部資料源；兩者皆無對應公告 → 記「未完成（輸入不符）」；以上各上游之檔名與程式 sha 已於 15.1(0) 指名並記入 DECISIONS（D-103，見下列指名表））產生延伸檔，輸出 agents/c4a/forward/data/E50/<UTC 時戳>_e50_ext.csv 與 <UTC 時戳>_trading_days_ext.txt，
+        清單寫入 agents/c4a/forward/data/E50/<UTC 時戳>_MANIFEST_D_C4A.json（格式依 benchlib v1.5 load_extension：version、e50{path, sha256}、trading_days{path, sha256}、halt_days）。
+        延伸檔與其所用公告資料只存本題目錄，不得寫入共用 raw/ 或其他題目錄，不得原地延伸 e50_spliced 與 trading_days.txt。不開新外部資料源。
+        上游指名（15.1(0) 已完成；D-103 採 agents/c4a/SRC_NAMING_15_1_0.txt 指名並裁決 P1～P3；資料檔 sha 為指名當下快照，MON 每版以當時 SHA256SUMS 重驗）：
+          | 用途 | 路徑 | 產生程式（sha256） | 備註 |
+          | 除息（U1） | raw/twt49u/twse-exright/YYYY/YYYY-MM.csv.gz | 延伸期間：agents/eng_audit_fixes_2026-11/convert_exright.py（702fb22747d9ebf9ffc06f91e8baf8557cc8b64f93e59141855337ced43558ee） | D-103 P2：延伸期間實際來源＝官方日 K 倉庫 tsd 之 exright 經 convert_exright.py 轉換，官方 TWT49U 只作核對；屬本中心既有資料源，不構成新來源；SHA256SUMS 產生指令見表下 |
+          | 減資／面額變更（U2） | raw/twse_reduce/twse_reduce_events.csv | agents/eng_v2_candidate_and_site/build_raw_archives.py（115be91950de384a8f8aa24d961e2b2aeb6c19001b12ab4771f7be5ca26eed78） | 題目流程只讀，不得以 --install 執行 |
+          | 官方核對 TWT49U／TWTAUU（U3／U4） | raw/official_snapshots/{exright,reduce}/ | agents/eng_official_second_source/fetch_official.py（b63daf9833493c892500199e5ed2ae858cdf727a8857e9b70ec450be45bd6ace），唯一寫檔程式 | D-103 P3：入口 daily_source_check.py、rebalance_readiness.py 之 sha 依指名文件揭露；c4a_e50_ext.py 只讀既有快照、不得自行抓取 |
+          | 0050 日收盤、停牌、延伸交易日（U7／U8） | 本題專用日 K 複本 agents/c4a/forward/data/daily/ | raw/tsd_extra/update_daily.py（e56438a89433f2ff6327b63f5398f55d59260704b3f16c43021812d70928923e），以 --out agents/c4a/forward/data 產生（資料落在 data/daily/） | D-103 P1、D-104 ③、D-106 ⑧、D-107 B4：比照 C4-D D-087 ①；上游為既有 tsd，非新來源；首次由總監以既有共用日 K 複製起算後再以 update_daily.py 增量（其 git fetch 屬既有 tsd 上游），於 2027-01-15 前執行；交易日（上市＋上櫃有資料日）與 halt_days（0050 無成交）皆由該複本判定；raw/tsd_extra/stophalt 只作核對 |
+          | 錨 | e50_spliced.csv、trading_days.txt | — | 沿用 1.1 鎖定值 |
+          | 只作核對 | raw/e50_tr_official/etf_0050_tr.csv | — | 含息還原序列，1.5(c) 禁用為上游 |
+          raw/twt49u 之 SHA256SUMS 產生指令（D-103 P2，逐字）：
+            find twse-exright -name '*.csv.gz' | sort | xargs sha256sum > SHA256SUMS
+        核准閘門與輸入綁定（D-107 B1）：c4a_e50_ext.py 與引擎、抓取程式共用同一核准閘門（13.3 之 CODE_C4A.sha256、approval_pin、DECISIONS 核定列、PREREG sha、config.json），
+          未核准即結束、不讀任何上游、不寫任何檔；上游與輸出路徑全部寫死、不得以參數注入；日 K 只讀上列寫死路徑（realpath 須相同、月檔不得為符號連結），
+          且每個月檔 sha256 須列於 MON 擁有之 agents/c4a/MON_SIGNOFF_DAILY.txt（行格式「DAILY-SIGNOFF <mon_utc> <MON 代號> <sha256> <年>/<年-月>.parquet」；
+          同資料夾自帶之 SHA256SUMS 不採信）；簽核清單每次追加後由總監 commit（D-108 ①）。測試模式只能在系統暫存目錄、repo 之外執行，輸出版本字串含 TEST、旁檔 approval_mode＝test，不得作為核可版。
+        輸入完整性檢查（D-104 ⑦）：程式所列七項輸入完整性檢查全數保留，皆只導向「未完成（輸入不符）」，屬保守。
+    (b) 檔案內容（每版皆為**累積全檔**，不是增量檔）：
+        e50_ext.csv：表頭 date,adj（與 e50_spliced 相同）；**第一列＝2026-11-20，整列文字逐字抄自 e50_spliced 末列（錨）**；之後為 2026-11-20 以後每個 0050 成交日一列，至該版最新日。
+        trading_days_ext.txt：自 2026-11-20 起至該版最新日的每個市場交易日一行（ISO 日期），其中 2026-11-20～2026-12-03 逐行抄自 trading_days.txt（重疊段須與原檔相同，benchlib 規則 (3)）；
+        之後的交易日取自上游官方交易日資料。
+        halt_days：延伸期間內 0050 為市場交易日但上游官方日資料無成交的日期，逐一列出（benchlib 規則 (5)；漏列即載入失敗）。
+        「該版最新日」＝該版最後一個 0050 成交日；其後之市場交易日（版本末段停牌）不列入本版 trading_days_ext 與 halt_days，留待下一版，並於旁檔記為未列之末段停牌日（D-104 ④，照實作）。
+    (c) 含息指數遞推（寫死；禁止使用任何回溯調整價或第三方還原價）：對 2026-11-20 之後每個 0050 成交日 t，令 t′＝前一個 0050 成交日（停牌日跳過）：
+            adj(t)＝ROUND_HALF_UP( Decimal(adj(t′) 的檔內字串) × ( Decimal(收盤 t)＋Decimal(息值 t) ) ÷ Decimal(收盤 t′)，小數 10 位 )
+        Decimal 運算精度 28 位；收盤＝官方未調整日收盤價；息值 t＝除息交易日為 t 的每單位現金股利（元），其他日為 0；adj(2026-11-20)＝e50_spliced 末值（錨）。
+        捨入與運算順序（D-104 ⑧，本式與下列股權變動遞推式皆適用；股權變動式照實作 c4a_e50_ext.py，交 F0 (7) 確認，MON_AUDIT_P8 n3）：中間運算 Decimal 精度 28 位、捨入模式 ROUND_HALF_EVEN；只有最後一步以 ROUND_HALF_UP 捨入至小數 10 位；
+        運算順序固定為 adj(t′) × (分子) ÷ (分母)，即先乘後除（本式分子＝收盤 t＋息值 t、分母＝收盤 t′）。
+        輸出字串固定 10 位小數（與 e50_spliced 相同格式）。上游若只有回溯調整價而無未調整收盤與除息資料 → 不得產生延伸檔，回報並記「未完成（輸入不符）」。
+        停牌日息值（D-096 n2）：除息交易日非 0050 成交日（停牌）者，該筆息值併入其後第一個 0050 成交日的息值 t（多筆相加）。
+        股權變動（D-096 n1、D-097 Q1；分割、反分割、減資、面額變更；採 MON_AUDIT5 第六節寫法）：股權變動生效日 t（生效日非成交日者，為其後第一個成交日），遞推式改為
+            adj(t)＝ROUND_HALF_UP( Decimal(adj(t′) 的檔內字串) × ( Decimal(收盤 t)＋k×D舊＋D新 ) ÷ ( Decimal(R)＋k×C )，小數 10 位 )，精度 28 位，其中
+          R＝證交所公告之該次恢復買賣（除權、減資、面額變更）參考價；
+          k＝依下列 k、C 取得規則所得之「每 1 新單位相當之舊單位數」（1 拆 4 → k＝0.25；反分割依下列規則推得；減資一律記未完成）；
+          C＝同一公告計算 R 時自停止買賣前收盤價減除之每舊單位現金（現金股利、現金減資退還股款）；公告未減除任何現金時 C＝0；
+          於本題（D-101 ⑵）：R＝raw/twse_reduce 之 ref_price，C＝0；上列 R、C 之 MON 通用式保留作為定義來源。
+          D舊＝依 n2 或同日歸入 t、以舊單位計的每單位現金（息值與現金減資退還股款），D新＝歸入 t、以新單位計的息值；
+          核對：以下列 k、C 取得規則之核對為準（D-100 B1，只保留該核對；原通用核對 | (Decimal(R)＋k×C) − k×收盤 t′ | 不再使用）；缺 R、依下列規則取不得 k、C 或核對不符 → 不得產生延伸檔，記「未完成（輸入不符）」。
+          k、C 的取得（D-098 ①）：僅限「純面額變更／分割／反分割且無現金」（twse_reduce reason 為面額變更、twt49u 同日無息值；停止買賣期間除息依 n2 併入生效日者視為同日有息值，記未完成，D-099 ⑵）時，C＝0；
+          令 n＝prev_close÷ref_price 取最接近之整數 n 或其倒數 1/n（n 為 1～20 整數；即 D-098 ① 所稱比值，代表每 1 舊單位換得之新單位數），k＝1÷n（與上列 k 同義；1 拆 4 → n＝4、k＝0.25；
+          D-100 更正 D-098 ①：D-098 ① 所稱 k 即本節之 1／k）；核對 | Decimal(ref_price)×n − Decimal(prev_close) | 不大於 prev_close 所在價位之一個升降單位（D-104 ①：採 ETF 檔位，未滿 50 元為 0.01 元、50 元以上為 0.05 元），否則記「未完成（輸入不符）」；現金減資及其他無法由既有欄位客觀推得 k、C 之事件一律記「未完成（輸入不符）」，不得人工補值；
+          只有 twse_reduce reason 為面額變更者可走上述推導，其他方式之分割／反分割一律記「未完成（輸入不符）」，屬刻意保守（D-099 ⑶）。
+          欄位（D-100 m2）：raw/twse_reduce 欄位逐字為 date,code,prev_close,ref_price,reason；面額變更事件之 reason 值逐字為「面額變更」（原檔空白、封存程式填入）；列為 MON-C4A-B 定版前核對項（13.3）。
+          已知限制（D-100 揭露；D-102 依 MON_AUDIT7 m1 改寫為真實路徑）：ETF 受益權單位分割（如 0050 於 2025 年之分割）不在 raw/twse_reduce、raw/twt49u 內，程式無從依本節處理；
+          若再發生，僅能由 1.5(d) 漲跌幅檢查偵出，偵出時該版不可用，評估日依 1.4(h) 記「未完成（輸入不符）」（因每版為累積全檔，其後各評估日亦同）；
+          m 大時可能偵測不到（例：1 拆 2 遇 m≥7、1 拆 4 遇 m≥14），此時假報酬會進入 adj。屬已知殘餘風險（見 1.5(d) 揭露）。
+          涵蓋（D-104 ⑤）：不另設 raw/twse_reduce 涵蓋門檻；該檔無涵蓋日期欄，若封存未及時更新而漏列事件，殘餘風險由 1.5(d) 漲跌幅檢查兜底（偵測力限制同上），屬已知殘餘風險。
+    (d) 版本、排程與核可：版本單位＝E50（e50_ext 與 trading_days_ext 同時產生、同一時戳、同一單位）；排程同 1.4(d)、(e)（例行與評估排程、每交易日最多一次、
+        20 個市場交易日逾期即未完成，1.4(h)）。MON 核對：sha256、表頭、日期 ISO 遞增無重複、以 benchlib.load_extension 實際載入成功（含與原檔重疊段逐字相同、交易日與 halt_days 一致）；
+        與前一核可版重疊日期的 adj 差異**套 1.4(g) 的匯率門檻**（相對差 ＞0.1% 記版本不一致日，逐筆揭露；評估窗內 ＞5 日或任一 ＞1% →「未完成（輸入不符）」），
+        一律用評估截止時點前最新核可版，不得挑選舊版（D-095 P1）。載入失敗 → 該版不可用。
+        漲跌幅檢查（D-097 m2、D-098 ④）：任一成交日 t，收盤 t ÷ 收盤 t′ − 1 大於 (1＋L)^m − 1，或小於 −(1 − (1−L)^m)（即跌幅超過 1 − (1−L)^m），且無對應股權變動公告 → 該版不可用；
+          L＝當日漲跌幅限制（現行 10%），m＝t′ 至 t 之市場交易日數（不含 t′）。
+          「對應股權變動公告」（D-104 ②，照 1.5(a) 條文）＝t 日有 U1 除息或 U2 股權變動生效。
+          揭露（D-100 m1；不改門檻）：本檢查為漏列公告之輔助檢查，偵測力隨 m 下降（例：下跌門檻 m＝7 約 52%、m＝14 約 77%），m 大時偵測力有限。
+        官方快照核對（D-104 ⑥）：官方 TWT49U／TWTAUU 快照與封存不一致只記於旁檔、不擋版；MON 每版核對旁檔差異欄，有涉 0050 之差異即該版不核可。
+        除息封存涵蓋（B2 n8；揭露、不改程式）：c4a_e50_ext.py 要求除息封存 raw/twt49u 涵蓋至日 K 末日所屬月份，封存落後時整版不能產生，提高 1.4(h) 逾期「未完成」之風險（只導向未完成，屬保守）；
+          資料組排程須先確認 raw/twt49u 已涵蓋日 K 末日所屬月份，再執行 c4a_e50_ext.py。
+        E50 核可（D-108 ②；不程式化，由 MON 人工執行；第 ⑧ 點依 MON_AUDIT_B2 n11、D-109 加入）。每版 E50 須逐點通過下列檢核表才為「MON 核可版」：
+          ① 四檔（e50_ext.csv、trading_days_ext.txt、MANIFEST_D_C4A.json、旁檔）同一時戳，sha 與 MANIFEST_D_C4A.json 相符；旁檔 approval_mode＝production、version 不含 TEST；
+          ② benchlib.load_extension 實際載入成功；表頭、ISO 遞增無重複；錨列逐字相同；
+          ③ 旁檔 inputs 所列日 K 月檔 sha 皆在 MON_SIGNOFF_DAILY.txt；
+          ④ 與前一核可版重疊日期 adj 相對差 ＞0.1% 之日逐筆列出；評估窗內 ＞5 日或任一 ＞1% →「未完成（輸入不符）」（同上，套 1.4(g) 匯率門檻）；
+          ⑤ 旁檔 snapshot_check 有涉 0050 之差異 → 該版不核可（D-104 ⑥）；
+          ⑥ 核可紀錄以「E50-SIGNOFF <mon_utc> <MON 代號> <MANIFEST_D_C4A.json 相對路徑> <其 sha256>」寫入 MON 擁有之 agents/c4a/MON_SIGNOFF_E50.txt，
+             每次追加後由總監 commit（比照 D-108 ①）；揭露：此清單目前無任何程式讀取，純屬人工紀錄（B2 m3 評語）；
+          ⑦ 評估取截止時點前最新核可版；評估日後第 20 個市場交易日仍無涵蓋評估窗末日之核可版 → 終局「未完成（輸入不符）」（1.4(h)）；
+          ⑧ MON 以同一批已簽日 K 與封存重跑 c4a_e50_ext.py（e50_ext.csv 內容不含時戳，具決定性），比對 e50_ext.csv 與 trading_days_ext.txt 之 sha 與受檢版相同；
+             並核對引擎 F 段凍結列（7.1）之 manifest_d_sha256 存在於 MON_SIGNOFF_E50.txt（防「測試產出改名、改旁檔」之偽造；旁檔 approval_mode 為純文字，可被改）。
+          任一點不通過 → 該版不核可。
+    (e) 本文件所稱 MANIFEST_D 一律指評估所用 E50 核可版的 MANIFEST_D_C4A.json。F 段市場日曆＝其 IDX；基期 B＝該 IDX 中 2027-02 月最後一個日期（15.2 順延時，為 15.2 所定月份的最後一個日期）。
+
+二、撰寫前讀過與做過的一切（揭露）
+------------------------------------------------------------------------------------------
+2.1 v1.0 已讀（見 v1.0 第二節，不重列）。v1.1 另讀：agents/c4a/MON_AUDIT1.txt 全文；DECISIONS D-076～D-082、D-090～D-093 各列；agents/c4d/V_F10.txt 第 1～30 行（V 估算方法先例）；
+    agents/c4d/PREREG_v2.0_DRAFT.txt 中 N_FWD、k 相關行（grep）；datagov_finance_datasets.json 中 FTDOpenData015、EG51D01、BP01D01 三個網址（grep）；raw/ext_usmkt/fetch_usmkt.py 第 55～64 行；
+    agents/data02_collect/fetch_macro.py 的 PICK、sleep 相關行（grep）。
+    v1.2 另讀：agents/c4a/MON_AUDIT2.txt 全文；DECISIONS D-094 列。
+    v1.3 另讀：agents/c4a/MON_AUDIT3.txt 全文；DECISIONS D-095 列；benchmark/benchlib.py 第 90～200 行（load_extension、load_calendar_and_e50）；
+    e50_spliced.csv 表頭與末 5 列的位數格式（只看整數與小數位數，未看數值）。
+    v1.4 另讀：agents/c4a/MON_AUDIT4.txt 全文；DECISIONS D-096 列。
+    v1.5 另讀：agents/c4a/MON_AUDIT5.txt 全文；DECISIONS D-097 列；raw/twt49u/README.md 第 1～20 行、raw/twse_reduce/README.md 全文與 build_info.json 前 30 行（只看來源與欄位說明，未讀事件檔）。
+    v1.6 另讀：DECISIONS D-098、D-099 列。
+    v1.7 另讀：agents/c4a/MON_AUDIT6.txt 全文；DECISIONS D-100、D-101 列。
+    v1.8 另讀：agents/c4a/MON_AUDIT7.txt（第五、六節）、MON_AUDIT_B2.txt 全文、FIX_B1_NOTES.txt 全文、SRC_NAMING_15_1_0.txt 全文；MON_AUDIT_B1.txt 中 m5、n3、n4、n8 各行（grep）；
+    DECISIONS D-097、D-102～D-109 列；agents/c4a/forward/tools/c4a_e50_ext.py 中 halt 相關行與 c4a_fetch.py 中 holiday 相關行（grep，只為確認 D-104 ④、D-106 ④ 之文字，未改程式）；
+    raw/official/twse_holiday/20261207/ 檔名清單與各檔 sha256（sha256sum，未讀內容）。
+    v1.9 另讀：agents/c4a/MON_AUDIT_P8.txt 全文、PREREG_v1.8_CHANGES.txt 全文；DECISIONS D-110、D-111 列；agents/c4a/forward/tools/c4a_fetch.py 中 DEC_ROW_RX、PREREG_REL、APPROVAL_NEG、PO_NEG、
+    gate_check_decisions、tf_row、owner_approval、spec_gate 各行與 c4a_engine.py、c4a_e50_ext.py 中 spec_gate 呼叫行（grep／sed 唯讀，未執行、未改程式）；DECISIONS 中 OWNER-APPROVAL 起首行數與 CODE_C4A.sha256 字樣列數（grep -c）。
+    v1.10 另讀：DECISIONS D-112 列（grep）；DECISIONS 中 OWNER-APPROVAL 起首行數與 CODE_C4A.sha256 字樣列數（grep -c）；未另讀程式。
+    v1.11 另讀：agents/c4a/MON_AUDIT_P8R.txt 全文；DECISIONS D-113、D-114 列（grep）；DECISIONS 各列議題欄（以短程式解析第 3 欄，只看是否含 CODE_C4A.sha256）；未另讀程式。
+    v1.12 另讀：DECISIONS D-115 列（grep）；SRC_NAMING_15_1_0.txt sha256（sha256sum）；未另讀程式。
+    v1.13 另讀：agents/c4a/MON_AUDIT_P8R2.txt、FIX_P8_NOTES.txt、MON_AUDIT_C2.txt 全文、MON_AUDIT_C1.txt 之 n4、n5 段；DECISIONS D-092～D-121、D-135、D-144 列與 OWNER-APPROVAL 列（grep）；
+    agents/c4a/forward/tools/c4a_fetch.py 中 tf_row、owner_approval、gate_check_pycache、load_config_at、load_holidays 與常數各行（grep／sed 唯讀；另以 -X pycache_prefix 唯讀匯入後對真實 DECISIONS 呼叫 tf_row、owner_approval、decision_topic，未改程式、未寫檔）；
+    agents/c4a/forward/config.json（位元組）；governance/trial_registry.csv（題目、家族、計入試驗數、保存序列數估、累計 N 各欄）、GOV06_RECON.md 中 N_upper 行（grep）；governance/mtlib.py 之 psr、expected_max_sr、dsr；
+    governance/C3_V_VALUES_v11.txt、MIX05_V_VALUES_v11.txt 中 S120、S137、LONG-S137 之判欄條數與檔案 sha 各行（grep）；governance/c3_v_calc_v11.py 檔頭說明與函式清單；agents/c4d/V_F10.txt 第 1～40 行（V 估算格式先例）；
+    raw/official/twse_holiday/20261207/twse_holidaySchedule_2027.json 全文與 SHA256SUMS。未讀任何 F08 序列檔內容（只對三檔做 sha256sum）、未讀任何匯率、殖利率或價格數值。
+2.2 非盲揭露：同 v1.0 2.2（F08 已知結論與 0050、B-VOL15 Sharpe 量級；匯率與 CMT 檔首末數列；LONG-S137 用過匯率換算）。v1.1～v1.13 起草者都沒有新增任何接觸。
+2.3 未讀：live_tracking、agents/o_forward_infra_live、agents/mix05/forward、名稱含 NEW-06 的任何檔、MIX-07 系列、F08 各題的 FINDINGS 與序列、任何 nav 或報酬序列。
+2.4 計算：mtlib 反解（常態 γ3＝0、γ4＝3、日、√252），驗算重現 C4-B 8.5（N 288：T 490 → 6.6162）與 MON-C4A-A1 第二節（N 22：T 490 → 4.8365、T 450 → 4.89；N 650：T 490 → 7.0865）；MDE 封閉式。
+    v1.13 重算（同一方法；mtlib sha 不變）：重現上列 T 490／450 各值與 v1.12 8.5 表原有各格（全部相符）；新算全帳 N 6,482、N_upper 12,013 兩欄與 T 209 一列；11.1 MDE 表重算相符。明細與代入值見 agents/c4a/V_VALUES_C4A_DRAFT.txt。
+2.5 他人於程式開發與稽核中之接觸（轉記各報告自述，供 MON-C4A-F0 (4) 核對；本文件起草者未接觸）：
+    (a) D-104（T4）：資料組以真實上游乾跑 c4a_e50_ext.py（唯讀共用日 K、非核可版），e50 16 列至 2026-12-11、官方快照差異 0；暫存已刪。屬 0050 價格資料處理，未計算任何策略報酬。
+    (b) D-105（T1）：D 段只做輸入乾跑（列數、缺值、權重逐位元核對），未計算任何 nav 或報酬。
+    (c) D-106（T3）：讀表頭時意外看到兩檔匯率鎖定檔首末數列之匯率水準值（非報酬；與 2.2 已揭露之接觸同類）；12.1 第二來源比對只算計數。
+    (d) D-108（修正小組）：測試讀鎖定檔表頭、2026-11-20 以前日期欄、par_yield 表頭與 Date 欄、twse_reduce reason 欄、e50 錨值；未計算任何 nav、報酬或績效。
+    (e) D-109（MON-C4A-B2）：依 D-105 ①，以真實 D 段在記憶體中比較 q≡0 之 simulate_fx 與 benchlib_v14.b_vol（成本倍數 1.0、2.0）之 nav、ret、x、cost、traded_value
+        逐日 float64 位元，只輸出「差異日數 0」，未檢視、未輸出任何數值；未載入 7232 匯率檔。q≡0 即 B-VOL 本身，不是 A1～A3，亦無美元腿；此核對係 D-105 ① 事前裁定之稽核項目。
+        是否觸及 6.3(a) 由 MON-C4A-F0 (4) 依 6.3(b) 判定並記錄（起草者不代為判定）。
+    (f) D-117～D-121（修正小組、MON-C4A-C1、MON-C4A-C2）：各報告自述未以真實資料執行 simulate_fx 或 run_cell、未讀任何價格、匯率或殖利率數值（測試內建之鎖定檔解析測試除外，未輸出數值）；
+        只以合成 DECISIONS 與真實 DECISIONS（唯讀）測試閘門。
+
+三、經濟假設（事前寫定；不引用任何績效數字；同 v1.0）
+------------------------------------------------------------------------------------------
+3.1 機制：台股急跌多伴隨外資匯出、新台幣貶值；持美元現金的那一塊在台股下跌時以新台幣計會升值，抵銷部分股票損失。美元現金存續期為零，不會像美債在升息年與台股同跌（F08 已知結論）。
+    規格 U1 另有美元對新台幣的正利差；規格 U0 不計任何利息，美元腿只靠匯率，對 B-VOL 的新台幣利息是負的持有成本（取嚴）。
+3.2 為何只換 1−w：w 規則與 B-VOL 相同，使本題對 B-VOL 的差異只剩「非股票腿是美元還是新台幣」；不引入任何擇時參數。
+3.3 可能不成立的理由：(a) 避險來得晚——w 只在月底依 63 日波動調整；平時 w 接近 1，美元腿很小；(b) 新台幣結構性升值；(c) 利差反轉（U1）或負持有成本（U0）；
+    (d) 匯率波動使策略波動與回撤不一定比 B-VOL 小；(e) 換匯成本與代理利率失真；(f) 股匯同跌（以新台幣計美元腿虧）。
+3.4 可否證的方向性預測：(i) 0050 月報酬為負的月份，A1 對 B-VOL15 的超額報酬平均為正；(ii) A1 對 B-VOL 的 Sharpe 差為正、月底最大回撤不深於 B-VOL。判定一律依第七、八節。
+
+四、規則（A1 主候選；全部寫死）
+------------------------------------------------------------------------------------------
+4.0 規格決定（唯一、機械）：T_F＝符合 (iv) 之 C4-A 定版列記入 DECISIONS 的 UTC 時刻（以該列所在 commit 之 committer 時間（UTC）且已 push 為準；D-111 ①、MON_AUDIT_P8R n2）。T_F 時 DECISIONS 已有符合下列 (i)～(iii) 之 OWNER-APPROVAL 專用列 → 規格 U1；
+    否則（不同意、未決定，或該列晚於 T_F）→ 規格 U0。定版列依 (iv) 以「美元腿：U0」或「美元腿：U1」寫明規格；T_F 之後任何核准或撤銷都不改變本題規格。D 段與 F 段用同一規格。DECISIONS 日期欄一律為台北日期；4.0 之日期比較只用日期欄（MON_AUDIT_P8R n2）。
+    「產品擁有者核准列」之認定（D-107 B2、D-109 n13／n15、D-111；任何一般 D 列一律不算，見 (i)）：
+      (i) 只認產品擁有者本人回覆後、由總監逐字登錄於 DECISIONS 之獨立一列，格式逐欄為
+            「| OWNER-APPROVAL | <核准日期 YYYY-MM-DD> | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | <核准人> |」（該行以此標記起首）；
+          總監收到回覆後，於下一次 DECISIONS commit 登錄；已收到回覆而未登錄時，不得寫 T_F；收件時間另記（MON_AUDIT_P8 n4）。
+          撤銷以同一標記之獨立一列記入：第 4 欄照抄核准句，第 5 欄寫「<核准人> 撤銷」（MON_AUDIT_P8 m4）。撤銷從嚴（D-112 ①）：撤銷列位於定版列之前、日期早於或等於定版列日期即生效（同日亦生效，偏向 U0）。
+          判定：取位於定版列之前之 C4-A OWNER-APPROVAL 列中，「核准列日期嚴格早於定版列日期」或「撤銷列（第 5 欄含「撤銷」或整列含 PO_NEG 任一詞者）日期早於或等於定版列日期」者之最後一列；
+          該列為撤銷列、第 4 欄非核准句或整列含 PO_NEG 任一詞 → 未核准（程式須依此判定，15.1(3b)；D-112 ①）。
+          定版列之前之 C4-A OWNER-APPROVAL 列，日期須依行序不遞減，且不得晚於定版列日期；不符 → 程式拒跑，不論 config 為 U0 或 U1、正式或測試模式（MON_AUDIT_P8R m3；MON_AUDIT_P8R2 m4 從嚴）。
+          以「| OWNER-APPROVAL |」起首而格式不符之列亦同：不論 U0／U1、正式或測試模式一律拒跑（程式 spec_gate 於兩種規格下都呼叫 owner_approval；FIX_P8_NOTES 第四節 6）。
+          揭露（D-115 ③）：OWNER 列只由總監依產品擁有者原話登錄，錯置屬治理錯誤；因此造成之拒跑（U0 亦同；正式、測試模式皆拒跑）可能使評估日記「未完成」，須於前推報告揭露停擺期間與原因。
+          任何說明、引用或程式碼區塊內之同名標記、任何一般 D 列（含 D-106、D-107 等引述核准句之列）一律無效（程式殘餘見 14.19）。
+      (ii) 須位於定版列之前，且核准日期嚴格早於定版列日期（同日不算；撤銷列同日亦生效，見 (i)）；整列不得含 PO_NEG 任一詞（查無、未核准、不核准、不同意、撤銷、尚未、未決、否決、停用、駁回、暫停；與 c4a_fetch.py PO_NEG 逐字同序；
+           PO_NEG 比 APPROVAL_NEG 多「查無」、少「不予核准」）；他題之核准列不算。
+      (iii) 本中心 DECISIONS 中，除產品擁有者本人核准／撤銷列外，任何行不得以「| OWNER-APPROVAL |」起首；MON 於 F0 (5) 核對該列格式與 commit，並於 13.2 (8)（寫定版列當下）以 git 歷史核對該列之 commit 早於定版列之 commit（D-111 ②）。
+      (iv) 定版列（T_F 列）＝一列獨立的 C4-A 定版列（D-111 ①）：事件欄（DECISIONS 表頭之「議題」欄）以「C4-A 定版列」起首，含「PREREG sha256 <定版檔全長 sha256>」與 config.json sha256；
+           美元腿只以正面寫法記為「美元腿：U0」或「美元腿：U1」，全列恰出現一次，不寫理由（D-111 ③）；全列不得引用任何否定語句，至少不得含 APPROVAL_NEG（13.3）、PO_NEG（(ii)）任一詞；
+           不得提及 CODE_C4A.sha256 檔名（D-111 ②）；不得與核定列或其他事項合併。採 U0 之理由如需記錄，另記於別列，該列不得含全長定版 sha、不得以「| OWNER-APPROVAL |」起首、不得提及 CODE_C4A.sha256。
+           T_F 之前任何 DECISIONS 列（含 15.1(3b) 改常數、(3c) MON 審程式差異、(3d) CODE_C4A 核定列）提到定版檔時，只准寫檔名 PREREG_C4A_FINAL.txt 與 sha 前 12 碼，不得寫全長 sha（D-111 ①）；F0 (5) 核對。
+           DECISIONS 中議題欄以「C4-A 定版列」起首之列只得有一列；兩列以上 → 拒跑（與程式需求 P2 同口徑；MON_AUDIT_P8R n5）。
+           程式較嚴之寫法要求（FIX_P8_NOTES 第四節 1；D-117、D-118 ④；照實作）：定版列須逐字含「PREREG sha256 <定版檔全長 sha256>」，並恰一處「config.json sha256 <64 位小寫 hex>」（須等於 config.json 實檔與核准檔所列之 sha）；
+           「美元腿」字樣全列只得出現一次（即「美元腿：U0」或「美元腿：U1」那一次，全形冒號；不得另寫「美元腿不計息」等字，亦不得寫「採 U0／採 U1」）；任一不符 → 拒跑。
+           逐字範本：「| <台北日期> | D-nnn | C4-A 定版列 | … | PREREG sha256 <全長>；config.json sha256 <全長>；美元腿：U1 | … | … |」（規格為 U0 時末項寫「美元腿：U0」）。
+           測試模式（FIX_P8_NOTES 第四節 7）：測試模式不強制定版列存在，但定版列存在時一樣做上列全部核對。
+           程式執行（D-119 ②，較本款前段文字嚴）：定版列之前，DECISIONS 任何一行（不限一般 D 列，含 OWNER-APPROVAL 列、程式碼區塊與非表格行，亦不限本題之列）含定版檔全長 sha256 → 三支程式正式、測試模式一律拒跑；
+           無定版列時，全檔任何一行含之即拒跑。故定版檔全長 sha256 在 T_F 之前不得寫入 DECISIONS 任何位置（含草稿或定版檔收件列）；寫定版列當下依 13.2 (8) 實跑核對（D-121 ②）。
+      (v) 正式執行時三支程式皆要求定版列存在且所寫規格（「美元腿：U0」或「美元腿：U1」）與 config.json 一致，否則拒跑（D-109 m10）；T_F 之前三支程式一律只在測試模式執行（D-110 ③、D-111 ②）。
+    現況：至 D-145，DECISIONS 以「| OWNER-APPROVAL |」起首者恰 1 行（v1.13 起草時 grep 實測；第 139 行，核准日期 2026-12-17、題目 C4-A、第 4 欄為 (i) 之核准句、核准人「產品擁有者」，逐欄符合 (i)；
+    D-135 ② 記錄產品擁有者原話與總監登錄）。以 c4a_fetch.owner_approval 唯讀執行：無格式拒跑；因尚無定版列，程式現回「U1 不成立（無 T_F）」，屬預期。
+    依 (ii)，定版列日期須為 2026-12-18 或之後，且其前無生效之撤銷列，T_F 時規格即為 U1；T_F 前不得有任何以該標記起首之其他行（(iii)）。
+| 代號 | 項目 | 規則（凍結） |
+| R-01 | 0050 曝險 w | vol＝benchlib_v14.realized_vol(D.IDX, D.e50, 63)；w＝benchlib_v14.vol_target_weights(vol, D.dec, 0.15)（cap 1、floor 0）。判斷日＝D.dec（基期＋各月最後市場交易日）。與 benchlib_v14.b_vol(D, 0.15) 的 w 逐位元相同。**vol 缺值 → w 為 NaN，該判斷日 0050 與美元都不調整（q 同步為 NaN；與 simulate 的 exec_at 略過 NaN 一致）。** |
+| R-02 | 非股票腿 | A1：目標美元比重 q＝(1−w)×1.0；新台幣現金＝0。（A2、A3 見第五節） |
+| R-03 | 成交時點 | 判斷日 d 收盤決定，於 d＋1 市場交易日收盤同時調整 0050 與美元（lag 1）；0050 停牌則整筆（含換匯）順延到下一個 0050 成交日（同 benchlib simulate）。 |
+| R-04 | 起始 | 基期收盤全新台幣現金；第一次判斷日＝基期，於下一個市場交易日收盤建倉。 |
+| R-05 | 匯率 S(t) | 7232「NTD/USD」第 t 個市場交易日當日值（十進位字串讀入後轉 float64）；2026-12-04 以後的值依 1.4(g)。該日無值 → 用最近一個較早的值（只影響估值），計數揭露；連續 >5 個市場交易日或評估窗內 >1% 的日數無值 →「未完成（輸入不符）」。**只在需要時讀 S：見 4.1 (ii)。** 實作口徑（D-105 ③④⑪）：「較早的值」＝市場日曆上最近一個有值交易日；上限各項取嚴算（窗前延續之缺值計入）；7232 空白欄視為無值，「-」等非十進位字串記「未完成（輸入不符）」。 |
+| R-06 | 美元利率 | **U0：R_usd≡0**，本列其餘文字不適用。**U1：** R_usd(t)＝max(0, CMT3M(τ)−0.75)／100，τ＝美國日期嚴格早於 IDX[t−1]（台北日期）的最近一筆「3 Mo」值；美元日報酬（美元計）＝(1＋R_usd(t))^(日曆天數(t−1→t)/365)−1；τ 與 IDX[t−1] 差 >10 個日曆天 →「未完成（輸入不符）」。0.75 個百分點＝國內銀行美元存款相對美國國庫券的利差代理，本版寫死。揭露：CMT 為債券等值殖利率，以 365 日複利換算有微小口徑差異，不調整。實作口徑（D-105 ⑤，只限 U1）：τ 的 10 日核對套用評估窗每一日；5.2「不扣 0.75」變體照條文逐字為 R_usd＝CMT3M／100（無 0 下限）。 |
+| R-07 | 換匯成本 | **D-092 ② 總監核定本題專用**：每次調整 c_fx＝0.0020×|q−u|×NAV（換入、換出同費率，單向計）。COST_RULES 日後修訂不回溯。成本×2 版只報告（5.2）。 |
+| R-08 | 0050 成本 | benchlib_v14.etf_trade_cost，以調整前 |w−x|×NAV 計。 |
+| R-09 | 新台幣現金 | benchlib rf（A13Rate；2025-11 後沿用最後值）。 |
+| R-10 | 資料時點（PIT） | 決策（w、q）只用 0050 含息收盤（t 日以前）；匯率與美元利率只用於估值與計息，不進入任何決策。美元利率只用 t−1 時已公布值。匯率取 16:00 收盤、0050 取 13:30 收盤，時差只影響估值，揭露不調整。 |
+| R-11 | 稅 | 利息與匯兌損益不計稅（與 benchlib 新台幣 rf 一致）；揭露。 |
+4.1 引擎（新寫，只用合成資料開發與測試，經 MON-C4A-B 稽核、sha 寫入 agents/c4a/CODE_C4A.sha256 後才可用真實資料）：
+      simulate_fx(IDX, C, TRADED, rf, S, ru, targets, lag＝1, t0, capital＝1e7, cost_mult＝1.0, c_fx＝0.0020)；U0 時 ru≡0。
+      狀態 NAV、x（0050 占比）、u（美元占比）；t＞t0：E＝NAV·x·(C[t]/C[t−1])；K＝NAV·(1−x−u)·(1＋rf[t])；
+      (i) u＝0 時 U＝0，**不讀 S[t]、S[t−1]**；u＞0 時 U＝NAV·u·(1＋ru[t])·S[t]/S[t−1]；NAV＝E＋K＋U；x＝E/NAV；u＝U/NAV。
+      (ii) S 只在 u＞0（前一日持有美元）或成交日 q＞0 時讀取；D 段基期 2007-12-31 u＝0，不需要 S(2007-12-31)；第一次買美元在 2008-01-02 收盤，用 S(2008-01-02)。
+          需要讀 S 而 R-05 回補後仍無值（例如某段首日之前沒有任何值）→「未完成（輸入不符）」，不得以其他來源補。
+      成交日：c＝etf_trade_cost(|w−x|·NAV, sign(w−x), mult＝cost_mult)＋cost_mult·c_fx·|q−u|·NAV；NAV−＝c；x＝w；u＝q。
+      驗收條件：q≡0 時輸出 nav 與 benchlib_v14.b_vol(D, 0.15)['nav'] 逐位元相同；合成測試至少含：q≡0 等價、基期與首日 S 為 NaN 而 u＝0、匯率缺值回補與上限、
+      U1 的 CMT 缺值與 τ 規則、停牌順延、vol 缺值（w、q 同時 NaN）、換匯成本、U0 時 ru≡0。
+      D 段：D＝benchlib_v14.Data('2007-12-31')；F 段：D＝benchlib.Data(基期 B, ext＝MANIFEST_D_C4A.json)（1.5(e)，本題另備，不與其他題共用）＋MANIFEST_FX。
+      實作與驗收狀態（D-105、D-107～D-109）：程式 agents/c4a/forward/tools/c4a_engine.py；E 依 benchlib 運算式實作（與上式數學等價，為逐位元驗收所需；D-105 ②）。
+      核准前不得以真實資料執行 simulate_fx（D-105 ①）。q≡0 與 benchlib_v14.b_vol 之真實 D 段逐位元等價核對已由 MON-C4A-B2 完成：成本倍數 1.0、2.0 兩組，
+      nav、ret、x、cost、traded_value 逐日差異日數皆為 0（D-109；只輸出差異是否為 0，見 2.5(e)）；若 15.1(3) 之程式修改觸及 simulate_fx、build_targets 或所用 benchlib_v14 路徑，須重做。
+      正式 F 段 fx（U1 另 cmt）與 MANIFEST_FX sha 由引擎自 MANIFEST_FX 簽核核可版組成，呼叫端給入即拒跑；正式 D 段 U1 自讀 1.2 鎖定之 par_yield 並核串接 sha（D-107 m1、m2）。
+      F 段 ext（E50）仍由呼叫端給入，由 1.5(d) 檢核表 ⑦⑧ 與 7.1 MON 獨立重建把關（殘餘見 14.18）。
+4.2 不採用：任何依匯率、利差、波動或總經訊號調整美元比重的擇時規則；遠期避險；外幣定存鎖期（假設可隨時換匯、無提前解約損失）。
+
+五、格點與試驗數
+------------------------------------------------------------------------------------------
+5.1 | 格 | 規則 | 角色 |
+    | **A1 BVOL15-USD** | R-01～R-11；q＝1−w | **唯一預先指定判定候選** |
+    | A2 BVOL15-USD50 | 同 A1，q＝0.5·(1−w)，其餘新台幣現金 | 只報告（F 段執行），計入 N |
+    | A3 FIX70-USD30 | 每個判斷日目標 w＝0.70、q＝0.30（固定比重，月底再平衡），其餘同 A1 | 只報告（F 段執行），計入 N |
+    任何時候不得以 A2、A3 替換 A1，不得事後新增格；A2、A3 的任何結果不得作為本題通過證據。
+5.2 帳本計數（比照 D-018 Q5、D-044 Q6「同格跨段各計一次」）：
+    正式 N：D 段閘門只跑 A1，**＋1**（列 C4-A-D，閘門執行前追加）；F 段 A1～A3，**＋3**（列 C4-A-F，定版時追加）。
+    N_upper（只報告的敏感度序列，D-051「含事後變體」；只跑 A1；寫死）：
+      | 敏感度序列 | 規格 | D 段 | F 段 |
+      | 成本×2（0050 成本與 c_fx 同乘 2） | U0、U1 | ＋1 | ＋1 |
+      | 美元利率不扣 0.75（R_usd＝CMT3M／100） | 只限 U1 | ＋1 | ＋1 |
+      | 美元利率＝0 | 只限 U1 | ＋1 | ＋1 |
+    即 U0 每段 N_upper＋1、U1 每段＋3。不產生其他敏感度序列；「新台幣腿改用最新 A13Rate」**不產生序列**（A13Rate 不得更新，見 14.6），只作文字揭露。
+    由 GOV 依定版時已裁決帳尾追加（本文件不改帳本）。
+5.3 PBO：只有一個預先指定判定候選、無選格矩陣 →「不適用（無選擇）」（比照 C4-B 5.3）。
+
+六、判定資料、期間與角色
+------------------------------------------------------------------------------------------
+| 段 | 期間 | 日數 | 角色 |
+| D 段 | 基期 2007-12-31；2008-01-02～2026-11-20 | 4,637 | **否證閘門（只能淘汰）**；已看過資料；全帳 N 只揭露；不構成任何通過證據 |
+| 空窗 | 2026-11-21～基期（含） | — | 不交易、不評估；6.3 讀取限制適用 |
+| F 段 | **基期 B＝2027-02 月最後市場交易日**（以 1.5(e) 的 IDX 唯一決定；預計 2027-02-26；15.2 順延時依 15.2）收盤全新台幣現金 1,000 萬元；strategy_start＝基期之後第一個市場交易日；首次建倉＝strategy_start 收盤 | 中期約 209／主評估約 450／最晚約 950（實際值依市場日曆；中期 209 依 2027 年休市日檔計數，2028 年以後之休市日檔尚無，仍為估計，見 8.5 註） | **主要判定** |
+6.1 D 段閘門 P0（A1；只能淘汰）。記號：r^D＝A1 在 D 段扣成本日報酬（去基期列）；m＝benchlib_v14.metrics(r^D, rf^D, '2007-12-31')；
+    rf^D＝pd.Series(Data('2007-12-31').rf, index＝IDX) 切至 D 窗；BV15＝benchlib_v14.b_vol(Data('2007-12-31'), 0.15)['ret'].iloc[1:]；
+    σ*_D＝benchlib_v14.sigma_star_from_returns(r^D, '2007-12-31', '2026-11-20')[0]（須 [1]＝4,637）；BVσ＝b_vol(Data('2007-12-31'), σ*_D)['ret'].iloc[1:]。
+    G1 m['cagr'] ≥0.06；G2 m['mdd_monthend'] ≥−0.20；G3 m['n_loss_years'] ≤3 且 m['worst_year'] ≥−0.10（2026 部分年計入）；G4 m['pos12_share'] ≥0.80；G5 m['sharpe'] ≥0.8；
+    G6 benchlib_v14.compare(r^D, BV15, rf^D, '2007-12-31', calendar＝IDX)['sharpe_ann_diff'] ＞0；G7 同上以 BVσ 為基準 ＞0。
+    任一不成立 → 終局「不通過（D 段閘門）」；F 段照跑但全部欄位標「描述（題目已於 D 段閘門不通過）」，只作否證型前推紀錄，不得翻案。全部成立也**不構成任何通過證據**。
+    另報（只揭露）：S6 全帳 N、N_upper 的 DSR；5.2 的敏感度序列；A1 對 BV15 的分年超額與 0050 回撤段超額（3.4 (i)）；12.1 的第二來源比對（D 段同樣適用 12.1）。
+    執行時點：定版後、C4-A-D 列追加且引擎經 MON-C4A-B 稽核後；**不晚於 2027-06-30**，逾期 →「未完成（未執行）」，對外視同未達標，之後照跑、late＝true。
+6.2 F 段起點：基期 B 固定為 2027-02 月最後市場交易日（D-093 B1；15.2 順延時依 15.2），與 MIX-05、C4-B（基期 2026-12-31）不同基期，只在重疊段比較（第九節）。D 段閘門結果不影響 F 段起點與規則。
+6.3 定版前禁止計算（D-094 J1，恢復 v1.0 13.2(4) 口徑）與「讀取」定義：
+    (a) **定版前任何人不得計算 A1～A3 在任何期間（含 D 段、空窗、F 段）、任一規格（U0、U1）、任一敏感度版本的報酬或績效指標**，也不得計算美元腿對新台幣腿在任何期間的報酬比較。
+        只含匯率、利率、0050 價格的資料檔抓取、1.4(f)／1.5(d) 核對與品質檢查不算計算報酬。
+    (b) 違反 (a) → 立即揭露（時間、人員、計算內容、看到的數字）並記入 DECISIONS；由 MON 判定是否作廢本版：
+        作廢 → 本版不得定版，結案並揭露；不作廢 → 照 (d) 處理，且違反所涉期間若含 2026-11-20 之後，F 段一律全帳 N。
+    (c) 定版後的「讀取」（比照 D-058）：讀取＝任何人計算或讀取 A1～A3 在 2026-11-20 之後任何期間的報酬序列或績效指標、美元腿對新台幣腿在該期間的任何報酬比較，
+        或為本題在該期間以 0050／匯率計算的任何策略績效。定版後、評估日以外發生讀取 → 揭露，該評估日改用全帳 N（只會更嚴）。D 段只在 6.1 閘門程序內計算。
+    (d) U0／U1 只由 4.0 決定，與任何計算結果無關；即使發生 (a) 的違反，也不得因此改變規格。
+
+七、基準、指標與判定（F 段）
+------------------------------------------------------------------------------------------
+7.1 序列與凍結（同 C4-B 7.1）：tE＝searchsorted(D.IDX, 評估日, side＝'right')−1；oos_end＝D.IDX[tE]；r＝nav.loc[D.IDX[t0]:D.IDX[tE]].pct_change() 去首列；strategy_start＝D.IDX[t0+1]。
+    產生後、計算任何指標前，把 {UTC、段、評估日、格、規格 U0／U1、strategy_start、末日、筆數、series_sha256、MANIFEST_D／MANIFEST_FX sha、程式 sha、PREREG sha（prereg_sha256；D-107 m6）} 追加寫入 agents/c4a/FREEZE_C4A.txt；
+    MON 獨立重建同一 sha 並確認收件後才可計算指標。延長評估日的序列前綴 sha 須等於前次凍結值。F 段凍結列之 manifest_d_sha256 須存在於 MON_SIGNOFF_E50.txt（1.5(d) ⑧）。
+7.2 σ*：DECL15（declared_sigma＝0.15，＝A1 的 w 規則目標）＋judge 自動 ex_post，都須打贏。凍結格式：BENCH01_TARGET_VOL_C4A＝0.1500（PREREG 宣告值，BENCH 2.5 例外路徑）。
+    揭露：declared 變體下 B-VOL15 與 A1 的 w 完全相同，此比較即「美元腿對新台幣腿」；美元腿增加匯率波動，ex_post 變體負責對齊。
+7.3 judge（每評估日一次；參數寫死）：
+      benchlib.judge(r, '2007-12-31', '2026-11-20', strategy_start, oos_end, strategy_start＝strategy_start, strategy_sha256＝SHA, declared_sigma＝0.15,
+                     p_adj＝P, p_adj_source＝SRC, with_sensitivity＝True, data_ext＝MANIFEST_D)
+    策略代號 C4A-BVOL15USD；excess 窗名依評估日年份：oosF2027（中期，基期至 2027-12-31）、oosF2028（主評估）、oosF2029、oosF2030。
+    P、SRC：T6 定版前一律 None（至多「暫定」）；之後＝T6 管線輸出（同 C4-B 7.3）。報告列 floors 全部欄位、beat_v15_rules、beat_provisional、各 variant 的 branch、failed、sigma_source、judge_core_sha256。
+7.4 第一關 B-VOL：BENCH v1.4／v1.5 第 4.3 節；所有 variant、所有底線全部打贏才算打贏。W1 用 p_eff＝max(原始 p, p_adj)。
+    必要條件（不需 T6）：每個 variant、每個 W1 所要求之鍵 X（BVOL、B0050、BVOL_REF 中，v1.5 與各底線分支的聯集；取不到底線分支時三鍵全部要求），min(1, 22·p_raw[X]) ≤0.05。
+7.5 第二關 0050：H1／H2 分支時 B-0050 依 BENCH 4.3 為必要條件；S／L 分支依 BENCH 4.4 報告。另報分年與 0050 回撤段。
+7.6 S1～S5（逐字沿用 C4-B 7.6：S1 cagr ≥0.06；S2 mdd_monthend ≥−0.20；S3 n_loss_years* ≤floor(3Y/19) 且 worst_year* ≥−0.10，Y≤6 容許虧損年 0；
+    S4 pos12_share ≥0.80；S5 sharpe ≥0.8；首年不完整年度補計規則同 C4-B 7.6）。
+7.7 S6：S6-r＝r−rf；S6-d＝對各基準 X 的 d 與 d̃，每個 variant 各算、取最小 DSR（第八節）。
+7.8 本題通過＝ D 段閘門 P0 全部成立 ∧ F 段 7.4 打贏（非暫定）∧ 7.5 所要求者 ∧ S1～S5 全部達標 ∧ S6（DSR_B）達標。
+    任一「未達標」「未完成」→ 不通過；禁止任何「任一基準／口徑／σ* 過即算」的聯集引用。T6 未於 2028-12-31 前記入 DECISIONS → 終局「未能驗證（T6 未交付）」。
+7.9 評估日、最低樣本、失敗結案條件（寫死）：
+    | 2027-12-31（中期；窗約 10 個月、T 約 209；該日為休市日，依 7.1 oos_end 預計為 2027-12-30） | 只描述；唯一例外為中期否證：A1 對 B-VOL15（declared）的累積超額 NAV_A1／NAV_BV15−1 ≤ −0.08 → 終局「不通過（中期否證）」並結案。只能淘汰，不能提早通過 |
+    | 2028-12-31（主評估） | 依 7.8 判定；不通過即結案 |
+    | 2029-12-31、2030-12-31 | 只在前一評估日「無法評估」時重算；**最晚 2030-12-31**，仍無法評估 →「未能驗證」 |
+    最低樣本：評估窗日報酬 n＜400 →「無法評估（樣本不足）」（中期必然）；S3 須至少 1 個完整日曆年；S4 滾動 12 月窗數 ≥12。
+    −0.08 的依據：1−w 平均約 0.2～0.4、新台幣匯率年波動約 4%～6%，年追蹤誤差約 1%～3%，10 個月 −8pp 約 3σ 以上；本版寫死，不得放寬。
+    執行期限：評估日之後第 20 個市場交易日（含）內，於 1.4(d) 評估排程取得全部所需核可版之後執行；**逾期即「未完成（輸入不符）」，為該評估日終局狀態，不得照跑**（D-094 N1；1.4(h)）。
+    其他日期不得以真實前推資料計算任何指標。
+    任何時點 A1 序列因資料或程式無法產生 →「未完成」，對外一律視同未達標（fail-closed）。
+
+八、多重測試（D-051；MT v1.3）
+------------------------------------------------------------------------------------------
+8.1 本題族群 N＝**22**（D-051「本題族群格數，含挑選的搜尋空間，取較嚴」；D-092 ①）。逐列核對（trial_registry.csv sha 6c0dff62…，帳尾序 343；MON-C4A-A1 第三節相符。v1.13 起草時重核：帳本 sha 8548a338…、帳尾序 361、N 6,478（D-144）；全帳本家族為 F08_CROSS_ASSET 者仍只有下列四列，計入試驗數合計 18，序 344～361 無 F08 列）：
+    | 序 | 題目 | 家族 | 計入試驗數 |
+    | 143 | S66 | F08_CROSS_ASSET | 0（描述／診斷，帳上不計；GOV 定版前確認，15.1(5)） |
+    | 197 | S120 | F08_CROSS_ASSET | 6 |
+    | 214 | S137 | F08_CROSS_ASSET | 6 |
+    | 220 | LONG-S137 | F08_CROSS_ASSET | 6 |
+    | F08 小計 | | | **18** |
+    | 本題 C4-A-D | | | 1 |
+    | 本題 C4-A-F | | | 3 |
+    | **合計** | | | **22** |
+    **只增不減**（比照 D-076 B1）：N＝max(22, 15.1(3a) 定稿時帳本 F08 計入試驗數合計＋4)（v1.13 起草時＝max(22, 18＋4)＝22；(3a) 定稿時與 F0 (2) 再核）；F0 (2) 核對該計數至定版時未變，變了就依 15.1(3a) 重新定稿（MON_AUDIT_P8R m5）。定版後 N 固定，不因任何結果改動。
+8.2 S6／DSR 欄：
+    | 欄 | 口徑 | N | 角色 |
+    | DSR_B | D-051 本題族群 | 22 | **判定欄** |
+    | DSR_B_sens | 敏感度 | 1、3 | 只報告 |
+    | DSR_A_full、DSR_A_upper | 全帳 | 判定時帳尾正式 N、N_upper | 並列揭露，不判定 |
+    | DSR_FWD | FWD-2027 族群（第九節） | **650**＝14（MIX-05）＋288（C4-B）＋326（C4-D，D-077 ①）＋22 | 中心層級欄（對外陳述約束） |
+8.3 V：V_ann＝max(3.48997654194804, V_F08)，每期＝V_ann／252。V_F08 估算規則（寫死；比照 D-080 V_F10）：
+    (a) GOV 以程式 agents/c4a/tools/c4a_v_calc.py（import governance/c3_v_calc_v11.py 與 governance/mix05_v_calc_v11.py 原檔，不修改）決定性產出 agents/c4a/V_F08.txt；
+    (b) 範圍＝帳本前 343 行中家族為 F08_CROSS_ASSET 且帳上有保存序列的列；序列在讀入後、任何計算前截至 2026-11-20；
+    (c) 讀法＝窗長 {490, 735, 980, 1225} × 覆蓋 {完整, ≥98%, min_obs24} × 成員 {(i), (ii)} × 頻率組 {日, 月, 日＋月} × 口徑 {V_abs, V_IR0050, V_IRBVOL_d, V_IRBVOL_dt}，終點固定窗＋滾動窗；
+    (d) **逐位置條數 ≥30 才可估（D-047）**，全部合格讀法取最大；沒有任何合格讀法 → V_F08「不可估」，V_ann＝3.48997654194804；
+    (e) V_F08.txt 與程式 sha 於定版前記入 DECISIONS（15.1(4)），V_ann 結果寫入定版版本正文；定版後不得依任何結果更改（MT 2.3）。
+    V_ann 現值（15.1(4)；v1.13 起草時）：**V_ann＝3.48997654194804**（每期 0.013849113261698572），依據為 V_F08 預期「不可估」——
+      governance/C3_V_VALUES_v11.txt 與 MIX05_V_VALUES_v11.txt（1.1 鎖定）所列 F08 有保存序列之列與判欄條數：LONG-S137 21 條、S120 1 條、S137 1 條，合計 23 條（成員 (i)、(ii) 皆以此為上限；
+      三個序列檔 sha256 與該兩檔所記相同；序 143 S66 無保存序列；帳本前 343 行未變，1.3）；任何讀法之逐位置條數至多 23 ＜ 30，依 (d) 無合格讀法 → V_F08「不可估」。
+      以上只依既有治理檔之條數推定，未讀任何 F08 序列；正式結果仍以 GOV 依 (a) 產出之 V_F08.txt 為準（v1.13 起草時尚未產出，agents/c4a/tools/ 不存在），
+      其與程式 sha 須於 (3a) 定稿前記入 DECISIONS；若與本推定不同，定版檔依實際值重寫本段與 8.5 表後才定稿。
+    另報 V_F 0.7962588181465327、0.25 敏感度（只報告）。8.5 表以 V_ann＝3.48997654194804 計算；若 V_F08 較大，定版版本以新值重算該表。
+8.4 p_adj：口徑 B（判定）p_B[X]＝max(p_raw[X], min(1, 22·p_raw[X]), 1−min DSR_B(d, d̃))；口徑 A（揭露）同 MIX-05 附帶報告 5.1(e)。T6 完成前 p_B 只作描述，judge 一律傳 None。
+8.5 DSR＝0.95 所需年化 SR̂（mtlib.dsr 反解；常態；√252；未用任何序列；F 段 T 依基期 B＝2027-02 月底估計，判定以實際 T 計算）：
+    | V（年化） | T（日） | N＝1 | N＝3 | **N＝22** | FWD 650 | 全帳 6,482 | N_upper 12,013 |
+    | 3.48997654194804（判定） | 209（中期，不判定；v1.12 估 205 時 N＝22 欄為 5.51） | 1.82 | 3.42 | **5.49** | 7.76 | 8.96 | 9.25 |
+    | 同上 | 440／450／460（主評估區間） | 1.25／1.23／1.22 | 2.85／2.84／2.82 | **4.90／4.89／4.88** | 7.16／7.14／7.13 | 8.34／8.33／8.31 | 8.63／8.62／8.60 |
+    | 同上 | 700 | 0.99 | 2.59 | **4.64** | 6.88 | 8.06 | 8.35 |
+    | 同上 | 940／950／960（最晚區間） | 0.85／0.85／0.84 | 2.45／2.45／2.44 | **4.50／4.49／4.49** | 6.74／6.73／6.73 | 7.92／7.91／7.91 | 8.20／8.20／8.19 |
+    | 同上 | 4,637（D 段，只揭露） | 0.38 | 1.98 | 4.02 | 6.25 | 7.42 | 7.70 |
+    | 0.7962588181465327（敏感度） | 450／950 | 1.23／0.85 | 2.00／1.61 | 2.98／2.59 | 4.05／3.65 | 4.61／4.21 | 4.74／4.35 |
+    | 0.25（敏感度） | 450／950 | 1.23／0.85 | 1.66／1.28 | 2.21／1.82 | 2.81／2.42 | 3.12／2.73 | 3.20／2.81 |
+    SR0（年化，V 3.49）：N 22＝3.63、N 650＝5.85、6,482＝7.01、12,013＝7.30。全帳 6,482／12,013＝v1.13 起草時帳尾 6,478／12,009（D-144）加本題 4（示意；一律以定版當時帳尾為準，判定以執行時帳尾）。
+    D-144 ④ 之 +5 更正列入帳後為 6,487／12,018；本題 U1 敏感度序列（每段 3、共 6，5.2）另計入 N_upper 後為 12,024；經重算，上表全帳與 N_upper 兩欄各格至小數 2 位皆不變。
+    T 註（依 1.4(d) 休市日檔 2027 年檔計數，只作估計）：基期 B 預計 2027-02-26；中期 T＝2027-03-02～2027-12-30 之市場交易日數＝209。主評估與最晚之 T 須 2028～2030 年休市日檔，v1.13 起草時尚無（資料不足）；
+    以每年約 241～247 個市場交易日估計，主評估 T 約 450～456（N 22 所需 4.89～4.88）、最晚 T 約 932～950（4.50～4.49），均在上表 440～460、940～960 區間附近；判定以實際 T 計算。
+
+九、與同一前推路徑的其他題目（FWD-2027 族群）
+------------------------------------------------------------------------------------------
+9.1 MIX-05（M3、M4）、C4-B、C4-D 與本題 F 段用同一條 0050 前推路徑與同一 B-VOL 規格；本題基期 B（未順延時＝2027-02 月底）晚於 MIX-05、C4-B（2026-12-31），只在重疊段可比。
+    本題與 B-VOL 只差現金腿，與 MIX-05、C4-B、C4-D 的結果可能同向相關。
+9.2 族群與中心層級欄（寫死，取嚴，不依各題定版順序）：k＝**5**（MIX-05 M3、M4、C4-B GAPUP、C4-D P、C4-A A1）；N_FWD＝**650**。
+    C4-D 不論何時定版、或未能定版而結案，本題 k 與 N_FWD 都不減少；日後加開題目只增不減。
+    (a) 本題判定依本題口徑（N 22）。(b) 中心層級欄：p_FWD＝min(1, 5·p_B)；DSR_FWD 用 N 650。對外「前推有策略通過」只能引用中心層級欄。
+    (c) 每個評估日揭露本題與各題在重疊段對 B-VOL 超額日報酬的相關與判定聯合表（只描述）。(d) 不得互引前推結果作證據。
+
+十、S6 門檻與通過先驗揭露
+------------------------------------------------------------------------------------------
+10.1 V 3.48997654194804、N 22 下所需年化 Sharpe：主評估（T 約 450）約 4.89；最晚（T 約 950）約 4.49；中心層級（N 650）約 7.14／6.73。
+10.2 A1 是 0050＋現金組合，S6-r 遠低於 4.5（0050 全期約 0.69）；S6-d（對 B-VOL 的資訊比率）也須約 4.5，A1 對 B-VOL 只差現金腿，量級不可能達到。S5（Sharpe ≥0.8）對 0050 類組合亦偏難（B-VOL15 全期 0.688）。
+10.3 **通過先驗實質為 0。**IDEA-C4「D-020 替代口徑下四年前推 1～3%」以 V 0.25、N 1～7 估算，在本文件的 V 與 N 下不成立。V、N 在任何 F 段資料產生前定版，不是看結果後改規則。
+10.4 本題定位為否證型前推紀錄：「不通過」只代表資料未提供證據；「通過」在 T6 完成前不可能出現。
+
+十一、檢定力與失敗模式（只用公式；不碰序列）
+------------------------------------------------------------------------------------------
+11.1 MDE（80% 檢定力，對 B-VOL 的年化 Sharpe 差）：SE_ann＝√(252·2(1−ρ)/T)；MDE＝(z_α＋0.842)·SE_ann。ρ 機制推估 0.95～0.99，只揭露、不影響判定。
+     | T | ρ | 只 W1（z 1.645） | 22·p（z 2.838） | 中心層級 5·22·p（z 3.317） |
+     | 450 | 0.95 | 0.59 | 0.87 | 0.98 |
+     | 450 | 0.99 | 0.26 | 0.39 | 0.44 |
+     | 950 | 0.95 | 0.41 | 0.60 | 0.68 |
+     | 950 | 0.99 | 0.18 | 0.27 | 0.30 |
+11.2 失敗模式（主觀，由高至低）：F1 S6 結構性不過；F2 S5／S3 不過；F3 T6 未交付 → 至多暫定；F4 D 段閘門 G5 或 G6 不過（U0 時美元腿不計息，G6 更難）；
+     F5 新台幣升值期 W2／中期否證；F6 資料程序（1.4 抓取被擋、格式改變、版本不一致、MANIFEST 未備）→「未完成」視同未達標；F7 A13Rate 凍結；F8 代理利率（U1）與換匯成本失真。
+
+十二、無法評估、未完成、未能驗證（逐字比照 C4-B 第十二節，下列為差異）
+------------------------------------------------------------------------------------------
+12.1 「未完成（輸入不符）」另含：MANIFEST_FX 未備妥或未經 MON 核可；R-05、R-06（U1）缺值上限被觸發；1.4(g) 版本不一致超限；1.4(h) 逾期；1.5(c)(d) 0050 延伸檔無法依規則產生、載入失敗或版本不一致超限；「3 Mo」欄名或單位改變（U1）；
+     已知限制（D-100；D-102 依 MON_AUDIT7 m1 改寫）：ETF 受益權單位分割（如 0050 於 2025 年之分割）不在 raw/twse_reduce、raw/twt49u 內，程式無從依 1.5(c) 處理；
+     若再發生，僅能由 1.5(d) 漲跌幅檢查偵出，偵出時該版不可用，評估日依 1.4(h) 記「未完成（輸入不符）」；m 大時可能偵測不到（1 拆 2 遇 m≥7、1 拆 4 遇 m≥14；見 1.5(d) 揭露）。屬已知限制；
+     **第二來源比對**：7232 與 EG51D01 銀行間收盤、7232 與 BP01D01 分別比對，**只比對兩者在同一日都有值的日期**；比對日缺值（含 EG51D01 落後未涵蓋窗尾）的日數另報，不計入門檻；
+     有值日中相對差 ＞0.1% 的日數超過「該對有值日數」的 1% → 未完成（差異本身照列揭露；R-05 仍用 7232，不得改用其他來源）。D 段閘門同樣適用本條。
+     實作口徑（D-106 ⑪）：相對差以 7232 為分母；正式評估時比對日一律取市場日曆 IDX；兩者皆無值時判通過並揭露（D-106 ⑪ 原文）。
+12.2 「未完成（未執行）」另含 D 段閘門逾 2027-06-30 未執行（6.1）。
+12.3 狀態值只限 C4-B 12.6 所列，另加「不通過（D 段閘門）」「不通過（中期否證）」兩個終局值。「未完成」各類在摘要與對外說明一律視同「未達標」。
+
+十三、執行紀律、MON 稽核點與待辦
+------------------------------------------------------------------------------------------
+13.1 不得事後改動：R-01～R-11、規格 U0／U1 的決定規則（4.0）、1.4(b) 兩種模式與 config.json 決定規則、1.5 0050 延伸規則（含遞推公式、停牌日息值併入規則、股權變動遞推式（R、k、C、D舊、D新與升降單位核對；於本題 R＝raw/twse_reduce 之 ref_price、C＝0，D-101 ⑵）、k、C 推導限制（D-098 ①；D-100 B1：n＝prev_close÷ref_price 取整數 n 或 1/n、k＝1÷n、以 prev_close 所在價位升降單位核對 ref_price×n）、reason 欄位逐字值（D-100 m2）、上游清單（D-098 ②）與漲跌幅檢查及其門檻 (1＋L)^m−1／1−(1−L)^m（D-098 ④）、上游指名（D-103）、升降單位檔位（D-104 ①）、Decimal 捨入與運算順序（D-104 ⑧）、E50 核可檢核表 ①～⑧（1.5(d)））、
+     產品擁有者核准列之認定（4.0 (i)～(v)）、核定列／定版後修正核准列／撤銷列之分類、位置與拒跑規則（13.3）、定版後程式修正之程序與限制（15.3 續 (a)～(g)）、MANIFEST_FX 雜湊鏈與 MON 簽核規則（1.4(c)(f)(g)）、格點與角色、起點、評估日、σ* 取法、V、N、基準、版本鎖、門檻、狀態定義、閘門條件、中期否證門檻、1.4 抓取與版本規則。
+     程式錯誤可修、規則不可改。
+13.2 稽核代號（D-096 n3）：MON-C4A-A4＝審 v1.2→v1.3 差異（D-096 已完成，阻擋 0）；MON-C4A-A5＝審 v1.3→v1.4 差異（D-097 已完成，阻擋 1，已於 v1.5 修正）；MON-C4A-A6＝一次審 v1.4→v1.6 全部差異（D-097 Q1、m1～m3、D-098 ①～④ 與 D-099 ⑴～⑶；D-100 已完成，阻擋 1，已於 v1.7 修正）；MON-C4A-A7＝審 v1.6→v1.7 差異（D-100；D-102 已完成，阻擋 0，可定版文字；次要 m1、m2 依 D-102 併入 v1.8、不再送審，F0 時順帶確認）。
+     v1.7→v1.8 差異由 MON-C4A-P8 只審差異（D-110 ①；D-102 兩項不另審）：不可核准（D-111；阻擋 B1～B3、次要 m1～m8、建議 n1～n6），已於 v1.9 依 D-111 ①～④ 處理；v1.9 再依 D-112 ①～③ 小改為 v1.10；依 D-112 ④、D-113 ③ 由 MON-C4A-P8R 一次審 v1.8→v1.10 全部改動：不可核准（D-114；阻擋 B1、B2，次要 m1～m6，建議 n1～n7），已於 v1.11 依 D-114 ①～③ 處理；依 D-114 ④ MON 只審 v1.10→v1.11 改動（MON_AUDIT_P8R n7）；v1.11 再依 D-115 ①～③ 小改為 v1.12，依 D-115 ④ 由 MON-C4A-P8R2 一次審 v1.10→v1.12：附條件核准（D-116；阻擋 0、次要 m1～m5、建議 n1～n4）；m1～m5 與 (4)(5) 數字併入 v1.13，依 D-116 ④ 由定版當日 MON-C4A-F0 確認，不再單獨送審。
+     MON-C4A-F0（定版當日、總監寫 C4-A 定版列之前；依 15.1 順序，F0 時 CODE_C4A 核定列已存在、定版列尚不存在）：(1) 第一節 sha 重測；(2) 8.1 帳本逐列核對；(3) 8.5、第十節以 mtlib 重算；(4) 確認定版時無任何 C4-A 序列、FREEZE_C4A.txt 不存在、
+     無人在任何期間計算過 A1～A3 的報酬（6.3(a)），若有違反依 6.3(b) 判定（含 2.5 所列他人接觸）；(5) 4.0 規格決定所需之 DECISIONS 核對：掃描所有以「| OWNER-APPROVAL |」起首之行（含程式碼區塊與引用區塊內者，14.19），
+     核對 4.0 (i)～(iii) 列格式與各該列 commit；T_F 前各列提到定版檔時未寫全長 sha（4.0 (iv)）；CODE_C4A 核定列格式，且議題欄含 CODE_C4A.sha256 之最後一列為一般核定列（13.3）；
+     (6) 與 MIX-05、C4-B、C4-D 無衝突；(7) D-102 兩項文字修正已落實（1.5(c)、12.1 ETF 分割真實路徑；第二十三節失效「同步：」列已刪），並確認 1.5(c) 股權變動遞推式之運算順序照實作（MON_AUDIT_P8 n3）；另確認 v1.13 對 MON_AUDIT_P8R2 m1～m5 之修正與 (4)(5) 數字（D-116 ④）；
+     (8) 寫定版列當下（定版列寫入後、commit＋push 前；D-111 ② 將「CODE_C4A 核定列早於定版列」之核對改於此時執行）：MON 核對定版列格式（4.0 (iv)）；CODE_C4A 核定列早於定版列（DECISIONS 行序與 commit）；
+         OWNER-APPROVAL 列（如有）之 commit 早於定版列之 commit；全長定版 sha 只出現於定版列；定版列未提及 CODE_C4A.sha256（4.0 (iv)）；議題欄含 CODE_C4A.sha256 之最後一列為一般核定列（議題以「C4-A 核准 CODE_C4A.sha256」起首）且行號小於定版列（13.3；D-112 ③、D-114 ①②）。不通過 → 不得 commit＋push，更正後重核。
+         實跑核對（D-121 ②）：寫定版列前，由 MON 以待 commit 之 DECISIONS 實際執行 c4a_fetch.tf_row 與一次閘門，確認不拒跑後才 commit＋push
+         （D-119 ② 從嚴版下，T_F 之前 DECISIONS 任何一行含全長定版 sha，T_F 之後三支程式即一律拒跑；4.0 (iv)）。
+13.3 MON-C4A-B（定版前）：引擎（4.1 合成測試）；抓取程式 c4a_fetch.py **兩種模式一起稽核**（F4 停用／啟用；網址寫死與百分比編碼、只寫 agents/c4a/forward/、不碰 raw/、
+     401／403／407／429／挑戰頁當日即停、每交易日最多一次、重試上限、20 個市場交易日逾期、版本單位與核可版選取、MANIFEST_FX 只追加、設定檔 sha 核對拒跑；以假伺服器或本機檔測試，不連網）；
+     0050 延伸程式 c4a_e50_ext.py（合成測試須含：以 benchlib.load_extension 實際載入延伸檔成功、除息日遞推、分割日（reason 為面額變更、同日無息值、n 推導核對通過；k＝1÷n，以 R＋k×C 為分母，不產生假報酬）、k 推導核對失敗（預期記未完成）、reason 非面額變更之分割（預期記未完成，D-099 ⑶）、分割日同日有息值（預期記未完成）、停止買賣期間除息併入生效日（預期記未完成）、現金減資（預期記未完成）（以上三案例預期依 D-099 ⑴⑵，測試未完成閘門）、停牌日跳過與 halt_days 列示、累積全檔與錨列逐字相同、無公告之超限日 → 該版不可用、停牌後首日合法累計漲跌 → 可用（D-098 ③））。並以實檔核對 raw/twse_reduce 欄位與面額變更 reason 逐字值（D-100 m2）。核准檔 agents/c4a/CODE_C4A.sha256（含 config.json sha）比照 D-071～D-073（路徑寫死、無測試旁路）。
+     進度（D-104～D-109）：MON-C4A-B1（D-107）不核准（阻擋 5）→ 修正（D-108；測試 154/154）→ MON-C4A-B2（D-109）可附條件核准、新阻擋 0；q≡0 真實 D 段逐位元等價核對逐日差異全為 0（4.1）。
+     附條件（D-109）：次要 m9（1.4(g)）、m10（4.0 (v)）與 PREREG 常數更新（D-105 ⑦、D-108 ④）須同一次修改完成，MON 審該差異後才產生 CODE_C4A.sha256（順序見 15.1(3)）；
+     B2 建議 n10、n16、n17、n18 併入同一次修改。MON 每次稽核與每次評估前確認 agents/c4a/forward/tools/ 與 benchmark/ 下無 __pycache__（B2 n18；D-118 ② m3），
+     並確認正式執行指令帶有 `-X pycache_prefix=/dev/null/c4a_no_pycache`（D-119 ①：三支程式之正式執行指令一律加此旗標，列為人工確認項）；
+     程式於正式模式另核對 sys._xoptions 之 pycache_prefix 等於該值，不符拒跑、測試模式不核（D-121 ①；與 P4 常數同一次修改送審，15.1(3b)）。範圍限制與副作用揭露見 14.20。
+     核准檔清單（D-108 ③由 MON-C4A-B2 決定、D-109 採用；九行，格式「<64 位小寫 hex>␣␣<相對路徑>」、ASCII、LF 結尾、依路徑碼位排序）：
+       agents/c4a/PREREG_C4A_FINAL.txt（定版檔，D-110 ⑤；檔名須與 c4a_fetch.py 之 PREREG_REL 逐字相同，15.1(3b)）、agents/c4a/SRC_NAMING_15_1_0.txt、agents/c4a/forward/config.json、
+       agents/c4a/forward/tools/c4a_e50_ext.py、c4a_engine.py、c4a_fetch.py、test_c4a_e50_ext.py、test_c4a_engine.py、test_c4a_fetch.py（後六者皆在 agents/c4a/forward/tools/ 下）。
+     程式較嚴（FIX_P8_NOTES 第四節 8；照實作）：核准檔必須列入上列九檔（缺一即拒跑），且其中 PREREG_C4A_FINAL.txt 一行之 sha 須等於 PREREG_SHA256、SRC_NAMING_15_1_0.txt 一行須等於 SRC_NAMING_SHA256
+     （一般核定列與定版後修正核准列皆然，不只 15.3 續所限之定版後修正）。
+     不得列入：approval_pin.txt、MANIFEST_FX.csv（含 .lock）、MON_SIGNOFF_FX.txt、MON_SIGNOFF_DAILY.txt、MON_SIGNOFF_E50.txt、FREEZE_C4A.txt、data/ 下任何檔（含 E50 版本與日 K 複本）、PREREG 草稿檔、稽核報告。
+     benchmark/benchlib*.py 不在核准檔內，由引擎 LOCKED 常數核對（1.1）。核定列與 approval_pin 之寫法比照 D-073：DECISIONS 核定列含「核准 CODE_C4A.sha256 <pin>」「approval_pin <pin 檔 sha>」，
+     核定列依議題欄（DECISIONS 表頭第 3 欄）起首前綴分類（D-114 ①；取代 v1.10 之「議題欄含『核准 CODE_C4A.sha256』」寫法）：
+       一般核定列：議題欄以「C4-A 核准 CODE_C4A.sha256」起首；只在定版列之前有效（正式模式下行號須小於定版列，D-112 ③）。
+       定版後修正核准列：議題欄以「C4-A 定版後修正核准 CODE_C4A.sha256」起首；只在定版列之後有效（定版列須存在），程序與附加條件見 15.3 續（D-113 ①）；T_F 後撤銷再恢復亦用此前綴（15.3 續 (g)，D-115 ①）。
+       撤銷列：議題欄以「C4-A 撤銷 CODE_C4A.sha256」起首；用於撤銷或暫停程式核准，一律導向拒跑（D-114 ②）；恢復執行須另寫有效之核定列（定版前為一般核定列、定版後為定版後修正核准列）。
+         撤銷列從嚴認定（D-116 ①）：同列含 CODE_C4A.sha256，且議題欄或裁決欄（第 5 欄）任一欄含「撤銷」者，一律視為撤銷列，程式拒跑；議題欄或裁決欄無法擷取（跳脫「\|」、欄數不足）時，全列含「撤銷」即視為撤銷列（FIX_P8_NOTES 第四節 10，程式取嚴）。
+     判定（D-114 ②，不得比現行程式寬）：取所有一般 D 列中議題欄含「CODE_C4A.sha256」之最後一列；該列若不是有效核定列（上列兩種核准前綴之一且位置有效、含「核准 CODE_C4A.sha256 <pin>」
+     「approval_pin <pin 檔 sha>」、全列不含 APPROVAL_NEG 任一詞（撤銷、停用、不予核准、不核准、未核准、駁回、否決、暫停、不同意、尚未、未決）），三支程式一律拒跑；撤銷列、其他前綴與格式不明之列皆屬之。
+     該最後一列（下稱 R）之後，若有任何一般 D 列在任何欄提到 CODE_C4A.sha256 → 拒跑（D-116 ①，m5 採（乙）從嚴）；故實際生效之列必為全檔最後一個提到 CODE_C4A.sha256 之一般 D 列，且對該列之要求不少於 D-109 版程式，不比其寬。
+     議題欄之擷取：以未跳脫之「|」切分取第 3 欄並去除首尾空白；議題欄為空或含跳脫之「\|」者不認作有效核定列（MON_AUDIT_P8R m2）。核定列與核准檔、pin 同一 commit（D-108 ⑤、D-109 n15）。
+     核定列提到定版檔時只寫檔名與 sha 前 12 碼（4.0 (iv)、D-111 ①）；核定列與定版列分列、不得合併（D-111 ②③）。議題欄不含「CODE_C4A.sha256」之列在其他欄提到該字樣：位於 R 之前者不影響判定
+     （D-112 ③ 不採全域字樣限制）；位於 R 之後者 → 拒跑（D-116 ①；FIX_P8_NOTES 第四節 2）。程式須依本款判定（15.1(3b)；程式需求 P7～P10）。現況：DECISIONS 至 D-145 尚無任何議題欄含 CODE_C4A.sha256 之列，亦無議題欄以「C4-A 定版列」起首之列（v1.13 起草時以 c4a_fetch.decision_topic 解析實測皆 0 列）。
+     逐字範本（MON_AUDIT_P8R n6；D-073 先例把核准字樣寫在「裁決」欄，本題另須把前綴寫在「議題」欄）：
+       一般核定列「| <台北日期> | D-nnn | C4-A 核准 CODE_C4A.sha256 | … | 核准 CODE_C4A.sha256 <pin>；approval_pin <pin 檔 sha> | … | … |」；
+       定版後修正核准列「| <台北日期> | D-nnn | C4-A 定版後修正核准 CODE_C4A.sha256 | … | 核准 CODE_C4A.sha256 <pin>；approval_pin <pin 檔 sha>；MON 報告 agents/c4a/<報告檔名> sha256 <前 12 碼>；
+         只修正錯誤，不改規則、門檻或數字 | … | … |」；恢復用之定版後修正核准列同前綴，裁決欄以「無程式差異，恢復執行，核准檔內容與 D-nnn 相同」取代「只修正錯誤，不改規則、門檻或數字」一句（15.3 續 (g)；D-nnn＝最後一次撤銷之前最後一個有效核定列之編號，由 MON 人工核對，程式不核 D-nnn、以 pin 相等保證內容相同）；撤銷列「| <台北日期> | D-nnn | C4-A 撤銷 CODE_C4A.sha256 | … | … | … | … |」。
+13.4 待辦：T1（C4-A＋資料組）simulate_fx 與序列匯出（初版 D-105，修正 D-108）；T2 判定工具（可與 C4-B T2 共用）；T3（資料組）c4a_fetch.py、config.json 與 MANIFEST_FX（初版 D-106，修正 D-108）；
+     T4（資料組）c4a_e50_ext.py 與 MANIFEST_D_C4A.json（初版 D-104，修正 D-108）；T1／T3／T4 尚待 15.1(3) 之同一次修改與核准；
+     資料組另：日 K 複本首次建立 2027-01-15 前（D-106 ⑧）、2028 年休市日檔 2027-12-31 前（D-106 ④）；
+     T5（GOV）V_F08.txt；T6（GOV）前推族群定版 p_adj，2028-12-31 前；T7（GOV）在帳本追加 C4-A-F 列（＋3），於 2027-01-29T16:00Z 前 commit＋push；定版 sha 只由總監在定版列記入 DECISIONS（15.1(6)）；之後任何列之議題欄都不得以「C4-A 定版列」起首（4.0 (iv)；MON_AUDIT_P8R m6）；
+     C4-A-D 列（＋1）在 D 段執行前追加。COST_RULES 納入換匯條文（D-092 ②）不是定版前置，且不回溯本題。
+
+十四、已知風險與 bear case
+------------------------------------------------------------------------------------------
+14.1 避險時點錯位：w 只在月底調整，急跌月份的美元腿多半在新台幣已貶值後才放大；平時 w 常為 1，美元腿為 0，本題與 B-VOL 幾乎相同；低波動多頭兩年下差異可能小到無法評估。
+14.2 新台幣結構性升值（壽險避險調整、央行與貿易談判壓力；REPORT 6 需查證的 2025-05 急升）：美元腿持續虧損。
+14.3 相關性不穩定：股匯同跌時美元腿與股票同虧。
+14.4 U1：利差會反轉，且依利率平價高利差本就預期被匯率貶值抵銷。U0：美元腿不計息，相對 B-VOL 的新台幣利息是確定的負持有成本，本題更難打贏 B-VOL（取嚴）。
+14.5 代理失真：國內銀行美元存款實際利率（U1）、網路換匯優惠與牌告價差都可能與 R-06、R-07 不同。
+14.6 基準利率凍結：A13Rate 只到 2025-11，且 D-093 B3 後不得以 fetch_macro.py 更新；B-VOL 新台幣腿沿用舊利率。U1 時美元腿用即時 CMT，兩腿利率處理不對稱；U0 時無此不對稱，但 B-VOL 的新台幣利息仍可能失真。只作文字揭露。
+14.7 選擇偏誤：FX-CASH 是在看過 F08（美債 2022 同跌）之後提出的；N 22 已把 F08 全部 18 格計入，但無法完全消除。
+14.8 與 MIX-05、C4-B、C4-D 押同一條市場路徑，結果相關（第九節）；本題基期較晚，重疊段較短。
+14.9 S6 與 S5 結構上不可達或極難，本題幾乎必然以「不通過」或「未能驗證」結案；只值得用最低成本執行。
+14.10 匯率估值時點（16:00）晚於 0050 收盤（13:30）；只影響估值。
+14.11 抓取依賴：央行或財政部網站改版、限流或封鎖會使前推「未完成」；1.4 不允許改用其他來源。
+以下 14.12～14.21 為程式與運作之殘餘風險（D-104～D-109 裁定於定版版本揭露；14.19 依 MON_AUDIT_P8 m6、D-111 ④；14.20 依 D-118 ②、D-119 ①、D-121 ①③；14.21 依 D-118 ④；只揭露，不改規則）：
+14.12 核准閘門層級（B1 n3、D-105 ⑫，同 C4-B OQ-13）：核准閘門只在正式入口 run_cell 一層；simulate_fx 為純函式、本身無閘門；測試模式只以型別判定是否為真實資料，
+      鴨子型別物件可以真實陣列跑測試模式（輸出標 test，不得作為正式產物）。正式入口已加嚴（4.1；D-107 m1、m2）；後盾為 7.1 MON 獨立重建。
+14.13 排程日曆與評估日曆差異（B1 n4、D-106 ④）：抓取排程之市場交易日取自休市日檔（每年取字典序最後資料夾、以自帶 SHA256SUMS 自證；颱風等臨時停市不在其中），
+      抓取程式判定之評估窗末日 oos_end 可能與 MANIFEST_D 之 IDX 不同；只影響涵蓋判定之保守度（修正小組評估，FIX_B1_NOTES n4），序列與判定一律以 7.1 之 D.IDX 為準。休市日檔 sha 見 1.4(d)。
+14.14 除息封存落後（B1 n8）：見 1.5(d)；封存落後時 E50 整版不能產生，提高 1.4(h) 逾期未完成之風險。
+14.15 測試模式子程序連線缺口（B1 m5 殘餘、B2 n12）：no_network() 只封鎖本程序之 socket 連線；假傳輸若改用子程序即可連線（MON 重現：子程序連 127.0.0.1 成功）。
+      測試模式所有寫入限於系統暫存目錄，不可能產生正式產物，故接受；正式模式不受影響。
+14.16 減資／面額變更封存無涵蓋日期（D-104 ⑤）：見 1.5(c)；漏列事件之偵測依賴 1.5(d) 漲跌幅檢查，m 大時偵測力有限。
+14.17 簽核清單之信任錨（D-107 B5 殘餘、D-108 ①）：MANIFEST_FX 雜湊鏈與 MON_SIGNOFF_* 清單以「MON 擁有、git 追蹤、commit 作者」為信任錨；
+      有 repo 寫權者同時偽造 mon_ok 列與簽核行時程式無法辨識，刪除最後簽核點之後的未簽核尾端列時鏈仍一致（此類列無核可效力，但影響「每日最多一次」判定）；
+      由 MON 以 git 歷史核對只追加處理。未簽核尾端列影響版本選取之缺口（D-109 m9）於 15.1(3) 修正。
+14.18 E50 輸入與人工核可（D-107 m1 殘餘、D-108 ②、B2 n11）：引擎 F 段 ext（E50）仍由呼叫端給入；E50 核可為 MON 人工依 1.5(d) 檢核表執行，MON_SIGNOFF_E50.txt 無程式讀取；
+      以檢核表 ⑦⑧ 與 7.1 MON 獨立重建把關。
+14.19 區塊內之 OWNER-APPROVAL 行（B2 n13 殘餘；MON_AUDIT_P8 m6）：程式逐行比對，程式碼區塊或引用區塊內若有行首即為「| OWNER-APPROVAL |」之行，程式仍會認列（格式不符者不論 U0／U1、正式或測試模式一律拒跑），
+      與 4.0 (i)「區塊內同名標記一律無效」不一致；以 4.0 (iii) 治理規則（除本人核准／撤銷列外任何行不得以該標記起首）與 F0 (5) 掃描所有以該標記起首之行把關。
+14.20 位元組碼與執行指令（D-118 ② m3、D-119 ①、D-121 ①③；MON_AUDIT_C2 n1、n3）：三支程式於檔頭設 sys.pycache_prefix＝/dev/null/c4a_no_pycache 與 sys.dont_write_bytecode，閘門並拒絕
+      agents/c4a/forward/tools/、benchmark/ 下之 __pycache__。範圍限制：檔頭設定只保護「設定之後」之 import；若三支程式之一是以「被另一支程式 import」之方式啟動，該第一個被 import 之模組本身仍可能讀其旁之 .pyc，
+      偽造之 .pyc 若同時改掉閘門檢查則程式無從自證。故正式執行指令一律加 `-X pycache_prefix=/dev/null/c4a_no_pycache`（D-119 ①；13.3 人工確認），程式於正式模式另核對 sys._xoptions（D-121 ①）；
+      此核對擋不住已被偽造之程式本身，只保證日常正式執行一律帶該旗標。
+      import 副作用（D-121 ③）：三支程式一經 import 即改變整個 Python 程序之 sys.pycache_prefix 與 sys.dont_write_bytecode（其後所有模組皆不讀寫 .pyc）；屬刻意設計，只使程式較慢、不影響結果。
+      三支測試須以 -B 執行；不帶 -B 會在 tools/ 產生 __pycache__，之後閘門一律拒跑（須先刪除該目錄）。
+14.21 閘門之範圍限制（D-118 ④：FIX_P8_NOTES 第四節第 3、4、9、11 點如實寫成範圍限制，非從嚴）：
+      (a) 恢復列所回到之核定列 P（15.3 續 (g)）只核前綴、位置、pin／approval_pin 格式與 APPROVAL_NEG，不回溯重做其 MON 報告檔與核准檔三行之核對（當時之核准檔已不存在）；
+      (b) 恢復列範本「核准檔內容與 D-nnn 相同」之 D-nnn 程式不核對，由 MON 人工核對；內容相同由 pin 相等機械保證；
+      (c) 引擎測試模式之核准（暫存核准檔）不讀 DECISIONS，故 13.3 核定列分類在引擎測試模式不適用（既有設計，非放寬）；抓取與 e50 測試模式適用；正式模式三支程式皆經 c4a_fetch.gate_verify，口徑一致；
+      (d) 15.3 續 (c) 之 MON 報告檔與核准檔三行核對、(g) 之恢復核對只限正式模式；測試模式下只做分類。T_F 前三支程式一律只在測試模式執行，故正式模式之位置規則與上列核對在 T_F 前只由合成測試驗證。
+
+十五、定版與變更
+------------------------------------------------------------------------------------------
+15.1 定版前置（全部須在 2027-01-29T16:00:00Z 前完成；執行先後以本條末「順序」為準，D-110 ③、D-111 ②）：
+     (0) 資料組指名 0050 延伸資料的上游檔名與程式 sha（1.5(a)；除息（tsd exright 經 convert_exright.py）與減資／面額變更兩項上游，並逐一寫明 raw/twt49u、raw/twse_reduce 目前之封存來源；
+         官方 TWT49U、TWTAUU 只作核對，D-098 ②、D-103 P2），記入 DECISIONS。**已完成（D-103；1.5(a) 指名表）。**
+     (1) 美國財政部資料：產品擁有者是否核准，依 4.0 決定規格；**未核准即以 U0 定版**，不等待（D-093 B2）。
+         **現況（至 D-145）：產品擁有者已於 2026-12-17 同意，OWNER-APPROVAL 專用列已登錄（D-135 ②）；採 U1 之餘下前置為：財政部 CSV 實檔解析驗證（尚未辦理）、config.json 改 true → (3c) → (3d)，皆須在 F0 之前；任一未能於時限前完成即依 15.2 處理。**
+         以下為原條文（保留）：D-110 ④：建議產品擁有者於 2027-01-15 前回覆（只是建議日期，不是新的截止日，不改 U0 預設）；
+         之後才同意者依 15.2 原文處理，總監不代為裁決、不改門檻。若同意，須以 4.0 (i) 之專用列登錄於定版列之前、日期早於定版列，並於 T_F 前完成財政部 CSV 實檔解析驗證；
+         config.json 改為 true → (3c) 差異複核 → (3d) CODE_C4A.sha256 重新核准，皆須在 F0 之前完成（0.2 表；MON_AUDIT_P8 n5）；其中任一未能於時限前完成，即屬 15.1 未全部完成，依 15.2 處理。
+     (2) MON-C4A-A7 審 v1.6→v1.7 差異通過（MON-C4A-A4 已於 D-096、MON-C4A-A5 已於 D-097、MON-C4A-A6 已於 D-100 審畢）。**已完成（D-102）。**
+     (3) 引擎、c4a_fetch.py（兩種模式）、c4a_e50_ext.py 經 MON-C4A-B 稽核，CODE_C4A.sha256 核准；config.json 依 4.0 結果設定（不符即改設定並重新核准）。
+         現況：MON-C4A-B2 可附條件核准（D-109）；(3b) 之程式修改（P1、P2、P5～P12、m9、m10、n10、n16～n18 及 D-116 ①②、D-118、D-119 ②）已完成，經 MON-C4A-C1（D-118）、MON-C4A-C2（D-121）審畢：附條件核准、阻擋 0、252 測試全過，
+         4.1 之 q≡0 結果沿用。尚待：P4 常數（PREREG_REL／PREREG_SHA256，須待定版檔定稿）、D-121 ①（正式模式核對 sys._xoptions）與 config.json 改 true（D-135 ②），三者同一次修改、另送 MON 只審該次差異（D-120），通過後才產生 CODE_C4A.sha256 與核定列。
+         v1.13 起草時重跑三支測試（未改任何檔）：251／252；test_c4a_fetch.py 之 test_real_decisions_owner_not_approved 因 OWNER-APPROVAL 列已登錄於真實 DECISIONS 而失敗（該測試斷言真實 DECISIONS 無此標記起首行），
+         另 test_c4a_engine.py 之 test_real_decisions_owner_not_approved_and_spec_u0 於 config.json 改 true 後預期失敗；兩項測試須於同一批修改更新並送 MON（測試檔列於核准檔九行）。其餘步驟（原 MON_AUDIT_B2 第七節；先後依 D-110 ③、D-111 ②，見本條末「順序」）：
+           (3a) 定版檔文字定稿為 agents/c4a/PREREG_C4A_FINAL.txt（D-110 ⑤）：(4) 之 V_ann（及依 8.3 重算之 8.5 表）、(5) 之計數等所有須寫入定版檔之數字先算完並寫入；定稿後不再改動。此時不寫定版列。
+                定稿後如須改動定版檔，須重新定稿，(3b)～(3d) 依序重做（定版檔 sha 已寫入 PREREG_SHA256 常數與 CODE_C4A.sha256；MON_AUDIT_P8 B1(b)）。
+           (3b) 修正小組同一次修改：c4a_fetch.py 之 PREREG_REL／PREREG_SHA256 改為定版檔路徑與 sha（D-105 ⑦、D-108 ④）＋新增常數 SRC_NAMING_SHA256（＝agents/c4a/SRC_NAMING_15_1_0.txt 之 sha256，1.3；不符即拒跑；D-115 ②）＋ D-109 m9（1.4(g)）＋ m10（4.0 (v)），
+                n10、n16、n17、n18 一併；並依 D-112 ①②、D-114 ①② 一併修改：tf_row（只認「美元腿：U0／U1」、議題欄須以「C4-A 定版列」起首且只得一列）、owner_approval（撤銷列日期早於或等於定版列日期即生效；
+                OWNER 列日期依行序不遞減且不晚於定版列日期，不論 config）、spec_gate 加 mode 參數（三支程式呼叫點傳入）、核定列依議題前綴分類與位置規則（含定版後修正核准列與撤銷列，取代 v1.10 P3）；
+                補測試，三支測試全過（程式需求逐項見 agents/c4a/PREREG_v1.12_CHANGES.txt 第三節 P1～P12；實作、行號與程式較嚴之處見 agents/c4a/FIX_P8_NOTES.txt，本版已寫入 4.0、13.3、14.20、14.21、15.3 續）。
+           (3c) MON 對 (3b) 做差異複核（範圍限該次 diff）；simulate_fx、build_targets 與所用 benchlib_v14 路徑未變者，4.1 之 q≡0 結果沿用，否則重做。
+           (3d) 依 13.3 九行清單產生 CODE_C4A.sha256、approval_pin.txt，DECISIONS 核定列與兩檔同一 commit（比照 D-073）；核定列寫法依 13.3。
+           (3e) MON 建立並擁有 MON_SIGNOFF_FX.txt（可暫不存在；存在時 ASCII、LF）與 MON_SIGNOFF_DAILY.txt（日 K 首批月檔於複本建立後由 MON 以 daily-check 核對簽入；
+                c4a_e50_ext.py 要求其存在且非空），每次追加後由總監 commit（D-108 ①）。
+         (3b)～(3d) 之 DECISIONS 紀錄（含核定列）提到定版檔時只寫檔名 PREREG_C4A_FINAL.txt 與 sha 前 12 碼，不得寫全長 sha（4.0 (iv)、D-111 ①）。
+         T_F 之前三支程式一律只在測試模式執行（D-110 ③、D-111 ②），故 4.0 (v)（D-109 m10）與 (3b)～(3e)、F0 不衝突。
+     (4) GOV 產出 V_F08.txt（8.3），sha 記入 DECISIONS；V_ann 於 (3a) 定稿前寫入定版檔文字。現況（v1.13 起草時）：V_F08.txt 尚未產出；依 8.3 之條數推定 V_F08「不可估」、V_ann＝3.48997654194804，已寫入 8.3，待 GOV 正式檔確認。
+     (5) GOV 確認 F08 計數與序 143 S66 的 0（8.1，只增不減），於 (3a) 定稿前完成。現況（v1.13 起草時）：帳本至序 361，F08 計入試驗數合計 18、序 143 S66 為 0，N＝22（8.1）；GOV 之確認尚待記入 DECISIONS。
+     (6) 定版當日 MON-C4A-F0 核對（13.2 (1)～(7)）通過 → 總監寫 C4-A 定版列（T_F；4.0 (iv)：事件欄以「C4-A 定版列」起首，含定版檔全長 sha256 與 config.json sha256，美元腿只寫「美元腿：U0」或「美元腿：U1」，
+         不寫理由，不得提及 CODE_C4A.sha256 檔名）→ MON 依 13.2 (8) 當場核對 → 總監寫 agents/c4a/FREEZE_C4A.sha256 → GOV 追加 C4-A-F 帳本列 → commit＋push。
+         定版列與核定列分列、不得合併；核定列寫法依 13.3（D-108 ⑤、D-109 n15、D-111 ②③）。
+     順序（D-110 ③、D-111 ②；取代 v1.8 (3a)「先寫定版列」與「由總監依 MON_AUDIT_B2 第七節辦理」之寫法）：
+         (4)(5) → (3a) 定版檔定稿（之後不再改）→ (3b) 改常數＋m9＋m10 → (3c) MON 審程式差異 → (3d) 寫 CODE_C4A 核定列 → (3e)（須在 F0 前完成）→ (6) F0 通過 → 最後寫 C4-A 定版列（T_F）。
+         (1) 採 U1 時：OWNER-APPROVAL 列依 4.0 (i)(ii) 早於定版列；config.json 改 true → (3c) → (3d) 重新核准，皆在 F0 之前。(0)(2) 已完成。
+15.2 逾時：15.1 未在 2027-01-29T16:00:00Z 前全部完成 → 本規格不得以 2027-02 月底為基期；**基期 B 改為「15.1 全部完成時刻（UTC）之後第一個台北日曆月的最後市場交易日」**（完成時刻＝T_F，即定版列所在 commit 之 committer 時間（UTC）且已 push；MON_AUDIT_P8R n2）
+     （例：2027-02-10 完成 → 2027-03 月最後市場交易日），評估日不變（2027-12-31 中期、2028-12-31 主評估、最晚 2030-12-31），T 依實際日數；N、V、k 不變；late 揭露。
+     4.0 規格決定仍以 T_F 時 DECISIONS 狀態為準。**最終截止：2027-03-31T16:00:00Z 仍未完成 15.1 → 不定版，本題結案並揭露**（只比照 C4-D D-078 M2／D-080 ② 寫死最終截止日期的寫法）。
+     順延時，0.3、第六節表、6.2、8.5 說明、9.1、1.4(d) 首次例行抓取、1.5(e) 中的基期月份一律以本條算出的 B 取代。
+     程式面（D-105 ⑧、D-106 ⑤、D-107 m8）：基期月份唯一常數為 c4a_fetch.BASE_MONTH＝2027-02（引擎引用，FIRST_ROUTINE_MONTH＝2027-03），只容許 2027-02～04；
+     依本條順延時改該常數並重新經 MON 核准，不得以參數切換。
+15.3 程式錯誤：可修、規則不可改；修正前後 sha、錯誤訊息、時間全部揭露，經 MON 稽核後才可使用；已產出的報告不覆蓋。
+15.3 續 定版後程式修正（D-113 ①、D-114 ①；MON_AUDIT_P8R 第五節）：T_F 之後只准修正程式錯誤或依 (g) 恢復撤銷前之核准，不得改任何規則、門檻、數字、格點、評估日或規格。程序與限制如下：
+     (a) 範圍：修正後之 CODE_C4A.sha256 中 PREREG_C4A_FINAL.txt、SRC_NAMING_15_1_0.txt、config.json 三行之 sha 須與 T_F 時核准檔逐字相同（規格在 T_F 已定，4.0；config.json 不得改）；
+         PREREG_REL、PREREG_SHA256、SRC_NAMING_SHA256、BASE_MONTH 等常數不得改；REQUIRED_LISTED 只增不減。
+     (b) 稽核：由不同於修正者之 MON 只審該次 diff，報告檔置於 agents/c4a/ 下；報告須明確判定「只修正錯誤、未改規則或數字」。
+         修正若觸及 simulate_fx、build_targets 或 benchlib_v14 之使用路徑，須重做 4.1 之 q≡0 等價核對。
+     (c) 核准列：重新產生 CODE_C4A.sha256 與 approval_pin.txt，總監於 DECISIONS 寫一列一般 D 列，議題欄以「C4-A 定版後修正核准 CODE_C4A.sha256」起首，同列含「核准 CODE_C4A.sha256 <pin>」
+         「approval_pin <pin 檔 sha>」「MON 報告 agents/c4a/<報告檔名> sha256 <前 12 碼>」與「只修正錯誤，不改規則、門檻或數字」；全列不得含 APPROVAL_NEG 任一詞，不寫定版檔全長 sha；
+         與核准檔、pin 同一 commit。寫入當下由 MON 比照 13.2 (8) 核對，不通過不得 commit＋push。
+         程式較嚴（FIX_P8_NOTES 第四節 5；D-118 ③ n2；照實作）：MON 報告檔須直接位於 agents/c4a/ 下、非符號連結，檔名須以「MON_AUDIT_」起首且只含 ASCII 字元 [A-Za-z0-9._-]；
+         所記 sha 須恰為前 12 位小寫 hex（寫 64 位亦拒跑）；「MON 報告 agents/c4a/<檔名> sha256 <12 碼>」全列恰一處；不符 → 拒跑。
+     (d) 位置：一般核定列只在定版列之前有效；定版後修正核准列只在定版列之後有效。可有多次修正，以最後一列為準。撤銷或暫停依 13.3（議題以「C4-A 撤銷 CODE_C4A.sha256」起首），一律導向拒跑。
+     (e) 已凍結之序列：修正不得改變任何已凍結序列（7.1）。修正後重建之前綴 sha 須等於前次凍結值；不相等時，該修正不得用於已凍結之評估日，並逐筆揭露。
+         已產出之報告不覆蓋；FREEZE_C4A 新列記錄新的 approval_sha256 與 code_sha256，以及當次生效核定列之 D 編號與類別（一般、定版後修正或恢復）。
+     (f) 揭露：每一次定版後修正，都在其後各評估日之前推報告揭露節列出：修正前後各檔 sha、錯誤內容、發現與核准時間、DECISIONS 列號、MON 報告檔名與 sha；撤銷再恢復者另列停擺期間（撤銷列至恢復列）與受影響之排程及評估日（D-115 ①）。
+     (g) 撤銷再恢復（D-115 ①、D-116 ②）：T_F 之後因 13.3 撤銷列而停擺者，可用定版後修正核准列（恢復列，下稱 R）恢復，條件為：MON 報告明確判定「無程式差異」，且 CODE_C4A.sha256 內容與「最後一次撤銷之前最後一個有效核定列」所核者逐位元相同
+         （pin 相同）。判定方式（MON_AUDIT_P8R2 m2；照實作）：X＝R 之前最後一列撤銷列（依 13.3 之撤銷列認定，含 D-116 ①），X 須在 T_F 之後；X 與 R 之間不得有其他議題欄含 CODE_C4A.sha256 之列；
+         P＝X 之前、議題欄含 CODE_C4A.sha256 之非撤銷列中最後一列，P 須依 13.3 之前綴、位置、pin／approval_pin 格式與 APPROVAL_NEG 判定為有效核定列；R 之 pin 須等於 P 之 pin。
+         程式較嚴（FIX_P8_NOTES 第四節 3、4）：P 無效即拒跑，不再往前找更早之有效列；定版後修正核准列全列含「無程式差異」者即視為恢復列，必須通過上列核對。
+         定版前之撤銷只能以位於定版列之前之一般核定列恢復；定版前撤銷而於定版後以恢復列恢復 → 拒跑（X 須在 T_F 之後；MON_AUDIT_P8R2 n3）。範圍限制見 14.21 (a)(b)(d)。
+         該列仍須寫明「MON 報告 agents/c4a/<報告檔名> sha256 <前 12 碼>」，其餘依 (c)，但 (c) 之「只修正錯誤，不改規則、門檻或數字」一句以「無程式差異，恢復執行，核准檔內容與 D-nnn 相同」取代，
+         D-nnn 為上述 P 之編號（MON_AUDIT_P8R2 m3；人工核對）；因其內容不得含 APPROVAL_NEG 任一詞，恢復列不得寫「撤銷」等字。
+         程式依 P9 (d) 核對；寫入當下由 MON 比照 13.2 (8) 核對。
+15.4 本文件不改帳本、不改 governance 任何檔、未 commit。
+
+十六、裁決紀錄（v1.0 第十六節各項的處理；本節不留任何未決事項）
+------------------------------------------------------------------------------------------
+v1.0 Q-01 美國財政部來源 → D-092 ⑤、D-093 B2：產品擁有者決定；未核准即 U0（4.0、15.1(1)）。
+v1.0 Q-02 換匯成本 → D-092 ②、D-093 B4：總監核定本題專用 0.20%／次，COST_RULES 日後修訂不回溯（R-07）。
+v1.0 Q-03 2004～2007 段 → D-092 ③：不設（0.3）；v1.0 的「設段則 N 25」分支刪除。
+v1.0 Q-04 V_F08 → D-093 重要項：估算規則寫死於 8.3，GOV 定版前產出。
+v1.0 Q-05 A13Rate → 不產生序列、只文字揭露（5.2、14.6）。
+v1.0 Q-06 中期否證 → −0.08 寫死（7.9）。
+v1.0 Q-07 美元利率扣減 → U1 時 0.75 寫死，兩個敏感度序列計入 N_upper（R-06、5.2）；U0 時不適用。
+v1.0 Q-08 FWD 族群順序 → k 5、N_FWD 650 寫死，不依定版順序（9.2）。
+
+十七、v1.0 → v1.1 對照（MON_AUDIT1）
+------------------------------------------------------------------------------------------
+B1 定版時限 2027-01-29T16:00Z；基期固定 2027-02 月最後市場交易日；T、門檻、窗名、評估日說明、空窗、9.1、13.4、15.1、15.2 全部改寫 → 頁首、0.3、第六節、6.2、7.3、7.9、8.5、第九節、第十節、15.1、15.2。
+B2 規格 U0／U1 唯一決定規則；不同意或未決 → R_usd≡0 → 0.2、1.0、1.2、4.0、R-06、5.2、15.1(1)。
+B3 禁用 fetch_macro.py --refresh 與 fetch_usmkt.py；專用程式、網址、輸出目錄、時點、403／429 即停、重試上限、版本規則、MANIFEST_FX → 1.0、1.4、12.1、13.3。
+B4 R-07 改為 D-092 ② 核定且不回溯；不設 2004～2007 段；正文不留未決事項 → 1.0、R-07、0.3、第十六節。
+I1 敏感度序列計入 N_upper（U0 每段＋1、U1 每段＋3），A13Rate 變體不產生序列 → 5.2。
+I2 N_FWD 650（C4-D 326）、k 5 寫死 → 8.2、8.5、9.2、10.1、11.1。
+I3 V_F08 估算規則寫死 → 8.3、15.1(4)。
+I4 讀取定義涵蓋 2026-11-20 之後全部期間 → 6.3。
+I5 第二來源只比對同日都有值的日期，缺值另報不計門檻；D 段同樣適用 → 12.1、6.1。
+I6 u＝0 不讀 S、D 段基期不需 S、合成測試 → 4.1。
+I7 中期否證 −0.08、扣減 0.75 寫死 → 7.9、R-06。
+I8 F08 計數只增不減；S66 由 GOV 確認 → 8.1、15.1(5)。
+m1 vol 缺值時 q 同步不調整 → R-01。m2 CMT 口徑揭露 → R-06。m3 依據加 D-092、D-093 → 頁首。m4 1.3 記 DECISIONS sha → 1.3。
+
+十八、v1.1 → v1.2 對照（MON_AUDIT2、D-094）
+------------------------------------------------------------------------------------------
+N1 評估排程：評估日次一交易日起每個市場交易日最多抓一次，403／429 當日停、次一交易日再試，最長 20 個市場交易日；逾期即「未完成」且為終局（刪除「逾期照跑」）；
+   版本單位＝F 代號＋檔名（F4 每年份檔各一），各取評估截止時點前最新核可版 → 1.4(d)(e)(f)(g)(h)、7.9、12.1。
+J1 恢復「定版前不得計算任何期間、任何候選、任一規格的報酬」；違反即揭露，由 MON 判定是否作廢；U0／U1 與計算結果無關 → 0.2、6.3、13.2。
+J2 0050 延伸資料本題另備於 agents/c4a/forward/data/E50/，MANIFEST_D_C4A.json，與 e50_spliced 及前版重疊值逐位元相同 → 1.0、1.5、4.1、13.3、13.4、15.1(0)。
+J3 抓取程式兩種模式一起送審；模式只由 config.json 決定，sha 記入定版列與核准檔，不符拒跑 → 1.4(b)、13.3、15.1(3)(6)。
+k1 基期的市場日曆＝MANIFEST_D_C4A 的 IDX → 1.5(d)、第六節表。k2 最終截止 2027-03-31T16:00Z → 15.2。
+k3 殖利率改用絕對差 0.01／0.10 個百分點 → 1.4(g)。k4 網址 UTF-8 百分比編碼並記編碼後網址 → 1.4(a)(c)。
+
+十九、v1.2 → v1.3 對照（MON_AUDIT3、D-095）
+------------------------------------------------------------------------------------------
+P1 0050 延伸檔：每版累積全檔、起日 2026-11-20（錨列逐字抄 e50_spliced 末列，重疊 1 日）；trading_days 延伸檔自 2026-11-20 起並與原檔重疊段相同；halt_days 來源與列示；
+   含息指數以官方未調整收盤＋息值逐日連乘、Decimal 10 位小數、錨定 e50_spliced 末值，禁用回溯調整價；跨版差異統一套 1.4(g) 匯率門檻，刪除舊 1.5(c)「重疊值不同即不可用」；
+   MON 合成測試加 load_extension 實載與除息遞推 → 1.0、1.5(a)～(e)、12.1、13.3。
+s1 1.3 刪 D-093 時點的 DECISIONS sha，只留現值。s2 2.2 改為 v1.1～v1.3 無新增接觸。s3 13.1 補 1.4(b)、1.5。
+s4 基期以 B 表示，15.2 順延時 0.3、第六節表、6.2、1.4(d)、1.5(e) 依 15.2 → 各該處與 15.2。s5 1.4(h) 明列 E50。s6 15.2 改引 D-078 M2／D-080 ②，註明只比照截止日期寫法。
+通讀後另修（交叉引用）：13.2、15.1(2) 稽核代號改 MON-C4A-A4；1.2(c) 加 MANIFEST_D_C4A；1.4(d) 評估排程完成條件明列 E50；9.1 基期改寫為 B；15.2 順延清單補 8.5、9.1。
+注意：第十八節 J2 列的「逐位元相同」是 v1.2 的寫法，已由 P1 取代（與 e50_spliced 錨列逐字相同仍成立；跨版改套 1.4(g)）；第十八節 k1 所引 1.5(d) 在本版為 1.5(e)。
+
+二十、v1.3 → v1.4 對照（MON_AUDIT4、D-096；只修 n1～n3）
+------------------------------------------------------------------------------------------
+n1 0050 分割、反分割、減資：生效日（非成交日則其後第一個成交日）遞推分母改用證交所公告除權（減資）參考價；同日息值依參考價是否已扣除決定是否加入；無公告參考價 → 未完成
+   → 1.5(c)；13.3 合成測試加分割日案例；13.1 不可改清單同步。
+n2 除息交易日逢 0050 停牌：息值併入其後第一個成交日（多筆相加）→ 1.5(c)。
+n3 13.2 拆分稽核代號：MON-C4A-A4（v1.2→v1.3 差異，已完成）、MON-C4A-A5（v1.3→v1.4 差異）、MON-C4A-F0（定版當日核對 (1)～(6)）→ 13.2；交叉引用同步於頁首狀態列、15.1(2)、15.1(6)。
+其他條文未改動。D-096 n4（分層解讀）由總監記於定版 DECISIONS 列，不改本文。
+
+二十一、v1.4 → v1.5 對照（MON_AUDIT5、D-097；只修 Q1、m1～m3）
+------------------------------------------------------------------------------------------
+Q1 股權變動遞推：刪除 v1.4 自加的「參考價已扣除則不另加入分子」一句，改採 MON_AUDIT5 第六節寫法（分母 R＋k×C；分子一律加 k×D舊＋D新；
+   |R＋k×C − k×收盤 t′| 不大於一個升降單位；R、k、C 任一缺或核對不符 → 未完成；現金減資退還股款同式以 C 計入）→ 1.5(c)；13.1 同步；
+   13.3 合成測試加三案例（分割日同日有息值、停止買賣期間除息併入生效日、現金減資）。
+m1 1.5(a) 上游加 TWT49U（raw/twt49u 同一端點）與減資／變更面額恢復買賣參考價（raw/twse_reduce 同一端點），註明屬既有資料源延伸、非新外部資料源；
+   兩者皆無對應公告 → 未完成；延伸檔與公告資料只存本題目錄、不寫共用 raw/ → 1.5(a)；15.1(0) 指名一併涵蓋。
+m2 1.5(d) 加漲跌幅檢查：單日變動超出當日漲跌幅限制且無對應股權變動公告 → 該版不可用。
+m3 同步：第 11 行依據 D-092～D-097；1.3 改記 DECISIONS 至 D-097 現值 03ebdb1a…，並列 MON_AUDIT4、MON_AUDIT5 sha；1.5 標題加 D-096、D-097；
+   2.1 加 v1.4、v1.5 另讀（2.2 同步為 v1.1～v1.5 無新增接觸）；13.2 加 MON-C4A-A6；頁首狀態列與 15.1(2) 改指 A6。
+其他條文未改動。
+
+二十二、v1.5 → v1.6 對照（D-098；只修 ①～④）
+------------------------------------------------------------------------------------------
+① k、C 只在純面額變更／分割／反分割且無現金時推導（C＝0；k＝prev_close÷ref_price 取最接近的 n 或 1/n，n＝1～20；ref_price×k 與 prev_close 差不超過一個升降單位），
+   否則未完成；現金減資及其他推不出 k、C 的事件一律未完成，不得人工補值 → 1.5(c)；13.1 同步。
+② 「同一端點」改為本中心 raw/twt49u、raw/twse_reduce 目前之封存來源（含官方核對來源 TWT49U、TWTAUU），不新增來源 → 1.5(a)；15.1(0) 逐一寫明。
+③ 13.3 加 m2 兩測試：無公告之超限日 → 該版不可用；停牌後首日合法累計漲跌 → 可用 → 13.3。
+④ m2 門檻：上漲 (1＋L)^m−1、下跌 1−(1−L)^m，L＝當日漲跌幅限制（現行 10%），m＝t′ 至 t 之市場交易日數（不含 t′）→ 1.5(d)；13.1 同步。
+同步：依據 D-092～D-099；1.3 DECISIONS 改記至 D-099 現值 d80cb2b5…；1.5 標題加 D-098；2.1 加 v1.6 另讀、2.2 改 v1.1～v1.6；
+   13.2 MON-C4A-A6 改為一次審 v1.4→v1.6 全部差異；頁首狀態列與 15.1(2) 同步；版本紀錄與 2.1 記 D-099。
+D-099 就地補正（v1.6 未 commit，未另開版號）：
+⑴ 13.3「分割日同日有息值」「現金減資」兩案例保留，預期結果改為記未完成 → 13.3。
+⑵ 停止買賣期間除息依 n2 併入生效日者視為同日有息值、記未完成 → 1.5(c) ① 句；13.3「停止買賣期間除息併入生效日」案例預期改為記未完成。
+⑶ 只有 twse_reduce reason 為面額變更者走推導路徑，其他方式之分割／反分割記未完成，屬刻意保守 → 1.5(c)。
+其他條文未改動。
+
+二十三、v1.6 → v1.7 對照（MON_AUDIT6、D-100；只修 B1、m1～m3 與 ETF 分割揭露）
+------------------------------------------------------------------------------------------
+B1 k 定義統一：n＝prev_close÷ref_price 取最接近整數 n 或 1/n（n＝1～20），k＝1÷n；只保留 |ref_price×n − prev_close| 不大於 prev_close 所在價位一個升降單位之核對，
+   原通用核對不再使用；k 定義改為「依下列 k、C 取得規則」；D-100 對 D-098 ① 之更正記入 → 1.5(c)；13.1 同步；
+   13.3 加「k 推導核對失敗 → 未完成」「reason 非面額變更之分割 → 未完成」，並修正「分割日」案例使其與條文一致。
+m2 1.5(c) 逐字寫明 raw/twse_reduce 欄位 date,code,prev_close,ref_price,reason 與 reason「面額變更」（原檔空白、封存程式填入），列為 MON-C4A-B 定版前核對項 → 1.5(c)、13.1、13.3。
+揭露 ETF 受益權單位分割（如 0050 於 2025 年之分割）不在 raw/twse_reduce、raw/twt49u 內，若再發生依 D-099 ⑶ 記未完成，屬已知限制 → 1.5(c)、12.1。
+m1 1.5(d) 漲跌幅檢查加偵測力隨 m 下降之揭露句，不改門檻 → 1.5(d)。
+m3 13.2 A6 範圍補 D-099 ⑴～⑶，新增 MON-C4A-A7（v1.6→v1.7 差異）；頁首狀態列與 15.1(2) 改指 A7；2.1「v1.5／v1.6 另讀」順序更正；第二十二節重複的「同步：」刪一行（內容併入前一行）。
+D-101 就地補正（v1.7 未 commit，未另開版號）：
+⑴ k 定義括號改為「（1 拆 4 → k＝0.25；反分割依下列規則推得；減資一律記未完成）」→ 1.5(c)。
+⑵ 明文寫出於本題 R＝raw/twse_reduce 之 ref_price、C＝0，MON 通用式保留作為定義來源 → 1.5(c)；13.1 同步。
+同步：依據 D-092～D-101；1.3 加 MON_AUDIT6 sha，DECISIONS 記至 D-101 現值 3cab20f6…；1.5 標題加 D-099～D-101；2.1 加 v1.7 另讀、2.2 改 v1.1～v1.7；版本紀錄記 v1.6 sha 並記 D-101。
+  （v1.8 依 D-102 m2 刪除本節原有之第一列「同步：」（所記 DECISIONS「至 D-100」之 sha 已失效），其仍有效內容併入本列。）
+其他條文未改動。
+
+二十四、v1.7 → v1.8 對照（D-102 次要兩項；D-103 P1～P3 文字更正；D-104～D-109 揭露事項；逐條對照見 agents/c4a/PREREG_v1.8_CHANGES.txt）
+------------------------------------------------------------------------------------------
+D-102 m1 ETF 受益權單位分割揭露改寫為真實路徑（1.5(d) 漲跌幅檢查偵出 → 該版不可用 → 1.4(h) 未完成），並註明 1 拆 2 遇 m≥7、1 拆 4 遇 m≥14 可能偵測不到 → 1.5(c)、12.1。
+D-102 m2 第二十三節失效之「同步：」列刪除、有效內容併入後一列 → 第二十三節。
+D-103 P1～P3 上游指名表（含 D-097 m1「raw/twt49u 同一端點（TWT49U）」字面更正：延伸期間實際來源＝tsd exright 經 convert_exright.py，官方 TWT49U 只作核對）→ 1.0 表、1.5(a)、15.1(0)。
+D-104 ①②③④⑤⑥⑦⑧ 升降單位檔位、對應公告定義、日 K 複本路徑、末段停牌留下一版、twse_reduce 涵蓋殘餘風險、官方快照差異處理、輸入完整性檢查、Decimal 捨入與順序 → 1.5(a)～(d)、14.16。
+D-105 ①②③④⑤⑦⑧⑩⑪⑫ → 0.2 表、R-05、R-06、4.1、14.12、15.1(3)、15.2。
+D-106 ②③④⑤⑧⑪ → 1.4(d)(f)、1.5(a)、12.1、15.2；① 由 D-107 B2 取代 → 4.0。
+D-107 B1～B5、m4、m6、m8 → 1.4(b)(c)(e)(f)、1.5(a)、4.0、4.1、7.1、13.3、14.17。
+D-108 ①②③④⑤ → 1.4(c)(f)、1.5(d) 檢核表、13.3、15.1(3)(6)。
+D-109 條件 m9、m10、核准檔九列、治理規則 n13／n15、n11（檢核表 ⑧）、n12 揭露，及 B1 n3、n4、n8 揭露 → 1.4(b)(g)、1.5(d)、4.0、13.3、14.12～14.15、15.1(3)。
+U0／U1：0.2 加兩規格對照表與「產品擁有者尚未裁決；2027-01-29 定版前未同意即採 U0」；15.1(1) 同步。本文件不替產品擁有者做決定。
+同步：頁首版本、版本紀錄（記 v1.7 sha）、依據 D-092～D-109、狀態列；1.3 加 MON_AUDIT7、MON_AUDIT_B1、FIX_B1_NOTES、MON_AUDIT_B2、SRC_NAMING_15_1_0 sha 與 DECISIONS 至 D-109 現值 9bd16e63…；
+  2.1 加 v1.8 另讀、2.2 改 v1.1～v1.8、新增 2.5 他人接觸；13.1 不可改清單補列；13.2 A7 完成、F0 加 (7)；13.4 進度；15.1(2) 完成。
+未改動：R-01～R-11 規則本體、A1～A3、N 22、V 3.48997654194804、8.5 與第十節全部數字、1.4(g) 門檻、1.5(d) 漲跌幅門檻、7.x 判定與中期否證 −0.08、R-06 扣減 0.75、換匯成本 0.20%、
+  評估日、定版時限 2027-01-29T16:00Z、最終截止 2027-03-31T16:00Z、k 5、N_FWD 650。
+
+二十五、v1.8 → v1.9 對照（MON-C4A-P8、D-111；逐條對照見 agents/c4a/PREREG_v1.9_CHANGES.txt）
+------------------------------------------------------------------------------------------
+B1（D-111 ②）15.1 先後順序：(4)(5) → (3a) 定版檔定稿 → (3b) → (3c) → (3d) 核定列 → (3e) → F0 → 最後寫定版列（T_F）；T_F 前三支程式一律測試模式；定版列不得提及 CODE_C4A.sha256，
+   (3d) 之後非核定列不得出現該字樣；「核定列早於定版列」與 OWNER 列 commit 先後改於 13.2 (8) 寫定版列當下核對 → 1.3、1.4(b)(d)、4.0 (iii)(v)、13.2、13.3、15.1。
+B2（D-111 ①）T_F 只以一列獨立之 C4-A 定版列為準（事件欄以「C4-A 定版列」起首、含定版檔全長 sha）；T_F 前各列提到定版檔只寫檔名與 sha 前 12 碼 → 4.0、15.1(3)。
+B3（D-111 ③）定版列美元腿只用正面寫法「美元腿：U0」或「美元腿：U1」，不寫理由、不得含 APPROVAL_NEG／PO_NEG 任一詞；刪除 v1.8 4.0 (iv) 後半句 → 1.4(b)、4.0 (iv)(v)、15.1(6)。
+m1 頁首狀態列、13.2 記 MON-C4A-P8 與 D-111。m2 核准檔第一行改 agents/c4a/PREREG_C4A_FINAL.txt → 13.3。m3 0.2 表 U0 成立條件改寫為程式實際行為 → 0.2。
+m4 4.0 (i)(ii) 列出 PO_NEG 11 詞與撤銷列寫法 → 4.0。m5 4.0 首句改「符合 (i)～(iii) 之 OWNER-APPROVAL 專用列」，刪「不改上列決定規則」→ 4.0。m6 新增 14.19、F0 (5) 掃描 → 13.2、14.19。
+m7 15.1(0) 改為除息與減資／面額變更兩項上游、TWT49U／TWTAUU 只作核對（第二十四節 D-103 列所述更正至本版落實）→ 15.1(0)。m8 現況改「至 D-111」、15.1(1) 加 D-110 ④ → 0.2、4.0、15.1(1)。
+n1 1.3 DECISIONS 改記至 D-111 現值並加 MON_AUDIT_P8 sha → 1.3。n2 MON 認可現寫法，不改文。n3 1.5(c) 註明股權變動式照實作、F0 (7) 確認 → 1.5(c)、13.2。n4 4.0 (i) 登錄時限 → 4.0。
+n5 U1 路徑順序 → 0.2 表、15.1(1)、15.1 順序。n6 本版對照另出 agents/c4a/PREREG_v1.9_CHANGES.txt（v1.8 CHANGES 不改）。
+同步：頁首版本、版本紀錄（記 v1.8 sha）、依據 D-092～D-111、狀態列；2.1 加 v1.9 另讀、2.2 改 v1.1～v1.9；14.12～14.19 標題句。
+未改動：R-01～R-11 規則本體、A1～A3、N 22、V 3.48997654194804、8.5 與第十節全部數字、1.4(g) 門檻、1.5(d) 漲跌幅門檻、7.x 判定與中期否證 −0.08、R-06 扣減 0.75、換匯成本 0.20%、
+  評估日、定版時限 2027-01-29T16:00Z、最終截止 2027-03-31T16:00Z、k 5、N_FWD 650。
+
+二十六、v1.9 → v1.10 對照（D-112；逐條對照見 agents/c4a/PREREG_v1.10_CHANGES.txt）
+------------------------------------------------------------------------------------------
+D-112 ① 撤銷列日期早於或等於定版列日期即生效（從嚴，偏向 U0）；寫明判定方式與 owner_approval 須改 → 4.0 (i)(ii)、15.1(3b)。
+D-112 ② 事件欄＝DECISIONS 表頭第 3 欄「議題」（v1.9 已如此寫，照准不改文）；P1（只認「美元腿：U0／U1」）、P2（議題欄須以「C4-A 定版列」起首）列入 → 15.1(3b)。
+D-112 ③ 13.3 刪除「15.1(3d) 之後任何 DECISIONS 列不得出現 CODE_C4A.sha256 字樣」；改為核定列＝議題欄含「核准 CODE_C4A.sha256」之最後一列、行號小於定版列（P3）→ 13.3、13.2 (8)、15.1(3b)。
+   第二十五節 B1 列所記「(3d) 之後非核定列不得出現該字樣」已由本條取代。13.2 (8) 寫定版列當下由 MON 核對、不通過不得 commit＋push，維持。
+D-112 ④ 審查安排 → 頁首狀態列、13.2。
+同步：頁首版本、版本紀錄（記 v1.9 sha）、依據 D-092～D-112、狀態列、頁首計算聲明；1.3 DECISIONS 改記至 D-112 現值；2.1 加 v1.10 另讀、2.2 改 v1.1～v1.10；0.2、4.0、15.1(1) 現況改「至 D-112」。
+未改動：R-01～R-11 規則本體、A1～A3、N 22、V 3.48997654194804、8.5 與第十節全部數字、1.4(g) 門檻、1.5(d) 漲跌幅門檻、7.x 判定與中期否證 −0.08、R-06 扣減 0.75、換匯成本 0.20%、
+  評估日、定版時限 2027-01-29T16:00Z、最終截止 2027-03-31T16:00Z、k 5、N_FWD 650。
+
+二十七、v1.10 → v1.11 對照（MON-C4A-P8R、D-113、D-114；逐條對照見 agents/c4a/PREREG_v1.11_CHANGES.txt）
+------------------------------------------------------------------------------------------
+B1（D-114 ①、D-113 ①）新增 15.3 續 (a)～(f) 定版後程式修正；13.3 核定列依議題前綴分類（一般核定列只在定版列前有效、定版後修正核准列只在定版列後有效）；1.4(b)、13.1、13.2、15.1(3b) 同步。
+B2（D-114 ②）新增撤銷列（議題欄以「C4-A 撤銷 CODE_C4A.sha256」起首）；議題欄含 CODE_C4A.sha256 之最後一列若非有效核定列 → 一律拒跑 → 13.3、15.3 續 (d)。
+m1 spec_gate 加 mode（程式需求 P5）→ 15.1(3b)。m2 議題欄擷取方式 → 13.3。m3 OWNER 列日期依行序不遞減且不晚於定版列日期，不符拒跑 → 4.0 (i)、15.1(3b)。
+m4 0.2 表 U0／U1 成立條件反映撤銷 → 0.2。m5 8.1 N 改以 (3a) 定稿時帳本計、F0 (2) 核對 → 8.1。m6 13.4 T7 改寫 → 13.4。
+n1 現況「至 D-114」、1.3 DECISIONS 現值與 MON_AUDIT_P8R sha → 0.2、1.3、4.0、15.1(1)。n2 T_F 以 committer 時間（UTC）且已 push、日期欄為台北日期 → 4.0。
+n3 「現行程式…須於 (3b) 改」改為要求句 → 4.0 (i)、13.3、15.1(3b)。n4 定版列程式加嚴（程式需求 P1、P2）。n5 「C4-A 定版列」議題只得一列 → 4.0 (iv)。n6 核定列逐字範本 → 13.3。n7 13.2 記 MON-C4A-P8R → 13.2。
+同步：頁首版本、版本紀錄（記 v1.10 sha）、依據 D-092～D-114、狀態列、頁首計算聲明；2.1 加 v1.11 另讀、2.2 改 v1.1～v1.11。
+未改動：R-01～R-11 規則本體、A1～A3、N 22、V 3.48997654194804、8.5 與第十節全部數字、1.4(g) 門檻、1.5(d) 漲跌幅門檻、7.x 判定與中期否證 −0.08、R-06 扣減 0.75、換匯成本 0.20%、
+  評估日、定版時限 2027-01-29T16:00Z、最終截止 2027-03-31T16:00Z、k 5、N_FWD 650。
+
+二十八、v1.11 → v1.12 對照（D-115；逐條對照見 agents/c4a/PREREG_v1.12_CHANGES.txt）
+------------------------------------------------------------------------------------------
+D-115 ① T_F 後撤銷再恢復：定版後修正核准列恢復，MON 報告判定「無程式差異」且 CODE_C4A.sha256 內容與撤銷前相同；寫明報告檔名與 sha 前 12 碼；揭露停擺期間 → 13.3、15.3 續 (f)(g)。
+D-115 ② 新增常數 SRC_NAMING_SHA256，列入 15.1(3b)，T_F 後不得改 → 1.3、15.1(3b)、15.3 續 (a)。
+D-115 ③ m3 從嚴維持，加揭露句 → 4.0 (i)。D-115 ④ 審查安排 → 頁首狀態列、13.2。
+同步：頁首版本、版本紀錄（記 v1.11 sha）、依據 D-092～D-115、狀態列、頁首計算聲明；1.3 DECISIONS 改記至 D-115 現值；2.1 加 v1.12 另讀、2.2 改 v1.1～v1.12；0.2、4.0、15.1(1) 現況改「至 D-115」。
+未改動：R-01～R-11 規則本體、A1～A3、N 22、V 3.48997654194804、8.5 與第十節全部數字、1.4(g) 門檻、1.5(d) 漲跌幅門檻、7.x 判定與中期否證 −0.08、R-06 扣減 0.75、換匯成本 0.20%、
+  評估日、定版時限 2027-01-29T16:00Z、最終截止 2027-03-31T16:00Z、k 5、N_FWD 650。
+
+二十九、v1.12 → v1.13 對照（MON-C4A-P8R2、D-116～D-121、D-135、D-144；逐條對照見 agents/c4a/CHANGES_v1.12_to_v1.13.txt）
+------------------------------------------------------------------------------------------
+m1（D-116 ③）15.3 續 (a)～(f) → (a)～(g) → 1.4(b)、13.1。
+m2（D-116 ②）恢復只回到最後一次撤銷之前最後一個有效核定列之 pin；X、P 判定方式照實作 → 15.3 續 (g)。
+m3（D-116 ③）恢復列以「無程式差異，恢復執行，核准檔內容與 D-nnn 相同」取代 (c) 之「只修正錯誤…」句；D-nnn 定義 → 13.3 範本、15.3 續 (g)。
+m4（D-116 ③）OWNER 列格式不符或日期錯置：不論 U0／U1、正式或測試模式一律拒跑 → 0.2 表、4.0 (i)、14.19。
+m5（D-116 ①，採（乙））撤銷列從嚴認定；R 之後任何一般 D 列在任何欄提到 CODE_C4A.sha256 即拒跑 → 13.3。
+FIX_P8_NOTES 第四節（D-117、D-118 ④）：1、7 → 4.0 (iv)；2、10 → 13.3；3、4 → 15.3 續 (g)、13.3 範本、14.21；5 → 15.3 續 (c)；6 → 0.2、4.0 (i)、14.19；8 → 13.3；9、11 → 14.21。
+D-119 ① 正式執行指令加 -X pycache_prefix → 1.4(b)、13.3、14.20。D-119 ② 定版列之前任何一行含全長定版 sha 即拒跑（照實作）→ 4.0 (iv)、13.2 (8)。
+D-121 ① 正式模式核對 sys._xoptions（待 (3b) 修改）→ 13.3、14.20、15.1(3)；② 13.2 (8) 實跑 tf_row 與閘門；③ import 副作用揭露 → 14.20。
+U0→U1（OWNER-APPROVAL 列 2026-12-17、D-135 ②）：現況句、config.json 現值與預計值、餘下前置 → 版本紀錄、0.2、1.4(b)、4.0 現況、15.1(1)(3)。4.0 規格決定規則本身未改，規格仍於 T_F 機械決定。
+數字（15.1(3a)(4)(5)、D-144）：V_ann＝3.48997654194804（V_F08 依條數推定不可估，待 GOV 正式檔）；N＝22（F08 18＋4）；帳尾 N 6,478／N_upper 12,009（+5 更正列待入帳，以定版當時帳尾為準）；
+  8.5 全帳／N_upper 兩欄依 6,482／12,013 重算、中期列 T 205 → 209（依 2027 年休市日檔）；基期 B 預計 2027-02-26、2027-12-31 為休市日 → 1.3、1.4(d)、第六節表、7.9、8.1、8.3、8.5、15.1(4)(5)。
+同步：頁首版本、版本紀錄（記 v1.12 sha）、依據、狀態列、頁首計算聲明；1.3 加 MON_AUDIT_P8R2、FIX_P8_NOTES、MON_AUDIT_C1、MON_AUDIT_C2 sha 與 DECISIONS、trial_registry 現值；2.1 加 v1.13 另讀、2.2 改 v1.1～v1.13、2.4、2.5(f)；13.2 記 D-116。
+未改動：R-01～R-11 規則本體、A1～A3、N 22、V 3.48997654194804、8.5 之 N＝1／3／22／650 各欄（中期列除外，T 估計由 205 改 209）與第十節全部數字、1.4(g) 門檻、1.5(d) 漲跌幅門檻、7.x 判定與中期否證 −0.08、R-06 扣減 0.75、換匯成本 0.20%、
+  評估日、定版時限 2027-01-29T16:00Z、最終截止 2027-03-31T16:00Z、k 5、N_FWD 650。
