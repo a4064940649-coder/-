@@ -1,0 +1,88 @@
+RUNBOOK 新增一節草稿：三之〇、新容器冷啟動（雲端排程用；D-135 ①）
+資料組　2026-12-18　草稿，未生效。待總監裁決（COLDSTART_NOTES.txt 第六節）與 MON 確認後才併入 RUNBOOK.txt。
+量測依據：2026-12-18 00:35～00:50（台北）在全新暫存 clone 演練，數字見 COLDSTART_NOTES.txt 第二節。本草稿不改任何程式。
+==========================================================================================
+適用：每次觸發都在新容器、只有 git clone（claude/trusting-thompson-f9wa47）的執行者。
+      同一次執行（08:15 觸發的那個容器）內接著做，不另開容器。持久機器仍照第三節原文。
+前提：agents/c4d/forward/inputs/_init/MANIFEST.json 已存在（--init 完成）；否則整節跳過。
+      變數 R、TSD、PY、GIT 與 export 同 RUNBOOK 開頭；所有指令在 $R 執行。
+與第三節的關係：本節取代第三節第 1、2 步與兩處「一次性」準備；第 3～6 步的指令不變，只是前面多了建置步驟。
+網路動作：只連 github.com 共 4 次（C2、C3、C4、C5 各 1 次）；C1 若需安裝 pyarrow 另連 PyPI 1 次。
+          相鄰兩次之間一律先 sleep 4（新容器沒有 .last_request，工具之間不會自己等）。
+          任一次的錯誤訊息含 403／429／307／rate limit → 記 RUN_LOG，之後所有網路步驟都不跑、不重試；
+          離線步驟（C6～C9）照跑，封存會自己記 missing。
+
+時刻表（台北；機器時間合計約 25 秒＋引擎重播，見末段）
+  | 08:20 | C0 檢查、C1 套件、C2 上游 clone、C3 事件檔內容、C4 日 K 複本、C5 名單快照、C6 0050 事件檔 |
+  | 08:47 | C7 封存輸入（等到 08:47 才跑，讓 08:45 retry 的快照進得了收件窗） |
+  | 08:48 | C8 每日引擎 |
+  | 08:50 | C9 commit＋push（原 08:52 提前 2 分鐘，留給 push 被拒後合併重推） |
+
+C0 檢查（不連網）
+   [ -f agents/c4d/forward/inputs/_init/MANIFEST.json ] || 跳過本節
+   [ ! -e "$TSD" ] && [ ! -e agents/c4d/forward/tsd_extra ] || 不是新容器：停，改照第三節原文，記 RUN_LOG
+   $PY -c 'import platform,json;print(platform.python_version(), json.load(open("agents/c4d/forward/config.json"))["python_version"])'
+       兩者不同 → 照跑（引擎會記 env_mismatch），RUN_LOG 記兩個版本並通知研究員與 MON。不得自行換直譯器。
+
+C1 套件（update_daily 與封存讀日 K 需要 numpy、pandas、pyarrow；映像內有前兩者，pyarrow 不保證）
+   $PY -c 'import numpy,pandas,pyarrow' || python3 -m pip install -q --no-input pyarrow==<鎖定版，待定>
+   安裝失敗 → 記 RUN_LOG；C4 會失敗、C7 的 missing 含 prices（當日封存缺），其餘步驟照跑。
+
+C2 專用上游 clone（網路 1；實測 1.2 秒、約 7 MB）
+   SINCE=$(TZ=Asia/Taipei date -d '21 days ago' +%F)
+   $GIT clone -q --filter=blob:none --no-checkout --shallow-since="$SINCE" https://github.com/jb7k6295r7-bot/tw-stock-data "$TSD"
+   $GIT -C "$TSD" config gc.auto 0 && $GIT -C "$TSD" config maintenance.auto false
+   為什麼不是 --depth 1：c4d_list_snap 要從上次處理到的上游 commit（list_pipeline/.state/disp_tip）往後逐版讀 disposal.csv；
+     depth 1 的 clone 裡沒有那個 commit，工具會每天退回 baseline（不記上游時間、跳過中間版本）且不報錯。
+   檢查（不連網）：
+     P=$(cat agents/c4d/list_pipeline/.state/disp_tip 2>/dev/null)
+     [ -z "$P" ] || $GIT -C "$TSD" cat-file -e "$P^{commit}"
+   檢查失敗（上次同步早於 21 天）→ sleep 4 後加深一次：
+     $GIT -C "$TSD" fetch origin --no-tags -q --filter=blob:none --shallow-since="$(TZ=Asia/Taipei date -d '90 days ago' +%F)"
+     仍失敗 → 照跑（工具會記 baseline＝true），RUN_LOG 記「disp_tip 不在 clone 內」並通知資料組。
+   clone 失敗 → 記 RUN_LOG，C3～C5 不跑；C6 會回 2、C7 的 missing 會有 prices 與 ref_official。
+   新 clone 的 HEAD、refs/heads/main、refs/remotes/origin/main 三者相同，所以第三節第 1 步（fetch）與第 2 步（update-ref）不做。
+
+C3 事件檔內容全量取回（sleep 4；網路 1；實測 0.6 秒、1,829 個檔、約 1 MB）
+   for sub in exright etfsplit; do $GIT -C "$TSD" ls-tree HEAD "data/universe/$sub/" | awk '{print $3}'; done \
+     | GIT_NO_LAZY_FETCH=1 $GIT -C "$TSD" -c fetch.negotiationAlgorithm=noop fetch origin --no-tags --no-write-fetch-head \
+         --recurse-submodules=no --filter=blob:none --stdin -q
+   為什麼：c4d_e50_events.py 要讀 exright、etfsplit 兩個目錄的「全部」檔；c4d_list_snap 只補抓近 40 天的檔。
+     不做這步，C6 每天回 2，封存會一直沿用 git 裡的舊事件檔而不報缺。
+   失敗 → 記 RUN_LOG；C6 回 2 屬預期，當日沿用既有 derived 檔。
+
+C4 日 K 工作複本（sleep 4；網路 1；實測複製 0.06 秒、截尾 0.8 秒、更新 2.7 秒）
+   mkdir -p agents/c4d/forward/tsd_extra && cp -a raw/tsd_extra/daily agents/c4d/forward/tsd_extra/daily
+   $PY raw/tsd_extra/update_daily.py --truncate 25 --out agents/c4d/forward/tsd_extra
+   $PY raw/tsd_extra/update_daily.py "$TSD" --out agents/c4d/forward/tsd_extra --only daily
+   $PY raw/tsd_extra/update_daily.py --verify --out agents/c4d/forward/tsd_extra        （應印「0 個不符」）
+   說明：起點是 git 裡的共用日 K（只讀、複製出來，不寫回）；--truncate 25 把複本最後 25 個日期截掉，
+     再由上游重抓，所以封存用到的 D 與前 20 個交易日全部是本次從上游內容重建的，不依賴共用檔的列內容。
+     起點落後幾天都可以（update_daily 會補到上游最新日），每多 1 天多抓約 0.1 MB。
+   --truncate 只可對 agents/c4d/forward/tsd_extra 做；不得省略 --out（程式也會拒絕對 raw/tsd_extra 截尾）。
+   update_daily 回 1 或 --verify 有不符 → 記 RUN_LOG，不重跑；C7 若讀不到 D 日列會記 missing prices。
+
+C5 名單快照（sleep 4；網路 ≤ 1；實測 1.1 秒）
+   $PY agents/c4d/tools/c4d_list_snap.py --repo "$TSD" --no-fetch
+   （C2 剛 clone，等同已 fetch，所以用 --no-fetch。結束碼意義同第三節第 4 步。）
+
+C6 0050 事件檔（不連網；實測 3.7 秒）
+   $PY agents/c4d/tools/c4d_e50_events.py --tsd "$TSD"
+   結束碼同第三節第 3 步。回 2 且 C3 成功 → 通知資料組。
+
+C7 08:47 封存輸入（不連網；讀檔與組價格實測約 0.5 秒）：同第三節第 5 步，指令不變。
+C8 每日引擎（不連網）：同第三節第 6 步，指令不變。
+C9 08:50 commit＋push：同第四節，另加
+   push 被拒（別人先推了）→ 依總監裁定的合併方式取回後再推，最多 4 次（間隔 2、4、8、16 秒）；
+   有內容衝突就停，記 RUN_LOG 並通知資料組。不 amend、不 force。
+   注意：容器用完即丟，09:00 前沒推上去的產出無法事後補推；第五節 4「09:00 後仍要 push」在新容器不成立，改記「未推送、產出已失」。
+
+RUN_LOG：C1～C6 每步各追加一行（step 填 cold_C1…cold_C6），欄位同第五節 2。
+
+時間預算（08:20 起算）
+  機器時間：C2 1.2＋C3 0.6＋C4 3.6＋C5 1.1＋C6 3.7＋四次 sleep 16 ≈ 26 秒（實測加總）。
+  未實測：C1 安裝 pyarrow（估 10～30 秒）；C8 引擎重播隨日數增加（MON 第十輪量到 1,900 檔×500 日約 28 秒）；
+          執行者（模型）逐步下指令的往返時間（估數分鐘）。
+  結論：08:20 開始，08:47 前建置完成的餘裕在 20 分鐘以上；真正吃緊的是 08:50～09:00 的 push。
+
+一次性 --init 也要先冷啟動：執行 --init 的那個容器須先做 C0（略過 _init 檢查）～C6，再跑第三節第 5 步的 --init，並在同一次執行內 push。

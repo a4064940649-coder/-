@@ -1,0 +1,119 @@
+C4-D 第三節在新容器的冷啟動：量測、缺口、方案比較、待裁決事項
+資料組　2026-12-18（台北）　對應 D-135 ①（期限 2027-01-04）。草稿程序見 RUNBOOK_COLDSTART_DRAFT.txt。
+==========================================================================================
+一、結論
+  1. 冷啟動可行。只有 git clone 的新容器，從零建到可以封存，機器時間實測約 26 秒（4 次 github.com 網路動作、約 12 MB）。
+     08:20 開始，08:47 封存前的餘裕超過 20 分鐘。能趕上 09:00，但前提是 push 一次就過或合併後能過（第五節 H1、H3）。
+  2. 照 RUNBOOK 原文在新容器做，有三個會「不報錯地做錯」的缺口（第三節 G1～G3），草稿已逐一補上，不需改程式。
+  3. 建議採方案 A（每次冷啟動重建；日 K 以 git 裡的共用檔為起點、截掉近 25 日由上游重建）。程式 sha 都不變，只有 RUNBOOK.txt 會變。
+  4. 已上線的抓取時段有 4 個隱患值得處理（第五節 H1～H4），其中 H1（狀態要 push 之後才擋得住重跑）最重要。
+
+二、演練與量測（全新暫存 clone，已刪除；未寫入正式的 forward、list_pipeline、disp_pipeline；未跑 --init、未跑 c4d_disp_fetch）
+  環境：Python 3.13.18、git 2.43.0、numpy 2.5.3、pandas 3.0.5、pyarrow 26.0.1；主 repo HEAD 25d45cb3；上游 tip 1143ec3a（2026-12-17T16:25Z）。
+  | 步驟 | 實測 | 網路 | 備註 |
+  | 主 repo 該分支 depth-1 | .git 3.5 GB、工作樹 6.7 GB | － | 由平台取碼，不在本程序內。本機 file:// clone 398 秒，不代表 GitHub 速度 |
+  | 稀疏簽出第三節需要的路徑 | 0.5 秒、130 MB | 0 | 只簽出第三節「在 git 裡、可直接用」所列路徑，各工具都跑得起來，表示該清單完整 |
+  | 上游 clone：blob:none、no-checkout、depth 1 | 1.0 秒、2.3 MB、170 物件 | 1 | HEAD＝refs/heads/main＝origin/main |
+  | 上游 clone：改 --shallow-since 21 天 | 1.2 秒、6.8 MB、203 個 commit | 1 | 草稿採用；含 12/09 試跑的 disp_tip |
+  | depth 1 之後再加深到 21 天 | 1.2 秒、.git 增到 9.8 MB | 1 | 加深後 disp_tip 才找得到 |
+  | exright＋etfsplit 全量內容 | 0.6 秒、1,829 檔、約 1 MB | 1 | 補完後 c4d_e50_events 才回 0 |
+  | 複製日 K 起點 | 0.06 秒、125 MB、181 檔 | 0 | git 裡最後一日 2026-12-11 |
+  | update_daily --only daily（補 4 日＋1 個改版舊檔） | 1.3 秒、約 0.5 MB | 1 | --verify 144 檔 0 不符 |
+  | --truncate 25 後再 update_daily（重抓 29 日） | 0.8＋2.7 秒 | 1 | 2026-11、2026-12 兩個月檔與增量路徑逐位元相同 |
+  | update_daily --verify | 0.7 秒 | 0 | |
+  | c4d_list_snap --no-fetch | 1.1 秒 | 1 | 名單 59 檔、補抓 51 檔、處置鍵 6,589、baseline＝true（暫存 clone 無前次狀態，屬預期）|
+  | c4d_e50_events | 3.7 秒 | 0 | 23 筆，與指名檔 23 筆一致，結束碼 0 |
+  | c4d_archive_inputs --date 2026-12-17 | 0.05 秒 | 0 | 結束碼 2「inputs/_init 尚未建立」（預期）|
+  | 封存內部只讀量時：讀 21 日日 K／官方參考價／組價格＋gzip | 0.48／0.02／0.02 秒 | 0 | D 日 2,802 列 → 1,999 列；參考價缺內容檔 0 |
+  | 排程一次空跑（12/17 23:30，非加查日） | 觸發到結束 2 分 27 秒 | － | 平台啟動＋取碼＋模型往返的唯一實測 |
+  未量測（資料不足）：
+    - 新容器是否內建 pyarrow：資料不足。本容器的 numpy、pandas 是映像內建，pyarrow 是 2026-11-24 另外裝的；環境沒有 setup script。
+      安裝時間未實測（PyPI 不在本次允許的連線內），估 10～30 秒。
+    - 日 K 從零補抓：未實測（update_daily 會連發約 12 次 fetch、彼此不間隔，違反本次 ≥3.2 秒限制）。
+      估算：上游 2,914 個日檔、近期每檔 30 萬位元組、傳輸約 0.1 MB／檔 → 約 300 MB、12 次請求、5～10 分鐘。
+    - 引擎 daily：無 config.json 與 inputs，未跑。MON 第十輪數字：1,900 檔×500 日重播約 28 秒；每天都從 strategy_start 重播，時間隨日數增加。
+    - 平台從 GitHub 取 3.5 GB 的時間：資料不足（上面 2 分 27 秒是唯一樣本）。
+
+三、缺口清單（新容器只有 git clone 時）
+  在 git 裡、可直接用：agents/c4d/tools、engine；agents/o_exec_capacity_tiers/data/model_spec.json（引擎預設規格檔）；
+    raw/tsd_extra/update_daily.py；raw/tsd_extra/daily（181 檔，由網站每日例行程序 commit，最近一次 12/11）；
+    raw/official/twse_holiday（2015、2019、2024～2027）；raw/twt49u（156 檔）；raw/e50_tr_official（指名檔）。
+  會由本程序 commit、之後的容器從 git 取得：disp_pipeline（含 .state/attempts.json、slot_runs.json、MODE）、
+    list_pipeline（含 .state/disp_tip）、forward/inputs、INPUT_LOG、SEALED_LOG、OPS_LOG、forward/derived、forward/config.json、ops/RUN_LOG.csv。
+    目前 git 裡都還沒有（遠端分支頭 25d45cb3，第一個 08:15 時段是 12/18）。
+  不在 git、每次要建：forward/upstream（.gitignore 也排除了 raw/jb7k6295r7-bot_tw-stock-data）、forward/tsd_extra、可能還有 pyarrow。
+  不進版控、新容器沒有：各 .state/.last_request 與鎖檔（影響見 G4）。
+
+  G1 上游 clone 用 depth 1 → c4d_list_snap 每天退回 baseline，不報錯。
+     c4d_list_snap.py 第 309 行：baseline = not prev or not self.git.has(prev)。depth-1 clone 裡沒有昨天的 disp_tip，
+     實測 cat-file -e 回 128。後果：disp_upstream_firstseen 每列 baseline＝1、不記上游 commit 時間、跳過兩次同步之間的中間版本，
+     runs.jsonl 仍是 ok。baseline 欄的原意（第一次同步就已在檔內）也被破壞。
+     草稿處理：clone 改 --shallow-since 21 天＋跑前檢查，不夠再加深到 90 天。
+  G2 c4d_e50_events 要 exright、etfsplit 全部檔的內容，c4d_list_snap 只補抓近 40 天 → 每天結束碼 2。
+     封存仍會把 git 裡舊的 derived 檔照抄進去，missing 不含 etf_0050_events，新的 0050 除息或分割不會進來，也沒有任何缺漏標記。
+     這個缺口在持久機器照 RUNBOOK 原文做也存在（專用 clone 的一次性建立沒有這步；restore_env.sh 第 4 段對另一份 clone 做過同樣的事）。
+     草稿處理：C3 全量取回兩個目錄（0.6 秒）。
+  G3 日 K 複本不存在 → 不先複製就會從零補抓全部歷史（估 300 MB、5～10 分鐘、12 次連發請求）。
+     草稿處理：以 git 裡的 raw/tsd_extra/daily 為起點，再截掉 25 日由上游重建。
+  G4 新容器沒有 .last_request，clone、update_daily、c4d_list_snap 之間不會自動間隔 3.2 秒（update_daily 本來就不看這個檔）。
+     草稿處理：每次網路動作前 sleep 4。
+  G5 第三節第 1、2 步（fetch、update-ref）在新 clone 是多餘的一次網路動作，草稿略過。
+  G6 pyarrow：update_daily 一開頭就 import，封存讀日 K 也用；新容器沒有就整段失敗、當日封存缺。草稿 C1 檢查並安裝（版本待定）。
+  G7 Python 版本：引擎比對到 patch 版（MON 第十一輪 N-5）。雲端映像一升級，之後每天 env_mismatch。執行者無法固定映像，只能記錄。
+  G8 主 repo 在容器裡是淺 clone：封存的 0050 事件檔 source_commit（git log -1）會是淺 clone 邊界的 commit，不一定是真正改動的那個。
+     c4d_disp_verify 用 git log --diff-filter=A 取第一次 commit 時間，在淺 clone 裡的結果是否正確：資料不足（未測）；MON 核對應在完整歷史的 clone 做。
+  G9 RUNBOOK 第五節 4「09:00 後仍要 push（揭露用）」在新容器不成立：容器結束，沒推上去的產出就沒了。
+
+四、方案比較
+  | 方案 | 做法 | 每日成本 | 治理影響 |
+  | A 建議 | 每次冷啟動重建；日 K 起點＝git 裡的共用 raw/tsd_extra/daily，截 25 日由上游重建 | 約 26 秒、4 次 github 請求、約 12 MB | 程式 sha 不變。RUNBOOK.txt（現 96fa2681…）會變，須 MON 確認（D-135 已要求）。待裁決見第六節 1～4 |
+  | A′ | 同 A 但不截尾（只增量） | 少約 3 秒 | 同 A，少一項裁決（不用 --truncate）；但近 20 日前收盤取自共用檔既有列，C4-D 對共用檔內容有依賴 |
+  | B | 每天從零補抓全部日 K | 估 5～10 分鐘、約 300 MB、12 次連發請求（未實測） | 不依賴共用檔；對上游負擔大、請求不間隔；時間窗內做得完但餘裕小。不建議 |
+  | C | 定版時把 C4-D 自己的日 K 起點 commit 進 agents/c4d/forward（約 125 MB，sha 進 FREEZE） | 起點逐日變舊，到 2028 年底每天約補 500 日、估 50 MB | 完全不讀共用 raw/tsd_extra；repo 多 125 MB；新增一個進版控的資料夾與一個 FREEZE 項目 |
+  | D | 持久化（固定機器或保留容器） | － | 排程任務目前 persist_session＝false，有無持久磁碟：資料不足。與 D-088 ①、D-135「每次新容器」的前提不同，等於重開執行者決定 |
+  可選的程式修改（只列建議，未動程式；採用任何一項，該檔 sha 會變，須補測試並送 MON 重審）：
+    - c4d_list_snap.py：exright、etfsplit 的補抓不受 since 限制（免去 C3）；prev 不在 clone 內時自動加深或在 runs.jsonl 明記原因，不要靜默退回 baseline。
+      影響 sha：c4d_list_snap.py（現 9190edc2…）、test_c4d_list.py、README、TEST_LOG。
+    - c4d_e50_events.py：結束碼 2 時讓封存能辨識事件檔過期（例如 build.json 記最後成功日）。影響 c4d_e50_events.py（74e39146…）與 c4d_archive_inputs.py（f3ddef9f…）。
+    - 把 C0～C6 包成一支新腳本，減少模型逐步下指令的時間與出錯機會。屬新增程式，須 MON 稽核。
+  方案 A 不需要上列任何一項。
+
+五、已上線抓取時段的隱患
+  現況：三支排程 12/17 19:13（台北）建立。18:30 與 08:15 尚未跑過；23:30 在 12/17 跑過一次（非加查日，直接結束，2 分 27 秒）。
+        git 裡還沒有 disp_pipeline，所以以下是讀程式與排程指示得出的，不是觀察到的故障。
+  H1 重跑拒絕與硬擋停止都依賴已 push 的狀態。slot_runs.json、attempts.json 在 .state 裡，要 commit＋push 後下一個容器才看得到；
+     但 push 排在請求之後 37～40 分鐘（08:15→約 08:52、18:30→19:10、23:30→23:55）。這段時間內同一時段若再被觸發
+     （手動「立即執行」、平台重送），新容器看不到紀錄，會再發請求；依 D-083 G-2 該時段全部快照作廢。
+     兩個容器之後都要 push：slot_runs.json、attempts.json 是整檔重寫的 JSON，合併必衝突，後推的那個推不上去。
+     同理，08:15 遇 403／429 後若沒推上去，18:30 的容器不知道當日已硬擋，會再請求該站（違反 D-081 T-1 當日停止）。
+     建議：首次請求一結束就先 commit＋push 一次，retry 結束後再推一次；並明訂排程不得手動觸發。這是程序變更，須 MON 確認。
+  H2 沒推上去就永久遺失。容器結束後快照、runs.jsonl 都不在了，連揭露用的事後補推也做不到（同 G9）。
+     另外這個分支整天有研究 commit 進來，push 被拒是常態而不是例外；排程指示已寫「pull --no-rebase 後再推、最多 4 次」。
+  H3 合併方式三處不一致：RUNBOOK〇之 3 寫不 rebase；五之 4 寫只可 pull --rebase；排程指示用 pull --no-rebase（合併 commit）。
+     須統一。若採合併 commit，c4d_disp_verify 取的第一次 commit 時間不受影響；若採 rebase，committer date 會變成 rebase 當下。
+  H4 休市日檔：2027 年檔已在 git（raw/official/twse_holiday/20261207）。實測 IS_BD 今日回 0、2027-01-01 非交易日、2027-01-04 交易日、
+     2026-12-31 需加查。缺 2028 年檔：2027 年內的判斷不受影響（load_holidays 只回報缺少年份），但 2027-12 起 +10 營業日會少扣休市日，
+     2028-01 起每個平日都會被當成交易日。README 已要求 2027 年底前補；D-088 ② 的期限是 2027-12-01。
+  H5 第三節啟用後，08:15 排程的指示第 2d 點要改成引用冷啟動一節；排程指示也沒有提到寫 ops/RUN_LOG.csv（RUNBOOK 第五節 2）。
+  H6 時間條件：工具要求排定時刻後 2 小時內且同一台北日。18:30 排程實際觸發在 18:31:58、23:30 在 23:30:59（平台抖動），都在容許內；
+     23:30 時段離跨日只有 29 分鐘，平台啟動若異常延遲會整個時段被拒。
+  兩個時段之間的 push 衝突：三個時段的容器在時間上不重疊（約 08:15～08:52、18:30～19:10、23:30～23:55），彼此不會衝突；
+     衝突只會來自 H1 的重複觸發，或同分支其他人改到同一檔（目前沒有人寫 agents/c4d/disp_pipeline）。
+
+六、需總監裁決
+  1. 日 K 起點：可否每天只讀 git 裡的共用 raw/tsd_extra/daily 當起點（方案 A）。D-087 ① 禁止的是寫入；RUNBOOK 原文的一次性複製也是讀同一處，
+     但改成每天讀，等於 C4-D 每日依賴網站例行程序 commit 的檔。不同意則改方案 C。
+  2. 可否在正式程序使用 update_daily.py --truncate（程式註明為測試用、只准對複本）。不同意則用 A′。
+  3. 專用 clone 的建立指令由 --depth 1 改為 --shallow-since 21 天（D-089 C-1 寫進 RUNBOOK 的原指令會變；路徑與其餘守則不變）。
+  4. pyarrow：冷啟動時從 PyPI 安裝並鎖版本，或由產品擁有者在雲端環境加 setup script 預裝。兩者都多一個對外主機（PyPI）。
+     D-088 ① 要求相依套件版本寫入 config.json，鎖哪一版一併決定。
+  5. Python 版本鎖定在雲端做不到固定（G7）：接受 env_mismatch 揭露，或改比對到 minor 版（後者要改引擎，sha 變、MON 重審）。
+  6. H1：是否改為請求後立即 push 一次，並禁止手動觸發排程。
+  7. H3：push 被拒時統一用合併還是 rebase，並同步改 RUNBOOK〇之 3、五之 4 與三支排程的指示。
+  8. G9：RUNBOOK 第五節 4 改為「09:00 前未推上即記產出已失」。
+  9. G2 在持久機器同樣存在，RUNBOOK 第三節原文是否一併補上全量取回事件檔的步驟。
+  10. 是否要資料組做第四節列的程式修改（任何一項都要 MON 重審）。
+
+七、本次沒有做的事
+  沒有改 RUNBOOK.txt、任何 tools／engine 程式、governance；沒有 commit、push；沒有連官方端點；沒有碰 raw/ 底下的 clone。
+  只讀查詢了三支排程的設定與雲端環境設定（未修改）。新增的檔只有本檔與 RUNBOOK_COLDSTART_DRAFT.txt。
