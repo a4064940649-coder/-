@@ -1523,6 +1523,44 @@ class TestD118B1(GateBase):
             F.run(self.fx.env())
 
 
+class TestD119B1Strict(GateBase):
+    """D-119 ②（B1 從嚴）：定版列之前任何一行含全長 PREREG sha → 拒跑（正式、測試模式皆同）；定版列之後者不拒。"""
+    def both_refused(self, rows, rx='B1'):
+        self.refused(rows, rx, full=True)                                                        # 正式模式
+        self.fx.write_decisions(rows)
+        with self.assertRaisesRegex(F.Refuse, rx):
+            F.run(self.fx.env())                                                                  # 測試模式
+        with self.assertRaisesRegex(F.Refuse, rx):
+            F.tf_row(self.fx.P(F.DECISIONS_REL))
+        self.assertEqual(self.fx.tr.calls, [])
+
+    def test_second_full_sha_row_before_tf_refused(self):
+        """第一個含全長 sha 之列即為 T_F 前之非定版列以外，另有第二列含全長 sha（D-118 版只看第一列；D-119 版亦拒）。"""
+        first = '| 2027-01-12 | D-288 | C4-A 說明 | MON | 定版檔草稿 | 總監 |'                     # 不含 sha
+        second = '| 2027-01-15 | D-290 | 其他議題 | MON | 參考 %s | 總監 |' % F.PREREG_SHA256          # 不含 C4-A／定版字樣，D-118 版不拒
+        self.both_refused([first, second, self.A(), self.TF()])
+
+    def test_tf_first_then_later_sha_row_ok_but_row_before_tf_refused(self):
+        ap, sg = self.prod_full([self.A(), self.TF(), preview_line(did='D-311', date='2027-01-29', topic='其他議題', tail='')])
+        self.assertEqual(sg['tf'], 'D-310')                                                      # 定版列之後含全長 sha → 不拒（正向對照）
+        self.both_refused([preview_line(did='D-289', date='2027-01-14', topic='其他議題', tail=''), self.A(), self.TF()])
+
+    def test_multiple_full_sha_rows_refused_and_listed(self):
+        rows = [preview_line(did='D-288', date='2027-01-12', topic='其他議題', tail=''),
+                '| OWNER-APPROVAL | 2027-01-13 | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者 |',
+                preview_line(did='D-290', date='2027-01-15', topic='C4-A 定版預告'),
+                '附註：PREREG %s' % F.PREREG_SHA256,                                                 # 非表格行亦計
+                self.A(), self.TF()]
+        self.both_refused(rows)
+        self.fx.write_decisions(rows)
+        with self.assertRaises(F.Refuse) as cm:
+            F.tf_row(self.fx.P(F.DECISIONS_REL))
+        self.assertRegex(str(cm.exception), r'第 5、7、8 行')                                  # 三行皆列出（表頭佔 1～4 行）
+
+    def test_no_tf_any_full_sha_row_refused(self):
+        self.both_refused([self.A(), '| 2027-02-01 | D-320 | 其他議題 | MON | %s | 總監 |' % F.PREREG_SHA256], 'B1|定版列')
+
+
 class TestD118M1Restore(GateBase):
     """m1（D-118 ②）：D-116 ② 之 P（最後一次撤銷前最後一個議題列）須為有效核定列：位置與前綴各自核對。"""
     def test_base_general_row_after_tf_position_invalid_refused(self):

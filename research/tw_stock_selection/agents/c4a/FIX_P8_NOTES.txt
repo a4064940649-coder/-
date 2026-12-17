@@ -301,8 +301,30 @@ n5（D-118 ③，從嚴）c4a_fetch.py:1206 read_manifest：同一 out_path 有�
 
 （五）PREREG 條文與程式做不到一致之處（本輪新增）
   1. m3：見上「範圍限制」——第一個被 import 之模組本身之 .pyc 無法由其自身檔頭防護；須以執行指令 -X pycache_prefix 或 13.3 人工確認補足。
-  2. B1 只防「第一個含 C4-A／定版／全長 sha 之列不是定版列」；T_F 之前其他列（非第一個）寫了全長 sha 仍不拒（與 D-109 同寬，MON 所述從嚴版「T_F 前任何一般 D 列
+  2. 〔已由 D-119 ② 改為從嚴，見第八節之二〕B1 只防「第一個含 C4-A／定版／全長 sha 之列不是定版列」；T_F 之前其他列（非第一個）寫了全長 sha 仍不拒（與 D-109 同寬，MON 所述從嚴版「T_F 前任何一般 D 列
      含 PREREG_SHA256 即拒」未採，因 D-118 ① 指定 MON 改法）。如總監要從嚴版，改一行即可。
 
 （六）仍待辦：P4（PREREG_REL／PREREG_SHA256 常數，c4a_fetch.py:116～117，仍為 v1.7 草稿／715eb5ab…）；依 D-118 ⑤ 與 P4 同一次送 MON 只審差異
   （基準＝第（一）項左欄六個 sha）。
+
+八之二、依 D-119 ② 將 B1 改為從嚴版（2026-12-17 UTC；P4 常數仍未動）
+------------------------------------------------------------------------------------------
+修改：c4a_fetch.py:692 tf_row（:712～720；判定在 :716）。原 D-118 ① 版「第一個同時含 C4-A、定版、全長 sha 之一般 D 列不是 T_F 即拒」改為：
+  定版列（議題欄以「C4-A 定版列」起首、含全長 PREREG sha 之唯一列）之前，DECISIONS 任何一行（不限一般 D 列，含 OWNER-APPROVAL 列與非表格行）含全長 PREREG_SHA256
+  → 拒跑，訊息列出全部違規行號；無定版列時，全檔任何一行含全長 sha 即拒跑。定版列本身與其後之行不受限。tf_row 兩模式共用，正式與測試模式相同。
+  新條件涵蓋 D-118 ① 之判定（該判定之列必在 T_F 之前或無 T_F），只更嚴。真實 DECISIONS（不含全長 sha）下 tf_row 仍回 None。
+測試（test_c4a_fetch.py TestD119B1Strict :1526；每案皆驗正式模式 gate_verify＋spec_gate、測試模式 run〔未發請求〕與 tf_row 本身）：
+  test_second_full_sha_row_before_tf_refused（第二個含全長 sha 之列在定版列前，且該列不含 C4-A／定版字樣，D-118 版不拒）、
+  test_multiple_full_sha_rows_refused_and_listed（多列同時含全長 sha：一般 D 列、預告列、非表格行；訊息列出三個行號）、
+  test_tf_first_then_later_sha_row_ok_but_row_before_tf_refused（定版列之後含 sha → 照跑；之前 → 拒跑）、
+  test_no_tf_any_full_sha_row_refused（無定版列）。D-118 之 TestD118B1 三項仍通過。
+變異核對（記憶體替換、跑整支 test_c4a_fetch.py）：退回 D-118 版判定 → 4 失敗；只看一般 D 列 → 1 失敗；無 T_F 時不拒 → 3 失敗；拒跑條件拿掉 → 8 失敗。皆被抓到。
+測試：test_c4a_engine.py 55 OK、test_c4a_fetch.py 143 OK（＋4）、test_c4a_e50_ext.py 54 OK；合計 252/252（python3 -I -B -W error::ResourceWarning；無暫存殘留、無 __pycache__）。
+六檔 sha256（第八節（一）右欄 → 本次；engine、e50 與其測試未改）：
+  c4a_fetch.py         450001a1740517a913469bc2ece7a85a0afe5936c9f1c5958cada4cf80b958bd → 9c80c9bf5669680c4d285befabfc82c2b8f901f9dcd2a1db8484abb9cbf15116
+  c4a_engine.py        da2a432d20dcad57337bf34452766e729f1b8a99b84afb53b3c696353fc0e9db（未改）
+  c4a_e50_ext.py       75b855cc96f6f59a96d40e230885b4ae07aa40c41a7b08bce9cd2e50accd7672（未改）
+  test_c4a_fetch.py    ae9a65000d02c3370d8ec718c8710526e3f884cc936350683bf8df707110daba → b8c39a6ff9f161356dc1677b84f3068ccd818224fc6520d96eb661592725e093
+  test_c4a_engine.py   9013662186ab368407ab5c0d2ea973f100d07aa8460648018b3f5756bfc18743（未改）
+  test_c4a_e50_ext.py  97623a67df76d297e897cec79913483c20313b50310cc863b24b361ac2ae1b13（未改）
+仍待辦：P4（c4a_fetch.py:116～117）；依 D-119 ③ 與 P4 同一次送 MON 只審差異（基準＝第八節（一）左欄六個 sha）。D-119 ① 之執行指令 -X pycache_prefix 屬 v1.13 文字與 13.3，非程式修改。

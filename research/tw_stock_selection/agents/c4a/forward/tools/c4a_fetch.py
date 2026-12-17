@@ -690,7 +690,8 @@ def load_config_at(path):
 
 
 def tf_row(path):
-    """P2（D-111 ①、D-112 ②；4.0 (iv)）：T_F 列＝議題欄以「C4-A 定版列」起首、且含 PREREG_SHA256 之一般 D 列；回 dict 或 None。
+    """B1（D-119 ②）：T_F 列之前（無 T_F 時全檔）任何一行含全長 PREREG_SHA256 → Refuse。
+    P2（D-111 ①、D-112 ②；4.0 (iv)）：T_F 列＝議題欄以「C4-A 定版列」起首、且含 PREREG_SHA256 之一般 D 列；回 dict 或 None。
     議題欄以「C4-A 定版列」起首之列兩列以上（不論是否含 sha）、或議題欄有此起首但無法擷取（跳脫「\\|」）→ Refuse。
     同時解析（P1）：spec_stated（只認「美元腿：U0」「美元腿：U1」，全形冒號逐字、全列恰一次，「美元腿」字樣亦只一次）、
     config_sha（「config.json sha256 <64 hex>」恰一處）與 problems（任一項不符之說明；tf_check 時即拒跑）。"""
@@ -707,13 +708,15 @@ def tf_row(path):
             cands.append((did, ln, date, i))
     if len(cands) >= 2:
         raise Refuse('DECISIONS 議題欄以「%s」起首之列有 %d 列（%s），拒跑（4.0 (iv)、P2）' % (TOPIC_TF, len(cands), '、'.join(c[0] for c in cands)))
-    # B1（MON_AUDIT_C1、D-118 ①）：D-109 之判定＝第一個同時含「C4-A」「定版」與 PREREG_SHA256 之一般 D 列；
-    # 此列存在而不是本函式認定之 T_F 列（或無 T_F 列）→ 拒跑（4.0 (iv)：T_F 之前不得寫全長定版 sha）。正式、測試模式同（tf_row 兩模式共用）。
-    legacy = next((r for r in decision_rows_at(path) if 'C4-A' in r[1] and '定版' in r[1] and PREREG_SHA256 in r[1]), None)
+    # B1（MON_AUDIT_C1、D-118 ①；D-119 ② 從嚴）：定版列（T_F）之前任何一行（不限一般 D 列）含全長 PREREG_SHA256 → 拒跑；
+    # 無 T_F 列時，DECISIONS 任何一行含全長 PREREG_SHA256 即拒跑（4.0 (iv)：T_F 之前不得寫全長定版 sha）。正式、測試模式同（tf_row 兩模式共用）。
+    # 此條涵蓋 D-118 ① 之判定（第一個含 C4-A／定版／全長 sha 之列不是 T_F 列）。
     tf_ok = bool(cands) and PREREG_SHA256 in cands[0][1]
-    if legacy is not None and (not tf_ok or legacy[3] != cands[0][3]):
-        raise Refuse('DECISIONS 第 %d 行（%s）含「C4-A」「定版」與全長 PREREG sha256，但不是定版列（議題欄以「%s」起首之唯一列），'
-                     '拒跑（4.0 (iv)、B1）' % (legacy[3], legacy[0], TOPIC_TF))
+    tf_ln = cands[0][3] if tf_ok else None
+    early = [i for i, l in decision_lines(path) if PREREG_SHA256 in l and (tf_ln is None or i < tf_ln)]
+    if early:
+        raise Refuse('DECISIONS 第 %s 行含全長 PREREG sha256，但位於定版列（議題欄以「%s」起首、含全長 sha 之唯一列）之前或無定版列，'
+                     '拒跑（4.0 (iv)、B1、D-119 ②）' % ('、'.join(map(str, early)), TOPIC_TF))
     if not tf_ok:
         return None
     did, ln, date, i = cands[0]
