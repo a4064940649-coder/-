@@ -597,11 +597,12 @@ class T12_SpecAndInputBinding(unittest.TestCase):
     def test_production_refuses_caller_inputs(self):
         D = SynD(pd.bdate_range('2027-01-04', '2028-01-31'), seed=1)
         fx = pd.Series(syn_fx(len(D.IDX)), index=D.IDX)
-        fake = lambda *a, **k: ('f' * 64, E.MODE_PROD, {E.CONFIG_REL: 'x'})             # 只為測輸入綁定（不讀真實資料、不模擬）
+        fake = lambda *a, **k: dict(approval_sha256='f' * 64, mode=E.MODE_PROD, listed={E.CONFIG_REL: 'x'},
+                                    decisions_row='D-300', approval_class=F.CLS_GENERAL)   # 只為測輸入綁定（不讀真實資料、不模擬）
         for seg, spec, kw in (('D', 'U0', dict(fx=fx)), ('F', 'U0', dict(fx=fx)), ('F', 'U0', dict(fx_manifest_sha256='0' * 64)),
                               ('D', 'U1', dict(cmt=pd.Series([1.0]))), ('F', 'U1', dict(cmt=pd.Series([1.0])))):
             with self.subTest(seg=seg, kw=list(kw)):
-                with mock.patch.object(E, 'verify_approval', fake), mock.patch.object(E, 'spec_from_config', lambda listed, mode: spec):
+                with mock.patch.object(E, 'gate_approval', fake), mock.patch.object(E, 'spec_from_config', lambda listed, mode: spec):
                     with self.assertRaisesRegex(E.Refuse, '不得由呼叫端給'):
                         E.run_cell(D, seg, 'A1', spec, E.D_END if seg == 'D' else '2027-12-31', **kw)
 
@@ -623,10 +624,11 @@ class T13_FixP8(unittest.TestCase):
 
     def test_p5_run_cell_passes_mode_and_production_without_tf_refused(self):
         seen = []
-        fake = lambda *a, **k: ('f' * 64, E.MODE_PROD, {E.CONFIG_REL: 'x'})
+        fake = lambda *a, **k: dict(approval_sha256='f' * 64, mode=E.MODE_PROD, listed={E.CONFIG_REL: 'x'},
+                                    decisions_row='D-300', approval_class=F.CLS_GENERAL)
         orig = E.spec_from_config
         spy_fn = lambda listed, mode: (seen.append(mode), orig(listed, mode))[1]
-        with mock.patch.object(E, 'verify_approval', fake), mock.patch.object(E, 'spec_from_config', spy_fn):
+        with mock.patch.object(E, 'gate_approval', fake), mock.patch.object(E, 'spec_from_config', spy_fn):
             with self.assertRaisesRegex(E.Refuse, '定版列'):                             # 真實 DECISIONS 無定版列 → 正式模式拒跑
                 E.run_cell(self.D, 'D', 'A1', 'U0', E.D_END)
         self.assertEqual(seen, [E.MODE_PROD])
@@ -672,9 +674,9 @@ class T13_FixP8(unittest.TestCase):
             rec = dict(self._rec(approval_class=F.CLS_RESTORE, decisions_row='D-330'), utc='2028-01-01T00:00:00Z', segment='F',
                        eval_date='2027-12-31', cell='A1', spec='U0', variant='main', strategy_start='2027-03-01', oos_end='2027-12-31', n=1,
                        series_sha256='e' * 64, manifest_d_sha256=None, manifest_fx_sha256=None)
-            fake_v = lambda: ('a' * 64, E.MODE_PROD, {E.ENGINE_REL: 'c' * 64})
-            with mock.patch.object(E, 'FREEZE_PATH', fp), mock.patch.object(E, 'verify_approval', fake_v), \
-                    mock.patch.object(E, 'approval_info', lambda: dict(decisions_row='D-330', approval_class=F.CLS_RESTORE)):
+            fake_g = lambda *a, **k: dict(approval_sha256='a' * 64, mode=E.MODE_PROD, listed={E.ENGINE_REL: 'c' * 64},
+                                          decisions_row='D-330', approval_class=F.CLS_RESTORE)
+            with mock.patch.object(E, 'FREEZE_PATH', fp), mock.patch.object(E, 'gate_approval', fake_g):
                 E.append_freeze(rec)
                 with open(fp, encoding='utf-8') as f:
                     ln = f.read()
@@ -714,6 +716,73 @@ class T13_FixP8(unittest.TestCase):
             self.assertEqual(E.verify_approval(ap.path, ap.sha)[1], E.MODE_TEST)                # 正向對照（repo tools 下無 __pycache__）
         finally:
             ap.close()
+
+
+class T14_D118(unittest.TestCase):
+    """D-118 ②：m2（P11 核定列以本次核准之回傳值明確傳遞，不經模組全域）、m3（檔頭 sys.pycache_prefix）。不讀真實市場資料。"""
+    def fake_gate(self, cls=F.CLS_RESTORE, did='D-330'):
+        return lambda *a, **k: dict(approval_sha256='a' * 64, decisions_row=did, approval_class=cls, decisions_lineno=9,
+                                    listed={E.ENGINE_REL: 'c' * 64}, prereg_sha256=F.PREREG_SHA256, src_naming_sha256=F.SRC_NAMING_SHA256)
+
+    def test_m2_no_module_global_state(self):
+        self.assertFalse(hasattr(E, '_LAST_GATE')); self.assertFalse(hasattr(E, 'approval_info'))
+
+    def test_m2_production_gate_returns_row_and_class_after_test_mode(self):
+        ap = Approval()
+        try:
+            self.assertEqual(E.gate_approval(ap.path, ap.sha)['approval_class'], 'test')       # 先跑一次測試模式核准
+        finally:
+            ap.close()
+        with mock.patch.object(F, 'gate_verify', self.fake_gate()):
+            g = E.gate_approval()
+            self.assertEqual((g['mode'], g['decisions_row'], g['approval_class']), (E.MODE_PROD, 'D-330', F.CLS_RESTORE))
+            self.assertEqual(E.verify_approval(), ('a' * 64, E.MODE_PROD, {E.ENGINE_REL: 'c' * 64}))
+
+    def test_m2_append_freeze_uses_this_gate_values(self):
+        with tempfile.TemporaryDirectory() as td:
+            fp = os.path.join(td, 'FREEZE_C4A.txt')
+            rec = dict(approval_mode=E.MODE_PROD, approval_sha256='a' * 64, code_sha256='c' * 64, prereg_sha256=F.PREREG_SHA256,
+                       decisions_row='D-330', approval_class=F.CLS_RESTORE, utc='2028-01-01T00:00:00Z', segment='F',
+                       eval_date='2027-12-31', cell='A1', spec='U0', variant='main', strategy_start='2027-03-01', oos_end='2027-12-31', n=1,
+                       series_sha256='e' * 64, manifest_d_sha256=None, manifest_fx_sha256=None)
+            ap = Approval()
+            try:
+                E.gate_approval(ap.path, ap.sha)                                                  # 測試模式核准在前，不影響之後正式核准之紀錄
+            finally:
+                ap.close()
+            with mock.patch.object(E, 'FREEZE_PATH', fp), mock.patch.object(F, 'gate_verify', self.fake_gate()):
+                E.append_freeze(rec)
+                with self.assertRaisesRegex(E.Refuse, 'approval_class'):
+                    E.append_freeze(dict(rec, approval_class=F.CLS_GENERAL))
+            with mock.patch.object(E, 'FREEZE_PATH', fp), mock.patch.object(F, 'gate_verify', self.fake_gate(cls=F.CLS_GENERAL, did='D-300')):
+                with self.assertRaisesRegex(E.Refuse, 'decisions_row'):
+                    E.append_freeze(rec)
+            tg = dict(approval_sha256='a' * 64, mode=E.MODE_TEST, listed={E.ENGINE_REL: 'c' * 64}, decisions_row='D-330', approval_class=F.CLS_RESTORE)
+            with mock.patch.object(E, 'FREEZE_PATH', fp), mock.patch.object(E, 'gate_approval', lambda *a, **k: dict(tg)):
+                with self.assertRaisesRegex(E.Refuse, '正式核准'):                                  # 本次核准非正式模式 → 拒寫
+                    E.append_freeze(rec)
+            with open(fp, encoding='utf-8') as f:
+                lines = f.read().splitlines()
+            self.assertEqual(len(lines), 1); self.assertIn('"decisions_row":"D-330"', lines[0])
+
+    def test_m2_run_cell_attrs_from_this_gate_call(self):
+        IDX = pd.bdate_range('2026-06-01', '2028-03-31')
+        D = SynD(IDX, t0=int(np.where(IDX == pd.Timestamp('2027-02-26'))[0][0]), seed=22)
+        g = dict(approval_sha256='b' * 64, mode=E.MODE_TEST, listed={}, decisions_row='D-777', approval_class='test')
+        with mock.patch.object(E, 'gate_approval', lambda *a, **k: dict(g)):
+            sim = E.run_cell(D, 'F', 'A1', 'U0', '2027-12-31', fx=pd.Series(syn_fx(len(D.IDX)), index=D.IDX))
+        self.assertEqual((sim.attrs['decisions_row'], sim.attrs['approval_class'], sim.attrs['approval_sha256']), ('D-777', 'test', 'b' * 64))
+
+    def test_m3_pycache_prefix_set_before_any_import(self):
+        import ast
+        self.assertEqual(E.PYCACHE_PREFIX, F.PYCACHE_PREFIX); self.assertEqual(sys.pycache_prefix, F.PYCACHE_PREFIX)
+        tree = ast.parse(open(E.__file__, encoding='utf-8').read())
+        idx = [i for i, n in enumerate(tree.body) if isinstance(n, ast.Assign)
+               and any(isinstance(t, ast.Attribute) and t.attr == 'pycache_prefix' for t in n.targets)]
+        later = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))
+                 and any(a.name.split('.')[0] in ('numpy', 'pandas', 'c4a_fetch', 'benchlib', 'benchlib_v14') for a in n.names)]
+        self.assertEqual(len(idx), 1); self.assertEqual(len(later), 5)
+        self.assertTrue(all(tree.body.index(n) > idx[0] for n in later))
 
 
 # ---------------------------------------------------------------- 輸入解析（合成檔）

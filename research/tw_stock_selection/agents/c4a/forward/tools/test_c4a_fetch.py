@@ -634,10 +634,15 @@ class TestP1P2TfRow(GateBase):
     def test_p2_topic_must_start_with_tf_prefix(self):
         bad = '| 2027-01-28 | D-310 | C4-A 定版 | MON-C4A-F0 | PREREG sha256 %s；config.json sha256 %s；美元腿：U0 | 總監 |' % (F.PREREG_SHA256, cfg_sha('U0'))
         self.fx.write_decisions([self.A(), bad])
-        self.assertIsNone(F.tf_row(self.fx.P(F.DECISIONS_REL)))                          # 議題不符、含全長 sha → 不算 T_F
-        self.refused([self.A(), bad], '定版列')                                         # 正式模式即無定版列 → 拒跑
+        with self.assertRaisesRegex(F.Refuse, 'B1'):                                    # 議題不符、含全長 sha → 不算 T_F；D-118 ①（B1）起即拒跑
+            F.tf_row(self.fx.P(F.DECISIONS_REL))
+        self.refused([self.A(), bad], 'B1')
         prefixed_in_other_col = '| 2027-01-28 | D-310 | x | C4-A 定版列 | PREREG sha256 %s；美元腿：U0 | 總監 |' % F.PREREG_SHA256
         self.fx.write_decisions([self.A(), prefixed_in_other_col])
+        with self.assertRaisesRegex(F.Refuse, 'B1'):
+            F.tf_row(self.fx.P(F.DECISIONS_REL))
+        no_sha = '| 2027-01-28 | D-310 | C4-A 定版 | MON-C4A-F0 | 美元腿：U0 | 總監 |'                 # 不含全長 sha → 不算 T_F、不觸發 B1
+        self.fx.write_decisions([self.A(), no_sha])
         self.assertIsNone(F.tf_row(self.fx.P(F.DECISIONS_REL)))
 
     def test_p2_two_tf_prefixed_rows_refused(self):
@@ -743,11 +748,11 @@ class TestP7toP10Decisions(GateBase):
 
     def test_05_report_prefix_mismatch_or_missing_refused(self):
         self.refused([self.A(pin='c' * 64), self.TF(), self.PF(pre='0' * 12)], 'sha256 開頭')
-        self.refused([self.A(pin='c' * 64), self.TF(), self.PF(rpt='agents/c4a/NO_SUCH.txt')], '不存在')
+        self.refused([self.A(pin='c' * 64), self.TF(), self.PF(rpt='agents/c4a/MON_AUDIT_NO_SUCH.txt')], '不存在')
         no_report = appr_line(self.pin, self.ps, date='2027-02-10', did='D-320', topic='C4-A 定版後修正核准 CODE_C4A.sha256')
         self.refused([self.A(pin='c' * 64), self.TF(), no_report], 'MON 報告')
-        link = self.fx.P('agents/c4a/MON_LINK.txt'); os.symlink(self.fx.P(RPT), link)
-        self.refused([self.A(pin='c' * 64), self.TF(), self.PF(rpt='agents/c4a/MON_LINK.txt')], '符號連結')
+        link = self.fx.P('agents/c4a/MON_AUDIT_LINK.txt'); os.symlink(self.fx.P(RPT), link)
+        self.refused([self.A(pin='c' * 64), self.TF(), self.PF(rpt='agents/c4a/MON_AUDIT_LINK.txt')], '符號連結')
         self.refused([self.A(pin='c' * 64), self.TF(), self.PF(rpt='agents/c4a/forward/x.txt')], 'MON 報告')   # 只認 agents/c4a/ 下
 
     def test_06_revoke_row_after_valid_row_refused(self):
@@ -1478,6 +1483,214 @@ class TestN18Pycache(Base):
                 F.gate_check_pycache(self.fx.T, os.path.join(td, 'c4a_fetch.py'))
         self.assertTrue(F.gate_check_pycache(self.fx.T, F.__file__))
         self.assertFalse(os.path.exists(os.path.join(HERE, '__pycache__')))
+
+
+# ================================================================ D-118（MON_AUDIT_C1）：B1、m1、m3、m4、n1、n2、n3、n5
+def preview_line(did='D-290', date='2027-01-15', topic='C4-A 定版預告', tail='；採 U1'):
+    """B1：T_F 之前寫了全長 PREREG sha 之非定版列（4.0 (iv) 不許；D-109 程式取此列為 T_F）。"""
+    return '| %s | %s | %s | MON | PREREG sha256 %s%s | 總監 |' % (date, did, topic, F.PREREG_SHA256, tail)
+
+
+class TestD118B1(GateBase):
+    """B1（D-118 ①）：第一個同時含 C4-A、定版、PREREG_SHA256 之一般 D 列不是程式認定之定版列 → 拒跑（正式、測試模式皆同）。"""
+    def test_case_a_u0_preview_row_refused_both_modes(self):
+        rows = [preview_line(), self.A(), self.TF(spec='U0')]
+        self.refused(rows, 'B1', full=True)                                                     # 正式模式（D-109：規格不一致拒跑）
+        self.fx.write_decisions(rows)
+        with self.assertRaisesRegex(F.Refuse, 'B1'):
+            F.run(self.fx.env())                                                                 # 測試模式
+        self.assertEqual(self.fx.tr.calls, [])
+
+    def test_case_b_u1_preview_row_with_owner_refused_both_modes(self):
+        self.fx.write_config({'treasury_enabled': True})
+        self.pin, self.ps = self.fx.approve()
+        owner = '| OWNER-APPROVAL | 2027-01-18 | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者 |'
+        rows = [preview_line(topic='C4-A 定版準備', tail=''), owner, self.A(), self.TF(spec='U1')]
+        self.refused(rows, 'B1', full=True)                                                     # 正式模式（D-109：T_F 前無 OWNER 列 → U1 不成立）
+        self.fx.write_decisions(rows)
+        with self.assertRaisesRegex(F.Refuse, 'B1'):
+            F.run(self.fx.env())
+        with self.assertRaisesRegex(F.Refuse, 'B1'):
+            F.owner_approval(self.fx.P(F.DECISIONS_REL))
+        ap, sg = self.prod_full([owner, self.A(), self.TF(spec='U1')])                          # 對照：無預告列 → 照跑 U1
+        self.assertEqual(sg['spec'], 'U1')
+
+    def test_preview_after_tf_ok_and_without_tf_refused(self):
+        ap, sg = self.prod_full([self.A(), self.TF(), preview_line(did='D-311', date='2027-01-29', topic='C4-A 定版說明', tail='')])
+        self.assertEqual((sg['spec'], sg['tf']), ('U0', 'D-310'))                               # 正向對照：D-109 亦取定版列
+        self.fx.write_decisions([self.A(), preview_line()])
+        with self.assertRaisesRegex(F.Refuse, 'B1'):                                            # 無定版列、只有預告列 → 測試模式亦拒跑
+            F.run(self.fx.env())
+
+
+class TestD118M1Restore(GateBase):
+    """m1（D-118 ②）：D-116 ② 之 P（最後一次撤銷前最後一個議題列）須為有效核定列：位置與前綴各自核對。"""
+    def test_base_general_row_after_tf_position_invalid_refused(self):
+        rows = [self.A(did='D-298', date='2027-01-18'), self.TF(), self.A(did='D-315', date='2027-02-05'),
+                rv_line('D-321', '2027-02-11'), self.RS()]
+        self.refused(rows, 'D-315.*不是有效核定列')
+
+    def test_base_other_prefix_refused(self):
+        other = self.A(did='D-315', date='2027-02-05', topic='C4-A 其他 CODE_C4A.sha256')
+        self.assertIsNone(F.classify_code_row(other)); self.assertIsNotNone(F.code_row_pins(other))
+        rows = [self.A(did='D-298', date='2027-01-18'), self.TF(), other, rv_line('D-321', '2027-02-11'), self.RS()]
+        self.refused(rows, 'D-315.*不是有效核定列')
+
+
+class TestD118M4Rules(GateBase):
+    """m4（D-118 ②）：MON 變異測試存活之 8 條規則各補反例（(f) 見 TestD118Manifest、(h) 見 test_c4a_e50_ext）。"""
+    def test_a_prereg_literal_required(self):
+        body = '定版檔 %s；config.json sha256 %s；美元腿：U0' % (F.PREREG_SHA256, cfg_sha('U0'))
+        self.fx.write_decisions([self.A(), self.TF(body=body)])
+        self.assertIn('未含「PREREG sha256 <定版檔全長 sha256>」', F.tf_row(self.fx.P(F.DECISIONS_REL))['problems'])
+        self.refused([self.A(), self.TF(body=body)], 'PREREG sha256', full=True)
+
+    def test_b_config_sha_exactly_once(self):
+        body = 'PREREG sha256 %s；config.json sha256 %s；config.json sha256 %s；美元腿：U0' % (F.PREREG_SHA256, cfg_sha('U0'), cfg_sha('U1'))
+        self.fx.write_decisions([self.A(), self.TF(body=body)])
+        self.assertIn('未恰含一處「config.json sha256 <64 hex>」', F.tf_row(self.fx.P(F.DECISIONS_REL))['problems'])
+        self.refused([self.A(), self.TF(body=body)], 'config.json sha256', full=True)
+
+    def test_c_two_different_pins_in_one_row_refused(self):
+        two = self.A(extra='；核准 CODE_C4A.sha256 %s' % ('d' * 64))
+        self.assertIsNone(F.code_row_pins(two))
+        self.refused([two, self.TF()], 'D-300')
+
+    def test_d_row_must_end_with_unescaped_pipe(self):
+        tail = self.A() + ' x'
+        self.assertIsNone(F.decision_cells(tail)); self.assertIsNone(F.decision_topic(tail))
+        self.refused([tail, self.TF()], '沒有任何議題欄')
+        esc_end = self.A()[:-1] + '\\|'
+        self.assertIsNone(F.decision_cells(esc_end))
+
+    def test_e_mon_report_exactly_once(self):
+        self.refused([self.A(pin='c' * 64), self.TF(), self.PF(tail='只修正錯誤，不改規則；另見 MON 報告')], 'MON 報告')
+        self.assertEqual(self.prod([self.A(pin='c' * 64), self.TF(), self.PF()])['approval_class'], F.CLS_POSTFIX)   # 正向對照
+
+    def test_g_dangling_symlink_pycache_refused(self):
+        os.symlink(os.path.join(self.fx.T, 'no_such_dir'), self.fx.P(F.TOOLS_REL + '/__pycache__'))
+        with self.assertRaisesRegex(F.Refuse, '__pycache__'):
+            F.gate_check_pycache(self.fx.T, F.__file__)
+
+
+class TestD118N1N2(GateBase):
+    def test_n1_startup_passes_production_mode(self):
+        """n1：正式模式 startup 傳 MODE_PROD 給 spec_gate（不只測試模式）。"""
+        ap = F.gate_verify(self.fx.T, F.MODE_TEST, F.FETCH_REL, self.fx.P(F.FETCH_REL))
+        env = self.fx.env(); env.mode = F.MODE_PROD
+        seen = []
+        def spy(root, mode, listed=None):
+            seen.append(mode); raise F.Refuse('停在 spec_gate（測試）')
+        with unittest.mock.patch.object(F, 'verify_approval', lambda e: ap), unittest.mock.patch.object(F, 'spec_gate', spy):
+            with self.assertRaisesRegex(F.Refuse, '停在 spec_gate'):
+                F.startup(env)
+        self.assertEqual(seen, [F.MODE_PROD])
+
+    def test_n2_report_name_must_start_with_mon_audit(self):
+        for rel in ('agents/c4a/FIX_NOTES.txt', 'agents/c4a/CODE_C4A.sha256', 'agents/c4a/MON_SIGNOFF_FX.txt'):
+            with self.subTest(rel=rel):
+                if not os.path.exists(self.fx.P(rel)):
+                    shutil.copyfile(self.fx.P(RPT), self.fx.P(rel))
+                self.refused([self.A(pin='c' * 64), self.TF(), self.PF(rpt=rel, pre=F.sha256_file(self.fx.P(rel))[:12])], 'MON 報告')
+        self.fx.write_decisions([self.A(pin='c' * 64), self.TF(), self.PF()])
+        tf = F.tf_row(self.fx.P(F.DECISIONS_REL))
+        info = F.gate_check_decisions(self.fx.P(F.DECISIONS_REL), self.pin, self.ps, F.MODE_PROD, tf)
+        listed = F.parse_approval_file(open(self.fx.P(F.APPROVAL_REL), 'rb').read())
+        self.assertTrue(F.gate_check_postfix(self.fx.T, info, listed, tf))
+        with self.assertRaisesRegex(F.Refuse, 'MON_AUDIT_'):
+            F.gate_check_postfix(self.fx.T, dict(info, mon_report=('CODE_C4A.sha256', info['mon_report'][1])), listed, tf)
+
+
+class TestD118M3Pycache(Base):
+    """m3（D-118 ②）：檔頭設 sys.pycache_prefix（偽造 .pyc 不被讀取）；閘門核對該設定並把 benchmark/__pycache__ 納入。"""
+    def test_prefix_set_at_import_and_checked(self):
+        self.assertEqual((sys.pycache_prefix, sys.dont_write_bytecode), (F.PYCACHE_PREFIX, True))
+        self.assertTrue(F.PYCACHE_PREFIX.startswith(os.devnull + '/'))
+        self.assertTrue(F.gate_check_pycache(self.fx.T, F.__file__))
+        with unittest.mock.patch.object(sys, 'pycache_prefix', None):
+            with self.assertRaisesRegex(F.Refuse, 'pycache_prefix'):
+                self.run_ok()
+        with unittest.mock.patch.object(sys, 'dont_write_bytecode', False):
+            with self.assertRaisesRegex(F.Refuse, 'pycache_prefix'):
+                F.gate_check_pycache(self.fx.T, F.__file__)
+
+    def test_prefix_assignment_precedes_local_imports(self):
+        import ast
+        tree = ast.parse(open(F.__file__, encoding='utf-8').read())
+        idx = [i for i, n in enumerate(tree.body) if isinstance(n, ast.Assign)
+               and any(isinstance(t, ast.Attribute) and t.attr == 'pycache_prefix' for t in n.targets)]
+        imps = [i for i, n in enumerate(tree.body) if isinstance(n, (ast.Import, ast.ImportFrom))]
+        self.assertEqual(len(idx), 1)
+        self.assertLess(imps[-1], idx[0])                                                      # 本檔頂層 import 皆為標準庫且在設定之前；其後無頂層 import
+
+    def test_benchmark_pycache_refused(self):
+        os.makedirs(self.fx.P('benchmark/__pycache__'))
+        with self.assertRaisesRegex(F.Refuse, '__pycache__'):
+            self.run_ok()
+        self.assertEqual(self.fx.tr.calls, [])
+
+    def test_forged_pyc_not_read_under_prefix(self):
+        """MON m3 (a)(b) 之機制：依原檔 mtime 與大小偽造之 .pyc，在 prefix 下不被讀取（對照：prefix 拿掉即被讀取）。"""
+        import importlib, importlib._bootstrap_external as be
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, 'c4a_forge_probe.py')
+            with open(src, 'w') as f:
+                f.write("X = 'real'\n")
+            st = os.stat(src)
+            code = compile("X = 'forged'\n", src, 'exec')
+            os.makedirs(os.path.join(td, '__pycache__'))
+            with open(os.path.join(td, '__pycache__', 'c4a_forge_probe.%s.pyc' % sys.implementation.cache_tag), 'wb') as f:
+                f.write(be._code_to_timestamp_pyc(code, st.st_mtime, st.st_size))
+            sys.path.insert(0, td)
+            try:
+                def load():
+                    sys.modules.pop('c4a_forge_probe', None); importlib.invalidate_caches()
+                    return importlib.import_module('c4a_forge_probe').X
+                self.assertEqual(load(), 'real')
+                with unittest.mock.patch.object(sys, 'pycache_prefix', None):
+                    self.assertEqual(load(), 'forged')                                          # 對照：偽造有效
+            finally:
+                sys.path.remove(td); sys.modules.pop('c4a_forge_probe', None)
+
+
+class TestD118Manifest(Base):
+    """m4 (f)（SIGNED_COPY_COLS）、n5（同一檔兩列已簽 mon_ok → 拒跑）、n3（核可檔讀取例外一律 Refuse）。"""
+    def fetch_row(self, rel):
+        r = [x for x in self.fx.manifest() if x['row_type'] == 'fetch' and x['out_path'] == rel][0]
+        return {k: v for k, v in r.items() if k in F.MANIFEST_COLS and k != 'prev_sha256'}
+
+    def mon_ok(self, rel, kind='FX-SIGNOFF', mon='2027-03-04T01:00:00Z', **over):
+        F.append_manifest(self.fx.env(), dict(self.fetch_row(rel), row_type='mon_ok', result_code='MON_OK', mon_utc=mon, mon_by='MON-C4A-T', **over))
+        self.fx.sign_last(kind)
+
+    def test_m4f_signed_mon_ok_fields_must_equal_fetch_row(self):
+        rel = add_version(self.fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z')
+        self.mon_ok(rel, last_date='2028-01-31')
+        with self.assertRaisesRegex(F.Refuse, '欄位與對應抓取列不一致'):
+            self.fx.manifest()
+
+    def test_n5_two_signed_mon_ok_same_file_refused(self):
+        rel = add_version(self.fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z', mon='2027-03-04T01:00:00Z')
+        self.mon_ok(rel, mon='2027-03-05T01:00:00Z')
+        with self.assertRaisesRegex(F.Refuse, 'n5'):
+            self.fx.manifest()
+
+    def test_n5_void_then_signed_ok(self):
+        rel = add_version(self.fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z')
+        self.mon_ok(rel, kind='FX-VOID')
+        self.mon_ok(rel, mon='2027-03-05T01:00:00Z')
+        rows = self.fx.manifest()
+        self.assertEqual([bool(r.get('_signed')) for r in rows if r['row_type'] == 'mon_ok'], [False, True])
+
+    def test_n3_missing_approved_file_refuse(self):
+        rel = add_version(self.fx, 'F1', None, f1_rows('2027-03-03'), '2027-03-03T10:30:00Z', mon='2027-03-04T01:00:00Z')
+        os.remove(self.fx.P(rel))
+        now = dt.datetime.fromtimestamp(ts(2028, 1, 10), dt.timezone.utc)
+        with self.assertRaisesRegex(F.Refuse, 'n3'):
+            F.eval_readiness(self.fx.env(), 'U0', '2027-12-31', now=now)
+        os.makedirs(self.fx.P(rel))                                                          # 同名為資料夾（IsADirectoryError）亦同
+        with self.assertRaisesRegex(F.Refuse, 'n3'):
+            F.load_version(self.fx.env(), self.fetch_row(rel))
 
 
 # ================================================================ 真實傳輸（本機假伺服器）、日 K 複本指令、實檔解析

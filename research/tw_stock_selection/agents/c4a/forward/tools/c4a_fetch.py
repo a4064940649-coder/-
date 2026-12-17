@@ -83,6 +83,12 @@ import argparse, contextlib, csv, datetime as dt, glob, gzip, hashlib, io, json,
 import urllib.error, urllib.parse, urllib.request
 from decimal import Decimal, InvalidOperation
 
+# m3（MON_AUDIT_C1、D-118 ②）：任何本地 import 之前，令位元組碼快取路徑指向不可能存在之位置（/dev/null 不是目錄，無法建立），
+# 旁邊之 __pycache__（含偽造 .pyc）一律不讀、亦不寫；c4a_engine.py、c4a_e50_ext.py 檔頭同設。閘門另核此設定未被改動（gate_check_pycache）。
+PYCACHE_PREFIX = '/dev/null/c4a_no_pycache'
+sys.dont_write_bytecode = True
+sys.pycache_prefix = PYCACHE_PREFIX
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 C4A = os.path.dirname(os.path.dirname(HERE))                          # agents/c4a
 ROOT = os.path.realpath(os.path.join(C4A, '..', '..'))                 # research/tw_stock_selection
@@ -144,7 +150,8 @@ _UNESC_PIPE = re.compile(r'(?<!\\)\|')
 ROW_PIN_RX = re.compile(r'核准 CODE_C4A\.sha256 ([0-9a-f]{64})(?![0-9a-f])')
 ROW_APIN_RX = re.compile(r'approval_pin ([0-9a-f]{64})(?![0-9a-f])')
 TF_CONFIG_RX = re.compile(r'config\.json sha256 ([0-9a-f]{64})(?![0-9a-f])')
-MON_REPORT_RX = re.compile(r'MON 報告 agents/c4a/([A-Za-z0-9][A-Za-z0-9._-]*) sha256 ([0-9a-f]{12})(?![0-9A-Za-z])')
+MON_REPORT_RX = re.compile(r'MON 報告 agents/c4a/(MON_AUDIT_[A-Za-z0-9._-]+) sha256 ([0-9a-f]{12})(?![0-9A-Za-z])')   # n2：檔名限 MON_AUDIT_ 起首
+MON_REPORT_NAME_RX = re.compile(r'MON_AUDIT_[A-Za-z0-9._-]+')
 
 # ---------------------------------------------------------------- 版本單位（1.4(a)(f)、1.2）
 CBC = 'https://www.cbc.gov.tw/public/data/OpenData/'
@@ -599,6 +606,8 @@ def gate_check_postfix(root, info, listed, tf):
     (a) MON 報告 agents/c4a/<檔名> 存在、不是符號連結、直接位於 agents/c4a/ 下，實際 sha256 開頭＝所記 12 碼；
     (b) 核准檔 PREREG 一行＝PREREG_SHA256、SRC_NAMING 一行＝SRC_NAMING_SHA256、config.json 一行＝定版列所記 config.json sha。"""
     name, pre = info['mon_report']
+    if not MON_REPORT_NAME_RX.fullmatch(name):
+        raise Refuse('定版後修正核准列（%s）所記 MON 報告檔名不是 MON_AUDIT_ 起首，拒跑（P9 (a)、n2）' % info['did'])
     c4a_dir = os.path.join(root, 'agents', 'c4a')
     p = os.path.join(c4a_dir, name)
     if os.path.islink(p) or not os.path.isfile(p) or os.path.realpath(os.path.dirname(p)) != os.path.realpath(c4a_dir):
@@ -615,10 +624,16 @@ def gate_check_postfix(root, info, listed, tf):
 TOOLS_REL = 'agents/c4a/forward/tools'
 
 
+BENCHMARK_REL = 'benchmark'
+
+
 def gate_check_pycache(root, self_file):
-    """n18（MON_AUDIT_B2）：-B 只禁止寫 .pyc、不禁止讀既有 __pycache__；root 下 agents/c4a/forward/tools/__pycache__ 或執行中程式所在資料夾之 __pycache__
-    存在（含符號連結）→ 拒跑。"""
-    for d in {os.path.join(root, TOOLS_REL), os.path.dirname(os.path.realpath(self_file))}:
+    """n18（MON_AUDIT_B2）＋m3（MON_AUDIT_C1、D-118 ②）：-B 只禁止寫 .pyc、不禁止讀既有 __pycache__。
+    sys.pycache_prefix 不是 PYCACHE_PREFIX（檔頭設定被改動）→ 拒跑；
+    root 下 agents/c4a/forward/tools/__pycache__、benchmark/__pycache__ 或執行中程式所在資料夾之 __pycache__ 存在（含符號連結、懸空連結）→ 拒跑。"""
+    if sys.pycache_prefix != PYCACHE_PREFIX or not sys.dont_write_bytecode:
+        raise Refuse('sys.pycache_prefix／dont_write_bytecode 不是程式檔頭所設（可能載入未核准之位元組碼），拒跑（m3）')
+    for d in sorted({os.path.join(root, TOOLS_REL), os.path.join(root, BENCHMARK_REL), os.path.dirname(os.path.realpath(self_file))}):
         if os.path.lexists(os.path.join(d, '__pycache__')):
             raise Refuse('%s 下有 __pycache__（可能載入未核准之位元組碼），拒跑（n18）' % d)
     return True
@@ -692,7 +707,14 @@ def tf_row(path):
             cands.append((did, ln, date, i))
     if len(cands) >= 2:
         raise Refuse('DECISIONS 議題欄以「%s」起首之列有 %d 列（%s），拒跑（4.0 (iv)、P2）' % (TOPIC_TF, len(cands), '、'.join(c[0] for c in cands)))
-    if not cands or PREREG_SHA256 not in cands[0][1]:
+    # B1（MON_AUDIT_C1、D-118 ①）：D-109 之判定＝第一個同時含「C4-A」「定版」與 PREREG_SHA256 之一般 D 列；
+    # 此列存在而不是本函式認定之 T_F 列（或無 T_F 列）→ 拒跑（4.0 (iv)：T_F 之前不得寫全長定版 sha）。正式、測試模式同（tf_row 兩模式共用）。
+    legacy = next((r for r in decision_rows_at(path) if 'C4-A' in r[1] and '定版' in r[1] and PREREG_SHA256 in r[1]), None)
+    tf_ok = bool(cands) and PREREG_SHA256 in cands[0][1]
+    if legacy is not None and (not tf_ok or legacy[3] != cands[0][3]):
+        raise Refuse('DECISIONS 第 %d 行（%s）含「C4-A」「定版」與全長 PREREG sha256，但不是定版列（議題欄以「%s」起首之唯一列），'
+                     '拒跑（4.0 (iv)、B1）' % (legacy[3], legacy[0], TOPIC_TF))
+    if not tf_ok:
         return None
     did, ln, date, i = cands[0]
     problems = []
@@ -1181,6 +1203,12 @@ def read_manifest(env):
         if any(fr[0][k] != r[k] for k in SIGNED_COPY_COLS):                     # m9：已簽 mon_ok 列所帶欄位須與其簽核前綴內之抓取列一致
             raise Refuse('MON 簽核清單第 %d 行所指 mon_ok 列之欄位與對應抓取列不一致，拒跑（m9）' % s_['lineno'])
         r['_signed' if s_['kind'] == 'FX-SIGNOFF' else '_void'] = True
+    signed_paths = set()
+    for j, r in enumerate(out):                                                 # n5（D-118 ③，從嚴）：同一檔兩列已簽 mon_ok → 拒跑
+        if r['row_type'] == 'mon_ok' and r.get('_signed'):
+            if r['out_path'] in signed_paths:
+                raise Refuse('MANIFEST_FX 第 %d 列：同一檔（%s）已有另一列已簽核之 mon_ok，拒跑（n5）' % (j + 1, r['out_path']))
+            signed_paths.add(r['out_path'])
     bad = [j + 1 for j, r in enumerate(out) if r['row_type'] == 'mon_ok' and not (r.get('_signed') or r.get('_void'))]
     if bad:
         raise Refuse('MANIFEST_FX 第 %s 列為 mon_ok 但 MON 簽核清單無對應簽核（偽造或未完成簽核），拒跑' % '、'.join(map(str, bad)))
@@ -1468,14 +1496,20 @@ def choose_version(rows, code, year, cutoff):
 
 
 def load_version(env, row):
+    """核可版檔 → parse_unit 結果。n3（MON_AUDIT_C1、D-118 ③）：檔案不存在、無法讀取、解析錯誤等任何例外一律轉為 Refuse（eval_readiness、assemble、mon_check 共用）。"""
     p = env.p(row['out_path'])
     if not _under(p, env.p(DATA_REL)):
         raise Refuse('版本檔不在 data/ 底下')
-    with open(p, 'rb') as f:
-        raw = f.read()
-    if sha256_bytes(raw) != row['sha256']:
-        raise Refuse('%s sha256 與 MANIFEST_FX 不符' % row['out_path'])
-    return parse_unit(row['f_code'], raw)
+    try:
+        with open(p, 'rb') as f:
+            raw = f.read()
+        if sha256_bytes(raw) != row['sha256']:
+            raise Refuse('%s sha256 與 MANIFEST_FX 不符' % row['out_path'])
+        return parse_unit(row['f_code'], raw)
+    except Refuse:
+        raise
+    except Exception as e:                                                        # noqa: BLE001（不確定一律拒跑）
+        raise Refuse('核可版 %s 無法讀取或解析（%s: %s），拒跑（n3）' % (row['out_path'], type(e).__name__, e))
 
 
 def mon_check(env, out_path):

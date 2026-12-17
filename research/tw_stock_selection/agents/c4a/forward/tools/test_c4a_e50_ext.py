@@ -613,6 +613,37 @@ class TestFixP8Gate(Base):
         os.makedirs(os.path.join(self.d, F.TOOLS_REL, '__pycache__'))
         self.assert_stop(2, '__pycache__')
 
+    def test_m4h_benchlib_checked_before_reading_upstream(self):
+        """m4 (h)：讀上游（read_anchor、read_daily）前即核 benchlib sha；不符 → 結束碼 2，上游未讀、未寫檔。"""
+        calls = []
+        with mock.patch.object(E, 'BENCHLIB_SHA', '0' * 64), \
+                mock.patch.object(E, 'read_anchor', lambda *a, **k: calls.append('anchor')), \
+                mock.patch.object(E, 'read_daily', lambda *a, **k: calls.append('daily')):
+            self.assert_stop(2, 'benchlib')
+        self.assertEqual(calls, [])
+
+    def test_m3_benchmark_pycache_refused(self):
+        td = os.path.join(self.d, 'bm'); os.makedirs(td)
+        shutil.copyfile(E.BENCHLIB_PATH, os.path.join(td, 'benchlib.py'))
+        with mock.patch.object(E, 'BENCHLIB_PATH', os.path.join(td, 'benchlib.py')):
+            self.assertEqual(E.check_benchlib(), E.BENCHLIB_SHA)                                # 正向對照
+            os.symlink(os.path.join(td, 'nowhere'), os.path.join(td, '__pycache__'))             # 懸空連結亦拒
+            with self.assertRaisesRegex(E.Stop, '__pycache__'):
+                E.check_benchlib()
+        os.makedirs(os.path.join(self.d, 'benchmark', '__pycache__'))                          # 測試 root 之 benchmark/__pycache__ → 閘門拒跑
+        self.assert_stop(2, '__pycache__')
+
+    def test_m3_pycache_prefix_set_before_local_imports(self):
+        import ast
+        self.assertEqual(E.PYCACHE_PREFIX, F.PYCACHE_PREFIX); self.assertEqual(sys.pycache_prefix, F.PYCACHE_PREFIX)
+        tree = ast.parse(open(E.__file__, encoding='utf-8').read())
+        idx = [i for i, n in enumerate(tree.body) if isinstance(n, ast.Assign)
+               and any(isinstance(t, ast.Attribute) and t.attr == 'pycache_prefix' for t in n.targets)]
+        local = [i for i, n in enumerate(tree.body) if isinstance(n, (ast.Import, ast.ImportFrom))
+                 and any(a.name.split('.')[0] in ('c4a_fetch', 'benchlib') for a in n.names)]
+        self.assertEqual(len(idx), 1); self.assertTrue(local); self.assertTrue(all(i > idx[0] for i in local))
+
+
 
 class TestRealReduceHeader(unittest.TestCase):
     def test_real_twse_reduce_columns_and_parvalue_reason(self):

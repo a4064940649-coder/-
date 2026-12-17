@@ -23,6 +23,12 @@
 """
 import hashlib, json, math, os, re, sys, tempfile, datetime as _dt
 
+# m3（MON_AUDIT_C1、D-118 ②）：任何 import（含 numpy、pandas、c4a_fetch、benchlib_v14、benchlib）之前，令位元組碼快取指向不可能存在之路徑，
+# 旁邊之 __pycache__（含偽造 .pyc）一律不讀、不寫；值須＝c4a_fetch.PYCACHE_PREFIX（閘門 gate_check_pycache 核對）。
+PYCACHE_PREFIX = '/dev/null/c4a_no_pycache'
+sys.dont_write_bytecode = True
+sys.pycache_prefix = PYCACHE_PREFIX
+
 import numpy as np
 import pandas as pd
 
@@ -175,11 +181,15 @@ def check_src_naming(listed):
         raise Refuse(str(e))
 
 
-_LAST_GATE = {}                                  # P11：最近一次 verify_approval 之核定列（D 編號、類別）；只供 run_cell 寫入 attrs
-
-
 def verify_approval(approval_path=None, approval_sha=None, data_paths=()):
-    """回 (核准檔 sha256, 模式, 核准檔所列 {相對路徑: sha})；生效核定列之 D 編號與類別另見 approval_info()（P11）。
+    """回 (核准檔 sha256, 模式, 核准檔所列 {相對路徑: sha})（gate_approval 之前三項；不含核定列資訊）。"""
+    g = gate_approval(approval_path, approval_sha, data_paths)
+    return g['approval_sha256'], g['mode'], g['listed']
+
+
+def gate_approval(approval_path=None, approval_sha=None, data_paths=()):
+    """回 dict(approval_sha256, mode, listed, decisions_row, approval_class)。
+    m2（MON_AUDIT_C1、D-118 ②）：P11 之核定列 D 編號與類別由本次核准之回傳值明確傳給 run_cell／append_freeze，不經模組全域狀態。
     正式模式：c4a_fetch.gate_verify（路徑寫死＋pin＋DECISIONS 核定列〔P7～P9〕＋必列九檔＋執行中程式即 ENGINE_REL〔n1〕＋PREREG sha〔m6〕＋SRC_NAMING〔P12〕）。
     測試模式（approval_path 與 approval_sha 同時給）：核准檔與 data_paths 全部須在系統暫存目錄內、不在 repo 內，且不得為正式核准檔；所列各檔對 repo 實檔核對；PREREG sha 同樣核對。"""
     if approval_path is None and approval_sha is None:
@@ -187,8 +197,8 @@ def verify_approval(approval_path=None, approval_sha=None, data_paths=()):
             g = F.gate_verify(ROOT, MODE_PROD, ENGINE_REL, os.path.abspath(__file__))
         except F.Refuse as e:
             raise Refuse(str(e))
-        _LAST_GATE.clear(); _LAST_GATE.update(decisions_row=g['decisions_row'], approval_class=g['approval_class'])
-        return g['approval_sha256'], MODE_PROD, g['listed']
+        return dict(approval_sha256=g['approval_sha256'], mode=MODE_PROD, listed=g['listed'],
+                    decisions_row=g['decisions_row'], approval_class=g['approval_class'])
     if not (approval_path and approval_sha):
         raise Refuse('測試核准須同時給 approval_path 與 approval_sha')
     try:
@@ -216,15 +226,7 @@ def verify_approval(approval_path=None, approval_sha=None, data_paths=()):
             raise Refuse('%s 不存在或 sha256 與核准檔不符（程式或設定已改動），拒跑' % rel)
     check_prereg()
     check_src_naming(listed)
-    _LAST_GATE.clear(); _LAST_GATE.update(decisions_row=None, approval_class='test')
-    return got, MODE_TEST, listed
-
-
-def approval_info():
-    """P11：最近一次 verify_approval 所認定之核定列 D 編號與類別（一般、定版後修正、恢復；測試模式為 None／'test'）。"""
-    if not _LAST_GATE:
-        raise Refuse('尚未核准')
-    return dict(_LAST_GATE)
+    return dict(approval_sha256=got, mode=MODE_TEST, listed=listed, decisions_row=None, approval_class='test')
 
 
 def spec_from_config(listed, mode):
@@ -531,7 +533,8 @@ def run_cell(D, segment, cell, spec, eval_date, variant='main', *, fx=None, cmt=
     U0：一律 ru≡0；呼叫端給 cmt → 拒跑（m8(b)）。基期月份寫死 BASE_MONTH（m8(c)）；base_month 參數只容許 None 或等於 BASE_MONTH。
     eval_date：D 段＝2026-11-20；F 段限 7.9 四個日期。模擬只跑到 tE＝searchsorted(IDX, eval_date, 'right')−1（7.1），
     R-05／R-06 上限只核對評估窗 (t0, tE]；targets 以完整 D 計算（R-01 只用 t 日以前資料，截斷不改變 tE 以前之值）。"""
-    appr, mode, listed = verify_approval(approval_path, approval_sha, data_paths)
+    ginfo = gate_approval(approval_path, approval_sha, data_paths)                # m2：本次核准之回傳值（含 P11 核定列）明確傳遞
+    appr, mode, listed = ginfo['approval_sha256'], ginfo['mode'], ginfo['listed']
     if segment not in ('D', 'F') or cell not in CELLS or spec not in SPECS or variant not in VARIANTS:
         raise Refuse('segment／cell／spec／variant 不合')
     if base_month is not None and base_month != BASE_MONTH:
@@ -587,7 +590,6 @@ def run_cell(D, segment, cell, spec, eval_date, variant='main', *, fx=None, cmt=
     targets = {d: wq for d, wq in build_targets(D, cell).items() if d < n}
     sim = simulate_fx(IDXn, np.asarray(D.C, float)[:n], np.asarray(D.TRADED, bool)[:n], np.asarray(D.rf, float)[:n], S, ru, targets,
                       lag=LAG, t0=D.t0, capital=CAPITAL, cost_mult=VARIANTS[variant]['cost_mult'], c_fx=C_FX)
-    ginfo = approval_info()                                                       # P11：本次 verify_approval 認定之核定列
     sim.attrs.update(segment=segment, eval_date=str(eval_date), cell=cell, spec=spec, variant=variant, base_month=(BASE_MONTH if segment == 'F' else None),
                      manifest_d_sha256=(sha256_file(ext) if ext else None), manifest_fx_sha256=fsha, fx_assembly=fxinfo, ru=ruinfo,
                      approval_sha256=appr, approval_mode=mode, code_sha256=code_sha(), prereg_sha256=check_prereg(),
@@ -680,8 +682,10 @@ def append_freeze(rec):
     寫入前重新核准並以 check_freeze_rec 核對 rec（n10、P11）。"""
     if rec.get('approval_mode') != MODE_PROD:
         raise Refuse('只有正式核准模式的序列可寫入 FREEZE_C4A.txt')
-    appr, _, listed = verify_approval()
-    check_freeze_rec(rec, appr, listed, approval_info())
+    g = gate_approval()                                                            # m2：本次正式核准之回傳值（含 P11 核定列）
+    if g['mode'] != MODE_PROD:
+        raise Refuse('FREEZE 寫入須為正式核准')
+    check_freeze_rec(rec, g['approval_sha256'], g['listed'], g)
     with open(FREEZE_PATH, 'a', encoding='utf-8') as f:
         f.write(freeze_line(rec) + '\n')
     return FREEZE_PATH

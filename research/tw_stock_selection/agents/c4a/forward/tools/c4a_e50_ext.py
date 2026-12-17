@@ -45,6 +45,12 @@ from __future__ import annotations
 import argparse, csv, datetime as dt, glob, gzip, hashlib, io, json, math, os, re, sys, tempfile
 from decimal import Decimal, Context, ROUND_HALF_UP, InvalidOperation
 
+# m3（MON_AUDIT_C1、D-118 ②）：任何本地 import（c4a_fetch、benchlib）之前，令位元組碼快取指向不可能存在之路徑，旁邊之 __pycache__（含偽造 .pyc）
+# 一律不讀、不寫；值須＝c4a_fetch.PYCACHE_PREFIX（閘門 gate_check_pycache 核對；benchmark/__pycache__ 亦拒）。
+PYCACHE_PREFIX = '/dev/null/c4a_no_pycache'
+sys.dont_write_bytecode = True
+sys.pycache_prefix = PYCACHE_PREFIX
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 C4A = os.path.dirname(os.path.dirname(HERE))                      # agents/c4a
 ROOT = os.path.abspath(os.path.join(C4A, '..', '..'))              # research/tw_stock_selection
@@ -513,8 +519,10 @@ def snapshot_diffs(snaps, divs, reduces, end):
 
 # ================================================================ 主流程
 def check_benchlib(module=None):
-    """n16：benchmark/benchlib.py 須為實體檔且 sha256＝BENCHLIB_SHA；給 module 時另核其 __file__ 即該檔。不符 → Stop(2)。"""
+    """n16：benchmark/benchlib.py 須為實體檔且 sha256＝BENCHLIB_SHA；給 module 時另核其 __file__ 即該檔；m3：benchmark/__pycache__ 不得存在。不符 → Stop(2)。"""
     p = BENCHLIB_PATH
+    if os.path.lexists(os.path.join(os.path.dirname(p), '__pycache__')):           # m3：benchmark/__pycache__ 存在（含懸空連結）→ 拒跑
+        raise Stop(2, 'benchmark/__pycache__ 存在（可能載入未核准之位元組碼），拒跑（m3、n18）')
     if os.path.islink(p) or not os.path.isfile(p) or sha256_file(p) != BENCHLIB_SHA:
         raise Stop(2, f'benchmark/benchlib.py 不存在、為符號連結或 sha256 ≠ 鎖定值 {BENCHLIB_SHA[:12]}…，拒跑（n16、PREREG 1.1）')
     if module is not None:
