@@ -1,0 +1,202 @@
+結論：不可核准（阻擋 1）——阻擋 B1 修好（改動小、只加一條拒跑條件＋測試）並與 P4 常數一起送審後，MON 只審該次 diff 即可改為核准；m1～m4 建議同一次補。
+稽核員：MON-C4A-C1（數據稽核部）；日期：2026-12-17（UTC）。
+範圍：C4-A 三支程式自 D-109 以來全部修改（D-117 ②：以 D-109 時之 sha 為基準，一次審 P1～P12、D-116 ①②、m9、n10、n16、n17、n18）。
+未改任何程式、測試、PREREG、DECISIONS；未 commit；未連網；未寫 raw/；未用真實資料執行 simulate_fx 或 run_cell；未讀 live_tracking、agents/o_forward_infra_live、
+agents/mix05/forward、NEW-06*、MIX-07 系列。所有試驗在 scratchpad 暫存目錄進行，完成後已刪除。
+項目數：阻擋（B）1、次要（m）4、建議（n）5。
+
+==========================================================================================
+〇、受審檔與基準（自行核對，不採修正小組說法）
+==========================================================================================
+  基準＝commit c326e053（D-108）之版本，以 GIT_NO_LAZY_FETCH=1、git -c gc.auto=0 show 取到暫存目錄；sha 與 FIX_P8_NOTES 第一節「改前」及 DECISIONS D-108 列所記六值逐一相同：
+    c4a_fetch.py f3cfc24d…  c4a_engine.py a04a68d3…  c4a_e50_ext.py 10a602a9…  test_c4a_fetch.py d5f7028e…  test_c4a_engine.py 4abb6a5e…  test_c4a_e50_ext.py 04a656dd…
+  受審現行版（agents/c4a/forward/tools/；與 FIX_P8_NOTES 第七節（一）及 commit f9b4b8d1 相同，工作樹無未提交改動）：
+    c4a_fetch.py        367682e1fadb25740eddb2ba78f0b184b0f5634df5aebbd3664fa5fff9e7ee39
+    c4a_engine.py       69b22e0c9680030af409a2fdf27cf8906a590e10e43f267aeb42f64b8691c00c
+    c4a_e50_ext.py      ce0dae14e7f5d1e51e6a438126b9afe0812b3df9b601bb764b4a04ebd735488c
+    test_c4a_fetch.py   5832cffb8ea3e3eb97a62f09637e6157d7e02641512247d76261b4c83b863135
+    test_c4a_engine.py  3ed93084fc965023799863b2d4467564ddeccff160d636901f8e6eff75ea4995
+    test_c4a_e50_ext.py 5382f4a4a6a2164b00dda66b162345a5dfe5ddd0f9e45fbb4528528dab303e9f
+  中間版 19cf41da（第一輪）sha 亦與 FIX_P8_NOTES 第一節「改後」相同。diff 規模（基準→現行，unified 行數）：fetch 603、engine 167、e50 78。
+  真實 governance/DECISIONS.md（121 行，sha256 8bd1dd0d…1f63）：不含 PREREG_SHA256 全長（0 處）；只作唯讀比對，未複製進任何對抗測試。
+
+==========================================================================================
+一、各需求逐項：是否實作、有無測試、測試能否抓到錯（自做變異測試）
+==========================================================================================
+方法：在記憶體中把現行原始碼做單一字串替換（每次一處、斷言唯一），以 exec 載入為 c4a_fetch／c4a_engine／c4a_e50_ext 模組（__file__ 仍指 repo 實檔，故 sha 核對不受影響），
+再跑對應測試檔全部案例（python3 -I -B，TMPDIR＝scratchpad）。共 97 個變異：74 個被測試抓到（至少 1 個失敗或錯誤），23 個存活。
+存活者逐一分析：13 個為系統層等價或另有冗餘核對（見第八節），10 個為真正的測試缺口（列入 m1、m2、m4、n1）。
+
+  需求       實作位置（現行行號）                                   測試能否抓到被拿掉／放寬（變異結果）
+  P1         c4a_fetch.py:677 tf_row、:719 tf_check、:771 spec_gate   美元腿次數／「採 Ux」／否定詞／提及 CODE_C4A／config sha 對核准檔：皆抓到。
+                                                                      「PREREG sha256 <全長>」逐字、「config.json sha256」恰一處：未抓到（m4）。
+  P2         tf_row（議題起首、兩列拒跑、跳脫拒跑）                   兩列、跳脫、須議題欄起首：皆抓到。實作本身比 D-109 寬，見 B1。
+  P5         spec_gate(root, mode, listed)；三呼叫點 fetch:854、       spec_gate 正式模式 T_F 必存在：三支測試皆抓到；engine、e50 呼叫點傳 mode：抓到；
+             e50:531、engine:237                                       fetch startup 傳 env.mode：測試只在測試模式驗證，寫死 MODE_TEST 不會失敗（n1；系統層等價）。
+  P6         owner_approval :729（(a) 納入規則、(b) 行序／不晚於 T_F）；   行序、晚於 T_F、撤銷同日生效、核准同日不算、U0 亦呼叫、T_F 後列不計：皆抓到。
+             spec_gate 兩規格皆呼叫
+  P7         gate_check_decisions :507、classify_code_row :446、        R 之後任何欄提到 → 拒跑、撤銷列拒跑、前綴分類、議題欄（非任意欄）、跳脫「\|」：皆抓到。
+             code_row_pins :460、decision_topic :416                  同列兩個不同 pin、列尾非未跳脫「|」：未抓到（m4）。
+  P8         _position_ok :472                                         一般列在 T_F 後、修正列在 T_F 前：分別抓到。
+  P9 (a)     MON_REPORT_RX :147、:547、gate_check_postfix :597          前綴不符、檔不存在、符號連結／非直屬：抓到；「MON 報告」恰一處：未抓到（m4）。
+  P9 (b)     gate_check_postfix                                         config.json 行：抓到；PREREG／SRC_NAMING 行：抓到（另有 P12 冗餘）。
+  P9 (c)     code_row_pins＋:532 bad                                   兩處同時拿掉才失敗（雙重核對，屬冗餘，非缺口）。
+  P9 (d)     _check_restore :479                                       無撤銷、X 在 T_F 前、X 與 R 之間另有列、pin 不同、取第一個 X、撤銷前 P 跳過：皆抓到。
+             （D-116 ②）                                               P 之前綴／位置有效性：未抓到（m1）。
+  P10        test_01～test_15、test_16／17、n3 等                       逐號存在且對應；(1)～(15) 之規則被拿掉時各有測試失敗（上列例外除外）。
+  P11        fetch gate_verify 回 approval_class；engine :190／:219     check_freeze_rec 各欄、append_freeze 呼叫核對、FREEZE_FIELDS、attrs、export：皆抓到；
+             _LAST_GATE、:590 attrs、:657 check_freeze_rec、:684；     正式模式 verify_approval 寫入 _LAST_GATE（:190）拿掉：未抓到（m2）。
+             e50 gate :527                                             e50 旁檔 approval_class：抓到。
+  P12        常數 :113～114、REQUIRED_LISTED 九檔、:585                 核准檔該行≠常數、未列、引擎測試模式：皆抓到；實檔 sha 一位元改動之核對與「所列各檔 sha 對實檔」
+             gate_check_src_naming；engine :170                       冗餘（拿掉單一處仍由另一處拒跑），屬等價。SRC_NAMING_15_1_0.txt 實測 sha＝常數 5efcc27e…0732 ✓。
+  D-116 ①    is_revocation_row :435；R 之後任何欄提到即拒跑             裁決欄「撤銷」：抓到；欄位無法擷取時之全列後備：等價（見第八節）。
+  D-116 ②    _check_restore（X＝最後一次撤銷、P＝其前最後議題列）       見 P9 (d)。
+  m9         read_manifest :1152～1185、approved_versions :1447、       (g)(h) 兩案、out_path 重複、檔名時戳、F1 末日重算、mon_check 之 approval_mode／code／config：皆抓到；
+             mon_check :1490～1494、eval_readiness :1629              已簽 mon_ok 欄位＝其前綴內抓取列（SIGNED_COPY_COLS，:1181）：未抓到（m4）。
+  n10        engine check_freeze_rec :657、append_freeze :678           各欄皆抓到。
+  n16        e50 BENCHLIB_SHA :61～62、check_benchlib :515、:544、:594  載入後核對：抓到；「讀上游前」之前置核對拿掉：未抓到（m4）；以偽造 .pyc 可繞過（m3）。
+  n17        e50 tick docstring :185                                    抓到（test_n17）。
+  n18        gate_check_pycache :618、gate_verify 第一步、engine :195   root/tools 與執行檔資料夾兩處各自抓到；懸空符號連結（lexists→isdir）：未抓到（m4）；
+                                                                      偽造 c4a_fetch 之 .pyc 可使此檢查本身失效（m3）。
+
+==========================================================================================
+二、是否有任何路徑比 D-109 時寬鬆（重點）
+==========================================================================================
+方法：(1) 差異模糊測試：基準模組（c4a_fetch@c326e053）與現行模組各自載入，於暫存 root 隨機產生 DECISIONS（1～6 列，取自核定列、第二 pin 核定列、定版後修正列、
+  恢復列、撤銷列兩式、只在他欄提到 CODE_C4A.sha256 之列、只在裁決欄寫核准字句之列、議題含跳脫「\|」之列、正確定版列、規格相反之定版列、「預告」型含全長 PREREG sha 之列兩式、
+  OWNER 核准列、OWNER 撤銷列；日期 70% 依序、30% 亂序），config U0／U1 隨機，比較「現行（正式、測試兩模式：tf_row→gate_check_decisions→P9(a)(b)→spec_gate）放行」而
+  「基準（gate_check_decisions＋spec_gate）拒跑」之情形。
+  (2) 以 test_c4a_fetch.Fx 建完整測試 root，對基準與現行各跑完整 gate_verify＋spec_gate（正式模式）重現。
+結果：
+  ・種子 1、20000 組（含「預告」型列）：寬鬆組合 345 種，全部含「非定版列但含 C4-A／定版／全長 PREREG sha」之列（見 B1）；正式模式亦有。
+  ・種子 2、40000 組（排除該型列）：寬鬆組合 0。核定列判定（P7～P9、D-116 ①②）、OWNER 列錯置與混寫、撤銷／恢復／定版列各種錯置，皆未發現比 D-109 寬之情形。
+  ・其他寬鬆檢查（逐函式比對基準）：
+    gate_check_decisions：R 必為「最後一個任一欄提到 CODE_C4A.sha256 之列」（:523），對 R 之要求為基準之超集合（pin 以 regex 且須唯一，基準為子字串）→ 不寬。
+    owner_approval：在 T_F 相同之前提下，核准成立 ⇒ 基準亦成立（同日撤銷列只能使結果轉為未核准）；格式不符列在 U0 亦拒跑 → 不寬。
+    spec_gate：正式模式加 T_F 必存在與 tf_check → 不寬（T_F 認定見 B1）。
+    read_manifest／approved_versions／mon_check／eval_readiness（m9）：核可版集合與基準相同（簽核 mon_ok 之欄位須與前綴內唯一 OK 抓取列一致），只多拒跑條件；
+      偽造 MANIFEST_FX 列：(g) 晚到列指向已簽檔、(h) 舊版複製列、改名列、out_path 時戳不符、approval_mode／code／config 不符 → 皆拒跑或不被採用（測試與本稽核重跑皆同）。
+    engine：測試模式核准多 n18、P12；正式模式多 P11 紀錄與 n10 核對 → 不寬。e50：多 n16 → 不寬。
+  ・__pycache__、benchlib 被換：未比 D-109 寬（D-109 根本沒有這兩項檢查），但新加之檢查可被偽造位元組碼繞過，見 m3。
+
+==========================================================================================
+三、simulate_fx、build_targets、benchlib 使用路徑是否確實未變（4.1 q≡0 可否沿用）
+==========================================================================================
+  以 AST 逐一比對基準與現行之全部頂層函式、類別與常數：
+    c4a_engine.py 有變者只有 FREEZE_FIELDS、_LAST_GATE、append_freeze、approval_info、check_decisions_approval、check_freeze_rec、check_src_naming、export_series、
+    parse_approval_file、run_cell、spec_from_config、verify_approval。simulate_fx、build_targets、目標權重（R-01）、成本、verify_locks、LOCKED、LOCKED_DATA、
+    benchlib_v14／benchlib 之 import 與所有 B14.／B15. 呼叫處皆逐位元（AST）相同。
+    run_cell 之差異只有 spec_from_config(listed, mode) 與模擬完成後讀 approval_info() 寫 attrs 兩處；simulate_fx 之引數與呼叫不變；export_series 只多兩欄。
+    c4a_fetch.py 之 assemble、to_pandas、load_locked 系列未變（m9 只改版本選取，屬 F 段；D 段 q≡0 用 1.2 鎖定檔）。
+  判定：4.1 之 q≡0 逐位元等價結果（D-109）可沿用，15.1(3c) 不須重做。
+
+==========================================================================================
+四、測試執行
+==========================================================================================
+  python3 -I -B -W error::ResourceWarning，TMPDIR＝/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/tmp：
+    test_c4a_engine.py Ran 50 OK；test_c4a_fetch.py Ran 118 OK；test_c4a_e50_ext.py Ran 51 OK；合計 219/219，與 FIX_P8_NOTES 所記相同。
+  結束後 agents/c4a/forward/tools/ 下無 __pycache__；TMPDIR 無殘留；git status 無任何改動。
+
+==========================================================================================
+五、阻擋項（B）
+==========================================================================================
+B1　T_F 列認定改窄後，比 D-109 程式寬：DECISIONS 若有「非定版列但含 C4-A、定版與全長 PREREG sha」之列，舊程式拒跑，新程式照跑（含正式模式，且可使 U1 成立）
+    位置：c4a_fetch.py:677～716 tf_row（只認議題欄以「C4-A 定版列」起首者）；影響 :729 owner_approval（只看新 T_F 之前之 OWNER 列）、:771 spec_gate（不再比對舊式列所記
+          「採 Ux」）、:472 _position_ok。基準 c4a_fetch.py@c326e053 tf_row 取「第一個同時含 C4-A、定版、PREREG_SHA256 之一般 D 列」。
+    依據：DECISIONS D-114 ②、D-116 ①「不得比現行程式寬」；FIX_P8_NOTES 頁首「所有改動只增加拒跑條件」之聲明；PREREG 4.0 (iv)「T_F 之前任何 DECISIONS 列提到定版檔時只准寫
+          檔名與 sha 前 12 碼，不得寫全長 sha」。程式未核對這條，原本由舊 tf_row「取第一列」兜住，新程式把這層保護拿掉。
+    重現（scratchpad，以 test_c4a_fetch.Fx 建測試 root，正式模式 gate_verify＋spec_gate；基準與現行各跑一次）：
+      案 A（config U0）：
+        | 2027-01-15 | D-290 | C4-A 定版預告 | MON | PREREG sha256 <全長>；採 U1 | 總監 |
+        | 2027-01-20 | D-300 | C4-A 核准 CODE_C4A.sha256 | MON | 核准 CODE_C4A.sha256 <pin>；approval_pin <sha> | 總監 |
+        | 2027-01-28 | D-310 | C4-A 定版列 | MON-C4A-F0 | PREREG sha256 <全長>；config.json sha256 <U0 sha>；美元腿：U0 | 總監 |
+        D-109：拒跑（定版列 D-290 所記規格與 config.json 不一致）；現行：照跑（spec U0、T_F＝D-310）。
+      案 B（config U1）：第 1 列改為「| 2027-01-15 | D-290 | C4-A 定版準備 | MON | PREREG sha256 <全長> | 總監 |」，其後插入
+        「| OWNER-APPROVAL | 2027-01-18 | C4-A | 產品擁有者核准美國財政部殖利率為本題可用來源 | 產品擁有者 |」，定版列寫「美元腿：U1」：
+        D-109：拒跑（T_F 前無 OWNER 核准列 → U1 不成立）；現行：照跑 U1（po＝OWNER-APPROVAL@6）。
+      對照（無 D-290 列）：兩版皆照跑。模糊測試另得 345 種同型組合（第二節），無其他類型。
+    影響評估：須先發生 4.0 (iv) 之治理錯誤（定版前某列寫了全長 sha），F0 (5) 有人工核對；但後果是規格（U0／U1）判定與基準不同、且可由拒跑變成照跑 U1，
+          正是 4.0「唯一、機械」與 D-114 ②「不得比現行寬」要防的情形，故列阻擋。
+    改法（最小、只加拒跑）：tf_row 另算 legacy＝「第一個同時含 'C4-A'、'定版' 與 PREREG_SHA256 之一般 D 列」（即 D-109 判定）；legacy 存在而
+          （新 T_F 不存在 或 legacy 行號 ≠ 新 T_F 行號）→ Refuse（「定版列之前另有列含全長定版 sha，違反 4.0 (iv)」）。正式、測試模式同。
+          （亦可從嚴為「T_F 之前任何一般 D 列含 PREREG_SHA256 → 拒跑」，與 4.0 (iv) 字面一致；兩者皆不寬於 D-109。）
+          補測試：上列案 A、案 B 各一（正式、測試模式）→ 拒跑；預告列位於定版列之後（D-109 亦取定版列）→ 照跑之正向對照。
+
+==========================================================================================
+六、次要（m）
+==========================================================================================
+m1　D-116 ② 之「撤銷前最後一個有效核定列」有效性核對沒有測試
+    位置：c4a_fetch.py:500（_check_restore 對 P 之前綴／位置核對）；test_c4a_fetch.py TestP7toP10Decisions（:823 test_restore_base_row_invalid_refused 只測 P 含否定詞）。
+    重現：把 :500 改為只剩「pp is None」，118 個測試全過。合成情境（一般列 D-298 → 定版列 → 定版列之後之一般列 D-315（位置無效，同 pin）→ 撤銷列 D-321 → 恢復列）：
+          現行拒跑（「D-315 不是有效核定列」），變異版照跑並記類別「恢復」。
+    改法：補兩個測試：P＝定版列之後之一般核定列 → 拒跑；P＝議題前綴不屬兩種核准前綴（例「C4-A 暫停 CODE_C4A.sha256」，含 pin 但不含「撤銷」）→ 拒跑。
+
+m2　P11 正式模式之紀錄來源（_LAST_GATE）沒有測試；且以模組全域狀態傳遞
+    位置：c4a_engine.py:190（正式模式 verify_approval 寫入 _LAST_GATE）、:590 run_cell、:684 append_freeze；test_c4a_engine.py:669 以 mock 取代 verify_approval 與 approval_info。
+    重現：刪除 :190 整行，50 個測試全過；此時正式模式 run_cell／append_freeze 會讀到前一次（例如測試模式之 'test'）或空的紀錄。
+    改法：verify_approval 正式模式直接回傳（或另回）decisions_row／approval_class，run_cell 與 append_freeze 用本次回傳值，不經全域；
+          補測試：以 mock 讓 F.gate_verify 回固定 dict（decisions_row＝'D-330'、approval_class＝'恢復'），先跑一次測試模式核准再跑正式核准，斷言 approval_info()／attrs 為 D-330／恢復。
+
+m3　n18、n16 之位元組碼檢查可被偽造 .pyc 繞過（不比 D-109 寬，但新檢查給出不實的保證）
+    位置：c4a_fetch.py:618 gate_check_pycache（在 c4a_fetch 自身已被 import 之後才執行）；c4a_e50_ext.py:515 check_benchlib（只核 .py 檔與 __file__）；
+          c4a_engine.py:135～137（benchlib_v14／benchlib 亦同，屬既有）。
+    重現（scratchpad，皆以 python3 -I -B）：
+      (a) 把 c4a_fetch.py 複製到暫存 tools/，依原檔 mtime 與大小手寫 __pycache__/c4a_fetch.cpython-313.pyc（內容＝原程式但 gate_check_pycache 迴圈改空）→
+          import 後 c4a_fetch.py 之 sha 仍為 367682e1…，但 gate_check_pycache 在 __pycache__ 存在下回 True（-B 只禁寫、不禁讀）。
+      (b) 把 benchmark/benchlib.py 複製到暫存目錄（sha 063fab08…），同法偽造 benchlib 之 .pyc（load_extension 回 'forged'），記憶體內把 BENCHLIB_PATH 指向該複本 →
+          check_benchlib() 前後兩次皆通過，load_extension() 回 'forged'。benchmark/ 下之 __pycache__ 不在 n18 檢查範圍。
+      對照：同一程序先設 sys.pycache_prefix＝不存在之路徑再 import，偽造 .pyc 不被讀取（實測）。
+    改法：c4a_engine.py、c4a_e50_ext.py、c4a_fetch.py 檔頭（任何本地 import 之前）設 sys.pycache_prefix 為不存在之絕對路徑（或 -X pycache_prefix＝…寫入執行指令），
+          使旁邊之 __pycache__ 一律不讀；gate_check_pycache 另檢 benchmark/__pycache__。MON 每次稽核與評估前人工確認（13.3）維持。
+
+m4　多項新增規則被拿掉時沒有任何測試失敗（非等價變異存活）
+    以下各變異跑完整測試檔皆 0 失敗，且行為確有差異（非等價）：
+      (a) c4a_fetch.py:709 P1「PREREG sha256 <全長>」逐字核對拿掉（定版列只寫「定版檔 <全長>」即被接受）；
+      (b) :712 P1「config.json sha256」恰一處改為至少一處（寫兩個不同 config sha 被接受）；
+      (c) :463 P7 同列兩個不同「核准 CODE_C4A.sha256 <pin>」改為至少一個（D-109 時亦接受，故不屬寬鬆，但規則無測試）；
+      (d) :411 decision_cells 列尾須為未跳脫「|」之條件拿掉；
+      (e) :547 P9 (a)「MON 報告」全列恰一處改為至少一處；
+      (f) :1181 m9 已簽 mon_ok 欄位＝其前綴內抓取列（SIGNED_COPY_COLS）核對拿掉；
+      (g) :622 n18 lexists 改 isdir（懸空符號連結 __pycache__ 不再拒跑）；
+      (h) c4a_e50_ext.py:544 n16「讀上游前」之 check_benchlib() 拿掉（test_n16_benchlib_sha_checked_before_reading 仍過，因載入後核對亦回結束碼 2 並刪檔；
+          但已讀上游與寫檔，與 n16「載入前核對」不符）。
+    改法：各補一個反例測試（(h) 以 mock 監看 read_anchor／read_daily 未被呼叫）。
+
+==========================================================================================
+七、建議（n）
+==========================================================================================
+n1　test_c4a_fetch.py:669 test_fetch_startup_passes_env_mode 只在測試模式斷言 seen＝[MODE_TEST]；把 c4a_fetch.py:854 寫死成 MODE_TEST 仍通過。
+    （系統層等價：正式模式 gate_verify 已要求 T_F、tf_check 只要 T_F 存在即執行；故不列 m。）建議改為以正式模式 gate（mock verify_approval 回正式）驗證傳入 MODE_PROD。
+n2　P9 (a) 之 MON 報告檔名可指向 agents/c4a/ 下任何檔（例如 CODE_C4A.sha256、PREREG、FIX 說明），程式只核存在與 sha 前綴（c4a_fetch.py:147、:597）。
+    建議檔名限 MON_AUDIT_*.txt（ASCII），與 MON_AUDIT_P8R2 n2 一併寫入 v1.13 15.3 續 (c)。
+n3　c4a_fetch.py:1629 eval_readiness 改讀核可檔後，檔案不存在時 load_version 拋 FileNotFoundError（非 Refuse），排程端可能未預期；建議轉為 Refuse 或明確記未完成。
+n4　DECISIONS D-117 寫「程式在 7 處取比條文更嚴的一方（說明檔第四節）」，但 FIX_P8_NOTES 第四節列 11 點，其中第 3、4、9、11 點是「範圍限制／未核對」而非從嚴
+    （例：P 不回溯做 P9 (a)(b)、範本 D-nnn 不核、P9 只限正式模式）。建議總監對 11 點逐一確認，v1.13 文字照實寫。
+n5　read_manifest 不拒絕「同一 (out_path, sha256) 有兩列已簽 mon_ok」（approved_versions :1457 只取第一筆）。目前 mon_check 擋「已核可過」，屬人為簽核錯誤才會發生；
+    建議 read_manifest 直接拒跑，與 out_path 不重複規則一致。
+
+條件（非本報告新項，依 D-117 ②、15.1(3b)(3c)）：P4 尚未做（c4a_fetch.py:110～111 仍為 PREREG_v1.7_DRAFT.txt／715eb5ab…；REQUIRED_LISTED 因此現時強制核准檔列入草稿檔，
+  與 13.3「不得列入 PREREG 草稿檔」衝突，P4 後自動消失）。B1 之修正與 P4 須同一次修改送 MON 只審該次 diff，之後才產生 CODE_C4A.sha256 與核定列。
+
+==========================================================================================
+八、變異測試總表（97 個；存活者之判定）
+==========================================================================================
+  被抓到 74：P1（美元腿次數、採 Ux、否定詞、CODE_C4A、config 對核准檔）、P2（兩列、跳脫、議題起首）、P5（spec_gate 正式 T_F、listed、engine／e50 傳 mode）、
+    P6（行序、晚於 T_F、撤銷同日、核准同日、僅 U1 呼叫、範圍）、P7（R 之後提到、撤銷列、前綴、議題欄、跳脫）、D-116 ①（裁決欄撤銷）、P8（兩方向）、P9 (a)(b)、
+    P9 (c)（雙重拿掉）、P9 (d)（分類、X 在 T_F 後、中間列、pin、取第一 X、P 略過撤銷列）、P11（fetch 類別、engine 各欄、append 核對、FREEZE_FIELDS、attrs、export、
+    e50 旁檔）、P12（核准檔行、必列、呼叫、engine 測試模式）、n18（整體、兩處各自、呼叫、engine 測試模式）、m9（重複、時戳、舊選版法、F1 重算、mon_check 三項）、
+    n16（載入後核對、模組來源）、n17、engine check_decisions_approval 預設模式。
+  存活 23：
+    真缺口 10：見 m1（1）、m2（1）、m4（8：含 (a)～(h)）。
+    等價或冗餘 13（不列項）：tf_check 實檔 config sha（核准檔所列已對實檔核過）；P2 不含 sha 亦算 T_F（轉為 problems 而拒跑，只更嚴）；gate_verify 正式 T_F 檢查
+    （gate_check_decisions 與 spec_gate 另有）；owner 撤銷旗標（「撤銷」∈ PO_NEG）；撤銷列欄位無法擷取之後備（該列非議題列，不影響 X／中間列判定結果）；
+    gate_check_decisions 之否定詞（code_row_pins 另核）；SRC_NAMING 實檔 sha、核准檔 PREREG 行（所列各檔 sha 已對實檔、PREREG 實檔另核）；len(fr)≠1（out_path 已不得重複）；
+    approved_versions 去重（同檔兩次簽核須 MON 簽兩次，見 n5）；fetch startup 傳 env.mode（n1）；check_freeze_rec 類別集合（必等於閘門回傳）；e50 前置 sha（載入後再核）。
+
+==========================================================================================
+九、本輪接觸揭露
+==========================================================================================
+  讀：PREREG_v1.12_DRAFT.txt（4.0、13.3、15.1、15.3 續）、PREREG_v1.12_CHANGES.txt 第三節、MON_AUDIT_B2.txt（m9、m10、n10～n18）、MON_AUDIT_P8R2.txt、FIX_P8_NOTES.txt、
+    governance/DECISIONS.md D-108～D-117 各列（另 grep 全長 PREREG sha 計數）、三支程式與三支測試（現行與 c326e053、19cf41da 版本）。
+  執行：三支測試（各一次正式要求旗標）；記憶體變異 97 個；差異模糊測試 60000 組；B1、m1、m3 重現腳本。全部在 scratchpad 進行，暫存 root 與 .pyc 均已刪除；
+    benchmark/benchlib.py 只複製到 scratchpad 作 m3 示範（已刪）。未讀任何價格、匯率或殖利率數值（測試內建之鎖定檔解析測試除外，未輸出數值）。
