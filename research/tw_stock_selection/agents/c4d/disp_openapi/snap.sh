@@ -19,4 +19,5 @@ fetch twse_punish    https://openapi.twse.com.tw/v1/announcement/punish
 fetch twse_notetrans https://openapi.twse.com.tw/v1/announcement/notetrans
 fetch twse_notice    https://openapi.twse.com.tw/v1/announcement/notice
 fetch tpex_disposal  https://www.tpex.org.tw/openapi/v1/tpex_disposal_information
+fetch twse_oddlot_afterhours https://openapi.twse.com.tw/v1/exchangeReport/TWT53U
 echo "OK $TS"
