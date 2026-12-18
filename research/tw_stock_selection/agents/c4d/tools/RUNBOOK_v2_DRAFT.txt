@@ -1,0 +1,127 @@
+【草稿】RUNBOOK v2（第十一輪：處置名單改用官方開放資料 API）。由資料組依 agents/c4d/OPENAPI_RUNBOOK_SCHED_DIFF.txt A1～A9 套用於 RUNBOOK.txt （sha256 96fa2681f84b0b59427119660032411382d8b24fe438c71335707f7b0706514d）的複本；
+  RUNBOOK.txt 本身未改。MON-C4D-B4 稽核通過且總監核可後，由總監以本檔取代 RUNBOOK.txt（D-155 ⑦）。依據 D-170、D-171、D-175 ④。
+  資料組另加（差異檔未列，MON 須看）：本檔末「六、上線並行期注意」與「附：盤後零股」兩段。
+------------------------------------------------------------------------------------------
+C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(a)～(c)、15.1(0)；D-081～D-089）
+資料組　2026-12-09　草案（第十輪：D-089 C-1 專用上游 clone）；2026-12-?? 第十一輪：處置名單改用官方開放資料 API（D-170、D-171、PREREG v2.2 14.1(1)）。執行者待產品擁有者決定後記入 DECISIONS（D-084 ③）
+  （日期由總監套用時填入。）
+==========================================================================================
+變數（每台機器設一次）：
+  R=<repo 根>/research/tw_stock_selection          # 所有指令都在 $R 執行（cd "$R"）
+  TSD=agents/c4d/forward/upstream                 # D-089 C-1：C4-D 專用上游 clone，路徑寫死，不得改指其他 clone
+  PY="python3 -I -B"                              # D-088 ①：python3 須為 agents/c4d/forward/config.json 的 python_version；不符照跑，引擎記 env_mismatch
+  export GIT_NO_LAZY_FETCH=1 GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0 GIT_CONFIG_KEY_1=maintenance.auto GIT_CONFIG_VALUE_1=false
+  GIT="git -c gc.auto=0 -c maintenance.auto=false"   # D-089 C-1：本程序所有 git 指令一律用 $GIT（上面的 export 另讓 update_daily 等子程序的 git 也不補抓、不 gc）
+
+  D-089 C-1 上游 clone 守則：
+    - **任何步驟都不得觸碰 raw/ 底下的 clone**（含 raw/jb7k6295r7-bot_tw-stock-data：不得 fetch、update-ref、git grep／show／log、update_daily 指過去）。
+      c4d_list_snap、c4d_e50_events、c4d_archive_inputs 遇到位於 raw/ 底下的 clone 一律拒絕（結束碼 2）。
+    - 一次性建立（上線前，執行者做一次；網路動作只連 github.com）：
+        $GIT clone -q --filter=blob:none --no-checkout --depth 1 https://github.com/jb7k6295r7-bot/tw-stock-data "$TSD"
+        $GIT -C "$TSD" config gc.auto 0 && $GIT -C "$TSD" config maintenance.auto false
+      clone 沒有 index，git status 會把全部檔列為「已暫存刪除」，屬正常；不要 checkout、reset --mixed 或 git add。
+    - "$TSD" 不 commit（第四節排除）；壞掉時整個刪掉照上面重建，並記 RUN_LOG。
+  時區一律台北（cron 用 CRON_TZ=Asia/Taipei）。機器時鐘須 NTP 同步（時段判定用系統時間）。
+
+〇、守則（違反即作廢該時段或該日，見 15.1(0)、7.4(c)）
+  1. 只跑下列排定指令；不得手動補跑、改時段、加任何未列出的參數；同一時段重跑會被工具拒絕（記 refused_duplicate），也不要試。
+  2. 處置名單工具（c4d_disp_openapi.py）沒有重試：回 3（403／429／3xx 含 307／挑戰頁）或 2（逾時、5xx）→ 不重試、不換網路、不換 UA，照記 RUN_LOG，等下一個排定時段。
+     同一站連續 2 個交易日回 3 → 通知資料組與 MON。
+  3. 只 commit 新增或追加的檔；不得改寫、刪除既有快照與紀錄；不 amend、不 rebase、不 force push。
+  4. 期限：當日所有產出須在「次一交易日台北 09:00」前 commit＋push（扣休市日）；逾時的快照核對不計入、封存記缺，事後不得補做。
+  5. 價格類檔只由 7.4 封存步驟搬運，執行者不得開啟 sealed/、不得以 inputs/ 算任何報酬或淨值。
+
+一、交易日判斷（每個排定指令前都先跑；非交易日直接結束，不留紀錄）
+  IS_BD='import sys,datetime as d;sys.path.insert(0,"agents/c4d/tools");import c4d_disp_fetch as F;t=d.datetime.now(F.TPE).date();h,_=F.load_holidays([t.year,t.year+1]);sys.exit(0 if F.is_bd(t,h) else 9)'
+  （$PY -c "$IS_BD" 回 0＝交易日。v2.2 無 23:30 加查，NEEDS_EXTRA 刪除。）
+
+二、每交易日時刻表（台北）
+  | 時刻  | 指令 |
+  | 08:15 | $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 08:15 |
+  | 08:20 | 上游同步（第三節 1～4） |
+  | 08:47 | 7.4 封存輸入（第三節 5）：封存前一交易日 D |
+  | 08:49 | 7.4 每日引擎 daily（第三節 6）：同一 D |
+  | 08:52 | commit＋push（第四節）——須在 09:00 前完成 |
+  | 18:30 | $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 18:30 |
+  | 18:35 | commit＋push（第四節） |
+  | 21:30 | $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 21:30 |
+  | 21:35 | commit＋push（第四節） |
+  （工具自行判斷交易日，非交易日直接結束、不留紀錄；仍建議 cron 前置 IS_BD，避免無謂啟動。
+    已停用：c4d_disp_fetch.py 的 forward 時段 08:15／18:30／23:30 與 retry；該工具只保留 prefreeze（MON 官方側），不在本 RUNBOOK 排程。
+    agents/c4d/disp_pipeline/ 保留為歷史紀錄，不再寫入。）
+  cron 範例（每行前加交易日判斷）：
+    CRON_TZ=Asia/Taipei
+    15 8 * * 1-5   cd "$R" && $PY -c "$IS_BD" && $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 08:15 >> agents/c4d/ops/cron.log 2>&1
+    30 18 * * 1-5  cd "$R" && $PY -c "$IS_BD" && $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 18:30 >> agents/c4d/ops/cron.log 2>&1
+    30 21 * * 1-5  cd "$R" && $PY -c "$IS_BD" && $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 21:30 >> agents/c4d/ops/cron.log 2>&1
+    （ops/ 目錄與 cron.log 只供執行者除錯，不屬核對證據。排程延遲在排定時刻後 2 小時內工具仍接受；超過即拒絕，記 RUN_LOG「漏跑」，不補跑。）
+
+三、08:20 上游同步與封存（依序；任一步失敗照第五節記錄，後續步驟照跑）
+  1. $GIT -C "$TSD" fetch origin --no-tags -q                              （網路動作 1；失敗訊息含 403／429／307／rate limit → 記錄後跳到第 4 步也不跑）
+  2. $GIT -C "$TSD" update-ref refs/heads/main refs/remotes/origin/main     （讓 update_daily 讀到新 HEAD；no-checkout clone 無工作樹，安全）
+  3. $PY raw/tsd_extra/update_daily.py "$TSD" --out agents/c4d/forward/tsd_extra --only daily
+     （D-087 ①：輸出導到 C4-D 專用複本，**不得寫入共用 raw/tsd_extra**〔網站選股與現行每日例行程序在用〕；只更新日 K；會自行補抓缺的內容）
+     一次性準備（上線前，不連網）：mkdir -p agents/c4d/forward/tsd_extra && cp -a raw/tsd_extra/daily agents/c4d/forward/tsd_extra/daily
+       （以現有日 K 當起點，之後增量；不先複製則第一次會向上游補抓全部歷史日 K 內容）。
+     agents/c4d/forward/tsd_extra/ 是工作複本（約 130 MB），**不 commit**；封存只以 inputs/<D>/prices_<D>.csv.gz 為準。
+     （0050 除息／分割事件檔，D-087 ①：**禁止** build_raw_archives.py --install；改用只產這一檔的小程式，輸入只讀、輸出只到 agents/c4d/forward/derived/；不連網）
+     $PY agents/c4d/tools/c4d_e50_events.py --tsd "$TSD"
+     結束碼 0＝已寫入或無變化；2＝本機缺上游事件檔內容（第 4 步補抓後明日再跑，今日沿用 derived/ 現有檔）；4＝既有事件不符或插入歷史（不寫檔，通知資料組）。
+     注意：須在第 4 步之後跑（第 4 步補抓 exright／etfsplit 與官方參考價目錄 reduce／parvalue／otc* 的新檔內容）；實際順序是 1→2→3(update_daily)→4→3(本行)→5。
+     **不得**執行 build_raw_archives.py（任何參數），也不得寫入 raw/e50_tr_official、raw/twse_reduce。
+  4. $PY agents/c4d/tools/c4d_list_snap.py --repo "$TSD" --no-fetch       （全額交割名單取得時間戳＋上游處置逐列首見；網路動作 ≤ 1）
+     若第 1 步失敗：改跑 $PY agents/c4d/tools/c4d_list_snap.py --repo "$TSD"（自行 fetch；仍被擋就結束碼 3，記錄、不重試）。
+  5. 08:47 封存輸入（格式寫死於 agents/c4d/ARCHIVE_FORMAT.txt）：
+     D=$($PY -c 'import sys,datetime as d;sys.path.insert(0,"agents/c4d/tools");import c4d_disp_fetch as F;t=d.datetime.now(F.TPE).date();h,_=F.load_holidays([t.year-1,t.year]);x=t-d.timedelta(days=1)
+while not F.is_bd(x,h): x-=d.timedelta(days=1)
+print(x)')
+     $PY agents/c4d/tools/c4d_archive_inputs.py --date "$D"
+     結束碼 0＝已寫入（終端只印檔數、MANIFEST sha、missing）；2＝拒絕（逾時、已寫過、非交易日、快照 sha 不符）；1＝錯誤。非 0 都不重跑，記 RUN_LOG。
+     missing 含 prices（上游日 K 未到）→ 該日即封存缺，照常 commit。missing 只有 etf_0050_events／ref_official → 引擎照常交易（D-087 ③、D-089 B-3）。
+     本步只讀 "$TSD"（官方參考價檔 ref_official.csv，GIT_NO_LAZY_FETCH=1、gc.auto=0，不連網）；次年休市日檔一取得，當日封存自動附 calendar_<年>.txt（D-089 C-2；
+     D-088 ②：每年 12-01 前須已有次年證交所休市日檔 raw/official/twse_holiday，否則通知資料組）。
+     一次性：定版後、strategy_start 前一交易日晚上執行 $PY agents/c4d/tools/c4d_archive_inputs.py --init --strategy-start <S>（只可一次）。
+  6. 08:49 每日引擎（研究員 agents/c4d/engine/c4d_engine.py；凍結版 sha 見 CODE_C4D.sha256）：
+     python3 -I agents/c4d/engine/c4d_engine.py daily --inputs agents/c4d/forward/inputs --config agents/c4d/forward/config.json \
+         --sealed-log agents/c4d/forward/SEALED_LOG.csv --ops-log agents/c4d/forward/OPS_LOG.csv --date "$D"
+     SEALED_LOG.csv 欄位（D-088 ③）：date,sha256,sha256_shares,engine_sha256,manifest_sha256,written_utc,status,error_code（引擎自寫，不手改）。
+     終端只會印「written <日> sha256 <sha>」或「error <碼>」；錯誤碼 2（含封存缺日）、3、5、6 都不重跑，記 RUN_LOG 並通知研究員與 MON。
+     禁止：不得執行 replay、compare（評估日 MON 專用；引擎會拒絕並記 OPS_LOG）；不得開啟或解析 inputs/ 的價格檔。
+
+四、commit＋push（每次都做，即使當次失敗或無新資料）
+  cd "$R"
+  P=$(for p in agents/c4d/disp_openapi_pipeline agents/c4d/list_pipeline agents/c4d/forward agents/c4d/ops/RUN_LOG.csv; do [ -e "$p" ] && echo "$p"; done)
+      # 排除式 ':(exclude,glob)agents/c4d/*/.state/.*' 不變，已涵蓋新目錄的 .fetch.lock、.write.lock、.slot.lock、.last_request。
+  $GIT add -- $P ':(exclude,glob)agents/c4d/*/.state/.*' ':(exclude)agents/c4d/forward/tsd_extra' ':(exclude)agents/c4d/forward/upstream'
+      # 鎖檔與 .last_request 不進版控；attempts.json、slot_runs.json、disp_tip 要進；tsd_extra 工作複本與 upstream clone 不 commit（D-089 C-1）
+  $GIT diff --cached --quiet || $GIT commit -q -m "c4d daily $(TZ=Asia/Taipei date +%F) $(TZ=Asia/Taipei date +%H:%M)"
+  $GIT push -q origin HEAD                              # 失敗可重試 push（不涉官方端點）；不得 --force
+  push 後記下遠端 commit：$GIT rev-parse HEAD 與 push 完成時間（UTC）寫入 RUN_LOG（第五節），作為 commit 時間的佐證（committer date 只是弱證據）。
+
+五、失敗時怎麼記錄
+  1. 工具自己會記：引擎的 forward/OPS_LOG.csv 與 SEALED_LOG.csv、forward/INPUT_LOG.csv、disp_openapi_pipeline 與 list_pipeline 的 runs.jsonl（每次執行一行）、unfetched.jsonl（未取得）、vanished.jsonl、coverage.csv（PIT 窗與缺口）；不要手改。
+  2. 執行者另追加一行到 agents/c4d/ops/RUN_LOG.csv（只追加；第一次建檔寫表頭；引擎自己的紀錄是 agents/c4d/forward/OPS_LOG.csv，不要混用）：
+       utc_time,tpe_date,slot,step,command,exit_code,note,head_after_push
+     例：2027-01-05T10:30:05Z,2027-01-05,18:30,disp_openapi,"c4d_disp_openapi --slot 18:30",2,"tpex 逾時；不重試，等 21:30",
+     結束碼意義：0 成功；1 解析／程式錯誤（通知資料組，不重跑）；2 未取得或拒絕（照記，不重跑）；3 被擋（照記，不重試；該站當日停止，次一交易日自動恢復）。
+  3. 硬擋（403／429／3xx 含 307／挑戰頁）：該站當日停止，次一交易日第一個時段自動恢復；同一站連續 2 個交易日硬擋 → 通知資料組與 MON。
+     任一市場 coverage.csv 出現 pit_gap → 當日 RUN_LOG 記「PIT 缺口」；obs_gap_run ≥ 3 → 通知資料組與 MON（≥ 5 即 8.6(d) 候選缺口）。
+  4. 09:00 前無法 push（網路、權限、衝突）：照記 RUN_LOG、09:00 後仍要 push（揭露用），但該日快照核對不計入、7.4 記封存缺，不得事後補做。
+     衝突時只可 $GIT pull --rebase 合併他人新增的檔（本程序只追加檔，不應有內容衝突）；有衝突就停，通知資料組。
+  5. 機器停機或漏跑：不補跑；RUN_LOG 記「漏跑」與原因。MON 每月用
+       $PY agents/c4d/tools/c4d_disp_verify.py --from <月初> --to <月底> --summary --coverage
+     （--coverage 與管道側改讀 disp_openapi_pipeline 為 c4d_disp_verify.py 的配套修改，OPENAPI_TOOL_SPEC 第六節，**尚未撰寫**；在那之前此指令會因未知參數失敗。）
+     核對各時段執行情形（只讀）。
+
+六、上線並行期注意（資料組另加；差異檔未列）
+  1. 臨時留底 snap.sh（D-171 的 08:52、19:05，D-175 ④ 加開 21:30）與本工具都打 openapi.twse.com.tw，但不共用 .state 鎖：
+     **snap.sh 的 21:30 與本工具 21:30 時段同時刻**，兩者相鄰請求可能 < 3.2 秒。並行期間請把 snap.sh 的 21:30 改到 21:50（或停用），
+     使兩支程式不同時執行（OPENAPI_TOOL_SPEC 3.7「並行期以排程時刻錯開」）。由總監決定。
+  2. 上線前試跑目錄：$PY agents/c4d/tools/c4d_disp_openapi.py --out <試跑目錄> --init-mode forward_openapi（只寫 MODE、不發請求），之後同時段指令改 --out <試跑目錄>。
+  3. 本工具第一次在固定目錄執行時會自動建立 agents/c4d/disp_openapi_pipeline/ 與 MODE（forward_openapi），不需手動建立；不得手動放入任何檔。
+
+附：盤後零股（TWT53U）存檔（**不屬 C4-D**，不在本 RUNBOOK 的核對與封存範圍；規格 OPENAPI_ODDLOT_SPEC.txt；工具 agents/oddlot_openapi/oddlot_snap.py，草稿待 MON）
+  時刻：每交易日 19:05、次一交易日 08:52（台北）：$PY agents/oddlot_openapi/oddlot_snap.py --out agents/oddlot_openapi/pipeline --slot 19:05（或 08:52）
+  commit：另行加入路徑 agents/oddlot_openapi（排除 .state 下鎖檔）；08:52 時段的產出趕不上 C4-D 的 08:52 commit，併入當日 18:35 的 commit 即可（逾時不影響任何判定）。
+  上線當日先執行一次：$PY agents/oddlot_openapi/oddlot_snap.py --out agents/oddlot_openapi/pipeline \
+      --register-legacy agents/c4d/disp_openapi/raw/20261218T122058Z_twse_oddlot_afterhours.json --legacy-date 2026-12-18（OPENAPI_ODDLOT_SPEC 3.6）
