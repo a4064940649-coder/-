@@ -135,7 +135,12 @@ nu, nu284, nu_ok = None, None, True
 for r in rows[274:]:
     s = r['對帳備註']
     if 'N_upper：' in s:
-        a_, b_ = s.split('N_upper：')[1].split('（')[0].split('；')[0].split('→')
+        seg = s.split('N_upper：')[1].split('（')[0].split('；')[0]
+        # 序 341（MIX-05-GOVADD，D-044）備註數值後直接接「。」；該列已被帳本雜湊鏈鎖定、只增不改，
+        # 故只對此一序號以「。」截斷（D-144 ⑨、D-177 ⑤、D-181）。其他列不放寬。
+        if r['序'] == '341':
+            seg = seg.split('。')[0]
+        a_, b_ = seg.split('→')
         a_, b_ = int(a_.replace(',', '')), int(b_.replace(',', ''))
         nu_ok &= (nu is None or a_ == nu) and b_ >= a_
         nu = b_
