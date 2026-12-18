@@ -91,3 +91,49 @@ G. agents/oddlot_openapi/test_oddlot_snap.py：main 預設改為不讀真日 K�
   3. 上市 API 晚間更新時點：資料不足，由 runs.jsonl、unchanged.jsonl、coverage.csv same_as_prev_window 逐月累積。
   4. D-175 ④ 臨時 21:30 排程的 ID 不在 repo：資料不足，總監以排程工具查明後改 21:50。
   5. 舊 c4d_disp_verify.py 的官方側窗仍沿 PF_WINDOWS（01-04）；對新管道請一律用 c4d_disp_verify_openapi.py。
+
+------------------------------------------------------------------------------------------
+六、2026-12-19 依 MON_AUDIT_C4D_OPENAPI 與 DECISIONS D-179 修訂（資料組；草稿，待 MON 審差異一次）
+------------------------------------------------------------------------------------------
+全部離線：未連網、未發任何請求；未動 DECISIONS.md；未 commit／push、未對專案 repo 做任何 git 操作（排除式驗證在 scratchpad 新建的空 repo）；未碰 raw/ 下的 clone。
+工具程式未改（c4d_disp_openapi.py bde5caf6…、c4d_disp_verify_openapi.py 5dd8a3eb…、測試檔皆與 MON 審查時相同）——B-1～B-3、P-1～P-3 都只涉文件。
+修改後 sha256（前 16 碼）：OPENAPI_SCHED_PROMPTS_DRAFT 0fdb5e2c50030e3a（原 1c55260c…）、RUNBOOK_v2_DRAFT 6ff1d7e47bd3632f（原 97d50914…）、
+  PREREG_v2.2_DRAFT 47eb40c9690c0f89（原 55d826f5…）；新檔 OPENAPI_LIVE_TRIAL_PLAN 670b6ac6fdc48de6、OPENAPI_GOLIVE_STEPS d628b819808e0043。
+A. B-1 推送方式（D-149 ①、D-155 ⑦）
+   - SCHED_PROMPTS 共同前文：原「git add 只依 RUNBOOK 第四節…不得 amend、rebase、force push」整句替換為：add 只限 disp_openapi_pipeline 與 ops/RUN_LOG.csv；
+     禁 git add -A／git add .／git commit -a、amend、merge、pull --no-rebase、force push；推送被拒只可 $GIT pull --rebase origin <本分支>；衝突即 $GIT rebase --abort 停止回報
+     （工作樹不乾淨亦同、不得 stash）；push 前後各核對 rev-list --merges --count HEAD 與 origin/<本分支> 皆為 0；push 後核對遠端 HEAD；推送失敗回報已發請求時段與結束碼。
+     另加一句：PY／IS_BD 出處（S-1）、export GIT_NO_LAZY_FETCH=1、git 一律 -c gc.auto=0 -c maintenance.auto=false；抓取前景執行、不與 snap.sh／零股工具並行（S-2）。
+     三支提示回報加「push 前後合併計數」。D 段（零股參考提示）推送句同步改為 rebase-only。
+   - RUNBOOK_v2 〇之3：「不 amend、不 rebase、不 force push」→ 不 amend／merge／pull --no-rebase／force push／git add -A，只依第四節 rebase 重排，衝突 abort，合併計數 0。
+   - RUNBOOK_v2 第四節重寫：B＝當前分支；mkdir -p ops（S-3）；push 前後合併計數核對；push 被拒 → pull --rebase（失敗即 rebase --abort）→ 再核對 → 再 push 一次；
+     ls-remote 核對遠端 HEAD；RUN_LOG 記合併計數。五之4 原「pull --rebase 合併他人新增的檔」改寫為重排並禁 merge 等。
+B. B-2（D-135 ①、D-149 ②）：SCHED_PROMPTS B1 刪第 3 步（RUNBOOK 第三節 1～6）與回報「封存結果」，加「第三節在 D-149 ② 解除並完成 --init 前不執行」；
+   RUNBOOK_v2 第二節 08:20／08:47／08:49 三列與第三節標題加同句（第三節標【未啟用】）。
+C. B-3：RUNBOOK_v2 第四節 P 只含 agents/c4d/disp_openapi_pipeline、agents/c4d/ops/RUN_LOG.csv（刪 list_pipeline、forward）；排除式加 ':(exclude,glob)agents/c4d/*/.state/*.tmp'（F-8）。
+   scratchpad 空 repo 實測：.fetch.lock／.slot.lock／.write.lock／.last_request／attempts.json.tmp／slot_runs.json.tmp 皆排除，attempts.json、slot_runs.json、MODE、raw、RUN_LOG.csv 納入，ops/cron.log 不納入。
+   附：盤後零股 commit 不再併入 C4-D commit（另行 add agents/oddlot_openapi，同推送規則）。
+D. PREREG v2.2（MON P-1～P-3；只取嚴或只揭露）
+   - P-1：8.6(d)「無法取得」增列「該交易日公告的任一事件在 14.1(1)、14.1(2) 首見皆晚於該日 PIT 窗終點（api_lag 事後判定；含內容同前、pit_ok＝1 的日子）」；
+     14.1(6)「內容相同不是缺口」改為「內容相同本身不是缺口；但事後 api_lag 或上游顯示該日有公告而窗內未收到者，依 8.6(d) 計為無法取得」。
+   - P-2：R-10(b) 加「回看期間內該市場有 8.6(d) 意義的無法取得日（單日即算，含 api_lag 事後判定）→ 視為回看資料缺，不判第一次（取嚴，D-086）」。
+   - P-3：12.3(f) 增 (f1)～(f4)：漏日不使樣本偏向長期處置（12-18 真實名單可見期）；整筆漏收只限可見期短的非典型事件，影響 R-10(b) 與事件帳筆數；
+     偏誤在市場別、日期別；MON 每月按市場揭露 pipeline_gap／api_lag 未及收到的事件數與占比、api_miss 按可見期分組。
+   - 版本紀錄加一段；17.12「不改」列註明 R-10(b) 例外；17.12 末加一列（含 MON 四節所要求的 15.1(0) 核對期間縮短、檢定力下降說明）。
+E. 新檔 agents/c4d/OPENAPI_LIVE_TRIAL_PLAN.txt（B-4；D-155 ⑦、D-179 ⑤）：MON 2026-12-21（一）真實網路試跑。
+   三窗：--slot 08:15 於 08:30（最晚 08:40 開始）、--slot 18:30 於 19:20（最晚 19:40）、--slot 21:30 於 21:45（最晚 22:05）；與舊 08:15／18:30／23:30、臨時 08:52／19:05／21:30 皆錯開 ≥ 15 分。
+   （08:15 窗不用 09:00 後：PIT 窗終點為次一交易日 09:00，09:00 後試跑會把 12-18 列記成 pit_gap，不代表正式行為。）
+   試跑目錄 agents/mon_c4d_openapi/live_trial_20261221（--init-mode forward_openapi），不寫正式目錄；內附只讀比對程式（C1～C8：請求數與結果、白名單、間隔、時刻、sha、
+   與同日 snap.sh 鍵集合、正式目錄不存在、verify --summary --coverage 重算不一致 0）；判定通過／待說明／不通過／未完成及後續。
+   比對程式已在 scratchpad 以假傳輸層模擬三窗驗證（通過 rc 0；snap.sh 缺一列 → 待說明 rc 2）；不連網。
+F. 新檔 agents/c4d/OPENAPI_GOLIVE_STEPS.txt：D0＝12-22 09:00～18:15 總監步驟（留存舊提示與 RUNBOOK 供回退、換 RUNBOOK、原地改寫三支排程〔提示 A／B／C 全文〕、
+   臨時 21:30 → 21:50、回讀核對、避開時段、記 DECISIONS）、上線後 D0～D0+2 核對、臨時留底停用條件（最早 12-24 09:00 後；零股須總監擇一）、回退（A 暫停／B 回舊程序）。
+G. 測試（離線；MON checks/run_tests.py：禁 socket、代理指向本機無效埠、TMPDIR 在 scratchpad、oddlot UPSTREAM_CLONE 換成不存在路徑）：
+   test_c4d_disp_openapi 41、test_c4d_disp_verify_openapi 16、test_oddlot_snap 19、test_c4d_disp 51、test_c4d_archive 16、test_c4d_list 14、test_c4d_e50 7
+   ＝164 項執行、0 失敗、0 錯誤、1 項略過（test_oddlot_snap 讀 raw/ clone 的部分，刻意不碰）。測後 repo 內（raw/ 除外）無新增或變更檔。
+H. 未決／資料不足
+   1. 本分支名稱不在 repo：提示以 <本分支>、RUNBOOK 以 $GIT rev-parse --abbrev-ref HEAD 取得。
+   2. D-175 ④ 臨時 21:30 留底排程 ID：資料不足（總監以排程工具查明）。
+   3. 試跑環境與正式排程工作階段網路出口是否相同：資料不足。
+   4. 回退或暫停期間 coverage 的 pit_gap 列如何計入 8.6(d)：資料不足，須總監裁定。
+   5. MON 其他非阻擋建議 F-3、F-5、F-6、F-7 需改工具程式，本次未做（工具維持 MON 審查版本，避免上線前重審）。

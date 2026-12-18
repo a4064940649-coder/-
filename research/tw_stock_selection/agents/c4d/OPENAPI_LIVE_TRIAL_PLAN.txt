@@ -1,0 +1,191 @@
+OPENAPI_LIVE_TRIAL_PLAN　C4-D 開放資料 API 工具：MON 真實網路試跑計畫（2026-12-21〔一〕）
+==========================================================================================================
+資料組　2026-12-19（台北）。依 DECISIONS D-155 ⑦（排程與推送方式變更先實測再上線且須經 MON 試跑）、D-179 ②（B-4）、⑤（12-21 MON 真實試跑 → 通過則 12-22 上線），
+MON_AUDIT_C4D_OPENAPI 第五節 B-4。執行者：MON。本檔只是步驟；資料組未連網、未發任何請求。
+受試工具（不改，試跑前須逐檔核對 sha256；本次修訂未改任何工具程式）：
+  agents/c4d/tools/c4d_disp_openapi.py         bde5caf67b93bcc19a20cbefcc1fa3fa8d6b9440d15b77256a37480fc3c36024
+  agents/c4d/tools/c4d_disp_verify_openapi.py  5dd8a3eb3e129feb60fa840f22c478468cbc3e2b168120b741cd9fde58cd5e17
+  agents/c4d/tools/c4d_disp_fetch.py           05e2b3e77d09d2d934e62400bdcc6f2637fdecc1127e3a30636a5f2efce85a1a（沿用其 Runner、休市表）
+  sha 不符 → 不試跑，通知資料組。
+
+------------------------------------------------------------------------------------------
+〇、範圍與原則
+------------------------------------------------------------------------------------------
+  1. 只試新工具的三個時段（08:15、18:30、21:30）各一次，每次兩站各 1 個請求，全天共 6 個請求；**不重試、不補跑、不換網路、不換 UA、不加任何參數**（與正式規則相同）。
+  2. 輸出只寫獨立試跑目錄  T=agents/mon_c4d_openapi/live_trial_20261221
+     **不得**以 --out agents/c4d/disp_openapi_pipeline 執行（正式目錄在上線前不得存在；工具第一次在固定目錄執行就會自動建立）。
+     試跑目錄有自己的 .state（鎖、請求間隔、時段鍵、硬擋紀錄），與正式管道互不影響；試跑快照**不計入**任何管道側或核對。
+  3. 不得執行 snap.sh、c4d_disp_fetch.py、零股工具；不得動排程；試跑期間不得對兩個 API 主機發任何其他請求（含 curl 測試）。
+  4. 指令一律前景執行、一次一個；工具結束碼照記，不因結束碼非 0 而重跑。
+  5. 工具的時段窗：執行時刻須在「排定時刻＋0～2 小時」且同一台北日，否則工具自行拒絕（0 請求）。下列試跑時刻都在窗內。
+
+------------------------------------------------------------------------------------------
+一、三窗時刻（台北 2026-12-21 星期一；休市表：12-21、12-22 皆為交易日，12-25 休市）
+------------------------------------------------------------------------------------------
+  | 試跑時段（--slot） | 開始時刻（最早～最晚開始） | 預計最壞結束 | 同主機或相鄰的既有程序（台北）與距離 |
+  | 08:15 | **08:30**（08:30～08:40） | 08:34（兩站各逾時 120 秒＋3.2 秒） | 舊 08:15 首發（打 www.tpex.org.tw、www.twse.com.tw 網頁端）：+15 分；臨時留底 snap.sh 08:52（打 openapi.twse.com.tw、www.tpex.org.tw）：−22 分 |
+  | 18:30 | **19:20**（19:20～19:40） | 19:24 | 舊 18:30 首發：+50 分；臨時留底 snap.sh 19:05（最壞約 19:11 結束）：+15 分 |
+  | 21:30 | **21:45**（21:45～22:05） | 21:49 | 臨時留底 snap.sh 21:30（D-175 ④；上線前仍為 21:30，最壞約 21:36 結束）：+15 分；舊 23:30（12-21 非週五／連假前，不執行；即使執行亦 −1 小時 45 分） |
+  均與舊程序 08:15／18:30／23:30、臨時留底 08:52／19:05／21:30 錯開至少 10 分鐘（最小 15 分）。
+  註：舊工具的 retry 時段 08:25／08:35／08:45、18:40／18:50／19:00 只在「本時段上次為證交所 307」時才發請求，且只打 www.twse.com.tw（網頁端），
+      與新工具的兩個主機（openapi.twse.com.tw、www.tpex.org.tw）不同；08:30 窗與其相距 5 分鐘，不同主機，不視為衝突。
+  最晚開始時刻之後才能開始者：該窗**不試跑**（不得延後到窗外，也不得改到其他時刻），記「未試跑」，依第五節處理。
+  每窗開始前先確認：同主機的前一個既有程序本次已結束——08:30 窗看舊 08:15 首發、19:20 窗看 snap.sh 19:05、21:45 窗看 snap.sh 21:30
+  （以排程工具查該排程本次執行狀態，或 fetch 後看遠端 agents/c4d/disp_pipeline/runs.jsonl、agents/c4d/disp_openapi/MANIFEST.csv 已有本次紀錄）；
+  到最晚開始時刻仍無法確認者，該窗不試跑、記「未試跑（前一程序狀態不明）」。
+
+------------------------------------------------------------------------------------------
+二、前置（12-21 08:20 前完成；全部不連 API 主機）
+------------------------------------------------------------------------------------------
+  1. 執行環境：在 MON 自己的雲端工作階段、repo 根下的 research/tw_stock_selection 執行（cd "$R"）。環境網路設定須允許 openapi.twse.com.tw 與 www.tpex.org.tw
+     （以環境設定查看，**不得**以 curl 試連）；若代理不允許，工具會把代理的 403 記為 hard_blocked，試跑結果無效。
+     試跑環境與正式排程工作階段的網路出口：相同（D-180：排程任務直接送入總監工作階段、同一容器；試跑由總監工作階段派出的代理執行，同一出口）。
+  2. 變數（與 RUNBOOK v2 開頭相同）：
+       PY="python3 -I -B"; export GIT_NO_LAZY_FETCH=1; GIT="git -c gc.auto=0 -c maintenance.auto=false"
+       T=agents/mon_c4d_openapi/live_trial_20261221
+  3. 同步 repo 到最新（MON 本地無未推送 commit；不得 merge）：$GIT pull --rebase -q origin <本分支>；衝突即 $GIT rebase --abort 並停止回報。
+  4. sha 核對：sha256sum agents/c4d/tools/c4d_disp_openapi.py agents/c4d/tools/c4d_disp_verify_openapi.py agents/c4d/tools/c4d_disp_fetch.py → 與檔頭相同。
+  5. 確認：[ ! -e agents/c4d/disp_openapi_pipeline ] && [ ! -e "$T" ]（任一已存在 → 停止，通知資料組）；
+     $PY -c "$IS_BD"（IS_BD 照 RUNBOOK v2 第一節）回 0。
+  6. 初始化試跑目錄（只寫 MODE、不發請求）：$PY agents/c4d/tools/c4d_disp_openapi.py --out "$T" --init-mode forward_openapi
+  7. （建議）離線重跑測試一次（MON checks/run_tests.py，禁 socket），確認 164 項 0 失敗後再進入第三節。
+
+------------------------------------------------------------------------------------------
+三、試跑指令（每窗一行；前景；記下開始時刻、結束碼與終端輸出全文）
+------------------------------------------------------------------------------------------
+  08:30　$PY agents/c4d/tools/c4d_disp_openapi.py --out "$T" --slot 08:15; echo "rc=$?"
+  19:20　$PY agents/c4d/tools/c4d_disp_openapi.py --out "$T" --slot 18:30; echo "rc=$?"
+  21:45　$PY agents/c4d/tools/c4d_disp_openapi.py --out "$T" --slot 21:30; echo "rc=$?"
+  - 結束碼 3（403／429／任何 3xx 含 307／挑戰頁）：該站當日不再請求（工具自行擋），後續窗照時刻執行（另一站照常；工具會記 blocked、0 請求）；**不得**改網路或改 UA 再試。
+  - 結束碼 2（逾時 120 秒、5xx、非 200）或 1（解析錯誤，原始回應已落檔）：照記，後續窗照常。
+  - 終端若印「通知資料組與 MON」：原文記入試跑紀錄。
+  - 試跑目錄**不得手動放入或改動任何檔**。
+
+------------------------------------------------------------------------------------------
+四、試跑後比對（12-21 22:10 後；只讀，不連 API 主機）
+------------------------------------------------------------------------------------------
+  1. 等臨時留底排程把 12-21 的 snap.sh 三次存檔（08:52、19:05、21:30）push 後，$GIT pull --rebase -q origin <本分支>（試跑目錄未 commit，不受影響）。
+     snap.sh 12-21 的存檔未到 → C6 記「資料不足」，其餘照做。
+  2. 完整性：( cd "$T" && sha256sum -c SHA256SUMS )（SHA256SUMS 在試跑目錄根、路徑相對於試跑目錄；須全部 OK）。
+  3. 比對程式（下列整段照抄執行；只讀試跑目錄、snap.sh 存檔、舊 disp_pipeline/runs.jsonl；不寫任何檔、不連網）：
+     $PY - "$T" 2026-12-21 agents/c4d/disp_openapi <<'EOF'
+import sys, os, json, csv, gzip, hashlib, io, contextlib, datetime as dt
+T, DATE, SNAP = sys.argv[1], sys.argv[2], sys.argv[3]
+sys.path.insert(0, 'agents/c4d/tools')
+import c4d_disp_fetch as F, c4d_disp_openapi as O, c4d_disp_verify_openapi as VO
+TPE = O.TPE
+WIN = {'08:15': ('08:30', '08:41'), '18:30': ('19:20', '19:41'), '21:30': ('21:45', '22:06')}
+PAIR = {'twse': 'twse_punish', 'tpex': 'tpex_disposal'}
+ts = lambda s: dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+bad, note = [], []
+def chk(ok, msg):
+    print(('PASS ' if ok else 'FAIL ') + msg)
+    if not ok:
+        bad.append(msg)
+runs = [json.loads(x) for x in open(os.path.join(T, 'runs.jsonl'), encoding='utf-8') if x.strip()]
+req = [r for r in runs if r.get('requested')]
+chk(len(req) == 6, f'C1 實際請求數 {len(req)}（應為 6）')
+for slot in WIN:
+    for m in PAIR:
+        x = [r for r in req if r['slot'] == slot and r['market'] == m]
+        chk(len(x) == 1 and x[0]['status'] == 'ok' and str(x[0]['http']) == '200' and str(x[0]['curl_rc']) == '0',
+            f'C1 {slot} {m}：' + (f"status={x[0]['status']} http={x[0]['http']} curl_rc={x[0]['curl_rc']}" if len(x) == 1 else f'{len(x)} 筆'))
+chk(all(r['status'] not in ('refused_duplicate', 'blocked') for r in runs), 'C1 無 refused_duplicate／blocked 紀錄')
+chk(all((r['host'], r['url']) == O.ENDPOINTS[r['market']] for r in req), 'C2 主機與 URL 只含兩個白名單端點')
+st = sorted(ts(r['start_utc']) for r in req)
+g = [float(r['gap_prev_start_s']) for r in req if r.get('gap_prev_start_s') not in (None, '')]
+chk(bool(g) and min(g) >= 3.2, f'C3 runs.jsonl gap_prev_start_s 最小 {min(g, default=-1):.2f} 秒（≥ 3.2）')
+for r in req:
+    lt = ts(r['start_utc']).astimezone(TPE)
+    a, b = WIN[r['slot']]
+    chk(lt.date().isoformat() == DATE and a <= lt.strftime('%H:%M') < b, f"C4 {r['slot']} {r['market']} 台北 {lt:%Y-%m-%d %H:%M:%S} 在試跑窗 {a}～{b}")
+man = [r for r in csv.DictReader(open(os.path.join(SNAP, 'MANIFEST.csv'), encoding='utf-8'))]
+snap_t = sorted({dt.datetime.strptime(r['utc'], '%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc) for r in man})
+day = [t for t in snap_t if t.astimezone(TPE).date().isoformat() == DATE]
+dmin = min((abs((a - b).total_seconds()) for a in st for b in day), default=None)
+chk(dmin is None or dmin >= 600, f'C4 與同日 snap.sh 啟動時刻最小距離 {"無紀錄" if dmin is None else f"{dmin/60:.1f} 分"}（≥ 10 分）')
+OLD = 'agents/c4d/disp_pipeline/runs.jsonl'
+old = [json.loads(x) for x in open(OLD, encoding='utf-8') if x.strip()] if os.path.exists(OLD) else []
+old = [ts(r['ts']) for r in old if r.get('requested') and r.get('ts') and 'www.tpex.org.tw' in (r.get('url') or '')
+       and ts(r['ts']).astimezone(TPE).date().isoformat() == DATE]
+tp = [ts(r['start_utc']) for r in req if r['market'] == 'tpex']
+omin = min((abs((a - b).total_seconds()) for a in tp for b in old), default=None)
+chk(omin is None or omin >= 60, f'C4 與同日舊工具 www.tpex.org.tw 請求最小距離 {"無紀錄" if omin is None else f"{omin/60:.1f} 分"}（≥ 1 分；同主機相鄰請求 ≥ 3.2 秒）')
+if not day:
+    note.append(f'MANIFEST.csv 無 {DATE} 的 snap.sh 紀錄：C6 無法比對（資料不足）')
+for r in req:
+    p = os.path.join(T, r['raw_path'])
+    body = gzip.decompress(open(p, 'rb').read())
+    first = open(p + '.sha256', encoding='utf-8').readline().split()[0]
+    chk(hashlib.sha256(body).hexdigest() == first == r['raw_sha256'], f"C5 {r['slot']} {r['market']} raw 本文 sha 與 .sha256、runs 相符")
+chk(not os.path.exists(O.PIPELINE_DIR), 'C7 正式目錄 agents/c4d/disp_openapi_pipeline 不存在（未寫入）')
+y = int(DATE[:4]); hol, miss = F.load_holidays([y, y + 1])
+for r in req:
+    rt = ts(r['start_utc'])
+    cand = [t for t in day if t <= rt + dt.timedelta(minutes=60)]
+    if not cand:
+        note.append(f"C6 {r['slot']} {r['market']}：無可比對的 snap.sh 檔（資料不足）"); continue
+    t0 = min(cand, key=lambda t: abs((t - rt).total_seconds()))
+    f = os.path.join(SNAP, 'raw', f"{t0:%Y%m%dT%H%M%SZ}_{PAIR[r['market']]}.json")
+    if not os.path.exists(f):
+        note.append(f"C6 {r['slot']} {r['market']}：snap.sh {t0:%H:%M}Z 無 {PAIR[r['market']]} 檔（資料不足）"); continue
+    sb = open(f, 'rb').read()
+    rows, _, _ = O.parse_openapi(r['market'], sb, hol, miss)
+    ks = {tuple(x[c] for c in O.KEY_COLS) for x in rows}
+    kt = {tuple(x[c] for c in O.KEY_COLS) for x in csv.DictReader(open(os.path.join(T, r['snapshot']), encoding='utf-8'))}
+    same = hashlib.sha256(sb).hexdigest() == r['raw_sha256']
+    only_t = sorted(k[2] for k in kt - ks); only_s = sorted(k[2] for k in ks - kt)
+    msg = (f"C6 {r['slot']} {r['market']} vs snap.sh 台北 {t0.astimezone(TPE):%H:%M}：本文{'相同' if same else '不同'}、鍵數 {len(kt)}/{len(ks)}、"
+           f"只在試跑 {len(only_t)}（公告日 {only_t}）、只在 snap.sh {len(only_s)}（公告日 {only_s}）")
+    if kt == ks:
+        print('PASS ' + msg)
+    else:
+        print('EXPLAIN ' + msg); note.append(msg + ' → 須逐鍵說明（時差內 API 更新者可接受）')
+prev = O.prev_bd(dt.date.fromisoformat(DATE), hol).isoformat()
+b = io.StringIO()
+with contextlib.redirect_stdout(b):
+    rc = VO.main(['--from', prev, '--to', DATE, '--summary', '--coverage'], _pipeline=T, _now=(ts(os.environ['TRIAL_NOW']) if os.environ.get('TRIAL_NOW') else None))
+out = b.getvalue(); print(out)
+chk(rc == 0 and '重算比對：不一致 0' in out, f'C8 c4d_disp_verify_openapi --summary --coverage（試跑目錄）rc={rc}、重算不一致 0')
+print('\n'.join('NOTE ' + n for n in note))
+print('判定：' + ('不通過（' + '；'.join(bad) + '）' if bad else ('待說明（見 NOTE）' if note else '通過')))
+sys.exit(1 if bad else (2 if note else 0))
+EOF
+     echo "rc=$?"     # 0 通過；2 待說明；1 不通過
+  4. 檢查項（程式逐項印 PASS／FAIL／EXPLAIN）：
+     C1 實際請求恰 6 個（3 時段 × 2 站），每個 status ok、HTTP 200、curl_rc 0；無 refused_duplicate／blocked。
+     C2 主機與 URL 只有 openapi.twse.com.tw/v1/announcement/punish 與 www.tpex.org.tw/openapi/v1/tpex_disposal_information。
+     C3 runs.jsonl gap_prev_start_s 最小值 ≥ 3.2 秒（同次執行內兩站間隔）。
+     C4 每個請求的台北開始時刻落在第一節的開始區間內（08:30～08:41、19:20～19:41、21:45～22:06）；與同日 snap.sh 啟動時刻距離 ≥ 10 分；
+        與同日舊工具對 www.tpex.org.tw 的請求距離 ≥ 1 分。
+     C5 每份 raw/*.json.gz 解壓後 sha256＝.sha256 第一行＝runs.jsonl raw_sha256。
+     C6 每窗兩市的試跑快照鍵（market, code, announce_date, start_date, end_date）與時間最近的同日 snap.sh 存檔（08:52／19:05／21:30）以同一解析器解析的鍵集合相同；
+        不同者印 EXPLAIN（只印筆數與公告日，不印名單內容），須逐鍵說明（例：兩次取得之間 API 已更新、新鍵公告日為 12-21；或已過迄日下架）。
+     C7 agents/c4d/disp_openapi_pipeline 不存在（試跑未寫入正式目錄）。
+     C8 c4d_disp_verify_openapi 的 --summary --coverage 對試跑目錄（--from 12-18 --to 12-21）結束碼 0、兩市「重算比對：不一致 0」。
+        （coverage 的 12-18 列只有 08:15 一份、12-21 列只有 18:30／21:30 兩份且停在 pending，屬試跑只跑一天的正常結果，不判。）
+  5. 另以人工確認（記入紀錄）：runs.jsonl 的 hdr_date、hdr_last_modified、ctype（application/json）、max_announce_date、unknown_keys（應為空；非空即通知資料組與 MON）、
+     n_xcheck_mismatch（應為 0）、same_as_prev（上市 21:30 與 18:30 相同屬正常，不是缺口）；終端輸出未印任何名單內容或價格。
+
+------------------------------------------------------------------------------------------
+五、判定與後續
+------------------------------------------------------------------------------------------
+  **通過**（比對程式 rc=0；或 rc=2 且 MON 對每個 EXPLAIN 逐鍵說明為「兩次取得之間 API 更新」等時差原因）：
+     MON 試跑紀錄（終端輸出、比對程式輸出、說明）存 agents/mon_c4d_openapi/LIVE_TRIAL_20261221.txt，交總監；總監記 DECISIONS 後，
+     12-22（二）09:00～18:15 依 agents/c4d/OPENAPI_GOLIVE_STEPS.txt 上線。
+  **不通過——硬擋**（任一請求 3xx／403／429／挑戰頁，或 C2、C7 失敗）：不上線；通知資料組與總監；由總監裁定（不得在同日以其他網路或 UA 重試）。
+  **不通過——其他**（C1 因逾時／5xx／解析錯誤、C3、C4、C5、C8 失敗，或 C6 差異無法以時差說明）：不上線；資料組查明原因（必要時改工具→ MON 審差異）後另排試跑。
+  **未完成**（某窗未試跑、或只因單次逾時／5xx 未取得而其餘全過）：該窗於次一交易日同一時刻、以**新的**試跑目錄
+     agents/mon_c4d_openapi/live_trial_<YYYYMMDD> 補試（同一目錄同一時段會被工具拒絕）；上線日順延至補試通過後的交易日白天。
+  期限：新工具須於 2027-01-04（D-081）前上線；12-31 前仍未通過試跑者，總監須另行裁定並記 DECISIONS。
+  試跑目錄：保留不刪；是否 commit 由 MON 決定，若 commit 只 $GIT add -- "$T" ':(exclude,glob)'"$T"'/.state/.*' ':(exclude,glob)'"$T"'/.state/*.tmp'，
+     推送規則同 RUNBOOK v2 第四節（只准 pull --rebase、禁 merge／amend／force push／git add -A、push 前後合併計數 0）。
+
+------------------------------------------------------------------------------------------
+六、資料不足／未確認
+------------------------------------------------------------------------------------------
+  1. 試跑環境與正式排程工作階段的網路出口：已查明相同（D-180；同一工作階段、同一容器）。
+  2. 上市 API 晚間更新時點：資料不足；一天試跑不足以判斷，只記 hdr_last_modified、same_as_prev。
+  3. 舊程序與臨時留底排程是否準時啟動（cron 延遲）：資料不足，以 C4 事後核對。
+  4. 比對程式已在 scratchpad 以假傳輸層（同 MON 日流程，不連網）模擬 08:30／19:20／21:45 三窗驗證：全過時印「判定：通過」rc 0；
+     故意使 snap.sh 少一列時印 EXPLAIN、「判定：待說明」rc 2。真實網路下的行為未驗證（即本試跑的目的）。

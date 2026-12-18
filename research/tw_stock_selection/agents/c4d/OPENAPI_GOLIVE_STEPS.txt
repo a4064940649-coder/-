@@ -1,0 +1,131 @@
+OPENAPI_GOLIVE_STEPS　C4-D 開放資料 API 工具上線當天：總監操作步驟
+==========================================================================================================
+資料組　2026-12-19（台北）。依 DECISIONS D-179 ④⑤（選一個交易日白天原地改寫三支排程、當天 18:30 起跑；臨時留底照 PLAN 條件達標才停；零股工具本次不上線）、
+MON_AUDIT_C4D_OPENAPI 第六節、D-149 ①、D-153 ③、D-155 ⑦、D-176 ③(c)。執行者：總監（排程工具只有總監能改）。
+預定上線日 D0＝2026-12-22（二）；改寫時段 D0 台北 09:00～18:15；首個正式時段＝D0 18:30。
+（試跑未通過或未完成 → D0 順延到補試通過後的交易日，以下 12-22／12-23／12-24 依序換成 D0／D0+1／D0+2，步驟不變。）
+下列提示全文由 agents/c4d/OPENAPI_SCHED_PROMPTS_DRAFT.txt 的共同前文＋B1／B2／B3 組合（逐字；只去掉給總監看的「刪除原提示中…」註記）。
+
+------------------------------------------------------------------------------------------
+〇、前提（任一不滿足就不上線）
+------------------------------------------------------------------------------------------
+  1. MON 真實網路試跑通過（agents/c4d/OPENAPI_LIVE_TRIAL_PLAN.txt 第五節；試跑紀錄 agents/mon_c4d_openapi/LIVE_TRIAL_20261221.txt），且總監已記 DECISIONS。
+  2. MON 已審本次 B-1～B-3 修改的差異一次（D-179 ②）並無阻擋。
+  3. 工具 sha 與試跑時相同：c4d_disp_openapi.py bde5caf67b93bcc1…、c4d_disp_verify_openapi.py 5dd8a3eb3e129feb…（sha256sum 全文核對）。
+  4. agents/c4d/disp_openapi_pipeline/ 尚不存在（由 D0 18:30 第一次執行自動建立；不得手動建立或放檔）。
+  5. D0 為交易日（$PY -c "$IS_BD" 回 0），且 D0 的舊 08:15 排程（含其 08:25～08:45 retry 與 push）已結束（以排程工具查本次執行狀態）。
+
+------------------------------------------------------------------------------------------
+一、D0 09:00～18:15 依序操作
+------------------------------------------------------------------------------------------
+  1. 留存回退用原文：以排程工具讀出（get_trigger）下列五支的現行名稱、cron、提示全文、啟用狀態，原樣存入 agents/c4d/ops/SCHED_BEFORE_<D0>.txt：
+       trig_019B4BZWaDJH2mQvEGVp52MN（08:15）、trig_01Kd87qRs39a4nwxwU6SqUst（18:30）、trig_012Ax8Dnk5qGr91CP2pM3CCA（23:30）、
+       臨時留底 trig_01U4iXCuf7GrXF6gssmvcog4（08:52）、trig_01TFCnkR2KUks4B738CGM4RJ（19:05），以及 D-175 ④ 臨時 21:30 留底 trig_01AJ7stUCwhYAeDBuT8wvTJ1（D-180 總監查明）。
+     現行提示另有本稿未涵蓋、且不與本稿衝突的指示（例：分支名稱）者，記下並告知資料組（不得自行併入與 B-1 衝突的推送方式，例如 merge 式拉取）。
+  2. 換 RUNBOOK（D-155 ⑦）：
+       cp agents/c4d/tools/RUNBOOK.txt agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt     # 回退用（現行 sha 96fa2681…；先 sha256sum 確認）
+       cp agents/c4d/tools/RUNBOOK_v2_DRAFT.txt agents/c4d/tools/RUNBOOK.txt
+       只把第一行「【草稿】RUNBOOK v2（…）」改為「RUNBOOK v2（<D0> 起生效；D-179）」，其餘逐字不改；sha256sum 記入 DECISIONS。
+     commit＋push 照 RUNBOOK v2 第四節的推送規則：export GIT_NO_LAZY_FETCH=1；git -c gc.auto=0 -c maintenance.auto=false add -- agents/c4d/tools/RUNBOOK.txt agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt agents/c4d/ops/SCHED_BEFORE_<D0>.txt（只此三檔；不得 git add -A）；
+     只准 pull --rebase 重排，禁 merge／pull --no-rebase／amend／force push；衝突即 rebase --abort；push 前後 git rev-list --merges --count HEAD（及 origin/<本分支>）皆為 0。
+  3. 改寫 trig_019B4BZWaDJH2mQvEGVp52MN（08:15）：只換提示為下列「提示 A」全文；cron 不變（CRON_TZ=Asia/Taipei 15 8 * * 1-5）；保留 ID、保持啟用。
+     （首次以新提示執行＝D0+1 08:15，補齊 D0 的 PIT 窗。）
+  4. 改寫 trig_01Kd87qRs39a4nwxwU6SqUst（18:30）：只換提示為「提示 B」全文；cron 不變（CRON_TZ=Asia/Taipei 30 18 * * 1-5）；保留 ID。
+  5. 改寫 trig_012Ax8Dnk5qGr91CP2pM3CCA：提示換為「提示 C」全文；cron 改為 CRON_TZ=Asia/Taipei 30 21 * * 1-5；名稱改「C4-D 21:30 處置名單」；保留 ID。
+  6. 臨時 21:30 留底（D-175 ④；跑 snap.sh）：只改 cron 為 CRON_TZ=Asia/Taipei 50 21 * * 1-5，提示不改（D-176 ③(c)；SCHED_PROMPTS_DRAFT E 段）。須在 D0 21:25 前完成。
+     08:52、19:05 兩支不改、照跑。
+  7. 回讀核對：get_trigger 讀回三支 C4-D 排程，提示與本檔提示 A／B／C 逐字相同、cron 如上、皆啟用；臨時 21:30 那支 cron 為 50 21；結果記 RUN_LOG（step＝golive）。
+  8. 總監自己的長工作避開時段（D-153 ④）改為：08:05～08:55、18:25～18:45、21:25～21:45；並行期另避 08:47～08:57、19:00～19:16、21:45～22:00（SCHED_PROMPTS_DRAFT C 段）。
+  9. 記 DECISIONS：上線時刻、RUNBOOK.txt 新 sha、三支排程已改寫（ID 不變）、臨時 21:30 → 21:50、SCHED_BEFORE 檔路徑。
+
+  舊工具停用：三支排程改寫後，c4d_disp_fetch.py 的 forward 時段（08:15／18:30／23:30 與 retry）自 D0 起不再執行；不刪程式，該工具只保留 prefreeze（MON 官方側，
+  2027-01-25 02:00Z 前不執行，F-9）。agents/c4d/disp_pipeline/ 保留為歷史、不再寫入。D-153 已停用的原三支（trig_01V4zB3v…、trig_01GiQzzE…、trig_01X4oqNN…）維持停用、不刪。
+  RUNBOOK 第三節（上游同步、封存、引擎）仍不執行（D-135 ①、D-149 ②），提示 A 不含任何第三節步驟。
+
+------------------------------------------------------------------------------------------
+二、提示全文
+------------------------------------------------------------------------------------------
+【提示 A】trig_019B4BZWaDJH2mQvEGVp52MN（每交易日 08:15）——以下至「【提示 A 完】」前一行為止，逐字貼上
+C4-D 處置名單前推時段（PREREG v2.2 14.1(1)；RUNBOOK 第十一輪）。在 research/tw_stock_selection 下執行，所有指令照 agents/c4d/tools/RUNBOOK.txt，不得加參數、不得補跑、不得重試。
+變數照 RUNBOOK 開頭與第一節：PY="python3 -I -B"；IS_BD＝RUNBOOK 第一節那一整行；先 export GIT_NO_LAZY_FETCH=1；所有 git 指令一律寫成 git -c gc.auto=0 -c maintenance.auto=false …（下稱 $GIT）。
+處置名單只用 c4d_disp_openapi.py（官方開放資料 API）；不得執行 c4d_disp_fetch.py 的 forward 時段，也不得執行 agents/c4d/disp_openapi/snap.sh。抓取指令一律前景執行，不得放背景、不得與 snap.sh 或零股工具並行。
+工具回 3（403／429／任何 3xx 含 307／挑戰頁；開放資料 API 模式下 3xx 一律即停、不重試）或 2（逾時〔單次上限 120 秒〕、5xx）：照記 agents/c4d/ops/RUN_LOG.csv，不重試、不換網路、不換 UA。
+提交只依 RUNBOOK 第四節：$GIT add 只限 agents/c4d/disp_openapi_pipeline 與 agents/c4d/ops/RUN_LOG.csv（排除式 ':(exclude,glob)agents/c4d/*/.state/.*' 與 ':(exclude,glob)agents/c4d/*/.state/*.tmp'；agents/c4d/ops 不存在時先 mkdir -p，RUN_LOG.csv 首次寫表頭）；不得 git add -A、git add .、git commit -a。不得 amend、merge、pull --no-rebase、force push。推送被拒時只可 $GIT pull --rebase origin <本分支>（只把尚未推送的本地 commit 重排到遠端最新之後）；有衝突即 $GIT rebase --abort、停止並回報（工作樹不乾淨致 rebase 無法開始亦同；不得 stash、不得改用其他方式）。push 前與 push 後各以 $GIT rev-list --merges --count HEAD 與 $GIT rev-list --merges --count origin/<本分支> 核對皆為 0，非 0 即停止並回報。push 後以程式核對遠端分支 HEAD 等於本地 HEAD，結果寫入 RUN_LOG（D-149 ①、D-155 ⑦）。推送失敗須回報本次已發請求的時段與工具結束碼。
+工具結束碼：0 兩站皆取得；1 解析錯誤（原始回應已落檔，通知資料組）；2 未取得；3 被擋／重複時段／當日已硬擋；工具若印「通知資料組與 MON」須原文寫入回報。
+08:15 時段：
+ 1. $PY -c "$IS_BD"；非交易日結束，不留紀錄。
+ 2. $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 08:15
+ 3. 08:52 前完成 RUNBOOK 第四節 commit＋push；09:00 前無法 push 依第五節第 4 點記錄。
+ 4. 回報一行：各市場 status 與列數、coverage 前一交易日 gap_type（讀 agents/c4d/disp_openapi_pipeline/coverage.csv 中該市場、該日的最後一列）、遠端 HEAD、push 前後合併計數。
+    gap_type 為 pit_gap 時 RUN_LOG 記「PIT 缺口」；obs_gap_run ≥ 3 時通知資料組與 MON。不得列出名單內容或任何價格、淨值。
+    內容與前一份相同（runs.jsonl same_as_prev＝true）照常回報為取得，不是缺口、不得重跑（上市 API 晚間更新時點資料不足）。
+ RUNBOOK 第三節（上游同步、名單快照、0050 事件檔、7.4 封存、每日引擎）在 D-149 ② 解除並完成 --init 前不執行（D-135 ①）；本時段只做上列 1～4。
+【提示 A 完】
+
+【提示 B】trig_01Kd87qRs39a4nwxwU6SqUst（每交易日 18:30）
+C4-D 處置名單前推時段（PREREG v2.2 14.1(1)；RUNBOOK 第十一輪）。在 research/tw_stock_selection 下執行，所有指令照 agents/c4d/tools/RUNBOOK.txt，不得加參數、不得補跑、不得重試。
+變數照 RUNBOOK 開頭與第一節：PY="python3 -I -B"；IS_BD＝RUNBOOK 第一節那一整行；先 export GIT_NO_LAZY_FETCH=1；所有 git 指令一律寫成 git -c gc.auto=0 -c maintenance.auto=false …（下稱 $GIT）。
+處置名單只用 c4d_disp_openapi.py（官方開放資料 API）；不得執行 c4d_disp_fetch.py 的 forward 時段，也不得執行 agents/c4d/disp_openapi/snap.sh。抓取指令一律前景執行，不得放背景、不得與 snap.sh 或零股工具並行。
+工具回 3（403／429／任何 3xx 含 307／挑戰頁；開放資料 API 模式下 3xx 一律即停、不重試）或 2（逾時〔單次上限 120 秒〕、5xx）：照記 agents/c4d/ops/RUN_LOG.csv，不重試、不換網路、不換 UA。
+提交只依 RUNBOOK 第四節：$GIT add 只限 agents/c4d/disp_openapi_pipeline 與 agents/c4d/ops/RUN_LOG.csv（排除式 ':(exclude,glob)agents/c4d/*/.state/.*' 與 ':(exclude,glob)agents/c4d/*/.state/*.tmp'；agents/c4d/ops 不存在時先 mkdir -p，RUN_LOG.csv 首次寫表頭）；不得 git add -A、git add .、git commit -a。不得 amend、merge、pull --no-rebase、force push。推送被拒時只可 $GIT pull --rebase origin <本分支>（只把尚未推送的本地 commit 重排到遠端最新之後）；有衝突即 $GIT rebase --abort、停止並回報（工作樹不乾淨致 rebase 無法開始亦同；不得 stash、不得改用其他方式）。push 前與 push 後各以 $GIT rev-list --merges --count HEAD 與 $GIT rev-list --merges --count origin/<本分支> 核對皆為 0，非 0 即停止並回報。push 後以程式核對遠端分支 HEAD 等於本地 HEAD，結果寫入 RUN_LOG（D-149 ①、D-155 ⑦）。推送失敗須回報本次已發請求的時段與工具結束碼。
+工具結束碼：0 兩站皆取得；1 解析錯誤（原始回應已落檔，通知資料組）；2 未取得；3 被擋／重複時段／當日已硬擋；工具若印「通知資料組與 MON」須原文寫入回報。
+18:30 時段：
+ 1. $PY -c "$IS_BD"；非交易日結束，不留紀錄。
+ 2. $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 18:30
+ 3. RUNBOOK 第四節 commit＋push。
+ 4. 回報一行：各市場 status、列數、新鍵數、vanished 數、遠端 HEAD、push 前後合併計數。不得列出名單內容。
+【提示 B 完】
+
+【提示 C】trig_012Ax8Dnk5qGr91CP2pM3CCA（每交易日 21:30）
+C4-D 處置名單前推時段（PREREG v2.2 14.1(1)；RUNBOOK 第十一輪）。在 research/tw_stock_selection 下執行，所有指令照 agents/c4d/tools/RUNBOOK.txt，不得加參數、不得補跑、不得重試。
+變數照 RUNBOOK 開頭與第一節：PY="python3 -I -B"；IS_BD＝RUNBOOK 第一節那一整行；先 export GIT_NO_LAZY_FETCH=1；所有 git 指令一律寫成 git -c gc.auto=0 -c maintenance.auto=false …（下稱 $GIT）。
+處置名單只用 c4d_disp_openapi.py（官方開放資料 API）；不得執行 c4d_disp_fetch.py 的 forward 時段，也不得執行 agents/c4d/disp_openapi/snap.sh。抓取指令一律前景執行，不得放背景、不得與 snap.sh 或零股工具並行。
+工具回 3（403／429／任何 3xx 含 307／挑戰頁；開放資料 API 模式下 3xx 一律即停、不重試）或 2（逾時〔單次上限 120 秒〕、5xx）：照記 agents/c4d/ops/RUN_LOG.csv，不重試、不換網路、不換 UA。
+提交只依 RUNBOOK 第四節：$GIT add 只限 agents/c4d/disp_openapi_pipeline 與 agents/c4d/ops/RUN_LOG.csv（排除式 ':(exclude,glob)agents/c4d/*/.state/.*' 與 ':(exclude,glob)agents/c4d/*/.state/*.tmp'；agents/c4d/ops 不存在時先 mkdir -p，RUN_LOG.csv 首次寫表頭）；不得 git add -A、git add .、git commit -a。不得 amend、merge、pull --no-rebase、force push。推送被拒時只可 $GIT pull --rebase origin <本分支>（只把尚未推送的本地 commit 重排到遠端最新之後）；有衝突即 $GIT rebase --abort、停止並回報（工作樹不乾淨致 rebase 無法開始亦同；不得 stash、不得改用其他方式）。push 前與 push 後各以 $GIT rev-list --merges --count HEAD 與 $GIT rev-list --merges --count origin/<本分支> 核對皆為 0，非 0 即停止並回報。push 後以程式核對遠端分支 HEAD 等於本地 HEAD，結果寫入 RUN_LOG（D-149 ①、D-155 ⑦）。推送失敗須回報本次已發請求的時段與工具結束碼。
+工具結束碼：0 兩站皆取得；1 解析錯誤（原始回應已落檔，通知資料組）；2 未取得；3 被擋／重複時段／當日已硬擋；工具若印「通知資料組與 MON」須原文寫入回報。
+21:30 時段（每個交易日；取代 v2.1 的週五／連假前 23:30 加查）：
+ 1. $PY -c "$IS_BD"；非交易日結束，不留紀錄。
+ 2. $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 21:30
+ 3. RUNBOOK 第四節 commit＋push。
+ 4. 回報一行：各市場 status、列數、新鍵數、與 18:30 快照相比的新鍵數（即本次 runs.jsonl 的 n_new_keys）、遠端 HEAD、push 前後合併計數。不得列出名單內容。
+【提示 C 完】
+
+------------------------------------------------------------------------------------------
+三、上線後核對（D0～D0+2）
+------------------------------------------------------------------------------------------
+  D0 18:30 後（約 18:40）：排程回報兩市 status；agents/c4d/disp_openapi_pipeline/MODE＝forward_openapi；runs.jsonl 兩筆 requested、各 1 次；RUN_LOG 有本時段一列、
+    head_after_push 等於遠端；push 前後合併計數 0；.state 下鎖檔、.last_request、*.tmp 未進版控（git ls-files agents/c4d/disp_openapi_pipeline/.state 只見 attempts.json、slot_runs.json 等非點檔）。
+  D0 21:30 後（約 21:40）：同上；snap.sh 改到 21:50 後，以 runs.jsonl start_utc 與 MANIFEST.csv utc 核對同主機相鄰請求 ≥ 3.2 秒（< 3.2 秒 → RUN_LOG 記錄並通知 MON；揭露、不補跑）。
+  D0+1 08:15 後（約 08:25）：coverage.csv 中 D0 兩市最後一列 gap_type（期望 none；thin 照記）；之後 MON 以
+    $PY agents/c4d/tools/c4d_disp_verify_openapi.py --from <D0> --to <D0+1> --summary --coverage 核對（重算不一致 0）。
+  任一時段結束碼 3 → 照提示記錄、不重試；同站連續 2 個交易日 3 → 通知資料組與 MON，總監依第五節決定是否回退。
+
+------------------------------------------------------------------------------------------
+四、臨時留底排程停用條件（不設「最晚 01-04 一定停」）
+------------------------------------------------------------------------------------------
+  對象：trig_01U4iXCuf7GrXF6gssmvcog4（08:52）、trig_01TFCnkR2KUks4B738CGM4RJ（19:05）、臨時 21:50（原 21:30；trig_01AJ7stUCwhYAeDBuT8wvTJ1）。
+  條件（OPENAPI_PLAN 第三節＋MON 增列；全部滿足才停）：
+    (1) 新工具連續 2 個交易日（D、D+1 兩個 PIT 窗），每市場 6 個時段至少 5 個 ok；
+    (2) 該兩日 coverage pit_gap＝0；
+    (3) 每日產出的 commit 皆在次一交易日台北 09:00 前 push（RUN_LOG head_after_push 與時間佐證）；
+    (4) 鍵集合與同日 snap.sh 一致，差異逐鍵說明（可沿用 OPENAPI_LIVE_TRIAL_PLAN 第四節比對程式的 C6 邏輯，對正式目錄只讀執行）；
+    (5) 該期間兩市 api_lag＝0 或已逐筆說明（MON）；
+    (6) 推送合併計數始終為 0。
+  最早可判定：D0、D0+1 兩窗（D0+1 的窗於 D0+2 台北 09:00 結束）→ 最早 D0+2 09:00 後（以 12-22 上線計為 12-24〔四〕；12-25 休市）。
+  停用方式：排程工具 enabled＝false（保留、不刪），三支同時停；記 DECISIONS。任一條件不滿足就延後，01-04 前仍未滿足由總監記 DECISIONS。
+  零股：snap.sh 同時存零股（TWT53U）；oddlot_snap.py 本次不上線（F-10）。停 08:52／19:05 前總監須擇一：保留 snap.sh 只為零股照跑（不停那兩支），或先處理 F-10 後改跑零股工具。
+  未擇一前，08:52／19:05 兩支不停。
+
+------------------------------------------------------------------------------------------
+五、回退方式
+------------------------------------------------------------------------------------------
+  觸發（任一）：推送合併計數非 0 或 rebase 衝突反覆發生；工具結束碼 1 連續兩個時段；產出寫到 agents/c4d/disp_openapi_pipeline／ops 以外；兩站同日皆硬擋且次一交易日仍擋；
+    MON 判定新管道資料不可用；其他總監認為須停止的情形。
+  A. 暫停（先做；可立即執行）：三支 C4-D 排程 enabled＝false（不刪、不改提示）；臨時留底三支照跑（如已停用，enabled＝true 並把 21:50 那支維持 21:50）；
+     agents/c4d/disp_openapi_pipeline/ 保留，不刪、不改、不手動補檔；RUN_LOG 記「暫停」與原因；通知資料組與 MON。
+  B. 回到舊程序（只在總監另行裁定時；舊網頁端 2026-12-18 證交所 307、櫃買逾時，D-153／D-162，回退後仍可能取不到）：
+     1. 以 agents/c4d/ops/SCHED_BEFORE_<D0>.txt 把三支 C4-D 排程的提示、cron（trig_012Ax8Dn… 回 CRON_TZ=Asia/Taipei 30 23 * * 1-5）、名稱原樣改回，啟用；
+     2. cp agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt agents/c4d/tools/RUNBOOK.txt（sha 須回到 96fa2681…），commit＋push（推送規則同上：rebase-only、合併計數 0）；
+     3. 臨時 21:50 那支可改回 21:30（新工具已停，不再同時刻）；
+     4. disp_openapi_pipeline/ 保留為歷史；暫停或回退期間 coverage 會顯示的 pit_gap 列（若之後再恢復新工具）如何計入 8.6(d)：資料不足，須總監於恢復時記 DECISIONS（定版 2027-01-04 前者建議註記為上線前、不計入）。
+  恢復：原因排除並經 MON 審查後，A 只需把三支 enabled＝true；B 須重做本檔第一節 2～9。任何回退與恢復都記 DECISIONS。
