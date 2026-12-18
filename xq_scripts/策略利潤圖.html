@@ -29,6 +29,22 @@ td.neg{color:var(--neg)}
 </style></head><body><main>
 <h1>現行策略利潤圖</h1>
 <p class="sub">100 萬起始，2015-07-01 到 2026-10-22，研究中心回測（嚴成本：手續費 2.8 折、證交稅、每邊半個跳動點＋0.3% 滑價；只上市、排除創新板）。<br>現行策略＝20＋21 號腳本：0050 底倉 30%＋衛星 70%，每檔＝衛星 ÷ 10，每月營收公布後換股一次。</p>
+<!-- 20 年口徑改版草稿（2026-12-18）：以下區塊為新增 -->
+<div class="note" id="main20y">
+<p><b>主要成績：整體 20 年嚴格版（2006-10-20～2026-10-22，歷史回測）</b>：年化 23.82%、最大回撤 −51.69%、21 個年度中 16 年贏 0050；0050 同期年化 14.53%、最大回撤 −55.75%。</p>
+<p><b>這是歷史回測，不是實際帳戶，也不保證未來。</b>照研究中心現行的嚴格檢定標準（把試過的所有做法都算進去），這份回測<b>沒有通過</b>：目前不能證明贏 0050 不是運氣。長期回測雖然贏 0050，但贏的幅度幾乎都來自 2019 年以後；大跌時和 0050 一樣會腰斬。</p>
+<p><b>三段拆解（2008 年起連續帳戶的分段，不是 20 年嚴格版帳戶的分段；嚴格版分段：資料不足）</b></p>
+<div style="overflow-x:auto"><table><tr><th>段</th><th>期間</th><th>策略年化</th><th>完全照現行凍結規則</th><th>0050 年化</th><th>策略段內最大回撤</th><th>贏 0050 年數</th></tr>
+<tr><td>2008～2012</td><td>2008-01-02～2012-12-28</td><td>2.55%</td><td>2.55%</td><td>1.58%</td><td>−49.91%</td><td>3／5</td></tr>
+<tr><td>2013～2018</td><td>2012-12-28～2018-12-28</td><td>12.37%</td><td>6.93%</td><td>8.60%</td><td>−22.43%</td><td>4／6</td></tr>
+<tr><td>2019～2026</td><td>2018-12-28～2026-10-22</td><td>49.52%</td><td>49.42%</td><td>28.82%</td><td>−31.52%</td><td>7／8</td></tr>
+<tr><td>2008 年起連續帳戶（全期）</td><td>2008-01-02～2026-10-22</td><td>23.50%</td><td>21.53%</td><td>14.54%</td><td>−49.91%</td><td>14／19</td></tr>
+</table></div>
+<p><b>資料限制（2006～2014）</b>：可信度「有保留」（D-152 ④）：沒有發現偷看未來資料，但 2015 年以前的日 K 只有單一來源、無第二來源可核；0050 含息是非官方序列；2014 年以前除權息日報酬記 0；有 9 檔後來下市的股票沒有價格、約兩成下市公司缺營收；2006～2007 只有 70 筆交易（20 年窗內新進場 43 筆），前 5 筆占那一段選股損益 66%，平均 64% 的錢放在 0050。延伸段只讓 20 年年化比 2008 年起多約 0.5 個百分點。夏普未核對。</p>
+<p><b>回撤怎麼講（D-157 ②）</b>：歷史最深 −49.9%（2008 年起帳戶；20 年嚴格版 −51.69%）。持有 20 年的壞情況 −55%～−65%、中間至少腰斬一次約一到三成；只看未來 5 年約 3%～9%、10 年約 6%～19%。回撤深度與 0050 相近，並未較抗跌。機率對 −50% 這個門檻很敏感。</p>
+<p>附註（不是主要成績）：2019 年起、單一路徑的年化 48.86%（2015-07 起、官方資料管線）是「近年正式回測」，和 20 年帳戶不是同一個帳戶；本檔其他地方出現的 2019 年起數字都屬這個附註口徑。</p>
+<p>下面三張卡、圖與逐年表是 2015-07-01 起的近年正式回測（附註口徑），沒有用 20 年口徑重畫；20 年嚴格版的圖：資料不足（長期圖另見 策略利潤圖_2008_2026.html，起點是 2008 年）。 出處：xq_scripts/site/data/longrun.json（每列的「出處」欄有來源檔與行號）；決策 D-150、D-152、D-155、D-157。</p>
+</div>
 <div class="tiles" id="tiles"></div>
 <h2>資產成長（100 萬變多少）</h2>
 <div class="ctrl"><span>縱軸：</span><button id="bLog" aria-pressed="true">對數（看成長速度）</button><button id="bLin" aria-pressed="false">一般（看金額）</button></div>
@@ -49,7 +65,7 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim
 const fmtW=v=>v>=1e8?(v/1e8).toFixed(2)+" 億":Math.round(v/1e4).toLocaleString()+" 萬";
 const dates=D.dates.map(s=>new Date(s+"T00:00:00"));
 let logY=true;
-document.getElementById("tiles").innerHTML=S.map(s=>{const p=PUB[s.k];return `<div class="tile"><div class="n"><span class="sw" style="background:var(${s.c})"></span>${s.n}</div><div class="v">${fmtW(D.stats[s.k].final)}</div><div class="m">2019 年起每年 ${p.c19.toFixed(1)}%｜全期每年 ${p.full.toFixed(1)}%<br>最大回撤 ${p.dd.toFixed(1)}%${p.path?`｜換 20 個起始日中位數 ${p.path.toFixed(1)}%`:""}</div></div>`}).join("");
+document.getElementById("tiles").innerHTML=S.map(s=>{const p=PUB[s.k];return `<div class="tile"><div class="n"><span class="sw" style="background:var(${s.c})"></span>${s.n}</div><div class="v">${fmtW(D.stats[s.k].final)}</div><div class="m">附註口徑｜2019 年起每年 ${p.c19.toFixed(1)}%｜全期每年 ${p.full.toFixed(1)}%<br>最大回撤 ${p.dd.toFixed(1)}%${p.path?`｜換 20 個起始日中位數 ${p.path.toFixed(1)}%`:""}</div></div>`}).join("");
 document.getElementById("lg").innerHTML=S.map(s=>`<span><span class="sw" style="background:var(${s.c})"></span>${s.n}</span>`).join("");
 const tip=document.getElementById("tip");
 function chart(el,series,opt){
