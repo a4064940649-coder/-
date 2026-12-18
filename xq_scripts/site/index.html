@@ -126,8 +126,14 @@
 .mx td.th-cold::after { content: "冷"; }
 .mx td.th-warm::after { content: "溫"; }
 .mx td.th-partial::after { content: "（未結束）"; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
-.mx .st-th-body, .mx .st-ru-body { display: grid; gap: var(--cds-gap-sm); min-width: 0; }
-.mx .st-th-body[hidden], .mx .st-ru-body[hidden] { display: none; }
+.mx .st-th-body, .mx .st-ru-body, .mx .st-lr-body { display: grid; gap: var(--cds-gap-sm); min-width: 0; }
+.mx .st-th-body[hidden], .mx .st-ru-body[hidden], .mx .st-lr-body[hidden] { display: none; }
+.mx .st-lr-body { grid-template-columns: minmax(0, 1fr); }
+.mx .st-lr-body > * { min-width: 0; }
+.mx .st-lr-body .facts, .mx .st-lr-body .note, .mx .st-lr-body h3 { margin-top: 0; }
+.mx .st-lr-body .fact .sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.mx .st-lr-body td.l, .mx .st-lr-body th.l { white-space: normal; min-width: 6em; }
+.mx tr.lr-lose td { color: var(--color-fg-muted); }
 .mx .st-th-body .facts, .mx .st-th-body .note, .mx .st-ru-body .note, .mx .st-ru-body .sumbox { margin-top: 0; }
 .mx .st-th-body h3 { margin: var(--cds-gap-xs) 0 0; }
 .mx ol.rules { margin: 0; padding-left: 1.5em; display: grid; gap: var(--cds-gap-sm); line-height: 1.7; max-width: 80ch; }
@@ -413,15 +419,74 @@
     <p class="note">策略＝11/12 開盤換股後的持股（含 0050），起始＝100 萬；用官方收盤價每天更新，未含除息。<span class="st-multi" hidden>之後每個月在換股日開盤換成新持股，淨值連續計算，每次換股的交易成本已扣。</span>這是策略照規則運作的紀錄，不是你的帳戶。只有幾天的表現看不出好壞。</p>
   </section>
 
+  <section class="card" id="longrun">
+    <h2>長期成績：20 年回測（2006-10 ～ 2026-10）</h2>
+    <p class="note st-lr-empty" hidden>尚無資料</p>
+    <p class="note st-lr-err" hidden>無法載入</p>
+    <div class="st-lr-body">
+      <div class="facts">
+        <div class="fact"><div class="k">策略：平均每年</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b></div><div class="sub">100 萬 → 約 7,183 萬</div></div>
+        <div class="fact"><div class="k">只買 0050：平均每年</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="0050" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b></div><div class="sub">100 萬 → 約 1,509 萬</div></div>
+        <div class="fact"><div class="k">策略：最深跌幅</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b></div><div class="sub">從最高點往下算</div></div>
+        <div class="fact"><div class="k">只買 0050：最深跌幅</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="0050最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b></div><div class="sub">同一段期間</div></div>
+        <div class="fact"><div class="k">贏 0050 的年數</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="贏0050" data-where="項目=整體20年_嚴格版" data-fmt="txt">—</b></div><div class="sub">21 個年度裡</div></div>
+      </div>
+      <p class="warnbox"><b>這是歷史回測，不是實際帳戶，也不保證未來。</b>照研究中心現行的嚴格檢定標準（把試過的所有做法都算進去），這份回測<b>沒有通過</b>：目前不能證明贏 0050 不是運氣。長期回測雖然贏 0050，但贏的幅度幾乎都來自 2019 年以後；大跌時和 0050 一樣會腰斬。</p>
+      <ul class="risks">
+        <li><b>用的是比較嚴格的算法</b>：帳戶在 2006-10-20 才開張，算滿 20 年。另一種算法（帳戶 2006 年 1 月就開張）是每年 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="p2">—</b>、最深跌 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="p2">—</b>、贏 0050 的年數 <b class="n" data-draw="lr" data-source="longrun" data-field="贏0050" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="txt">—</b>，兩者差不多，這裡取比較差的那個。</li>
+        <li><b>換不同本金、晚幾天下單</b>：20 種情況的 20 年平均每年報酬在 <b class="n" data-draw="lr" data-source="longrun" data-field="範圍低" data-where="項目=20條路徑_20年年化" data-fmt="p2">—</b> ～ <b class="n" data-draw="lr" data-source="longrun" data-field="範圍高" data-where="項目=20條路徑_20年年化" data-fmt="p2">—</b> 之間，中間值 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=20條路徑_20年年化" data-fmt="p2">—</b>。</li>
+        <li><b>完全照現在的規則回頭算，會再低一點</b>：2008 年起每年 <b class="n" data-draw="lr" data-source="longrun" data-field="凍結規則版" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>（主版本 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>）。差別在 2013 年營收改成合併報表那一年怎麼銜接；照現行規則算，2013～2018 每年只有 <b class="n" data-draw="lr" data-source="longrun" data-field="凍結規則版" data-where="項目=2013～2018" data-fmt="p2">—</b>，輸給 0050 的 <b class="n" data-draw="lr" data-source="longrun" data-field="0050" data-where="項目=2013～2018" data-fmt="p2">—</b>。</li>
+      </ul>
+      <h3>分三段看：早年只小贏，近年大贏</h3>
+      <div class="tw">
+        <table data-source="longrun" data-row-key="項目">
+          <thead><tr><th class="l" data-field="項目">期間</th><th data-field="現行策略">策略（每年）</th><th data-field="凍結規則版">完全照現行規則</th><th data-field="0050">0050（每年）</th><th data-field="策略最大回撤">策略最深跌幅</th><th data-field="0050最大回撤">0050 最深跌幅</th><th data-field="贏0050">贏 0050 年數</th></tr></thead>
+          <tbody data-draw="lr-seg"></tbody>
+        </table>
+      </div>
+      <p class="note">三段用的是 2008 年起的連續帳戶（整段每年 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>、最深跌 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>）；2006-10 ～ 2007 那一小段資料較舊，不單獨列。2019～2026 這一段和附註的「2019 年起」不是同一個帳戶算的，數字會差一點。手機上表格可以左右滑。</p>
+      <h3>會跌多深、機率多大</h3>
+      <ul class="risks">
+        <li>歷史上最深跌過一半：20 年回測 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>（2008 年金融海嘯前後）；0050 同期 <b class="n" data-draw="lr" data-source="longrun" data-field="0050最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>。</li>
+        <li>用過去的行情重新排列來模擬：連續持有約 20 年，20 次裡最差的那 1 次會跌到 <b class="n">−55% ～ −65%</b>；中間至少腰斬一次的機率約 <b class="n">一到三成</b>。</li>
+        <li>只看未來 5 年，腰斬機率約 <b class="n">3% ～ 9%</b>；未來 10 年約 <b class="n">6% ～ 19%</b>。</li>
+        <li>策略跌起來和 0050 差不多深，<b>沒有比較抗跌</b>（同樣模擬下 0050 的壞情況是 −60% ～ −70%）。</li>
+        <li>模擬只能重排已經發生過的行情，沒見過的情況可能更糟。歷史最深那次剛好在 −50% 附近，所以「腰斬機率」對門檻很敏感，請當成大概的數字。</li>
+      </ul>
+      <h3>2006 ～ 2014 的資料比較舊，可信度有保留</h3>
+      <ul class="risks">
+        <li>檢查過，沒有發現偷看未來資料的問題。另一位研究員用自己寫的程式重算，「2006 年 1 月開張」那個算法兩邊結果相同；嚴格算法是這位研究員加算的，只有一方算過。</li>
+        <li>但 2015 年以前的股價只有一個來源，沒有第二份可以對；0050 的含息報酬用的是非官方資料。</li>
+        <li>有 9 檔後來下市的股票沒有股價，約兩成下市公司缺營收資料；2014 年以前除權息當天的漲跌記為 0。</li>
+        <li>2006 ～ 2007 交易很少（整段 70 筆，其中 20 年範圍內新買進的 43 筆），大部分的錢其實放在 0050，賺的錢集中在少數幾筆。</li>
+        <li>影響有限：不算 2006 ～ 2007、從 2008 年算起每年是 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>；多算這一段只讓平均每年多約 0.5 個百分點（「2006 年 1 月開張」算法的 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="p2">—</b> 對 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>）。</li>
+      </ul>
+      <details>
+        <summary>逐年報酬（21 個年度，點開）</summary>
+        <div class="tw">
+          <table data-source="longrun" data-row-key="項目">
+            <thead><tr><th class="l" data-field="項目">年</th><th data-field="現行策略">策略</th><th data-field="凍結規則版">完全照現行規則</th><th data-field="0050">0050</th><th class="l" data-field="贏0050">贏 0050</th></tr></thead>
+            <tbody data-draw="lr-yr"></tbody>
+          </table>
+        </div>
+        <p class="note">2006 年從 10 月 20 日起算；2026 年到 10 月 22 日。這張表是「帳戶 2006 年 1 月就開張」那個算法的逐年數字（17 年贏 0050）；嚴格算法的逐年明細：資料不足，所以和上面的「16 年」差 1 年。和下面「近年正式回測」的逐年表不是同一個帳戶，同一年的數字會差一點。</p>
+      </details>
+      <p class="note"><b>附註（不是主要成績）：</b>只看 2019 年起，回測每年是 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_全部">—</b>。那幾年剛好是這個策略最順的一段，不能代表長期，請以上面的 20 年數字為準。</p>
+      <p class="note">出處：研究中心 S154 長期重算，經 REP-S154、REP-S154B 兩次獨立重現（research/tw_stock_selection/agents/rep_s154/、rep_s154b/、s154_long_horizon/；決策紀錄 D-151、D-152、D-157）。嚴成本、只上市、排除創新板。每個數字的來源檔與行號在資料集 longrun 的「出處」欄。</p>
+    </div>
+  </section>
+
   <section class="card" id="risk">
     <h2>風險提示：回測裡最難熬的地方</h2>
     <ul class="risks" data-source="risk">
       <li><b>長期回測（2008～2026）</b>：扣除實盤損耗後年化約 20%（0050 約 14.5%），最大回撤約 −50%。近幾年表現特別好，早期年份則只小贏大盤，報酬並不平均。</li>
-      <li><b>最大回撤</b>：回測最多從高點跌 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_單一路徑">—</b>（2024-07 到 2025-04 關稅衝擊），和 0050 的 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=0050_回撤">—</b> 差不多。換 20 個起始日的中位數 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_20條中位數">—</b>，差的時候 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_壞的時候">—</b>。</li>
-      <li><b>最差年份</b>：<b class="n" data-draw="worst-year" data-source="worst_year" data-field="年" data-row="0">—</b> 年策略 <b class="n" data-draw="worst-ret" data-source="worst_year" data-field="現行策略" data-row="0">—</b>（0050 同年 <b class="n" data-draw="worst-etf" data-source="worst_year" data-field="0050" data-row="0">—</b>）。也會長時間輸 0050：2025 年滾動 12 個月最多落後 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=落後0050最多">—</b>，約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=落後時間比例">—</b> 的時間是落後的。</li>
-      <li><b>報酬集中在少數大贏家</b>：最賺 5 筆占已平倉損益 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=最賺5筆占比">—</b>；完全不買這 5 檔，2019 年起每年從 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_全部">—</b> 降到 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_不買最賺5檔">—</b>。只有 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=勝率">—</b> 的交易賺錢，靠賺的平均 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=賺的平均">—</b> 抵掉賠的平均 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=賠的平均">—</b>。不要自己加條件，可能剛好篩掉下一個大贏家。</li>
-      <li><b>晚下單的代價</b>：晚 1 天下單每年少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚1天少">—</b>，晚 2 天少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天少">—</b>、最大回撤變 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天回撤">—</b>。每月都準時開盤下單，可預期每年約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=準時可預期">—</b>；有時晚 0～4 天約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=有時晚可預期">—</b>。損失一半來自晚賣，賣出和買進都要在換股隔天開盤做。</li>
+      <li><b>最大回撤</b>：20 年回測最多從高點跌 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>（2008 年金融海嘯前後），0050 同期 <b class="n" data-draw="lr" data-source="longrun" data-field="0050最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>，一樣是腰斬。只看近年（2015-07 起）最深是 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_單一路徑">—</b>（2024-07 到 2025-04 關稅衝擊），和 0050 的 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=0050_回撤">—</b> 差不多；換 20 個起始日的中位數 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_20條中位數">—</b>，差的時候 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_壞的時候">—</b>。近年這幾個數字比較淺，不要當成最壞情況。</li>
+      <li><b>最差年份</b>：20 年裡最差的是 2008 年，策略 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008" data-fmt="p2">—</b>（0050 同年 <b class="n" data-draw="lr" data-source="longrun" data-field="0050" data-where="項目=2008" data-fmt="p2">—</b>）。近年（2016 年起）最差是 <b class="n" data-draw="worst-year" data-source="worst_year" data-field="年" data-row="0">—</b> 年策略 <b class="n" data-draw="worst-ret" data-source="worst_year" data-field="現行策略" data-row="0">—</b>（0050 同年 <b class="n" data-draw="worst-etf" data-source="worst_year" data-field="0050" data-row="0">—</b>）。也會長時間輸 0050：2025 年滾動 12 個月最多落後 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=落後0050最多">—</b>，約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=落後時間比例">—</b> 的時間是落後的。</li>
+      <li><b>報酬集中在少數大贏家</b>：最賺 5 筆占已平倉損益 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=最賺5筆占比">—</b>（2015-07 起的近年回測）。只有 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=勝率">—</b> 的交易賺錢，靠賺的平均 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=賺的平均">—</b> 抵掉賠的平均 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=賠的平均">—</b>。不要自己加條件，可能剛好篩掉下一個大贏家。</li>
+      <li><b>晚下單的代價</b>：晚 1 天下單每年少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚1天少">—</b>，晚 2 天少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天少">—</b>、最大回撤變 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天回撤">—</b>。這幾個是 2019 年起的數字。損失一半來自晚賣，賣出和買進都要在換股隔天開盤做。</li>
     </ul>
+    <p class="note">20 年的最大回撤與 2008 年的數字出自上面「長期成績」（2008 年那一格取自逐年表，是「帳戶 2006 年 1 月就開張」的算法）。</p>
+    <p class="note"><b>附註（只看 2019 年起，不是主要成績）：</b>回測每年 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_全部">—</b>；完全不買最賺的 5 檔會降到 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_不買最賺5檔">—</b>；每月都準時開盤下單可預期每年約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=準時可預期">—</b>，有時晚 0～4 天約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=有時晚可預期">—</b>。2019 年以後是這個策略最順的一段，長期請看上面「長期成績」。</p>
     <p class="note">長期回測出處：research/tw_stock_selection/agents/long_s42/（20 年版實盤可預期，MON-20 稽核通過）與 long_base_v3/（2008 起連續帳戶，最大回撤發生在 2008 年）。其餘出處：研究中心回測（xq_scripts/README.md 第 12、14、15、16 節，底倉衛星操作說明第 1、5 節；嚴成本、只上市、排除創新板）。最差年份由逐年報酬算出。回測不保證未來。</p>
   </section>
 
@@ -500,7 +565,8 @@
   </section>
 
   <section class="card" id="perf">
-    <h2>回測：100 萬會變多少</h2>
+    <h2>近年回測圖（2015-07 起）：100 萬會變多少</h2>
+    <p class="note">這張圖只有 2015-07 以後，剛好是策略表現最好的年代。長期（20 年）成績請看上面「長期成績」。</p>
     <div class="legend">
       <span><i class="sw" data-draw="sw0"></i>現行策略（研究中心版）</span>
       <span><i class="sw" data-draw="sw1"></i>XQ 版（20＋21 號固定門檻）</span>
@@ -509,18 +575,18 @@
     <div class="chartbox" data-draw="nav" data-source="nav"></div>
     <h2 class="sub">回撤：從最高點跌了多少</h2>
     <div class="chartbox small" data-draw="dd" data-source="nav"></div>
-    <p class="note">對數縱軸。週資料畫的，會看不到週中低點（日資料的最大回撤見上面風險提示）。嚴成本：手續費 2.8 折、證交稅、每邊半個跳動點＋0.3% 滑價；只上市、排除創新板。單一條回測路徑；換 20 個起始日，現行策略 2019 年起每年中位數約 46%，偶爾晚 0～4 天下單約 43%。回測不保證未來。</p>
+    <p class="note">對數縱軸。週資料畫的，會看不到週中低點（日資料的最大回撤見上面風險提示）。嚴成本：手續費 2.8 折、證交稅、每邊半個跳動點＋0.3% 滑價；只上市、排除創新板。單一條回測路徑。附註（只看 2019 年起，不是主要成績）：換 20 個起始日，現行策略每年中位數約 46%，偶爾晚 0～4 天下單約 43%。回測不保證未來。</p>
   </section>
 
   <section class="card" id="yearly">
-    <h2>逐年報酬</h2>
+    <h2>逐年報酬（近年回測，2015-07 起）</h2>
     <div class="tw">
       <table data-source="yearly" data-row-key="年">
         <thead><tr><th class="l" data-field="年">年</th><th data-field="現行策略">現行策略</th><th data-field="XQ版">XQ 版</th><th data-field="0050">0050</th></tr></thead>
         <tbody data-draw="yearly"></tbody>
       </table>
     </div>
-    <p class="note">2015 年從 7 月起（還沒有訊號，資金全在 0050）；2026 年到 10 月 22 日。</p>
+    <p class="note">2015 年從 7 月起（還沒有訊號，資金全在 0050）；2026 年到 10 月 22 日。2006 年起的 21 個年度在上面「長期成績」裡（點開「逐年報酬」）。</p>
   </section>
 
   <section class="card" id="howto">
@@ -662,6 +728,21 @@
     ['收盤', '', (v) => nv(v) === null ? '—' : fmt(v, 2)], ['原因', 'l', txt], ['基準日', 'l', txt]] }));
   dash.draw('yearly', (tb) => fillTable(tb, 'yearly', { key: '年', list: [
     ['年', 'l'], ['現行策略', '', pct], ['XQ版', '', pct], ['0050', '', pct]] }));
+  // 長期成績（資料集 longrun；一個檔裡用「區塊」分表）
+  const pctM = (v, r, td) => { if (v === null || v === undefined || v === '') return '—'; if (+v < 0) td.classList.add('neg'); return (+v < 0 ? '−' : '') + Math.abs(+v).toFixed(2) + '%'; };
+  const lrOnly = (blk, skip) => (rows) => rows.filter((r) => r['區塊'] === blk && (skip || []).indexOf(r['項目']) < 0);
+  dash.draw('lr-seg', (tb) => fillTable(tb, 'longrun', { key: '項目', order: lrOnly('分段', ['2008～2018合併']), list: [
+    ['項目', 'l'], ['現行策略', '', pctM], ['凍結規則版', '', pctM], ['0050', '', pctM], ['策略最大回撤', '', pctM], ['0050最大回撤', '', pctM], ['贏0050', '', txt]] }));
+  dash.draw('lr-yr', (tb) => fillTable(tb, 'longrun', { key: '項目', order: lrOnly('逐年'), list: [
+    ['項目', 'l'], ['現行策略', '', pctM], ['凍結規則版', '', pctM], ['0050', '', pctM], ['贏0050', 'l', txt]] },
+    (tr, r) => { if (r['贏0050'] === '否') tr.classList.add('lr-lose'); }));
+  dash.draw('lr', (el) => {
+    const s = dash.data('longrun'); const w = (el.getAttribute('data-where') || '').split('=')[1];
+    const r = s.status === 'ok' && Array.isArray(s.data) ? s.data.find((x) => x['項目'] === decodeURIComponent(w || '')) : null;
+    const v = r ? r[el.getAttribute('data-field')] : null;
+    if (v === null || v === undefined || v === '') { el.textContent = '—'; return; }
+    el.textContent = el.getAttribute('data-fmt') === 'txt' ? String(v) : (+v < 0 ? '−' : '') + Math.abs(+v).toFixed(2) + '%';
+  });
 
   // ---------- 計算值 ----------
   dash.calc('live_sum', { inputs: ['live'], title: '上線後報酬', description: '最新一天相對起始 100 萬的累積報酬',
@@ -834,7 +915,8 @@
   const fieldOf = (el) => el.getAttribute('data-field') || '';
   dash.onData(() => {
     const show = (sel, on) => document.querySelectorAll(sel).forEach((el) => { el.hidden = !on; });
-    const th = dsState('thermo'), ru = dsState('rules');
+    const th = dsState('thermo'), ru = dsState('rules'), lr = dsState('longrun');
+    show('.mx .st-lr-empty', lr === 'empty'); show('.mx .st-lr-err', lr === 'err'); show('.mx .st-lr-body', lr === 'ok');
     show('.mx .st-th-empty', th === 'empty'); show('.mx .st-th-err', th === 'err'); show('.mx .st-th-body', th === 'ok');
     show('.mx .st-ru-empty', ru === 'empty'); show('.mx .st-ru-err', ru === 'err'); show('.mx .st-ru-body', ru === 'ok');
     const t = rowsOf('thermo'); const r = t && t.length ? t[t.length - 1] : null; const full = r ? r['完整月'] : null;

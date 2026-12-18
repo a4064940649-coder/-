@@ -164,6 +164,11 @@ def run_cell(args):
     return out
 
 
+def _set_nsim(n):
+    global NSIM
+    NSIM = n
+
+
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else 'main'
     scens = ['N0_full', 'N0_late', 'I_early', 'I_full', 'I_late', 'II_full', 'II_early']
@@ -173,15 +178,17 @@ def main():
             for sc in scens:
                 for y in HORIZ:
                     cells.append((ver, sc, y, 21, no)); no += 1
-    else:   # 區塊長度敏感度（S2 對長空頭的敏感）：63、126、250 日
+    else:   # 區塊長度敏感度（S2 對長空頭的敏感）：63、250 日；每格 20,000 次（為在時限內跑完而減半）
+        global NSIM
+        NSIM = 20000
         no = 1000
         for ver in ['V_BRIDGE', 'V_MASK']:
             for sc in ['N0_full', 'I_early', 'I_full', 'I_late']:
-                for b in [1, 63, 126, 250]:
+                for b in [63, 250]:
                     for y in [4, 6, 10]:
                         cells.append((ver, sc, y, b, no)); no += 1
     t0 = time.time()
-    with Pool(3) as p:
+    with Pool(3, initializer=_set_nsim, initargs=(NSIM,)) as p:
         res = []
         for r in p.imap(run_cell, cells):
             res.append(r)

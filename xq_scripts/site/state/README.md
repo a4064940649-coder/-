@@ -219,3 +219,5 @@
 - 每天在 build_site_data.py、make_thermo.py 之後跑：`python3 -I -B xq_scripts/site/make_guide.py xq_scripts/site/data xq_scripts/site/state/owner`，寫 `data/guide.json`（今天起的步驟）與 `data/guide_orders.json`（下單表），上傳成網站資料集 `guide`、`guide_orders`（頁面最上方「換股操作指南」）。
 - 下單表來源：`state/owner/orders/owner_orders_<訊號日月份>.json` 存在（訊號日晚上 owner_orders.py 產生、非演練）且今天 ≤ 執行日 → 用正式下單表；否則用 preview.json 試算（他的帳戶空手時照「總資產 × 0.97 × 7% 一檔、其餘 0050」算股數與掛單價；已有持股時只列試算動作）。試算一律標「試算」。
 - 階段：訊號日當天、正式名單已出、執行日但下單表未出、平常（倒數到下次訊號日）四種，各有對應步驟。掛單價算法與 monthly_rebalance.limit_prices() 相同。
+
+- **頁面怎麼上傳（2026-12-18 釐清）**：線上頁面內容存在網站資料庫 `files/index.html` 文件的 `text` 欄（不是 Artifact 的檔案）。更新頁面＝讀該文件版本 → 以 `{text, edit}` 整份 set 並帶 `if_version`。不要用 Artifact 發布 `xq_scripts/site/index.html`（那只會多出一個不會被顯示的檔案；2026-12-18 誤傳過一次，檔案仍留在 Artifact 內、不影響頁面）。2026-12-18 上線版：files/index.html 版本 14；新增資料集 `datasets/longrun`（data/longrun.json，回測更新或補件時才更新，不在每日流程內）。
