@@ -1,0 +1,114 @@
+C4-D RUNBOOK 與三個 C4-D 排程提示：改用開放資料 API 的確切改寫文字（資料組草稿）
+==========================================================================================================
+資料組　2026-12-18（台北）。草稿；agents/c4d/tools/RUNBOOK.txt 未改。MON-C4D-B4 稽核通過且總監核可後，由總監套用（D-155 ⑦）。
+本稿未連網、未發請求；**未讀取排程任務本身**（不屬「只讀既有檔」）。三個排程提示的現行原文不在 repo 內 → 現行原文「資料不足」，
+以下給「整段替換」全文；總監套用前以排程工具讀出現行提示，確認只是本稿所列差異，若現行提示另有本稿未涵蓋的指示（例如 git 推送細節），保留之。
+排程 ID 取自 DECISIONS D-153 ③：
+  trig_019B4BZWaDJH2mQvEGVp52MN（08:15）、trig_01Kd87qRs39a4nwxwU6SqUst（18:30）、trig_012Ax8Dnk5qGr91CP2pM3CCA（23:30，改為 21:30）。
+臨時留底排程（D-171）：trig_01U4iXCuf7GrXF6gssmvcog4（08:52）、trig_01TFCnkR2KUks4B738CGM4RJ（19:05）→ 依 OPENAPI_PLAN 第三節停用，不改寫。
+
+------------------------------------------------------------------------------------------
+A. RUNBOOK.txt 改寫（逐段；「原文」為 RUNBOOK 現行字句，「改為」為替換全文）
+------------------------------------------------------------------------------------------
+A1 第 2 行（版本列）
+  原文：資料組　2026-12-09　草案（第十輪：D-089 C-1 專用上游 clone）：執行者待產品擁有者決定後記入 DECISIONS（D-084 ③）
+  改為：資料組　2026-12-09　草案（第十輪：D-089 C-1 專用上游 clone）；2026-12-?? 第十一輪：處置名單改用官方開放資料 API（D-170、D-171、PREREG v2.2 14.1(1)）。執行者待產品擁有者決定後記入 DECISIONS（D-084 ③）
+  （日期由總監套用時填入。）
+
+A2 〇、守則 第 1、2 點
+  原文：1. 只跑下列排定指令；不得手動補跑、改時段、加 --start/--end/--asof/manual、改 lookback/ahead；同一時段重跑會被工具拒絕（記 refused_duplicate），也不要試。
+        2. 工具回 3（被擋：403／429／挑戰頁／307）→ 不重試、不換網路、不換 UA；307 只由下面排定的 retry 時段處理。
+  改為：1. 只跑下列排定指令；不得手動補跑、改時段、加任何未列出的參數；同一時段重跑會被工具拒絕（記 refused_duplicate），也不要試。
+        2. 處置名單工具（c4d_disp_openapi.py）沒有重試：回 3（403／429／3xx 含 307／挑戰頁）或 2（逾時、5xx）→ 不重試、不換網路、不換 UA，照記 RUN_LOG，等下一個排定時段。
+           同一站連續 2 個交易日回 3 → 通知資料組與 MON。
+
+A3 第二節「每交易日時刻表」整個表格與 cron 範例
+  原文：自「| 08:15 | $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 08:15 |」
+        至「（18:30／23:30 同理；23:30 那行改用 NEEDS_EXTRA。ops/ 目錄與 cron.log 只供執行者除錯，不屬核對證據。）」
+  改為：
+  | 時刻  | 指令 |
+  | 08:15 | $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 08:15 |
+  | 08:20 | 上游同步（第三節 1～4） |
+  | 08:47 | 7.4 封存輸入（第三節 5）：封存前一交易日 D |
+  | 08:49 | 7.4 每日引擎 daily（第三節 6）：同一 D |
+  | 08:52 | commit＋push（第四節）——須在 09:00 前完成 |
+  | 18:30 | $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 18:30 |
+  | 18:35 | commit＋push（第四節） |
+  | 21:30 | $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 21:30 |
+  | 21:35 | commit＋push（第四節） |
+  （工具自行判斷交易日，非交易日直接結束、不留紀錄；仍建議 cron 前置 IS_BD，避免無謂啟動。
+    已停用：c4d_disp_fetch.py 的 forward 時段 08:15／18:30／23:30 與 retry；該工具只保留 prefreeze（MON 官方側），不在本 RUNBOOK 排程。
+    agents/c4d/disp_pipeline/ 保留為歷史紀錄，不再寫入。）
+  cron 範例（每行前加交易日判斷）：
+    CRON_TZ=Asia/Taipei
+    15 8 * * 1-5   cd "$R" && $PY -c "$IS_BD" && $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 08:15 >> agents/c4d/ops/cron.log 2>&1
+    30 18 * * 1-5  cd "$R" && $PY -c "$IS_BD" && $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 18:30 >> agents/c4d/ops/cron.log 2>&1
+    30 21 * * 1-5  cd "$R" && $PY -c "$IS_BD" && $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 21:30 >> agents/c4d/ops/cron.log 2>&1
+    （ops/ 目錄與 cron.log 只供執行者除錯，不屬核對證據。排程延遲在排定時刻後 2 小時內工具仍接受；超過即拒絕，記 RUN_LOG「漏跑」，不補跑。）
+
+A4 第一節 NEEDS_EXTRA 那一行
+  原文：NEEDS_EXTRA='import sys,…F.needs_extra(t,h) else 9)'  以及說明「$PY -c "$NEEDS_EXTRA" 回 0＝週五或連假前一交易日。」
+  改為：刪除（v2.2 無 23:30 加查）。
+
+A5 第四節 git add 路徑
+  原文：P=$(for p in agents/c4d/disp_pipeline agents/c4d/list_pipeline agents/c4d/forward agents/c4d/ops/RUN_LOG.csv; do [ -e "$p" ] && echo "$p"; done)
+  改為：P=$(for p in agents/c4d/disp_openapi_pipeline agents/c4d/list_pipeline agents/c4d/forward agents/c4d/ops/RUN_LOG.csv; do [ -e "$p" ] && echo "$p"; done)
+  （排除式 ':(exclude,glob)agents/c4d/*/.state/.*' 不變，已涵蓋新目錄的 .fetch.lock、.write.lock、.slot.lock、.last_request。）
+
+A6 第五節第 1 點
+  原文：…disp_pipeline 與 list_pipeline 的 runs.jsonl（每次執行一行）、unfetched.jsonl（未取得）、vanished.jsonl；不要手改。
+  改為：…disp_openapi_pipeline 與 list_pipeline 的 runs.jsonl（每次執行一行）、unfetched.jsonl（未取得）、vanished.jsonl、coverage.csv（PIT 窗與缺口）；不要手改。
+
+A7 第五節第 2 點的例子
+  原文：例：2026-12-15T10:30:05Z,2026-12-15,18:30,disp_fetch,"c4d_disp_fetch --slot 18:30",3,"twse 307；等 18:40 retry",
+  改為：例：2027-01-05T10:30:05Z,2027-01-05,18:30,disp_openapi,"c4d_disp_openapi --slot 18:30",2,"tpex 逾時；不重試，等 21:30",
+  同點「3 被擋（照記，不重試；307 交給排定 retry）」改為「3 被擋（照記，不重試；該站當日停止，次一交易日自動恢復）」。
+
+A8 第五節第 3 點
+  原文：3. 硬擋（403／429／挑戰頁）：該站當日停止，下一個排定時段自動恢復；同一站連續 2 個交易日硬擋 → 通知資料組與 MON。
+  改為：3. 硬擋（403／429／3xx 含 307／挑戰頁）：該站當日停止，次一交易日第一個時段自動恢復；同一站連續 2 個交易日硬擋 → 通知資料組與 MON。
+        任一市場 coverage.csv 出現 pit_gap → 當日 RUN_LOG 記「PIT 缺口」；obs_gap_run ≥ 3 → 通知資料組與 MON（≥ 5 即 8.6(d) 候選缺口）。
+
+A9 第五節第 5 點 MON 每月核對指令
+  原文：$PY agents/c4d/tools/c4d_disp_verify.py --from <月初> --to <月底> --summary
+  改為：$PY agents/c4d/tools/c4d_disp_verify.py --from <月初> --to <月底> --summary --coverage
+
+------------------------------------------------------------------------------------------
+B. 三個 C4-D 排程提示（整段替換全文；排程時刻依台北時間）
+------------------------------------------------------------------------------------------
+共同前文（三個提示開頭相同，逐字）：
+  「C4-D 處置名單前推時段（PREREG v2.2 14.1(1)；RUNBOOK 第十一輪）。在 research/tw_stock_selection 下執行，所有指令照 agents/c4d/tools/RUNBOOK.txt，不得加參數、不得補跑、不得重試。
+   處置名單只用 c4d_disp_openapi.py（官方開放資料 API）；不得執行 c4d_disp_fetch.py 的 forward 時段，也不得執行 agents/c4d/disp_openapi/snap.sh。
+   工具回 3（403／429／3xx／挑戰頁）或 2（逾時、5xx）：照記 agents/c4d/ops/RUN_LOG.csv，不重試、不換網路、不換 UA。
+   git add 只依 RUNBOOK 第四節（排除 .state 下的鎖檔與 .last_request），不得 amend、rebase、force push。push 後以程式核對遠端 HEAD 含本次 commit，結果寫入 RUN_LOG（D-155 ⑦）。」
+
+B1 trig_019B4BZWaDJH2mQvEGVp52MN（每交易日 08:15；cron：CRON_TZ=Asia/Taipei 15 8 * * 1-5）——時刻不變，提示全文：
+  ＜共同前文＞
+  「08:15 時段：
+   1. $PY -c "$IS_BD"；非交易日結束，不留紀錄。
+   2. $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 08:15
+   3. 依 RUNBOOK 第三節 1～6（上游同步、名單快照、0050 事件檔、7.4 封存前一交易日、每日引擎）。
+   4. 08:52 前完成 RUNBOOK 第四節 commit＋push；09:00 前無法 push 依第五節第 4 點記錄。
+   5. 回報一行：各市場 status 與列數、coverage 前一交易日 gap_type、封存結果、遠端 HEAD。不得列出名單內容或任何價格、淨值。」
+
+B2 trig_01Kd87qRs39a4nwxwU6SqUst（每交易日 18:30；cron：CRON_TZ=Asia/Taipei 30 18 * * 1-5）——時刻不變，提示全文：
+  ＜共同前文＞
+  「18:30 時段：
+   1. $PY -c "$IS_BD"；非交易日結束，不留紀錄。
+   2. $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 18:30
+   3. RUNBOOK 第四節 commit＋push。
+   4. 回報一行：各市場 status、列數、新鍵數、vanished 數、遠端 HEAD。不得列出名單內容。」
+  （刪除原提示中 18:40／18:50／19:00 retry 的指示；v2.2 無重試。）
+
+B3 trig_012Ax8Dnk5qGr91CP2pM3CCA（原週五／連假前 23:30）→ **改為每交易日 21:30**（cron：CRON_TZ=Asia/Taipei 30 21 * * 1-5），提示全文：
+  ＜共同前文＞
+  「21:30 時段（每個交易日；取代 v2.1 的週五／連假前 23:30 加查）：
+   1. $PY -c "$IS_BD"；非交易日結束，不留紀錄。
+   2. $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 21:30
+   3. RUNBOOK 第四節 commit＋push。
+   4. 回報一行：各市場 status、列數、新鍵數、與 18:30 快照相比的新鍵數、遠端 HEAD。不得列出名單內容。」
+  （刪除原提示中 NEEDS_EXTRA 判斷與 23:40／23:50 retry。排程名稱建議改為「C4-D 21:30 處置名單」。）
+
+C. 總監避開長工作的時段（D-153 ④）配套
+  原：08:00～08:50、18:15～19:10、週五 23:15～23:59（台北）。
+  改：08:05～08:55、18:25～18:45、21:25～21:45（每交易日；台北）。（新工具每時段只 2 個請求，時段大幅縮短；08:15 時段連同封存與引擎仍需約 40 分鐘。）

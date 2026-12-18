@@ -1,0 +1,112 @@
+c4d_disp_openapi.py 規格草稿：C4-D 前推處置名單快照（官方開放資料 API）
+==========================================================================================================
+資料組　2026-12-18（台北）。規格草稿，程式尚未撰寫；撰寫後送 MON-C4D-B4 稽核，通過前不作為正式程序（D-155 ⑦、D-170 ④）。
+依據：PREREG v2.2 差異草稿（OPENAPI_PREREG_v2.2_DIFF.txt）第 1、3、8 項；欄位與解析規則見 OPENAPI_FIELD_MAP.txt 第二、三節。
+沿用 agents/c4d/tools/c4d_disp_fetch.py 的機制（下文標【沿用】者，程式碼直接搬或 import 同一函式，不重寫邏輯）。
+
+------------------------------------------------------------------------------------------
+一、檔案與目錄
+------------------------------------------------------------------------------------------
+  程式：agents/c4d/tools/c4d_disp_openapi.py（python3 -I -B；只用標準函式庫＋系統 curl）
+  測試：agents/c4d/tools/test_c4d_disp_openapi.py（不連網；假傳輸層、假時鐘；fixture 為 agents/c4d/disp_openapi/raw/20261218T121922Z_* 的**複本**，放在暫存目錄，不讀寫原檔）
+  前推固定目錄：agents/c4d/disp_openapi_pipeline/（MODE＝forward_openapi，寫死；與 disp_pipeline/ 分開，舊目錄的紀錄不動）
+  其他目錄（試跑、測試）須 --init-mode forward_openapi（只可寫一次；固定目錄不可用）【沿用 resolve_mode 的機制，模式名改】
+  本工具**沒有 prefreeze 模式**；官方側區間查詢仍用 c4d_disp_fetch.py 的 prefreeze（agents/c4d/verify_official/）。
+
+------------------------------------------------------------------------------------------
+二、端點白名單（寫死；不接受 URL 參數）
+------------------------------------------------------------------------------------------
+  twse  host openapi.twse.com.tw   https://openapi.twse.com.tw/v1/announcement/punish
+  tpex  host www.tpex.org.tw       https://www.tpex.org.tw/openapi/v1/tpex_disposal_information
+  scheme 須為 https、host 須在白名單，否則 SystemExit【沿用 fetch_market 開頭檢查】。
+  notice、notetrans、TWT53U **不在本工具**（不屬 C4-D 判定輸入；另由 OPENAPI_ODDLOT_SPEC 的補充存檔工具處理），避免把非判定資料混入前推目錄。
+
+------------------------------------------------------------------------------------------
+三、時段、時段窗、鎖
+------------------------------------------------------------------------------------------
+3.1 --slot ∈ {18:30, 21:30, 08:15}；沒有 retry、manual。基準日＝執行當日台北日期（不接受 --asof、--start、--end、--lookback）。
+3.2 時段窗：執行時刻（台北）須在 [排定時刻, 排定時刻＋2 小時) 且同一台北日；否則拒絕（SystemExit，0 請求，不寫 runs）【沿用 forward_schedule_check，SCHED 改三時段】。
+3.3 非交易日：程式自行以休市日檔判斷（load_holidays／is_bd【沿用】）；非交易日拒絕（結束碼 0、印「非交易日」、不寫 runs）。缺當年休市表 → 拒絕（結束碼 2），不推定。
+3.4 每時段每站一次：.state/slot_runs.json 鍵 "<host>|<台北日>|<slot>"；已存在 → runs.jsonl 記 status=refused_duplicate、requested=false，該站不發請求【沿用 mark_slot_run／.slot.lock】。
+3.5 當日硬擋：.state/attempts.json 中該站當日（台北）有 hard_blocked → 不發請求，記 status=blocked、reason=hard_stop_today【沿用 gate 的 forward 分支，刪 retry 分支】。
+3.6 每站每日上限 3 次實際請求（＝時段數）；超過即拒絕（防程式錯誤，正常不會觸發）。
+3.7 鎖：.state/.fetch.lock（flock，跨程序）＋ .state/.last_request（上次請求開始時刻）→ 相鄰請求開始時間 ≥ 3.2 秒【沿用 slot_lock，GAP=3.2】；
+    .state/.write.lock（寫快照與 first_seen）【沿用】；.state/.slot.lock【沿用】。
+    **兩支工具與臨時 snap.sh 不共用狀態目錄**：上線後停用 snap.sh（OPENAPI_PLAN 第三節）；並行期以排程時刻錯開（snap.sh 08:52／19:05 vs 本工具 08:15／18:30／21:30），不同時執行。
+    鎖檔與 .last_request 不進版控；attempts.json、slot_runs.json 進版控【沿用 RUNBOOK 四節的 git add 排除式】。
+
+------------------------------------------------------------------------------------------
+四、請求與停止規則
+------------------------------------------------------------------------------------------
+4.1 curl 參數【沿用 curl_transport，加存標頭】：-s --proto =https、不加 -L（不跟重導）、--max-time 60、-A 'c4d-disp-openapi/1.0 (research data pipeline; curl)'、
+    -H 'Accept: application/json'、-D <暫存標頭檔>；不帶 Cookie、不帶任何個人資料、不經其他代理以外的路徑（環境既有代理照用，不換網路）。
+4.2 判定（依序，第一個命中即定）：
+    | 條件 | status | 後續 |
+    | HTTP 403、429，或任何 3xx（含 307、302），或 2xx 但本文前 8 KB 含挑戰頁特徵（cf-chl、captcha、just a moment、安全性考量、access denied、request rejected）、或 Content-Type 為 text/html | hard_blocked | 該站當日停止；次一交易日第一個時段自動恢復；同一站連續 2 個交易日 hard_blocked → 結束碼 3 並在輸出印「通知資料組與 MON」 |
+    | curl 錯誤（含 rc 28 逾時）、HTTP 5xx、其他非 200、空本文 | fail | 本時段不重試；下一排定時段照常 |
+    | 200 但非合法 JSON、非陣列、列非物件、必要鍵缺、日期解析失敗 | parse_error | 原始回應仍落檔（raw/…json.gz）供除錯，**不產生快照、不更新 first_seen**；結束碼 1 |
+    | 200、解析成功（含 0 列） | ok | 寫快照 |
+    挑戰頁特徵沿用 c4d_disp_fetch.py 第 520 行的字串集合，另加 Content-Type text/html。
+4.3 每次執行的請求順序固定 twse → tpex；兩站不同主機，但仍經同一鎖、間隔 ≥ 3.2 秒（保守）。一站 hard_blocked 不影響另一站。
+4.4 標頭：Date、Last-Modified、ETag、Content-Type、Content-Length 五項寫入 runs.jsonl（其他標頭不存）；Set-Cookie 不存。
+
+------------------------------------------------------------------------------------------
+五、輸出（全部只追加；既有檔不覆寫、不刪）
+------------------------------------------------------------------------------------------
+5.1 raw/<UTC 時戳毫秒>Z_<market>.json.gz：原始回應本文 gzip（mtime=0，確保同內容同 sha）＋ .sha256（對**未壓縮本文**與 gz 檔各記一行）。
+    理由：API 無歷史，原始回應是唯一可重驗的證據；兩端點皆無價格類欄位（若日後出現 ClosingPrice／PE 等鍵 → 仍落檔，runs 記 unknown_keys，交 MON 判斷是否改為只記 sha）。
+5.2 snapshots/<同時戳>_<market>.csv（＋.sha256、SHA256SUMS 追加）欄位**恰為** c4d_disp_fetch.OUT_COLS 12 欄、同序：
+      market,code,name,announce_date,start_date,end_date,cumulative,reason,measure,content,first_seen_utc,received_utc
+    理由：ARCHIVE_FORMAT.txt 第二節第 2 項把 disp/ 檔欄位寫死為這 12 欄，c4d_archive_inputs.py 逐位元複製、引擎讀取；不加欄可免改封存格式與引擎。
+    reason＝短句（與舊工具同義）；measure、content 依 OPENAPI_FIELD_MAP 3.4。上櫃 cumulative 留空。日期一律 ISO（YYYY-MM-DD）。
+    新增資訊另寫 snapshots/<同時戳>_<market>.extra.csv（＋.sha256；不進封存）：
+      market,code,announce_date,start_date,end_date,reason_full,n_bd_text,supervisory_hit,xcheck,name_full,source
+      reason_full（全文中的處置原因句）、n_bd_text（全文所載營業日數）、supervisory_hit（四欄任一含「監視業務督導會報」→ 1）、
+      xcheck（ok／mismatch:<項目>，OPENAPI_FIELD_MAP 3.3）、name_full（上櫃全文「證券名稱：」，上市空）、source＝openapi。
+    封存配套：c4d_archive_inputs.py 的 DIRS['disp'] 改指 agents/c4d/disp_openapi_pipeline（一個常數＋第 429 行來源路徑字串），
+      ARCHIVE_FORMAT 第二節第 2 項的「檔名同 agents/c4d/disp_pipeline/snapshots/」改為 disp_openapi_pipeline（文書一致化）；兩者同批送 MON。
+5.3 first_seen.csv：鍵 KEY_COLS（market,code,announce_date,start_date,end_date）＋first_seen_utc；快照寫成功後才追加新鍵【沿用 write_snapshot】。
+5.4 vanished.jsonl：前一份 ok 快照有、本份沒有、且 end_date ≥ 本份台北日期 的鍵【改 check_vanished 的涵蓋條件；API 無查詢區間】。
+5.5 runs.jsonl（每次每市場一行；即使拒絕或未請求也寫，3.2／3.3 的拒絕除外）欄位：
+      run_id, tool="c4d_disp_openapi", tool_sha256, mode="forward_openapi", slot, slot_key("<台北日>|<slot>"), asof, is_trading_day,
+      market, host, url, requested(bool), start_utc, received_utc, gap_prev_start_s, slept_s,
+      http, ctype, hdr_date, hdr_last_modified, hdr_etag, hdr_content_length, curl_rc, bytes, raw_sha256, raw_path,
+      status ∈ {ok, fail, parse_error, hard_blocked, blocked, refused_duplicate}, result（中文：取得／未取得／拒絕）, reason,
+      n_rows, n_new_keys, n_vanished, max_announce_date, unknown_keys, n_xcheck_mismatch, snapshot, snapshot_sha256,
+      holiday_years_missing
+    與舊工具同名欄位語意相同（MON 可沿用 c4d_disp_verify --summary 的讀法；不同的是沒有 retry 列、slot 集合不同）。
+5.6 unfetched.jsonl：status ∈ {fail, parse_error, hard_blocked, blocked} 的同一列另寫一份【沿用 unfetched()】。
+5.7 coverage.csv（每次執行後重算並以「追加新列」方式記錄，不改舊列；同一 (market, tpe_date) 以最後一列為準）：
+      market,tpe_date,slot_1830,slot_2130,slot_0815_next,pit_ok,n_ok_slots,last_ok_received_utc,gap_type,obs_gap_run,api_lag,computed_utc
+    定義見 OPENAPI_FIELD_MAP 5.1、5.2；pit 窗終點＝次一交易日台北 09:00:00（依休市日檔）。
+    08:15 時段執行後才補完前一交易日那一列；故 08:15 時段順帶產生前一交易日的最終列。
+
+------------------------------------------------------------------------------------------
+六、核對工具的配套修改（c4d_disp_verify.py，另案、同批送 MON）
+------------------------------------------------------------------------------------------
+  管道側目錄改為 agents/c4d/disp_openapi_pipeline/（MODE forward_openapi）；合格快照條件改呼叫 c4d_disp_openapi.forward_schedule_check（三時段）；
+  G-2「同時段多次執行」判準不變（無 retry 列）；新增 --coverage 摘要（pit_gap 天數、最長 obs_gap_run、api_lag、vanished）。
+  官方側目錄與 prefreeze 規則不變；核對期間依 v2.2 第 7 項裁定結果（現行程式只接受 --from/--to，不需改）。
+
+------------------------------------------------------------------------------------------
+七、結束碼與終端輸出
+------------------------------------------------------------------------------------------
+  0 兩站皆 ok（或非交易日拒絕）；1 任一 parse_error 或程式錯誤；2 任一 fail；3 任一 hard_blocked／blocked／refused_duplicate；多種並存取最大【沿用】。
+  終端只印一行摘要：模式、時段、台北日、各站 status 與列數、新鍵數、vanished 數、實際請求數、結束碼；**不印名單內容**。
+
+------------------------------------------------------------------------------------------
+八、測試清單（test_c4d_disp_openapi.py，全部離線）
+------------------------------------------------------------------------------------------
+  T1 解析 12/18 fixture：上市 4 列、上櫃 21 列；25 列日期與全文交叉全 ok；729186 兩鍵並存；上櫃 cumulative 空。
+  T2 民國緊湊日期 "1151217"→2026-12-17、"991231"→2010-12-31；"1151301" → parse_error；期間段數 ≠ 2 → parse_error。
+  T3 中文數字：一百十五→115、十二→12、二十四→24、十→10、三十一→31。
+  T4 HTTP 307／302／403／429／200+text/html／200+挑戰頁字串 → hard_blocked，當日同站後續時段 0 請求；次一交易日恢復。
+  T5 rc 28 逾時、HTTP 500 → fail，不重試；同日下一時段照常請求。
+  T6 同時段重複觸發 → refused_duplicate、0 請求；時段窗外、非交易日、缺休市表 → 拒絕。
+  T7 相鄰請求開始時間 ≥ 3.2 秒（假時鐘，含兩程序競爭鎖）。
+  T8 vanished：迄日 ≥ 今日的鍵消失才記；迄日 < 今日的自然下架不記。
+  T9 coverage：構造 D 晚兩時段失敗＋D+1 08:15 成功 → pit_ok；三時段全失敗 → pit_gap；連續 5 日 → obs_gap_run=5；長假（2027-02-01→02-11）PIT 窗跨假期正確。
+  T10 api_lag：D 晚 18:30 快照無某鍵、D+1 08:15 出現公布日＝D 的該鍵 → api_lag=1。
+  T11 0 列回應 [] → ok、快照只有表頭；未知新鍵 → unknown_keys 記錄、照常解析。
+  T12 不覆寫：同名快照已存在 → 拒絕、first_seen 不變；raw gz 同內容同 sha（mtime=0）。
+  T13 輸出 12 欄與 c4d_disp_fetch.OUT_COLS 逐欄相同（防核對工具讀錯）。

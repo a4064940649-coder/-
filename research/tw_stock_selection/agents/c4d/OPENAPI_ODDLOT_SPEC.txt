@@ -1,0 +1,64 @@
+上市盤後零股行情（TWT53U）每日存檔規格草稿（含：列內無日期時如何確定對應交易日）
+==========================================================================================================
+資料組　2026-12-18（台北）。依 D-170 ⑤、D-171 ①④。**不屬 C4-D 判定輸入**，也不屬任何已登記程序；用途是累積前推樣本，供日後估零股實際成本（S153／S155 後續）。
+本稿未連網、未發請求；依據 agents/c4d/disp_openapi/raw/20261218T122058Z_twse_oddlot_afterhours.json（1,387 列、290,964 位元組）與 snap.sh。
+檔名雖放在 agents/c4d/（任務指定 OPENAPI_ 前綴），工具與資料建議放在 C4-D 目錄之外（見第三節），避免混入 C4-D 前推目錄與封存。
+
+------------------------------------------------------------------------------------------
+一、端點與欄位（快照所見）
+------------------------------------------------------------------------------------------
+  https://openapi.twse.com.tw/v1/exchangeReport/TWT53U　JSON 陣列，值全為字串：
+    Code（4 位 1,099、5 位 134、6 位 154：普通股、ETF、權證等皆有）、Name、TradeVolume（股）、Transaction（筆）、TradeValue（元）、
+    TradePrice（成交價，4 位小數字串）、BestBidPrice、BestBidVolume、BestAskPrice、BestAskVolume。
+  無成交者 TradeVolume／Transaction／TradeValue／TradePrice 為空字串（快照中 345 列）；買賣價量也可能空字串（例 1795 BestAsk 空）。
+  **整份回應沒有任何日期欄位**（列內、外層皆無）。只含上市；上櫃盤後零股無對應端點資料（資料不足，未查、不發請求）。
+  盤中零股：API 無（D-170 ⑤），仍為資料不足。
+
+------------------------------------------------------------------------------------------
+二、如何確定一份快照對應哪個交易日（依序套用；任何一步無法判定 → status＝unresolved，**不推定**）
+------------------------------------------------------------------------------------------
+  前提：盤後零股為每個交易日 13:40～14:30 收單、14:30 一次撮合（官方交易制度；API 何時更新為當日資料「資料不足」）。
+  記號：T＝候選交易日（依已封存／證交所休市日檔）；snap_t＝取得時間（台北）；H＝回應本文 sha256；hdr＝回應標頭 Date／Last-Modified／ETag。
+  2.1 取得時段只在兩個時刻：交易日 T 晚間 19:05（主收）、次一交易日 T' 早上 08:52（確認；早於 T' 13:40，內容理應仍是 T 的資料）。
+      其他時刻取得的檔不作日期指派（只存檔、status＝off_schedule）。
+  2.2 晚間候選：交易日 T 的 19:05 快照 → 候選日 T。
+      (a) 若有 Last-Modified：須 ≥ T 日 14:30 台北，否則 → stale。
+      (b) H 須不同於「前一個已指派交易日」的 H；相同 → stale（API 未更新），T 暫列 unresolved。
+      (c) 首份快照（無前一指派日，例：2026-12-18 20:20 那份）只能用 (a) 與 2.4，不能用 (b)。
+  2.3 早上確認：T' 08:52 快照的 H 與 T 晚間 H 相同 → T 的狀態升為 confirmed_sha；不同 → 兩份都保留，T 記 changed_overnight（揭露），
+      並以 2.4 決定哪一份屬 T；若 T 晚間為 stale 而 T' 早上 H 為新值 → 早上那份為 T 的候選（API 晚於 19:05 才更新），再過 2.4。
+  2.4 價格帶核對（離線、事後；不連網，等 T 日價格進入本機日 K 後執行）：
+      對 TradePrice 非空的所有普通股列，檢查 TradePrice 落在 T 日漲跌停區間〔參考價×0.9, 參考價×1.1〕（容許跳動單位誤差一檔）；
+      並計算 m_T＝median |TradePrice／close_T − 1| 與 m_{T−1}＝median |TradePrice／close_{T−1} − 1|。
+      通過＝區間外列數 ≤ 0.5% 且 m_T < m_{T−1} → status＝confirmed（trade_date＝T）；否則 → ambiguous（揭露，不用於任何估計）。
+      價格只用來驗日期，不另存、不輸出任何個股價格比較。
+  2.5 非交易日不抓；長假後第一個交易日 08:52 的快照只能確認「長假前最後一個交易日」。
+  2.6 2026-12-18 20:20 這份（D-171 首份）：依 2.2(c) 候選 2026-12-18；無 Last-Modified（snap.sh 未存標頭）；2.4 需 12-18 日 K，
+      本機 raw/tsd_extra/daily 目前只到 2026-12-11 → **暫列 unresolved（待價格帶核對）**，不得先當作 12-18 資料使用。
+
+------------------------------------------------------------------------------------------
+三、存檔工具規格（建議名 agents/oddlot_openapi/oddlot_snap.py；另案，可與 C4-D 工具同批送 MON 但不屬 C4-D）
+------------------------------------------------------------------------------------------
+  3.1 端點白名單：只有 TWT53U 一個（若要續存 notice、notetrans 供注意股研究，另列為同工具的第 2、3 端點，同規則；**不進 C4-D 目錄**）。
+  3.2 時刻：每交易日台北 19:05 與次一交易日 08:52（沿用 D-171 臨時排程時刻；與 C4-D 的 08:15／18:30／21:30 錯開，不並行）；
+      時段窗＝排定後 2 小時內、同一台北日；每時段一次、重複拒絕；非交易日拒絕。
+  3.3 請求規則：同 C4-D 新工具（OPENAPI_TOOL_SPEC 3.7、4.1、4.2）：間隔 ≥ 3.2 秒（本工具自己的 .state/.fetch.lock）、不跟重導、中性 UA、
+      403／429／3xx／挑戰頁即停（當日）、逾時與 5xx 不重試；--max-time 60；存 Date／Last-Modified／ETag 標頭。
+  3.4 輸出（只追加）：raw/<UTC 時戳>Z_twt53u.json.gz（原樣、gzip mtime=0）＋.sha256；
+      runs.jsonl（run_id, slot, tpe_date, requested, http, hdr_date, hdr_last_modified, hdr_etag, bytes, raw_sha256, n_rows, n_traded, status, reason）；
+      oddlot_days.csv（trade_date_candidate, snapshot, raw_sha256, slot, method ∈ {evening, morning_confirm, morning_late_update},
+                       status ∈ {candidate, stale, confirmed_sha, changed_overnight, confirmed, ambiguous, unresolved, off_schedule}, decided_utc, note）——
+      一律追加新列，不改舊列；同一 trade_date 以最後一列為準。
+  3.5 date_check.py（離線）：對 status ∈ {candidate, confirmed_sha} 的日子，在本機日 K 有 T 與 T−1 收盤後執行 2.4，追加結果列。
+  3.6 舊檔遷移：agents/c4d/disp_openapi/raw/*_twse_oddlot_afterhours.json 不搬、不改；由新工具的 oddlot_days.csv 以 source_path 參照並補一列
+      （2026-12-18，method＝evening，status＝unresolved，note＝"snap.sh 首份；無標頭"）。
+  3.7 commit：與 C4-D 同一 commit 步驟可一併加入路徑 agents/oddlot_openapi（排除 .state 下鎖檔）；逾時不影響任何判定（不屬已登記程序）。
+  3.8 大小：每份約 291 KB（gz 後估 60～80 KB，未實測），一年約 500 份 → 約 30～40 MB（gz 估計，資料不足）。
+
+------------------------------------------------------------------------------------------
+四、限制（照實揭露）
+------------------------------------------------------------------------------------------
+  - 無日期欄位：日期是推得的，可信度依 2.2～2.4 的狀態分級；只有 confirmed 的日子可用於成本估計。
+  - API 更新時點、是否會在夜間回寫更正：資料不足；由 2.3 的 changed_overnight 次數逐月揭露。
+  - 只有上市、只有盤後；上櫃盤後零股與任何盤中零股：資料不足。
+  - 沒有逐筆或委託簿深度，只有最佳一檔買賣價量；用於零股成本估計時須另訂方法（S153／S155 的事），本規格只管存檔與日期。
