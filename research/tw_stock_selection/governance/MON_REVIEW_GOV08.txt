@@ -1,0 +1,175 @@
+MON-GOV08 審查：GOV-08 試驗帳本入帳草稿（GOV08_RECON.md、GOV08_append_DRAFT.py、GOV08_rows_DRAFT.csv）
+==========================================================================================
+數據稽核部（MON），2026-12-18（台北 20:33～21:05；未在 23:15～23:59 跑任何程式；最長的程式為暫存副本上的 test_gov03 約 5 分鐘）。
+被審檔 sha256：GOV08_append_DRAFT.py d46832ba…2c62ed4；GOV08_rows_DRAFT.csv 21bf09cb…6f078c9f；GOV08_RECON.md 10bb075c…1b36。
+帳本正本 trial_registry.csv 8548a338…bac18（362 行，帳尾序 361 GOV06-CLOSE；N 6,478、N_upper 12,009）——審查前後 sha256 相同，未動。
+未動：trial_registry.csv、registry_chain.txt、FREEZE.sha256、DECISIONS.md 與任何既有檔；未 commit／push；未連網。
+未讀：agents/live_tracking、o_forward_infra_live、mix05/forward、c4a/forward、NEW-06*、MIX-07 forward。
+
+【結論】改完即可寫入。
+  - 草稿程式沒有異常內容；在暫存副本實跑寫入模式，19 列、序 362～380、N 6,478→6,483、N_upper 12,009→12,062、舊列逐位元組不變、測試前後結果相同，全部照草稿所述。
+  - 必改 4 項（第六節列出確切修改）：M1 補 D-173 REP-S156 列（N_upper +8）；M2 補 D-174 MON-REPORT-20Y 紀錄列（+0）；
+    M3 附加前明寫帳本 sha256 與 N／N_upper 檢查；M4 附加後用 tail() 重算 N／N_upper。
+    改完共 21 列（序 362～382），N 6,483、N_upper 12,070。
+  - 若總監決定 D-173／D-174 照草稿留到下次入帳：現稿 19 列只要加 M3、M4 也可以寫入（N 6,483／N_upper 12,062），但 REP-S156 的 +8 要在下一批補，
+    在那之前任何引用帳尾 N_upper 的文件（C4-A、GOV07b）都要註明「未含 D-173」。
+
+------------------------------------------------------------------------------------------
+一、GOV08_append_DRAFT.py 全文審讀（314 行，逐行讀完）
+  1. 有沒有非預期內容：沒有。
+     - 編碼：UTF-8、LF、無 BOM，沒有任何控制字元、零寬字元或雙向覆寫字元（逐字元掃描 Cc／Cf／Co／Zl／Zp 類為 0）。
+     - import 只有 csv、hashlib、io、re（沒用到）、sys、pathlib，以及同資料夾的 gov03_registry。沒有 subprocess、os.system、socket、urllib、eval、exec、刪檔、改名。
+       （gov03_registry 自己會用 subprocess 跑唯讀的 git 指令讀歷史，這是 FREEZE 凍結檔既有功能：gov03_registry.py sha256 2e87bd16… 與 FREEZE 相符，37／37 檔都 OK。）
+     - 寫檔只有兩處：
+       (a) `csv` 子命令寫 governance/GOV08_rows_DRAFT.csv（只寫草稿檔，不碰帳本）；
+       (b) `append --execute` 經 GR.append_rows()：以 'ab' 模式**只附加**到 trial_registry.csv，再由 write_chain() 重寫 registry_chain.txt
+           （write_chain 寫前先驗證既有鏈與錨點；這與 GOV-04～GOV-06 的作法相同）。沒有任何程式碼會刪改既有列。
+     - 「最後一次修改後又被改動」查明：git 顯示本檔在 12:31:50 UTC 被他人的 D-174 commit（7b7f7064）連同其他檔一起提交，
+       之後工作區只改了 1 行（結案列文字：「REP-S156 未收件」→「REP-S156（D-173）與 D-174 在本次範圍之外，留待下次入帳」），
+       再被 D-175（117f4757）、D-176（9f46f143）的 commit 一起帶進版控。兩個版本的差異只有這一行，**沒有其他程式碼變動**。
+       現行工作區版本 d46832ba 就是本次審查、實跑的版本。
+       程序問題（非阻擋）：草稿檔被掛在與它無關的 D-174／D-175／D-176 commit 名下提交。請總監提醒各組 commit 前只 add 自己的檔。
+  2. 只附加：是（見上）。
+  3. 預設 dry-run：是。不帶參數＝plan，只讀；`append` 沒有 `--execute` 會直接拒絕（已實測：「拒絕：草稿：append 須總監裁決後加 --execute 才執行」，回傳碼 2）。
+  4. 附加前驗證帳本：**有，但沒明寫 sha**。實際把關為：
+     (a) GR.append_rows() 先跑 verify()：PREFIX（前 275 行）、逐列算術、全鏈、程式內與 FREEZE 的全部錨點，其中 FREEZE 的「PREFIX 8548a338… 行1-362」
+         就等於整份現行帳本的 sha256，以及 git 歷史；
+     (b) append() 檢查帳尾是序 361 GOV06-CLOSE（若有人多加列就會被擋）；
+     (c) 同題目代號重複追加會被擋（重跑不會重複寫入）。
+     合起來等於驗證了 8548a338，但程式沒有把這個 sha 與 N 6,478／N_upper 12,009 寫成明文檢查 → M3。
+  5. 附加後重算 N／N_upper：**只檢查了累計 N**（cum＝6,483），N_upper 只把預先算好的值印出來，沒有從新帳本讀回 → M4。
+  6. 次要（不擋）：import re 沒用到；plan 發現帳尾不符時只印警告，不會停（plan 本來就不寫檔，無害）。
+
+二、暫存副本實跑（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon_gov08/）
+  作法：複製 governance/ 與 benchmark/（agents、raw、data_official 只用唯讀連結），在副本裡另建一個暫存 git，
+        依序放入正本 git 歷史中帳本、鏈檔、FREEZE 的 22 個版本（只用 git show 讀，正本 git 沒動），讓 verify() 的 git 歷史檢查能照正本方式跑。
+        副本 verify：PREFIX、全鏈 362、錨點 25 通過，git 版本 37（正本 38；差 1 是重建歷史時少了一個內容沒變的版本，不影響前綴檢查）。
+  1. `plan`：帳尾實讀 序 361 GOV06-CLOSE、6,478／12,009、sha 8548a338；列出 19 列，新 N 6,483、N_upper 12,062。來源檔 sha256 全部相符。
+  2. `csv`：重新產生的 GOV08_rows_DRAFT.csv 與正本草稿**逐位元組相同**。
+  3. `append --execute`：{'appended': 19, 'last_seq': 380, 'N': 6483, 'N_upper': 12062, 'lines': 381}。
+     - 新檔前 362 行（所有舊列）與寫入前**逐位元組相同**（new.startswith(old)＝True）；只新增 19 行、21,490 位元組。
+     - 新增的位元組＝GOV08_rows_DRAFT.csv 去掉表頭後的內容，逐位元組相同。
+     - registry_chain.txt 舊的 364 行（含 2 行註解）不變，延長到 383 行。
+     - tail(allow_unfrozen_tail=True)：N 6,483、N_upper 12,062、帳尾序 380 GOV08-CLOSE；新帳本 sha256 b4eb5819…18fe（僅副本）。
+     - 嚴格 verify 在 gov03_freeze 前會拒絕（「帳尾 381 行未凍結」），這是設計如此；副本跑 gov03_freeze.py 後 verify 全過（錨點 27），FREEZE 37／37 OK。
+     - 家族加總（寫入後）：F01～F04＝1,719、F17＝212（合 1,931）、全帳 6,483，與 RECON 第三節第 10 點一致。
+  4. 既有測試，寫入前後比較（同一副本、同條件）：
+     - test_mtlib.py：前 24／24、後 24／24。
+     - test_gov03.py 原檔：前、後都在 G5-06 因序 341 的「11,745。計數依據」拋出 ValueError 中止（前面 7 項通過）；前後輸出除了 G5-05 顯示的 N／列數外完全相同。
+       這是既有問題，與本次入帳無關（RECON 三-8 的說明正確）。
+     - 為了能跑完後面的測試，MON 在副本另存 test_gov03_monpatch.py，只多一行（在 int() 前先切掉「。」之後的字）：前 112／112、後 112／112，
+       每一項通過與否都相同；數值不同的只有 G5-05、G5-06、G5-10、G9-05、G14-03，差異正是新帳尾（N 6,483、N_upper 12,062、381 行、PREFIX 12 條）。
+     - 正本的測試輸出檔沒被覆寫（只在副本跑）。
+
+三、依據檔抽查（12 列，每列都讀了來源檔）
+  | 序 | 列 | 草稿數 | 核對 | 結果 |
+  |---|---|---|---|---|
+  | 362 | CORR-D144-TIMING-F13 | N +3、N_upper 0 | 帳本序 350 S143「凍結格 DL 時點版 1」（F13）、序 358 S149「凍結格 KEEP 版 1」（F13）、序 359 S150「凍結格 DL 時點版 1」（F13），都已記在只入 N_upper；GOV06_RECON Q2 列這 5 格 | 相符 |
+  | 363 | CORR-D144-TIMING-F16 | N +2、N_upper 0 | 序 355 S146「凍結格延遲 0 日版 1」、序 357 S148「凍結格延遲 0 日版 1」，家族都是 F16 | 相符；3＋2＝5＝D-144 ④ |
+  | — | +5 的 N_upper 處理 | 不加 | 序 337 CORR-D027 前例：7 格改入 N、N_upper 11,734→11,734 不變、實跑 0 | 相符（見第七節 C4-A 不一致） |
+  | 364 | S152 | N_upper +5 | FINDINGS 第六節「5 組事件（CHX、ROUTINE、解除 ALL／L／U）」；mech_train.json：CHX、ROUTINE、ALL 有平均報酬，L（15 筆）、U（5 筆）每個持有期都註明「n<30：資料不足，不報平均」 | 合理，屬取多：有報告報酬的只有 3 組，L、U 只有筆數。依「有疑義從多計」維持 5（下限 3，草稿 alt 已列） |
+  | 365 | S153 | 0／0 | FINDINGS：只換零股額外成本情境與資金級距，名單、出場不變 | 相符 |
+  | 366 | S154 | N_upper +3 | nav_ext_2006_2026.csv.gz 欄位＝date、V_MASK、V_BRIDGE、0050（延伸兩版本）＋零股現行制度回推 1 | 相符 |
+  | 367 | REP-S154 | N_upper +1 | REPLICATION.txt 第 89 行：帳戶 2006-10-20 開張版 23.82%／−51.69%／16 勝 5 負 | 相符 |
+  | 369 | REP-S154B | 0 | REPLICATION：「沒有新增策略變體」，全部是 S154 既有項目重算 | 相符 |
+  | 370 | REP-S154C | 0 | FINDINGS 第 10 行「選股試驗數 +0：同一個已登記計算的存檔補件」 | 相符 |
+  | 371 | S155 | 0 | FINDINGS：第 1 次請求即 HTTP 307，0 筆 | 相符 |
+  | 372 | S156 | N_upper +44 | FINDINGS 第七節逐項：規格內 22（F1～F4×A／B 8、F5～F7 3、LQ5／L1／L2／L3／L2b／L5 6、T1～T3 3、上櫃 F1／F2 2）＋規格外口徑 B L2 1＋MASK 版 21；原文「若取上界：22＋1＋21＝44」 | 加總正確；取上界合「有疑義從多計」（D-158 記 22（上界 44）） |
+  | 373 | S158 | 0 | SPEC：M2＝F2（IC）最近 36 個月平均，M1～M3 都是 F1、F2 的函數 | 相符 |
+  | 374 | REP-S147 | 0 | REPLICATION 第 3 行「試驗次數 N +0」；三條串接序列已在序 354 計 3 | 相符 |
+  合計 N +5、N_upper +53（5＋3＋1＋44）正確。
+
+四、D-173、D-174 應否入帳
+  D-173（REP-S156）——應入帳，N +0、N_upper +8。理由：D-173 已裁決、檔案已齊（FINDINGS 與 r0～r7 都在），
+  不入帳的話，帳上 N_upper 會比實際少；複核員除了重算 S156 既有項目，還另外報告了兩類 S156 沒有的新描述序列：
+    (a) 訊號日後移（資料時點變形）：rep_results.json factor「B2_shift+2」「B2_shift+5」各有 F1_A、F2_A，FINDINGS 6.2 報告了前後差 t（五分位差 2.48→1.89／1.44；IC 0.17／−0.19）→ 4。
+        （這是 r1_main.py 由前一位複核員算的，不在 r6、r7；任務單只提 r6、r7，但同屬 D-173 的範圍，要一起計。）
+    (b) 資料缺口極端界（資料處理變形：把缺分數的下市公司全部設成最低分／最高分後重算）：r7_gap_bounds.json 的 IC_lo、IC_hi、F1_lo、F1_hi，
+        FINDINGS 6.1 有報表 → 4。（r1 的 B2 區塊也有 F1_lo／F1_hi，是同一件事，不重複計；MASK 區塊的 F1_lo／hi 沒有被報告，不計。）
+  不計的部分：
+    - r1～r5 對 S156 既有項目的獨立重算（含 MASK 版）；r3 差異診斷、r4 浮點邊界（≥ 與 >）；
+    - r6：引擎欄位 F_MA60、RET20 抽查（資料核對）；L2x A／B、T1～T3、F5～F7（都是 S156 已計的項目重算）；
+    - 第五節市場結構 S4 的全股池、門檻 +20／+25／+35／+40%、不含 2006～2007：屬市場描述指標，比照序 372 S156「市場結構指標為描述不另計」；去掉年份屬子期間；
+    - account 區塊 ex_top10、ex_2020_2021：扣交易／子期間。
+  下限（每類一項）：+2。草稿 RECON 估「約 +1～+3」偏低，原因是漏看 B2_shift 與 r7 每個統計量分開報告。
+  D-174（完整報告與說明文件改版）——應補一列紀錄列，N +0、N_upper +0。
+    MON-REPORT-20Y 的 tools/ 只做文字差異、數字比對 longrun.json、截圖，沒有算任何報酬、沒有重跑回測（讀 MON_AUDIT_REPORT20Y.txt 與 verify.py 確認）。
+    比照序 379 MON-SITE-20Y 的作法留紀錄，方便檢索。
+  D-175、D-176（C4-D 開放資料 API 規格與工具，審查期間新增）：C4-D 尚未定版，不涉試驗，不入帳（照 D-144 ②）。
+
+五、F17（212 格）計入 SURGE 家族（1,719→1,931）的評估
+  1. 方向：只會讓門檻更嚴，不會讓任何事變容易，符合「有疑義一律從多計」。
+  2. 對已登記（凍結）的門檻：**沒有影響**。查 governance/ 與 C4-A v1.13 草稿、C4-B、C4-D、MIX-05 文件：
+     沒有任何已定版 PREREG 用 SURGE 家族格數當 N（C4-A 用 F08 族群 N＝22、前推題用 N_FWD 650、全帳 N 6,483／N_upper 只是並列欄）。
+     帳本也不用改：F17 列仍記 F17，「SURGE 家族＝F01～F04＋F17」是彙總定義，不是改列。
+  3. 對確認題甲案：MON 用 mtlib.expected_max_sr（V 3.48997654194804，與 GOV07_reachability.py 相同）重算：
+     年化 SR0 由 6.363（N 1,719）升到 6.422（N 1,931），只高 0.059（約 0.9%）；4 年評估所需年化夏普約 7.20→7.26。
+     Bonferroni 對照 z 由 4.020 升到 4.047。甲案通過機率原本就是 0%，計入後仍是 0%；白話頁「差約七倍」仍成立。
+     乙案（N＝1）、k＝6、N_FWD 合併豁免都不受影響。
+  4. 會改到的是「名額一次」規則第 2 點：日後 SURGE 家族的規則在新資料上受檢，N 要回到「家族格數」——這個數字由 1,719 改成 1,931（只增不減）。
+  5. 要同步標註的文件（總監裁決後；MON 不改既有檔，以下由治理組在新版或新列中處理）：
+     - DECISIONS 新列：寫明 SURGE 家族＝F01～F04＋F17，現值 1,931，依「有疑義從多計」；
+     - GOV07b_OWNER_PAGE.md 第 17 行（「至少 1,719 個版本……還沒有定」）→ 改為 1,931 並刪「還沒有定」；
+     - GOV07b_CONFIRMATORY_PROPOSAL.md 第 306 行（m6 對帳）、第 329 行（名額一次第 2 點「現 1,719」）、第 374 行（⑤ 全帳欄）、第 399 行（待定第 8 項，改為已裁定）；
+     - GOV07／GOV07a 可達性程式與結果檔（N_A＝1719）：不必重跑，在下一版提案註明「N 1,931 時 SR0 6.42，結論不變」；
+     - 「名額一次」規則寫入 GOVERNANCE.md 時直接用 1,931；
+     - GOV08 結案列文字（現寫「含 F17 則 1,931」「待裁定」）與 GOV08_RECON 第三節第 10 點、Q5：改成已裁定；
+     - MON_REVIEW_GOV07a 列為「登記前必補」的 F17 一項：在下次 MON 審查記為已解；
+     - strategy_families.csv 是凍結舊快照，不改；引用家族格數一律以帳本逐列加總為準（RECON 三-11 已註明）。
+
+六、必改項目（確切修改；改完即可寫入，不需 MON 再審，總監對照即可）
+  M1 補 D-173 列。在 S 清單最後（MON-SITE-20Y 之後）加：
+     dict(code='REP-S156', fam='F01_SURGE_SELECT', pre='不適用（獨立複核；不讀 S156 程式）', pin='', sha='', n=0, u=8, run=None,
+          src=[('agents/rep_s156/FINDINGS.md', 'dbc57ff53555480fd56549c5a0156ad0e1d757d149a7399e98d2e094fadbb658'),
+               ('agents/rep_s156/rep_results.json', '319ddb02ced7a1c840548df3bde6b97b9ca10823aa31dfc67b8dd4209d312a4d'),
+               ('agents/rep_s156/r7_gap_bounds.json', 'fd35c86f5bf6d5a414b4166449b0b0353f7287fa183b4a0e1a6fe9b93962263c')],
+          dec='D-173', dec_n='試驗數 +0（N_upper 未提）', kind='紀錄列',
+          res='獨立複核 S156：部分確認；D-158 引用數字全部重現（差異在小數第 3 位內）；市場結構假說改判無法分辨；結論方向不變，不改規則',
+          why_n='無（沒有新策略格）',
+          why_u='訊號日後移 +2／+5 日的 F1_A、F2_A 4（資料時點變形，rep_results.json factor.B2_shift+2／+5，FINDINGS 6.2）＋資料缺口極端界（缺分數下市公司 Z 全設最低／最高）的 IC、F1 4（資料處理變形，r7_gap_bounds.json，FINDINGS 6.1）',
+          note='r1～r5 為 S156 既有項目的獨立重算（含 MASK 版）不計；r6 欄位抽查為資料核對、L2x A／B、T1～T3、F5～F7 為既有項目重算，不計；S4 全股池與門檻 +20～+40%、不含 2006～2007 為市場描述指標與子期間，比照序 372 不計；ex_top10、ex_2020_2021 為扣交易／子期間不計',
+          ser=(0, '—', ''), mon='否（REP 本身為獨立複核）',
+          diff='D-173 只記試驗數 +0；N_upper 依「有疑義從多計」+8（每類一項的下限為 +2）'),
+  M2 補 D-174 紀錄列（接在 M1 之後）：
+     dict(code='MON-REPORT-20Y', fam='—', pre='不適用（文件稽核）', pin='', sha='', n=0, u=0, run=None,
+          src=[('agents/mon_report20y/MON_AUDIT_REPORT20Y.txt', 'a42fe8e592181fa9830c2656d21912e299680e10818d180af12406a4726596e5')],
+          dec='D-172、D-174', dec_n='+0', kind='紀錄列',
+          res='完整報告與說明文件 20 年口徑改版稽核：改完 4 處即可套用，已套用（8 檔與 MON 驗證副本逐位元組相同）',
+          why_n='無', why_u='無', note='tools/ 只做文字差異、數字比對 longrun.json、截圖；不算報酬、不重跑回測',
+          ser=(0, '—', ''), mon='是（本列即稽核）', diff='無'),
+     並同步改：
+     - ORDER 加 'REP-S156'、'MON-REPORT-20Y'；
+     - check() 的 `sum(r['u'] for r in t) == 53` 改為 `== 61`；
+     - 檔頭說明「D-144～D-172」改「D-144～D-174」、「19 列」改「21 列」、「序 362～380」改「序 362～382」；
+     - 結案列文字：只入 N_upper「53（S152 5、S154 3、REP-S154 1、S156 44）」改「61（S152 5、S154 3、REP-S154 1、S156 44、REP-S156 8）」；
+       +0 名單加 MON-REPORT-20Y；刪「REP-S156（D-173）與 D-174 在本次範圍 D-144～D-172 之外，留待下次入帳」，改「D-173、D-174 一併入帳；D-175、D-176 為 C4-D 草稿與工具，不涉試驗」；
+       結案列範圍字樣「D-144～D-172」改「D-144～D-174」；
+     - 改完重跑 `csv` 更新 GOV08_rows_DRAFT.csv，並更新 GOV08_RECON（一、二、五節）。
+     預期結果：21 列、序 362～382、N 6,478→6,483、N_upper 12,009→12,070（REP-S156 列 12,062→12,070）。
+  M3 附加前明寫檢查。append() 在 GR.append_rows(R) 之前加：
+       tl = GR.tail()
+       if tl['registry_sha256'] != '8548a3384a2a7b7c967ec55ad4826be4d3b15d2eece516898abb4faeeb7bac18' or (tl['N'], tl['N_upper']) != (N0, NU0):
+           raise GR.RegistryError(f'帳本 sha256／N／N_upper 與草稿假設不符：{tl["registry_sha256"][:8]} {tl["N"]}／{tl["N_upper"]}，拒絕追加')
+  M4 附加後重算。append() 在 `if cum != n_new` 之後加：
+       t2 = GR.tail(allow_unfrozen_tail=True)
+       if (t2['N'], t2['N_upper'], t2['last_code']) != (n_new, nu_new, CLOSE):
+           raise GR.RegistryError(f'附加後帳尾 {t2["N"]}／{t2["N_upper"]}／{t2["last_code"]} 與預期不符')
+     （已在副本確認：tail(allow_unfrozen_tail=True) 寫入後讀出 6,483／12,062／GOV08-CLOSE；M1、M2 加入後應為 6,483／12,070。）
+  MON 已在暫存副本（帳本還原為 8548a338 後）套用 M1～M4 的程式部分試跑：plan 列出 21 列、REP-S156 列 N_upper 12,062→12,070；
+  append --execute 寫入 21 列，M3 檢查通過，M4 讀回 6,483／12,070／GOV08-CLOSE（序 382）。試跑用檔已刪除，正本未動。
+  寫入程序：總監在 DECISIONS 新列裁決 → `python3 -I -B GOV08_append_DRAFT.py plan` 看合計 → `append --execute` →
+  `gov03_freeze.py --label 'GOV-08 入帳（D-xxx）'` → `gov03_registry.py verify`。不要在正本跑 test_gov03（會覆寫凍結的測試輸出；序 341 的解析器問題照 Q6 另案修）。
+
+七、其他發現（不擋寫入）
+  1. C4-A 草稿自身不一致：V_VALUES_C4A_DRAFT.txt 第 15 行寫「+5 更正列待入帳 → 6,483／12,014」（N_upper 也 +5），
+     第 68～69 行與 PREREG v1.13 第 470～471 行寫「6,487／12,018」（含本題 4）。依序 337 前例，+5 更正不加 N_upper，
+     GOV08 入帳後帳尾為 6,483／12,062（現稿）或 6,483／12,070（含 M1）；C4-A 定版時照當時實際帳尾改寫（D-144 ⑧），兩處都要改。
+  2. S152 的 5 已是上界：L、U 兩池沒有報告平均報酬（mech_train.json 明寫「不報平均」）。照帳本「只建名單或 0 筆資料不計」的字面是 3；
+     依「有疑義從多計」維持 5，結論欄已寫「取嚴仍計」，不必改。
+  3. S156 的 MASK 版 21 項：草稿理由「非逐位相同」成立（2013-02～2016-01 不同），取 44 合理。
+  4. Q7（紀錄列逐項一列）：同意草稿作法，M2 照同樣作法。
+  5. 草稿檔被別組的 commit 帶進版控（見一-1）；入帳時建議治理組自己的 commit 只包含 trial_registry.csv、registry_chain.txt、FREEZE.sha256、GOV08_* 與 DECISIONS 新列。
+
+八、MON 自己產生的檔
+  governance/MON_REVIEW_GOV08.txt（本檔）。暫存：/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon_gov08/
+  （tw/ 副本、暫存 git、out/ 內寫入前後的測試輸出 gov03_before／after、gov03p_before／after、mtlib_before／after 與 freeze.txt）。

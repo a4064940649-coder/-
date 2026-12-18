@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""GOV-08 試驗帳本入帳【草稿】：D-144～D-172 待處理項目（預定序 362～380）。D-013 只增不改；MT_SPEC v1.3 2.7、6.0、6.1。
+"""GOV-08 試驗帳本入帳【草稿】：D-144～D-174 待處理項目（預定序 362～382）。D-013 只增不改；MT_SPEC v1.3 2.7、6.0、6.1。
+（MON-GOV08 必改 M1～M4 已套用：補 REP-S156〔D-173〕、MON-REPORT-20Y〔D-174〕兩列；附加前明寫帳本 sha256 與 N／N_upper 檢查；附加後重讀帳本核對。）
 
 ★ 本檔是草稿。預設只做 dry-run：印出將新增的列與新 N／N_upper，不寫任何檔。
-★ 未經總監裁決（DECISIONS 新列）前，不得執行 append；append 另需 --execute 且帳尾仍為序 361 GOV06-CLOSE。
+★ 未經總監裁決（DECISIONS 新列）前，不得執行 append；append 另需 --execute，且帳本 sha256 須仍為 8548a338…bac18（帳尾序 361 GOV06-CLOSE、N 6,478／N_upper 12,009）。
 
 用法（python3 -I -B，於 governance/ 內）：
-  GOV08_append_DRAFT.py [plan]        dry-run（預設）：核對來源檔 sha256、讀帳尾（不查 git 歷史）、印將新增的 19 列與新 N／N_upper
+  GOV08_append_DRAFT.py [plan]        dry-run（預設）：核對來源檔 sha256、讀帳尾（不查 git 歷史）、印將新增的 21 列與新 N／N_upper
   GOV08_append_DRAFT.py csv           只寫 GOV08_rows_DRAFT.csv（帳本欄位格式，序／累計N 為預估值；不碰帳本）
   GOV08_append_DRAFT.py alt           印替代算法（下限／C4-A 草稿口徑／F17 計入與否）對照
   GOV08_append_DRAFT.py append --execute   【總監裁決後才可用】經 gov03_registry.append_rows 追加；之後須另跑 gov03_freeze.py
@@ -18,7 +19,7 @@
   已在 N_upper 者改入正式 N：N +k、N_upper 不變、實跑格數 0（D-027 序 337 CORR-D027-BT_REVENUE_DAY15 前例）。
   有疑義一律取多（S156 取上界 44；S152 五組描述全計；S154 延伸兩版本與零股回推各計 1；REP-S154 嚴格開張版計 1）。
 """
-import csv, hashlib, io, re, sys
+import csv, hashlib, io, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -29,6 +30,7 @@ import gov03_registry as GR  # noqa: E402
 D = '2026-12-18'
 N0, NU0 = 6478, 12009
 TAIL = ('361', 'GOV06-CLOSE')
+REG_SHA0 = '8548a3384a2a7b7c967ec55ad4826be4d3b15d2eece516898abb4faeeb7bac18'   # 帳本正本（362 行，帳尾序 361 GOV06-CLOSE）；MON-GOV08 M3
 CLOSE = 'GOV08-CLOSE'
 FAM = {
     'F01_SURGE_SELECT': 'SURGE 主策略選股定義', 'F09_EVENT': '個股公司事件策略', 'F13_MULTIFACTOR': '多因子選股混合',
@@ -147,9 +149,9 @@ S = [
     dict(code='GOV07-SERIES', fam='F01_SURGE_SELECT', pre='不適用（確認題可達性模擬，送審文件）', pin='', sha='', n=0, u=0, run=None,
          src=[('governance/GOV07_CONFIRMATORY_PROPOSAL.md', 'dcea7f6613e679a3fcdb47ac9225badc06b0fd41681ad56d0bfbda2150503d34'),
               ('governance/GOV07a_CONFIRMATORY_PROPOSAL.md', '0c60931c66ba448ab9fe17d4abaecdd805b8ca74dfb99ef7bb4446a43b921a9b'),
-              ('governance/GOV07b_CONFIRMATORY_PROPOSAL.md', '89a3566eb33240fa570d8e15c2e8f90d4d96cb609513edacf12b36ca5969bad9')],
+              ('governance/GOV07b_CONFIRMATORY_PROPOSAL_sent_20261218.md', '89a3566eb33240fa570d8e15c2e8f90d4d96cb609513edacf12b36ca5969bad9')],
          dec='D-159、D-167、D-169', dec_n='+0', kind='紀錄列',
-         res='治理組確認題可達性表（GOV07→07a→07b）：對既有 SURGE 淨值（V_BRIDGE、V_MASK、E0 W10_70）做循環區塊拔靴；未跑回測；待產品擁有者裁決 8 項',
+         res='治理組確認題可達性表（GOV07→07a→07b；07b 技術版以送產品擁有者版留底檔記雜湊，其後 F17 裁定同步改稿另存原檔名）：對既有 SURGE 淨值（V_BRIDGE、V_MASK、E0 W10_70）做循環區塊拔靴；未跑回測；待產品擁有者裁決 8 項',
          why_n='無', why_u='無', note='純統計（拔靴、PSR、DSR 門檻）不計；未新增或挑選任何規則', ser=(0, '—', ''), mon='是（MON-GOV07、MON-GOV07a）', diff='無'),
     dict(code='MON-GOV07', fam='F01_SURGE_SELECT', pre='不適用（稽核審查）', pin='', sha='', n=0, u=0, run=None,
          src=[('governance/MON_REVIEW_GOV07.txt', '5355c6c7fcdedbf14c644cdee2d3bdd9094ddfaba5ec9b74d9f530d4dfd99f5a')],
@@ -173,9 +175,28 @@ S = [
          dec='D-163、D-166', dec_n='+0', kind='紀錄列',
          res='網站 20 年口徑改版稽核：附條件通過，C1 補件解除（MON 由淨值檔重算嚴格版 364 格 0 不符）',
          why_n='無', why_u='無', note='recalc_strict.py 只讀既有淨值檔、不 import 引擎、不重跑回測', ser=(0, '—', ''), mon='是（本列即稽核）', diff='無'),
+    # MON-GOV08 M1：D-173 REP-S156（照 MON 審查第六節逐字）
+    dict(code='REP-S156', fam='F01_SURGE_SELECT', pre='不適用（獨立複核；不讀 S156 程式）', pin='', sha='', n=0, u=8, run=None,
+         src=[('agents/rep_s156/FINDINGS.md', 'dbc57ff53555480fd56549c5a0156ad0e1d757d149a7399e98d2e094fadbb658'),
+              ('agents/rep_s156/rep_results.json', '319ddb02ced7a1c840548df3bde6b97b9ca10823aa31dfc67b8dd4209d312a4d'),
+              ('agents/rep_s156/r7_gap_bounds.json', 'fd35c86f5bf6d5a414b4166449b0b0353f7287fa183b4a0e1a6fe9b93962263c')],
+         dec='D-173', dec_n='試驗數 +0（N_upper 未提）', kind='紀錄列',
+         res='獨立複核 S156：部分確認；D-158 引用數字全部重現（差異在小數第 3 位內）；市場結構假說改判無法分辨；結論方向不變，不改規則',
+         why_n='無（沒有新策略格）',
+         why_u='訊號日後移 +2／+5 日的 F1_A、F2_A 4（資料時點變形，rep_results.json factor.B2_shift+2／+5，FINDINGS 6.2）＋資料缺口極端界（缺分數下市公司 Z 全設最低／最高）的 IC、F1 4（資料處理變形，r7_gap_bounds.json，FINDINGS 6.1）',
+         note='r1～r5 為 S156 既有項目的獨立重算（含 MASK 版）不計；r6 欄位抽查為資料核對、L2x A／B、T1～T3、F5～F7 為既有項目重算，不計；S4 全股池與門檻 +20～+40%、不含 2006～2007 為市場描述指標與子期間，比照序 372 不計；ex_top10、ex_2020_2021 為扣交易／子期間不計',
+         ser=(0, '—', ''), mon='否（REP 本身為獨立複核）',
+         diff='D-173 只記試驗數 +0；N_upper 依「有疑義從多計」+8（每類一項的下限為 +2）'),
+    # MON-GOV08 M2：D-174 MON-REPORT-20Y 紀錄列（照 MON 審查第六節逐字）
+    dict(code='MON-REPORT-20Y', fam='—', pre='不適用（文件稽核）', pin='', sha='', n=0, u=0, run=None,
+         src=[('agents/mon_report20y/MON_AUDIT_REPORT20Y.txt', 'a42fe8e592181fa9830c2656d21912e299680e10818d180af12406a4726596e5')],
+         dec='D-172、D-174', dec_n='+0', kind='紀錄列',
+         res='完整報告與說明文件 20 年口徑改版稽核：改完 4 處即可套用，已套用（8 檔與 MON 驗證副本逐位元組相同）',
+         why_n='無', why_u='無', note='tools/ 只做文字差異、數字比對 longrun.json、截圖；不算報酬、不重跑回測',
+         ser=(0, '—', ''), mon='是（本列即稽核）', diff='無'),
 ]
 ORDER = ['CORR-D144-TIMING-F13', 'CORR-D144-TIMING-F16', 'S152', 'S153', 'S154', 'REP-S154', 'RPT-20Y-REG', 'REP-S154B', 'REP-S154C', 'S155',
-         'S156', 'S158', 'REP-S147', 'GOV07-SERIES', 'MON-GOV07', 'MON-GOV07a', 'REP-MON-GOV07', 'MON-SITE-20Y']
+         'S156', 'S158', 'REP-S147', 'GOV07-SERIES', 'MON-GOV07', 'MON-GOV07a', 'REP-MON-GOV07', 'MON-SITE-20Y', 'REP-S156', 'MON-REPORT-20Y']
 
 
 def sha_of(rel):
@@ -201,7 +222,7 @@ def check(files=True):
     t = table()
     assert len(t) == len(ORDER) and len({r['code'] for r in t}) == len(t)
     assert sum(r['n'] for r in t if r['code'].startswith('CORR-D144-TIMING')) == 5      # D-144 ④
-    assert sum(r['n'] for r in t) == 5 and sum(r['u'] for r in t) == 53
+    assert sum(r['n'] for r in t) == 5 and sum(r['u'] for r in t) == 61
     if files:
         bad = []
         for r in t:
@@ -235,13 +256,15 @@ def rows():
     R.append(dict(
         題目代號=CLOSE, 日期=D, 家族='—', 家族名稱='更正列（跨家族，結案）', 事前登記='不適用', PREREG_sha256='',
         計入試驗數=0, 實跑格數=0,
-        來源檔='governance/GOV08_RECON.md、GOV08_rows_DRAFT.csv；DECISIONS D-144～D-172；MT_SPEC v1.3 2.7、6.1',
-        結論=(f'結案列：D-144～D-172 待處理項目入帳完畢（序 {t[0]["seq"]}～{t[-1]["seq"]} 共 {len(t)} 列）：D-144 ④ 時點變形改入正式 N +5（F13 3、F16 2）；'
-             f'只入 N_upper {du}（S152 5、S154 3、REP-S154 1、S156 44）；其餘 S153、S155、S158、RPT-20Y-REG、REP-S147、REP-S154B、REP-S154C、GOV07-SERIES、MON-GOV07、MON-GOV07a、REP-MON-GOV07、MON-SITE-20Y 皆 +0。'
+        來源檔='governance/GOV08_RECON.md、GOV08_rows_DRAFT.csv；DECISIONS D-144～D-174；MT_SPEC v1.3 2.7、6.1；governance/MON_REVIEW_GOV08.txt',
+        結論=(f'結案列：D-144～D-174 待處理項目入帳完畢（序 {t[0]["seq"]}～{t[-1]["seq"]} 共 {len(t)} 列）：D-144 ④ 時點變形改入正式 N +5（F13 3、F16 2）；'
+             f'只入 N_upper {du}（S152 5、S154 3、REP-S154 1、S156 44、REP-S156 8）；其餘 S153、S155、S158、RPT-20Y-REG、REP-S147、REP-S154B、REP-S154C、GOV07-SERIES、MON-GOV07、MON-GOV07a、REP-MON-GOV07、MON-SITE-20Y、MON-REPORT-20Y 皆 +0。'
              'D-144 ⑨ 查明：S46 帳列 44＝45 格扣現行格（現行格為驗收格，S46 FINDINGS「資料窺探 N +44」、序 231 LONG-S46 MON-18 更正同）；'
              'test_gov03 G5-06 在序 341 失敗係對帳備註「11,745。計數依據」以句號接續、測試解析器只切「（」「；」所致，tail() 的正規式不受影響，舊列不改。'
-             'SURGE 家族 F01～F04＝1,719（strategy_families.csv 12-07 快照 1,684；差 35＝序 286、291、325、337 F01 +23 與序 298 F04 +12），含 F17 則 1,931（F17 快照 210，差 2＝序 335）。'
-             'C4-A、C4-D 未定版；REP-S156（D-173）與 D-174 在本次範圍 D-144～D-172 之外，留待下次入帳；舊列一律不改'),
+             'SURGE 家族格數：總監 2026-12-18 裁定依「有疑義一律從多計」F17 計入，SURGE 家族＝F01～F04＋F17＝1,931'
+             '（F01～F04 1,719：strategy_families.csv 12-07 快照 1,684，差 35＝序 286、291、325、337 F01 +23 與序 298 F04 +12；F17 212：快照 210，差 2＝序 335）；'
+             '本批 N 皆 +0，入帳後仍 1,931；此為彙總定義，F17 各列不改；已登記門檻不受影響（MON-GOV08 第五節）。'
+             'C4-A、C4-D 未定版；D-173、D-174 一併入帳；D-175、D-176 為 C4-D 草稿與工具，不涉試驗；舊列一律不改'),
         MON稽核='否', 保存序列數估=0, 序列覆蓋='—', 序列檔='',
         對帳備註=f'N +0（{len(t)} 列合計 N {N0:,}→{N0 + dn:,}）；N_upper：{nu:,}→{nu:,}（{len(t)} 列合計 {NU0:,}→{nu:,}）'))
     return R, N0 + dn, nu
@@ -257,8 +280,10 @@ def plan():
     R, n_new, nu_new = rows()
     tl = GR.tail(git=False)            # 驗證 PREFIX、鏈、錨點；不查 git 歷史、不寫檔
     print(f'帳尾（實讀）：序 {tl["last_seq"]} {tl["last_code"]}；N {tl["N"]:,}；N_upper {tl["N_upper"]:,}；registry sha256 {tl["registry_sha256"]}')
-    if (str(tl['last_seq']), tl['last_code']) != TAIL or tl['N'] != N0 or tl['N_upper'] != NU0:
-        print('警告：帳尾與草稿假設（序 361 GOV06-CLOSE、6,478／12,009）不符，草稿須重編')
+    if (str(tl['last_seq']), tl['last_code']) != TAIL or tl['N'] != N0 or tl['N_upper'] != NU0 or tl['registry_sha256'] != REG_SHA0:
+        print('警告：帳尾與草稿假設（sha256 8548a338…、序 361 GOV06-CLOSE、6,478／12,009）不符，草稿須重編；append 會拒絕')
+    else:
+        print('帳本 sha256、帳尾、N／N_upper 與草稿假設相符（append 時另以完整 verify〔含 git 歷史〕重查）')
     seq, n = int(TAIL[0]), N0
     print('【dry-run：將新增的列（未寫入）】')
     for r in R:
@@ -276,7 +301,7 @@ def alt():
     print(f'  下限（S156 取 22、S152 只計有報酬的 3、S154 只計 V_BRIDGE 延伸 1、REP-S154 嚴格版不計）：N {n_new:,}；N_upper {NU0 + 22 + 3 + 1:,}')
     print(f'  C4-A 草稿口徑（+5 更正也加 N_upper，D-027 前例不採）：N_upper {nu_new + 5:,}')
     print(f'  另若 S152 登記未跑 9 格也入 N_upper：{nu_new + 9:,}；兩者皆加：{nu_new + 14:,}')
-    print('  SURGE 家族格數：F01～F04＝1,719（不含 F17）／1,931（含 F17 212）；本次 S156、S158、REP-S147、GOV07 系列 N +0，入帳後不變')
+    print('  SURGE 家族格數（總監裁定 F17 計入）：F01～F04 1,719＋F17 212＝1,931；本次 S156、S158、REP-S147、REP-S156、GOV07 系列與 F17 各列 N +0，入帳後不變')
 
 
 def write_csv(path=HERE / 'GOV08_rows_DRAFT.csv'):
@@ -300,10 +325,21 @@ def append():
     last, _ = GR.last_row()
     if (last['序'], last['題目代號']) != TAIL:
         raise GR.RegistryError(f'帳尾不是序 361 GOV06-CLOSE（現為 {last["序"]} {last["題目代號"]}），拒絕追加')
+    # MON-GOV08 M3：附加前明寫檢查帳本 sha256 與 N／N_upper（tail() 另做完整 verify，含 git 歷史）
+    tl = GR.tail()
+    if tl['registry_sha256'] != REG_SHA0 or (tl['N'], tl['N_upper']) != (N0, NU0):
+        raise GR.RegistryError(f'帳本 sha256／N／N_upper 與草稿假設不符：{tl["registry_sha256"][:8]} {tl["N"]}／{tl["N_upper"]}，拒絕追加')
+    print(f'附加前檢查通過：sha256 {tl["registry_sha256"]}；序 {tl["last_seq"]} {tl["last_code"]}；N {tl["N"]:,}／N_upper {tl["N_upper"]:,}')
     (head, nlines), seq, cum = GR.append_rows(R)
     if cum != n_new:
         raise GR.RegistryError(f'累計 N {cum} 與預期 {n_new} 不符')
-    print(dict(appended=len(R), last_seq=seq, N=cum, N_upper=nu_new, chain_head=head, lines=nlines))
+    # MON-GOV08 M4：附加後重讀帳本，重算並核對 N、N_upper 與帳尾
+    t2 = GR.tail(allow_unfrozen_tail=True)
+    if (t2['N'], t2['N_upper'], t2['last_code']) != (n_new, nu_new, CLOSE):
+        raise GR.RegistryError(f'附加後帳尾 {t2["N"]}／{t2["N_upper"]}／{t2["last_code"]} 與預期不符')
+    print(f'附加後重讀核對通過：序 {t2["last_seq"]} {t2["last_code"]}；N {t2["N"]:,}／N_upper {t2["N_upper"]:,}；新帳本 sha256 {t2["registry_sha256"]}')
+    print(dict(appended=len(R), last_seq=seq, N=t2['N'], N_upper=t2['N_upper'], chain_head=head, lines=nlines))
+    print('下一步：python3 -I -B gov03_freeze.py --label ...，再 python3 -I -B gov03_registry.py verify')
 
 
 if __name__ == '__main__':

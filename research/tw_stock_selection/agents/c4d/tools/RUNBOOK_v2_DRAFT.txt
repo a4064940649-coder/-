@@ -1,6 +1,8 @@
 【草稿】RUNBOOK v2（第十一輪：處置名單改用官方開放資料 API）。由資料組依 agents/c4d/OPENAPI_RUNBOOK_SCHED_DIFF.txt A1～A9 套用於 RUNBOOK.txt （sha256 96fa2681f84b0b59427119660032411382d8b24fe438c71335707f7b0706514d）的複本；
   RUNBOOK.txt 本身未改。MON-C4D-B4 稽核通過且總監核可後，由總監以本檔取代 RUNBOOK.txt（D-155 ⑦）。依據 D-170、D-171、D-175 ④。
   資料組另加（差異檔未列，MON 須看）：本檔末「六、上線並行期注意」與「附：盤後零股」兩段。
+  2026-12-18 晚依 D-176 ③ 修訂（明細見 agents/c4d/OPENAPI_CHANGES_v1_to_v2.txt）：(a) API 模式 3xx 一律即停、不重試；(b) 官方 API 逾時上限 120 秒；
+  (c) 並行期臨時 snap.sh 21:30 改 21:50；另第五節 5 的 --coverage 改用新寫的 c4d_disp_verify_openapi.py（D-176 ④）。
 ------------------------------------------------------------------------------------------
 C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(a)～(c)、15.1(0)；D-081～D-089）
 資料組　2026-12-09　草案（第十輪：D-089 C-1 專用上游 clone）；2026-12-?? 第十一輪：處置名單改用官方開放資料 API（D-170、D-171、PREREG v2.2 14.1(1)）。執行者待產品擁有者決定後記入 DECISIONS（D-084 ③）
@@ -25,7 +27,8 @@ C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(
 
 〇、守則（違反即作廢該時段或該日，見 15.1(0)、7.4(c)）
   1. 只跑下列排定指令；不得手動補跑、改時段、加任何未列出的參數；同一時段重跑會被工具拒絕（記 refused_duplicate），也不要試。
-  2. 處置名單工具（c4d_disp_openapi.py）沒有重試：回 3（403／429／3xx 含 307／挑戰頁）或 2（逾時、5xx）→ 不重試、不換網路、不換 UA，照記 RUN_LOG，等下一個排定時段。
+  2. 處置名單工具（c4d_disp_openapi.py）沒有重試：回 3（403／429／3xx 含 307／挑戰頁）或 2（逾時〔單次上限 120 秒〕、5xx）→ 不重試、不換網路、不換 UA，照記 RUN_LOG，等下一個排定時段。
+     開放資料 API 模式下任何 3xx（含 307）一律即停、不重試（D-176 ③(a)）；PREREG 7.1(i)「證交所 307 可重試」只適用於舊網頁端（c4d_disp_fetch.py prefreeze，MON 官方側），與本 RUNBOOK 無關。
      同一站連續 2 個交易日回 3 → 通知資料組與 MON。
   3. 只 commit 新增或追加的檔；不得改寫、刪除既有快照與紀錄；不 amend、不 rebase、不 force push。
   4. 期限：當日所有產出須在「次一交易日台北 09:00」前 commit＋push（扣休市日）；逾時的快照核對不計入、封存記缺，事後不得補做。
@@ -106,17 +109,25 @@ print(x)')
      結束碼意義：0 成功；1 解析／程式錯誤（通知資料組，不重跑）；2 未取得或拒絕（照記，不重跑）；3 被擋（照記，不重試；該站當日停止，次一交易日自動恢復）。
   3. 硬擋（403／429／3xx 含 307／挑戰頁）：該站當日停止，次一交易日第一個時段自動恢復；同一站連續 2 個交易日硬擋 → 通知資料組與 MON。
      任一市場 coverage.csv 出現 pit_gap → 當日 RUN_LOG 記「PIT 缺口」；obs_gap_run ≥ 3 → 通知資料組與 MON（≥ 5 即 8.6(d) 候選缺口）。
+     內容未變不是缺口：快照本文與前一份相同時工具照常回 0（status ok），runs.jsonl 記 same_as_prev＝true、另寫 unchanged.jsonl，coverage.csv 記 same_as_prev_window；
+     **不得**因內容相同而重跑、補跑或記「漏跑」。背景：上市 API 晚間更新時點資料不足（2026-12-18 台北 20:19、23:51 兩份上市 punish 皆 5,392 位元組、內容相同；
+     PREREG v2.2 12.3(g)），由這些紀錄逐月累積判斷。
   4. 09:00 前無法 push（網路、權限、衝突）：照記 RUN_LOG、09:00 後仍要 push（揭露用），但該日快照核對不計入、7.4 記封存缺，不得事後補做。
      衝突時只可 $GIT pull --rebase 合併他人新增的檔（本程序只追加檔，不應有內容衝突）；有衝突就停，通知資料組。
   5. 機器停機或漏跑：不補跑；RUN_LOG 記「漏跑」與原因。MON 每月用
-       $PY agents/c4d/tools/c4d_disp_verify.py --from <月初> --to <月底> --summary --coverage
-     （--coverage 與管道側改讀 disp_openapi_pipeline 為 c4d_disp_verify.py 的配套修改，OPENAPI_TOOL_SPEC 第六節，**尚未撰寫**；在那之前此指令會因未知參數失敗。）
-     核對各時段執行情形（只讀）。
+       $PY agents/c4d/tools/c4d_disp_verify_openapi.py --from <月初> --to <月底> --summary --coverage
+     核對各時段執行情形與 PIT 缺口（只讀；管道側 agents/c4d/disp_openapi_pipeline/；--coverage 另由 runs.jsonl 重算 coverage 並列出不一致；
+     obs_gap_run ≥ 3 會印「通知資料組與 MON」）。c4d_disp_verify_openapi.py 是 c4d_disp_verify.py 的配套新檔（OPENAPI_TOOL_SPEC 第六節）；
+     舊 c4d_disp_verify.py 不改、只讀舊 disp_pipeline/，不要對新管道用它。
+     15.1(0) 正式核對（MON，v2.2 窗內；不屬執行者例行）：$PY agents/c4d/tools/c4d_disp_verify_openapi.py --from 2027-01-04 --to 2027-01-22 --report <檔>
+     （官方側只計 v2.2 窗內請求：窗 1 自 2027-01-25T02:00Z；c4d_disp_fetch.py 的 PF_WINDOWS 仍寫 01-04，01-25 前請勿執行 prefreeze 官方側查詢，
+       否則會用掉該工具的窗 1 次數而核對不計入。）
 
 六、上線並行期注意（資料組另加；差異檔未列）
   1. 臨時留底 snap.sh（D-171 的 08:52、19:05，D-175 ④ 加開 21:30）與本工具都打 openapi.twse.com.tw，但不共用 .state 鎖：
-     **snap.sh 的 21:30 與本工具 21:30 時段同時刻**，兩者相鄰請求可能 < 3.2 秒。並行期間請把 snap.sh 的 21:30 改到 21:50（或停用），
-     使兩支程式不同時執行（OPENAPI_TOOL_SPEC 3.7「並行期以排程時刻錯開」）。由總監決定。
+     snap.sh 的 21:30 與本工具 21:30 時段同時刻，兩者相鄰請求可能 < 3.2 秒。**總監裁定（D-176 ③(c)）：並行期間 snap.sh 的 21:30 改到 21:50**
+     （新工具上線前不並行，屆時調整；OPENAPI_TOOL_SPEC 3.7「並行期以排程時刻錯開」）。本工具 21:30 時段兩站請求加間隔 ≥ 3.2 秒，
+     準時執行時即使兩站都等到 120 秒逾時，約 21:34 前結束，與 21:50 不重疊（cron 延遲啟動則可能重疊：資料不足，由 runs.jsonl 的 start_utc 事後檢查）。
   2. 上線前試跑目錄：$PY agents/c4d/tools/c4d_disp_openapi.py --out <試跑目錄> --init-mode forward_openapi（只寫 MODE、不發請求），之後同時段指令改 --out <試跑目錄>。
   3. 本工具第一次在固定目錄執行時會自動建立 agents/c4d/disp_openapi_pipeline/ 與 MODE（forward_openapi），不需手動建立；不得手動放入任何檔。
 

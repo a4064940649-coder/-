@@ -12,9 +12,9 @@
 時段：--slot 18:30／21:30／08:15；基準日＝執行當日（台北）；執行須在排定時刻後 2 小時內且同一台北日；沒有 retry、manual、--asof、--start/--end。
   非交易日 → 結束碼 0、不寫 runs；缺當年休市表 → 結束碼 2、不推定、不寫 runs；時段窗外 → SystemExit（0 請求、不寫 runs）。
   每時段每站一次（重複 → refused_duplicate、0 請求）；當日硬擋後該站不再請求（blocked）；每站每日實際請求上限 3。
-請求：curl -s --proto =https、不跟重導、--max-time 60、中性 UA、Accept: application/json、-D 存標頭（只記 Date、Last-Modified、ETag、
+請求：curl -s --proto =https、不跟重導、--max-time 120（官方 API 逾時上限，D-176 ③(b)）、中性 UA、Accept: application/json、-D 存標頭（只記 Date、Last-Modified、ETag、
   Content-Type、Content-Length）；相鄰請求開始時間 ≥ 3.2 秒（.state/.fetch.lock＋.last_request，沿用 c4d_disp_fetch）；順序 twse → tpex。
-判定（依序）：403／429／任何 3xx／2xx 挑戰頁／2xx text/html → hard_blocked（該站當日停止；次一交易日恢復；連續 2 交易日 → 印「通知資料組與 MON」）；
+判定（依序）：403／429／任何 3xx（含 307；API 模式一律即停、不重試，D-176 ③(a)；PREREG 7.1(i) 的 307 重試只屬舊網頁端）／2xx 挑戰頁／2xx text/html → hard_blocked（該站當日停止；次一交易日恢復；連續 2 交易日 → 印「通知資料組與 MON」）；
   curl 錯誤（含 rc 28）／5xx／其他非 200／空本文 → fail（不重試）；200 但非 JSON 陣列、列非物件、必要鍵缺、日期解析失敗 → parse_error
   （原始回應仍落檔 raw/，不產生快照、不更新 first_seen）；其餘 → ok。
 輸出（--out；全部只追加，既有檔不覆寫）：
@@ -22,7 +22,10 @@
   snapshots/<同時戳>_<market>.csv（恰為 c4d_disp_fetch.OUT_COLS 12 欄）＋ .sha256、SHA256SUMS 追加
   snapshots/<同時戳>_<market>.extra.csv（＋.sha256；不進封存）：market,code,announce_date,start_date,end_date,reason_full,n_bd_text,
       supervisory_hit,xcheck,name_full,source
-  first_seen.csv、runs.jsonl、unfetched.jsonl、vanished.jsonl、api_lag.jsonl、coverage.csv
+  first_seen.csv、runs.jsonl、unfetched.jsonl、vanished.jsonl、api_lag.jsonl、unchanged.jsonl、coverage.csv
+  內容未變（2026-12-18 晚追加）：ok 回應本文 sha 與該市場前一份 ok 相同 → runs 記 same_as_prev＝true 並追加 unchanged.jsonl（含前後兩份所屬 PIT 窗）；
+    照常寫快照、照常算 ok——**內容相同不是漏窗，不記 fail、不記 pit_gap**；coverage.csv 另記 same_as_prev_window（該窗最後一份 ok 與前一交易日窗最後一份 ok 本文相同＝1）。
+    背景：上市 API 收盤後更新時點資料不足（2026-12-18 台北 20:19、23:51 兩份上市 punish 本文相同），由此欄累積判斷。
 狀態（<out>/.state）：.fetch.lock、.last_request、.write.lock、.slot.lock（不進版控）；attempts.json、slot_runs.json（進版控）。
 結束碼：0 兩站皆 ok（或非交易日）；1 parse_error／程式錯誤；2 fail（或缺休市表）；3 hard_blocked／blocked／refused_duplicate；多種並存取最大。
 
@@ -51,6 +54,7 @@ LATE_H = 2
 DAILY_MAX_REQ = 3
 PIT_END = dt.time(9, 0)
 UA = 'c4d-disp-openapi/1.0 (research data pipeline; curl)'
+MAX_TIME_S = 120                   # 官方 API 單次逾時上限（D-176 ③(b)；原草稿 60）
 TPE = F.TPE
 OUT_COLS, KEY_COLS = F.OUT_COLS, F.KEY_COLS
 ParseError = F.ParseError
@@ -68,12 +72,12 @@ KNOWN = {'twse': {'Number', 'Date', 'Code', 'Name', 'NumberOfAnnouncement', 'Rea
 EXTRA_COLS = ['market', 'code', 'announce_date', 'start_date', 'end_date', 'reason_full', 'n_bd_text', 'supervisory_hit', 'xcheck',
               'name_full', 'source']
 COVERAGE_COLS = ['market', 'tpe_date', 'slot_1830', 'slot_2130', 'slot_0815_next', 'pit_ok', 'n_ok_slots', 'last_ok_received_utc',
-                 'gap_type', 'obs_gap_run', 'api_lag', 'computed_utc']
+                 'gap_type', 'obs_gap_run', 'api_lag', 'same_as_prev_window', 'computed_utc']
 RUN_FIELDS = ['run_id', 'tool', 'tool_sha256', 'mode', 'slot', 'slot_key', 'asof', 'is_trading_day', 'market', 'host', 'url', 'requested',
               'start_utc', 'received_utc', 'gap_prev_start_s', 'slept_s', 'http', 'ctype', 'hdr_date', 'hdr_last_modified', 'hdr_etag',
               'hdr_content_length', 'curl_rc', 'bytes', 'raw_sha256', 'raw_path', 'status', 'result', 'reason', 'n_rows', 'n_new_keys',
               'n_vanished', 'max_announce_date', 'unknown_keys', 'n_xcheck_mismatch', 'snapshot', 'snapshot_sha256',
-              'holiday_years_missing', 'n_dup_rows', 'n_api_lag', 'pid']
+              'holiday_years_missing', 'n_dup_rows', 'n_api_lag', 'same_as_prev', 'prev_raw_sha256', 'pid']
 HDR_KEEP = ('date', 'last-modified', 'etag', 'content-type', 'content-length')
 CHALLENGE = (b'cf-chl', b'captcha', b'just a moment', '安全性考量'.encode(), b'access denied', b'request rejected')
 SUPERVISORY = '監視業務督導會報'
@@ -324,11 +328,11 @@ def _parse_headers(raw):
 
 
 def curl_transport(url):
-    """發一次請求（不跟重導、--max-time 60）。回 dict(code, ctype, body, rc, err, headers)。"""
+    """發一次請求（不跟重導、--max-time MAX_TIME_S＝120）。回 dict(code, ctype, body, rc, err, headers)。"""
     with tempfile.TemporaryDirectory(prefix='c4d_oa_') as td:
         tmp, hdr = os.path.join(td, 'body'), os.path.join(td, 'hdr')
         cp = subprocess.run(['curl', '-s', '--proto', '=https', '-A', UA, '-H', 'Accept: application/json', '-D', hdr,
-                             '-o', tmp, '-w', '%{http_code}\t%{content_type}', '--max-time', '60', url],
+                             '-o', tmp, '-w', '%{http_code}\t%{content_type}', '--max-time', str(MAX_TIME_S), url],
                             capture_output=True, text=True)
         body, hraw = b'', ''
         if os.path.exists(tmp):
@@ -347,7 +351,7 @@ def classify(r):
     body = r.get('body') or b''
     head = body[:8192].lower()
     ctype = str(r.get('ctype') or '').lower()
-    if code in ('403', '429') or code.startswith('3'):
+    if code in ('403', '429') or code.startswith('3'):    # 任何 3xx（含 307）：API 模式即停、不重試（D-176 ③(a)）
         return 'hard_blocked', f'HTTP {code}'
     if code.startswith('2') and any(s.lower() in head for s in CHALLENGE):
         return 'hard_blocked', f'HTTP {code}（挑戰頁特徵）'
@@ -433,6 +437,8 @@ def compute_coverage(runs, lags, market, hol, hol_missing, now):
         if k and r.get('status') != 'refused_duplicate' and k not in status:
             status[k] = r['status']
     oks = sorted(parse_ts(r['received_utc']) for r in mr if r.get('status') == 'ok' and r.get('received_utc'))
+    sha_at = {parse_ts(r['received_utc']): r.get('raw_sha256') for r in mr if r.get('status') == 'ok' and r.get('received_utc')}
+    last_sha_by_win = {}
     lag_by_day = {}
     for x in lags:
         if x.get('market') == market:
@@ -466,9 +472,13 @@ def compute_coverage(runs, lags, market, hol, hol_missing, now):
             run += 1; gt, ogr = 'pit_gap', run
         else:
             gt, ogr = 'pending', ''
+        cur_sha = sha_at.get(in_win[-1]) if in_win else None
+        prev_sha = last_sha_by_win.get(prev_bd(d, hol))
+        same = '' if (cur_sha is None or prev_sha is None) else int(cur_sha == prev_sha)   # 內容未變：照記，不影響 pit_ok／gap_type
+        last_sha_by_win[d] = cur_sha
         out.append(dict(market=market, tpe_date=d.isoformat(), slot_1830=s1, slot_2130=s2, slot_0815_next=s3, pit_ok=int(pit_ok),
                         n_ok_slots=n_ok, last_ok_received_utc=(iso(in_win[-1]) if in_win else ''), gap_type=gt, obs_gap_run=ogr,
-                        api_lag=lag_by_day.get(d.isoformat(), 0)))
+                        api_lag=lag_by_day.get(d.isoformat(), 0), same_as_prev_window=same))
         d += dt.timedelta(days=1)
     return out
 
@@ -634,6 +644,16 @@ class Runner(F.Runner):
                                               snapshot=rec['snapshot'], detected_utc=rec['received_utc'],
                                               note='前一份 ok 快照取得於公布日 18:30 後仍無此鍵（API 未更新或漏列）'))
         rec['n_vanished'] = self.check_vanished_oa(market, prev, rows, rec) if prev else 0
+        same = bool(prev) and prev.get('raw_sha256') == rec['raw_sha256']
+        rec.update(same_as_prev=same, prev_raw_sha256=(prev.get('raw_sha256') if prev else None))
+        if same:
+            win = lambda r: (prev_bd(dt.date.fromisoformat(r['slot_key'][:10]), self.hol) if r.get('slot') == '08:15'
+                             else dt.date.fromisoformat(r['slot_key'][:10])).isoformat()
+            self.append('unchanged.jsonl', dict(market=market, raw_sha256=rec['raw_sha256'], prev_snapshot=prev['snapshot'],
+                                                prev_received_utc=prev['received_utc'], prev_slot_key=prev.get('slot_key'), prev_window=win(prev),
+                                                snapshot=rec['snapshot'], received_utc=rec['received_utc'], slot_key=skey, window=win(rec),
+                                                cross_window=win(prev) != win(rec),
+                                                note='本文與前一份 ok 相同（API 未更新或確無新公告，資料不足以區分）；照常計 ok，不是漏窗'))
         self.append('runs.jsonl', rec)
         return 0, rows
 

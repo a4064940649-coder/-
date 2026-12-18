@@ -19,6 +19,7 @@ class _NoSubprocess:
 
 
 # 防呆：測試期間關掉真傳輸層與 subprocess（任何未注入假傳輸層的路徑都會直接失敗，不會連網）
+_REAL_CURL = O.curl_transport        # 只供 D-176 ③(b) 參數測試在「假 subprocess」下呼叫（不執行 curl）
 O.subprocess = _NoSubprocess()
 O.curl_transport = _no_net
 O.main.__defaults__ = (None, _no_net, time.time, time.sleep, O.HOLIDAY_DIR)
@@ -357,7 +358,37 @@ class TestRun(Base):
     def test_neutral_ua_no_redirect(self):
         self.assertNotIn('Mozilla', O.UA)
         src = rd(os.path.abspath(O.__file__))
-        self.assertNotIn("'-L'", src); self.assertIn("'--proto', '=https'", src); self.assertIn("'--max-time', '60'", src)
+        self.assertNotIn("'-L'", src); self.assertIn("'--proto', '=https'", src); self.assertIn("'--max-time', str(MAX_TIME_S)", src); self.assertEqual(O.MAX_TIME_S, 120)   # D-176 ③(b)
+
+    def test_D176a_every_3xx_hard_stop_no_retry(self):
+        """D-176 ③(a)：API 模式任何 3xx（含 307）即停、不重試；同時段只發 1 次，當日後續時段 0 請求。"""
+        for code in ('300', '301', '302', '303', '304', '305', '307', '308', '399'):
+            self.assertEqual(O.classify(resp(code, b''))[0], 'hard_blocked', code)
+        tr = FakeTransport(seq={TW_HOST: [resp('307', b'')]}, default={TW_HOST: resp(body=fixtures()['twse']), TP_HOST: resp(body=fixtures()['tpex'])})
+        self.assertEqual(self.slot(tr, 2026, 12, 21, 18, 30), 3)
+        self.assertEqual(tr.n(TW_HOST), 1)                                       # 沒有同時段重試
+        self.assertEqual(self.slot(tr, 2026, 12, 21, 21, 30), 3)
+        self.assertEqual(tr.n(TW_HOST), 1)
+
+    def test_D176b_curl_args_timeout_120(self):
+        """D-176 ③(b)：實際組出的 curl 參數含 --max-time 120、不含 -L（以假 subprocess 擷取，不執行 curl）。"""
+        seen = {}
+
+        class _Cap:
+            @staticmethod
+            def run(args, **kw):
+                seen['args'] = args
+                class R:
+                    stdout, stderr, returncode = '200\tapplication/json', '', 0
+                return R()
+        old = O.subprocess
+        try:
+            O.subprocess = _Cap()
+            r = _REAL_CURL('https://openapi.twse.com.tw/v1/announcement/punish')
+        finally:
+            O.subprocess = old
+        a = seen['args']
+        self.assertEqual(a[a.index('--max-time') + 1], '120'); self.assertNotIn('-L', a); self.assertEqual(r['code'], '200')
 
     def test_T4_hard_block_variants(self):
         cases = [resp('307', b''), resp('302', b''), resp('403', b'x'), resp('429', b'x'), resp('200', b'<html>hi</html>', ctype='text/html; charset=utf-8'),
@@ -461,6 +492,29 @@ class TestRun(Base):
         self.slot(tr, 2026, 12, 22, 18, 30); self.slot(tr, 2026, 12, 22, 21, 30); self.slot(tr, 2026, 12, 23, 8, 15)
         tw = self.cov()[('twse', '2026-12-22')]
         self.assertEqual((tw['gap_type'], tw['n_ok_slots']), ('none', '3'))
+
+    def test_unchanged_content_across_windows_is_not_a_gap(self):
+        """2026-12-18 晚上市 punish 20:19 與 23:51 本文相同：內容未變照計 ok、記 unchanged.jsonl 與 same_as_prev_window，不判漏窗。"""
+        same = resp(body=fixtures()['twse'])
+        tr = FakeTransport(default={TW_HOST: same, TP_HOST: resp(body=b'[]')})
+        self.assertEqual(self.slot(tr, 2026, 12, 21, 18, 30), 0)
+        self.assertEqual(self.slot(tr, 2026, 12, 21, 21, 30), 0)                   # 同窗相同
+        self.assertEqual(self.slot(tr, 2026, 12, 22, 8, 15), 0)
+        self.assertEqual(self.slot(tr, 2026, 12, 22, 18, 30), 0)                   # 跨窗相同
+        self.slot(tr, 2026, 12, 23, 8, 15)
+        tw = [r for r in self.runs() if r['market'] == 'twse']
+        self.assertEqual([r['status'] for r in tw], ['ok'] * 5)
+        self.assertEqual([r['same_as_prev'] for r in tw], [False, True, True, True, True])
+        u = [x for x in jl(os.path.join(self.d, 'unchanged.jsonl')) if x['market'] == 'twse']
+        self.assertEqual([(x['prev_window'], x['window'], x['cross_window']) for x in u],
+                         [('2026-12-21', '2026-12-21', False), ('2026-12-21', '2026-12-21', False), ('2026-12-21', '2026-12-22', True),
+                          ('2026-12-22', '2026-12-22', False)])
+        c = self.cov()
+        self.assertEqual((c[('twse', '2026-12-21')]['same_as_prev_window'], c[('twse', '2026-12-21')]['gap_type']), ('', 'none'))
+        self.assertEqual((c[('twse', '2026-12-22')]['same_as_prev_window'], c[('twse', '2026-12-22')]['gap_type'],
+                          c[('twse', '2026-12-22')]['pit_ok']), ('1', 'none', '1'))
+        self.assertNotIn('pit_gap', {v['gap_type'] for v in c.values()})
+        self.assertEqual(jl(os.path.join(self.d, 'unfetched.jsonl')), [])
 
     def test_T9_five_day_obs_gap_run(self):
         tr = FakeTransport(default={TW_HOST: resp('503'), TP_HOST: resp(body=b'[]')})

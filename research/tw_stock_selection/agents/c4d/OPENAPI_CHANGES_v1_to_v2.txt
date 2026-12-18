@@ -1,0 +1,93 @@
+C4-D 開放資料 API 工具：v1（D-176 收件版）→ v2（2026-12-18 晚修訂）變更清單
+==========================================================================================================
+資料組　2026-12-18（台北）。依 DECISIONS D-176 ③（總監裁定 (a)(b)(c)）、④（尚缺三項），及協調者同晚補充（上市 API 晚間更新時點）。
+全部離線完成：未連網、未發任何請求；未動 DECISIONS.md；未 commit／push；git 只對 raw/jb7k6295r7-bot_tw-stock-data 做唯讀 cat-file
+（GIT_NO_LAZY_FETCH=1、--no-optional-locks；clone 目錄樹 mtime／大小清單 md5 測前測後相同 728d7249…）。
+既有檔（c4d_disp_fetch.py、c4d_disp_verify.py、RUNBOOK.txt、OPENAPI_TOOL_SPEC.txt、snap.sh 等）一律未改。**全部仍為草稿，待 MON-C4D-B4 稽核。**
+
+------------------------------------------------------------------------------------------
+一、新增檔
+------------------------------------------------------------------------------------------
+1. agents/c4d/tools/c4d_disp_verify_openapi.py（D-176 ④ 第 1 項；OPENAPI_TOOL_SPEC 第六節）
+   c4d_disp_verify.py 的配套新檔，介面相同（--from/--to/--markets/--report/--summary），另加 --coverage。
+   - 管道側改讀 agents/c4d/disp_openapi_pipeline/（MODE forward_openapi）；合格條件用 c4d_disp_openapi.forward_schedule_check
+     （18:30／21:30／08:15）＋ slot_key＝"<asof>|<slot>"；G-1 commit 期限、sha 核對沿用 c4d_disp_verify 的函式（import，不重寫）。
+   - G-2 v2.2 口徑：同站同時段實際請求 > 1 次 → 該時段作廢（舊工具為 >4 次或排定執行 >1 次）。
+   - 官方側：只計 v2.2 三窗內的 prefreeze 快照（V22_WINDOWS，窗 1 自 2027-01-25T02:00Z）；舊窗 1（01-04）內但早於 01-25 者列份數不計入；
+     查詢迄日早於「--to 的次一交易日」時只印警示（網頁端依處置期間篩選）。
+   - --coverage：coverage.csv 每 (market, tpe_date) 最後一列的 gap_type 分布、pit_gap 日、最長 obs_gap_run、api_lag、內容同前一窗日數、
+     vanished、unfetched；並由 runs.jsonl 以 compute_coverage 重算比對（不一致／停在 pending／重算有紀錄無）；obs_gap_run ≥3 印「通知資料組與 MON」、≥5 印「8.6(d) 候選缺口」。
+   - --report 檔已存在即拒絕（不覆寫；舊工具為覆寫）。
+2. agents/c4d/tools/test_c4d_disp_verify_openapi.py：16 項（管道側以 c4d_disp_openapi 假傳輸層實跑產生；官方側手造；commit 時間注入；全離線）。
+3. 本檔。
+
+------------------------------------------------------------------------------------------
+二、窗 1 起始日（D-176 ④ 第 2 項）——查核結果
+------------------------------------------------------------------------------------------
+  - 事實更正：「01-25」不在 c4d_disp_openapi.py（該工具無 prefreeze 模式、無窗常數），而在 PREREG_v2.2_DRAFT.txt 7.1(i)／15.1(0)（出自 v2.2 差異第 7 項 B）；
+    「01-04」在 c4d_disp_fetch.py PF_WINDOWS 與 PREREG v2.1 7.1(i)。
+  - 判定：**01-25 正確**。v2.1 的 01-04 是配合「2026-12 整月」核對期間；D-175 ③ 改為公告日 2027-01-04～01-22 後，01-04 02:00 UTC（台北 10:00）
+    期間內公告尚未發生，查詢不可能涵蓋；01-22（五）公告者最早 01-25（一）起日，須其後查詢。01-25～01-29T16:00Z 仍容得 4 次相隔 24 小時的請求。
+  - 修正落點（新檔）：c4d_disp_verify_openapi.py V22_WINDOWS 以 01-25 判定官方側；PREREG v2.2 7.1(i) 增【窗 1 起始日核對】段寫明理由與「MON 不得於 01-25 02:00Z 前執行 prefreeze」。
+  - 未改：c4d_disp_fetch.py PF_WINDOWS 仍 01-04（既有檔）。風險：若有人 01-25 前執行 prefreeze，會用掉該工具窗 1 的 4 次額度且不計入核對 → RUNBOOK v2 第五節 5 已註明。是否另案改 c4d_disp_fetch.py 交 MON／總監。
+
+------------------------------------------------------------------------------------------
+三、修改檔（今晚草稿，均列於 D-176；依任務指示直接改）
+------------------------------------------------------------------------------------------
+A. agents/c4d/tools/c4d_disp_openapi.py
+   (a) D-176 ③(a)：classify 本已「任何 3xx → hard_blocked」，加註並在 docstring 寫明 API 模式 3xx（含 307）即停不重試、7.1(i) 307 重試只屬舊網頁端。行為不變。
+   (b) D-176 ③(b)：新增常數 MAX_TIME_S＝120，curl --max-time 60 → 120。
+   (c) 內容未變（協調者補充）：ok 快照本文 sha 與該市場前一份 ok 相同 → runs.jsonl 新欄 same_as_prev、prev_raw_sha256；追加 unchanged.jsonl
+       （前後兩份所屬 PIT 窗、cross_window）；coverage.csv 新欄 same_as_prev_window（在 api_lag 後；該窗最後一份 ok 與前一交易日窗最後一份 ok 相同＝1，缺一方＝空）。
+       照常寫快照、計 ok，不影響 pit_ok／gap_type——內容相同不誤判漏窗。coverage.csv 欄位由 12 欄變 13 欄（尚無正式產出檔，無相容問題）。
+B. agents/c4d/tools/test_c4d_disp_openapi.py：--max-time 斷言改 120；新增 3 項（所有 3xx 即停且同時段只 1 次請求；以假 subprocess 擷取實際 curl 參數含 --max-time 120、無 -L；
+   內容未變跨窗不判缺口）。38 → 41 項。
+C. agents/c4d/PREREG_v2.2_DRAFT.txt
+   - 版本紀錄加 D-176 修訂說明。
+   - 7.1(i)：「只有證交所 307 可重試」→「只有證交所網頁端 307 可重試；此容許只適用於舊網頁端 prefreeze，不適用於任何開放資料 API 請求（D-176 ③(a)）」；
+     增【窗 1 起始日核對】段（見第二節）。
+   - 12.3：增 (g)「上市 API 晚間更新時點：資料不足」——12-18 台北 20:19、23:51 上市 punish 皆 5,392 B、sha cb7d6e30…、公告日最大 12-17（上櫃兩份亦相同但已含 12-18）；
+     無法區分不更新／晚更新與確無新公告；內容相同照計成功、不算漏窗；累積前不推定。
+   - 14.1(1)：「請求規則（兩種模式皆同）」→「開放資料 API 模式」；3xx（含 307）一律即停不重試；逾時上限 60 → 120 秒；另述 prefreeze 仍依 7.1(i)。
+     （解決 17.12 原列「差異檔內部矛盾」。）
+   - 14.1(6)：增 same_as_prev_window、unchanged.jsonl 定義（只揭露，不算缺口）。
+   - 15.1(0)：官方側網頁端 120 秒句改註「D-176 ③(b) 裁定對象為官方 API；網頁端是否同適用：資料不足，仍待確認」（c4d_disp_fetch.py 仍 --max-time 60）。
+   - 15.2：「403／429／3xx／挑戰頁即停」改為分述兩種模式，並列入官方 API 逾時上限 120 秒。
+   - 17.12：增 D-176 ③(a)、③(b)、④ 窗 1、上市 API 更新時點四列；「差異檔內部矛盾」列標為已裁定解決；「未改」列更新 PF_WINDOWS 說明。
+D. agents/c4d/tools/RUNBOOK_v2_DRAFT.txt
+   - 檔頭加修訂說明；〇.2 寫明 API 模式 3xx 即停、逾時上限 120 秒、7.1(i) 307 重試只屬舊網頁端。
+   - 五.3 增「內容未變不是缺口、不得重跑／補跑／記漏跑」與上市 API 更新時點資料不足。
+   - 五.5 --coverage 指令改為 c4d_disp_verify_openapi.py（刪「尚未撰寫」註）；增 15.1(0) 正式核對指令與「01-25 前勿執行 prefreeze」。
+   - 六.1 snap.sh 21:30 → 21:50 由「由總監決定」改為已裁定（D-176 ③(c)）；註明 cron 延遲時可能重疊（資料不足，事後以 start_utc 檢查）。
+E. agents/c4d/OPENAPI_SCHED_PROMPTS_DRAFT.txt
+   - 共同前文第 3 句：任何 3xx 含 307 即停、逾時上限 120 秒。
+   - 並行期 snap.sh 21:30 → 21:50 改為已裁定；新增 E 段（只改 cron 為 CRON_TZ=Asia/Taipei 50 21 * * 1-5，提示不改；該排程 ID：資料不足）。
+   - C 段並行期避開時段：21:50 那支取 21:45～22:00。B1（08:15）回報加「內容相同照常為取得，不是缺口、不得重跑」。
+F. agents/oddlot_openapi/oddlot_snap.py（D-176 ④ 第 3 項；不屬 C4-D）
+   - 新增 --date-check［--check-date T］：OPENAPI_ODDLOT_SPEC 2.4 離線價格帶核對接上本機日 K。最後狀態 ∈ {candidate, confirmed_sha, changed_overnight, unresolved}
+     的 T，取 T 與 T−1（休市日檔）上市收盤、T 參考價＝收盤－漲跌價差，呼叫既有 price_band_check，追加 method＝date_check 列（confirmed／ambiguous）；
+     changed_overnight 兩份皆核，恰一份 confirmed 才 confirmed。
+   - 日 K 來源（只讀）：(1) raw/tsd_extra/daily/<年>/<年-月>.parquet（_parts.tsv 有記 sha256 者須相符，否則視為缺）；
+     (2) raw/jb7k6295r7-bot_tw-stock-data 的 refs/heads/main:data/universe/daily/<T>.csv，只用 git --no-optional-locks -c gc.auto=0 -c maintenance.auto=false cat-file，
+     環境 GIT_NO_LAZY_FETCH=1、GIT_OPTIONAL_LOCKS=0（不 fetch、不 checkout、不寫 index）。取不到 → 不寫列、印「日 K 缺」（不推定）。
+   - 快照本文 sha 須與 oddlot_days.csv 相符，否則略過。輸出只含比例與中位數，不含價格。
+   - D-176 ③(b) 同步：--max-time 60 → 120（沿用 c4d_disp_openapi.MAX_TIME_S；零股亦為官方 API）；docstring 寫明 3xx 即停。
+   - 現況：本機日 K parquet 只到 2026-12-11、clone 只到 2026-12-03 → 12-18 舊檔核對結果為「日 K 缺」，仍 unresolved（與規格 2.6 一致）。
+G. agents/oddlot_openapi/test_oddlot_snap.py：main 預設改為不讀真日 K、不呼叫 git；新增 9 項（parquet confirmed 且不寫價格、ambiguous、日 K 缺不寫列、
+   _parts.tsv sha 不符視為缺、git 後備的唯讀參數與環境、changed_overnight 選定、快照竄改略過與舊檔路徑、CLI 拒絕、真實日 K 唯讀冒煙）。10 → 19 項。
+
+------------------------------------------------------------------------------------------
+四、測試（全部離線；台北 2026-12-19 00:00 後執行，避開 23:15～23:59）
+------------------------------------------------------------------------------------------
+  新／草稿：test_c4d_disp_openapi 41 項、test_c4d_disp_verify_openapi 16 項、test_oddlot_snap 19 項 → 76 項全過。
+  既有（未改）：test_c4d_disp 51、test_c4d_archive 16、test_c4d_list 14、test_c4d_e50 7 → 88 項全過。合計 164 項、0 失敗。
+  測後確認：未建立 agents/c4d/disp_openapi_pipeline/、agents/oddlot_openapi/pipeline/；上游 clone 目錄樹清單 md5 不變。
+
+------------------------------------------------------------------------------------------
+五、未決／交 MON
+------------------------------------------------------------------------------------------
+  1. c4d_disp_fetch.py PF_WINDOWS 窗 1 仍 01-04、--max-time 60：既有檔未改；是否另案修改由 MON／總監定。
+  2. 15.1(0) 官方側網頁端逾時是否同為 120 秒：資料不足，仍【待確認】。
+  3. 上市 API 晚間更新時點：資料不足，由 runs.jsonl、unchanged.jsonl、coverage.csv same_as_prev_window 逐月累積。
+  4. D-175 ④ 臨時 21:30 排程的 ID 不在 repo：資料不足，總監以排程工具查明後改 21:50。
+  5. 舊 c4d_disp_verify.py 的官方側窗仍沿 PF_WINDOWS（01-04）；對新管道請一律用 c4d_disp_verify_openapi.py。

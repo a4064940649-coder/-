@@ -7,7 +7,8 @@
 時段：--slot 19:05（交易日 T 晚間主收，候選日 T）／08:52（次一交易日 T' 早上確認，候選日＝T' 的前一交易日）；
   排定後 2 小時內且同一台北日；每時段一次（重複 → refused_duplicate、0 請求）；非交易日、缺當年休市表 → 拒絕、不寫紀錄。
 請求規則同 c4d_disp_openapi（OPENAPI_TOOL_SPEC 3.7、4.1、4.2）：本工具自己的 .state/.fetch.lock，間隔 ≥ 3.2 秒；不跟重導；中性 UA；
-  403／429／3xx／挑戰頁 → 當日停止；逾時、5xx → 不重試；--max-time 60；存 Date／Last-Modified／ETag 標頭。每日請求上限 2。
+  403／429／任何 3xx（含 307；API 模式一律即停、不重試，D-176 ③(a)）／挑戰頁 → 當日停止；逾時、5xx → 不重試；
+  --max-time 120（官方 API 逾時上限，D-176 ③(b)；沿用 c4d_disp_openapi.MAX_TIME_S）；存 Date／Last-Modified／ETag 標頭。每日請求上限 2。
 輸出（--out；只追加）：raw/<UTC 毫秒時戳>Z_twt53u.json.gz（gzip mtime=0，原樣）＋ .sha256；runs.jsonl；unfetched.jsonl；
   oddlot_days.csv（trade_date_candidate, snapshot, raw_sha256, slot, method, status, decided_utc, note；一律追加，同一 trade_date 以最後一列為準）。
   **不輸出任何價格**；終端只印一行摘要（列數、有成交列數、狀態）。
@@ -15,7 +16,12 @@
   19:05：候選 T；Last-Modified 早於 T 14:30（台北）或本文 sha 同「前一個已指派交易日」→ stale（T 暫列未定）；否則 candidate。
   08:52：T 晚間為 candidate 且 sha 相同 → confirmed_sha；不同 → changed_overnight（兩份都保留，待 2.4 決定）；
          T 晚間 stale／缺：sha 與前一指派日不同 → candidate（method＝morning_late_update），相同 → stale。
-  2.4 價格帶核對（confirmed／ambiguous）：price_band_check()，離線、事後；讀本機日 K 的 date_check 程式未寫（另案，見 README 段）。
+  2.4 價格帶核對（confirmed／ambiguous）：--date-check（離線、事後；D-176 ④）。對最後狀態 ∈ {candidate, confirmed_sha, changed_overnight, unresolved}
+      的交易日 T，讀本機日 K（只讀）取 T 與 T−1（休市日檔）的上市收盤、T 參考價＝收盤－漲跌價差（同 ARCHIVE_FORMAT），以 price_band_check() 判定並追加一列
+      （method＝date_check）。日 K 來源依序：(1) raw/tsd_extra/daily/<年>/<年-月>.parquet（只讀開檔；_parts.tsv 有記 sha256 者須相符）；
+      (2) raw/jb7k6295r7-bot_tw-stock-data 的 refs/heads/main:data/universe/daily/<T>.csv，只用 git --no-optional-locks cat-file，
+      環境 GIT_NO_LAZY_FETCH=1、GIT_OPTIONAL_LOCKS=0、gc.auto=0、maintenance.auto=false（不 fetch、不 checkout、不寫 index、不動 clone 工作目錄狀態）。
+      T 或 T−1 日 K 皆取不到 → 不寫列、印「日 K 缺」（不推定）。快照本文 sha 須與 oddlot_days.csv 相符，否則略過。終端與紀錄只含比例與中位數，不含任何價格。
 結束碼：0 ok（或非交易日）；1 parse_error；2 fail（或缺休市表）；3 hard_blocked／blocked／refused_duplicate。
 
 用法：
@@ -24,9 +30,11 @@
   python3 -I -B agents/oddlot_openapi/oddlot_snap.py --out agents/oddlot_openapi/pipeline \\
       --register-legacy agents/c4d/disp_openapi/raw/20261218T122058Z_twse_oddlot_afterhours.json --legacy-date 2026-12-18
   python3 -I -B agents/oddlot_openapi/oddlot_snap.py --offline-parse FILE      （離線：只印列數，不發請求）
+  python3 -I -B agents/oddlot_openapi/oddlot_snap.py --out agents/oddlot_openapi/pipeline --date-check [--check-date 2026-12-18]
+      （離線：2.4 價格帶核對；不發請求；只追加 oddlot_days.csv 結果列）
 """
 from __future__ import annotations
-import argparse, csv, datetime as dt, email.utils, gzip, hashlib, json, os, re, statistics, sys, time, urllib.parse
+import argparse, csv, datetime as dt, email.utils, gzip, hashlib, io, json, os, re, statistics, subprocess, sys, time, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))                      # research/tw_stock_selection
@@ -46,17 +54,21 @@ KNOWN = {'Code', 'Name', 'TradeVolume', 'Transaction', 'TradeValue', 'TradePrice
          'BestAskVolume'}
 DAY_COLS = ['trade_date_candidate', 'snapshot', 'raw_sha256', 'slot', 'method', 'status', 'decided_utc', 'note']
 ASSIGNED = ('candidate', 'confirmed_sha', 'changed_overnight', 'confirmed')
+CHECKABLE = ('candidate', 'confirmed_sha', 'changed_overnight', 'unresolved')   # 2.4 待核對（最後一列狀態）
+DAILY_DIR = os.path.join(ROOT, 'raw', 'tsd_extra', 'daily')                    # 本機日 K（只讀）
+UPSTREAM_CLONE = os.path.join(ROOT, 'raw', 'jb7k6295r7-bot_tw-stock-data')     # 上游 clone（只讀；git cat-file）
+GIT_ENV = {'GIT_NO_LAZY_FETCH': '1', 'GIT_OPTIONAL_LOCKS': '0', 'GIT_TERMINAL_PROMPT': '0'}
 iso, parse_ts, tpe_date = F.iso, F.parse_ts, F.tpe_date
 ParseError = F.ParseError
 
 
 def curl_transport(url):
-    """同 c4d_disp_openapi.curl_transport（不跟重導、--max-time 60、-D 存標頭），只換 UA。"""
-    import subprocess, tempfile
+    """同 c4d_disp_openapi.curl_transport（不跟重導、--max-time 120、-D 存標頭），只換 UA。"""
+    import tempfile
     with tempfile.TemporaryDirectory(prefix='oddlot_') as td:
         tmp, hdr = os.path.join(td, 'body'), os.path.join(td, 'hdr')
         cp = subprocess.run(['curl', '-s', '--proto', '=https', '-A', UA, '-H', 'Accept: application/json', '-D', hdr,
-                             '-o', tmp, '-w', '%{http_code}\t%{content_type}', '--max-time', '60', url], capture_output=True, text=True)
+                             '-o', tmp, '-w', '%{http_code}\t%{content_type}', '--max-time', str(O.MAX_TIME_S), url], capture_output=True, text=True)
         body, hraw = b'', ''
         if os.path.exists(tmp):
             with open(tmp, 'rb') as fh:
@@ -188,6 +200,85 @@ def price_band_check(trades, ref, close_t, close_prev):
     return ('confirmed' if ok else 'ambiguous'), st
 
 
+# ------------------------------------------------------------------ 2.4 日 K（只讀）
+def _f(x):
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if v == v else None
+
+
+def _rows_to_map(rows):
+    """[(code, market, close, change)] → {code: (close, change)}，只取上市、close 與 change 皆有值者。"""
+    out = {}
+    for code, market, close, change in rows:
+        c, ch = _f(close), _f(change)
+        if str(market) == 'twse' and c is not None and ch is not None:
+            out[str(code)] = (c, ch)
+    return out
+
+
+def daily_parquet(day, daily_dir=DAILY_DIR):
+    """raw/tsd_extra/daily/<年>/<年-月>.parquet 中 day 的上市列；檔不在、無 pyarrow、sha 與 _parts.tsv 不符或當日無列 → None。只讀。"""
+    d = dt.date.fromisoformat(str(day))
+    path = os.path.join(daily_dir, f'{d.year}', f'{d:%Y-%m}.parquet')
+    if not os.path.isfile(path):
+        return None
+    parts = os.path.join(daily_dir, f'{d.year}', '_parts.tsv')
+    if os.path.isfile(parts):
+        want = None
+        with open(parts, encoding='utf-8') as fh:
+            for line in fh:
+                f = line.rstrip('\n').split('\t')
+                if f and f[0] == os.path.basename(path) and len(f) >= 5:
+                    want = f[4]
+        if want:
+            with open(path, 'rb') as fh:
+                if hashlib.sha256(fh.read()).hexdigest() != want:
+                    return None
+    try:
+        import pyarrow.parquet as pq
+    except ImportError:
+        return None
+    t = pq.read_table(path, columns=['date', 'code', 'market', 'close', 'change'], filters=[('date', '=', d)])
+    if t.num_rows == 0:
+        return None
+    c = t.to_pydict()
+    return _rows_to_map(zip(c['code'], c['market'], c['close'], c['change']))
+
+
+def daily_git(day, clone=UPSTREAM_CLONE, run=None):
+    """上游 clone 的 refs/heads/main:data/universe/daily/<day>.csv（git cat-file；不補抓、不寫鎖、不動工作目錄）。取不到 → None。"""
+    if not os.path.isdir(clone):
+        return None
+    run = run or subprocess.run
+    cmd = ['git', '--no-optional-locks', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-C', clone,
+           'cat-file', 'blob', f'refs/heads/main:data/universe/daily/{dt.date.fromisoformat(str(day))}.csv']
+    try:
+        cp = run(cmd, capture_output=True, timeout=60, env=dict(os.environ, **GIT_ENV))
+    except Exception:
+        return None
+    if cp.returncode != 0 or not cp.stdout:
+        return None
+    out = cp.stdout.decode('utf-8-sig') if isinstance(cp.stdout, bytes) else cp.stdout
+    rows = list(csv.DictReader(io.StringIO(out)))
+    m = _rows_to_map((r.get('stock_id') or r.get('code'), r.get('market'), r.get('close'), r.get('change'))
+                     for r in rows if str(r.get('date', ''))[:10] == str(day))
+    return m or None
+
+
+def daily_twse(day, daily_dir=DAILY_DIR, clone=UPSTREAM_CLONE, git_run=None):
+    """回 (map, 來源) 或 (None, '日 K 缺')。"""
+    m = daily_parquet(day, daily_dir)
+    if m:
+        return m, 'parquet'
+    m = daily_git(day, clone, git_run)
+    if m:
+        return m, 'git'
+    return None, '日 K 缺'
+
+
 class Runner(F.Runner):
     def __init__(self, out, transport=curl_transport, clock=time.time, sleep=time.sleep, hol=None):
         self.out, self.mode = out, resolve_mode(out)
@@ -294,6 +385,65 @@ class Runner(F.Runner):
                           note='snap.sh 首份；無標頭；source_path 參照，不搬不改（OPENAPI_ODDLOT_SPEC 2.6、3.6）'))
         return sha
 
+    def load_snapshot(self, snap, sha):
+        """oddlot_days.csv 的 snapshot（相對 --out；舊檔為相對 repo 研究目錄）→ 本文 bytes；sha 不符或不存在 → None。"""
+        for base in (self.out, ROOT):
+            p = os.path.join(base, snap)
+            if os.path.isfile(p):
+                with open(p, 'rb') as fh:
+                    body = fh.read()
+                if p.endswith('.gz'):
+                    body = gzip.decompress(body)
+                return body if hashlib.sha256(body).hexdigest() == sha else None
+        return None
+
+    def date_check(self, hol, only=None, daily_dir=DAILY_DIR, clone=UPSTREAM_CLONE, git_run=None):
+        """2.4（離線）：對最後狀態 ∈ CHECKABLE 的交易日核對；回 [(T, 結果, 說明)]。只追加結果列，不改舊列。"""
+        days = self.days()
+        by = {}
+        for r in days:
+            by.setdefault(r['trade_date_candidate'], []).append(r)
+        out = []
+        for T in sorted(by):
+            if only and T != only:
+                continue
+            rows = by[T]
+            if rows[-1]['status'] not in CHECKABLE:
+                continue
+            Td = dt.date.fromisoformat(T)
+            if not F.is_bd(Td, hol):
+                out.append((T, 'skip', '候選日不是交易日（休市日檔）：不推定')); continue
+            Tp = O.prev_bd(Td, hol)
+            kT, srcT = daily_twse(T, daily_dir, clone, git_run)
+            kP, srcP = daily_twse(Tp.isoformat(), daily_dir, clone, git_run)
+            if kT is None or kP is None:
+                out.append((T, 'skip', f'日 K 缺（T {T}：{srcT}；T−1 {Tp}：{srcP}）：不推定、不寫列')); continue
+            ref = {c: v[0] - v[1] for c, v in kT.items()}
+            close_t = {c: v[0] for c, v in kT.items()}
+            close_p = {c: v[0] for c, v in kP.items()}
+            if rows[-1]['status'] == 'changed_overnight':
+                snaps = [r for r in rows if r['method'] in ('evening', 'morning_confirm') and r['snapshot']][-2:]
+            else:
+                snaps = [r for r in rows if r['snapshot'] and r['status'] in CHECKABLE][-1:]
+            res = []
+            for r in snaps:
+                body = self.load_snapshot(r['snapshot'], r['raw_sha256'])
+                if body is None:
+                    continue
+                trades = [(x.get('Code'), x.get('TradePrice')) for x in json.loads(body.decode('utf-8-sig')) if isinstance(x, dict)]
+                st, stats = price_band_check(trades, ref, close_t, close_p)
+                res.append((r, st, stats))
+            if not res:
+                out.append((T, 'skip', '快照不存在或本文 sha 與 oddlot_days.csv 不符：不推定、不寫列')); continue
+            conf = [x for x in res if x[1] == 'confirmed']
+            pick = conf[0] if len(conf) == 1 else res[-1]
+            status = 'confirmed' if len(conf) == 1 else 'ambiguous'
+            stats = dict(pick[2], source=f'T:{srcT},T-1:{srcP}', prev_trade_date=Tp.isoformat(), n_snapshots=len(res),
+                         n_confirmed=len(conf))
+            self.append_date_check(T, status, stats, pick[0]['snapshot'], pick[0]['raw_sha256'])
+            out.append((T, status, f'n={stats["n"]} out_ratio={stats["out_ratio"]} 快照 {len(res)} 份、confirmed {len(conf)} 份；來源 {stats["source"]}'))
+        return out
+
     def append_date_check(self, trade_date, status, stats, snapshot='', sha=''):
         """2.4 結果追加一列（confirmed／ambiguous）；stats 只含比例與中位數。"""
         if status not in ('confirmed', 'ambiguous'):
@@ -302,7 +452,8 @@ class Runner(F.Runner):
                           decided_utc=iso(self.now()), note=json.dumps(stats, ensure_ascii=False)))
 
 
-def main(argv=None, transport=curl_transport, clock=time.time, sleep=time.sleep, holiday_dir=F.HOLIDAY_DIR):
+def main(argv=None, transport=curl_transport, clock=time.time, sleep=time.sleep, holiday_dir=F.HOLIDAY_DIR, daily_dir=DAILY_DIR,
+         clone=UPSTREAM_CLONE, git_run=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--out')
     ap.add_argument('--init-mode', choices=(MODE,))
@@ -310,6 +461,8 @@ def main(argv=None, transport=curl_transport, clock=time.time, sleep=time.sleep,
     ap.add_argument('--register-legacy', metavar='FILE')
     ap.add_argument('--legacy-date')
     ap.add_argument('--offline-parse', metavar='FILE')
+    ap.add_argument('--date-check', action='store_true', help='離線 2.4 價格帶核對（讀本機日 K，只讀；不發請求）')
+    ap.add_argument('--check-date', help='--date-check 只核對此交易日')
     a = ap.parse_args(argv)
     if a.offline_parse:
         with open(a.offline_parse, 'rb') as fh:
@@ -322,6 +475,23 @@ def main(argv=None, transport=curl_transport, clock=time.time, sleep=time.sleep,
             return 1
     if not a.out:
         raise SystemExit('須指定 --out')
+    if a.check_date and not a.date_check:
+        raise SystemExit('--check-date 只用於 --date-check')
+    if a.date_check:
+        if a.slot or a.init_mode or a.register_legacy:
+            raise SystemExit('拒絕：--date-check 不可與 --slot／--init-mode／--register-legacy 併用')
+        R = Runner(a.out, transport=transport, clock=clock, sleep=sleep)
+        ds = [r['trade_date_candidate'] for r in R.days()] or [tpe_date(R.now()).isoformat()]
+        ys = sorted({int(x[:4]) for x in ds})
+        hol, missing = F.load_holidays(range(ys[0] - 1, ys[-1] + 1), holiday_dir)
+        if set(ys) & set(missing):
+            print(f'拒絕：缺 {sorted(set(ys) & set(missing))} 年休市表，無法定 T−1（不推定）'); return 2
+        res = R.date_check(hol, a.check_date, daily_dir, clone, git_run)
+        for T, st, note in res:
+            print(f'{T} {st}：{note}')
+        print(f'date_check：核對 {len(res)} 日；confirmed {sum(1 for x in res if x[1] == "confirmed")}、ambiguous '
+              f'{sum(1 for x in res if x[1] == "ambiguous")}、略過 {sum(1 for x in res if x[1] == "skip")}（不含任何價格）')
+        return 0
     if a.init_mode:
         if a.slot or a.register_legacy:
             raise SystemExit('拒絕：--init-mode 單獨使用')
