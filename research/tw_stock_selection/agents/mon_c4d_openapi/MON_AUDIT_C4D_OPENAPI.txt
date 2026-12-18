@@ -1,0 +1,234 @@
+MON_AUDIT_C4D_OPENAPI　C4-D 官方開放資料 API 正式工具與規則修訂稽核（MON-C4D-OPENAPI；即資料組所稱 MON-C4D-B4）
+稽核部 MON　2026-12-18（台北）
+依據：DECISIONS D-149、D-153、D-170、D-171、D-175、D-176、D-178
+================================================================================================
+
+結論（先講）：**改完下列幾處即可上線**。
+  工具程式（c4d_disp_openapi.py、c4d_disp_verify_openapi.py）本身沒有阻擋項；擋上線的是排程提示與 RUNBOOK v2 的三處文字（B-1～B-3），
+  另有一項必做程序（B-4：D-155 ⑦ 要求的 MON 真實網路試跑；本次依任務指示只用假傳輸層，未做）。
+  PREREG v2.2 的差異限於來源變更與 D-175／D-176 裁定，沒有放寬判定規則、門檻或樣本條件；但「API 無歷史」造成兩個間接放寬的漏洞（P-1、P-2），
+  須在 2027-01-04 定版前補文字，不擋工具上線。
+
+------------------------------------------------------------------------------------------------
+〇、範圍、受審檔 sha256（審前記錄，審後以 sha256sum -c 逐檔核對：全部未變）與作法
+------------------------------------------------------------------------------------------------
+  tools/c4d_disp_openapi.py         bde5caf67b93bcc19a20cbefcc1fa3fa8d6b9440d15b77256a37480fc3c36024
+  tools/c4d_disp_verify_openapi.py  5dd8a3eb3e129feb60fa840f22c478468cbc3e2b168120b741cd9fde58cd5e17
+  tools/c4d_disp_fetch.py           05e2b3e77d09d2d934e62400bdcc6f2637fdecc1127e3a30636a5f2efce85a1a（未改）
+  tools/c4d_disp_verify.py          e30205b0d34969f7df32553176cf4f1ddab88a599141fb55ef44ead336f9a070（未改）
+  tools/test_c4d_disp_openapi.py    00eff45c…　test_c4d_disp_verify_openapi.py b1aaf056…　test_c4d_disp.py efbe33e7…
+  tools/test_c4d_archive.py 2d64c6f7…　test_c4d_list.py 2da1dc0d…　test_c4d_e50.py 951a0f0e…
+  tools/RUNBOOK.txt 96fa2681…（未改）　tools/RUNBOOK_v2_DRAFT.txt 97d50914…　OPENAPI_SCHED_PROMPTS_DRAFT.txt 1c55260c…
+  OPENAPI_CHANGES_v1_to_v2.txt 8db2036e…　PREREG_v2.1_DRAFT.txt cfca967e…　PREREG_v2.2_DRAFT.txt 55d826f5…
+  agents/oddlot_openapi/oddlot_snap.py fa0ae943…　test_oddlot_snap.py 90ffdfb4…
+  governance/DECISIONS.md ba075098…　agents/c4d/disp_openapi/MANIFEST.csv 87379a00…
+  另讀：OPENAPI_TOOL_SPEC、OPENAPI_PLAN、OPENAPI_FIELD_MAP（部分）、OPENAPI_RUNBOOK_SCHED_DIFF、snap.sh、MON_AUDIT_CS1、raw/ 10 個真實存檔。
+
+  作法：(1) 逐行讀兩支新工具與其沿用的 c4d_disp_fetch.Runner；(2) 另寫獨立檢查（不用資料組測試）：手寫解析器比對 raw/ 真實檔、
+  45 個邊界案例（假傳輸層、假時鐘）、完整日流程；(3) 跑資料組全部測試；(4) 逐條 diff PREREG v2.1→v2.2；(5) 審排程提示、RUNBOOK v2。
+  MON 檢查程式已存入 agents/mon_c4d_openapi/checks/（mon_parse.py、mon_edge.py、mon_dayflow.py、run_tests.py），可重跑。
+  限制遵守：未連網（測試與流程中 socket.connect 改為拋錯、HTTPS_PROXY 指到 127.0.0.1:9、新工具的 subprocess 換成會拋錯的假物件；
+  全程 0 次對真實 API 的請求）；所有執行在 scratchpad 的複本樹（/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon_c4d_openapi/）；
+  未改任何既有檔、未動 DECISIONS.md、未對專案 repo 做任何 git 操作（git add 排除式的驗證在 scratchpad 內新建的空 repo 進行）；
+  未碰 raw/ 下的 git clone（見三節：資料組測試中唯一會讀 raw/jb7k6295r7-bot_tw-stock-data 的一項，MON 以替換路徑使其略過）；未讀受限目錄。
+  測後確認：未建立 agents/c4d/disp_openapi_pipeline/、agents/oddlot_openapi/pipeline/。
+
+------------------------------------------------------------------------------------------------
+一、工具程式逐行審查（任務第 1 項）
+------------------------------------------------------------------------------------------------
+1.1 網路行為：**全部符合**
+  - 主機：ENDPOINTS 寫死兩個 URL（openapi.twse.com.tw/v1/announcement/punish、www.tpex.org.tw/openapi/v1/tpex_disposal_information）；
+    無 URL 參數；fetch_market 開頭再檢查 scheme＝https 且 host ∈ 白名單（第 571～574 行）。
+  - curl 參數（第 334～335 行）：-s --proto =https、**無 -L**（不跟重導）、--max-time 120（MAX_TIME_S，D-176 ③(b)）、中性 UA
+    'c4d-disp-openapi/1.0 (research data pipeline; curl)'、Accept: application/json、-D 存標頭；無 Cookie、無 --retry、無任何個人資料；
+    未指定 --proxy／--interface／--resolve（沿用環境代理，不換網路）。標頭只存 Date、Last-Modified、ETag、Content-Type、Content-Length（Set-Cookie 不存）。
+  - 間隔：沿用 F.Runner.slot_lock（.state/.fetch.lock flock＋.last_request），GAP＝3.2 秒；MON 實測相鄰請求開始間隔 3.2 秒（E13、日流程）。
+  - 停止規則（classify，第 348～366 行，依序）：403、429、任何 3xx（code.startswith('3')，含 307、302）→ hard_blocked；2xx 含挑戰頁字串或 Content-Type
+    text/html → hard_blocked；curl rc≠0（含 28 逾時、含「HTTP 200 但逾時截斷」的 D-162 情形）、非 200、空本文 → fail；均無重試。
+    hard_blocked 後同站同台北日一律 blocked、0 請求；次一交易日恢復；同站連續 2 交易日 → 印「通知資料組與 MON」並回 3（E12、E12b、E12c 實測）。
+  - 每站每日實際請求上限 3（DAILY_MAX_REQ），每時段每站 1 次（.slot.lock＋slot_runs.json；重複 → refused_duplicate、0 請求）。
+1.2 時段窗：forward_schedule_check 要求 執行時刻 ∈〔排定時刻, ＋2 小時）且同一台北日、基準日＝當日；main 與 fetch_market 各檢一次；
+    非交易日（休市表）→ 結束碼 0、不寫 runs；缺當年休市表 → 結束碼 2、0 請求（E13c～E13g 實測）。
+1.3 鎖：.fetch.lock（請求間隔）、.slot.lock（時段鍵）、.write.lock（raw／快照／first_seen 寫入）；兩程序同時段競爭時只有一個取得時段鍵。
+1.4 快照不可覆寫：raw/*.json.gz、*.sha256、snapshots/*.csv、*.extra.csv、*.sha256 全用 'x'／'xb' 開檔，已存在即 SystemExit；
+    gzip mtime=0（同內容同位元組）；first_seen 只在快照寫成功後追加（E14 實測：覆寫被拒、原檔 sha 不變）。
+1.5 紀錄格式：runs.jsonl 欄位＝RUN_FIELDS（規格 5.5 全部欄位＋n_dup_rows、n_api_lag、same_as_prev、prev_raw_sha256、pid）；
+    快照 12 欄與 c4d_disp_fetch.OUT_COLS 逐欄相同（日流程實測表頭一致）；SHA256SUMS 以 sha256sum -c 驗證通過；raw gz 解壓後 sha 與 .sha256 第一行相符（6／6）。
+1.6 非預期內容：**未發現**。subprocess 只有 curl 一處（新工具）；核對工具的 git 只在沿用的 c4d_disp_verify（git log／版本資訊，唯讀）；
+    寫入只在 --out 之下（以及 curl 用的系統暫存目錄，結束即刪）；--offline-parse 的 --dump-dir 是使用者指定路徑（拒絕固定目錄）；
+    無 eval／exec、無外部模組（只標準函式庫＋c4d_disp_fetch）。E16：流程測試 377 個產出檔全部在工作目錄內。
+1.7 與規格不同處（D-176 ②，資料組自列）MON 判定：
+    gap_type＝pending、api_lag.jsonl：同意；api_lag 改「公布日 ≤ 前一份快照日期」：同意（E11 實測可偵測晚更新）；
+    起日晚於迄日只加不符旗標、不整份丟棄：同意（照收並揭露，比整份丟棄少損 PIT）；多結束碼取最大值（3＞2＞1，舊工具 3＞1＞2）：同意，RUNBOOK 已對應。
+
+1.8 非阻擋的改善事項（建議下一版處理；不擋上線）
+  F-1 coverage 在窗未結束時已寫 thin／none 的暫時列（之後被最終列取代），讀者須取「最後一列」；08:15 提示已如此規定，可接受。
+  F-2 **上市 API 晚更新會被記為「無缺口」**：E11 實測——12-31 窗三份上市快照內容皆同前一份，coverage 該日 pit_ok＝1、gap_type＝none，
+      當日公告到次一交易日 18:30 才首見（api_lag＝1、first_seen 晚於起日 09:00，依 U-07 正確判未及收到）。規則端取嚴無誤，
+      但 obs_gap_run／8.6(d) 不會把這種日子算缺口（PREREG 修正見 P-1）。另 same_as_prev_window 只比「前一交易日窗」，前一日為 pit_gap 時為空白。
+  F-3 **API 突然回 []**：E05b 實測，前一份 25 鍵、本份 0 列 → 照記 ok，25 鍵全部寫入 vanished.jsonl（「撤銷、更正或提前下架」），無任何異常旗標。
+      建議：ok 且 0 列而前一份 ok 有迄日 ≥ 今日的鍵時，runs 加 suspect_empty、終端印「通知資料組與 MON」，vanished 該批註明不作撤銷證據。
+  F-4 一列缺必要鍵 → 該市場整份 parse_error、該窗不收任何鍵（E07g）。屬 fail-closed、原始回應有落檔，可接受；建議 RUNBOOK 寫明須當日通知資料組。
+  F-5 挑戰頁字串檢查對合法 JSON 也生效：E15 實測，處置全文含「安全性考量」即判 hard_blocked、該站當日停止。建議先判是否為合法 JSON 陣列，是則不做字串比對（仍保留 text/html 判定）。
+  F-6 c4d_disp_verify_openapi --coverage 遇 obs_gap_run ≥ 3 只印字、結束碼仍 0；建議給非 0 結束碼供排程判讀。
+  F-7 unknown_keys 只寫 runs，不印終端；若日後出現價格類鍵，raw 落檔會含價格（規格 5.1 說交 MON 判斷）。建議出現 unknown_keys 時終端印「通知資料組與 MON」。
+  F-8 .state 下若殘留 attempts.json.tmp／slot_runs.json.tmp（寫入中斷時），RUNBOOK 第四節的排除式不會排除（scratchpad 空 repo 實測會被 add）；
+      建議排除式加 ':(exclude,glob)agents/c4d/*/.state/*.tmp'。
+  F-9 c4d_disp_fetch.py PF_WINDOWS 窗 1 仍為 01-04：MON 自己是 prefreeze 執行者，2027-01-25 02:00Z 前不執行官方側查詢（本部門記下）。
+  F-10 oddlot_snap.py（不屬 C4-D）：網路規則與本工具相同（共用 classify、MAX_TIME_S、自有 .fetch.lock）；但 --date-check 的 git 後備會以 git cat-file 讀
+      raw/jb7k6295r7-bot_tw-stock-data（唯讀、GIT_NO_LAZY_FETCH），與 D-089 C-1「任何步驟都不得觸碰 raw/ 底下的 clone」精神衝突；其測試
+      TestDateCheckRealDataReadOnly 也會讀該 clone。建議零股工具上線前刪除 git 後備（只用 parquet），或由總監明文核准；本次未把零股工具列入「可上線」範圍。
+
+------------------------------------------------------------------------------------------------
+二、MON 獨立檢查（任務第 2 項；未使用資料組測試）
+------------------------------------------------------------------------------------------------
+2.1 真實檔解析比對（checks/mon_parse.py；不 import 資料組任何模組）
+  raw/ 中 4 份處置檔（12-18 20:19 與 23:51 的上市 punish、上櫃 tpex_disposal 各兩份；兩時點本文 sha 相同）先複製到 scratchpad，
+  以工具 --offline-parse --dump-dir 產出，再以 MON 手寫解析器（自寫民國日期、中文數字、期間全文、營業日數〔直接讀休市表 JSON〕、督導會報字樣）逐欄比對：
+  50 列（25 個唯一鍵 ×2）、鍵集合相同、名稱／累計／營業日數／督導旗標／交叉核對 0 不符。觀察：上市 4 列皆 5 營業日；上櫃 21 列 5 營業日 16、7 營業日 5；
+  上櫃已列出「已公告、未開始」者 2 列；上市是否列「已公告、未開始」：12-18 無此情形可驗，資料不足。
+2.2 邊界案例（checks/mon_edge.py；45 項，45 PASS；「PASS」指工具行為與 MON 預期一致，F-2／F-3／F-5 的 PASS 是確認了問題存在）
+  | 案例 | 結果 |
+  | E01 跨年期間（上市全文中文數字、上櫃；2026-12-30～2027-01-06，01-01 休市→5 營業日）| 解析正確、xcheck ok；營業日數故意寫錯 → mismatch:n_bd |
+  | E02 民國 99→100（Date 6 位 991230、期間 99/12/31～100/01/06、全文 九十九→一百；上櫃 991231~1000106）| 正確；2010／2011 休市表缺 → 只標 calendar_missing，不推定 |
+  | E02c／d 7 位、月份 13、2 月 30 日、位數不足；一百零五／一百十五／九十九／一百／十 | 不存在日期拒絕；中文數字正確 |
+  | E03 更正撤銷（一鍵撤銷、一鍵迄日更正）| vanished 2（撤銷 1＋更正前舊鍵 1）、新鍵 1 |
+  | E04 重複列；同代號不同迄日 | 去重保留 1 列（n_dup_rows 1）；兩鍵並存 |
+  | E05 空清單 [] | ok 0 列；E05b 非空後回 [] → 全部記 vanished、無異常旗標（F-3） |
+  | E06 非 JSON／JSON 物件／列非物件／BOM；200＋非 JSON；200＋text/html | ParseError；parse_error 原始回應落檔、無快照、另一站照常、結束碼 1；text/html → hard_blocked |
+  | E07 必要鍵缺、佔位列、未知新鍵、起日>迄日、督導會報字樣夾空白、上市 Detail 空 | 整份 parse_error；佔位丟棄；unknown_keys 記錄且快照不含；start_gt_end 旗標；supervisory_hit＝1；detail_period_absent |
+  | E08 內容與前窗相同 | 照計 ok、same_as_prev＝true、unchanged.jsonl、不判缺口 |
+  | E09 漏一窗（08:15 逾時；18:30 5xx 而 21:30 ok）| pit_ok＝1，gap_type none／thin，正確 |
+  | E10 漏一整天（三時段皆無紀錄）| 由後續執行補出該日列：pit_gap、obs_gap_run 1，兩市皆正確 |
+  | E11 上市 API 晚更新 | api_lag 1、事件 first_seen 晚於起日 09:00；但 gap_type none（F-2） |
+  | E12 307／403／429／302 | 即停、當日同站 0 請求、另一站不受影響、次交易日恢復、連 2 日通知 |
+  | E13 間隔、重複觸發、窗外、早於時刻、元旦、週六、缺 2029 休市表 | 全部符合 |
+  | E14 覆寫 | 拒絕、原檔不變 |
+  | E15 合法 JSON 含挑戰頁字串 | 誤判 hard_blocked（F-5） |
+  | E16 寫入範圍 | 全在工作目錄內 |
+2.3 完整日流程（checks/mon_dayflow.py；任務第 3 項後半）
+  試跑目錄 --init-mode forward_openapi → 2026-12-21（一）18:30、21:30 → 12-22 08:15（假傳輸層回 raw/ 真實本文；08:15 兩市各加一列 12-21 公告的事件，模擬深夜更新）
+  → c4d_disp_verify_openapi --summary --coverage。結果：三時段兩市皆 ok、結束碼 0；共 6 次請求，只到兩個白名單 URL，同次執行內間隔 3.2 秒；
+  21:30 與 18:30 本文相同 → unchanged.jsonl 2 列；08:15 新鍵各 1、api_lag 各 1；coverage 12-21 最終列 ok/ok/ok、none；
+  --coverage 重算比對：不一致 0、停在 pending 0、重算有紀錄無 0。.state 下鎖檔與 .last_request 存在、attempts.json／slot_runs.json 正常。
+  **未對真實 API 發任何請求。**
+
+------------------------------------------------------------------------------------------------
+三、資料組測試（任務第 3 項前半）
+------------------------------------------------------------------------------------------------
+  checks/run_tests.py（禁 socket 連線、代理指到本機無效埠、TMPDIR 在 scratchpad）：
+  test_c4d_disp_openapi 41、test_c4d_disp_verify_openapi 16、test_oddlot_snap 19、test_c4d_disp 51、test_c4d_archive 16、test_c4d_list 14、test_c4d_e50 7
+  ＝ **164 項執行、0 失敗、0 錯誤**；其中 1 項（test_oddlot_snap.TestDateCheckRealDataReadOnly）的後半段「上游 clone cat-file」由 MON 刻意略過
+  （把 oddlot_snap.UPSTREAM_CLONE 換成不存在路徑，以免碰 raw/ 下的 clone；該項前半的本機 parquet 檢查有執行並通過）。與 D-178 ① 的 164 項相符。
+
+------------------------------------------------------------------------------------------------
+四、PREREG v2.2 對 v2.1 差異逐條判定（任務第 4 項）
+------------------------------------------------------------------------------------------------
+  diff 共 23 處（版本行、版本紀錄、R-10(c)(2)、7.1 理由、7.1(i)、7.1(ii)、7.3、8.6(d)、12.3(a)(c)(e)(f)(g)、14.1(1)、14.1(5)(6)、15.1(0) 四處、15.2、
+  16.2 Q-B、16.3 Q-F／Q-G／Q-J、17 標題、17.12）；diff 以外的條文（U-01～U-09、R-01～R-09、N、V、k、門檻、評估日、狀態定義）逐字未動。
+  | 位置 | 內容 | 判定 |
+  | 版本行／版本紀錄 | 記 D-170／D-175／D-176 修訂；寫明「待研究員複核、MON 審差異」 | 文書，可 |
+  | R-10(c)(2) 督導會報 | 欄位名改為 API 欄名（上市 ReasonsOfDisposition、DispositionMeasures、Detail；上櫃 DispositionReasons、DisposalCondition），任一欄即判 | 來源變更；涵蓋全文欄，判定範圍不縮小（工具另去空白後比對，較嚴），**未放寬** |
+  | 7.1 理由句、7.1(ii)、15.1(0) 期間 | 「2026-12 整月」→ 公告日 2027-01-04～01-22 | D-175 ③ 裁定。核對期間由約 22 個交易日縮為 15 個，核對事件數約少三成、檢定力下降；通過標準（筆數相同且逐筆一致）未改。屬裁定範圍，**MON 不另反對，但須在 17.12 寫明檢定力下降**（現只寫期間） |
+  | 7.1(i) 窗 1 起點 01-04 → 01-25；307 重試只限網頁端 | 每窗 4 次、24 小時間隔、窗終點不變 | D-175 ③、D-176 ③(a)④。窗 1 可用天數由約 25 天縮為約 4.6 天，4 次額度仍容得下，**未放寬**（備援彈性變小，屬取嚴） |
+  | 7.3 事件帳 | 增 pipeline_gap、api_lag、received_source | 只揭露，可 |
+  | 8.6(d) | 「無法取得」＝pit_gap 且上游首見也晚於窗終點；官方端一律視為無法事後補正 | 與 v2.1 14.1(1)「上游備份為收到來源，上游也無才記缺口」同義；「一律無法補正」較嚴。**未放寬**，但有漏洞（P-1） |
+  | 12.3(a)(c)(e)(f)(g) | 事實更新；API 無歷史、短可見期事件可能整筆漏收；上市晚間更新時點資料不足 | 揭露，可；(f) 未說明對樣本的偏誤方向（P-3） |
+  | 14.1(1) | 來源改 API；時段 18:30／21:30／08:15；刪 −30 日／＋10 營業日區間與 23:30 加查；3xx 一律即停、逾時 120 秒、每時段 1 次、每日 3 次；PIT 窗定義 | 來源變更與 D-175 ④、D-176 ③ 裁定；請求次數由每日最多 8～12 次降為 3 次、不重試，**較嚴**；U-07 仍以 received_utc 對起日 09:00，規則不變 |
+  | 14.1(5)(6) | 措施原文上市可得（仍不判定）；新增 coverage／pit_gap／obs_gap_run／api_lag／vanished／same_as_prev_window／api_miss | 揭露工具，可；「內容相同不是缺口」見 P-1 |
+  | 15.1(0) 管道側條件、G-2 | 時段集合改 18:30／21:30／08:15、目錄改；刪「該時段的重試不算多次執行」 | 隨來源變更；無重試後 G-2 變嚴，**未放寬** |
+  | 15.1(0) 官方側逾時 120 秒 | 標【待確認】 | 未決（須總監在 2027-01-25 前定；c4d_disp_fetch.py 仍 60 秒） |
+  | 15.2 凍結清單 | 刪「查詢區間」、加 API 3xx 即停、120 秒、三時段、PIT 窗、14.1(6) | 隨來源變更，可 |
+  | 16.2／16.3／17 | 文書 | 可 |
+  **判定：差異只限於來源變更與 D-175／D-176 裁定（及其連動文字），沒有藉機放寬判定規則、門檻或樣本條件。**
+  但 API 無歷史使 v2.1 的「−30 日區間查詢自我補漏」消失，產生下列須在定版前補的條文（不擋工具上線）：
+  P-1（8.6(d)、14.1(6)）**晚更新不算缺口＝8.6(d) 觸發條件間接放寬**：上市 API 若某日到次一交易日 09:00 後才更新，三份快照內容同前、pit_ok＝1，
+      該日公告事件全部未及收到，卻不計入 obs_gap_run 與 8.6(d)（E11 實測）。v2.1 下同樣情況屬「官方公告無法取得」。
+      修改：8.6(d)「無法取得」增列「或該交易日公告的任一事件在 14.1(1) 與 14.1(2) 的首見時間皆晚於該日 PIT 窗終點（api_lag 事後判定）」；
+      14.1(6) 的「內容相同不是缺口」改為「內容相同本身不是缺口；但事後 api_lag 或上游顯示該日有公告而窗內未收到者，依 8.6(d) 計為無法取得」。
+  P-2（R-10(b) 回看）**整筆漏收的前次處置會使後一事件被判為「第一次」＝取鬆**：v2.1 的區間查詢會在後續日補回已結束的處置，API 不會；
+      12.3(f) 雖寫「以上游 disposal.csv 補回看」，但若上游也漏，系統不知道有缺，回看會判「無前次處置」→ 第一次 → 可進場，與 D-086「回看缺→不判第一次」方向相反。
+      修改：R-10(b) 增一句「回看期間內該市場有 8.6(d) 意義的無法取得日（含 P-1）者，視為回看資料缺，該筆不判為第一次（取嚴，D-086）」。
+  P-3（12.3(f) 或 16 揭露）**「漏日→未及收到」的偏誤方向須揭露**：
+      (a) 單一窗或數日漏收：當日公告事件一律未及收到、不進場，與處置長短無關，**不會使樣本偏向長期處置**；12-18 真實名單上市 4 列皆 5 營業日、
+          上櫃 5 營業日 16 列、7 營業日 5 列，正常可見期約 6 個交易日以上，1～5 日缺口不會整筆漏掉一般處置。
+      (b) 會整筆漏收的只有可見期短的非典型事件（更正撤銷、提前結束、最後交易日落在期間內、督導會報個案）；影響在 R-10(b) 回看（P-2，方向取鬆）與
+          15.1(0)／事件帳筆數，不在進場樣本本身。
+      (c) 會造成樣本組成偏誤的是**市場別與日期別**：一市 API 持續晚更新或被擋（例：上市晚於 08:15 更新），進場樣本會偏向另一市場；系統性故障日
+          （可能與市場異常日相關）事件全數排除。
+      修改：12.3(f) 或 16.3 寫明 (a)～(c)，並規定 MON 每月按市場揭露「因 pipeline_gap／api_lag 而未及收到」的事件數與占比、api_miss 按可見期分組；
+      只揭露、不改規則。
+  其他待決（非 MON 裁定範圍）：U-02「以 2026-12 名單逐筆確認」句、15.1(0) 網頁端逾時 120 秒、研究員複核 v2.2——由研究員與總監在定版前處理。
+
+------------------------------------------------------------------------------------------------
+五、排程提示與 RUNBOOK v2（任務第 5 項）——阻擋項與確切改法
+------------------------------------------------------------------------------------------------
+  檢核清單：IS_BD ○（有，但變數未在提示內定義，見 S-1）；提交範圍排除 .state 鎖檔 ○（RUNBOOK 四節排除式，scratchpad 空 repo 實測正確排除
+  .fetch.lock／.slot.lock／.write.lock／.last_request）；不得 git add -A ✗（未寫）；合併紀錄數 0 ✗（未寫）；rebase-only ✗（寫成「不得 rebase」，與 D-149 相反）。
+
+  B-1【阻擋】推送方式與 D-149 ①、D-155 ⑦ 相反
+    現文：OPENAPI_SCHED_PROMPTS_DRAFT 共同前文第 4 句「不得 amend、rebase、force push」；RUNBOOK_v2 〇之 3「不 amend、不 rebase、不 force push」，
+          與同檔五之 4「衝突時只可 $GIT pull --rebase」自相矛盾；三支提示都沒有合併計數核對。
+    改為（共同前文第 4 句全文替換）：
+      「git add 只限 agents/c4d/disp_openapi_pipeline 與 agents/c4d/ops/RUN_LOG.csv（排除 .state 下的 .* 與 *.tmp，見 RUNBOOK 第四節）；
+        不得 git add -A、git add .、git commit -a。不得 amend、merge、pull --no-rebase、force push。推送被拒時只可
+        git pull --rebase origin <本分支>（把尚未推送的本地 commit 重排到遠端最新之後）；有衝突即 git rebase --abort、停止並回報。
+        push 前後各以 git rev-list --merges --count HEAD 與 git rev-list --merges --count origin/<本分支> 核對皆為 0，非 0 即停止回報；
+        push 後以程式核對遠端 HEAD 含本次 commit，結果寫入 RUN_LOG（D-149 ①、D-155 ⑦）。推送失敗須回報本次已發請求的時段與工具結束碼。」
+    RUNBOOK_v2 〇之 3 改為「不 amend、不 merge、不 force push；推送被拒時只依第五節第 4 點以 rebase 重排（D-149 ①）」；第四節 push 行後加兩次合併計數核對。
+  B-2【阻擋】08:15 提示擅自啟用 RUNBOOK 第三節
+    現文：B1 第 3 步「依 RUNBOOK 第三節 1～6（上游同步、名單快照、0050 事件檔、7.4 封存前一交易日、每日引擎）」，第 5 步回報「封存結果」。
+    問題：D-135 ①「RUNBOOK 三節待 --init 後才啟用」、D-149 ② B-2／B-3 只擋第三節啟用（期限 2027-01-04），且 MON_AUDIT_CS1 的 G1／G2 待修；
+          現行 08:15 排程只做抓取（D-149 ① git add 只限抓取目錄）。本次改寫若照草稿套用，會一併啟用未過稽核的上游同步、封存與引擎。
+    改為：刪除 B1 第 3 步與第 5 步的「封存結果」，加一句「RUNBOOK 第三節在 D-149 ② 解除並完成 --init 前不執行」。
+          RUNBOOK_v2 第二節時刻表 08:20／08:47／08:49 三列加註同句。
+  B-3【阻擋】提交範圍未限定
+    現文：RUNBOOK_v2 第四節 P 含 agents/c4d/list_pipeline、agents/c4d/forward（第三節的產出），提示只說「依 RUNBOOK 第四節」，無 git add -A 禁令。
+    改為：第三節啟用前 P 只含 agents/c4d/disp_openapi_pipeline 與 agents/c4d/ops/RUN_LOG.csv；排除式加 ':(exclude,glob)agents/c4d/*/.state/*.tmp'（F-8）；
+          提示寫明禁 git add -A（併入 B-1 全文）。
+  B-4【必做程序】MON 真實網路試跑（D-155 ⑦「排程與推送方式變更先實測再上線且須經 MON 試跑」）
+    本次依任務指示只用假傳輸層，未做。上線前 MON 須以試跑目錄（--init-mode forward_openapi）真實執行三窗各一次，且錯開舊程序與臨時留底：
+      18:30 時段於 19:15 後執行（舊 18:30 首發 ~18:30 打 www.tpex.org.tw；snap.sh 19:05 最壞約 19:11 結束）；
+      21:30 時段於 21:40 後執行（snap.sh 現仍 21:30，最壞約 21:36 結束）；08:15 時段於 08:25～08:40 執行（舊 08:15 首發打 www.tpex.org.tw；snap.sh 08:52）。
+    以上都在工具 2 小時時段窗內。試跑紀錄交總監；B-1～B-3 改好後 MON 只審差異一次。
+  非阻擋（建議同批改）：
+    S-1 提示內「$PY」「$IS_BD」未定義：在共同前文加「PY 與 IS_BD 依 RUNBOOK 第一節定義」或直接寫出全文。
+    S-2 加「抓取指令一律前景執行，不得放背景、不得與 snap.sh 或零股工具並行」——三支 C4-D 排程與臨時留底排程都綁在同一工作階段（D-153 ③、D-171），
+        訊息依序處理，這是「不同時打同一主機」的實際保證；放到背景就失效。
+    S-3 08:15 提示加「agents/c4d/ops 不存在時先 mkdir -p，RUN_LOG.csv 首次寫表頭」（目前 repo 無 ops/）。
+    S-4 E 段 snap.sh 21:30 排程 ID 不在 repo：資料不足，總監以排程工具查明後才能改 21:50。
+
+------------------------------------------------------------------------------------------------
+六、上線步驟清單（任務第 5 項後半）
+------------------------------------------------------------------------------------------------
+  1. 資料組改 B-1～B-3（及建議的 S-1～S-4、F-3、F-5、F-8）→ MON 審差異一次（工具若有改，sha 重記、164＋新增測試重跑）。
+  2. MON 真實試跑（B-4），試跑紀錄＋本報告交總監；總監核可記 DECISIONS。
+  3. 套用時點（建議）：某交易日 D0 的 09:00～18:15 之間一次改寫三支 C4-D 排程（trig_019B4BZW…08:15、trig_01Kd87qR…18:30、trig_012Ax8Dn…23:30→21:30），
+     首個正式時段＝D0 18:30。理由：PIT 窗自 18:30 起算，從 08:15 起跑（OPENAPI_PLAN 的 12/28 08:15）會產生一列只屬上線前交易日、只有 08:15 一份的 coverage 列，
+     須另行排除；若維持 08:15 起跑，該列須在 DECISIONS 註記為上線前、不計入 obs_gap_run／8.6(d)。
+     「停用三個舊 C4-D 排程」＝以新提示原地改寫（保留 ID）；舊工具 forward 時段自 D0 的舊 08:15 之後不再執行；disp_pipeline/ 保留為歷史。
+     D-153 已停用的原三支（trig_01V4zB3v…、trig_01GiQzzE…、trig_01X4oqNN…）維持停用、不刪。
+  4. 同一時點把 D-175 ④ 臨時 21:30 留底排程改到 21:50（D-176 ③(c)；ID 須先查明，S-4）。
+  5. 並行期（D0 起）：snap.sh 08:52、19:05、21:50 照跑；新工具 18:30（最壞 ~18:34 結束）、21:30（~21:34）、08:15（~08:19）與之錯開；
+     加上同一工作階段依序處理與 S-2 前景規定，不會同時打同一主機。若某時段因排隊延到與留底重疊（工具窗允許到 +2 小時），以 runs.jsonl start_utc
+     與 MANIFEST.csv utc 事後核對，相鄰 < 3.2 秒者記入 RUN_LOG 並通知 MON（揭露，不補跑）。
+  6. 停用三個臨時留底排程（trig_01U4iXCu…08:52、trig_01TFCnkR…19:05、21:50 那支；停用保留、不刪）的條件：照 OPENAPI_PLAN 第三節
+     ——新工具連續 2 個交易日、每市場 6 個時段至少 5 個 ok、pit_gap＝0、每日 commit 在次一交易日 09:00 前、鍵集合與同日 snap.sh 一致（差異逐鍵說明）；
+     MON 另加一條：該期間兩市 api_lag＝0 或已逐筆說明。**任一不滿足就延後，不設「最晚 01/04 一定停」**——臨時快照雖不計入管道側，仍是揭露與比對證據，
+     停掉沒有好處；01-04 前未滿足時由總監記 DECISIONS。
+     零股：19:05／08:52 改跑 oddlot_snap.py 須另經核可（F-10，本報告不列為可上線）；在那之前若停 snap.sh，零股存檔即中斷，總監須擇一：保留 snap.sh 只抓零股，或先處理 F-10。
+  7. 最遲 2027-01-04（D-081）：新工具須已上線，否則 15.1(0) 核對期間初的事件可能不在管道側、依條文不得回補。若照 OPENAPI_PLAN 12/28 上線，緩衝 4 個交易日。
+  8. 上線後：08:15 時段讀前一交易日 coverage 最後一列；MON 每月 --summary --coverage；2027-01-25 02:00Z 前不執行 prefreeze（F-9）；
+     PREREG 定版前補 P-1～P-3 與 17.12 檢定力說明。
+
+------------------------------------------------------------------------------------------------
+七、結論
+------------------------------------------------------------------------------------------------
+  **改完這幾處即可上線**：
+    B-1 排程共同前文第 4 句與 RUNBOOK_v2 〇之 3／第四節：改為 rebase-only、禁 merge／amend／force push、衝突 abort、push 前後合併計數 0、禁 git add -A（全文見五節）。
+    B-2 08:15 提示刪第 3 步（RUNBOOK 第三節）與回報「封存結果」，加註第三節待 D-149 ② 解除並 --init 後才執行。
+    B-3 RUNBOOK_v2 第四節提交範圍限 disp_openapi_pipeline＋ops/RUN_LOG.csv，排除式加 .state/*.tmp。
+    B-4 MON 真實網路試跑三窗（錯開時刻見五節），改後 MON 審差異一次。
+  工具程式：可上線（F-1～F-9 為建議）。PREREG v2.2：差異限於來源變更與 D-175／D-176 裁定，未放寬規則、門檻、樣本條件；定版前須補 P-1（晚更新計入 8.6(d)）、
+  P-2（回看期有缺口日不判第一次）、P-3（漏日偏誤方向揭露：不偏向長期處置，但會偏市場別、日期別，並使 R-10(b) 取鬆）。
+  零股工具（oddlot_snap.py）不在本次「可上線」範圍（F-10）。
