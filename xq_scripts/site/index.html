@@ -447,7 +447,7 @@
       <p class="note">三段用的是 2008 年起的連續帳戶（整段每年 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>、最深跌 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>）；2006-10 ～ 2007 那一小段資料較舊，不單獨列。2019～2026 這一段和附註的「2019 年起」不是同一個帳戶算的，數字會差一點。手機上表格可以左右滑。</p>
       <h3>會跌多深、機率多大</h3>
       <ul class="risks">
-        <li>歷史上最深跌過一半：20 年回測 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>（2008 年金融海嘯前後）；0050 同期 <b class="n" data-draw="lr" data-source="longrun" data-field="0050最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>。</li>
+        <li>歷史上最深跌過一半：20 年回測 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>（高點 2007-10-29 → 低點 2008-10-27，金融海嘯；2010-09-13 才回到原高點）；0050 同期 <b class="n" data-draw="lr" data-source="longrun" data-field="0050最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>。</li>
         <li>用過去的行情重新排列來模擬：連續持有約 20 年，20 次裡最差的那 1 次會跌到 <b class="n">−55% ～ −65%</b>；中間至少腰斬一次的機率約 <b class="n">一到三成</b>。</li>
         <li>只看未來 5 年，腰斬機率約 <b class="n">3% ～ 9%</b>；未來 10 年約 <b class="n">6% ～ 19%</b>。</li>
         <li>策略跌起來和 0050 差不多深，<b>沒有比較抗跌</b>（同樣模擬下 0050 的壞情況是 −60% ～ −70%）。</li>
@@ -455,10 +455,10 @@
       </ul>
       <h3>2006 ～ 2014 的資料比較舊，可信度有保留</h3>
       <ul class="risks">
-        <li>檢查過，沒有發現偷看未來資料的問題。另一位研究員用自己寫的程式重算，「2006 年 1 月開張」那個算法兩邊結果相同；嚴格算法是這位研究員加算的，只有一方算過。</li>
+        <li>檢查過，沒有發現偷看未來資料的問題。另一位研究員用自己寫的程式重算，「2006 年 1 月開張」那個算法兩邊結果相同；嚴格算法是這位研究員加算的，回測本身只有他這一套程式跑過；數據稽核部再用他存下的每日淨值獨立重算，平均每年、最深跌幅、贏 0050 的年數和逐年數字都相同。</li>
         <li>但 2015 年以前的股價只有一個來源，沒有第二份可以對；0050 的含息報酬用的是非官方資料。</li>
         <li>有 9 檔後來下市的股票沒有股價，約兩成下市公司缺營收資料；2014 年以前除權息當天的漲跌記為 0。</li>
-        <li>2006 ～ 2007 交易很少（整段 70 筆，其中 20 年範圍內新買進的 43 筆），大部分的錢其實放在 0050，賺的錢集中在少數幾筆。</li>
+        <li>2006 ～ 2007 交易很少（主要成績這個帳戶到 2007 年底只買進 45 筆；另一種算法的帳戶整段 70 筆、其中 20 年範圍內新買進 43 筆），大部分的錢其實放在 0050，賺的錢集中在少數幾筆。</li>
         <li>影響有限：不算 2006 ～ 2007、從 2008 年算起每年是 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>；多算這一段只讓平均每年多約 0.5 個百分點（「2006 年 1 月開張」算法的 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="p2">—</b> 對 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>）。</li>
       </ul>
       <details>
@@ -469,10 +469,10 @@
             <tbody data-draw="lr-yr"></tbody>
           </table>
         </div>
-        <p class="note">2006 年從 10 月 20 日起算；2026 年到 10 月 22 日。這張表是「帳戶 2006 年 1 月就開張」那個算法的逐年數字（17 年贏 0050）；嚴格算法的逐年明細：資料不足，所以和上面的「16 年」差 1 年。和下面「近年正式回測」的逐年表不是同一個帳戶，同一年的數字會差一點。</p>
+        <p class="note">2006 年從 10 月 20 日起算；2026 年到 10 月 22 日。這張表是嚴格算法（帳戶 2006-10-20 開張）的逐年數字，和上面的主要成績是同一個帳戶：21 個年度裡 16 年贏 0050，輸的是 2006、2012、2014、2016、2019（灰字）。2006 年只有兩個多月，帳戶到 11 月 14 日才第一次買股，之前全放 0050，小輸 0.36 個百分點；另一種算法（帳戶 2006 年 1 月就開張）這一年是贏的，其餘 20 年兩種算法勝負相同。「完全照現行規則」那一欄在嚴格算法下沒有算過（資料不足），所以顯示「—」。和下面「近年正式回測」的逐年表不是同一個帳戶，同一年的數字會差一點。</p>
       </details>
       <p class="note"><b>附註（不是主要成績）：</b>只看 2019 年起，回測每年是 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_全部">—</b>。那幾年剛好是這個策略最順的一段，不能代表長期，請以上面的 20 年數字為準。</p>
-      <p class="note">出處：研究中心 S154 長期重算，經 REP-S154、REP-S154B 兩次獨立重現（research/tw_stock_selection/agents/rep_s154/、rep_s154b/、s154_long_horizon/；決策紀錄 D-151、D-152、D-157）。嚴成本、只上市、排除創新板。每個數字的來源檔與行號在資料集 longrun 的「出處」欄。</p>
+      <p class="note">出處：研究中心 S154 長期重算，經 REP-S154、REP-S154B 兩次獨立重現（research/tw_stock_selection/agents/rep_s154/、rep_s154b/、s154_long_horizon/；決策紀錄 D-151、D-152、D-157）。主要數字的嚴格算法與逐年表由 REP-S154 一方回測（rep_s154c/），數據稽核部由每日淨值重算相同（mon_site20y/c1/；D-165）。嚴成本、只上市、排除創新板。每個數字的來源檔與行號在資料集 longrun 的「出處」欄。</p>
     </div>
   </section>
 
@@ -480,12 +480,12 @@
     <h2>風險提示：回測裡最難熬的地方</h2>
     <ul class="risks" data-source="risk">
       <li><b>長期回測（2008～2026）</b>：扣除實盤損耗後年化約 20%（0050 約 14.5%），最大回撤約 −50%。近幾年表現特別好，早期年份則只小贏大盤，報酬並不平均。</li>
-      <li><b>最大回撤</b>：20 年回測最多從高點跌 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>（2008 年金融海嘯前後），0050 同期 <b class="n" data-draw="lr" data-source="longrun" data-field="0050最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>，一樣是腰斬。只看近年（2015-07 起）最深是 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_單一路徑">—</b>（2024-07 到 2025-04 關稅衝擊），和 0050 的 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=0050_回撤">—</b> 差不多；換 20 個起始日的中位數 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_20條中位數">—</b>，差的時候 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_壞的時候">—</b>。近年這幾個數字比較淺，不要當成最壞情況。</li>
+      <li><b>最大回撤</b>：20 年回測最多從高點跌 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>（高點 2007-10-29 → 低點 2008-10-27，金融海嘯；2010-09-13 才回到原高點），0050 同期 <b class="n" data-draw="lr" data-source="longrun" data-field="0050最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>，一樣是腰斬。只看近年（2015-07 起）最深是 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_單一路徑">—</b>（2024-07 到 2025-04 關稅衝擊），和 0050 的 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=0050_回撤">—</b> 差不多；換 20 個起始日的中位數 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_20條中位數">—</b>，差的時候 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_壞的時候">—</b>。近年這幾個數字比較淺，不要當成最壞情況。</li>
       <li><b>最差年份</b>：20 年裡最差的是 2008 年，策略 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008" data-fmt="p2">—</b>（0050 同年 <b class="n" data-draw="lr" data-source="longrun" data-field="0050" data-where="項目=2008" data-fmt="p2">—</b>）。近年（2016 年起）最差是 <b class="n" data-draw="worst-year" data-source="worst_year" data-field="年" data-row="0">—</b> 年策略 <b class="n" data-draw="worst-ret" data-source="worst_year" data-field="現行策略" data-row="0">—</b>（0050 同年 <b class="n" data-draw="worst-etf" data-source="worst_year" data-field="0050" data-row="0">—</b>）。也會長時間輸 0050：2025 年滾動 12 個月最多落後 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=落後0050最多">—</b>，約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=落後時間比例">—</b> 的時間是落後的。</li>
       <li><b>報酬集中在少數大贏家</b>：最賺 5 筆占已平倉損益 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=最賺5筆占比">—</b>（2015-07 起的近年回測）。只有 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=勝率">—</b> 的交易賺錢，靠賺的平均 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=賺的平均">—</b> 抵掉賠的平均 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=賠的平均">—</b>。不要自己加條件，可能剛好篩掉下一個大贏家。</li>
       <li><b>晚下單的代價</b>：晚 1 天下單每年少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚1天少">—</b>，晚 2 天少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天少">—</b>、最大回撤變 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天回撤">—</b>。這幾個是 2019 年起的數字。損失一半來自晚賣，賣出和買進都要在換股隔天開盤做。</li>
     </ul>
-    <p class="note">20 年的最大回撤與 2008 年的數字出自上面「長期成績」（2008 年那一格取自逐年表，是「帳戶 2006 年 1 月就開張」的算法）。</p>
+    <p class="note">20 年的最大回撤與 2008 年的數字出自上面「長期成績」（2008 年那一格取自逐年表，和主要成績同樣是嚴格算法）。</p>
     <p class="note"><b>附註（只看 2019 年起，不是主要成績）：</b>回測每年 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_全部">—</b>；完全不買最賺的 5 檔會降到 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_不買最賺5檔">—</b>；每月都準時開盤下單可預期每年約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=準時可預期">—</b>，有時晚 0～4 天約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=有時晚可預期">—</b>。2019 年以後是這個策略最順的一段，長期請看上面「長期成績」。</p>
     <p class="note">長期回測出處：research/tw_stock_selection/agents/long_s42/（20 年版實盤可預期，MON-20 稽核通過）與 long_base_v3/（2008 起連續帳戶，最大回撤發生在 2008 年）。其餘出處：研究中心回測（xq_scripts/README.md 第 12、14、15、16 節，底倉衛星操作說明第 1、5 節；嚴成本、只上市、排除創新板）。最差年份由逐年報酬算出。回測不保證未來。</p>
   </section>

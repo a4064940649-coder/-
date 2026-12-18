@@ -17,7 +17,11 @@
   3. 每格並列「只算統計關」與「全部關卡（統計關＋S1～S5）」；另加 BENCH-01 的 W2、W3 近似。
   4. k＝1／5／6／7 與單尾 2.5% 並列。
   5. 同一條路徑上加算 S69 十年計畫（年度檢視、有效與停用界線）。
-  6. 評估期 4／6／10 年取自同一條 10 年路徑的前段（巢狀），月＝每年 12 個等長區間（約 20.46 個交易日）。
+  6. S1～S5 照已凍結的 C4-B 7.6 算法（benchlib.metrics 的日曆月底、日曆年；首年不完整年度補計；Y＝涵蓋日曆年數）。
+     模擬日曆：基期 2027-01-29、首報酬日 2027-02-01；2026-11-12～2027-12-30 用櫃買中心排定行事曆的實際開市日；
+     2028 年起官方行事曆未公告，以每年 245.54 個交易日、每年 12 個等長月代替。評估日＝2030／2032／2036 年最後交易日。
+  7. 每條模擬路徑自 S69 起算日 2026-11-12 起（確認題基期前 55 個交易日也是拔靴抽出來的，不是實盤），S69 用日曆月。
+  等長月口徑（與原稿、MON、REP 口徑 A 同一近似）的對帳另見 GOV07a_recon_equalmonth.py。
 用法：python3 -I -B research/tw_stock_selection/governance/GOV07a_reachability.py [--reps N] [--procs P]
       預設 20,000 次、3 個行程。亂數種子寫死，結果與行程數無關，重跑逐位相同。
 輸出：governance/GOV07a_reachability_results.json、governance/GOV07a_REACHABILITY_TABLE.txt
@@ -36,12 +40,13 @@ RS = HERE.parent
 sys.path.insert(0, str(RS / 'benchmark'))
 import benchlib as B  # noqa: E402
 
-SEED = 2026121801                 # GOV07a 專用種子（與原稿 20261218、MON 的亂數流都不同）
+SEED = 2026121802                 # GOV07a 正式日曆口徑專用種子（對帳版 2026121801；與原稿、MON、REP 的亂數流都不同）
 REPS = 20000
 CHUNK = 500
 YEARS = (4, 6, 10)
-NMON = 120                        # 10 年路徑＝120 個等長「月」
-T10 = 2455                        # 10 年×245.54
+DPY_SYN = 245.54                  # 2028 年起每年交易日數（2008～2026 實際平均）
+CALFILE = RS / 'data_official/calendar/tpex_scheduled_calendar_2008_2027.csv'
+S69_START = '2026-11-12'; BASE = '2027-01-29'
 BLOCK_MAIN = 21
 BLOCKS_SENS = (1, 63, 126, 252)
 ALPHA = 0.05
@@ -54,15 +59,41 @@ NAVOFF = Path('/home/user/-/xq_scripts/site/navs_official.csv.gz')
 S69PLAN = RS / 'agents/s69_forward_validation_plan/PLAN_FROZEN.json'
 SIG_ORIG = None                   # 原稿口徑的 σ*（V_BRIDGE 2008～2012），build 時算
 COLS = ('d_0050', 'd_BVOL', 'dt_0050', 'dt_BVOL')
-ME_I = np.round(np.arange(1, NMON + 1) * T10 / NMON).astype(int) - 1      # 月底位置（0 起算）
-TY = {y: int(ME_I[12 * y - 1] + 1) for y in YEARS}                         # 982／1473／2455
+
+
+def make_calendar():
+    """回傳 dict：NPRE（S69 起算日～基期的交易日數）、T（各評估期交易日數）、ME（評估段各月底位置，0 起算、相對首報酬日）、
+    YE（各年底位置）、S69ME（S69 各月底位置，相對路徑起點）、YRS（基期到評估日的日曆年數）、L（路徑總長）。"""
+    cal = pd.read_csv(CALFILE)
+    op = cal[(cal['scheduled_status'] == 'open') & (cal['date'] >= S69_START) & (cal['date'] <= '2027-12-31')]['date'].tolist()
+    assert op[0] == S69_START and BASE in op and '2027-02-01' in op
+    npre = op.index(BASE) + 1
+    ev = op[npre:]                                             # 2027-02-01～2027 年最後交易日
+    mon = [d[:7] for d in ev]
+    me = [i for i in range(len(ev)) if i == len(ev) - 1 or mon[i + 1] != mon[i]]      # 2027-02～12 月底
+    pre_mon = [d[:7] for d in op[:npre]]
+    s69me = [i for i in range(npre) if i == npre - 1 or pre_mon[i + 1] != pre_mon[i]]  # 2026-11、12、2027-01 月底（路徑座標）
+    pos = len(ev); ye = [pos - 1]
+    for j in range(1, 10):                                     # 2028～2036
+        ny = int(round(j * DPY_SYN)) - int(round((j - 1) * DPY_SYN))
+        me += [pos + int(round(m * ny / 12)) - 1 for m in range(1, 13)]
+        pos += ny; ye.append(pos - 1)
+    me = np.array(me); ye = np.array(ye)
+    s69 = np.array(s69me + list(me + npre))[:120]              # 至 2036-10
+    T = {y: int(ye[y - 1] + 1) for y in YEARS}
+    endd = {4: '2030-12-31', 6: '2032-12-31', 10: '2036-12-31'}
+    yrs = {y: (pd.Timestamp(endd[y]) - pd.Timestamp(BASE)).days / 365.25 for y in YEARS}
+    assert len(me) == 11 + 108 and len(s69) == 120 and s69[11] < npre + T[4]
+    return dict(NPRE=npre, T=T, ME=me, YE=ye, S69ME=s69, YRS=yrs, L=npre + int(ye[-1] + 1), NM={y: 11 + 12 * (y - 1) for y in YEARS})
+
+
+CAL = make_calendar()
+TY = CAL['T']; NPRE = CAL['NPRE']; LPATH = CAL['L']
 S_THR = dict(S1=0.06, S2=-0.20, S3_worst=-0.10, S4=0.80, S5=0.8)
 
 # 設定：名稱 →（淨值來源、欄、σ* 口徑）
 CONFIGS = {
     'MASK': dict(src='s75', col='V_MASK', sig='full', label='V_MASK（完全照現行凍結規則的 2008 起連續帳戶回測）；σ*、h 取全期'),
-    'MASK_s2476': dict(src='s75', col='V_MASK', sig='orig', label='V_MASK；B-VOL 的 σ* 沿用原稿 24.76%（2008～2012），h 取全期（對 MON 3.5 對帳用）'),
-    'BRIDGE_orig': dict(src='s75', col='V_BRIDGE', sig='orig', label='V_BRIDGE；原稿口徑（σ* 24.76%、h 全期；對原稿與 MON 對帳用）'),
     'BRIDGE': dict(src='s75', col='V_BRIDGE', sig='full', label='V_BRIDGE（2013 年以事後設計口徑銜接）；σ*、h 取全期'),
     'E0W1070': dict(src='off', col='E0|W10_70', sig='full', label='E0|W10_70 正式引擎回測（2015-07-01 起）；σ*、h 取其全期'),
 }
@@ -164,7 +195,8 @@ def run_task(args):
     t0 = time.time()
     cfg = build(name)
     P = seg_df(cfg, pool)[list(COLS) + ['rs', 'rf', 'b0', 'bv']].to_numpy()
-    n = len(P); nb = int(math.ceil(T10 / block)); off = np.arange(block)
+    n = len(P); nb = int(math.ceil(LPATH / block)); off = np.arange(block)
+    ME_I = CAL['ME']; YE_I = CAL['YE']; S69ME = CAL['S69ME']
     pi = list(cfg['seg']).index(pool)
     rng = np.random.default_rng([SEED, list(CONFIGS).index(name), pi, block])
     scen = scenarios(cfg, pool)
@@ -182,15 +214,17 @@ def run_task(args):
     for a in range(0, reps, CHUNK):
         k = min(CHUNK, reps - a)
         st = rng.integers(0, n, size=(k, nb))
-        idx = ((st[:, :, None] + off[None, None, :]) % n).reshape(k, nb * block)[:, :T10]
-        X = P[idx]                                            # k×T10×8
+        idx = ((st[:, :, None] + off[None, None, :]) % n).reshape(k, nb * block)[:, :LPATH]
+        XF = P[idx]                                           # k×LPATH×8（含基期前 55 日，S69 用）
+        X = XF[:, NPRE:, :]                                   # 確認題評估段（自 2027-02-01）
         rs = X[:, :, 4]; rf = X[:, :, 5]
         # ---- 與情境無關的量
         S4c = {}; EX = {}; VR = {}
         navb0 = np.cumprod(1 + X[:, :, 6], axis=1); navbv = np.cumprod(1 + X[:, :, 7], axis=1)
         ddb0 = navb0 / np.maximum(np.maximum.accumulate(navb0, axis=1), 1.0) - 1
         ddbv = navbv / np.maximum(np.maximum.accumulate(navbv, axis=1), 1.0) - 1
-        meb0 = np.concatenate([np.ones((k, 1)), navb0[:, ME_I]], axis=1)
+        navb0F = np.cumprod(1 + XF[:, :, 6], axis=1)
+        sb0 = np.concatenate([np.ones((k, 1)), navb0F[:, S69ME]], axis=1)
         for y in YEARS:
             T = TY[y]; q = B.nw_lag(T)
             x = X[:, :T, :4]
@@ -234,12 +268,14 @@ def run_task(args):
                 continue
             nav = np.cumprod(1 + rs + c, axis=1)
             dd = nav / np.maximum(np.maximum.accumulate(nav, axis=1), 1.0) - 1
-            me = np.concatenate([np.ones((k, 1)), nav[:, ME_I]], axis=1)          # k×121
+            me = np.concatenate([np.ones((k, 1)), nav[:, ME_I]], axis=1)          # k×120（基期＋2027-02～2036-12 共 119 個月底）
             ddm = me / np.maximum.accumulate(me, axis=1) - 1
             r12 = me[:, 12:] / me[:, :-12] - 1
-            ye = me[:, ::12]; yr = ye[:, 1:] / ye[:, :-1] - 1                      # k×10
-            # S69（同一起點近似；10 次年度檢視全部在 10 年路徑上）
-            xm = me[:, 1:] / me[:, :-1] - meb0[:, 1:] / meb0[:, :-1]              # 月超額（簡單報酬相減）
+            ye = np.concatenate([np.ones((k, 1)), nav[:, YE_I]], axis=1); yr = ye[:, 1:] / ye[:, :-1] - 1   # k×10；第 1 段＝基期～2027 年底（首年補計）
+            # S69：自 2026-11-12 起的日曆月（120 個月，至 2036-10）；10 次年度檢視
+            navF = np.cumprod(1 + XF[:, :, 4] + c, axis=1)
+            sme = np.concatenate([np.ones((k, 1)), navF[:, S69ME]], axis=1)
+            xm = sme[:, 1:] / sme[:, :-1] - sb0[:, 1:] / sb0[:, :-1]              # 月超額（簡單報酬相減）
             eff_at = np.full(k, 99); stop_at = np.full(k, 99)
             for look in range(1, 11):
                 w = xm[:, :12 * look]; mean = w.mean(1); se = w.std(1, ddof=1) / math.sqrt(12 * look)
@@ -253,19 +289,17 @@ def run_task(args):
                     term = alive & ~e & ~s_ & (mean * 12 < 0.03)
             eff10 = eff_at <= 10
             for y in YEARS:
-                T = TY[y]; g = {}
-                g['S1'] = me[:, 12 * y] ** (1 / y) - 1 >= S_THR['S1']
-                g['S2'] = ddm[:, :12 * y + 1].min(1) >= S_THR['S2']
+                T = TY[y]; g = {}; nm = CAL['NM'][y]
+                g['S1'] = nav[:, T - 1] ** (1 / CAL['YRS'][y]) - 1 >= S_THR['S1']
+                g['S2'] = ddm[:, :nm + 1].min(1) >= S_THR['S2']
                 yy = yr[:, :y]
-                g['S3'] = ((yy < 0).sum(1) <= math.floor(3 * y / 19)) & (yy.min(1) >= S_THR['S3_worst'])
-                g['S4'] = (r12[:, :12 * y - 11] > 0).mean(1) >= S_THR['S4']
+                s3n = (yy < 0).sum(1) <= math.floor(3 * y / 19); s3w = yy.min(1) >= S_THR['S3_worst']
+                g['S3'] = s3n & s3w
+                g['S4'] = (r12[:, :nm + 1 - 12] > 0).mean(1) >= S_THR['S4']
                 g['S5'] = (EX[y][0] + c) / EX[y][1] * math.sqrt(252) >= S_THR['S5']
                 s15 = g['S1'] & g['S2'] & g['S3'] & g['S4'] & g['S5']
-                # MON 口徑（每 21 個交易日為一個月）供對帳
-                m21 = np.concatenate([np.ones((k, 1)), nav[:, np.arange(20, T, 21)]], axis=1)
-                s2m = (m21 / np.maximum.accumulate(m21, axis=1) - 1).min(1) >= S_THR['S2']
-                s4m = (m21[:, 12:] / m21[:, :-12] - 1 > 0).mean(1) >= S_THR['S4']
-                s15m = g['S1'] & s2m & g['S3'] & s4m & g['S5']
+                noS2 = g['S1'] & g['S3'] & g['S4'] & g['S5']; noS3 = g['S1'] & g['S2'] & g['S4'] & g['S5']
+                noS23 = g['S1'] & g['S4'] & g['S5']; noS3w = g['S1'] & g['S2'] & s3n & g['S4'] & g['S5']
                 # BENCH-01 judge 的 W2、W3（近似；不含 W1 的夏普差檢定與 B-VOL(σ_ref)）
                 Sm = -dd[:, :T].min(1); B0m = -ddb0[:, :T].min(1); BVm = -ddbv[:, :T].min(1); vr = VR[y]
                 w2v = nav[:, T - 1] > navbv[:, T - 1]; w20 = nav[:, T - 1] > navb0[:, T - 1]
@@ -278,13 +312,15 @@ def run_task(args):
                 w23 = np.where(isH, wH, w2v & w3v)
                 for nm, v in g.items():
                     add(code, y, nm, v)
-                add(code, y, 'S1to5', s15); add(code, y, 'S1to5_m21', s15m); add(code, y, 'S2_m21', s2m); add(code, y, 'W23', w23)
+                add(code, y, 'S1to5', s15); add(code, y, 'W23', w23); add(code, y, 'S3_nloss', s3n); add(code, y, 'S3_worst', s3w)
                 add(code, y, 'S2_and_S3', g['S2'] & g['S3'])
                 eff_by = eff_at <= y; stop_by = stop_at <= y
                 add(code, y, 's69_eff_by_eval', eff_by); add(code, y, 's69_stop_by_eval', stop_by)
                 for kk in KS:
                     b_ = stat[y][kk]
                     add(code, y, f'all_k{kk}', b_ & s15)
+                    add(code, y, f'all_noS2_k{kk}', b_ & noS2); add(code, y, f'all_noS3_k{kk}', b_ & noS3)
+                    add(code, y, f'all_noS3worst_k{kk}', b_ & noS3w); add(code, y, f'all_noS2S3_k{kk}', b_ & noS23)
                     add(code, y, f'allW_k{kk}', b_ & s15 & w23)
                     add(code, y, f'stat_k{kk}_or_s69eff', b_ | eff10)
                     add(code, y, f'stat_k{kk}_and_s69stop', b_ & stop_by)
@@ -292,7 +328,6 @@ def run_task(args):
                     add(code, y, f'all_k{kk}_not_stopped', b_ & s15 & ~stop_by)
                     add(code, y, f's69eff_and_fail_k{kk}', eff10 & ~b_)
                     add(code, y, f's69eff_and_failall_k{kk}', eff10 & ~(b_ & s15))
-                add(code, y, 'all_k1_m21', stat[y][1] & s15m)
                 add(code, y, 's69_eff10', eff10); add(code, y, 's69_term_stop', term)
                 add(code, y, 's69_stop_any', stop_at <= 10)
     res = {}
@@ -339,9 +374,10 @@ def main():
         for r in p.imap(run_task, tasks):
             results.append(r)
             print('done', r['name'], r['pool'], 'block', r['block'], '%.0fs' % r['secs'], 'elapsed %.0fs' % (time.time() - t0), flush=True)
-    OUT = dict(label='GOV07a 可達性重算表（描述性；試驗數 +0；統計關主要格子可與 MON 重算對帳；全部關卡欄、S69 欄、E0|W10_70 欄未經第三方重現）',
+    OUT = dict(label='GOV07a 可達性重算表（正式日曆口徑；描述性；試驗數 +0；本組數字未經第三方重現，等長月口徑對帳見 GOV07a_recon_equalmonth）',
                seed=SEED, reps=reps, chunk=CHUNK, block_main=BLOCK_MAIN, blocks_sens=list(BLOCKS_SENS), years=list(YEARS), T_by_years={str(y): TY[y] for y in YEARS},
-               alpha=ALPHA, z_k={str(k): ZK[k] for k in KS}, z_a025=Z025, cols=list(COLS), cutoff=str(CUT.date()), S_thresholds=S_THR, configs={}, cells={})
+               calendar=dict(base=BASE, s69_start=S69_START, n_pre=NPRE, path_len=LPATH, years_cal={str(k): v for k, v in CAL['YRS'].items()}, n_months={str(k): v for k, v in CAL['NM'].items()}, days_per_year_synthetic=DPY_SYN,
+                             eval_days={'4': '2030-12-31', '6': '2032-12-31', '10': '2036-12-31'}), alpha=ALPHA, z_k={str(k): ZK[k] for k in KS}, z_a025=Z025, cols=list(COLS), cutoff=str(CUT.date()), S_thresholds=S_THR, configs={}, cells={})
     for name, c in CONFIGS.items():
         cfg = build(name)
         pp = dict(label=c['label'], base=str(cfg['base'].date()), sigma_star_used=cfg['sig'], sigma_full=cfg['sig_full'], sigma_orig_2008_2012=cfg['sig_orig'],
@@ -395,9 +431,12 @@ def render(O):
 
     w('GOV07a 可達性重算表（B 案：事前單一假設確認題）　產生：GOV07a_reachability.py　種子 %d　每格 %d 次　循環區塊拔靴（主：%d 日）' % (O['seed'], O['reps'], O['block_main']))
     w('性質：描述性模擬，試驗數 +0；未跑策略回測；未讀任何前推或實盤淨值；輸入一律截至 %s。' % O['cutoff'])
-    w('重現狀態：「只算統計關」k＝1 的主要格子可與 MON 獨立重算（agents/mon_gov07）對帳，見第九節；')
-    w('　　　　　「全部關卡」欄、W2／W3 欄、S69 欄、E0|W10_70 欄、長區塊敏感度**未經第三方重現**。')
-    w('評估期 4／6／10 年＝%s 個交易日，取自同一條 10 年模擬路徑的前段；月＝每年 12 個等長區間（約 20.46 日），年＝12 個月。' % '／'.join(str(O['T_by_years'][y]) for y in Y))
+    w('重現狀態：統計關、全部關卡（等長月口徑）、S69 並行三組，已由 MON 與獨立複核 REP-MON-GOV07（D-164，部分確認）在同口徑下相互重現；治理組的同口徑對帳見 GOV07a_RECON_EQUALMONTH_TABLE.txt。')
+    w('　　　　　本表改用正式日曆口徑與年底評估日，這一組數字本身、W2／W3 欄、E0|W10_70 欄、126／252 日區塊**未經第三方重現**。')
+    w('日曆：基期 %s 收盤、首報酬日 2027-02-01；評估日＝2030／2032／2036 年最後交易日（4／6／10 年期實為 %s 年）＝%s 個交易日，取自同一條模擬路徑的前段。' % (
+        O['calendar']['base'], '／'.join('%.2f' % O['calendar']['years_cal'][y] for y in Y), '／'.join(str(O['T_by_years'][y]) for y in Y)))
+    w('S1～S5 正式算法（寫死）：C4-B 7.6——benchlib.metrics 的日曆月底與日曆年、首年不完整年度補計、Y＝涵蓋日曆年數（4／6／10），容許虧損年 0／0／1。')
+    w('2027 年用櫃買中心排定行事曆的實際開市日；2028 年起官方行事曆未公告，以每年 245.54 個交易日、12 個等長月代替。每條路徑自 S69 起算日 %s 起（基期前 %d 日也是拔靴抽樣，不是實盤）。' % (O['calendar']['s69_start'], O['calendar']['n_pre']))
     w('格內數字一律為 4 年／6 年／10 年。每格抽樣誤差（一個標準誤）最大約 0.35 個百分點。')
     w('')
     w('〇、三個版本各是什麼（B4(a)）')
@@ -461,6 +500,14 @@ def render(O):
     w('|---|---|---|---|---|---|---|---|---|')
     for c in ('N0_full', 'N0_late', 'I_early', 'I_full', 'I_late', 'II_full_lateTE'):
         w('| %s | %s |' % (c, ' | '.join(row('MASK', c, k_) for k_ in ('S1', 'S2', 'S3', 'S4', 'S5', 'S2_and_S3', 'S1to5', 'W23'))))
+    w('')
+    w('五之 2　拿掉某一關後其餘全過的機率（V_MASK；看哪一關把通過機率壓下來；4／6／10 年）')
+    w('| 情境 | k | 全部關卡 | 拿掉 S2（月底回撤） | 拿掉 S3（年度虧損） | 只拿掉「任一年不低於 −10%」 | 拿掉 S2 與 S3 | 只算統計關 |')
+    w('|---|---|---|---|---|---|---|---|')
+    for c in ('I_full', 'II_full_lateTE', 'I_late'):
+        for kk in (1, 6, 7):
+            w('| %s | %d | %s |' % (c, kk, ' | '.join(row('MASK', c, k_ % kk) for k_ in ('all_k%d', 'all_noS2_k%d', 'all_noS3_k%d', 'all_noS3worst_k%d', 'all_noS2S3_k%d', 'stat_k%d'))))
+    w('S3 兩個子條件單項達標率（V_MASK）：' + '；'.join('%s 虧損年數 %s、任一年≥−10%% %s' % (c, row('MASK', c, 'S3_nloss'), row('MASK', c, 'S3_worst')) for c in ('I_full', 'I_late')))
     w('BENCH-01 分支份額（S／H1／H2／L；V_MASK；與情境平移無關）：' + '；'.join('%s 池 %s' % (segn[pk], '、'.join('%s 年 %s' % (y, '／'.join('%.0f%%' % (v * 100) for v in C['MASK']['branch_share_S_H1_H2_L'][bm][pk][y])) for y in Y)) for pk in C['MASK']['branch_share_S_H1_H2_L'][bm]))
     w('')
     w('六、「無效卻通過」的上界（m2；只算統計關，k＝1；V_MASK）')
@@ -475,15 +522,16 @@ def render(O):
     w('各區塊長度下單一序列拒絕率的最大值（V_MASK；N0 兩池、四條、三個評估期取最大）：' + '；'.join(
         '%d 日 %s' % (b, pc(max(max(cell('MASK', c, y, 'single_k1', 'block%d' % b)) for c in ('N0_full', 'N0_late') for y in Y))) for b in (1, 21, 63, 126, 252)))
     w('')
-    w('七、區塊長度敏感度（V_MASK；k＝1；區塊越長，越能保留長空頭）')
+    w('七、區塊長度敏感度（V_MASK；未註明者 k＝1；區塊越長，越能保留長空頭；送審文件「全部關卡」欄的範圍＝21～252 日四種區塊的最小～最大）')
     w('| 情境 | 定義 | 1 日 | 21 日（主） | 63 日 | 126 日 | 252 日 |')
     w('|---|---|---|---|---|---|---|')
     for c in ('N0_full', 'I_early', 'I_full', 'I_late', 'II_full_lateTE'):
         w('| %s | 只算統計關 | %s |' % (c, ' | '.join(row('MASK', c, 'stat_k1', 'block%d' % b) for b in (1, 21, 63, 126, 252))))
         w('| 同上 | 全部關卡 | %s |' % ' | '.join(row('MASK', c, 'all_k1', 'block%d' % b) for b in (1, 21, 63, 126, 252)))
+        w('| 同上 | 全部關卡 k＝6 | %s |' % ' | '.join(row('MASK', c, 'all_k6', 'block%d' % b) for b in (1, 21, 63, 126, 252)))
         w('| 同上 | S2 單項 | %s |' % ' | '.join(row('MASK', c, 'S2', 'block%d' % b) for b in (1, 21, 63, 126, 252)))
     w('')
-    w('八、與 S69 十年計畫的交互作用（B2；V_MASK；近似：兩題視為同一起點、S69 用引擎淨值代替實盤淨值、月為等長區間）')
+    w('八、與 S69 十年計畫的交互作用（B2；V_MASK；S69 自 2026-11-12 起、日曆月；近似：S69 用引擎回測淨值的拔靴路徑代替實盤淨值）')
     w('實際日曆上 S69 的檢視日是每年 10 月底（2027-10～2036-10），確認題評估日若訂在年底，則 S69 第 1～Y 次檢視都早於 Y 年期確認題的評估日。')
     w('| 情境 | S69 十次內「判定有效」 | 其中早於確認題評估日 | S69 在評估日前建議停用 | 第 10 次終局停用 |')
     w('|---|---|---|---|---|')
@@ -498,67 +546,21 @@ def render(O):
         w('| 同上 | 全部關卡 | %s | %s | — | %s | — |' % (row('MASK', c, 'all_k6'), row('MASK', c, 'all_k7'), row('MASK', c, 's69eff_and_failall_k6')))
     w('')
     w('九、對帳')
-    w('九之 1　BRIDGE_orig（原稿口徑）只算統計關 k＝1 兩關都過，對原稿 GOV07_reachability_results.json 與 MON mon_recalc_results.json（4／6／10 年；百分點）')
+    w('同口徑對帳（等長月、T＝982／1473／2455、σ* 24.76%）在 GOV07a_RECON_EQUALMONTH_TABLE.txt 第九節：只算統計關對原稿最大差 0.7、對 MON 0.9 個百分點；全部關卡（每 21 日一個月）對 MON 最大差 0.5 個百分點。')
+    w('下表是正式日曆口徑（本表）對等長月口徑（對帳版，σ*、h 同為全期）的差別；差別來源：評估期短約 20 個交易日、日曆月底、首年 11 個月。')
     try:
-        g0 = json.loads((HERE / 'GOV07_reachability_results.json').read_text(encoding='utf8'))
-        m0 = json.loads((RS / 'agents/mon_gov07/mon_recalc_results.json').read_text(encoding='utf8'))
-        mp = {'N0_full': ('N0_全期池', 'N0_full'), 'N0_late': ('N0_近年池', 'N0_late'), 'I_early': ('I_2.4', 'I_2.4'), 'I_full': ('I_9', 'I_9'), 'I_late': ('I_20', 'I_20'), 'II_full_lateTE': ('II_9', 'II_9')}
-        w('| 情境 | GOV07a | 原稿 | MON | GOV07a−原稿 | GOV07a−MON |')
-        w('|---|---|---|---|---|---|')
-        mx = [0, 0]
-        for c, (gk, mk) in mp.items():
-            a = [cell('BRIDGE_orig', c, y, 'stat_k1') for y in Y]
-            b = [g0['scenarios'][gk]['cells']['block21'][y]['B_both'] for y in Y]
-            m = [m0['V_BRIDGE']['cells']['%s|b21|%sy' % (mk, y)]['k1_both'] for y in Y]
-            mx[0] = max(mx[0], max(abs(x - z) for x, z in zip(a, b))); mx[1] = max(mx[1], max(abs(x - z) for x, z in zip(a, m)))
-            w('| %s | %s | %s | %s | %s | %s |' % (c, '／'.join(pc(v) for v in a), '／'.join(pc(v) for v in b), '／'.join(pc(v) for v in m),
-                                             '／'.join('%+.1f' % ((x - z) * 100) for x, z in zip(a, b)), '／'.join('%+.1f' % ((x - z) * 100) for x, z in zip(a, m))))
-        w('最大絕對差：對原稿 %.1f、對 MON %.1f 個百分點。' % (mx[0] * 100, mx[1] * 100))
-        w('')
-        w('九之 2　k＝6、k＝7（BRIDGE_orig）對 MON（4／6／10 年）')
-        w('| 情境 | GOV07a k＝6 | MON k＝6 | GOV07a k＝7 | MON k＝7 |')
-        w('|---|---|---|---|---|')
-        mx6 = 0
-        for c, (gk, mk) in mp.items():
-            a6 = [cell('BRIDGE_orig', c, y, 'stat_k6') for y in Y]; a7 = [cell('BRIDGE_orig', c, y, 'stat_k7') for y in Y]
-            m6 = [m0['V_BRIDGE']['cells']['%s|b21|%sy' % (mk, y)]['k6_both'] for y in Y]; m7 = [m0['V_BRIDGE']['cells']['%s|b21|%sy' % (mk, y)]['k7_both'] for y in Y]
-            mx6 = max(mx6, max(abs(x - z) for x, z in zip(a6 + a7, m6 + m7)))
-            w('| %s | %s | %s | %s | %s |' % (c, '／'.join(pc(v) for v in a6), '／'.join(pc(v) for v in m6), '／'.join(pc(v) for v in a7), '／'.join(pc(v) for v in m7)))
-        w('最大絕對差 %.1f 個百分點。' % (mx6 * 100))
-        w('')
-        w('九之 3　全部關卡（統計關 k＝1 且 S1～S5）對 MON 3.4（MON 以每 21 個交易日為一個月；本表另算同口徑欄「m21」）')
-        w('| 設定 | 情境 | GOV07a 主口徑（等長月） | GOV07a m21 口徑 | MON | m21−MON |')
-        w('|---|---|---|---|---|---|')
-        mxg = 0
-        for nm, mv in (('BRIDGE_orig', 'V_BRIDGE'), ('MASK_s2476', 'V_MASK')):
-            for c, (gk, mk) in mp.items():
-                try:
-                    m = [m0[mv]['cells']['%s|b21|%sy' % (mk, y)]['gates']['both_and_S1to5'] for y in Y]
-                except KeyError:
+        r0 = json.loads((HERE / 'GOV07a_recon_equalmonth_results.json').read_text(encoding='utf8'))['cells']
+        w('| 設定 | 情境 | 統計關 k＝1 本表 | 對帳版 | 全部關卡 k＝1 本表 | 對帳版 | 全部關卡 k＝6 本表 | 對帳版 |')
+        w('|---|---|---|---|---|---|---|---|')
+        for nm_ in ('MASK', 'BRIDGE', 'E0W1070'):
+            for c in ('N0_full', 'I_early', 'I_full', 'I_late', 'II_full_lateTE'):
+                if c not in C[nm_][bm]:
                     continue
-                a = [cell(nm, c, y, 'all_k1') for y in Y]; a21 = [cell(nm, c, y, 'all_k1_m21') for y in Y]
-                mxg = max(mxg, max(abs(x - z) for x, z in zip(a21, m)))
-                w('| %s | %s | %s | %s | %s | %s |' % (nm, c, '／'.join(pc(v) for v in a), '／'.join(pc(v) for v in a21), '／'.join(pc(v) for v in m), '／'.join('%+.1f' % ((x - z) * 100) for x, z in zip(a21, m))))
-        w('m21 口徑對 MON 最大絕對差 %.1f 個百分點。治理組不是第三方（本表作者即提案人），此對帳不構成第三方重現。' % (mxg * 100))
-        w('')
-        w('九之 4　V_MASK、σ* 24.76%（MASK_s2476）只算統計關 k＝1／k＝6 對 MON 3.5（4／6／10 年）')
-        w('| 情境 | GOV07a k＝1 | MON k＝1 | GOV07a k＝6 | MON k＝6 |')
-        w('|---|---|---|---|---|')
-        mxm = 0
-        for c, (gk, mk) in mp.items():
-            a = [cell('MASK_s2476', c, y, 'stat_k1') for y in Y]; a6 = [cell('MASK_s2476', c, y, 'stat_k6') for y in Y]
-            m = [m0['V_MASK']['cells']['%s|b21|%sy' % (mk, y)]['k1_both'] for y in Y]; m6 = [m0['V_MASK']['cells']['%s|b21|%sy' % (mk, y)]['k6_both'] for y in Y]
-            mxm = max(mxm, max(abs(x - z) for x, z in zip(a + a6, m + m6)))
-            w('| %s | %s | %s | %s | %s |' % (c, '／'.join(pc(v) for v in a), '／'.join(pc(v) for v in m), '／'.join(pc(v) for v in a6), '／'.join(pc(v) for v in m6)))
-        w('最大絕對差 %.1f 個百分點。注意：MON 的 II_9 是把近年池平移到全期平均，與本表 II_full_lateTE 定義相同。' % (mxm * 100))
-        w('')
-        w('九之 5　σ* 口徑的影響（V_MASK；主口徑 σ* 全期 對 σ* 24.76%；只算統計關 k＝1／全部關卡 k＝1）')
-        w('| 情境 | 統計關 σ* 全期 | 統計關 σ* 24.76% | 全部關卡 σ* 全期 | 全部關卡 σ* 24.76% |')
-        w('|---|---|---|---|---|')
-        for c in mp:
-            w('| %s | %s | %s | %s | %s |' % (c, row('MASK', c, 'stat_k1'), row('MASK_s2476', c, 'stat_k1'), row('MASK', c, 'all_k1'), row('MASK_s2476', c, 'all_k1')))
+                f = lambda key: '／'.join(pc(r0[nm_][bm][c]['cells'][y][key]) for y in Y)
+                w('| %s | %s | %s | %s | %s | %s | %s | %s |' % (nm_, c, row(nm_, c, 'stat_k1'), f('stat_k1'), row(nm_, c, 'all_k1'), f('all_k1'), row(nm_, c, 'all_k6'), f('all_k6')))
     except FileNotFoundError as e:
         w('對帳檔缺：%s' % e)
+    w('REP-MON-GOV07 的「口徑 B」（評估日 1 月底，4／6／10 年跨 5／7／11 個日曆年）另見 agents/rep_mon_gov07/FINDINGS.md 第五節；本表因評估日改訂年底，涵蓋年數＝4／6／10，與該口徑不同。')
     w('')
     w('十、其他並列數字（V_MASK；k＝1；只算統計關）')
     w('| 情境 | 單尾 2.5%（z ≥ 1.960） | k＝5 | 擇一（不採） | 只看對 0050 一關（不採） | 兩關但只檢 d（分解用） |')
@@ -568,12 +570,12 @@ def render(O):
     w('')
     w('十一、限制')
     w('- 全部是「如果未來像歷史某一段」的條件機率，不是預測。拔靴只重排已發生過的日報酬。')
-    w('- 月、年用等長區間近似；正式判定用實際日曆與 benchlib.metrics，S3 的首年不完整年度處理以登記文件為準。')
+    w('- 2028 年起的交易日曆未公告，用每年 245.54 日、等長月代替；正式判定用實際日曆。')
     w('- 區塊 21 日會打散長空頭，低估大回撤；第七節給到 252 日。')
     w('- W2、W3 是近似；BENCH-01 的 W1（夏普差檢定）與 B-VOL(σ_ref) 沒有算，所以「再加 W2、W3」欄仍是上限。')
-    w('- S69 欄把兩題當成同一起點（實際 S69 早約 2.5 個月）、用引擎淨值代替實盤帳戶淨值、月為等長區間；只看量級。')
+    w('- S69 欄用引擎回測淨值的拔靴路徑代替實盤帳戶淨值（含 2026-11-12～2027-01-29 這 55 日，一律是抽樣，沒有讀實盤）；只看量級。')
     w('- E0|W10_70 的抽樣池只有 2015-07～2026-10（11.3 年），沒有 2008 年空頭；其「像全期」不等於 V_MASK 的「像全期」。')
-    w('- 「全部關卡」欄、W2／W3 欄、S69 欄、E0|W10_70 欄、長區塊敏感度未經第三方重現。')
+    w('- 正式日曆口徑這一組數字、W2／W3 欄、E0|W10_70 欄、126／252 日區塊未經第三方重現；等長月口徑的統計關、全部關卡、S69 並行已經 MON 與 REP 相互重現（D-164）。')
     return '\n'.join(L) + '\n'
 
 
