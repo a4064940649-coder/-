@@ -1,0 +1,46 @@
+S155 來源查證筆記（查證日期：2026-12-18，台北時間 13:36～13:45）
+
+一、證交所「盤中零股交易行情單」（報表代碼 TWTC7U）
+- 說明頁（已確認存在，WebFetch 讀到）：https://www.twse.com.tw/zh/trading/historical/twtc7u.html
+  頁面標題「盤中零股交易行情單 - TWSE 臺灣證券交易所」。查詢條件：日期、分類（全部／全部不含權證牛熊證／ETF／各產業別…）。
+  下載：「列印／HTML」「CSV 下載」。頁面註記：「※ 本資訊自民國109年起開始提供」（盤中零股 2020-10-26 上線）。
+  頻率：依日期查，一天一張全市場表。
+- 交叉確認：
+  (1) 上述官方頁面本身（網域 www.twse.com.tw）。
+  (2) 證交所 OpenAPI 說明檔 https://openapi.twse.com.tw/v1/swagger.json：列有 /exchangeReport/TWT53U「集中市場盤後零股交易行情單」，
+      欄位 Code 證券代號、Name 證券名稱、TradeVolume 成交股數、Transaction 成交筆數、TradeValue 成交金額、TradePrice 成交價、
+      BestBidPrice 最後揭示買價、BestBidVolume 最後揭示買量、BestAskPrice 最後揭示賣價、BestAskVolume 最後揭示賣量。
+      說明檔前 30 萬字元（全長約 31 萬）裡沒有 TWTC7U——也就是 OpenAPI 只確認了「盤後」零股，沒有確認有「盤中」零股端點；
+      而且 OpenAPI 只給最新一個交易日，不能回溯。
+  (3) 舊網址 /zh/trading/odd/twtc7u.html 回 404（已不存在）。
+- 資料端點：網站查詢用的 JSON 介面，推定為 https://www.twse.com.tw/rwd/zh/afterTrading/TWTC7U?date=YYYYMMDD&response=json
+  （與 TWT53U 等日報表同一套網址規則）。**未能確認**：第 1 次請求就回 HTTP 307＋安全性擋頁，沒有拿到任何資料（見三）。
+- 欄位：**未實際看到**。說明頁的表格由程式載入，WebFetch 讀不到欄位列。依 S153 的整理與 TWT53U 的欄位推定為
+  成交股數、成交筆數、成交金額、成交價、最後揭示買價／買量／賣價／賣量——這是推定，不是查證結果。
+  「成交價」是最後一筆還是別的定義：未查證。若有成交金額與成交股數，可算當日零股均價。沒有分時、沒有逐筆。
+- 限制：日資料，一檔一天一列；對不到 09:00 下單當下；能回溯到 2020-10-26（頁面只說「自民國109年起」）。
+
+二、櫃買中心（上櫃盤中零股）
+- 規則說明頁（搜尋結果，未自行開啟）：https://www.tpex.org.tw/zh-tw/mainboard/trading/rules/odd-lot.html
+- 政府資料開放平臺列有「上櫃股票零股交易資訊」資料集（data.gov.tw/datasets/11737），說明文件指向 https://www.tpex.org.tw/openapi/swagger.json。
+- WebFetch 取該 swagger.json 時回 HTTP 403。依守則，櫃買網域從此不再發任何請求。欄位、端點、回溯期：未查證。
+- SURGE 只做上市，櫃買資料不影響本題主結論。
+
+三、抓取結果
+- 2026-12-18T05:40:03Z（台北 13:40）對推定端點發出第 1 次請求（date=20261217，通用瀏覽器 UA，無 cookie、無個人資料）。
+  回應：HTTP 307 Temporary Redirect，Server: HiNetCDN，內容是「因為安全性考量，您所執行的頁面無法呈現／FOR SECURITY REASONS, THIS PAGE CAN NOT BE ACCESSED」（947 位元組）。
+- 依守則立刻停止整個抓取：沒有重試、沒有換 UA、沒有換網路、沒有改走其他主機。總請求數：資料端點 1 次（被擋）。
+- 回應原樣存 research/tw_stock_selection/raw/oddlot_intraday_twse/（20261217_BLOCKED_http307.html、.headers.txt、SHA256SUMS、FETCH_LOG.csv）。
+- 判讀：第 1 次請求就被擋，不是請求太密；較可能是這台機器的對外網路位址被證交所前端的防護規則擋下，或這個網址形式不對。兩者分不出來（資料不足）。
+  說明頁 www.twse.com.tw/zh/... 用 WebFetch 讀得到，但 WebFetch 走的是另一條網路，不能據此判斷。
+
+四、制度沿革（搜尋結果摘要；只有 (a) 來自官方文件標題，其餘未核對公告原文）
+(a) 2020-10-26 盤中零股上線，09:10 第一次撮合、每 3 分鐘集合競價（證交所簡報／介紹文件）。
+(b) 2022-12-19 起改每 1 分鐘撮合（證交所「盤中零股精進措施」簡報，搜尋摘要）。
+(c) 每 5 秒撮合的起日：S153 引 o5 記為 2024-12-02；櫃買規則頁的搜尋摘要寫「9:10 第一次撮合、之後每 5 秒」。未核對公告。
+(d) 2026-12-07 起盤中零股 08:30 開始收單、09:00 與整股同步開盤，新增暫緩開盤機制（經濟日報、科技新報報導；未核對公告原文）。
+    若屬實，S153 記的「盤中零股幾點開始撮合」這個未知數已有答案，且 2026-12-07 以前的歷史行情（09:10 才開始）與現行制度不同。
+
+五、用過的搜尋與網頁（全部在 2026-12-18）
+WebSearch ×3；WebFetch：twse.com.tw 說明頁 ×2（一個 404、一個成功）、openapi.twse.com.tw/v1/swagger.json（同一網址分 3 段讀）、tpex.org.tw/openapi/swagger.json ×1（403）。
+直接請求：www.twse.com.tw 資料端點 ×1（307）。
