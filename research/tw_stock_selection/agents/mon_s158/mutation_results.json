@@ -1,0 +1,281 @@
+[
+ {
+  "mut": "M00 baseline（不改）",
+  "caught": false,
+  "failed": [],
+  "summary": [
+   "Ran 21 tests in 14.513s",
+   "OK"
+  ]
+ },
+ {
+  "mut": "M01 視窗 36→35",
+  "caught": true,
+  "failed": [
+   "test_thresholds_are_the_registered_ones",
+   "test_history_matches_s156_and_official_log",
+   "test_metrics_match_definition",
+   "test_short_window_blank"
+  ],
+  "summary": [
+   "Ran 21 tests in 10.011s",
+   "FAILED (failures=4)"
+  ]
+ },
+ {
+  "mut": "M02 黃線 M2 改為四捨五入 0.0366",
+  "caught": true,
+  "failed": [
+   "test_thresholds_are_the_registered_ones"
+  ],
+  "summary": [
+   "Ran 21 tests in 15.129s",
+   "FAILED (failures=1)"
+  ]
+ },
+ {
+  "mut": "M03 紅線 M3 0.5→0.45",
+  "caught": true,
+  "failed": [
+   "test_thresholds_are_the_registered_ones",
+   "test_boundary_uses_le",
+   "test_yellow_and_red_marks"
+  ],
+  "summary": [
+   "Ran 21 tests in 15.998s",
+   "FAILED (failures=3)"
+  ]
+ },
+ {
+  "mut": "M04 黃線比較 ≤→<",
+  "caught": true,
+  "failed": [
+   "test_history_matches_s156_and_official_log",
+   "test_boundary_uses_le",
+   "test_yellow_and_red_marks"
+  ],
+  "summary": [
+   "Ran 21 tests in 8.962s",
+   "FAILED (failures=3)"
+  ]
+ },
+ {
+  "mut": "M05 紅線比較 ≤→<",
+  "caught": true,
+  "failed": [
+   "test_boundary_uses_le",
+   "test_yellow_and_red_marks"
+  ],
+  "summary": [
+   "Ran 21 tests in 15.080s",
+   "FAILED (failures=2)"
+  ]
+ },
+ {
+  "mut": "M06 同值排名 average→ordinal",
+  "caught": true,
+  "failed": [
+   "test_ties_average_rank_deterministic",
+   "test_history_matches_s156_and_official_log"
+  ],
+  "summary": [
+   "Ran 21 tests in 10.236s",
+   "FAILED (failures=2)"
+  ]
+ },
+ {
+  "mut": "M07 同值排名 average→min",
+  "caught": true,
+  "failed": [
+   "test_ties_average_rank_deterministic",
+   "test_history_matches_s156_and_official_log"
+  ],
+  "summary": [
+   "Ran 21 tests in 9.776s",
+   "FAILED (failures=2)"
+  ]
+ },
+ {
+  "mut": "M08 M1 標準差 ddof 1→0",
+  "caught": true,
+  "failed": [
+   "test_history_matches_s156_and_official_log",
+   "test_metrics_match_definition"
+  ],
+  "summary": [
+   "Ran 21 tests in 10.466s",
+   "FAILED (failures=2)"
+  ]
+ },
+ {
+  "mut": "M09 M3 F1>0 改 ≥0",
+  "caught": false,
+  "failed": [],
+  "summary": [
+   "Ran 21 tests in 14.099s",
+   "OK"
+  ]
+ },
+ {
+  "mut": "M10 F1 分位 20%→25%",
+  "caught": true,
+  "failed": [
+   "test_f1_f2_monotone",
+   "test_history_matches_s156_and_official_log"
+  ],
+  "summary": [
+   "Ran 21 tests in 10.583s",
+   "FAILED (failures=2)"
+  ]
+ },
+ {
+  "mut": "M11 視窗錯一格（不含當月）",
+  "caught": true,
+  "failed": [
+   "test_insufficient_written_not_guessed",
+   "test_history_matches_s156_and_official_log",
+   "test_missing_revenue_gives_insufficient"
+  ],
+  "summary": [
+   "Ran 21 tests in 9.562s",
+   "FAILED (failures=3)"
+  ]
+ },
+ {
+  "mut": "M12 冪等失效（同月相同也追加）",
+  "caught": true,
+  "failed": [
+   "test_append_then_idempotent",
+   "test_missing_revenue_gives_insufficient"
+  ],
+  "summary": [
+   "Ran 21 tests in 14.007s",
+   "FAILED (errors=2)"
+  ]
+ },
+ {
+  "mut": "M13 允許跳月",
+  "caught": true,
+  "failed": [
+   "test_refuse_gap"
+  ],
+  "summary": [
+   "Ran 21 tests in 13.576s",
+   "FAILED (failures=1)"
+  ]
+ },
+ {
+  "mut": "M14 報告句加行動字",
+  "caught": true,
+  "failed": [
+   "test_no_action_words"
+  ],
+  "summary": [
+   "Ran 21 tests in 13.873s",
+   "FAILED (failures=1)"
+  ]
+ },
+ {
+  "mut": "M15 資料不足月改為跳過（視窗不標資料不足）",
+  "caught": true,
+  "failed": [
+   "test_insufficient_written_not_guessed",
+   "test_missing_revenue_gives_insufficient"
+  ],
+  "summary": [
+   "Ran 21 tests in 14.999s",
+   "FAILED (failures=2)"
+  ]
+ },
+ {
+  "mut": "M16 營收到齊門檻 0.9→0.4",
+  "caught": true,
+  "failed": [
+   "test_revenue_completeness"
+  ],
+  "summary": [
+   "Ran 21 tests in 14.044s",
+   "FAILED (failures=1)"
+  ]
+ },
+ {
+  "mut": "M17 訊號日 searchsorted left→right",
+  "caught": true,
+  "failed": [
+   "行事曆（含補行交易的星期六）扣掉歷史上的臨時停市日（＝行事曆有、日"
+  ],
+  "summary": [
+   "Ran 21 tests in 13.333s",
+   "FAILED (failures=1)"
+  ]
+ },
+ {
+  "mut": "M18 有效月門檻 MIN_N 50→60",
+  "caught": false,
+  "failed": [],
+  "summary": [
+   "Ran 21 tests in 15.231s",
+   "OK"
+  ]
+ },
+ {
+  "mut": "M19 拿掉金控保險 15 日遮罩",
+  "caught": true,
+  "failed": [
+   "test_history_matches_s156_and_official_log"
+  ],
+  "summary": [
+   "Ran 21 tests in 10.084s",
+   "FAILED (failures=1)"
+  ]
+ },
+ {
+  "mut": "M20 前推 kind：> 改 ≥",
+  "caught": false,
+  "failed": [],
+  "summary": [
+   "Ran 21 tests in 15.586s",
+   "OK"
+  ]
+ },
+ {
+  "mut": "M21 黃線 M1 小改 2.1433638898848706→2.15",
+  "caught": true,
+  "failed": [
+   "test_thresholds_are_the_registered_ones"
+  ],
+  "summary": [
+   "Ran 21 tests in 13.737s",
+   "FAILED (failures=1)"
+  ]
+ },
+ {
+  "mut": "M22 資料不足舊列可被「資料不足」新列覆蓋追加",
+  "caught": false,
+  "failed": [],
+  "summary": [
+   "Ran 21 tests in 14.373s",
+   "OK"
+  ]
+ },
+ {
+  "mut": "M23 寫入前段位元組檢查拿掉",
+  "caught": false,
+  "failed": [],
+  "summary": [
+   "Ran 21 tests in 16.468s",
+   "OK"
+  ]
+ },
+ {
+  "mut": "M24 黃線 M3 0.75→0.76",
+  "caught": true,
+  "failed": [
+   "test_thresholds_are_the_registered_ones"
+  ],
+  "summary": [
+   "Ran 21 tests in 14.971s",
+   "FAILED (failures=1)"
+  ]
+ }
+]
