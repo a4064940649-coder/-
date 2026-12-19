@@ -1,0 +1,112 @@
+S158　SURGE 失效監測指標——上線規格（送稽核部審查用；未上線）
+日期：2026-12-20（台北）　撰寫：策略研究部　試驗次數 N +0（不開任何選股格）
+依據：agents/s156_revenue_momentum_eras/SPEC.txt 第六節（sha256 048aaf377dd7…）、S158_MONITOR_SPEC.txt（sha256 ef4d4b17d913…）、
+      agents/rep_s158/FINDINGS.md 第五節、governance/DECISIONS.md D-155 ②、D-158 ⑤、D-181 ①。
+程式：s158_monitor.py（重用 S156 的計算邏輯，不是獨立重現）；測試：test_s158_monitor.py；紀錄檔：monitor_log.csv。
+
+〇、性質（硬性規定，照 S158_MONITOR_SPEC.txt 第一節）
+1. 只記錄，不觸發任何動作。工具不輸出、紀錄檔不含任何「建議行動」欄位或文字（測試 test_no_action_words 檢查）。
+   任何「依指標行動」的提案都是新試驗（F05），另案登記並計入試驗次數。
+2. 只用公開的月營收與日 K。不讀 SURGE 帳戶前推淨值、不讀任何前推紀錄（agents/live_tracking、o_forward_infra_live、mix05/forward、
+   c4a/forward、NEW-06*、MIX-07 forward 子目錄）。程式裡沒有這些路徑。
+3. 指標只有 M1、M2、M3；視窗 36 個訊號月；紅線、黃線寫死在程式常數，不重算、不調整：
+     M1＝最近 36 個訊號月 F1 的 t 值（平均 ÷（標準差 ÷ √36），標準差 ddof＝1）　紅線 ≤ 0　　黃線 ≤ 2.1433638898848706
+     M2＝最近 36 個訊號月 F2 的平均　　　　　　　　　　　　　　　　　　　　　　紅線 ≤ 0　　黃線 ≤ 0.0365708487380747
+     M3＝最近 36 個訊號月中 F1 > 0 的比例　　　　　　　　　　　　　　　　　　　紅線 ≤ 0.50　黃線 ≤ 0.75
+   黃線取 results_main.json "S158" 一節的 p10 原值（S158_MONITOR_SPEC.txt 表中的 2.14／0.0366／0.75 是四捨五入顯示）；
+   測試 test_thresholds_are_the_registered_ones 檢查常數與 results_main.json 逐位相同。比較一律用「≤」（等於線也算觸及）。
+4. 觸線只在紀錄標註，並在例行報告寫一句（見第五節）。不做其他事。
+
+一、三個口徑（REP-S158 指出、D-181 要求寫明）
+① 60 日均成交值（股池門檻 ≥ 1,000 萬）：用該股在官方日 K 中所有「有掛牌」日子（上市或上櫃，MK > 0）的成交金額算 60 日平均。
+   上櫃轉上市的股票，轉板前在上櫃的成交值照算，轉上市第一天即可依此進股池（＝引擎 stlib.load：amt 取 P.listed 即 MK>0 的格）。
+   前推面板若出現延伸面板沒有的新上市代號，該代號 2015 起的全部列（含上櫃期間）一併補進面板，維持這個口徑。
+② 2014 年 data_panel 補格的除權息日：與其他上市格一樣套 TWT49U 除權息參考價（cslib.exright_fix_chg：上市、當日在 TWT49U、
+   漲跌價差為 0 或缺值 → 漲跌價差＝收盤 − 參考價；收盤超出參考價 ±10.1% 改用前一成交收盤）。即 S156／引擎的做法，原版較對（REP-S158 第三節）。
+③ F2 同值排名：決定性採「平均名次」。SURGE 與持有期報酬各自用 scipy.stats.rankdata(method='average') 轉成名次（同值者給名次平均），
+   再算皮爾森相關。與 S156 s1_main.spear 相同（rankdata 預設即 average），所以歷史 F2 與 S156 逐位相同（不只落在 REP-S158 的同值包絡內）。
+   結果與資料排列順序無關（測試 test_ties_average_rank_deterministic）。股池內有效檔數 < 10 時 F2 為缺值（同 S156）。
+其餘口徑全照 S156 SPEC 第一節與 s1_main.month_table（口徑 A）：
+- 樣本：上市（當日 MK＝1）、非創新板、60 日均成交值 ≥ 1,000 萬、收盤 ≥ 10 元、當日有成交、非 91 開頭，且 SURGE 有值者。
+- SURGE＝現行定義的 B2 版（S71 水準校正）z 分數，第一個營收月 2006-01；金控保險 15 日名單在訊號日看不到當月營收者視為缺值（INS15_MASK）。
+- 月份有效：訊號日列號 ≥ 61 且股池內 SURGE 有值 ≥ 50 檔。不有效的月份標「非有效月」，不進視窗（同 S156 只滾有效月）。
+- F1＝SURGE 最高 20% 的等權平均報酬 − 最低 20%（np.quantile 0.2／0.8，含端點）。
+- 持有期報酬＝訊號日收盤到下一個訊號日收盤的含息報酬（面板含息日報酬連乘；減資恢復買賣日用參考價 REDUCE_FIX）。
+
+二、每月何時算
+- 訊號日 k(m)：營收月 m 的次月 10 日（遇非交易日順延；期限例外表 apply＝1 的月份用延後的期限）當天或之後第一個交易日的「下一個」交易日。
+- 營收月 m 的一列要等「持有期結束」＝下一個訊號日 k(m+1) 收盤後才能算；所以紀錄落後約一個月。
+  工具用交易所公告的行事曆判斷：k(m+1) 晚於 --asof（預設台北今天）→ 結束碼 3、不寫任何列。
+- 實際排程：k(m+1) 的下一個交易日，台北 09:00 以後、18:15 以前（避開 08:00–08:50 與 18:15–19:10 排程時段），
+  且資料組的日 K 封存已含 k(m+1)、營收檔已含 m。先跑 --status 看到「可計算」再跑 --month。
+- 例：營收月 2026-09 → 訊號日 2026-10-13、持有期到 2026-11-11 收盤；營收月 2026-10 → 2026-11-11～2026-12-11；
+  營收月 2026-11 → 2026-12-11～2027-01-12（2027-01-13 起才能算）。
+- 臨時停市（颱風等）：行事曆不會事先列出。日 K 封存在行事曆開市日沒有資料時，工具寫「資料不足」並列出那些日子；
+  經人工確認確為停市後，以 --confirm-closed YYYY-MM-DD 重跑（會寫進該列 note 與資料清單）。歷史上有 2015-07-10、2026-07-10、2026-10-23 等。
+- 第一筆前推紀錄（S158_MONITOR_SPEC.txt 第六節）：訊號日晚於上線登記日的第一個訊號月；之前的全部標「歷史」。
+  工具以 --golive-date（總監登記上線之日）決定 kind 欄：訊號日 ≤ 該日＝歷史、之後＝前推；未給＝試算（審查期間一律試算）。
+
+三、輸入資料來源（全部是本機公開資料；不連網；不讀前推紀錄）
+1. 延伸面板快取 scratchpad/s154/cache_ext/：panel_cs.npz（2005-01-03～2026-10-30，上市＋曾上市代號）、innov.npz、tw_revenue_ext.csv。
+   sha256 寫死於程式 BASE_SHA，與 agents/s154_long_horizon/ext_panel_check.json 相同；不符就停（不重建、不呼叫 git）。
+   重建方法：agents/s75_continuous_2008_2026/build_panel.py → agents/s154_long_horizon/build_ext.py（產物 sha 須相同）。
+   注意：快取在 scratchpad，重開機可能消失；正式上線前資料組須決定存放處（資料不足項目，見 FINDINGS）。
+2. 2026-10-30 之後的日 K：raw/tsd_extra/daily/<年>/<年-月>.parquet（資料組的官方日 K 封存，＝上游 data/universe/daily）。
+   每個分檔 sha256 對各年 _parts.tsv 核對，不符就停。只取四碼、非 0 開頭代號、twse／tpex。與延伸面板重疊的 2026-10-23～10-30
+   逐格核對收盤、成交金額、漲跌價差必須相同（實測：2026-11 全月與正式引擎快取 cslib.build_panel 產物逐格相同；延伸面板 2015 起部分與該快取逐格相同）。
+3. 月營收：與 SURGE 引擎同格式的 CSV（month, market, code, name, revenue_k_twd；2003～2004 取 raw/tsd_extra/revenue_raw/first/early，
+   2005 起取策略用檔 /home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv）。預設＝快取中的 tw_revenue_ext.csv（到 2026-09）；
+   新月份由資料組照 build_ext.py 的合併方式產生新檔後以 --rev 指定。當月上市家數 < 前 3 個月中位數 × 0.9 → 資料不足。
+4. 其他：raw/twt49u/twse-exright（除權息參考價）、raw/twse_reduce/twse_reduce_events.csv（減資）、raw/rev_deadline_exceptions/（期限例外、
+   金控保險 15 日名單）、data_official/calendar/（櫃買公告行事曆＋補行交易星期六；2024～2027 上市與上櫃休市日相同）、
+   agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv（引擎載入需要，與 F1、F2 無關）。
+5. 前推面板＝1＋2 拼接，暫存在 --work（預設 scratchpad/s158_tmp/fwd_cache；約 0.5GB，可刪，每次重建）。峰值記憶體約 1.6GB。
+
+四、輸出（monitor_log.csv；UTF-8、逗號分隔、只增不改）
+每個營收月一列（只有「資料不足」的月份日後可再追加一列補算，舊列不動；讀取時同月取最後一列）。欄位：
+ rev_month　營收月（＝視窗結尾營收月；S158 規格的月份標籤）
+ sig_date　訊號日；hold_end　持有期終點（下一個訊號日）
+ status　正常｜資料不足｜非有效月
+ kind　歷史｜前推｜試算
+ n　股池內 SURGE 有值檔數（口徑 A）
+ F1、F2　當月值（repr 寫法，17 位有效數字，可逐位重現）；資料不足時空白（不猜、不內插）
+ M1、M2、M3　以本列為結尾的 36 個有效訊號月視窗；不足 36 個月空白（note 註「視窗未滿」）；視窗內任一月資料不足 → 「資料不足」
+ M1_flag、M2_flag、M3_flag　紅線｜黃線｜空白｜資料不足（紅線優先）
+ report_line　觸線時例行報告要寫的一句，例「指標 M2 於 2026-09（視窗結尾營收月；訊號日 2026-10-13）觸及黃線」；沒觸線為空白
+ note　資料不足原因、視窗未滿、人工確認的停市日、資料漂移核對（用本次前推面板重算上一月，與紀錄檔的 F1、F2 差）
+ data_sha　本列輸入資料清單的 sha256（清單存在紀錄檔旁 inputs/<data_sha>.txt，列出每個輸入檔與其 sha256，含重用的引擎程式庫檔）
+ code_sha　s158_monitor.py 的 sha256
+--history 重產 2006-01～2026-08 共 248 列（2008-12 起 213 個完整視窗）；另有 history_check.json（對 S156 的一致性）。
+
+五、觸線時怎麼做
+- 紀錄檔自動標註（*_flag 欄、report_line 欄）。
+- 例行報告（月報）照抄 report_line 那一句。不加評論、不提任何行動。
+- 黃線依定義在歷史上約一成時間會亮（M3 因只能取 1/36 的倍數，約 24%）；亮黃線不是異常（S158_MONITOR_SPEC.txt 第五節）。
+
+六、冪等與拒絕規則
+- --month 只能追加紀錄檔最後一月的下一個月（不准跳月、不准補舊月）→ 否則結束碼 2、不動檔案。
+- 同月已有列：數值欄（除 data_sha、code_sha 以外全部欄位）逐位相同 → 不動（結束碼 0，回報 identical）；
+  不同 → 拒絕（結束碼 2），除非舊列是「資料不足」而新列不是（此時追加新列）。
+- --history 寫到已存在的檔：數值欄逐位相同才算成功，否則拒絕，不覆寫。
+- 寫入後檢查檔案前段位元組與寫入前完全相同（既有列一個位元組都沒動）。
+
+七、版本與 sha256 規則
+- code.sha256 列出 s158_monitor.py、test_s158_monitor.py、GOLIVE.txt 與送審時的 monitor_log.csv、history_check.json 的 sha256。
+  稽核部審過後凍結；之後程式任何修改＝新版本，須重跑 --history 到新檔並證明 M1、M2、M3 與舊版逐位相同（或另案說明差異），經稽核後才換版。
+- 每列帶 code_sha 與 data_sha；換版後舊列不改寫（code_sha 不同的列並存是正常的）。
+- 資料版本：輸入檔任何一個 sha 變了，data_sha 就變。重跑同月若數值相同只回報、不寫；數值不同就拒絕，由人查原因（例如營收事後修正）。
+- 延伸面板快取的 sha 寫死；日 K 分檔對 _parts.tsv；營收檔與其他輸入只記錄 sha（由資料組管版本）。
+
+八、操作
+  python3 -I -B s158_monitor.py --history                       # 重產歷史（已存在則只驗證逐位相同）
+  python3 -I -B s158_monitor.py --check-history                 # 寫 history_check.json
+  python3 -I -B s158_monitor.py --status                        # 各月能否計算
+  python3 -I -B s158_monitor.py --month 2026-12 --rev <新營收檔> --golive-date <登記日>
+  S158_SKIP_HEAVY=1 python3 -I -B test_s158_monitor.py          # 快速測試；不設則含約 15 秒的歷史一致性測試
+
+九、已知限制（照實；不因此調整門檻）
+- 營收是事後下載版、公布日是法定期限推定；前推月份若營收檔換成首見版或其他來源，與歷史序列有口徑差（方向與幅度：資料不足）。
+  參考：2026-09 改用 raw/tsd_extra/revenue_raw 的 revenue_hist 最新版，F2 差 0.0005、M2 差 0.00001（FINDINGS 第三節）。
+- 歷史視窗在 2013 年後不含後來下市的公司；前推含當時還在、日後才下市的公司（COVERAGE.md）。前推值與歷史黃線不完全可比。
+- 三個指標由同一條 F1／F2 序列算出，高度相關，不是三個獨立證據。
+- 行事曆檔漏列 2018-12-22 補行交易日（不影響前推；2019 年後沒有補行交易）。
