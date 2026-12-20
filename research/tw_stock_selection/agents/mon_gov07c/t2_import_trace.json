@@ -1,0 +1,121 @@
+{
+ "python": "3.13.18",
+ "numpy": "2.5.3",
+ "pandas": "3.0.5",
+ "modules": {
+  "cslib": {
+   "path": "agents/o_ext_canslim_xs/cslib.py",
+   "sha256": "201e9a101bbf269f15987bea3054afddad7a231108c289391f153e1405cf0358"
+  },
+  "s10lib": {
+   "path": "agents/s10_exit_details/s10lib.py",
+   "sha256": "bcefa250c1d154fcf21e530b195c6e3ffda3f9d8e58c7c8067b01b4b6d49696e"
+  },
+  "s19lib": {
+   "path": "agents/s19_xq_threshold/s19lib.py",
+   "sha256": "6fbcd82850e5fc7cdf9eea5a1717ac034fadfad365eb127bddf97678f9bac381"
+  },
+  "s2lib": {
+   "path": "agents/s2_surge_strict_details/s2lib.py",
+   "sha256": "c1636326d0817bab9c9480513d40b7443506c5a678bd1104d0a60e0ea6fed130"
+  },
+  "s3lib": {
+   "path": "agents/s3_winners_momentum/s3lib.py",
+   "sha256": "cb439f9c984c30a82002dfec7d75c5b9c887333f421caa2d100b121a5d83817f"
+  },
+  "s4lib": {
+   "path": "agents/s4_e3_purity/s4lib.py",
+   "sha256": "792c711e6dfca82e620b328d4d3329f423d4eb8b5f158f0d3cf5300bf6e5c483"
+  },
+  "s5lib": {
+   "path": "agents/s5_core_satellite/s5lib.py",
+   "sha256": "916296ad357d5dcc84f0962558c24eeae6c926ece78262264e99d72970e20e22"
+  },
+  "s6lib": {
+   "path": "agents/s6_satellite_sizing/s6lib.py",
+   "sha256": "52f89cd1971938e7738aa7e38c693243201a732815345eb4bd00c388cbcbb4ee"
+  },
+  "s7lib": {
+   "path": "agents/s7_locked_base/s7lib.py",
+   "sha256": "a8efbc8c47db2fec7546c047d3ff6f1b50171d9ab01150652dcdb5fe3f9242c7"
+  },
+  "s8lib": {
+   "path": "agents/s8_drawdown_cap/s8lib.py",
+   "sha256": "70b2ab38028939c979a2b286d74d7bc5f4ee8704ea264e768a6e102f4a0caa06"
+  },
+  "s9lib": {
+   "path": "agents/s9_signal_timing/s9lib.py",
+   "sha256": "bbd341fe09bd4e9c6a028ef7acfbe917bc90ea968504104e4a2d9e484c7f36d8"
+  },
+  "stlib": {
+   "path": "agents/s1_shortterm_leaderboard/stlib.py",
+   "sha256": "58f71b220d4af98baca5e80ef876b53986ebf66c9445423aed2e1318ffe71d03"
+  }
+ },
+ "entry": {
+  "path": "agents/official_nav/run_official.py",
+  "sha256": "f95f40cedfd02a632ad758565a8095718e3d5dd58db692242e85d89fd83e4a67"
+ },
+ "entry_imports": [
+  "gc",
+  "json",
+  "numpy",
+  "pandas",
+  "pathlib",
+  "resource",
+  "s19lib",
+  "sys",
+  "time"
+ ],
+ "defaults": {
+  "EXRIGHT_FIX": false,
+  "DEADLINE_FIX": false,
+  "INS15_MASK": false,
+  "REDUCE_FIX": false,
+  "E50_SOURCE": null,
+  "END": "2026-10-22",
+  "ODD_DATE": "2020-10-26",
+  "START": "2015-07-01",
+  "FEE": 0.00039900000000000005,
+  "TAX": 0.003,
+  "MINFEE": 20.0,
+  "TAX_ETF": 0.001,
+  "REV_CSV": "/home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv",
+  "TWII_CSV": "/home/user/jonatw/finlab-txd/data/raw/taiex_twii.csv",
+  "E50_CSV": "/home/user/jonatw/finlab-txd/data/raw/etf_0050.csv"
+ },
+ "data": {
+  "rev": {
+   "path": "/home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv",
+   "sha256": "02657e7c415783020f16255d42f66b0d40d69823fa294113557be6f4584a3898"
+  },
+  "deadline_exceptions": {
+   "path": "/home/user/-/research/tw_stock_selection/raw/rev_deadline_exceptions/deadline_exceptions.csv",
+   "sha256": "c537ad07524d1f0f26de82a6a4d90589081497d1f0653e33aeb9698257520e33"
+  },
+  "ins15_list": {
+   "path": "/home/user/-/research/tw_stock_selection/raw/rev_deadline_exceptions/ins15_list.csv",
+   "sha256": "deca13fcfee6c5206c6c96cc2ff0d72034cc46e0e52213a0b89936edbae9dc16"
+  },
+  "reduce": {
+   "path": "/home/user/-/research/tw_stock_selection/raw/twse_reduce/twse_reduce_events.csv",
+   "sha256": "9044fa822fdcefa610232b08a79a1ed51a843f5e7d4e891af54f6b23ca2edd45"
+  },
+  "e50_official": {
+   "path": "/home/user/-/research/tw_stock_selection/raw/e50_tr_official/etf_0050_tr.csv",
+   "sha256": "ecfdd7538becb4c2cbcc80626dd4e9e8e7a8426e92c5c9c1a85ab3a942f21e7c"
+  },
+  "twii": {
+   "path": "/home/user/jonatw/finlab-txd/data/raw/taiex_twii.csv",
+   "sha256": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20"
+  },
+  "twt49u": {
+   "n_files": 156,
+   "first": "2014/2014-01.csv.gz",
+   "last": "2026/2026-12.csv.gz",
+   "concat_sha": "5c3fb929070aaa1cf48300e3f2c6e514dd4fa8a5eb0840cdd1a529edbf17a961",
+   "raw/twt49u/SHA256SUMS": "c767c566e892b64754a2f51dd775e64176222fb703a176df65d96fc0ff09392f"
+  },
+  "raw_daily_head": "3223a615bf5856b66ba644fc6707369cd642e836"
+ }
+}
