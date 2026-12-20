@@ -22,7 +22,7 @@ FIRST_DAY, LAST_DAY, CAL_LAST = dt.date(2025, 1, 2), dt.date(2027, 8, 31), dt.da
 INIT_END = dt.date(2026, 12, 31)                # 基準包止日；其後每個交易日一包
 BASE_DAY = dt.date(2027, 1, 29)                 # 合成資料上的「基期日」
 REV_FIRST = (2021, 1)                           # 合成營收第一個月
-REV_BASE_LAST = (2026, 11)                      # 基準營收檔最後一個月
+REV_BASE_LAST = (2026, 12)                      # 基準營收檔最後一個月（＝登記值；第一個快照月 2027-01）
 HOLIDAYS = """2025-01-27 2025-01-28 2025-01-29 2025-01-30 2025-01-31 2025-02-28 2025-04-03 2025-04-04 2025-05-01 2025-05-30 2025-10-06 2025-10-10
 2026-01-01 2026-02-16 2026-02-17 2026-02-18 2026-02-19 2026-02-20 2026-02-27 2026-04-03 2026-04-06 2026-05-01 2026-06-19 2026-09-25 2026-10-09
 2027-01-01 2027-02-02 2027-02-03 2027-02-04 2027-02-05 2027-02-08 2027-02-09 2027-02-10 2027-03-01 2027-04-05 2027-04-06 2027-06-09 2027-09-15 2027-10-11
@@ -203,16 +203,20 @@ def main():
         for c in rng.choice(twse[16:90], size=40, replace=False):      # 隨機除息
             D(str(c), int(rng.integers(80, T - 5)), exdiv=float(rng.uniform(0.01, 0.05)))
     else:
-        for n, c in enumerate(eng[3:9]):
+        m1 = eng[3:11]                                           # 第一個前推訊號買 8 檔，隨後一路下跌 → 第二個成交日衛星占比低於 60%，觸發底倉下修
+        for n, c in enumerate(m1):
             want_buy(c, k1, F1, 6.0 - 0.3 * n)
-        for c in eng[3:6]:
-            want_sell(c, k2, F2)
-        for n, c in enumerate(eng[9:13]):
+        for c in m1:
+            drift[c][k1 + 3:k2 + 1] = -0.055
+            for t in range(k1 + 3, k2 + 1):
+                D(c, t, calm=True)
+            revmul[(c, ym_s(F2))] = 0.2
+        for n, c in enumerate(eng[11:15]):
             want_buy(c, k2, F2, 6.0 - 0.3 * n)
-        for c in eng[6:8]:
+        for c in eng[11:13]:
             want_sell(c, k3, F3)
-        D(eng[6], k1 + 6, exdiv=0.03); D(eng[10], k2 + 4, exdiv=0.02)
-        scen['_simple'] = dict(bought_m1=eng[3:9], sold_m2=eng[3:6], bought_m2=eng[9:13], exdiv=[eng[6], eng[10]])
+        D(eng[6], k1 + 6, exdiv=0.03); D(eng[12], k2 + 4, exdiv=0.02)
+        scen['_simple'] = dict(bought_m1=m1, crash_m1=m1, bought_m2=eng[11:15], exdiv=[eng[6], eng[12]])
 
     # ---------------- 日 K
     rows = [[] for _ in range(T)]; tw49 = [[] for _ in range(T)]; red = [[] for _ in range(T)]

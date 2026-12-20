@@ -15,18 +15,33 @@
   E2 引擎鏈模組只能以「模組.屬性」出現，且屬性必須在清單內（覆寫清單、8 個函式、__file__、_REV_DL_CACHE）；不得把模組物件另存、傳遞或改名。
   E3 對引擎鏈模組的呼叫只能是 8 個函式：load、e50_fix_suspension、innov_panel、universe、rev_std、a10_rows、make_signal_s10、simulate_s10；
      simulate_s10 必須恰為 (P, Sg, U, sat_w=0.7, sizing='W10', lock=False, cost=COSTS['strict'], capital=1e6)、只出現一次；make_signal_s10 必須 shift=0。
-  E4 numpy／pandas 只准用列舉的屬性（isfinite、ascontiguousarray、Timestamp、DatetimeIndex、read_csv、Period、period_range、concat、DataFrame、PeriodIndex、__version__）。
+  E4 numpy／pandas 只准用列舉的屬性（isfinite、ascontiguousarray、maximum（只用其 accumulate 算「到當日為止出現過的代號」）、Timestamp、DatetimeIndex、read_csv、Period、period_range、concat、DataFrame、PeriodIndex、__version__）。
   E5 任何物件上都不得出現數值彙總或變換的方法名（mean、std、sum、cumsum、diff、pct_change、corr、rolling、log、sqrt…）與內建 sum、pow、divmod。
   E6 引擎回傳的 nav、lg、st 不得出現在算術、比較、布林運算式內（只搬運，不計算）。
   E7 simulate_s10 之後不得再呼叫引擎鏈模組；numpy 只准 ascontiguousarray（算雜湊用）、pandas 不得再呼叫（模擬之後只做寫檔與雜湊）。
+  E8 （MON 預審 M5，白名單再收緊）
+     a. sys.modules 只准當迴圈或生成式的走訪對象（不得下標、不得取出模組物件）。
+     b. COSTS 只准以 COSTS['strict'] 出現兩次（模擬前的登記值斷言、simulate_s10 那一行）；不得再下標、取屬性、賦值或另存。
+     c. 面板與結果物件 P、U、S、Sg、avA、nav、lg、st：不得對其屬性或下標賦值、刪除；直接取用的屬性與下標鍵只准列舉的那些；
+        名稱本身（不帶屬性或下標）只准當 8 個引擎函式、dig、len、hasattr、delattr 的引數，或 make_signal_s10 那一行的 dict(S=S, av=avA)、
+        pd.concat 疊快照列、L1 清單裡的 ('U', U)；所以不能另存成別名、不能傳給別的函式。模擬之後 P 只准取 IDX、COLS、T、N、t0 與幾個資訊欄。
+     d. 覆寫清單每個屬性恰賦值一次（stlib.REV_CSV 兩次：預設路徑與快照迴圈）。
+     e. 8 個引擎函式只准直接呼叫，不得當值另存；simulate_s10 的回傳值只准直接解開成 nav, lg, st。
+     f. GUARD 只准在 _make_audit 內被寫。
+     g. os 只准列舉的屬性（environ、path.realpath／basename、sep、devnull、fsdecode、O_* 旗標）。
+     h. subprocess 只准一次：['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/']（核對日 K 倉庫清單）。
+     i. 模擬之後不得有任何二元運算、複合賦值、一元運算（字串相加也不行；輸出一律用 join 與 f 字串）。
+對照序列程式（原始碼含 benchlib_locked 字樣者）改用另一組規則 B1～B4：
+  B1 import 只准標準庫清單、numpy、pandas、importlib.util；B2 benchlib 只准取列舉的屬性（Data、load_calendar_and_e50、load_rate_monthly、rf_daily、
+  month_end_pos、b_0050、b_vol、三個預設檔名）；B3 setattr／vars／getattr 只准出現在「把其餘函式換成拒絕函式」那兩行；B4 判定量相關名稱與門檻常數同 W3、W4。
 限制（照實寫）：語法層檢查保證的是「這支鎖雜湊的程式沒有這些寫法」，不是「技術上算不出判定量」；仍須逐行審查與登記文件 11.2 的紀律。"""
 import sys, ast, hashlib
 from pathlib import Path
 
 ENGINE = {'s19lib', 's10lib', 's9lib', 's8lib', 's7lib', 's6lib', 's5lib', 's4lib', 's3lib', 's2lib', 'stlib', 'cslib'}
 STD_OK = {'sys', 'os', 'io', 'csv', 'gzip', 'json', 'time', 'math', 'hashlib', 'argparse', 'resource', 'platform', 'gc', 'pathlib', 'shutil', 'datetime'}
-TOOL_OK = STD_OK | {'subprocess'}
-ENTRY_OK = STD_OK | {'numpy', 'pandas', 's19lib'}
+TOOL_OK = STD_OK | {'subprocess', 'statistics', 'fwd_events', 'fwd_revenue', 'fwd_inputs'}      # 工具程式之間互相 import 只限這幾支
+ENTRY_OK = STD_OK | {'numpy', 'pandas', 's19lib', 'subprocess'}
 BAD_CALLS = {'exec', 'eval', 'compile', '__import__', 'getattr', 'setattr', 'globals', 'locals', 'vars', 'breakpoint', 'input'}
 BAD_DUNDER = {'__builtins__', '__dict__', '__globals__', '__class__', '__subclasses__', '__getattribute__', '__loader__', '__spec__', '__import__'}
 BAD_NAMES = {'psr', 'dsr', 'hac_mean_t', 'hac_cov', 'nw_lag', 'sharpe_diff_lw', 'sharpe_diff_jk_memmel', 'compare', 'judge', '_evaluate', 'excess_frame',
@@ -44,10 +59,23 @@ ASSIGN_OK = {('s19lib', 'S19'), ('s10lib', 'S10'), ('s9lib', 'S9'), ('s8lib', 'S
              ('cslib', 'E50_CSV'), ('cslib', 'PEAD'), ('cslib', 'DISP_CSV'), ('s4lib', 'STOCK_LIST')}
 CALL_OK = {('s19lib', 'load'), ('s19lib', 'e50_fix_suspension'), ('s4lib', 'innov_panel'), ('stlib', 'universe'), ('s19lib', 'rev_std'),
            ('s19lib', 'a10_rows'), ('s10lib', 'make_signal_s10'), ('s10lib', 'simulate_s10')}
-READ_OK = ASSIGN_OK | CALL_OK | {(m, '__file__') for m in ENGINE} | {('cslib', '_REV_DL_CACHE')}
-NP_OK = {'isfinite', 'ascontiguousarray', '__version__', '__file__'}
+READ_OK = ASSIGN_OK | CALL_OK | {(m, '__file__') for m in ENGINE} | {('cslib', '_REV_DL_CACHE'), ('cslib', 'ODD_DATE')} | \
+    {(m, k) for m in ('s10lib', 'stlib') for k in ('FEE', 'TAX', 'MINFEE', 'TAX_ETF')}
+NP_OK = {'isfinite', 'ascontiguousarray', 'maximum', '__version__', '__file__'}
 PD_OK = {'Timestamp', 'DatetimeIndex', 'read_csv', 'Period', 'period_range', 'concat', 'DataFrame', 'PeriodIndex', '__version__', '__file__'}
 RESULT_NAMES = {'nav', 'lg', 'st'}
+PROT = {'P', 'U', 'S', 'Sg', 'avA', 'nav', 'lg', 'st'}
+PROT_ATTR = {'P': {'IDX', 'COLS', 'T', 'N', 't0', 'exright_fix', 'reduce_fix', 'e50_source', 'E50C_raw', 'E50', 'E50O', 'E50O_raw', 'O', 'C', 'CF', 'R', 'REF', 'AMT',
+                   'MK', 'LIMUP', 'LIMDN', 'G', 'F_MA60', 'RET20', 'exright_info', 'reduce_info', 'e50_missing', 'twii_missing'},
+             'S': {'index', 'columns'}, 'nav': {'index', 'to_numpy'}, 'lg': {'drop'}, 'st': {'items'}}
+PROT_KEY = {'st': {'stockfrac', 'B', 'fills'}, 'Sg': {'X', 'info', 'sig', 'rank', 'A2_mismatch'}}
+P_AFTER_SIM = {'IDX', 'COLS', 'T', 'N', 't0', 'exright_info', 'reduce_info', 'e50_missing', 'twii_missing'}
+BARE_OK_FUNCS = {'dig', 'len', 'hasattr', 'delattr'}
+OS_OK = {'environ', 'path', 'sep', 'devnull', 'fsdecode', 'O_WRONLY', 'O_RDWR', 'O_CREAT', 'O_TRUNC', 'O_APPEND'}
+OSPATH_OK = {'realpath', 'basename'}
+MUTATORS = {'fill', 'put', 'itemset', 'setflags', 'sort', 'partition', 'resize', 'update', 'pop', 'popitem', 'clear', 'append', 'extend', 'insert', 'remove',
+            'setdefault', 'add', 'discard', '__setitem__', '__delitem__', '__setattr__'}
+GIT_ONCE = "['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/']"
 SIM_KW = "{'capital': '1000000.0', 'cost': \"COSTS['strict']\", 'lock': 'False', 'sat_w': '0.7', 'sizing': \"'W10'\"}"
 
 
@@ -59,8 +87,66 @@ def _targets(node):
         yield node
 
 
+def _root(node):
+    while isinstance(node, (ast.Attribute, ast.Subscript, ast.Call)):
+        node = node.func if isinstance(node, ast.Call) else node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def _func_of(node, parent):
+    """最外層的函式名稱（模組層回傳 None）。"""
+    out = None
+    while node is not None:
+        if isinstance(node, (ast.FunctionDef, ast.Lambda)) and isinstance(node, ast.FunctionDef):
+            out = node.name
+        node = parent.get(node)
+    return out
+
+
+BENCH_ATTR = {'Data', 'load_calendar_and_e50', 'load_rate_monthly', 'rf_daily', 'month_end_pos', 'b_0050', 'b_vol', 'E50_FILE', 'TD_FILE', 'RATE_FILE'}
+BENCH_LINES = ("replaced = sorted((k for k, v in vars(benchlib).items() if callable(v) and getattr(v, '__module__', None) == 'benchlib_locked' and (k not in KEEP)))",
+               'setattr(benchlib, k, _refuser(k))')
+
+
+def check_bench(src, name='<src>'):
+    """對照序列程式的規則 B1～B4。"""
+    tree = ast.parse(src, filename=name); v = []
+    parent = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
+    for n in ast.walk(tree):
+        ln = getattr(n, 'lineno', '?')
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name not in STD_OK | {'numpy', 'pandas', 'importlib.util'}:
+                    v.append(f'B1 L{ln} import {a.name}')
+        elif isinstance(n, ast.ImportFrom) and not (n.module == 'pathlib' and [a.name for a in n.names] == ['Path']):
+            v.append(f'B1 L{ln} from {n.module} import …')
+        nm = n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else n.name if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else \
+            n.arg if isinstance(n, (ast.arg, ast.keyword)) else None
+        if nm in BAD_NAMES or nm in BAD_DUNDER - {'__new__'}:
+            v.append(f'B4 L{ln} 名稱 {nm}')
+        if isinstance(n, ast.Constant) and isinstance(n.value, float) and any(abs(n.value - c) < 1e-9 for c in BAD_CONST):
+            v.append(f'B4 L{ln} 常數 {n.value}')
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'benchlib' and n.attr not in BENCH_ATTR:
+            v.append(f'B2 L{ln} benchlib.{n.attr} 不在清單內')
+        if isinstance(n, ast.Name) and n.id == 'benchlib' and isinstance(n.ctx, ast.Load) and not isinstance(parent.get(n), ast.Attribute):
+            st = n
+            while not isinstance(st, ast.stmt):
+                st = parent[st]
+            if ast.unparse(st) not in BENCH_LINES and not ast.unparse(st).startswith('spec.loader.exec_module(benchlib)'):
+                v.append(f'B3 L{ln} benchlib 模組物件被另用')
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in BAD_CALLS:
+            st = n
+            while not isinstance(st, ast.stmt):
+                st = parent[st]
+            if ast.unparse(st) not in BENCH_LINES:
+                v.append(f'B3 L{ln} 呼叫 {n.func.id}')
+    return sorted(set(v))
+
+
 def check_source(src, name='<src>'):
     """回傳違規清單（空＝通過）。"""
+    if 'benchlib_locked' in src and 'import s19lib' not in src:
+        return check_bench(src, name)
     tree = ast.parse(src, filename=name)
     v = []
     mods, alias = set(), {}                                  # 匯入的頂層模組；別名 → 模組
@@ -98,6 +184,7 @@ def check_source(src, name='<src>'):
     if is_entry and len(sim_lines) != 1:
         v.append(f'E3 simulate_s10 出現 {len(sim_lines)} 次（須恰一次）')
     sim_line = sim_lines[0] if len(sim_lines) == 1 else 10 ** 9
+    n_costs, n_assign, n_sub = [], {}, []
     for n in ast.walk(tree):
         ln = getattr(n, 'lineno', '?')
         nm = n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else n.name if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else \
@@ -178,6 +265,90 @@ def check_source(src, name='<src>'):
             for s in ast.walk(n):
                 if isinstance(s, ast.Name) and s.id in RESULT_NAMES:
                     v.append(f'E6 L{ln} {s.id} 出現在運算式內'); break
+        # ---- E8
+        par = parent.get(n)
+        if isinstance(n, ast.Attribute) and n.attr == 'modules' and not (isinstance(par, (ast.comprehension, ast.For)) and par.iter is n):
+            v.append(f'E8a L{ln} sys.modules 只准走訪')
+        if isinstance(n, ast.Name) and n.id == 'COSTS':
+            gp = parent.get(par)
+            okc = (isinstance(n.ctx, ast.Load) and isinstance(par, ast.Subscript) and par.value is n and isinstance(par.ctx, ast.Load)
+                   and isinstance(par.slice, ast.Constant) and par.slice.value == 'strict' and not (isinstance(gp, (ast.Subscript, ast.Attribute)) and gp.value is par)
+                   and not (isinstance(gp, ast.Assign) and gp.value is par))
+            n_costs.append(ln)
+            if not okc:
+                v.append(f'E8b L{ln} COSTS 只准以 COSTS[\'strict\'] 讀取')
+        for t in tg:                                         # 對 P、U、S、Sg… 的屬性或下標賦值、刪除
+            if isinstance(t, (ast.Attribute, ast.Subscript)) and _root(t) in PROT:
+                v.append(f'E8c L{t.lineno} 改寫 {_root(t)} 的內容')
+            if isinstance(t, (ast.Attribute, ast.Subscript)) and _root(t) == 'GUARD' and _func_of(t, parent) != '_make_audit':
+                v.append(f'E8f L{t.lineno} GUARD 只准在 _make_audit 內被寫')
+            if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and (t.value.id, t.attr) in ASSIGN_OK:
+                n_assign[(t.value.id, t.attr)] = n_assign.get((t.value.id, t.attr), 0) + 1
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in MUTATORS:
+            r = _root(n.func.value)
+            if r in PROT or r == 'COSTS':
+                v.append(f'E8c L{ln} 以方法改寫 {r}')
+            if r == 'GUARD' and _func_of(n, parent) != '_make_audit':
+                v.append(f'E8f L{ln} GUARD 只准在 _make_audit 內被寫')
+        if isinstance(n, ast.Name) and n.id in PROT and isinstance(n.ctx, ast.Load) and _func_of(n, parent) == 'run':
+            if isinstance(par, ast.Attribute) and par.value is n:
+                if par.attr not in PROT_ATTR.get(n.id, set()):
+                    v.append(f'E8c L{ln} {n.id}.{par.attr} 不在清單內')
+                elif n.id == 'P' and ln > sim_line and par.attr not in P_AFTER_SIM:
+                    v.append(f'E8c L{ln} 模擬之後取用 P.{par.attr}')
+            elif isinstance(par, ast.Subscript) and par.value is n:
+                if not (isinstance(par.slice, ast.Constant) and par.slice.value in PROT_KEY.get(n.id, set())):
+                    v.append(f'E8c L{ln} {n.id}[…] 的鍵不在清單內')
+            else:                                            # 名稱本身：只准當列舉函式的引數
+                call = par
+                while call is not None and not isinstance(call, (ast.Call, ast.stmt)):
+                    call = parent.get(call)
+                okb = False
+                if isinstance(call, ast.Call):
+                    f = call.func
+                    if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and (f.value.id, f.attr) in CALL_OK and (par is call or isinstance(par, ast.keyword) and False):
+                        okb = n in call.args
+                    elif isinstance(f, ast.Name) and f.id in BARE_OK_FUNCS:
+                        okb = n in call.args
+                    elif isinstance(f, ast.Name) and f.id == 'dict' and isinstance(par, ast.keyword):
+                        up = parent.get(call)
+                        okb = (ast.unparse(call) == 'dict(S=S, av=avA)' and isinstance(up, ast.Call) and isinstance(up.func, ast.Attribute)
+                               and up.func.attr == 'make_signal_s10')
+                    elif isinstance(f, ast.Attribute) and ast.unparse(f) == 'pd.concat' and n.id == 'S' and isinstance(par, ast.List):
+                        okb = True
+                if isinstance(par, ast.Tuple) and n.id == 'U' and len(par.elts) == 2 and isinstance(par.elts[0], ast.Constant) and par.elts[0].value == 'U':
+                    okb = True
+                if not okb:
+                    v.append(f'E8c L{ln} {n.id} 被另存或傳給未列舉的函式')
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in ENGINE and (n.value.id, n.attr) in CALL_OK:
+            if not (isinstance(par, ast.Call) and par.func is n):
+                v.append(f'E8e L{ln} 引擎函式 {n.value.id}.{n.attr} 被當成值')
+            elif n.attr == 'simulate_s10':
+                up = parent.get(par)
+                if not (isinstance(up, ast.Assign) and ast.unparse(up.targets[0]) in ('nav, lg, st', '(nav, lg, st)')):
+                    v.append(f'E8e L{ln} simulate_s10 的回傳值須直接解開成 nav, lg, st')
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'os':
+            if n.attr not in OS_OK:
+                v.append(f'E8g L{ln} os.{n.attr} 不在清單內')
+            elif n.attr == 'path' and not (isinstance(par, ast.Attribute) and par.attr in OSPATH_OK):
+                v.append(f'E8g L{ln} os.path 只准 realpath、basename')
+        if isinstance(n, ast.Name) and n.id == 'os' and isinstance(n.ctx, ast.Load) and not isinstance(par, ast.Attribute):
+            v.append(f'E8g L{ln} os 被另存或傳遞')
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'subprocess':
+            n_sub.append(ln)
+            if not (isinstance(par, ast.Call) and par.args and ast.unparse(par.args[0]) == GIT_ONCE):
+                v.append(f'E8h L{ln} subprocess 只准核對日 K 倉庫清單那一個指令')
+        if ln != '?' and ln > sim_line and isinstance(n, (ast.BinOp, ast.AugAssign, ast.UnaryOp)):
+            v.append(f'E8i L{ln} 模擬之後不得有運算')
+    if is_entry:
+        if len(n_costs) != 2:
+            v.append(f'E8b COSTS 出現 {len(n_costs)} 次（須恰兩次）')
+        for k in sorted(ASSIGN_OK):
+            want = 2 if k == ('stlib', 'REV_CSV') else 1
+            if n_assign.get(k, 0) != want:
+                v.append(f'E8d {k[0]}.{k[1]} 賦值 {n_assign.get(k, 0)} 次（須恰 {want} 次）')
+        if len(n_sub) != 1:
+            v.append(f'E8h subprocess 出現 {len(n_sub)} 次（須恰一次）')
     return sorted(set(v))
 
 
