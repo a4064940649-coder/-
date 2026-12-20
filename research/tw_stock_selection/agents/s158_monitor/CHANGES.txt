@@ -1,0 +1,144 @@
+S158 監測工具　D-183 修正紀錄（對 MON-S158 稽核報告 agents/mon_s158/MON_AUDIT_S158.txt）
+日期：2026-12-20（台北）　修改：資料組　試驗次數 N +0（不開任何選股格）
+依據：governance/DECISIONS.md D-182、D-183 ③（改 B-1～B-3 與 m-1、m-2、m-4、m-6、m-7、m-9，其餘次要列待辦；MON 只驗差異）。
+不變：指標 M1～M3、36 個月視窗、紅線、黃線、「≤」比較、三個口徑、只記錄不建議——程式常數與計算函式一行都沒改。
+      monitor_log.csv 仍只有歷史 248 列，一個位元組都沒動；history_check.json、inputs/79e1c249….txt 沒動。
+沒做：沒碰 governance/、mon_s158、rep_s158、s156；沒 git commit；沒連網；沒讀任何前推目錄（live_tracking、o_forward_infra_live、
+      mix05/forward、c4a/forward、NEW-06*、MIX-07 forward）或淨值檔。重程式都在台北 08:50 以後跑。
+
+新增／修改的檔案
+- s158_monitor.py（修改）、test_s158_monitor.py（修改：21 → 40 項）、GOLIVE.txt（修改）、code.sha256（更新）
+- build_cache.py（新增）：延伸面板快取的決定性重建（B-1）
+- build_revenue.py（新增）：2026-10 起營收檔的固定來源、每月產生與登記（B-2）
+- revenue_versions.tsv（新增）：營收檔版本登記（只增不改）
+- GOLIVE_DATE（新增）：上線登記日設定檔，目前 UNSET（B-3）
+- CHANGES.txt（本檔）
+- 主倉庫 raw/revenue_strategy/（新增）：策略用營收檔的封存 tw_revenue_ae3126d.csv.gz（4,874,460 位元組，< 5MB）＋SHA256SUMS＋README.md
+  （原檔在 /home/user/niklavsd/…，別人的家目錄；放進主倉庫後快取可以只靠主倉庫重建）。
+  延伸面板快取本身（約 113MB）不進 repo。
+
+════════════════════════════════════════
+B-1　延伸面板快取與暫存路徑寫死在 scratchpad
+════════════════════════════════════════
+改法：
+1. s158_monitor.py 拿掉寫死的 SCR／scratchpad 路徑。快取目錄＝--cache-dir ＞ 環境變數 S158_CACHE_DIR ＞ 預設 <系統暫存區>/s158_cache/ext_v1；
+   前推暫存＝--work ＞ S158_WORK_DIR ＞ <系統暫存區>/s158_work；測試的暫存也改用 S158_WORK_DIR。其餘輸入全部是研究根目錄相對路徑。
+2. build_cache.py：只從主倉庫內的原始資料重建快取四檔（panel_cs.npz、innov.npz、tw_revenue_ext.csv、e50_ohlc.csv），三段逐段沿用原程式邏輯：
+   第 1 段＝正式引擎面板（原 cslib.build_panel 讀 git clone 的 data/universe/daily；改讀同一份資料的 parquet 封存 raw/tsd_extra/daily，
+   2015-01-05～2026-10-30，分檔 sha 對 _parts.tsv，這段沒有改版）＋stlib 的 0050 開高低收＋s4lib.innov_panel；
+   第 2 段＝S75 build_panel.py；第 3 段＝S154 build_ext.py。來源檔 sha 寫死（SOURCE_SHA 等），不符就停；不呼叫 git、不連網。
+   先寫到 <快取目錄>/_build_<pid>，四檔 sha 都等於登記值才搬進快取目錄，否則整個刪掉、結束碼 2。
+3. 工具的 verify_base()：快取不存在（任一檔缺）→ 先呼叫 build_cache 重建；存在但 sha 不符 → 拒絕（結束碼 2，不覆寫）。
+   BASE_SHA 加入 e50_ohlc.csv（81e8f981…）。
+4. 資料清單裡快取檔的名稱沿用送審版的「scratchpad/s154/cache_ext/<檔名>」（BASE_LABEL；只是名稱），所以歷史列的 data_sha 不變。
+驗證：
+- 重建（空目錄，build_cache.py）：見文末「實測」。四檔 sha 與 GOLIVE／ext_panel_check.json 登記值相同 → 證明重建＝原快取。
+- 中間產物 sha（只記錄）：見文末「實測」。
+- 測試：test_cache_registered_sha（四檔 sha＝登記值；程式裡沒有 /tmp/claude 路徑）、test_cache_mismatch_refused_not_overwritten
+  （sha 不符 → BuildError／結束碼 2、檔案不被覆寫）。
+- 第二份快取（重建驗證用）驗完已刪。
+
+════════════════════════════════════════
+B-2　2026-10 起的營收檔沒有來源
+════════════════════════════════════════
+找到的合規來源：raw/tsd_extra/revenue_raw 的 mops/revenue_hist（公開資訊觀測站月營收彙總表，2015 起各月各市場一檔；資料組每日封存，
+first/＝首見版、rev/＝每次變動的版本，_index.tsv 記首見版與最新版）。不在任何前推目錄內。
+改法：
+1. build_revenue.py：每月 --register YYYY-MM 產生 <快取目錄>/revenue/tw_revenue_s158_<YYYY-MM>.csv
+   ＝tw_revenue_ext.csv 原檔（2003-01～2026-09，一個位元組都不改）＋2026-10～該月 revenue_hist 的最新版（上市→sii、上櫃→otc；
+   名稱含 KY 或結尾 -DR 的不收，與策略用營收檔的涵蓋一致；興櫃不收；revenue_k_twd＝當月營收轉浮點數）。
+   每個來源檔先重算 git blob sha 核對；同一組來源建兩次必須逐位相同才登記。只准登記最後一版的下一個月。
+2. revenue_versions.tsv 登記每版的 sha256 與每個來源檔的完整 blob sha；已登記的版本可依登記逐位重建（--ensure）。
+   目前登記：2026-09＝tw_revenue_ext.csv（7f6df7de…，426,405 列）；
+            2026-10＝a0c8f0df5ec2b4860c33278d02e500df3b03a9c6aba47b1c2dd902799eed96b8（428,272 列；2026-10 上市 997、上櫃 870 家）；
+            2026-11＝56a85e6cd0f94b9e7f7e1fefffae0037230f947a1b27e6d0a98ec97690a300c2（430,126 列；2026-11 上市 984、上櫃 870 家）。
+3. 工具預設營收檔＝登記檔最新版（不存在就依登記重建；sha 不符 → 拒絕，結束碼 2）；--rev 仍可指定別的檔（只記錄 sha）。
+4. 工具新增「營收檔對前一版、已記錄月份的差異筆數」寫進 note（只記錄、不拒絕）：(月, 市場, 代號) 只在一邊或數值不同的筆數。
+5. GOLIVE 第三節第 3 點改寫成這個路徑與每月程序，不再指向別人家目錄。
+驗證：
+- 2026-10 版對 2026-09 版（tw_revenue_ext.csv）差異 0 筆；2026-11 版對 2026-10 版差異 0 筆；兩版的前段與 tw_revenue_ext.csv 逐位元組相同。
+- 測試：test_revenue_diff_counts（改值、消失、新增各算 1 筆；前一版之後的月份不算）、test_revenue_source_convert（KY／DR 排除、
+  浮點轉換、git blob sha）、test_registered_revenue_versions（每一版依登記重建 sha 相同、不跳月）。
+- 試算（寫到 scratchpad 的紀錄檔複本，kind＝試算，不進正式紀錄）：見文末「實測」。
+口徑差（照實，不調整門檻）：revenue_hist 與策略檔不是同一個處理流程，見 GOLIVE 第九節。KY／DR 排除是資料組選的選項 A，
+另一個選項 B＝全部照收（KY 約 90 檔 12 個月後才有 SURGE，屆時股池會突然變大）。請 MON／總監確認。
+
+════════════════════════════════════════
+B-3　上線登記日靠命令列選填
+════════════════════════════════════════
+改法：
+1. 新增 GOLIVE_DATE 檔（一行 UNSET 或 YYYY-MM-DD），列入 code.sha256；拿掉 --golive-date 參數（給了會被 argparse 拒絕，結束碼 2）。
+2. 寫正式紀錄檔（--log 解析後等於本資料夾 monitor_log.csv）：登記日 UNSET → 拒絕（結束碼 2、不動檔案）；
+   已設定 → 訊號日 ≤ 登記日＝歷史、之後＝前推（kind_for）。寫到其他路徑一律「試算」。
+3. 目前 GOLIVE_DATE＝UNSET（總監之後決定，不晚於 2027-01-11）。登記方式：把 UNSET 改成日期＝新版本，更新 code.sha256 後送 MON。
+驗證（測試）：test_kind_from_golive_date（訊號日等於／早於／晚於登記日三種：2026-10 訊號日 2026-11-11，登記日 2026-11-11→歷史、
+2026-11-12→歷史、2026-11-10→前推；非正式路徑→試算）、test_official_log_refused_when_golive_unset、
+test_official_default_refused_via_cli（命令列對正式紀錄檔跑 → 結束碼 2，紀錄檔 sha 不變）、test_read_golive（格式錯誤 → 拒絕）。
+變異 M20（> 改 ≥）現在會被抓到（2 項失敗）。
+
+════════════════════════════════════════
+次要
+════════════════════════════════════════
+m-1（採「依規格重算」，寫進 GOLIVE 第二節）
+  改法：append_row 多允許一種追加：舊列 status 正常、M＝資料不足，新列當月值（rev_month、sig_date、hold_end、status、kind、n、F1、F2）
+  逐位相同、M 已算出 → 追加新列，舊列不動。新增 --recompute-windows：把所有「視窗內資料不足月已補算」的列依規格重算視窗後追加
+  （note 註「視窗補算」，data_sha 沿用舊列）。--status 與 --month 的輸出列出待補算月份（pending_window_recompute）。
+  驗證：MON 的 tools/stuck.py 原本輸出「m+1 補算被拒」，現在輸出 appended；測試 test_stuck_month_recomputed
+  （補算前不列待補、補算後列待補、重算值＝依規格算的值、舊列位元組不動、再跑一次不追加、當月值不同 → 拒絕）。
+m-2　日 K 封存最後一天早於持有期終點 → NotYet（結束碼 3）、不寫列；只有「封存涵蓋期間內行事曆開市但日 K 沒有」才寫資料不足。
+  --status 改標「日 K 封存未到（不寫列，結束碼 3）」。驗證：test_daily_not_yet_archived_writes_nothing（--month 2026-11 --asof 2027-01-20
+  → 結束碼 3、檔案不變）。
+m-4　營收月 ≤ 2026-08（歷史段）：不建前推面板，改用歷史資料版本重算該月，與紀錄檔數值欄逐位比對 → identical（結束碼 0）或拒絕（結束碼 2）；
+  歷史段沒記錄的月份 → 拒絕。驗證：重測試裡 --month 2026-08、2025-03 → identical、結束碼 0、檔案不變；
+  test_history_month_not_in_log_refused_cleanly。
+m-6　資料不足（本月或視窗內任一月）時 report_line＝「指標 M1～M3 於 <月>（視窗結尾營收月；訊號日 <日>）未計算（資料不足）：
+  視窗內資料不足的月份 <月,…>」，沒有行動字眼。歷史 248 列沒有資料不足，所以不受影響。驗證：test_missing_revenue_gives_insufficient、
+  test_stuck_month_recomputed。
+m-7　--check-history 新增 --check-out；預設寫 <--work>/history_check.json（不再寫進本資料夾）；目標已存在且內容不同 → 拒絕，相同 → identical。
+  驗證：test_write_check、test_cli_default_not_in_folder（預設輸出與凍結的 history_check.json 逐位元組相同，凍結檔沒被碰）。
+m-9　所有 assert 改成 raise Refuse（結束碼 2）：重疊期逐格核對、寫入後前段位元組檢查（check_prefix）、創新板旗標欄位、日 K 重複、
+  口徑旗標、面板範圍、視窗長度、歷史列範圍。驗證：test_no_assert_guards（AST 掃描 s158_monitor.py 沒有任何 assert）。
+m-8（有餘力，做了）補合成測試：F1 剛好 0 的月份（M3 只算 > 0）、股池 49／50 檔邊界（enough_names）、kind 判定（併入 B-3）、
+  資料不足列再遇到不同的資料不足列 → 拒絕、寫入後前段位元組檢查。並把重測試對正式紀錄檔的比對改成「數值欄＋data_sha」逐位相同
+  （code_sha 隨版本不同是正常的；GOLIVE 第七節寫明換版時先產新檔）。
+  驗證：照 MON mutate.py 的寫法對這 5 個變異（M09、M18、M20、M22、M23）逐一改壞程式、跑快速測試，5 個全部抓到
+  （M09→test_m3_strictly_positive；M18→test_min_names_boundary；M20→test_kind_from_golive_date、test_read_golive；
+  M22→test_insufficient_over_insufficient_refused；M23→test_prefix_check_refuses）。改壞的程式跑完已還原（sha 核對相同）。
+
+待辦（D-183：列待辦，本次沒做）
+- m-3　臨時停市確認沒有存檔、沒有驗證：建議存 confirmed_closed.csv（只增不改、計入 data_sha）；確認前自動附「停市日後第一個交易日漲跌價差
+  ＝當日收盤－停市日前收盤」的比例（≥99% 才准，2026-10-23 為 99.92%）；有官方公告就記出處。
+- m-5　輸入清單不完整：引擎會讀 /home/user/jonatw/finlab-txd/data/raw/taiex_twii.csv（不影響 F1、F2）沒列入清單與 sha 核對；
+  TWT49U 與減資檔沒檢查是否涵蓋到持有期終點。本次只做了一部分：e50_ohlc.csv 已加入 sha 核對（BASE_SHA），並列入前推列的資料清單
+  （歷史列的清單維持送審版，data_sha 不變）。taiex_twii.csv 的封存與「TWT49U 最後日期 ≥ 持有期終點」檢查仍待辦。
+
+實測（2026-12-20 台北 08:51 以後；S158_CACHE_DIR、S158_WORK_DIR 指到 scratchpad 的暫存目錄，跑完已刪）
+1. 快取重建（B-1）：build_cache.py 對空目錄重建，68.5 秒，峰值記憶體 1,574MB。
+   最終四檔 sha 與登記值全部相同：
+     panel_cs.npz        e631a6710c2b084089d0b40dce7bac6967e4002c5f42f0f3a0a41dcfa05e904e  相同
+     innov.npz           cbd2cf9b4af789d80c6c689364064547087a1d56ef7147065b373b2ae5753920  相同
+     tw_revenue_ext.csv  7f6df7de1034c10e636f52c6d2182c210de22fa1f3581a68e8a368b13d6ebfb6  相同
+     e50_ohlc.csv        81e8f9819c2a36d610c0540f7d745470e807fcd86d207180eebf8b01292cfdc8  相同
+   中間產物：第 2 段（S75 cache_cont）panel_cs.npz 77a6aeee…、innov.npz 940ce4b1… 與當時的檔相同；第 1 段 e50_ohlc.csv 相同。
+   第 1 段 panel_cs.npz、innov.npz 的位元組與當時的 scratchpad/s75/cache_is（e88c2642…、162d44bf…）不同，但十個陣列與五個陣列逐格相同
+   （只差壓縮：當時的 C.npy 壓縮後 8.5MB、這次 12.7MB，推定當時用了不同的壓縮程式庫或等級）；重建出的 innov.npz（ead51061…）
+   正好等於 agents/audit_data_integrity/data_manifest.json D03 記的正式引擎快取 innov.npz。最終產物不受影響（四檔 sha 相同）。
+2. 測試（不設 S158_SKIP_HEAVY）：40 項全過，32 秒，峰值記憶體 1,562MB。測試中營收檔兩版依登記從 revenue_raw 重建，sha 與登記值相同。
+3. 歷史一致性：--history 寫新檔 248 列（6.5 秒，1,500MB）；與正式 monitor_log.csv 比，數值欄與 data_sha（79e1c249…）248 列逐位相同，
+   只有 code_sha 不同（送審版 59d513c1… → 本版 e0e6a5b1…，換版的正常現象）；inputs/79e1c249….txt 逐位元組相同。
+   --check-history 對新檔：all_pass，F1、F2、M1、M2、M3 對 S156 逐位相同（差 0）；輸出的 JSON 與凍結的 history_check.json 逐位元組相同。
+4. 試算（kind＝試算，寫在 scratchpad 的紀錄檔複本，不進正式紀錄；只記錄，不代表任何行動）：
+   - --month 2026-09（預設營收檔＝tw_revenue_s158_2026-11.csv）：n 595、F1 −0.006467552225901035、F2 −0.06366484767590178、
+     M1 4.047980767859827、M2 0.03227005966740011（黃線）、M3 0.75（黃線）——與 D-182 ②、MON 重現值逐位相同。
+     note：營收檔對前一版差異 0 筆；前推面板重算 2026-08 F1、F2 差 0。峰值 1,621MB。
+   - --month 2026-10（營收 2026-10 取 revenue_hist）：狀態正常，n 583、F1 −0.04634945733125989、F2 −0.1408655128368792、
+     M1 3.5591462601609605、M2 0.02792776317211055（黃線）、M3 0.75（黃線）；note：營收檔對前一版差異 0 筆；前推面板重算 2026-09 差 0。
+     峰值 1,652MB。（與 FINDINGS 第三節用 revenue_hist 未排除 KY 的參考值 F1 −0.046、F2 −0.141、M2 0.0279 一致到顯示位數。）
+   - 同月重跑 2026-10 → identical（結束碼 0）；--month 2026-08（歷史段）→ identical（結束碼 0，m-4）；
+     --month 2026-11 → not_yet（結束碼 3，持有期到 2027-01-12）。
+   - 對正式紀錄檔跑（GOLIVE_DATE＝UNSET）→ 拒絕（結束碼 2），monitor_log.csv sha 仍是 f946e9cc…。
+   試算檔與兩個 JSON 留在 scratchpad/s158_trial_d183/（給 MON 看 note；不是正式紀錄）。
+5. 變異（m-8 那 5 個）：見上 m-8。
+6. 最後定稿後再跑一次完整測試，快取目錄先設成空的：工具自己先呼叫 build_cache 重建（sha 相同）、營收檔兩版依登記重建（sha 相同），
+   40 項全過，91 秒（含重建），峰值記憶體 1,743MB。
+7. 峰值記憶體全部 ≤ 1,743MB（< 3GB）。暫存（重建驗證用的第二份快取、前推面板、歷史新檔）跑完已刪。

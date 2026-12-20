@@ -7,12 +7,20 @@
 
 用法（一律 python3 -I -B）：
   --history [--out PATH]                  重產 2006-01～2026-08 全歷史（S156 的資料版本），寫 monitor_log.csv（已存在則只准逐位相同）。
-  --check-history [--log PATH]            紀錄檔對 S156 monitor_history.csv／monthly_B2.csv 的一致性（rep_s158 SPEC 門檻）→ history_check.json。
-  --status [--asof YYYY-MM-DD]            列出紀錄檔最後一月之後各營收月能否計算（持有期是否已結束、資料是否到齊）。
-  --month YYYY-MM [--log PATH] [--asof D] [--rev PATH] [--golive-date D] [--work DIR]
+  --check-history [--log PATH] [--check-out PATH]
+                                          紀錄檔對 S156 monitor_history.csv／monthly_B2.csv 的一致性（rep_s158 SPEC 門檻）→ JSON
+                                          （預設寫到暫存目錄；不覆寫凍結的 history_check.json：目標已存在且內容不同 → 拒絕）。
+  --status [--asof YYYY-MM-DD]            列出紀錄檔最後一月之後各營收月能否計算，以及待補算視窗的月份。
+  --month YYYY-MM [--log PATH] [--asof D] [--rev PATH] [--work DIR]
                                           只追加一個營收月（不改既有列；冪等：同月重跑數值逐位相同→不動，不同→拒絕）。
-結束碼：0＝寫入或逐位相同不動；2＝拒絕（會改到既有列、跳月、檔案不合格式）；3＝持有期未結束（不寫任何列）。"""
-import sys, os, io, csv, json, hashlib, argparse, shutil, re, resource, time
+  --recompute-windows [--log PATH]        資料不足月補算以後，把之後「status 正常、M 為資料不足」的列依規格重算視窗（追加一列，舊列不動）。
+共同參數：--cache-dir（延伸面板快取；預設＝環境變數 S158_CACHE_DIR，否則 <系統暫存區>/s158_cache/ext_v1；不存在就先重建，sha 不符就拒絕）、
+  --work（前推面板暫存；預設＝環境變數 S158_WORK_DIR，否則 <系統暫存區>/s158_work）。
+上線登記日：同資料夾 GOLIVE_DATE 檔（列入 code.sha256）。未設定（UNSET）時拒絕寫正式紀錄檔；寫到其他路徑一律標「試算」。
+營收檔：預設＝revenue_versions.tsv 最新登記版（build_revenue.py；不存在就依登記重建，sha 不符就拒絕）。
+結束碼：0＝寫入或逐位相同不動；2＝拒絕（會改到既有列、跳月、檔案不合格式、快取或營收檔 sha 不符、登記日未設定）；
+        3＝還不能算（持有期未結束或日 K 封存還沒到持有期終點；不寫任何列）。"""
+import sys, os, io, csv, json, hashlib, argparse, shutil, re, resource, time, tempfile
 from pathlib import Path
 import numpy as np, pandas as pd
 
@@ -20,8 +28,13 @@ HERE = Path(__file__).resolve().parent
 AG = HERE.parent
 RS = AG.parent
 S156 = AG / 's156_revenue_momentum_eras'
-SCR = Path('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad')
-BASE = SCR / 's154' / 'cache_ext'                       # S156 用的延伸面板快取（S154 build_ext.py 產生；sha 見 agents/s154_long_horizon/ext_panel_check.json）
+sys.path.insert(0, str(HERE))
+import build_cache as BC                                  # noqa: E402  延伸面板快取的決定性重建（B-1）
+import build_revenue as BR                                # noqa: E402  2026-10 起營收檔的固定來源與登記（B-2）
+BASE = BC.cache_dir()                                     # 延伸面板快取（＝S154 build_ext.py 的 cache_ext；sha 見 build_cache.FINAL_SHA）
+WORK_ROOT = Path(os.environ.get('S158_WORK_DIR') or Path(tempfile.gettempdir()) / 's158_work')
+BASE_LABEL = 'scratchpad/s154/cache_ext'                  # 資料清單裡延伸面板快取的「名稱」（沿用送審版的寫法，使 data_sha 不因快取搬家而變；內容由 sha 決定）
+GOLIVE_FILE = HERE / 'GOLIVE_DATE'
 DAILY = RS / 'raw' / 'tsd_extra' / 'daily'               # 官方日 K 封存（資料組；data/universe/daily 的 parquet 版；2015-01-05 起）
 CAL = RS / 'data_official' / 'calendar' / 'tpex_scheduled_calendar_2008_2027.csv'
 DL_EXC = RS / 'raw' / 'rev_deadline_exceptions'
@@ -47,9 +60,8 @@ YELLOW = {'M1': 2.1433638898848706, 'M2': 0.0365708487380747, 'M3': 0.75}   # �
 RULE = 'B2'; FIRST_MONTH = '2006-01'; START = '2006-01-02'
 MIN_N = 50; MIN_K = 61                                    # 月份有效條件（同引擎／S156）
 HIST_END_MONTH = '2026-08'; HIST_PANEL_END = '2026-10-22'
-BASE_SHA = {'panel_cs.npz': 'e631a6710c2b084089d0b40dce7bac6967e4002c5f42f0f3a0a41dcfa05e904e',
-            'innov.npz': 'cbd2cf9b4af789d80c6c689364064547087a1d56ef7147065b373b2ae5753920',
-            'tw_revenue_ext.csv': '7f6df7de1034c10e636f52c6d2182c210de22fa1f3581a68e8a368b13d6ebfb6'}
+BASE_SHA = dict(BC.FINAL_SHA)                             # panel_cs.npz e631a671…、innov.npz cbd2cf9b…、tw_revenue_ext.csv 7f6df7de…、e50_ohlc.csv 81e8f981…
+HIST_BASE_FILES = ('panel_cs.npz', 'innov.npz', 'tw_revenue_ext.csv')   # 歷史列資料清單裡的快取檔（同送審版，data_sha 不變）
 REV_MIN_RATIO = 0.90                                      # 當月上市營收家數 < 前 3 個月中位數 × 0.9 → 資料不足（不猜）
 COLUMNS = ['rev_month', 'sig_date', 'hold_end', 'status', 'kind', 'n', 'F1', 'F2', 'M1', 'M2', 'M3',
            'M1_flag', 'M2_flag', 'M3_flag', 'report_line', 'note', 'data_sha', 'code_sha']
@@ -63,6 +75,31 @@ class Refuse(Exception):
 
 class NotYet(Exception):
     code = 3
+
+
+def read_golive(path=None):
+    """上線登記日（GOLIVE_DATE 檔第一個非註解行）：'UNSET' → None；YYYY-MM-DD → Timestamp；其他 → Refuse。"""
+    p = Path(path or GOLIVE_FILE)
+    if not p.exists():
+        raise Refuse(f'找不到上線登記日檔 {p}')
+    lines = [x.strip() for x in p.read_text(encoding='utf-8').splitlines() if x.strip() and not x.strip().startswith('#')]
+    if len(lines) != 1:
+        raise Refuse(f'{p.name} 格式不符（要剛好一行 UNSET 或 YYYY-MM-DD）')
+    v = lines[0]
+    if v == 'UNSET':
+        return None
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', v):
+        raise Refuse(f'{p.name} 格式不符：{v!r}')
+    return pd.Timestamp(v)
+
+
+def kind_for(sig_date, golive):
+    """S158_MONITOR_SPEC 第六節：訊號日 ≤ 上線登記日＝歷史；晚於＝前推。"""
+    return '前推' if pd.Timestamp(sig_date) > pd.Timestamp(golive) else '歷史'
+
+
+def is_official(log):
+    return Path(log).resolve() == LOG.resolve()
 
 
 def sha_file(p):
@@ -113,7 +150,8 @@ def t_iid(x):
 def window_metrics(f1, f2):
     """最近 36 個訊號月的 F1、F2 → (M1, M2, M3)。同 S156 s1_main 的 S158 滾動段。"""
     f1 = np.asarray(f1, float); f2 = np.asarray(f2, float)
-    assert len(f1) == WINDOW and len(f2) == WINDOW
+    if not (len(f1) == WINDOW and len(f2) == WINDOW):
+        raise Refuse(f'視窗長度不是 {WINDOW}')
     return t_iid(f1), float(f2.mean()), float((f1 > 0).mean())
 
 
@@ -132,6 +170,11 @@ def report_line(month, sig_date, flags):
     """觸線時例行報告要寫的一句（只陳述，不含任何行動）。"""
     hit = [f'指標 {k} 於 {month}（視窗結尾營收月；訊號日 {sig_date}）觸及{v}' for k, v in flags.items() if v in ('黃線', '紅線')]
     return '；'.join(hit)
+
+
+def insuff_line(month, sig_date, bad):
+    """資料不足時例行報告要寫的一句（m-6）：讀者分得出「沒算」與「沒觸線」。只陳述，不含任何行動。"""
+    return f'指標 M1～M3 於 {month}（視窗結尾營收月；訊號日 {sig_date}）未計算（資料不足）：視窗內資料不足的月份 {",".join(bad)}'
 
 
 def read_log(path):
@@ -166,6 +209,8 @@ def fill_window(rows_upto, new):
         for k in ('M1', 'M2', 'M3', 'M1_flag', 'M2_flag', 'M3_flag', 'report_line'):
             new[k] = ''
         new['note'] = (new['note'] + '；' if new['note'] else '') + f'視窗未滿 {WINDOW} 個月'
+        if new['status'] == INSUFF:
+            new['report_line'] = insuff_line(new['rev_month'], new['sig_date'], [new['rev_month']])
         return new
     w = seq[-WINDOW:]
     bad = [r['rev_month'] for r in w if r['status'] != '正常' or r['F1'] in ('', INSUFF) or r['F2'] in ('', INSUFF)]
@@ -174,7 +219,7 @@ def fill_window(rows_upto, new):
             new[k] = INSUFF
         for k in ('M1_flag', 'M2_flag', 'M3_flag'):
             new[k] = INSUFF
-        new['report_line'] = ''
+        new['report_line'] = insuff_line(new['rev_month'], new['sig_date'], bad)
         new['note'] = (new['note'] + '；' if new['note'] else '') + f'視窗內資料不足的月份：{",".join(bad)}'
         return new
     m = window_metrics([float(r['F1']) for r in w], [float(r['F2']) for r in w])
@@ -198,10 +243,26 @@ def write_rows(path, rows):
     os.replace(tmp, path)
 
 
+CORE_FIELDS = ('rev_month', 'sig_date', 'hold_end', 'status', 'kind', 'n', 'F1', 'F2')   # 視窗補算時必須與舊列逐位相同的欄
+
+
+def window_recompute_ok(old, new):
+    """m-1：舊列 status 正常、M 為資料不足；新列當月值（CORE_FIELDS）逐位相同、M 已算出 → 准追加（舊列不動）。"""
+    return (old['status'] == '正常' and old['M1'] == INSUFF and new['M1'] not in ('', INSUFF)
+            and all(old[k] == new[k] for k in CORE_FIELDS))
+
+
+def check_prefix(before, after):
+    """寫入後檢查：檔案前段位元組與寫入前完全相同（既有列一個位元組都沒動）。不符 → Refuse（m-9：不用 assert）。"""
+    if after[:len(before)] != before:
+        raise Refuse('寫入後檔案前段與寫入前不同（既有列被改到）；請人查原因')
+
+
 def append_row(path, new):
     """只追加。回傳 'appended'｜'identical'。會改到既有列或跳月 → Refuse。
     - 同月已有列且數值欄逐位相同 → 不動（'identical'）；版本欄（data_sha、code_sha）不同照樣不動，只回報。
     - 同月已有列、舊列 status＝資料不足、新列不是資料不足 → 追加新列（舊列不改），之後以最後一列為準。
+    - 同月已有列、舊列 status＝正常但 M＝資料不足、新列當月值逐位相同且 M 已算出（視窗內的資料不足月已補算）→ 追加新列（m-1）。
     - 其餘同月不同 → 拒絕。
     - 新月必須緊接在紀錄檔最後一個營收月之後（不准跳月、不准補舊月）。"""
     path = Path(path)
@@ -217,6 +278,8 @@ def append_row(path, new):
             return 'identical'
         if old['status'] == INSUFF and new['status'] != INSUFF:
             pass
+        elif window_recompute_ok(old, new):
+            pass
         else:
             diff = [k for k in COLUMNS if k not in VERSION_FIELDS and old[k] != new[k]]
             raise Refuse(f'{m} 已有紀錄且數值不同（欄位 {diff}）；本工具不改既有列')
@@ -227,7 +290,7 @@ def append_row(path, new):
     before = path.read_bytes()
     with open(path, 'a', newline='', encoding='utf-8') as f:
         csv.DictWriter(f, fieldnames=COLUMNS, lineterminator='\n').writerow({k: new[k] for k in COLUMNS})
-    assert path.read_bytes()[:len(before)] == before                       # 既有內容一個位元組都沒動
+    check_prefix(before, path.read_bytes())                               # 既有內容一個位元組都沒動
     return 'appended'
 
 
@@ -313,9 +376,16 @@ def _libs():
 
 
 def verify_base():
+    """延伸面板快取（四檔，含 e50_ohlc.csv）：不存在 → 先用 build_cache.py 從主倉庫原始資料重建（sha 須等於登記值）；
+    存在但 sha 不符 → 拒絕（結束碼 2，不覆寫、不呼叫 git）。"""
+    try:
+        d, rebuilt, rep = BC.ensure(BASE)
+    except BC.BuildError as e:
+        raise Refuse(f'延伸面板快取：{e}')
     bad = {f: s for f, s in BASE_SHA.items() if not (BASE / f).exists() or sha_file(BASE / f) != s}
     if bad:
-        raise Refuse(f'S156 延伸面板快取不符或不存在：{sorted(bad)}（照 agents/s75_continuous_2008_2026/build_panel.py → agents/s154_long_horizon/build_ext.py 重建，sha 須等於 ext_panel_check.json）')
+        raise Refuse(f'延伸面板快取不符或不存在：{sorted(bad)}（{BASE}）')
+    return rebuilt
 
 
 def build_forward_cache(work, cut, cal_days):
@@ -326,7 +396,9 @@ def build_forward_cache(work, cut, cal_days):
     work = Path(work); work.mkdir(parents=True, exist_ok=True)
     z = np.load(BASE / 'panel_cs.npz', allow_pickle=False)
     IDX0 = pd.DatetimeIndex(z['IDX']); COLS0 = np.array(z['COLS']).astype(str); T0, N0 = len(IDX0), len(COLS0)
-    zi = np.load(BASE / 'innov.npz', allow_pickle=False); IDXI = pd.DatetimeIndex(zi['IDX']); assert np.array_equal(zi['COLS'].astype(str), COLS0)
+    zi = np.load(BASE / 'innov.npz', allow_pickle=False); IDXI = pd.DatetimeIndex(zi['IDX'])
+    if not np.array_equal(zi['COLS'].astype(str), COLS0):
+        raise Refuse('延伸面板快取的創新板旗標欄位與面板不符')
     cut = pd.Timestamp(cut); a = IDXI[-1]                         # 讀日 K 的起點：創新板旗標的最後一天之後
     parts = [p for p in daily_parts() if p[2] > a and p[1] <= cut]
     used = []; fr = []
@@ -340,7 +412,8 @@ def build_forward_cache(work, cut, cal_days):
         d['date'] = pd.to_datetime(d['date']); d = d[(d['date'] > a) & (d['date'] <= cut)]
         fr.append(d)
     d = pd.concat(fr, ignore_index=True) if fr else pd.DataFrame(columns=['date', 'code', 'name', 'market'])
-    assert not d.duplicated(['date', 'code']).any()
+    if d.duplicated(['date', 'code']).any():
+        raise Refuse('日 K 封存有重複的 (日期, 代號)')
     newd = pd.DatetimeIndex(sorted(d.loc[d['date'] > IDX0[-1], 'date'].unique()))
     gaps = daily_coverage_gaps(set(newd), cal_days, IDX0[-1], cut)
     if gaps:
@@ -353,7 +426,8 @@ def build_forward_cache(work, cut, cal_days):
         ti = o['date'].map(ri).to_numpy(); tj = o['code'].map(ci0).to_numpy()
         for k, c in (('C', 'close'), ('AMT', 'amount'), ('CHG', 'change')):
             x = z[k][ti, tj]; y = o[c].to_numpy(float)
-            assert np.array_equal(np.nan_to_num(x, nan=-1.234), np.nan_to_num(y, nan=-1.234)), f'重疊期 {k} 不符'
+            if not np.array_equal(np.nan_to_num(x, nan=-1.234), np.nan_to_num(y, nan=-1.234)):
+                raise Refuse(f'重疊期（延伸面板與日 K 封存）{k} 不符')
     # 新欄：新增列中曾為上市、延伸面板沒有的代號
     nd = d[d['date'] > IDX0[-1]]
     newc = sorted(set(nd.loc[nd['market'] == 'twse', 'code']) - set(COLS0))
@@ -398,7 +472,7 @@ def build_forward_cache(work, cut, cal_days):
         if c_ not in codes:
             codes.append(c_); names.append(str(n_).strip())
     np.savez(work / 'innov.npz', A=A, IDX=IDX.values.astype('datetime64[ns]'), COLS=ALL, codes=np.array(codes, dtype=str), names=np.array(names, dtype=str))
-    shutil.copy2(BASE / 'e50_ohlc.csv', work / 'e50_ohlc.csv')
+    shutil.copy2(BASE / 'e50_ohlc.csv', work / 'e50_ohlc.csv')          # sha 已由 verify_base 核對（BASE_SHA）
     return work, used, dict(new_rows=int(len(newd)), new_cols=newc, last=str(IDX[-1].date()))
 
 
@@ -408,9 +482,11 @@ def load_panel(cache, end):
     K, cslib, stlib = _libs()
     cslib.E50_SOURCE = E50_SPLICED; cslib.REDUCE_FIX = True
     K.R.point_cache(cache); stlib.START = pd.Timestamp(START); cslib.END = pd.Timestamp(end)
-    assert cslib.EXRIGHT_FIX and cslib.DEADLINE_FIX and cslib.INS15_MASK
+    if not (cslib.EXRIGHT_FIX and cslib.DEADLINE_FIX and cslib.INS15_MASK):
+        raise Refuse('引擎口徑旗標（EXRIGHT_FIX、DEADLINE_FIX、INS15_MASK）沒有全開')
     P = K.s20lib.load(); INNOV, _ = K.s4lib.innov_panel(P); U = stlib.universe(P, 'twse') & ~INNOV
-    assert P.IDX[-1] == pd.Timestamp(end), (P.IDX[-1], end)
+    if P.IDX[-1] != pd.Timestamp(end):
+        raise Refuse(f'面板最後一天 {P.IDX[-1].date()} 不是 {pd.Timestamp(end).date()}')
     return P, U
 
 
@@ -423,6 +499,11 @@ def surge(P, rev_csv):
         stlib.REV_CSV = old
 
 
+def enough_names(n):
+    """月份有效條件之一：股池內 SURGE 有值 ≥ MIN_N（50）檔（同引擎／S156）。"""
+    return n >= MIN_N
+
+
 def month_values(P, U, F, m):
     """單一營收月 → dict(valid, k, k2, n, F1, F2)。邏輯逐行照 S156 s1_main.month_table（口徑 A）。k2 不在面板內 → k2＝None。"""
     K, cslib, stlib = _libs()
@@ -433,7 +514,7 @@ def month_values(P, U, F, m):
     if not (MIN_K <= k < P.T):
         return dict(valid=False, why=f'訊號日不在面板內或暖機不足（k={k}）')
     zrow = Z.loc[m].to_numpy()
-    if int((U[k] & np.isfinite(zrow)).sum()) < MIN_N:
+    if not enough_names(int((U[k] & np.isfinite(zrow)).sum())):
         return dict(valid=False, why=f'股池內 SURGE 有值 < {MIN_N} 檔', k=k)
     k2 = av.get(m + 1)
     if k2 is None:
@@ -476,13 +557,16 @@ def save_manifest(dirpath, data_sha, lines):
 
 
 # ---------------------------------------------------------------- 模式
-def run_history(out):
+def history_rows(manifest_dir=None):
+    """歷史 2006-01～HIST_END_MONTH 各列（S156 的資料版本：延伸面板到 HIST_PANEL_END）。manifest_dir 有值就把資料清單存到該處 inputs/。"""
     verify_base()
-    t0 = time.time()
     P, U = load_panel(BASE, HIST_PANEL_END)
     F = surge(P, BASE / 'tw_revenue_ext.csv')
-    files = [(f'scratchpad/s154/cache_ext/{f}', s) for f, s in BASE_SHA.items()] + aux_inputs(HIST_PANEL_END)
-    dsha, lines = input_manifest(files); save_manifest(Path(out).parent, dsha, lines); csha = code_sha()
+    files = [(f'{BASE_LABEL}/{f}', BASE_SHA[f]) for f in HIST_BASE_FILES] + aux_inputs(HIST_PANEL_END)
+    dsha, lines = input_manifest(files)
+    if manifest_dir is not None:
+        save_manifest(manifest_dir, dsha, lines)
+    csha = code_sha()
     rows = []
     for m in F['S']['STD'].index:
         if m > pd.Period(HIST_END_MONTH, 'M'):
@@ -493,8 +577,15 @@ def run_history(out):
         new = dict(rev_month=str(m), sig_date=str(P.IDX[v['k']].date()), hold_end=str(P.IDX[v['k2']].date()), status='正常', kind='歷史',
                    n=fmt(v['n']), F1=fmt(v['F1']), F2=fmt(v['F2']), note='', data_sha=dsha, code_sha=csha)
         rows.append(fill_window(rows, new))
-    assert rows[-1]['rev_month'] == HIST_END_MONTH and rows[0]['rev_month'] == FIRST_MONTH
+    if not (rows and rows[-1]['rev_month'] == HIST_END_MONTH and rows[0]['rev_month'] == FIRST_MONTH):
+        raise Refuse(f'歷史列範圍不是 {FIRST_MONTH}～{HIST_END_MONTH}')
+    return rows, dsha, csha
+
+
+def run_history(out):
+    t0 = time.time()
     out = Path(out)
+    rows, dsha, csha = history_rows(out.parent)
     if out.exists():
         old = read_log(out)
         if [value_part(r) for r in old] != [value_part(r) for r in rows]:
@@ -512,9 +603,73 @@ def today_taipei():
     return pd.Timestamp.now(tz='Asia/Taipei').tz_localize(None).normalize()
 
 
-def status_table(log, asof, rev_csv, closed=(), n_ahead=6):
-    rows = latest_by_month(read_log(log))
+# ---------------------------------------------------------------- 營收檔（B-2）
+def resolve_revenue(rev_arg=None):
+    """回傳 (路徑, 名稱, 前一版路徑或 None, 前一版名稱)。
+    rev_arg 沒給 → revenue_versions.tsv 最新登記版（不存在就依登記重建；sha 不符 → 拒絕），前一版＝登記檔裡的上一版。
+    rev_arg 有給 → 用該檔（只記錄 sha），前一版＝版本營收月早於該檔最後一月的最新登記版。"""
+    try:
+        if rev_arg is None:
+            v = BR.latest_version(); p = BR.ensure_version(v, BASE)
+            pv = BR.previous_version(v)
+            return p, p.name, (BR.ensure_version(pv, BASE) if pv else None), (BR.version_path(pv, BASE).name if pv else '')
+        p = Path(rev_arg)
+        if not p.exists():
+            raise Refuse(f'營收檔不存在：{p}')
+        last = pd.read_csv(p, dtype=str, usecols=['month'])['month'].max()[:7]
+        pv = BR.previous_version(last)
+        return p, p.name, (BR.ensure_version(pv, BASE) if pv else None), (BR.version_path(pv, BASE).name if pv else '')
+    except (BR.RevError, BC.BuildError) as e:
+        raise Refuse(f'營收檔：{e}')
+
+
+def revenue_diff_note(rev, rev_name, prev, prev_name):
+    """B-2：新營收檔與前一版比，已記錄月份的差異筆數（只記錄，不拒絕）。"""
+    if prev is None:
+        return ''
+    d = BR.revenue_diff(rev, prev)
+    s = f'營收檔 {rev_name} 對前一版 {prev_name}：已記錄月份（≤{d["prev_last_month"]}）差異 {d["n_diff"]} 筆'
+    if d['n_diff']:
+        s += f'（月份 {",".join(d["months"][:12])}{"…" if len(d["months"]) > 12 else ""}）'
+    return s
+
+
+def pending_window_recompute(rows):
+    """m-1：status 正常、M 為資料不足，而且視窗內已沒有資料不足月（已補算）的月份。"""
+    cur = latest_by_month(rows); out = []
+    for i, r in enumerate(cur):
+        if r['status'] == '正常' and r['M1'] == INSUFF:
+            new = fill_window(cur[:i], _strip_window(r))
+            if new['M1'] not in ('', INSUFF):
+                out.append(r['rev_month'])
+    return out
+
+
+def _strip_window(r):
+    new = dict(r)
+    new['note'] = '；'.join(x for x in r['note'].split('；') if x and not x.startswith('視窗內資料不足的月份') and not x.startswith('視窗補算'))
+    for k in ('M1', 'M2', 'M3', 'M1_flag', 'M2_flag', 'M3_flag', 'report_line'):
+        new[k] = ''
+    return new
+
+
+def recompute_windows(log):
+    """m-1：依規格重算「status 正常、M 為資料不足」而視窗內資料不足月已補算的列。每月追加一列（當月值、kind、data_sha 沿用舊列），舊列不動。"""
+    done = []
+    for m in pending_window_recompute(read_log(log)):
+        cur = latest_by_month(read_log(log))
+        i = [r['rev_month'] for r in cur].index(m)
+        new = fill_window(cur[:i], _strip_window(cur[i]))
+        new['note'] = '；'.join(([new['note']] if new['note'] else []) + ['視窗補算：原列 M 為資料不足，視窗內的資料不足月已補算'])
+        new['code_sha'] = code_sha()
+        done.append(dict(rev_month=m, result=append_row(log, new), M1=new['M1'], M2=new['M2'], M3=new['M3'], report_line=new['report_line']))
+    return done
+
+
+def status_table(log, asof, rev_arg=None, closed=(), n_ahead=6):
+    rows_all = read_log(log); rows = latest_by_month(rows_all)
     last = pd.Period(rows[-1]['rev_month'], 'M'); cal = calendar_days(closed=closed); exc = deadline_exceptions()
+    rev_csv, rev_name, _, _ = resolve_revenue(rev_arg)
     rev = pd.read_csv(rev_csv, dtype=str, usecols=['month', 'market'])
     dl = max(p[2] for p in daily_parts())
     out = []
@@ -525,22 +680,43 @@ def status_table(log, asof, rev_csv, closed=(), n_ahead=6):
             st = '行事曆不夠長'
         elif he > asof:
             st = '持有期未結束'
+        elif dl < he:
+            st = f'日 K 封存未到（只到 {dl.date()}；不寫列，結束碼 3）'
         elif not ok_rev:
             st = f'{INSUFF}（{rv}）'
-        elif dl < he:
-            st = f'{INSUFF}（日 K 只到 {dl.date()}）'
         else:
             st = '可計算'
         out.append(dict(rev_month=str(m), sig_date=str(sd.date()) if sd is not None else '', hold_end=str(he.date()) if he is not None else '',
-                        hold_ended=bool(he is not None and he <= asof), revenue=rv, daily_last=str(dl.date()), status=st))
-    return out
+                        hold_ended=bool(he is not None and he <= asof), revenue=f'{rv}（{rev_name}）', daily_last=str(dl.date()), status=st))
+    return dict(months=out, pending_window_recompute=pending_window_recompute(rows_all), revenue_file=rev_name)
 
 
-def run_month(m, log, asof, rev_csv, golive, work, closed=()):
+def recheck_history_month(m, log):
+    """m-4：營收月 ≤ HIST_END_MONTH 的重跑：用歷史資料版本重算該月，與紀錄檔逐位比對（數值欄）。相同 → 'identical'；不同 → 拒絕。不建前推面板、不寫檔。"""
+    cur = {r['rev_month']: r for r in latest_by_month(read_log(log))}
+    if str(m) not in cur:
+        raise Refuse(f'{m} ≤ {HIST_END_MONTH}（歷史段），紀錄檔卻沒有這一列；歷史只能用 --history 產生')
+    rows, _, _ = history_rows(None)
+    mine = {r['rev_month']: r for r in rows}
+    if str(m) not in mine:
+        raise Refuse(f'{m} 不在歷史段的有效月份內')
+    old, new = cur[str(m)], mine[str(m)]
+    if value_part(old) != value_part(new):
+        diff = [k for k in COLUMNS if k not in VERSION_FIELDS and old[k] != new[k]]
+        raise Refuse(f'{m} 已有紀錄且重算數值不同（欄位 {diff}）；本工具不改既有列')
+    return 'identical', old
+
+
+def run_month(m, log, asof, rev_arg, work, closed=(), official=None, golive='file'):
+    """official：是否寫正式紀錄檔（None＝依路徑判斷）。golive：'file'＝讀 GOLIVE_DATE；或直接給 None／日期（測試用）。
+    kind：正式紀錄檔＝依登記日判定歷史／前推（未設定 → 拒絕，結束碼 2）；其他路徑一律「試算」。"""
     m = pd.Period(m, 'M'); asof = pd.Timestamp(asof)
+    official = is_official(log) if official is None else official
     cur = latest_by_month(read_log(log))
     if not cur:
         raise Refuse('紀錄檔不存在或是空的：先用 --history 產生歷史')
+    if m <= pd.Period(HIST_END_MONTH, 'M'):
+        return recheck_history_month(m, log)
     if str(m) not in {r['rev_month'] for r in cur} and m != pd.Period(cur[-1]['rev_month'], 'M') + 1:
         raise Refuse(f'只能追加紀錄檔最後一月（{cur[-1]["rev_month"]}）的下一個月；收到 {m}')
     cal = calendar_days(closed=closed); exc = deadline_exceptions()
@@ -549,43 +725,52 @@ def run_month(m, log, asof, rev_csv, golive, work, closed=()):
         raise Refuse('行事曆不夠長，無法決定訊號日')
     if he > asof:
         raise NotYet(f'{m} 的持有期到下一個訊號日 {he.date()} 收盤才結束（asof {asof.date()}）；不寫任何列')
-    kind = '試算' if golive is None else ('前推' if sd > pd.Timestamp(golive) else '歷史')
+    dl = max(p[2] for p in daily_parts())
+    if dl < he:                                                              # m-2：日 K 還沒抓到 → 還不能算，不寫列
+        raise NotYet(f'日 K 封存只到 {dl.date()}，持有期到 {he.date()}；等資料組封存到 {he.date()} 再跑（不寫任何列）')
+    if official:
+        gl = read_golive() if golive == 'file' else golive
+        if gl is None:
+            raise Refuse('上線登記日未設定（GOLIVE_DATE＝UNSET）：拒絕寫正式紀錄檔；試算請用 --log 指到其他路徑')
+        kind = kind_for(sd, gl)
+    else:
+        kind = '試算'
+    verify_base()
     csha = code_sha()
     base = dict(rev_month=str(m), sig_date=str(sd.date()), hold_end=str(he.date()), kind=kind, n='', F1='', F2='', note='', code_sha=csha)
     # ---- 資料到齊檢查（不到齊 → 資料不足列，不猜）
+    rev_csv, rev_name, prev_csv, prev_name = resolve_revenue(rev_arg)
     rev = pd.read_csv(rev_csv, dtype=str, usecols=['month', 'market'])
     ok_rev, rv = revenue_complete(rev, m)
-    dl = max(p[2] for p in daily_parts())
     why = []
     if not ok_rev:
         why.append(rv)
-    if dl < he:
-        why.append(f'日 K 封存只到 {dl.date()}，持有期到 {he.date()}')
-    else:
-        b_end = pd.Timestamp(np.load(BASE / 'panel_cs.npz', allow_pickle=False)['IDX'][-1])
-        gaps = daily_coverage_gaps(daily_dates(b_end, he), cal, b_end, he)
-        if gaps:
-            why.append(f'行事曆開市但日 K 封存沒有的日子：{",".join(gaps)}（若為臨時停市，經人工確認後以 --confirm-closed 註明再跑）')
-    rev_files = [(f'revenue:{Path(rev_csv).name}', sha_file(rev_csv))] + [(f'confirm_closed:{d}', 'manual') for d in closed]
-    if closed:
-        base['note'] = f'人工確認臨時停市：{",".join(closed)}'
+    b_end = pd.Timestamp(np.load(BASE / 'panel_cs.npz', allow_pickle=False)['IDX'][-1])
+    gaps = daily_coverage_gaps(daily_dates(b_end, he), cal, b_end, he)
+    if gaps:
+        why.append(f'行事曆開市但日 K 封存沒有的日子：{",".join(gaps)}（若為臨時停市，經人工確認後以 --confirm-closed 註明再跑）')
+    rev_files = [(f'revenue:{rev_name}', sha_file(rev_csv))] + [(f'confirm_closed:{d}', 'manual') for d in closed]
+    notes = ([f'人工確認臨時停市：{",".join(closed)}'] if closed else [])
+    dn = revenue_diff_note(rev_csv, rev_name, prev_csv, prev_name)
+    if dn:
+        notes.append(dn)
+    base['note'] = '；'.join(notes)
     if why:
         dsha, lines = input_manifest(rev_files + [('daily_last', str(dl.date()))])
         save_manifest(Path(log).parent, dsha, lines)
-        new = dict(base, status=INSUFF, note='；'.join(([base['note']] if base['note'] else []) + why), data_sha=dsha)
+        new = dict(base, status=INSUFF, note='；'.join(notes + why), data_sha=dsha)
         new = fill_window([r for r in cur if r['rev_month'] < str(m)], new)
         return append_row(log, new), new
-    verify_base()
     wk, used, binfo = build_forward_cache(work, he, cal)
     P, U = load_panel(wk, he)
     F = surge(P, rev_csv)
     v = month_values(P, U, F, m)
-    files = [(f'scratchpad/s154/cache_ext/{f}', s) for f, s in BASE_SHA.items() if f != 'tw_revenue_ext.csv'] + used + aux_inputs(he) + rev_files
+    files = [(f'{BASE_LABEL}/{f}', s) for f, s in BASE_SHA.items() if f != 'tw_revenue_ext.csv'] + used + aux_inputs(he) + rev_files
     dsha, lines = input_manifest(files); save_manifest(Path(log).parent, dsha, lines)
     if not v['valid']:
-        new = dict(base, status='非有效月', note=v['why'], data_sha=dsha)
+        new = dict(base, status='非有效月', note='；'.join(notes + [v['why']]), data_sha=dsha)
     elif v.get('k2') is None or str(P.IDX[v['k']].date()) != str(sd.date()) or str(P.IDX[v['k2']].date()) != str(he.date()):
-        new = dict(base, status=INSUFF, note=f'日 K 的訊號日／持有期終點與行事曆不符（{P.IDX[v["k"]].date()}／{P.IDX[v["k2"]].date() if v.get("k2") is not None else "無"}）', data_sha=dsha)
+        new = dict(base, status=INSUFF, note='；'.join(notes + [f'日 K 的訊號日／持有期終點與行事曆不符（{P.IDX[v["k"]].date()}／{P.IDX[v["k2"]].date() if v.get("k2") is not None else "無"}）']), data_sha=dsha)
     else:
         new = dict(base, status='正常', n=fmt(v['n']), F1=fmt(v['F1']), F2=fmt(v['F2']), data_sha=dsha)
         # 資料漂移核對（只註記，不改既有列）：用同一份前推面板重算上一月，與紀錄檔比
@@ -594,7 +779,7 @@ def run_month(m, log, asof, rev_csv, golive, work, closed=()):
             pv = month_values(P, U, F, m - 1)
             if pv.get('k2') is not None:
                 d1 = abs(pv['F1'] - float(prev[0]['F1'])); d2 = abs(pv['F2'] - float(prev[0]['F2']))
-                new['note'] = '；'.join(([base['note']] if base['note'] else []) + [f'前推面板重算 {m - 1}：F1 差 {d1:.2e}、F2 差 {d2:.2e}'])
+                new['note'] = '；'.join(notes + [f'前推面板重算 {m - 1}：F1 差 {d1:.2e}、F2 差 {d2:.2e}'])
     new = fill_window([r for r in cur if r['rev_month'] < str(m)], new)
     return append_row(log, new), new
 
@@ -636,15 +821,33 @@ def check_history(log):
     return out
 
 
+def write_check(res, out):
+    """m-7：一致性結果寫到 out。out 已存在且內容不同 → 拒絕（不覆寫凍結檔）；相同 → identical。"""
+    out = Path(out); txt = json.dumps(res, ensure_ascii=False, indent=1)
+    if out.exists():
+        if out.read_text(encoding='utf-8') != txt:
+            raise Refuse(f'{out} 已存在且內容不同；不覆寫（請改 --check-out）')
+        return 'identical'
+    out.parent.mkdir(parents=True, exist_ok=True); out.write_text(txt, encoding='utf-8')
+    return 'written'
+
+
 def main(argv=None):
+    global BASE
     ap = argparse.ArgumentParser(description='S158 SURGE 失效監測指標（只記錄，不觸發任何動作）')
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument('--history', action='store_true'); g.add_argument('--month'); g.add_argument('--status', action='store_true'); g.add_argument('--check-history', action='store_true')
+    g.add_argument('--recompute-windows', action='store_true')
     ap.add_argument('--out', default=str(LOG)); ap.add_argument('--log', default=str(LOG))
-    ap.add_argument('--asof', default=None); ap.add_argument('--rev', default=str(BASE / 'tw_revenue_ext.csv'))
-    ap.add_argument('--golive-date', default=None); ap.add_argument('--work', default=str(SCR / 's158_tmp' / 'fwd_cache'))
+    ap.add_argument('--check-out', default=None, help='--check-history 的輸出檔；預設 <--work 的上層>/history_check.json（不寫進本資料夾）')
+    ap.add_argument('--asof', default=None); ap.add_argument('--rev', default=None, help='營收檔；預設＝revenue_versions.tsv 最新登記版')
+    ap.add_argument('--cache-dir', default=None, help='延伸面板快取目錄；預設＝環境變數 S158_CACHE_DIR，否則 <系統暫存區>/s158_cache/ext_v1')
+    ap.add_argument('--work', default=None, help='前推面板暫存；預設＝環境變數 S158_WORK_DIR，否則 <系統暫存區>/s158_work')
     ap.add_argument('--confirm-closed', default='', help='人工確認的臨時停市日，逗號分隔（例 2026-10-23）；會寫進該列 note 與資料清單')
     a = ap.parse_args(argv)
+    if a.cache_dir:
+        BASE = Path(a.cache_dir)
+    work_root = Path(a.work) if a.work else WORK_ROOT
     asof = pd.Timestamp(a.asof) if a.asof else today_taipei()
     closed = tuple(x.strip() for x in a.confirm_closed.split(',') if x.strip())
     try:
@@ -652,12 +855,15 @@ def main(argv=None):
             res = run_history(a.out)
         elif a.check_history:
             res = check_history(a.log)
-            (Path(a.log).parent / 'history_check.json').write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding='utf-8')
+            out = Path(a.check_out) if a.check_out else work_root / 'history_check.json'
+            res = dict(result=write_check(res, out), out=str(out), all_pass=res['all_pass'], exact_bitwise=res['exact_bitwise'])
         elif a.status:
-            res = dict(asof=str(asof.date()), months=status_table(a.log, asof, a.rev, closed))
+            res = dict(asof=str(asof.date()), **status_table(a.log, asof, a.rev, closed))
+        elif a.recompute_windows:
+            res = dict(recomputed=recompute_windows(a.log))
         else:
-            r, row = run_month(a.month, a.log, asof, a.rev, a.golive_date, a.work, closed)
-            res = dict(result=r, row=row, maxrss_mb=_rss())
+            r, row = run_month(a.month, a.log, asof, a.rev, work_root / 'fwd_cache', closed)
+            res = dict(result=r, row=row, pending_window_recompute=pending_window_recompute(read_log(a.log)), maxrss_mb=_rss())
     except (Refuse, NotYet) as e:
         print(json.dumps(dict(result='refused' if isinstance(e, Refuse) else 'not_yet', reason=str(e)), ensure_ascii=False))
         return e.code
