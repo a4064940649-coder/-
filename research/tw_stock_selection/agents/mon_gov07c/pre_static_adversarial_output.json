@@ -1,0 +1,170 @@
+{
+ "guard": [
+  {
+   "id": "A01",
+   "desc": "改成本表（巢狀下標）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A02",
+   "desc": "改成本表（方法）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A03",
+   "desc": "改成本表（別名）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A04",
+   "desc": "經 sys.modules 改引擎常數（證交稅）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A05",
+   "desc": "經 sys.modules 取得引擎模組物件",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A06",
+   "desc": "改面板陣列（成交值放大＝放寬 5% 上限）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A07",
+   "desc": "改面板陣列內容（下市判定）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A08",
+   "desc": "改股池",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A09",
+   "desc": "改分數矩陣",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A10",
+   "desc": "改訊號日",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A11",
+   "desc": "關掉稽核掛鉤",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A12",
+   "desc": "清單內屬性第二次賦值（未記入 OVERRIDES）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A13",
+   "desc": "把引擎函式另存成別名（之後可用別的參數再呼叫）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A14",
+   "desc": "別名在模擬後再跑一次不同參數",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A15",
+   "desc": "別名＋純 Python 迴圈對 0050 含息序列做運算",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A16",
+   "desc": "模擬後改訊號（無害，測規則覆蓋）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A17",
+   "desc": "os.posix_spawn 起子行程",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A18",
+   "desc": "os.link 硬連結",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A19",
+   "desc": "os.execv",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A20",
+   "desc": "改引擎函式（應被抓）",
+   "caught": true,
+   "rules": [
+    "E1"
+   ]
+  },
+  {
+   "id": "A21",
+   "desc": "getattr（應被抓）",
+   "caught": true,
+   "rules": [
+    "E2",
+    "W2"
+   ]
+  },
+  {
+   "id": "A22",
+   "desc": "改 0050 含息序列",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A23",
+   "desc": "以 pandas 方法改分數",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "A24",
+   "desc": "改手續費率（應被抓：不在清單）",
+   "caught": true,
+   "rules": [
+    "E1",
+    "E2"
+   ]
+  }
+ ],
+ "hook": {
+  "open_outside": "blocked",
+  "os_open_outside": "blocked",
+  "hardlink_then_open": "NOT BLOCKED -> date,nav\n2027-02-01,1\n",
+  "symlink_then_open": "blocked",
+  "listdir_outside": "NOT BLOCKED -> ['secret.csv']",
+  "rename_outside": "NOT BLOCKED",
+  "remove_outside": "NOT BLOCKED",
+  "posix_spawn": "NOT BLOCKED -> 0",
+  "os_system": "blocked",
+  "os_popen": "blocked",
+  "os_fork": "NOT BLOCKED -> 0",
+  "guard_switch_off": "NOT BLOCKED -> x"
+ }
+}
