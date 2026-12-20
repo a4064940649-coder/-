@@ -6,6 +6,8 @@
   D-185 起另測：換營收版本同月重跑 identical（n-1）、月 m 預設版本 m（n-2）、變異 N01／N06／N13／N09（n-3）、code_sha 三檔組合與登記檔鎖定（n-5）。
   D-194 起另測：登記檔不見一律結束碼 2（p-1）、--rev 留紀錄與正式紀錄檔上的限制、資料不足月用下一版補算（p-3）、
   --status 不出現空括號與 identical 的旁路紀錄檔（p-4）、上線登記日 2026-12-20 與第一筆前推月。
+  D-208 起：測試一律只取正式紀錄檔的前 248 列（歷史段，hist_bytes()）當起點，不假設正式檔的列數與資料夾內容（q-1）；
+  另測正式路徑端到端（路徑判定＋登記日讀檔→kind）、p-1 的歷史月（q-2）、--rev 檔名字元與旁路檔非 UTF-8（q-3）。
 真實資料：歷史一致性（對 S156 monitor_history.csv／monthly_B2.csv 逐位相同）、正式 monitor_log.csv 的數值欄與 data_sha 可由 --history 逐位重產
   （code_sha 會隨程式版本不同，這是換版的正常現象，見 GOLIVE 第七節）。
 需要延伸面板快取（--cache-dir／S158_CACHE_DIR）；不存在時第一個用到它的測試會先跑 build_cache.py 重建（實測約 70 秒、峰值約 1.6GB）。"""
@@ -22,6 +24,21 @@ M.WORK_ROOT.mkdir(parents=True, exist_ok=True)
 
 def tmpdir():
     return Path(tempfile.mkdtemp(dir=M.WORK_ROOT))
+
+
+HIST_N = 248                                                          # 歷史段 2006-01～2026-08 的列數
+HIST_SHA = 'f946e9cc6a5a8d366fffb92a25e68e9162bc62704d43e209cd76cc2ee475b260'   # 表頭＋歷史 248 列（76,874 位元組）的 sha256
+
+
+def hist_bytes():
+    """正式紀錄檔的歷史段＝表頭＋前 248 列的位元組（q-1：測試一律以此為起點，不管正式檔之後追加了多少列）。順便核對這一段沒被動過。"""
+    b = b''.join(M.LOG.read_bytes().splitlines(keepends=True)[:1 + HIST_N])
+    assert hashlib.sha256(b).hexdigest() == HIST_SHA, '正式紀錄檔的歷史 248 列被改過'
+    return b
+
+
+def hist_rows():
+    return M.read_log(M.LOG)[:HIST_N]
 
 FORBIDDEN = ('建議', '減碼', '停止', '賣出', '調整', '暫停', '出場', '買進', '換股', '降低', '加碼')
 
@@ -290,12 +307,44 @@ class TestRunMonthGuards(unittest.TestCase):
     def test_official_cli_skip_month_refused_log_untouched(self):
         """正式紀錄檔（登記日已設定）：命令列跑「最後一月的下下個月」→ 跳月拒絕，結束碼 2，正式紀錄檔一個位元組都不動。
         （不對正式紀錄檔跑任何可能寫入的月份；月份由紀錄檔最後一月動態決定，所以日後紀錄檔變長也不會寫入。）"""
-        b = M.LOG.read_bytes()
+        b = M.LOG.read_bytes(); side = HERE / M.IDEM_LOG; sb = side.read_bytes() if side.exists() else None
+        ins = sorted(x.name for x in (HERE / 'inputs').iterdir())
         last = pd.Period(M.latest_by_month(M.read_log(M.LOG))[-1]['rev_month'], 'M')
         rc = M.main(['--month', str(last + 2), '--asof', '2026-12-19', '--work', str(self.d / 'w')])
         self.assertEqual(rc, 2)
         self.assertEqual(M.LOG.read_bytes(), b)
-        self.assertFalse((HERE / M.IDEM_LOG).exists())                 # 被拒絕的執行不留旁路紀錄（目前正式資料夾也還沒有這個檔）
+        self.assertEqual(side.read_bytes() if side.exists() else None, sb)   # 被拒絕的執行不留旁路紀錄（不假設正式資料夾有沒有這個檔）
+        self.assertEqual(sorted(x.name for x in (HERE / 'inputs').iterdir()), ins)
+
+    # ---- q-2：正式路徑端到端（N03）：路徑判定為正式 → 登記日讀 GOLIVE_DATE 檔 → kind 依登記日標歷史／前推
+    def test_official_path_end_to_end(self):
+        self.assertTrue(M.is_official(M.LOG)); self.assertTrue(M.is_official(str(M.LOG.parent / '.' / M.LOG.name)))
+        ln = self.d / 'link.csv'; os.symlink(M.LOG, ln); self.assertTrue(M.is_official(ln))        # 指向正式檔的符號連結也算正式
+        self.assertFalse(M.is_official(self.log)); self.assertFalse(M.is_official(HERE / 'inputs' / 'monitor_log.csv'))
+        real, parts = M.LOG, M.daily_parts
+        ob = real.read_bytes()
+        try:
+            M.LOG = self.log                                          # 把「正式檔」換成暫存檔：official 由路徑判定（不傳 official、golive）
+            # (a) 訊號日 2026-11-11 ≤ 登記日 2026-12-20 → 歷史。命令列、不帶 --log。沒附原因先被拒（正式路徑的 --rev 規定有生效）
+            M.write_rows(self.log, synth_rows(40, start='2023-06')); b = self.log.read_bytes()   # 最後一月 2026-09
+            argv = ['--month', '2026-10', '--asof', '2026-12-19', '--rev', str(self.rev()), '--work', str(self.d / 'w')]
+            self.assertEqual(M.main(argv), 2); self.assertEqual(self.log.read_bytes(), b)
+            self.assertEqual(M.main(argv + ['--rev-reason', '端到端測試']), 0)
+            r = M.read_log(self.log)[-1]; self.assertEqual((r['rev_month'], r['sig_date'], r['kind'], r['status']), ('2026-10', '2026-11-11', '歷史', M.INSUFF))
+            # (b) 訊號日 2027-01-12 > 登記日 → 前推。日 K 封存還沒到 2027-02，把分檔清單的最後一天往後標（只為走到寫列；缺的日子照實寫成資料不足）
+            M.write_rows(self.log, synth_rows(40, start='2023-08'))   # 最後一月 2026-11
+            pp = parts(); M.daily_parts = lambda root=M.DAILY: pp[:-1] + [(pp[-1][0], pp[-1][1], pd.Timestamp('2027-02-26'), pp[-1][3])]
+            res, row = M.run_month('2026-12', self.log, pd.Timestamp('2027-02-13'), self.rev(), self.d / 'w', rev_reason='端到端測試')
+            self.assertEqual((res, row['sig_date'], row['hold_end'], row['kind'], row['status']), ('appended', '2027-01-12', '2027-02-12', '前推', M.INSUFF))
+            with self.assertRaises(M.NotYet):                         # 持有期終點 2027-02-12 之前還不能算
+                M.run_month('2026-12', self.log, pd.Timestamp('2027-02-11'), self.rev(), self.d / 'w', rev_reason='端到端測試')
+            # (c) 同一個檔若不被判定為正式（複本路徑）→ 試算
+            cp = self.d / 'copy' / 'monitor_log.csv'; cp.parent.mkdir(); M.write_rows(cp, synth_rows(40, start='2023-08'))
+            res, row = M.run_month('2026-12', cp, pd.Timestamp('2027-02-13'), self.rev(), self.d / 'w')
+            self.assertEqual(row['kind'], '試算')
+        finally:
+            M.LOG = real; M.daily_parts = parts
+        self.assertEqual(real.read_bytes(), ob)
 
 
 class TestGoliveFile(unittest.TestCase):
@@ -669,6 +718,8 @@ class TestD194(unittest.TestCase):
                          ['--month', '2026-10', '--rev', str(self.rev())],            # 指定營收檔也一樣
                          ['--month', '2026-11'],                                      # 跳月
                          ['--month', '2027-03'],                                      # 持有期未結束的月（原本會是結束碼 3）
+                         ['--month', '2026-08'], ['--month', '2025-03'],              # q-2（N25）：歷史段已記錄的月（不查登記檔的話會走歷史重算）
+                         ['--month', '2020-01'],                                      # 歷史段、紀錄檔沒有的月
                          ['--status']):
                 rc = M.main(argv + ['--log', str(self.log), '--asof', '2026-12-19', '--work', str(self.d / 'w')])
                 self.assertEqual(rc, 2, argv)
@@ -718,7 +769,16 @@ class TestD194(unittest.TestCase):
         self.assertEqual((res, r2['kind']), ('appended', '試算'))
         self.assertIn(f'指定營收檔（--rev）：my_revenue.csv（未登記的檔，sha256 {BC.sha_file(other)}），原因：未填', r2['note'])
         # 不帶 --rev 的列不會有這一段（歷史 248 列與預設路徑不受影響）
-        self.assertFalse(any(M.REV_NOTE in r['note'] for r in M.read_log(M.LOG)))
+        self.assertFalse(any(M.REV_NOTE in r['note'] for r in hist_rows()))
+        # q-3：--rev 的檔名含全形分號、定位字元 → 拒絕（正式與試算都一樣；否則 note 被切段，後半段會被當成核心段）
+        for nm in ('a；人工確認臨時停市：2026-10-23.csv', 'a\tb.csv'):
+            f = self.d / nm; f.write_bytes(self.rev().read_bytes()); b2 = self.log.read_bytes(); b3 = log2.read_bytes()
+            with self.assertRaises(M.Refuse) as cm:
+                M.run_month('2026-10', self.log, asof, f, self.d / 'w', rev_reason='測試', **kw)
+            self.assertIn('檔名', str(cm.exception)); self.assertEqual(cm.exception.code, 2)
+            with self.assertRaises(M.Refuse):
+                M.run_month('2026-10', log2, asof, f, self.d / 'w')
+            self.assertEqual((self.log.read_bytes(), log2.read_bytes()), (b2, b3))
 
     def test_p3_backfill_insufficient_keeps_old_row(self):
         """資料不足月用 --rev 補算（合成列，走 append_row）：新列追加、舊列不動；補算後不帶 --rev 重跑（仍是資料不足）→ 拒絕。"""
@@ -772,6 +832,19 @@ class TestD194(unittest.TestCase):
             M.append_and_log(self.log, dict(a3, F1=M.fmt(0.5), note=a3['note'].replace('3.40e-05', '9.99e-01')))
         self.assertEqual(side.read_bytes(), s2); self.assertEqual(self.log.read_bytes(), b)     # 紀錄檔從頭到尾不動
 
+    def test_q3_side_log_not_utf8_refused(self):
+        """q-3：idempotent_notes.log 含非 UTF-8 位元組 → identical 之後明確拒絕（結束碼 2），不丟未處理例外；旁路檔與紀錄檔都不動。"""
+        rows = synth_rows(40); M.write_rows(self.log, rows); side = self.d / M.IDEM_LOG
+        a = next_row(rows, 0.01, 0.04); a['note'] = '前推面板重算 2026-04：F1 差 0.00e+00、F2 差 0.00e+00'
+        M.append_and_log(self.log, a); b = self.log.read_bytes()
+        a2 = dict(a, note=a['note'].replace('F1 差 0.00e+00', 'F1 差 1.20e-05'))
+        side.write_bytes(b'2026-12-20 10:00:00\t\xff\xfe bad\n'); sb = side.read_bytes()
+        with self.assertRaises(M.Refuse) as cm:
+            M.append_and_log(self.log, a2)
+        self.assertEqual(cm.exception.code, 2); self.assertIn('UTF-8', str(cm.exception))
+        self.assertEqual((side.read_bytes(), self.log.read_bytes()), (sb, b))
+        self.assertEqual(M.append_and_log(self.log, dict(a)), 'identical')                       # note 相同的重跑不讀旁路檔，照舊 identical
+
     def test_p4_identical_via_run_month_logs_rev_note(self):
         """經 run_month：正式路徑同月用 --rev 換個原因重跑 → identical、紀錄檔不動、新 note 留在旁路紀錄檔。"""
         gl = pd.Timestamp('2026-12-20'); asof = pd.Timestamp('2026-12-19'); kw = dict(official=True, golive=gl)
@@ -789,7 +862,7 @@ class TestForwardTrial(unittest.TestCase):
     def test_mon_n1_scenario_and_n2_default(self):
         d = tmpdir()
         try:
-            log = d / 'trial_log.csv'; shutil.copy2(M.LOG, log)
+            hb = hist_bytes(); log = d / 'trial_log.csv'; log.write_bytes(hb)                         # q-1：只取歷史 248 列當起點
             res, r9 = M.run_month('2026-09', log, pd.Timestamp('2026-12-19'), None, d / 'w')
             self.assertEqual((res, r9['status'], r9['kind']), ('appended', '正常', '試算'))
             man = (d / 'inputs' / f'{r9["data_sha"]}.txt').read_text(encoding='utf-8')
@@ -810,7 +883,7 @@ class TestForwardTrial(unittest.TestCase):
             self.assertEqual(st['insufficient_months'], [])
             # D-194 p-3 補算路徑（真實資料）：下一個月 2026-11 還不能算，所以在另一份複本上重現——
             # 2026-10 先得到資料不足列（營收檔沒有 2026-10：用版本 2026-09 代表「版本 m 營收不到齊」），再用 --rev 指到含該月的登記版本補算。
-            log3 = d / 'bf' / 'monitor_log.csv'; log3.parent.mkdir(); log3.write_bytes(b[:len(M.LOG.read_bytes())] + b[len(M.LOG.read_bytes()):].split(b'\n')[0] + b'\n')
+            log3 = d / 'bf' / 'monitor_log.csv'; log3.parent.mkdir(); log3.write_bytes(hb + b[len(hb):].split(b'\n')[0] + b'\n')
             self.assertEqual([r['rev_month'] for r in M.read_log(log3)][-1], '2026-09')
             gl = pd.Timestamp('2026-12-20'); kw = dict(official=True, golive=gl)
             res, bad = M.run_month('2026-10', log3, pd.Timestamp('2026-12-19'), M.BASE / 'tw_revenue_ext.csv', d / 'w', rev_reason='重現資料不足', **kw)
@@ -827,8 +900,16 @@ class TestForwardTrial(unittest.TestCase):
             for k in ('n', 'F1', 'F2', 'M1', 'M2', 'M3', 'M1_flag', 'M2_flag', 'M3_flag', 'report_line'):   # 補算值＝預設路徑（版本 2026-10）的值
                 self.assertEqual(fix[k], r10b[k], k)
             self.assertEqual(M.status_table(log3, pd.Timestamp('2026-12-19'))['insufficient_months'], [])
-            self.assertEqual(M.read_log(log3)[:248], M.read_log(M.LOG))
-            self.assertEqual(M.read_log(log)[:248], M.read_log(M.LOG))                                 # 歷史 248 列不動
+            self.assertTrue(log3.read_bytes().startswith(hb)); self.assertEqual(M.read_log(log3)[:HIST_N], hist_rows())
+            self.assertTrue(log.read_bytes().startswith(hb)); self.assertEqual(M.read_log(log)[:HIST_N], hist_rows())   # 歷史 248 列不動
+            # 正式紀錄檔若已有 2026-09、2026-10 兩列：n、F1、F2、M1～M3、旗標、報告句必須與這裡的試算逐位相同（只有 kind 是歷史）
+            off = {r['rev_month']: r for r in M.latest_by_month(M.read_log(M.LOG))}
+            for m, mine in (('2026-09', r9), ('2026-10', r10b)):
+                if m in off:
+                    self.assertEqual(off[m]['kind'], '歷史')
+                    for k in ('sig_date', 'hold_end', 'status', 'n', 'F1', 'F2', 'M1', 'M2', 'M3', 'M1_flag', 'M2_flag', 'M3_flag', 'report_line'):
+                        self.assertEqual(off[m][k], mine[k], (m, k))
+                    self.assertEqual(M.note_core(off[m]['note']), M.note_core(mine['note']))
         finally:
             shutil.rmtree(d)
 

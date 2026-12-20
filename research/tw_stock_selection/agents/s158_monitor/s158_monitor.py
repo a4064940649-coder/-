@@ -330,7 +330,11 @@ def log_identical_note(log, old, new, now=None):
     p = Path(log).parent / IDEM_LOG
     key = '\t'.join(str(new[k]).replace('\t', ' ').replace('\n', ' ').replace('\r', ' ') for k in ('rev_month', 'data_sha', 'code_sha', 'note'))
     before = p.read_bytes() if p.exists() else b''
-    if any(l.split('\t', 1)[1:] == [key] for l in before.decode('utf-8').splitlines()):
+    try:
+        old_lines = before.decode('utf-8').splitlines()
+    except UnicodeDecodeError:                                       # D-208 q-3：不丟未處理例外；旁路檔與紀錄檔都不動
+        raise Refuse(f'{p.name} 含非 UTF-8 位元組（不是本工具寫的內容）；不追加，請人查原因（紀錄檔沒有動）')
+    if any(l.split('\t', 1)[1:] == [key] for l in old_lines):
         return 'already_logged'
     ts = (now or pd.Timestamp.now(tz='Asia/Taipei')).strftime('%Y-%m-%d %H:%M:%S')
     with open(p, 'a', newline='', encoding='utf-8') as f:
@@ -700,6 +704,8 @@ def rev_note(rev_csv, rev_name, reason, official):
     reason = (reason or '').strip()
     if re.search(r'[；\t\r\n]', reason):
         raise Refuse('--rev-reason 不可含全形分號、定位字元或換行')
+    if re.search(r'[；\t\r\n]', str(rev_name)):                       # D-208 q-3：檔名會寫進 note，同樣不可破壞 note 的分段
+        raise Refuse('--rev 的檔名不可含全形分號、定位字元或換行（檔名會寫進 note）')
     sha = sha_file(rev_csv)
     vs = [r['version'] for r in ledger_guard() if r['sha256'] == sha]
     if official:
