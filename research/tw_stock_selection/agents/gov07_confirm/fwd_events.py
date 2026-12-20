@@ -7,8 +7,11 @@
     除息倍數＝前收 ÷（前收 − 息值）；分割倍數＝round(前收 ÷ 分割後參考價)。
     **不是**「前一日含息值 × 收盤比 × 倍數」——那樣浮點運算次序不同，做不到逐位元相同（設計書 v0.1 的 2.5 寫法須改）。
     所以每日要帶一個狀態（cum 與前一成交日收盤），寫在每日包的 e50_state_<D>.json（cum 另記十六進位浮點，重讀不失真）。
-    0050 當日無成交（收盤缺值）或日 K 沒有 0050 列：不出當日列、狀態不變（引擎讀檔時沿用前一日）。
-    事件日 0050 沒有成交、或事件的前收與前一成交日收盤不符（差 ≥ 1e-9）：丟錯，不出列（不猜）。
+    0050 當日無成交（收盤缺值）或日 K 沒有 0050 列：不出當日列、cum 不變（引擎讀檔時沿用前一日）。
+    事件日不是 0050 成交日（A5，D-218；臨時休市日、0050 停牌日、週末等）：事件**順延**到其後第一個 0050 成交日套用，倍數照乘，
+    並以事件的前收核對前一成交日收盤；順延中的事件記在狀態檔的 pending。兩個以上事件在同一個成交日之前累積：丟錯（不猜）。
+    事件的前收與前一成交日收盤不符（差 ≥ 1e-9）：丟錯，不出列。分割倍數 round(前收 ÷ 參考價) 必須是 ≥ 2 的整數（S9：反分割或比值不足即丟錯）。
+    0050 收盤以 stock_id 欄找（S8；不靠 key 欄字樣），與 fwd_archive 判斷有沒有 0050 列用同一欄；同一檔兩列 0050 即丟錯。
 二、除權息事件每日列（上游 data/universe/exright/<D>.csv → TWT49U 封存格式 date,code,prev_close,ref_price,value,type）
     規則同 agents/eng_audit_fixes_2026-11/convert_exright.py：數字只做字串處理（去尾端 0），列依（日期、代號）排序。
     組裝工具把每日列依日期順序接成月檔；同日同代號引擎留最後一筆，所以順序固定＝（日期、代號）。
@@ -71,58 +74,67 @@ def reduce_rows(b_reduce, b_parvalue, day):
 
 
 def e50_events(b_exright, b_etfsplit, day):
-    """當日 0050 事件 → [(種類, 前收, 參考價, 息值)]；最多一個（同日又除息又分割即丟錯，同既有程式）。"""
+    """當日 0050 事件 → [(種類, 前收, 參考價, 息值, 事件日)]；最多一個（同日又除息又分割即丟錯，同既有程式）。"""
     out = []
     for r in _rows(b_exright, day):
-        if r.get('stock_id') == '0050':
-            out.append(('息', float(r['pre_close']), float(r['ref_price']), float(r['value'])))
+        if r.get('stock_id', '').strip() == '0050':
+            out.append(('息', float(r['pre_close']), float(r['ref_price']), float(r['value']), day))
     for r in _rows(b_etfsplit, day):
-        if r.get('stock_id') == '0050':
-            out.append(('分割', float(r['pre_close']), float(r['ref_price']), float('nan')))
+        if r.get('stock_id', '').strip() == '0050':
+            out.append(('分割', float(r['pre_close']), float(r['ref_price']), float('nan'), day))
     if len(out) > 1:
         raise EventError(f'{day} 0050 同一天有多個事件')
     return out
 
 
 def e50_close(daily_bytes, day):
-    """日 K 檔 → 0050 原始收盤（float）；沒有 0050 列回傳 None，有列無成交回傳 nan。"""
-    b = daily_bytes
-    i = b.find(('\n' + day + '_0050,').encode())
-    if i < 0:
+    """日 K 檔 → 0050 原始收盤（float）；沒有 0050 列回傳 None，有列無成交回傳 nan。以 stock_id 欄判斷（S8）。"""
+    lines = daily_bytes.decode('utf-8-sig').split('\n')
+    hdr = lines[0].strip().split(',')
+    i_id, i_d, i_c = hdr.index('stock_id'), hdr.index('date'), hdr.index('close')
+    got = [f for f in (ln.split(',') for ln in lines[1:] if ln) if len(f) == len(hdr) and f[i_id] == '0050']
+    if not got:
         return None
-    j = b.find(b'\n', i + 1)
-    line = b[i + 1:j if j > 0 else None].decode('utf-8-sig')
-    hdr = b[:b.find(b'\n')].decode('utf-8-sig').strip().split(',')
-    r = dict(zip(hdr, next(csv.reader([line]))))
-    if r['stock_id'] != '0050' or r['date'] != day:
-        raise EventError(f'{day} 0050 列的日期或代號不符')
+    if len(got) > 1:
+        raise EventError(f'{day} 日 K 有兩列以上 0050')
+    if got[0][i_d] != day:
+        raise EventError(f'{day} 0050 列的日期不符')
     try:
-        return float(r['close'])
+        return float(got[0][i_c])
     except ValueError:
         return float('nan')
 
 
 def e50_step(state, day, close, events):
-    """state＝dict(cum, prev_close, last)。回傳 (當日列字串或 None, 新狀態, 事件列 dict 或 None)。"""
+    """state＝dict(cum, prev_close, last, pending)。events＝自前一個處理日（不含）到 day（含）之間各事件日的事件（e50_events 的元素）。
+    回傳 (當日列字串或 None, 新狀態, 事件列 dict 或 None)。0050 當日無成交時事件順延（A5）。"""
     traded = close is not None and close == close and close > 0
+    allev = [tuple(x) for x in state.get('pending', [])] + [tuple(x) for x in events]
     if not traded:
-        if events:
-            raise EventError(f'{day} 是 0050 事件日但沒有成交，倍數會漏掉')
-        return None, dict(state), None
+        return None, dict(state, pending=[list(x) for x in allev]), None
+    if len(allev) > 1:
+        raise EventError(f'{day} 之前累積了 {len(allev)} 個 0050 事件，未在成交日分開套用')
     f = 1.0; evrow = None
-    if events:
-        k, pc, ref, val = events[0]
+    if allev:
+        k, pc, ref, val, evday = allev[0]
         if state['prev_close'] is None or abs(pc - state['prev_close']) >= 1e-9:
-            raise EventError(f'{day} 0050 事件的前收 {pc} 與前一成交日收盤 {state["prev_close"]} 不符')
-        f = float(round(pc / ref)) if k == '分割' else pc / (pc - val)
-        evrow = dict(date=day, kind=k, prev_close=pc, ref_price=ref, value='' if val != val else val, factor=repr(f))
+            raise EventError(f'{day} 0050 事件（{evday}）的前收 {pc} 與前一成交日收盤 {state["prev_close"]} 不符')
+        if k == '分割':
+            f = float(round(pc / ref))
+            if not f >= 2.0:
+                raise EventError(f'{evday} 0050 分割倍數 round({pc}/{ref}) 不是 ≥ 2 的整數')
+        else:
+            f = pc / (pc - val)
+        evrow = dict(date=day, kind=k, prev_close=pc, ref_price=ref, value='' if val != val else val, factor=repr(f), event_date=evday)
     cum = state['cum'] * f
-    return f'{day},{close * cum!r}', dict(cum=cum, prev_close=close, last=day), evrow
+    return f'{day},{close * cum!r}', dict(cum=cum, prev_close=close, last=day, pending=[]), evrow
 
 
 def state_json(state):
-    return json.dumps(dict(cum=repr(state['cum']), cum_hex=float(state['cum']).hex(), prev_close=state['prev_close'], last=state['last']),
-                      ensure_ascii=False, indent=1, sort_keys=True) + '\n'
+    d = dict(cum=repr(state['cum']), cum_hex=float(state['cum']).hex(), prev_close=state['prev_close'], last=state['last'])
+    if state.get('pending'):
+        d['pending'] = [list(x) for x in state['pending']]
+    return json.dumps(d, ensure_ascii=False, indent=1, sort_keys=True) + '\n'
 
 
 def state_load(text):
@@ -130,12 +142,13 @@ def state_load(text):
     cum = float.fromhex(d['cum_hex'])
     if repr(cum) != d['cum']:
         raise EventError('0050 狀態檔的 cum 兩種寫法不一致')
-    return dict(cum=cum, prev_close=d['prev_close'], last=d['last'])
+    return dict(cum=cum, prev_close=d['prev_close'], last=d['last'], pending=[list(x) for x in d.get('pending', [])])
 
 
 # ---------------------------------------------------------------- verify：對現有封存逐位元比對（只讀）
 def _git(repo, *a, inp=None):
-    env = dict(os.environ, GIT_NO_LAZY_FETCH='1')
+    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}         # S7：不沿用會改讀別的倉庫的 GIT_ 設定
+    env.update(GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0')
     return subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', str(repo), *a], input=inp, capture_output=True, env=env)
 
 
@@ -169,7 +182,7 @@ def verify(a):
         with gzip.open(f, 'rt', encoding='utf-8-sig') as fh:
             for r in csv.DictReader(fh):
                 if r['code'] == '0050' and r['date'] >= '2015-01-01':
-                    tw[r['date']] = ('息', float(r['prev_close']), float(r['ref_price']), float(r['value']))
+                    tw[r['date']] = ('息', float(r['prev_close']), float(r['ref_price']), float(r['value']), r['date'])
     state = dict(cum=1.0, prev_close=None, last=None); rows = ['date,adj']; evs = []; ev_src_diff = []
     for d in sorted(closes):
         e = e50_events(ex.get(d), sp.get(d), d)

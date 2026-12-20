@@ -5,21 +5,24 @@
 
 surge 子指令（讀進入點的兩個輸出目錄與各自的 ASSEMBLY.json）三層：
   L0 輸入鏈：前一次的 MANIFEST 鏈（ASSEMBLY.json 的 chain）必須是這一次的鏈的前段；不是前段＝輸入在事後被動過。
-            （補列包尚未實作；--amend 可給「已有 MON 收件的補列清單」json：[{"pack":…,"earliest_data_date":…,"mon_receipt":…}]。）
+            （補列包尚未實作；--amend 可給「已有 MON 收件的補列清單」json：[{"pack":…,"earliest_data_date":…,"mon_receipt":{"file":…,"sha256":…}}]，
+             須同時給 --receipts <MON 收件目錄>：收件檔須存在、sha256 相符、format GOV07C-RECEIPT-1、kind＝amend、pack 相同才算有收件（S16）。）
+            鏈上的年度檔與臨時休市補記包（_year_、_closure_）不是資料日的包，只比前段關係，不列入「止日前多出的包」。
   L1 中間量：l1.csv（進入點在模擬前算的逐日雜湊：O、C、CF、R、REF、AMT、MK、LIMUP、LIMDN、G、U、F_MA60、RET20、sig、rank、X 十六個矩陣，
-            與 E50、E50O、E50O_raw、E50C_raw 四個數）日期 ≤ D′ 的每一列逐字相同——列的日期本身就是面板日期索引；
+            與 E50、E50O、E50O_raw、E50C_raw 四個數的逐日雜湊（N4 起不寫原始數值））日期 ≤ D′ 的每一列逐字相同——列的日期本身就是面板日期索引；
             signals.json 中訊號日 ≤ D′ 的各月（訊號日、n_ma、n_tgt、買進名單、續抱名單）相同。
   L2 輸出：nav.csv、state.csv 日期 ≤ D′ 的各列逐字相同；交易紀錄（排除 open_end；出場日 ≤ D′）以（代號、進場日）對齊後逐欄相同；
             成交紀錄日期 ≤ D′ 者以（日期、代號、買賣）對齊後相同。空表可比。counters.json 不比（avg_npos、avg_idle_frac 的分母隨止日變）。
 狀態：
   PASS　　三層全同。
   PASS_A　下市回轉：L0、L1 全同；L2 第一個不同日 s*，前一次的交易紀錄有原因為 delist、出場日＝s* 的代號，且該代號在 (D′, D] 的日 K 內重新出現
-          （以這一次組好的日 K 倉庫查）；s* 之前 L2 全同。逐筆列出代號、s*、重新出現日。
+          （以這一次組好的日 K 倉庫查）；s* 之前 L2 全同。逐筆列出代號、s*、重新出現日；s* 之後（≤ D′）其他出場日的下市回轉也逐筆列出（S17，只列不另判）。
   PASS_B　有紀錄的補列：L0 的差異全部列在 --amend 清單；L1、L2 第一個不同日不早於清單中最早的資料日。
   PASS_AB　兩者同時發生：補列之前另有一筆可歸因的下市回轉。
   FAIL　　其餘一切（有疑義從嚴）。FAIL 時不得改輸入或重跑到相同為止；下一次檢查仍與最近一次執行比（不論其狀態）。
 bench 子指令：兩個對照序列輸出目錄的 b0050_nav.csv、bvol_nav.csv 在 D′ 以前逐字相同＝PASS，否則 FAIL（沒有例外類別）。
-每次執行在 --log（PREFIX_LOG.csv，只追加）加一列：side,end_date,prev_end_date,level0,level1,level2,status,first_diff_date,detail_sha256；細節寫 --detail json。
+執行條件一致（S17）：兩次輸出的進入點雜湊、起始日、營收模式（bench：程式、benchlib、σ* 雜湊與起始日）必須相同，否則 FAIL，並記入 run_params 欄。
+每次執行在 --log（PREFIX_LOG.csv，只追加）加一列：side,end_date,prev_end_date,level0,level1,level2,status,first_diff_date,run_params,detail_sha256；細節寫 --detail json。
 終端只印狀態一行。結束碼：PASS 類 0、FAIL 1、參數或檔案錯 2。
 用法：python3 -I -B fwd_prefix.py surge --prev <前一次輸出> --cur <這一次輸出> --prev-assembly <json> --cur-assembly <json> --cur-inputs <這一次組好的目錄>
                                         --log <PREFIX_LOG.csv> --detail <json> [--amend <json>]
@@ -27,7 +30,7 @@ bench 子指令：兩個對照序列輸出目錄的 b0050_nav.csv、bvol_nav.csv
 import sys, os, csv, json, hashlib, argparse, subprocess
 from pathlib import Path
 
-LOG_COLS = 'side,end_date,prev_end_date,level0,level1,level2,status,first_diff_date,detail_sha256'
+LOG_COLS = 'side,end_date,prev_end_date,level0,level1,level2,status,first_diff_date,run_params,detail_sha256'
 SIG_KEYS = ('sig_date', 'n_ma', 'n_tgt', 'targets', 'keep')
 
 
@@ -69,6 +72,31 @@ def reappear(inputs, code, after, upto):
     return None
 
 
+def receipt_ok(rdir, x):
+    """S16：補列清單的 MON 收件檔須存在、雜湊相符、種類與包名相符。"""
+    rc = x.get('mon_receipt')
+    if not rdir or not isinstance(rc, dict) or not rc.get('file') or not rc.get('sha256'):
+        return False
+    root = Path(rdir).resolve(); f = (root / rc['file']).resolve()
+    if root not in f.parents or not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != rc['sha256']:
+        return False
+    try:
+        r = json.loads(f.read_text(encoding='utf-8'))
+    except ValueError:
+        return False
+    return r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'amend' and r.get('pack') == x.get('pack')
+
+
+def run_params(O, side):
+    """S17：兩次執行必須相同的條件。"""
+    if side == 'surge':
+        env = json.loads((Path(O) / 'ENV.json').read_text(encoding='utf-8')); ov = json.loads((Path(O) / 'OVERRIDES.json').read_text(encoding='utf-8'))
+        return dict(entry_sha256=env['entry_sha256'], start=ov['start'], rev_mode=ov['rev_mode'])
+    env = json.loads((Path(O) / 'BENCH_ENV.json').read_text(encoding='utf-8'))
+    return dict(bench_sha256=env['bench_sha256'], benchlib_sha256=env['benchlib_sha256'], sigma_star_file_sha256=env['sigma_star_file_sha256'],
+                start=env['start'], mode=env['mode'])
+
+
 def surge(a):
     P, C = Path(a.prev), Path(a.cur)
     pn, cn = rows(P / 'nav.csv'), rows(C / 'nav.csv')
@@ -80,9 +108,9 @@ def surge(a):
     pa, ca = json.loads(Path(a.prev_assembly).read_text(encoding='utf-8')), json.loads(Path(a.cur_assembly).read_text(encoding='utf-8'))
     pc, cc = [tuple(x) for x in pa['chain']], [tuple(x) for x in ca['chain']]
     changed = sorted(n for n, s in pc if dict(cc).get(n) != s)
-    extra = sorted(n for n, s in cc if n not in dict(pc) and n[:10] <= Dp and n != '_init')
+    extra = sorted(n for n, s in cc if n not in dict(pc) and not n.startswith('_') and n[:10] <= Dp)
     amend = json.loads(Path(a.amend).read_text(encoding='utf-8')) if a.amend else []
-    covered = {x['pack'] for x in amend if x.get('mon_receipt')}
+    covered = {x['pack'] for x in amend if receipt_ok(a.receipts, x)}
     l0_same = cc[:len(pc)] == pc and not extra
     l0_ok_b = (not l0_same) and all(n in covered for n in changed + extra)
     amend_first = min((x['earliest_data_date'] for x in amend if x['pack'] in changed + extra), default=None)
@@ -117,9 +145,19 @@ def surge(a):
         # s* 之前（不含）交易與成交也必須相同
         if keyed_diff(pt, ct, ('code', 'ent_date'), 'exit_date', Dp, l2_first) or keyed_diff(pf, cf, ('date', 'code', 'side'), 'date', Dp, l2_first):
             back = []
+    if back:                                                 # S17：s* 之後（≤ D′）其他出場日的下市回轉也逐筆列出
+        for r in pt:
+            if r['why'] == 'delist' and l2_first < r['exit_date'] <= Dp:
+                d = reappear(a.cur_inputs, r['code'], Dp, Dc)
+                if d:
+                    back.append(dict(code=r['code'], s_star=r['exit_date'], reappear=d, after_first_diff=True))
     det['delist_reversals'] = back
     first = min([d for d in (l1_first, l2_first) if d], default=None)
-    if l0_same and first is None:
+    pe, ce = run_params(P, 'surge'), run_params(C, 'surge')
+    det['run_params'] = dict(prev=pe, cur=ce, same=pe == ce)
+    if pe != ce:
+        status = 'FAIL'
+    elif l0_same and first is None:
         status = 'PASS'
     elif l0_same and l1_first is None and back:
         status = 'PASS_A'
@@ -141,8 +179,9 @@ def bench(a):
         raise ValueError('前一次的止日必須早於這一次')
     d = {f: first_diff(rows(P / f), rows(C / f), Dp) for f in ('b0050_nav.csv', 'bvol_nav.csv')}
     first = min([x for x in d.values() if x], default=None)
-    det = dict(side='bench', prev_end=Dp, cur_end=Dc, L2=dict(same=first is None, first_diff_date=first, by_file=d))
-    return ('PASS' if first is None else 'FAIL'), det, Dc, Dp, first
+    pe, ce = run_params(P, 'bench'), run_params(C, 'bench')
+    det = dict(side='bench', prev_end=Dp, cur_end=Dc, L2=dict(same=first is None, first_diff_date=first, by_file=d), run_params=dict(prev=pe, cur=ce, same=pe == ce))
+    return ('PASS' if first is None and pe == ce else 'FAIL'), det, Dc, Dp, first
 
 
 def main():
@@ -150,7 +189,7 @@ def main():
     p = sub.add_parser('surge')
     for k in ('--prev', '--cur', '--prev-assembly', '--cur-assembly', '--cur-inputs', '--log', '--detail'):
         p.add_argument(k, required=True)
-    p.add_argument('--amend')
+    p.add_argument('--amend'); p.add_argument('--receipts')
     p = sub.add_parser('bench')
     for k in ('--prev', '--cur', '--log', '--detail'):
         p.add_argument(k, required=True)
@@ -167,7 +206,8 @@ def main():
     with open(a.log, 'a', encoding='utf-8', newline='') as fh:
         if new:
             fh.write(LOG_COLS + '\n')
-        fh.write(','.join([a.side, Dc, Dp, lv('L0'), lv('L1'), lv('L2'), status, first or '', hashlib.sha256(body).hexdigest()]) + '\n')
+        fh.write(','.join([a.side, Dc, Dp, lv('L0'), lv('L1'), lv('L2'), status, first or '', 'same' if det['run_params']['same'] else 'diff',
+                           hashlib.sha256(body).hexdigest()]) + '\n')
     print('prefix', a.side, Dc, Dp, status)
     sys.exit(0 if status.startswith('PASS') else 1)
 

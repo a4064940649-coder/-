@@ -6,7 +6,7 @@
   _init/        基準包：daily/<D>.csv（D ≤ init_end）、twt49u.csv、reduce.csv、deadline_exceptions.csv、ins15_list.csv、
                 etf_0050_tr.csv、taiex_twii.csv、REV_BASE.csv、MANIFEST.sha256
   days/<D>/     每日包：daily_<D>.csv、e50_row_<D>.csv（0050 當日有成交才有）、twt49u_<D>.csv／reduce_<D>.csv（當日有事件才有）、
-                rev_snap_<YYYY-MM>.csv（D 是該營收月的訊號日才有）、MANIFEST.sha256
+                rev_snap_<YYYY-MM>.csv 與 .meta.json（D 是該營收月的訊號日才有）、MANIFEST.sha256
   truth/        只供測試：REV_LEDGER.csv（合成首見帳）、REV_FINAL.csv（＝基準＋首見帳全部首見值）、SCENARIOS.json（情境表）
 各檔欄位與引擎實際讀取的檔相同（日 K 17 欄、TWT49U 6 欄、減資 5 欄、例外表 7 欄、名單 7 欄、0050 含息 2 欄、加權指數 5 欄、營收 5 欄）。
 profile＝full：含真下市、暫停後復牌、漲停買不到、跌停賣不掉、無開盤價、成交值 5% 上限、除息、現增除權（參考價落在 ±10.1% 外）、減資復牌、
@@ -360,7 +360,12 @@ def main():
             if t in snap_days:
                 mm = snap_days[t]
                 vis = [r for r in ledger if r[0] <= mm and r[5] <= day]           # 截止時點：訊號日當日（含）以前首見
-                write(dp / f'rev_snap_{ym_s(mm)}.csv', RH + ''.join(fmt(r) + '\n' for r in sorted(base + vis, key=key)))
+                snap_txt = RH + ''.join(fmt(r) + '\n' for r in sorted(base + vis, key=key))
+                write(dp / f'rev_snap_{ym_s(mm)}.csv', snap_txt)
+                ds = day.isoformat()                                                 # N2：meta 與 fwd_revenue 的必要欄相同（讀法甲、截止＝訊號日 14:00Z）
+                write(dp / f'rev_snap_{ym_s(mm)}.meta.json', json.dumps(dict(format='GOV07C-REVSNAP-1', month=ym_s(mm), read='A', signal_day=ds,
+                      cutoff_utc=f'{ds}T14:00:00Z', receipt_deadline_utc=f'{ds}T14:30:00Z', snapshot_sha256=hashlib.sha256(snap_txt.encode('utf-8')).hexdigest(),
+                      synthetic=True, generator='synth_gen.py'), ensure_ascii=False, indent=1, sort_keys=True) + '\n')
             manifest(dp)
     write(init / 'etf_0050_tr.csv', '\n'.join(e50_init) + '\n')
     write(init / 'twt49u.csv', '\n'.join(tw_init) + '\n')

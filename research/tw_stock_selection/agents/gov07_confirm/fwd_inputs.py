@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """GOV07c 確認題　每日前推　輸入組裝工具。
 把封存輸入組成回測引擎原本讀的格式，放在一個全新的工作目錄。接受兩種封存格式：
-  GOV07C-ARCHIVE-1（正式；fwd_archive.py 產生）：<forward>/inputs/_init/ 與 inputs/<D>/，每包一個 MANIFEST.json，以 prev_manifest_sha256 串成雜湊鏈；
+  GOV07C-ARCHIVE-1（正式；fwd_archive.py 產生）：<forward>/inputs/_init/、inputs/<D>/、inputs/_year_<YYYY>/、inputs/_closure_<D>/，
+      每包一個 MANIFEST.json，以 prev_manifest_sha256 依封存先後串成單一雜湊鏈（依指標走，不依名稱；不得分岔、不得有鏈外的包）；
   GOV07C-PACK-P1（第一階段合成資料包；synth_gen.py 產生）：_init/ 與 days/<D>/，每包一個 MANIFEST.sha256，沒有鏈。
 兩種格式包內的資料檔名與內容格式相同；差別只在清單與鏈。補列包（inputs/<D>.amend<n>/）本版尚不支援，遇到即拒絕。
 組出的目錄：
@@ -12,14 +13,19 @@
   etf_0050_tr.csv                     0050 含息序列（基準＋每日列，只在尾端加列）
   taiex_twii.csv                      加權指數（凍結檔，不延伸；D-193 ③）
   tw_revenue.csv                      月營收基準檔（或 --rev-single 指定的單一檔）
-  rev_snap/rev_snap_<YYYY-MM>.csv     逐訊號月快照（每日包內有才有）
-  calendar.csv、ASSEMBLY.json（各檔 sha256、git tree／commit sha、所用各包 MANIFEST 的 sha256）
+  rev_snap/rev_snap_<YYYY-MM>.csv     逐訊號月快照（每日包內有才有）＋ rev_snap_<YYYY-MM>.meta.json（N2：組裝時核對讀法甲、訊號日＝該包日期、
+                                      截止＝訊號日 14:00Z、收件期限＝14:30Z、快照檔 sha256；不符即拒絕；進入點再核一次）
+  calendar.csv（A1，D-218 ②(a)；登記文件 1.4 (i)）：止日 ≤ 基準包止日時＝基準包日曆原檔；否則＝基準包日曆原檔（只到基準包止日）接上
+      （基準包止日, 止日] 的實際開市日＝鏈上各年度檔 scheduled_<YYYY>.csv 的排定開市日扣掉鏈上臨時休市補記的日期。不由有沒有日 K 導出。
+  ASSEMBLY.json（各檔 sha256、git tree／commit sha、所用各包 MANIFEST 的 sha256）
 用法：python3 -I -B fwd_inputs.py --pack <包> --end YYYY-MM-DD --work <全新目錄> [--rev-single <檔>] [--init-repo <git 倉庫>]
-  只用日期 ≤ --end 的每日包；(init_end, end] 之間日曆上的每個交易日都必須有包，缺一天即停。
+  只用鏈上到「日期 ≤ --end 的最後一個每日包」為止的前段；(init_end, end] 之間實際開市日的每一天都必須有包，缺一天即停（待補、待認定期間不重播）。
+  每日包內的事件列：事件日須在（前一個實際開市日, 該包日期]（A5：臨時休市日的事件檔隨其後第一個交易日收件）。
+  營收快照 meta 的 empty_month（A6）：當月一家都沒到的空快照照收，進入點另行處理。
   --init-repo：基準包若以 _init/daily_blobs.csv（name,blob_sha）表示日 K，從這個倉庫以 git cat-file 讀出（只讀；--no-optional-locks）。
 本程式不 import 引擎、不算任何數字；只搬檔、核對 sha256、建 git 物件。git 一律 GIT_NO_LAZY_FETCH=1、-c gc.auto=0、作者與時間寫固定值，
 所以同一包輸入組出的 tree sha 與 commit sha 相同。"""
-import sys, os, io, csv, gzip, json, hashlib, argparse, subprocess, shutil
+import sys, os, io, csv, gzip, json, hashlib, argparse, subprocess, shutil, datetime as dt
 from pathlib import Path
 
 GIT_ENV = dict(GIT_NO_LAZY_FETCH='1', GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT='0',
@@ -64,6 +70,20 @@ def check_manifest(d):
         if sha256_file(d / name) != h:
             raise AssemblyError(f'sha256 不符：{d / name}')
     return sha256_file(mf)
+
+
+def kind_of(name):
+    """包名 → 種類（init、day、year、closure）；其他（補列包、暫存目錄）回傳 None。"""
+    ok_date = lambda x: len(x) == 10 and x[4] == '-' and x[7] == '-' and (x[:4] + x[5:7] + x[8:]).isdigit()
+    if name == '_init':
+        return 'init'
+    if ok_date(name):
+        return 'day'
+    if name.startswith('_year_') and len(name) == 10 and name[6:].isdigit():
+        return 'year'
+    if name.startswith('_closure_') and ok_date(name[9:]):
+        return 'closure'
+    return None
 
 
 def check_manifest_json(d, name, prev):
@@ -133,13 +153,35 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
     archive = (pack / 'inputs' / '_init' / 'MANIFEST.json').is_file()
     if archive:
         init = pack / 'inputs' / '_init'; droot = pack / 'inputs'
+        names = sorted(p.name for p in droot.iterdir() if p.is_dir())
+        odd = [n for n in names if kind_of(n) is None]
+        if odd:
+            raise AssemblyError(f'本版不支援補列包或未完成的暫存目錄：{odd[:3]}')
+        mans = {}
+        for n in names:
+            mb = (droot / n / 'MANIFEST.json').read_bytes() if (droot / n / 'MANIFEST.json').is_file() else None
+            if mb is None:
+                raise AssemblyError(f'缺 MANIFEST：{droot / n}')
+            mans[n] = (sha256_bytes(mb), json.loads(mb))
+        order = []; prev = None                              # 依 prev 指標排出封存先後
+        while True:
+            nxt = [n for n in names if mans[n][1].get('prev_manifest_sha256') == prev]
+            if len(nxt) > 1:
+                raise AssemblyError(f'雜湊鏈分岔：{nxt[:3]}')
+            if not nxt:
+                break
+            order.append(nxt[0]); prev = mans[nxt[0]][0]
+        if not order or order[0] != '_init' or len(order) != len(names):
+            raise AssemblyError(f'雜湊鏈斷了或第一包不是基準包：鏈外 {sorted(set(names) - set(order))[:3]}')
         h0, man0 = check_manifest_json(init, '_init', None)
         meta = dict(format='GOV07C-ARCHIVE-1', init_end=man0['init_end'], synthetic=man0.get('synthetic'))
         cal_file = init / 'calendar.csv'
-        have = sorted(p.name for p in droot.iterdir() if p.is_dir() and p.name != '_init')
-        odd = [n for n in have if len(n) != 10]
-        if odd:
-            raise AssemblyError(f'本版不支援補列包或未完成的暫存目錄：{odd[:3]}')
+        days_all = [n for n in order if kind_of(n) == 'day']
+        last_k = max([i for i, n in enumerate(order) if kind_of(n) == 'day' and n <= end], default=0)
+        order = order[:last_k + 1]                           # 鏈的前段：到日期 ≤ 止日的最後一個每日包為止
+        if days_all != sorted(days_all):
+            raise AssemblyError('每日包的封存先後不是日期順序（跳日封存）')
+        have = [n for n in order if kind_of(n) == 'day']
     else:
         meta = json.loads((pack / 'PACK.json').read_text(encoding='utf-8'))
         if meta.get('format') != 'GOV07C-PACK-P1':
@@ -148,6 +190,26 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
         have = sorted(p.name for p in droot.iterdir() if p.is_dir()) if droot.is_dir() else []
     cal = [x for x in cal_file.read_text(encoding='utf-8').split('\n')[1:] if x]
     init_end = meta['init_end']
+    cal_bytes = cal_file.read_bytes()
+    if archive:
+        if cal[-1] != init_end:
+            raise AssemblyError('基準包日曆的最後一日必須是基準包止日（A1）')
+        years, closures = {}, set()
+        for n in order:
+            k = kind_of(n)
+            if k == 'year':
+                y = int(n[6:]); rows = [x for x in (droot / n / f'scheduled_{y}.csv').read_text(encoding='utf-8').split('\n') if x]
+                if rows[0] != 'date' or rows[1:] != sorted(set(rows[1:])) or any(x[:4] != str(y) for x in rows[1:]):
+                    raise AssemblyError(f'年度檔排定開市日清單格式不符：{n}')
+                years[y] = rows[1:]
+            elif k == 'closure':
+                closures.add(n[9:])
+        y = (dt.date.fromisoformat(init_end) + dt.timedelta(days=1)).year; ext = []     # 與 fwd_archive 同：自基準包止日次日那一年起逐年連續
+        while y in years:
+            ext += [d for d in years[y] if d > init_end and d not in closures]; y += 1
+        if end > init_end:
+            cal = cal + [d for d in ext if d <= end]
+            cal_bytes = cal_bytes + ''.join(d + '\n' for d in ext if d <= end).encode('utf-8')
     if end not in cal:
         raise AssemblyError(f'止日 {end} 不在交易日曆內')
     need = [d for d in cal if init_end < d <= end]
@@ -156,9 +218,9 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
         raise AssemblyError(f'缺每日包：{miss[:5]}（共 {len(miss)} 日）')
     if archive:
         chain = [('_init', h0)]
-        for d in [x for x in have if x <= end]:              # 鏈上每一包都核對（含日曆以外者會在此被拒：鏈不得跳過已存在的包）
-            if d not in need:
-                raise AssemblyError(f'每日包 {d} 不是基準包之後的交易日')
+        for d in order[1:]:                                  # 鏈前段的每一包都核對（每日包須是實際開市日）
+            if kind_of(d) == 'day' and d not in need:
+                raise AssemblyError(f'每日包 {d} 不是基準包之後的實際開市日')
             chain.append((d, check_manifest_json(droot / d, d, chain[-1][1])[0]))
     else:
         chain = [('_init', check_manifest(init))] + [(d, check_manifest(droot / d)) for d in need]
@@ -167,6 +229,7 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
     # ---- 日 K：本地 git 倉庫
     blobs = work / '_blobs'; blobs.mkdir()
     names = []
+    prev_day = {d: ([init_end] + need)[i] for i, d in enumerate(need)}
     if (init / 'daily_blobs.csv').is_file():
         if init_repo is None:
             raise AssemblyError('基準包以 blob 清單表示日 K，須給 --init-repo')
@@ -220,13 +283,14 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
 
     def events(base_name, prefix):
         """基準包的列：事件日晚於止日者略過（止日可以早於基準包止日；引擎本來就只用面板內的日期）。
-        每日包的列：事件日必須等於該包的日期，否則報錯。回傳 (欄名, 列)。"""
+        每日包的列：事件日必須在（前一個實際開市日, 該包日期]（A5），否則報錯。回傳 (欄名, 列)。"""
         hdr, rows = concat_csv([(f'_init/{base_name}', (init / base_name).read_bytes())], prefix)
         rows = [r for r in rows if r[:10] <= end]
         for name, b in day_parts(prefix):
             h2, r2 = concat_csv([(name, b)], prefix)
-            if h2 != hdr or any(r[:10] != name[:10] for r in r2):
-                raise AssemblyError(f'{prefix}：每日包的欄名不符或事件日不是該包日期（{name}）')
+            dd = name[:10]
+            if h2 != hdr or any(not (prev_day[dd] < r[:10] <= dd) for r in r2) or (prefix == 'e50_row' and any(r[:10] != dd for r in r2)):
+                raise AssemblyError(f'{prefix}：每日包的欄名不符或事件日不在（前一交易日, 該包日期]（{name}）')
             rows += r2
         return hdr, rows
 
@@ -252,10 +316,23 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
     snaps = []
     for d in need:
         for f in sorted((droot / d).glob('rev_snap_*.csv')):
-            if any(x['month'] == f.name[9:16] for x in snaps):
-                raise AssemblyError(f'同一營收月的快照出現在兩個每日包：{f.name[9:16]}')
-            put(f'rev_snap/{f.name}', f.read_bytes()); snaps.append(dict(month=f.name[9:16], pack_day=d))
-    put('calendar.csv', cal_file.read_bytes())
+            month = f.name[9:16]
+            if any(x['month'] == month for x in snaps):
+                raise AssemblyError(f'同一營收月的快照出現在兩個每日包：{month}')
+            mf = droot / d / f'rev_snap_{month}.meta.json'
+            if not mf.is_file():
+                raise AssemblyError(f'營收快照缺 meta：{d}/{f.name}')
+            smeta = json.loads(mf.read_text(encoding='utf-8'))        # 別名不可用 meta（那是包本身的 meta）
+            want = dict(format='GOV07C-REVSNAP-1', month=month, read='A', signal_day=d, cutoff_utc=f'{d}T14:00:00Z', receipt_deadline_utc=f'{d}T14:30:00Z',
+                        snapshot_sha256=sha256_file(f))
+            if not isinstance(smeta.get('empty_month', False), bool) or (smeta.get('empty_month') is True) != (smeta.get('n_current_month') == 0):
+                raise AssemblyError(f'營收快照 meta 的 empty_month 與當月家數不一致：{d}/{f.name}')
+            bad = [k for k in sorted(want) if smeta.get(k) != want[k]]
+            if bad:
+                raise AssemblyError(f'營收快照 meta 不是登記的讀法、截止時點或快照雜湊（N2）：{d}/{f.name} {bad}')
+            put(f'rev_snap/{f.name}', f.read_bytes()); put(f'rev_snap/{mf.name}', mf.read_bytes())
+            snaps.append(dict(month=month, pack_day=d, empty_month=smeta.get('empty_month') is True))
+    put('calendar.csv', cal_bytes)
     info = dict(format='GOV07C-ASSEMBLY-P1', pack_format=meta['format'], synthetic=bool(meta.get('synthetic')), end=end, init_end=init_end,
                 n_daily_files=len(names), daily_first=names[0][:10], daily_last=names[-1][:10], git_tree=t, git_commit=commit, daily_ls_sha256=daily_ls,
                 manifest_chain_head=chain[-1][1], manifest_chain_sha256=sha256_bytes(''.join(f'{a} {b}\n' for a, b in chain).encode()),

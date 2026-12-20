@@ -15,7 +15,8 @@
   E2 引擎鏈模組只能以「模組.屬性」出現，且屬性必須在清單內（覆寫清單、8 個函式、__file__、_REV_DL_CACHE）；不得把模組物件另存、傳遞或改名。
   E3 對引擎鏈模組的呼叫只能是 8 個函式：load、e50_fix_suspension、innov_panel、universe、rev_std、a10_rows、make_signal_s10、simulate_s10；
      simulate_s10 必須恰為 (P, Sg, U, sat_w=0.7, sizing='W10', lock=False, cost=COSTS['strict'], capital=1e6)、只出現一次；make_signal_s10 必須 shift=0。
-  E4 numpy／pandas 只准用列舉的屬性（isfinite、ascontiguousarray、maximum（只用其 accumulate 算「到當日為止出現過的代號」）、Timestamp、DatetimeIndex、read_csv、Period、period_range、concat、DataFrame、PeriodIndex、__version__）。
+  E4 numpy／pandas 只准用列舉的屬性（isfinite、ascontiguousarray、maximum（只用其 accumulate 算「到當日為止出現過的代號」）、Timestamp、DatetimeIndex、read_csv、Period、period_range、concat、DataFrame、PeriodIndex、
+     __version__）。工具程式另准 re、html（fwd_archive 解析官方開休市公告；A1）、types（對照序列程式；A4）。
   E5 任何物件上都不得出現數值彙總或變換的方法名（mean、std、sum、cumsum、diff、pct_change、corr、rolling、log、sqrt…）與內建 sum、pow、divmod。
   E6 引擎回傳的 nav、lg、st 不得出現在算術、比較、布林運算式內（只搬運，不計算）。
   E7 simulate_s10 之後不得再呼叫引擎鏈模組；numpy 只准 ascontiguousarray（算雜湊用）、pandas 不得再呼叫（模擬之後只做寫檔與雜湊）。
@@ -29,28 +30,42 @@
      e. 8 個引擎函式只准直接呼叫，不得當值另存；simulate_s10 的回傳值只准直接解開成 nav, lg, st。
      f. GUARD 只准在 _make_audit 內被寫。
      g. os 只准列舉的屬性（environ、path.realpath／basename、sep、devnull、fsdecode、O_* 旗標）。
-     h. subprocess 只准一次：['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/']（核對日 K 倉庫清單）。
+     h. subprocess 只准兩個字面指令、各恰一次：['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/']（核對日 K 倉庫清單）與
+        ['git', '-c', 'gc.auto=0', '-C', str(REPO), 'fsck', '--full', '--strict', '--no-dangling', '--no-progress']（N1：核對物件內容與名稱相符）。
      i. 模擬之後不得有任何二元運算、複合賦值、一元運算（字串相加也不行；輸出一律用 join 與 f 字串）。
+  E9 （MON_REVIEW_FWD_M1M9 N3：13 個新變體漏掉的 6 個；2026-12-20 補）
+     a. 屬性名稱是雙底線者只准 __file__、__version__、__name__（擋 __closure__、__truediv__、__setitem__ 等以方法名代替運算子或改寫內容的寫法）；
+        另 W2 全部程式都不准 __closure__、cell_contents、__code__、__defaults__、__kwdefaults__、f_locals、f_globals、f_back、gi_frame、tb_frame。
+     b. 任何呼叫都不得帶 out= 關鍵字（np.maximum(…, out=P.AMT) 之類的就地改寫）；dict(…) 建構式除外。
+     c. np.ascontiguousarray 的回傳值只准直接接 .tobytes()（算雜湊）；不得另存、不得呼叫其他方法。
+     d. 0050 含息四個序列（P.E50、P.E50O、P.E50O_raw、P.E50C_raw；可帶下標）只准出現在 dig(…)、np.isfinite(…)、np.ascontiguousarray(…) 的引數，
+        或與常數比較的比較式；不得另存、轉型、走訪或傳給其他函式（擋模擬前把 0050 含息序列存成別名）。
+     e. 進入點不得 import math（擋 math.fsum 等不用運算子的彙總）；fsum、fmean、sumprod、hypot、dist 列入 E5 的彙總名稱。
 對照序列程式（原始碼含 benchlib_locked 字樣者）改用另一組規則 B1～B4：
-  B1 import 只准標準庫清單、numpy、pandas、importlib.util；B2 benchlib 只准取列舉的屬性（Data、load_calendar_and_e50、load_rate_monthly、rf_daily、
-  month_end_pos、b_0050、b_vol、三個預設檔名）；B3 setattr／vars／getattr 只准出現在「把其餘函式換成拒絕函式」那兩行；B4 判定量相關名稱與門檻常數同 W3、W4。
-限制（照實寫）：語法層檢查保證的是「這支鎖雜湊的程式沒有這些寫法」，不是「技術上算不出判定量」；仍須逐行審查與登記文件 11.2 的紀律。"""
+  B1 import 只准標準庫清單、numpy、pandas、types（A4：不再用 importlib，改為 compile＋exec 已驗雜湊的原始碼）；B2 benchlib 只准取列舉的屬性（Data、load_calendar_and_e50、
+  load_rate_monthly、rf_daily、month_end_pos、b_0050、b_vol、三個預設檔名、__file__）；B3 compile／exec／setattr／vars／getattr 只准出現在逐字列舉的四行
+  （編譯、在新模組內執行、把其餘函式換成拒絕函式那兩行）；B4 判定量相關名稱與門檻常數同 W3、W4。
+限制（照實寫）：語法層檢查保證的是「這支鎖雜湊的程式沒有這些寫法」，不是「技術上算不出判定量」；仍須逐行審查與登記文件 11.2 的紀律。
+  白名單已擋下 MON 預審 24 個與 MON 核對 13 個變體（2026-12-20 實測），但**不表示沒有漏網寫法**（D-197 ⑦）：未列舉的繞過寫法仍可能存在，
+  前一版就曾在「24 個全抓到」之後被找出 6 個漏網。防線是雜湊鎖加逐行審查。"""
 import sys, ast, hashlib
 from pathlib import Path
 
 ENGINE = {'s19lib', 's10lib', 's9lib', 's8lib', 's7lib', 's6lib', 's5lib', 's4lib', 's3lib', 's2lib', 'stlib', 'cslib'}
 STD_OK = {'sys', 'os', 'io', 'csv', 'gzip', 'json', 'time', 'math', 'hashlib', 'argparse', 'resource', 'platform', 'gc', 'pathlib', 'shutil', 'datetime'}
-TOOL_OK = STD_OK | {'subprocess', 'statistics', 'fwd_events', 'fwd_revenue', 'fwd_inputs'}      # 工具程式之間互相 import 只限這幾支
-ENTRY_OK = STD_OK | {'numpy', 'pandas', 's19lib', 'subprocess'}
+TOOL_OK = STD_OK | {'subprocess', 'statistics', 're', 'html', 'types', 'fwd_events', 'fwd_revenue', 'fwd_inputs'}      # 工具程式之間互相 import 只限這幾支
+ENTRY_OK = (STD_OK - {'math'}) | {'numpy', 'pandas', 's19lib', 'subprocess'}     # E9e：進入點不准 math
 BAD_CALLS = {'exec', 'eval', 'compile', '__import__', 'getattr', 'setattr', 'globals', 'locals', 'vars', 'breakpoint', 'input'}
-BAD_DUNDER = {'__builtins__', '__dict__', '__globals__', '__class__', '__subclasses__', '__getattribute__', '__loader__', '__spec__', '__import__'}
+BAD_DUNDER = {'__builtins__', '__dict__', '__globals__', '__class__', '__subclasses__', '__getattribute__', '__loader__', '__spec__', '__import__',
+              '__closure__', 'cell_contents', '__code__', '__defaults__', '__kwdefaults__', 'f_locals', 'f_globals', 'f_back', 'gi_frame', 'tb_frame'}   # 後 10 個：N3
 BAD_NAMES = {'psr', 'dsr', 'hac_mean_t', 'hac_cov', 'nw_lag', 'sharpe_diff_lw', 'sharpe_diff_jk_memmel', 'compare', 'judge', '_evaluate', 'excess_frame',
              'excess_full_calendar', 'metrics', 'risk_match', 'cagr', 'maxdd', 'sharpe', 'tstat', 'pvalue', 'zscore', 'monthly_excess_t', 'window_stats',
              'window', 'yearly', 'monthly', 'drop_best3_t', 'beta_alpha', 'ann_vol', 'vs0050_trades', 'trade_stats', 'excess', 'alpha', 'beta', 'seg_dd', 'dd_dates'}
 BAD_CONST = (2.449998, 2.45)
 REDUCERS = {'mean', 'std', 'var', 'sum', 'cumsum', 'cumprod', 'prod', 'diff', 'pct_change', 'corr', 'cov', 'rolling', 'ewm', 'expanding', 'log', 'log1p', 'exp',
             'sqrt', 'median', 'quantile', 'describe', 'cummax', 'cummin', 'shift', 'dot', 'apply', 'agg', 'aggregate', 'resample', 'groupby', 'sem', 'skew',
-            'kurt', 'nanmean', 'nanstd', 'nansum', 'average', 'power', 'divide', 'subtract', 'pow', 'divmod', 'statistics', 'einsum', 'matmul', 'transform', 'pipe', 'eval', 'query'}
+            'kurt', 'nanmean', 'nanstd', 'nansum', 'average', 'power', 'divide', 'subtract', 'pow', 'divmod', 'statistics', 'einsum', 'matmul', 'transform', 'pipe', 'eval', 'query',
+            'fsum', 'fmean', 'sumprod', 'hypot', 'dist'}
 ASSIGN_OK = {('s19lib', 'S19'), ('s10lib', 'S10'), ('s9lib', 'S9'), ('s8lib', 'S8'), ('s7lib', 'S7'), ('s6lib', 'S6'), ('s5lib', 'S5'), ('s4lib', 'S4'),
              ('s3lib', 'S3'), ('s2lib', 'S2'), ('stlib', 'S1'), ('cslib', 'TMP'),
              ('cslib', 'EXRIGHT_FIX'), ('cslib', 'DEADLINE_FIX'), ('cslib', 'INS15_MASK'), ('cslib', 'REDUCE_FIX'), ('cslib', 'E50_SOURCE'),
@@ -75,7 +90,10 @@ OS_OK = {'environ', 'path', 'sep', 'devnull', 'fsdecode', 'O_WRONLY', 'O_RDWR', 
 OSPATH_OK = {'realpath', 'basename'}
 MUTATORS = {'fill', 'put', 'itemset', 'setflags', 'sort', 'partition', 'resize', 'update', 'pop', 'popitem', 'clear', 'append', 'extend', 'insert', 'remove',
             'setdefault', 'add', 'discard', '__setitem__', '__delitem__', '__setattr__'}
-GIT_ONCE = "['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/']"
+GIT_OK = ("['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/']",
+          "['git', '-c', 'gc.auto=0', '-C', str(REPO), 'fsck', '--full', '--strict', '--no-dangling', '--no-progress']")
+DUNDER_OK = {'__file__', '__version__', '__name__'}
+E50_ATTR = {'E50', 'E50O', 'E50O_raw', 'E50C_raw'}
 SIM_KW = "{'capital': '1000000.0', 'cost': \"COSTS['strict']\", 'lock': 'False', 'sat_w': '0.7', 'sizing': \"'W10'\"}"
 
 
@@ -103,9 +121,10 @@ def _func_of(node, parent):
     return out
 
 
-BENCH_ATTR = {'Data', 'load_calendar_and_e50', 'load_rate_monthly', 'rf_daily', 'month_end_pos', 'b_0050', 'b_vol', 'E50_FILE', 'TD_FILE', 'RATE_FILE'}
+BENCH_ATTR = {'Data', 'load_calendar_and_e50', 'load_rate_monthly', 'rf_daily', 'month_end_pos', 'b_0050', 'b_vol', 'E50_FILE', 'TD_FILE', 'RATE_FILE', '__file__'}
 BENCH_LINES = ("replaced = sorted((k for k, v in vars(benchlib).items() if callable(v) and getattr(v, '__module__', None) == 'benchlib_locked' and (k not in KEEP)))",
-               'setattr(benchlib, k, _refuser(k))')
+               'setattr(benchlib, k, _refuser(k))', 'exec(code, vars(benchlib))',
+               "code = compile(src, str(BENCHLIB), 'exec', dont_inherit=True)")
 
 
 def check_bench(src, name='<src>'):
@@ -116,7 +135,7 @@ def check_bench(src, name='<src>'):
         ln = getattr(n, 'lineno', '?')
         if isinstance(n, ast.Import):
             for a in n.names:
-                if a.name not in STD_OK | {'numpy', 'pandas', 'importlib.util'}:
+                if a.name not in STD_OK | {'numpy', 'pandas', 'types'}:
                     v.append(f'B1 L{ln} import {a.name}')
         elif isinstance(n, ast.ImportFrom) and not (n.module == 'pathlib' and [a.name for a in n.names] == ['Path']):
             v.append(f'B1 L{ln} from {n.module} import …')
@@ -132,7 +151,7 @@ def check_bench(src, name='<src>'):
             st = n
             while not isinstance(st, ast.stmt):
                 st = parent[st]
-            if ast.unparse(st) not in BENCH_LINES and not ast.unparse(st).startswith('spec.loader.exec_module(benchlib)'):
+            if ast.unparse(st) not in BENCH_LINES:
                 v.append(f'B3 L{ln} benchlib 模組物件被另用')
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in BAD_CALLS:
             st = n
@@ -335,9 +354,32 @@ def check_source(src, name='<src>'):
         if isinstance(n, ast.Name) and n.id == 'os' and isinstance(n.ctx, ast.Load) and not isinstance(par, ast.Attribute):
             v.append(f'E8g L{ln} os 被另存或傳遞')
         if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'subprocess':
-            n_sub.append(ln)
-            if not (isinstance(par, ast.Call) and par.args and ast.unparse(par.args[0]) == GIT_ONCE):
-                v.append(f'E8h L{ln} subprocess 只准核對日 K 倉庫清單那一個指令')
+            if not (isinstance(par, ast.Call) and par.args and ast.unparse(par.args[0]) in GIT_OK):
+                v.append(f'E8h L{ln} subprocess 只准核對日 K 倉庫清單與 fsck 兩個指令')
+            else:
+                n_sub.append(ast.unparse(par.args[0]))
+        # ---- E9（N3）
+        if isinstance(n, ast.Attribute) and n.attr.startswith('__') and n.attr.endswith('__') and n.attr not in DUNDER_OK:
+            v.append(f'E9a L{ln} 雙底線屬性 {n.attr}')
+        if isinstance(n, ast.Call) and any(k.arg == 'out' for k in n.keywords) and not (isinstance(n.func, ast.Name) and n.func.id == 'dict'):
+            v.append(f'E9b L{ln} out= 就地寫入')
+        if isinstance(n, ast.Attribute) and n.attr == 'ascontiguousarray' and isinstance(par, ast.Call) and par.func is n:
+            gp = parent.get(par); ggp = parent.get(gp)
+            if not (isinstance(gp, ast.Attribute) and gp.value is par and gp.attr == 'tobytes' and isinstance(ggp, ast.Call) and ggp.func is gp and not ggp.args):
+                v.append(f'E9c L{ln} ascontiguousarray 的回傳值只准接 .tobytes()')
+        if isinstance(n, ast.Attribute) and n.attr in E50_ATTR and isinstance(n.value, ast.Name) and n.value.id == 'P' and isinstance(n.ctx, ast.Load):
+            top = n
+            while isinstance(parent.get(top), ast.Subscript) and parent[top].value is top:
+                top = parent[top]
+            up = parent.get(top); okd = False
+            if isinstance(up, ast.Call) and top in up.args:
+                f_ = up.func
+                okd = (isinstance(f_, ast.Name) and f_.id == 'dig') or (isinstance(f_, ast.Attribute) and isinstance(f_.value, ast.Name) and f_.value.id == 'np'
+                                                                      and f_.attr in ('isfinite', 'ascontiguousarray'))
+            elif isinstance(up, ast.Compare) and up.left is top and all(isinstance(x, ast.Constant) for x in up.comparators):
+                okd = True
+            if not okd:
+                v.append(f'E9d L{ln} P.{n.attr} 只准當雜湊、isfinite 的引數或與常數比較')
         if ln != '?' and ln > sim_line and isinstance(n, (ast.BinOp, ast.AugAssign, ast.UnaryOp)):
             v.append(f'E8i L{ln} 模擬之後不得有運算')
     if is_entry:
@@ -347,8 +389,8 @@ def check_source(src, name='<src>'):
             want = 2 if k == ('stlib', 'REV_CSV') else 1
             if n_assign.get(k, 0) != want:
                 v.append(f'E8d {k[0]}.{k[1]} 賦值 {n_assign.get(k, 0)} 次（須恰 {want} 次）')
-        if len(n_sub) != 1:
-            v.append(f'E8h subprocess 出現 {len(n_sub)} 次（須恰一次）')
+        if sorted(n_sub) != sorted(GIT_OK):
+            v.append(f'E8h subprocess 兩個字面指令須各恰一次（實際 {len(n_sub)} 次）')
     return sorted(set(v))
 
 

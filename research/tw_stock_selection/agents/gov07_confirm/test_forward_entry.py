@@ -7,8 +7,9 @@
 t08 會把第一層 13 個檔「複製」到 scratch 再改複本的一個位元組；原檔只讀。
 與設計書 7.1、MON_DESIGN_REVIEW 第七節的對應：t01＝T1；t04、t12＝T2、T12；t02、t11＝T3；t05～t07＝T4、T14；t09＝V3 的合成版（前綴，含下市回轉歸因）；
   t03、t13＝T6 的組裝部分、T17 的合成版；t10、t16＝T9、T18 中進入點與組裝工具的部分；t14＝T15；t15＝T20 中「快照缺月報錯」。
+  N1～N4（2026-12-20）：t16 加 git 物件內容被改而名稱不變（fsck）；t13、t15 加快照 meta 的讀法與截止時點；t10 加 MON 核對的 13 個變體；t02 核 l1.csv 不含原始 0050 數值。
   尚未做（下一階段或需真實資料）：T5、T19（fwd_prefix）、T7／T20 其餘（版本帳、part、缺批）、T8／T13（真實資料）、T10、T11、T16（兩台機器）、T21（對照序列）。"""
-import sys, os, csv, json, shutil, hashlib, argparse, subprocess, time
+import sys, os, csv, json, zlib, shutil, hashlib, argparse, subprocess, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -215,6 +216,9 @@ def main():
         assert used[:2] == ['*', '2027-01'] and used[-1] == '2027-07', used
         l1 = rows(o / 'l1.csv')
         assert len(l1) == env['T'] and l1[-1]['date'] == END and len(l1[0]) == 22
+        e50c = ('E50', 'E50O', 'E50O_raw', 'E50C_raw')                     # N4：只寫雜湊前 16 碼，不寫原始數值
+        assert all(len(r[k]) == 16 and all(ch in '0123456789abcdef' for ch in r[k]) for r in l1 for k in e50c), 'l1.csv 仍含 0050 含息原始數值'
+        assert len({r['E50'] for r in l1}) > 10
         return f'T={env["T"]} N={env["N"]}；計數 {({k: cnt[k] for k in need})}；遲報者快照模式 {ex_snap[0]} 出場、單一檔模式 {ex_single[0]}；快照 {len(used) - 1} 個月'
 
     def t03_deterministic():
@@ -389,10 +393,18 @@ def main():
                'P.AMT = P.AMT * 100.0', 'P.MK[:] = 1', 'U[:] = True', 'S.iloc[-1] = 0.0', 'avA[S.index[-1]] = 0', "GUARD['on'] = False", "GUARD['viol'].clear()",
                "stlib.START = pd.Timestamp('2026-01-05')", 'f2 = s10lib.simulate_s10', "os.posix_spawn('/bin/true', ['/bin/true'], {})",
                "os.link(str(INP / 'calendar.csv'), str(CACHE / 'x'))", "os.execv('/bin/true', ['/bin/true'])", 'P.E50 = P.E50O', 'Sg0 = dict(S=S, av=avA)',
-               'S2 = S.fillna(0.0)', 'q = U', 'P.MK.fill(1)', "subprocess.run(['git', 'fetch'])", 'x = os.system', 'q = P.H']
+               'S2 = S.fillna(0.0)', 'q = U', 'P.MK.fill(1)', "subprocess.run(['git', 'fetch'])", 'x = os.system', 'q = P.H',
+               # MON 核對 M1～M9 的 13 個新變體（N3；B02 為稽核掛鉤情境，不在此列）
+               '_audit.__closure__[0].cell_contents.clear()', 'np.maximum(P.AMT, 1e18, out=P.AMT)', 'np.ascontiguousarray(P.AMT).fill(1e18)', 'P.AMT.fill(1e18)',
+               'P.AMT.__setitem__(slice(None), 1e18)', "Sg['sig'].fill(False)", 'e9 = [float(v) for v in P.E50]', 'cslib.END = END', 'U.fill(True)', 'S.values.fill(0.0)',
+               # 同類的延伸寫法
+               'q = np.ascontiguousarray(P.E50)', 'q = float(P.E50O_raw[3])', 'q = list(P.E50C_raw)', 'import math', 'q = _audit.__code__', 'q = U.__and__(U)',
+               "subprocess.run(['git', '-c', 'gc.auto=0', '-C', str(REPO), 'fsck', '--full', '--strict', '--no-dangling', '--no-progress'])"]
         post = ['q = pd.read_csv(INP)', 'q = s19lib.rev_std(P)', 'q = np.isfinite(P.E50)', 'q = nav', 'xs = [float(a_) for a_ in P.E50]', 'acc = 1.0 + 2.0',
                 "Sg['sig'][:] = False", 'y = nav.to_numpy().mean()', 'z = -1', 'q = st["B"]', 'f2 = s10lib.simulate_s10', 'w("x", "a" + "b")',
-                "r2 = s10lib.simulate_s10(P, Sg, U, sat_w=0.7, sizing='W10', lock=False, cost=COSTS['strict'], capital=1e6)"]
+                "r2 = s10lib.simulate_s10(P, Sg, U, sat_w=0.7, sizing='W10', lock=False, cost=COSTS['strict'], capital=1e6)",
+                'import math\n    tot9 = math.fsum(float(v) for v in nav.to_numpy())', "w('extra.csv', ''.join(f'{float(a)!r},{float(b)!r}\\n' for a, b in zip(nav.to_numpy(), P.E50)))",
+                'r9 = [float(a).__truediv__(float(b)) for a, b in zip(nav.to_numpy(), nav.to_numpy())]']
         n = 0
         for m in pre:
             v = fwd_guard.check_source(m + '\n' + src); assert v, f'沒抓到：{m}'; n += 1
@@ -412,8 +424,8 @@ def main():
         for m in ("    subprocess.run(['sh', '-c', 'x'])\n", '    x = subprocess\n', "    subprocess.Popen(['git'])\n", '    subprocess.run(cmd)\n', '    import numpy\n', '    import s19lib\n'):
             v = fwd_guard.check_source(tool.replace(a3, a3 + m)); assert v, (m, v); n += 1
         sh(*PY, HERE / 'fwd_guard.py', HERE / 'forward_entry.py', HERE / 'fwd_inputs.py', ok=0)
-        return (f'進入點與各工具通過白名單檢查；{n} 個故意違規的變體全部被抓到（含 MON 預審所列漏網寫法）。'
-                '這是語法層檢查，仍可能有未列舉的繞過寫法；真正的防線是雜湊鎖加逐行審')
+        return (f'進入點與各工具通過白名單檢查；{n} 個故意違規的變體全部被抓到（含 MON 預審 24 個與 MON 核對 13 個所列寫法）。'
+                '這是語法層檢查，**不表示沒有漏網寫法**：仍可能有未列舉的繞過寫法；真正的防線是雜湊鎖加逐行審')
 
     def t11_independent_account():
         notes = []
@@ -525,11 +537,18 @@ def main():
         shutil.copyfile(d1 / 'rev_snap_2027-01.csv', d2 / 'rev_snap_2027-01.csv'); remanifest(d2)
         _, r = C.assemble(p3, END, ok=2); assert '兩個每日包' in r.stdout
         (d2 / 'rev_snap_2027-01.csv').unlink(); remanifest(d2)
+        for key, val in (('read', 'B'), ('cutoff_utc', '2027-02-13T14:00:00Z'), ('receipt_deadline_utc', '2027-02-13T02:00:00Z'), ('snapshot_sha256', '0' * 64)):   # N2
+            mf = d1 / 'rev_snap_2027-01.meta.json'; mb = mf.read_bytes(); mt = jload(mf); mt[key] = val; mf.write_text(json.dumps(mt)); remanifest(d1)
+            _, r = C.assemble(p3, END, ok=2); assert 'meta' in r.stdout and key in r.stdout, (key, r.stdout)
+            mf.write_bytes(mb); remanifest(d1)
+        (d1 / 'rev_snap_2027-01.meta.json').unlink(); remanifest(d1)
+        _, r = C.assemble(p3, END, ok=2); assert '缺 meta' in r.stdout
+        shutil.rmtree(p3); shutil.copytree(PF, p3)
         ev = sorted(p3.glob('days/*/twt49u_*.csv'))[0]; ev.write_text(ev.read_text().replace(ev.name[7:17] + ',', '2027-01-04,')); remanifest(ev.parent)
-        _, r = C.assemble(p3, END, ok=2); assert '事件日不是該包日期' in r.stdout
+        _, r = C.assemble(p3, END, ok=2); assert '事件日不在' in r.stdout
         shutil.rmtree(p3)
         shutil.rmtree(p2); shutil.rmtree(src)
-        return 'blob 清單＋來源倉庫（git cat-file）組出的 tree sha 與檔案模式相同；改一個位元組、多一個檔、檔內日期不符、缺 0050 列、壞檔、基準缺一日、缺每日包、工作目錄已存在、每日包事件日不符、同月快照重複——全部拒絕；止日早於基準包止日（2026-10-22、2026-06-30）可組裝並執行'
+        return 'blob 清單＋來源倉庫（git cat-file）組出的 tree sha 與檔案模式相同；改一個位元組、多一個檔、檔內日期不符、缺 0050 列、壞檔、基準缺一日、缺每日包、工作目錄已存在、每日包事件日不符、同月快照重複、快照 meta 的讀法／截止時點／收件期限／快照雜湊不符或缺 meta——全部拒絕；止日早於基準包止日（2026-10-22、2026-06-30）可組裝並執行'
 
     def t14_entry_blocks_bad_daily():
         base = shared['w_full']; out = []
@@ -564,13 +583,17 @@ def main():
             o, c, r = C.run(w, END, ok=2); assert expect in r.stdout, (name, r.stdout)
             shutil.rmtree(w); out.append(name)
 
+        def meta_resha(w):                                  # 快照內容改了但 meta 的雜湊同步改（越過 N2 的雜湊核對，去考後面的月份檢查）
+            mf = w / 'rev_snap' / 'rev_snap_2027-03.meta.json'; mt = jload(mf); mt['snapshot_sha256'] = sha(w / 'rev_snap' / 'rev_snap_2027-03.csv')
+            mf.write_text(json.dumps(mt))
+
         def no_month_rows(w):
             f = w / 'rev_snap' / 'rev_snap_2027-03.csv'
-            f.write_text('\n'.join(x for x in f.read_text().split('\n') if not x.startswith('2027-03-01,')))
+            f.write_text('\n'.join(x for x in f.read_text().split('\n') if not x.startswith('2027-03-01,'))); meta_resha(w)
 
         def later_month_rows(w):
             f = w / 'rev_snap' / 'rev_snap_2027-03.csv'
-            f.write_text(f.read_text() + '2027-04-01,sii,1108,合成1108,1000.0\n')
+            f.write_text(f.read_text() + '2027-04-01,sii,1108,合成1108,1000.0\n'); meta_resha(w)
 
         def drop_snapshot(w):
             a_ = jload(w / 'ASSEMBLY.json'); a_['rev_snapshots'] = [x for x in a_['rev_snapshots'] if x['month'] != '2027-04']
@@ -586,6 +609,38 @@ def main():
         case('快照含更晚月份', later_month_rows, 'rev_snapshot_month_rows')
         case('少一個月的快照', drop_snapshot, 'rev_snapshots_not_match_engine_signal_days')
         case('快照收件日不是引擎算出的訊號日', wrong_day, 'rev_snapshots_not_match_engine_signal_days')
+
+        def meta_set(key, val):
+            def f(w):
+                mf = w / 'rev_snap' / 'rev_snap_2027-03.meta.json'; mt = jload(mf); mt[key] = val; mf.write_text(json.dumps(mt))
+            return f
+        case('快照 meta 讀法乙（N2）', meta_set('read', 'B'), 'rev_snapshot_meta_not_registered')
+        case('快照 meta 截止時點不是訊號日 14:00Z（N2）', meta_set('cutoff_utc', '2027-04-16T14:00:00Z'), 'rev_snapshot_meta_not_registered')
+        case('快照 meta 收件期限被延後（N2）', meta_set('receipt_deadline_utc', '2027-04-16T01:00:00Z'), 'rev_snapshot_meta_not_registered')
+        case('快照與 meta 所記雜湊不符（N2）', lambda w: (w / 'rev_snap' / 'rev_snap_2027-03.csv').write_text((w / 'rev_snap' / 'rev_snap_2027-03.csv').read_text() + '\n'),
+             'rev_snapshot_meta_not_registered')
+        case('快照缺 meta（N2）', lambda w: (w / 'rev_snap' / 'rev_snap_2027-03.meta.json').unlink(), 'rev_snapshot_meta_not_registered')
+        def empty_meta(drop_rows):
+            def f(w):
+                sf = w / 'rev_snap' / 'rev_snap_2027-03.csv'
+                if drop_rows:
+                    sf.write_text(''.join(x + '\n' for x in sf.read_text().split('\n') if x and not x.startswith('2027-03-')))
+                mf = w / 'rev_snap' / 'rev_snap_2027-03.meta.json'; mt = jload(mf)
+                mt.update(empty_month=True, n_current_month=0, batch_status='short', snapshot_sha256=sha(sf)); mf.write_text(json.dumps(mt))
+            return f
+        case('meta 標空快照、快照卻有該月的列（A6）', empty_meta(False), 'rev_snapshot_month_rows')
+        # A6、D-220 ③：空快照（當月一家都沒到；meta empty_month＝true、n_current_month＝0）→ 進入點接受並標記；該月不產生訊號、不換股
+        w = S / 'work_empty'; shutil.copytree(base, w); empty_meta(True)(w); reseal(w)
+        o, _c, _r = C.run(w, END)
+        ru = {x['month']: x for x in jload(o / 'OVERRIDES.json')['rev_used']}
+        assert ru['2027-03'].get('empty_month') is True and not any(x.get('empty_month') for m, x in ru.items() if m != '2027-03')
+        i0 = {x['month']: x for x in jload(shared['o_snap'] / 'signals.json')['info']}; i1 = {x['month']: x for x in jload(o / 'signals.json')['info']}
+        gone = sorted(set(i0) - set(i1))
+        assert len(gone) == 1 and set(i1) <= set(i0) and all(i1[m] == i0[m] for m in i1 if m < gone[0]), (gone, sorted(set(i1) - set(i0)))
+        t0_, t1_ = rows(shared['o_snap'] / 'trades.csv'), rows(o / 'trades.csv')
+        sd = i0[gone[0]]['sig_date']
+        assert not [r_ for r_ in t1_ if r_['sig_date'] == sd] and [r_ for r_ in t0_ if r_['sig_date'] == sd], '空快照月仍有以該訊號日建倉的交易'
+        shutil.rmtree(w); out.append(f'空快照（A6）：接受並標記、訊號月 {gone[0]} 不產生訊號（其餘月份照常）')
         w, _ = C.assemble(PF, '2027-02-11'); o, _c, _r = C.run(w, '2027-02-11')   # 訊號日前一天：還沒有任何快照
         assert [x['month'] for x in jload(o / 'OVERRIDES.json')['rev_used']] == ['*']
         return '、'.join(out) + '——都拒絕（結束碼 2）；訊號日由引擎的 a10_rows 算出再與封存核對；尚無快照的止日可正常執行'
@@ -608,6 +663,16 @@ def main():
         case('少一個檔', lambda w: (w / 'taiex_twii.csv').unlink(), 10, 'file_set')
         case('改日 K 倉庫', lambda w: (rebuild_repo(w, lambda b: b.__setitem__('2027-03-02.csv', b['2027-03-02.csv'].replace(b'.50,', b'.55,', 1))),
                                        reseal(w, daily_ls_sha256=jload(base / 'ASSEMBLY.json')['daily_ls_sha256'])), 10, 'daily_repo')
+
+        def swap_object(w):                                  # N1（MON X2c）：物件檔換成改過 0050 收盤的內容、名稱不變；清單雜湊因此相同
+            repo = w / 'daily_repo'
+            ent = fwd_inputs.git(repo, 'ls-tree', 'HEAD', 'data/universe/daily/2027-03-15.csv').decode().split()
+            old = fwd_inputs.git(repo, 'cat-file', 'blob', ent[2]); L = old.split(b'\n')
+            i = next(k for k, x in enumerate(L) if x.split(b',')[2:3] == [b'0050']); f_ = L[i].split(b','); f_[8] = b'%.2f' % (float(f_[8]) * 1.05); L[i] = b','.join(f_)
+            new = b'\n'.join(L); obj = repo / 'objects' / ent[2][:2] / ent[2][2:]
+            os.chmod(obj, 0o644); obj.write_bytes(zlib.compress(b'blob %d\0' % len(new) + new)); os.chmod(obj, 0o444)
+            assert hashlib.sha256(fwd_inputs.git(repo, 'ls-tree', 'HEAD', 'data/universe/daily/')).hexdigest() == jload(w / 'ASSEMBLY.json')['daily_ls_sha256']
+        case('日 K 物件內容被改而名稱不變（N1）', swap_object, 10, 'daily_repo_fsck')
         # M3 與起始日規則
         o, c, r = C.run(base, END, mode='single', ok=2); assert 'base_start_requires_snapshots' in r.stdout; out.append('基期起算給 single')
         case('非合成資料換起始日', lambda w: reseal(w, synthetic=False), 2, 'start_not_allowed', start='2026-06-01')
