@@ -10,18 +10,23 @@
   --check-history [--log PATH] [--check-out PATH]
                                           紀錄檔對 S156 monitor_history.csv／monthly_B2.csv 的一致性（rep_s158 SPEC 門檻）→ JSON
                                           （預設寫到暫存目錄；不覆寫凍結的 history_check.json：目標已存在且內容不同 → 拒絕）。
-  --status [--asof YYYY-MM-DD]            列出紀錄檔最後一月之後各營收月能否計算，以及待補算視窗的月份。
-  --month YYYY-MM [--log PATH] [--asof D] [--rev PATH] [--work DIR]
+  --status [--asof YYYY-MM-DD]            列出紀錄檔最後一月之後各營收月能否計算、待補算視窗的月份、最新列仍是資料不足的月份。
+  --month YYYY-MM [--log PATH] [--asof D] [--rev PATH [--rev-reason 文字]] [--work DIR]
                                           只追加一個營收月（不改既有列；冪等：同月重跑數值逐位相同→不動，不同→拒絕；
-                                          note 裡的營收檔版本與漂移核對兩段只記錄、不比對，D-185 n-1）。
+                                          note 裡的營收檔版本、漂移核對、--rev 紀錄三段只記錄、不比對，D-185 n-1、D-194 p-3）。
+                                          identical 而新 note 與紀錄檔不同時，新 note 追加到紀錄檔旁的 idempotent_notes.log（只增不改，p-4）。
+                                          --rev：note 一律留「指定營收檔（--rev）：檔名（登記版本或未登記，sha256），原因」；
+                                          寫正式紀錄檔時必須指到已登記的版本並附 --rev-reason，否則拒絕（p-3；補算程序見 GOLIVE 第二節）。
   --recompute-windows [--log PATH]        資料不足月補算以後，把之後「status 正常、M 為資料不足」的列依規格重算視窗（追加一列，舊列不動）。
 共同參數：--cache-dir（延伸面板快取；預設＝環境變數 S158_CACHE_DIR，否則 <系統暫存區>/s158_cache/ext_v1；不存在就先重建，sha 不符就拒絕）、
   --work（前推面板暫存；預設＝環境變數 S158_WORK_DIR，否則 <系統暫存區>/s158_work）。
 上線登記日：同資料夾 GOLIVE_DATE 檔（列入 code.sha256）。未設定（UNSET）時拒絕寫正式紀錄檔；寫到其他路徑一律標「試算」。
 營收檔：營收月 m 預設＝revenue_versions.tsv 登記的版本 m（D-185 n-2；不是最新版。對齊歷史「次月 17 日前後快照」口徑；
-  版本 m 還沒登記 → 結束碼 3、不寫列；檔不存在就依登記重建，sha 不符或登記檔對鎖定檔 revenue_versions.sha256 不符 → 拒絕）。
+  版本 m 還沒登記 → 結束碼 3、不寫列；檔不存在就依登記重建，sha 不符或登記檔對鎖定檔 revenue_versions.sha256 不符 → 拒絕；
+  登記檔不見 → --month／--status 一律拒絕，結束碼 2，D-194 p-1）。
 code_sha：sha256（「sha256(檔)␣␣檔名\n」依 CODE_FILES 順序串接）＝ sha256sum build_cache.py build_revenue.py s158_monitor.py | sha256sum（D-185 n-5）。
-結束碼：0＝寫入或逐位相同不動；2＝拒絕（會改到既有列、跳月、檔案不合格式、快取或營收檔 sha 不符、登記日未設定）；
+結束碼：0＝寫入或逐位相同不動；2＝拒絕（會改到既有列、跳月、檔案不合格式、快取或營收檔 sha 不符、登記檔不見或鎖定不符、
+        登記日未設定、正式紀錄檔上 --rev 未指到已登記版本或沒附原因）；
         3＝還不能算（持有期未結束或日 K 封存還沒到持有期終點；不寫任何列）。"""
 import sys, os, io, csv, json, hashlib, argparse, shutil, re, resource, time, tempfile
 from pathlib import Path
@@ -69,7 +74,9 @@ REV_MIN_RATIO = 0.90                                      # 當月上市營收�
 COLUMNS = ['rev_month', 'sig_date', 'hold_end', 'status', 'kind', 'n', 'F1', 'F2', 'M1', 'M2', 'M3',
            'M1_flag', 'M2_flag', 'M3_flag', 'report_line', 'note', 'data_sha', 'code_sha']
 VERSION_FIELDS = ('data_sha', 'code_sha')                 # 版本欄；冪等比對只看其餘（數值）欄
-INFO_NOTE = re.compile(r'^(營收檔 \S+ 對前一版 |前推面板重算 )')   # D-185 n-1：note 中只記錄、不比對的兩段（營收檔版本與差異筆數、資料漂移核對）
+INFO_NOTE = re.compile(r'^(營收檔 \S+ 對前一版 |前推面板重算 |指定營收檔（--rev）：)')   # D-185 n-1：note 中只記錄、不比對的段落（營收檔版本與差異筆數、資料漂移核對；D-194 p-3 加 --rev 紀錄）
+REV_NOTE = '指定營收檔（--rev）：'                          # D-194 p-3：--rev 的紀錄段開頭
+IDEM_LOG = 'idempotent_notes.log'                         # D-194 p-4：identical 時新 note 的旁路紀錄檔（與紀錄檔同資料夾；只增不改）
 CODE_FILES = ('build_cache.py', 'build_revenue.py', 's158_monitor.py')   # D-185 n-5：code_sha 涵蓋的程式（順序固定）
 INSUFF = '資料不足'
 
@@ -312,6 +319,33 @@ def append_row(path, new):
         csv.DictWriter(f, fieldnames=COLUMNS, lineterminator='\n').writerow({k: new[k] for k in COLUMNS})
     check_prefix(before, path.read_bytes())                               # 既有內容一個位元組都沒動
     return 'appended'
+
+
+def log_identical_note(log, old, new, now=None):
+    """D-194 p-4：同月重跑 identical 而新 note 與紀錄檔那一列不同（營收檔版本、差異筆數、漂移值、--rev 紀錄）時，
+    把新 note 追加到紀錄檔旁的 idempotent_notes.log（只增不改；不動紀錄檔）。每行：台北時間<TAB>營收月<TAB>data_sha<TAB>code_sha<TAB>新 note。
+    同一組（營收月、data_sha、code_sha、note）已記過就不重複。回傳 'same_note'｜'already_logged'｜'logged'。"""
+    if new['note'] == old['note']:
+        return 'same_note'
+    p = Path(log).parent / IDEM_LOG
+    key = '\t'.join(str(new[k]).replace('\t', ' ').replace('\n', ' ').replace('\r', ' ') for k in ('rev_month', 'data_sha', 'code_sha', 'note'))
+    before = p.read_bytes() if p.exists() else b''
+    if any(l.split('\t', 1)[1:] == [key] for l in before.decode('utf-8').splitlines()):
+        return 'already_logged'
+    ts = (now or pd.Timestamp.now(tz='Asia/Taipei')).strftime('%Y-%m-%d %H:%M:%S')
+    with open(p, 'a', newline='', encoding='utf-8') as f:
+        f.write(f'{ts}\t{key}\n')
+    check_prefix(before, p.read_bytes())
+    return 'logged'
+
+
+def append_and_log(log, new):
+    """append_row；identical 時把新 note 留到旁路紀錄檔（p-4）。紀錄檔本身的行為與 append_row 完全相同。"""
+    res = append_row(log, new)
+    if res == 'identical':
+        old = {r['rev_month']: r for r in latest_by_month(read_log(log))}[new['rev_month']]
+        log_identical_note(log, old, new)
+    return res
 
 
 # ---------------------------------------------------------------- 日曆與資料到齊檢查（純函式；資料不足就寫資料不足，不猜）
@@ -650,6 +684,32 @@ def resolve_revenue(rev_arg=None, month=None):
         raise Refuse(f'營收檔：{e}')
 
 
+def ledger_guard():
+    """D-194 p-1：營收登記檔必須在而且與鎖定檔相符，否則一律拒絕（結束碼 2）；--month、--status 一進來就查，
+    不讓「登記檔不見」被當成「版本還沒登記」（結束碼 3）或照常列狀態。"""
+    try:
+        return BR.read_ledger()
+    except BR.RevError as e:
+        raise Refuse(f'營收檔登記：{e}')
+
+
+def rev_note(rev_csv, rev_name, reason, official):
+    """D-194 p-3：--rev 的紀錄段（寫進該列 note；只記錄、不列入冪等比對）：哪一個檔、是登記的哪一版、sha256、為何。
+    寫正式紀錄檔時：檔必須是已登記的版本（sha256 等於登記值，可依登記重建）而且必須附原因，否則拒絕（結束碼 2）。
+    不帶 --rev 時不會走到這裡：月 m 預設用版本 m、值不隨執行時點改變（n-2）照舊。"""
+    reason = (reason or '').strip()
+    if re.search(r'[；\t\r\n]', reason):
+        raise Refuse('--rev-reason 不可含全形分號、定位字元或換行')
+    sha = sha_file(rev_csv)
+    vs = [r['version'] for r in ledger_guard() if r['sha256'] == sha]
+    if official:
+        if not vs:
+            raise Refuse(f'正式紀錄檔上 --rev 只准指到已登記的營收檔版本（{Path(rev_csv).name} 的 sha256 {sha[:12]}… 不在 revenue_versions.tsv）；試算請用 --log 指到其他路徑')
+        if not reason:
+            raise Refuse('正式紀錄檔上使用 --rev 必須附 --rev-reason（為何不用預設的版本 m；會寫進該列 note）')
+    return f'{REV_NOTE}{rev_name}（{"登記版本 " + vs[0] if vs else "未登記的檔"}，sha256 {sha}），原因：{reason or "未填"}'
+
+
 def revenue_diff_note(rev, rev_name, prev, prev_name):
     """B-2：新營收檔與前一版比，已記錄月份的差異筆數（只記錄，不拒絕）。"""
     if prev is None:
@@ -695,6 +755,9 @@ def recompute_windows(log):
 
 def status_table(log, asof, rev_arg=None, closed=(), n_ahead=6):
     rows_all = read_log(log); rows = latest_by_month(rows_all)
+    ledger_guard()                                                           # p-1：登記檔不見或鎖定不符 → 拒絕（結束碼 2）
+    if not rows:
+        raise Refuse('紀錄檔不存在或是空的：先用 --history 產生歷史')
     last = pd.Period(rows[-1]['rev_month'], 'M'); cal = calendar_days(closed=closed); exc = deadline_exceptions()
     dl = max(p[2] for p in daily_parts())
     out = []; files = []
@@ -719,8 +782,9 @@ def status_table(log, asof, rev_arg=None, closed=(), n_ahead=6):
         else:
             st = '可計算'
         out.append(dict(rev_month=str(m), sig_date=str(sd.date()) if sd is not None else '', hold_end=str(he.date()) if he is not None else '',
-                        hold_ended=bool(he is not None and he <= asof), revenue=f'{rv}（{rev_name}）', daily_last=str(dl.date()), status=st))
-    return dict(months=out, pending_window_recompute=pending_window_recompute(rows_all), revenue_files=files)
+                        hold_ended=bool(he is not None and he <= asof), revenue=f'{rv}（{rev_name}）' if rev_name else rv, daily_last=str(dl.date()), status=st))
+    return dict(months=out, pending_window_recompute=pending_window_recompute(rows_all),
+                insufficient_months=[r['rev_month'] for r in rows if r['status'] == INSUFF], revenue_files=files)
 
 
 def recheck_history_month(m, log):
@@ -739,14 +803,18 @@ def recheck_history_month(m, log):
     return 'identical', old
 
 
-def run_month(m, log, asof, rev_arg, work, closed=(), official=None, golive='file'):
+def run_month(m, log, asof, rev_arg, work, closed=(), official=None, golive='file', rev_reason=None):
     """official：是否寫正式紀錄檔（None＝依路徑判斷）。golive：'file'＝讀 GOLIVE_DATE；或直接給 None／日期（測試用）。
-    kind：正式紀錄檔＝依登記日判定歷史／前推（未設定 → 拒絕，結束碼 2）；其他路徑一律「試算」。"""
+    kind：正式紀錄檔＝依登記日判定歷史／前推（未設定 → 拒絕，結束碼 2）；其他路徑一律「試算」。
+    rev_reason：--rev 的原因（p-3；正式紀錄檔上帶 --rev 時必填）。"""
     m = pd.Period(m, 'M'); asof = pd.Timestamp(asof)
     official = is_official(log) if official is None else official
     cur = latest_by_month(read_log(log))
     if not cur:
         raise Refuse('紀錄檔不存在或是空的：先用 --history 產生歷史')
+    ledger_guard()                                                           # p-1：登記檔不見或鎖定不符 → 一律拒絕（結束碼 2），不論月份
+    if rev_reason and rev_arg is None:
+        raise Refuse('--rev-reason 只能和 --rev 一起用')
     if m <= pd.Period(HIST_END_MONTH, 'M'):
         return recheck_history_month(m, log)
     if str(m) not in {r['rev_month'] for r in cur} and m != pd.Period(cur[-1]['rev_month'], 'M') + 1:
@@ -789,6 +857,8 @@ def run_month(m, log, asof, rev_arg, work, closed=(), official=None, golive='fil
         why.append(f'行事曆開市但日 K 封存沒有的日子：{",".join(gaps)}（若為臨時停市，經人工確認後以 --confirm-closed 註明再跑）')
     rev_files = [(f'revenue:{rev_name}', sha_file(rev_csv))] + [(f'confirm_closed:{d}', 'manual') for d in closed]
     notes = ([f'人工確認臨時停市：{",".join(closed)}'] if closed else [])
+    if rev_arg is not None:                                                  # p-3：--rev 一律留紀錄；正式紀錄檔另須已登記版本＋原因
+        notes.append(rev_note(rev_csv, rev_name, rev_reason, official))
     dn = revenue_diff_note(rev_csv, rev_name, prev_csv, prev_name)
     if dn:
         notes.append(dn)
@@ -798,7 +868,7 @@ def run_month(m, log, asof, rev_arg, work, closed=(), official=None, golive='fil
         save_manifest(Path(log).parent, dsha, lines)
         new = dict(base, status=INSUFF, note='；'.join(notes + why), data_sha=dsha)
         new = fill_window([r for r in cur if r['rev_month'] < str(m)], new)
-        return append_row(log, new), new
+        return append_and_log(log, new), new
     wk, used, binfo = build_forward_cache(work, he, cal)
     P, U = load_panel(wk, he)
     F = surge(P, rev_csv)
@@ -819,7 +889,7 @@ def run_month(m, log, asof, rev_arg, work, closed=(), official=None, golive='fil
                 d1 = abs(pv['F1'] - float(prev[0]['F1'])); d2 = abs(pv['F2'] - float(prev[0]['F2']))
                 new['note'] = '；'.join(notes + [f'前推面板重算 {m - 1}：F1 差 {d1:.2e}、F2 差 {d2:.2e}'])
     new = fill_window([r for r in cur if r['rev_month'] < str(m)], new)
-    return append_row(log, new), new
+    return append_and_log(log, new), new
 
 
 def check_history(log):
@@ -878,7 +948,8 @@ def main(argv=None):
     g.add_argument('--recompute-windows', action='store_true')
     ap.add_argument('--out', default=str(LOG)); ap.add_argument('--log', default=str(LOG))
     ap.add_argument('--check-out', default=None, help='--check-history 的輸出檔；預設 <--work 的上層>/history_check.json（不寫進本資料夾）')
-    ap.add_argument('--asof', default=None); ap.add_argument('--rev', default=None, help='營收檔；預設＝revenue_versions.tsv 登記的版本 m（m＝--month；D-185 n-2）')
+    ap.add_argument('--asof', default=None); ap.add_argument('--rev', default=None, help='營收檔；預設＝revenue_versions.tsv 登記的版本 m（m＝--month；D-185 n-2）。note 會留紀錄；正式紀錄檔上須指到已登記版本並附 --rev-reason')
+    ap.add_argument('--rev-reason', default=None, help='--rev 的原因（寫進該列 note；正式紀錄檔上帶 --rev 時必填；D-194 p-3）')
     ap.add_argument('--cache-dir', default=None, help='延伸面板快取目錄；預設＝環境變數 S158_CACHE_DIR，否則 <系統暫存區>/s158_cache/ext_v1')
     ap.add_argument('--work', default=None, help='前推面板暫存；預設＝環境變數 S158_WORK_DIR，否則 <系統暫存區>/s158_work')
     ap.add_argument('--confirm-closed', default='', help='人工確認的臨時停市日，逗號分隔（例 2026-10-23）；會寫進該列 note 與資料清單')
@@ -900,7 +971,7 @@ def main(argv=None):
         elif a.recompute_windows:
             res = dict(recomputed=recompute_windows(a.log))
         else:
-            r, row = run_month(a.month, a.log, asof, a.rev, work_root / 'fwd_cache', closed)
+            r, row = run_month(a.month, a.log, asof, a.rev, work_root / 'fwd_cache', closed, rev_reason=a.rev_reason)
             res = dict(result=r, row=row, pending_window_recompute=pending_window_recompute(read_log(a.log)), maxrss_mb=_rss())
     except (Refuse, NotYet) as e:
         print(json.dumps(dict(result='refused' if isinstance(e, Refuse) else 'not_yet', reason=str(e)), ensure_ascii=False))

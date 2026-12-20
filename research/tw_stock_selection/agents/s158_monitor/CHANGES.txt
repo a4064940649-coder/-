@@ -225,3 +225,81 @@ D-185 實測（台北 09:37～10:10；S158_CACHE_DIR＝scratchpad/s158_cache_d18
    （N01→test_n3_N01…、N06→test_n3_N06…、N13→test_n3_N13…、N09→test_n3_N09…；N12 等前次已抓的照樣抓到）。1,615 秒，峰值 1,840MB。
    變異錨點在修改後的程式中各出現 1 次（逐一核對）。
 5. 峰值記憶體全部 ≤ 1,840MB（< 3GB）；重程式都不在 08:00–08:50、18:15–19:10。暫存（快取、前推面板、試算檔、變異鏡像）跑完已刪。
+
+════════════════════════════════════════════════════════════════════════════════
+D-194　設定上線登記日＋MON 複核次要意見 p-1～p-4（agents/mon_s158/MON_VERIFY_D189.txt 第四節；governance/DECISIONS.md D-194 ①②）
+════════════════════════════════════════════════════════════════════════════════
+日期：2026-12-20（台北）　修改：資料組　試驗次數 N +0（不開任何選股格）
+不變：指標 M1～M3、36 個月視窗、紅線、黃線、「≤」比較、三個口徑、只記錄不建議——常數與計算函式沒改。
+      不帶 --rev 的路徑（月 m 用版本 m、值不隨執行時點改變）沒改。monitor_log.csv 仍只有歷史 248 列，一個位元組都沒動（sha f946e9cc…）；
+      revenue_versions.tsv（db41ff89…）、revenue_versions.sha256（cf5c2546…）、history_check.json、inputs/79e1c249….txt 沒動。
+沒做：沒有對正式紀錄檔寫入任何列（歷史或前推都沒有）；沒碰 governance/、mon_s158、rep_s158、s156；沒 git commit；沒連網；
+      沒讀任何前推目錄或淨值檔；raw/ 下沒有執行 git。
+改的檔：GOLIVE_DATE、build_revenue.py、s158_monitor.py、test_s158_monitor.py（51 → 58 項）、GOLIVE.txt、CHANGES.txt（本節）、code.sha256。
+code_sha（三檔組合）：9b97adeb… → e3f97b09c7bb4d4af608ee6d6af76540c23fe215d56855dcd0a087991959c7f4。
+
+上線登記日（D-194 ①）
+改法：GOLIVE_DATE 的值由 UNSET 改為 2026-12-20（格式不變：註解行＋一行日期；多一行註解記 D-194）。
+結果：訊號日 ≤ 2026-12-20 標歷史、之後標前推——營收月 2026-09（訊號日 2026-10-13）、2026-10（2026-11-11）、2026-11（2026-12-11）＝歷史；
+      第一筆前推＝營收月 2026-12（訊號日 2027-01-12）。
+測試：test_read_golive 改為核對登記日＝2026-12-20 與上列四個月的訊號日、kind。
+      原 test_official_default_refused_via_cli（只在 UNSET 時有意義）換成 test_official_cli_skip_month_refused_log_untouched：
+      對正式紀錄檔跑「最後一月的下下個月」→ 跳月拒絕、結束碼 2、正式紀錄檔逐位元組不變（月份動態決定，日後也不會寫入）。
+注意：登記日設定後，對正式紀錄檔跑 --month 2026-09 會真的寫入一列（kind＝歷史）。本次沒有跑；何時寫入 2026-09～2026-11 的歷史列待總監指示。
+
+p-1　登記檔不見沒被當成「被動過」
+改法：build_revenue.read_ledger：登記檔不存在 → RevError（不論鎖定檔在不在；訊息寫明鎖定檔還在或也不在）；不再回空清單。
+      build_revenue.register：登記檔沒有任何版本列 → RevError（原本會丟 IndexError）。
+      s158_monitor 新增 ledger_guard()：--month（run_month 一進來、判斷月份之前）與 --status（status_table 一進來）先讀登記檔，
+      不見或鎖定不符 → Refuse（結束碼 2）。所以登記檔不見時不會再出現結束碼 3 或照常列狀態。
+      附帶：登記檔鎖定不符時，持有期未結束的月份原本回結束碼 3，現在也是結束碼 2（更嚴，不寫列這點不變）。
+測試：test_p1_ledger_missing_exit_2_everywhere（鎖定檔在／不在各一輪：--month 預設、帶 --rev、跳月、持有期未結束的月、--status，
+      以及 build_revenue 的 --register 兩種、--ensure、--list → 全部結束碼 2、不丟例外；紀錄檔不動、登記檔沒被重建、鎖定檔不動、沒產生營收檔）、
+      test_p1_empty_ledger_register_refused。
+
+p-2　鎖定檔只防意外
+改法：只改文件。GOLIVE 第三節 3 寫明：每月 --register 後當天把 revenue_versions.tsv、revenue_versions.sha256 一起提交版控；
+      鎖定檔只防意外，實際防線是版控；code.sha256 的兩檔值只是審查當時的快照。第八節操作清單加這一步。build_revenue.py 檔頭同步說明。
+      工具本身不呼叫 git（照舊）。
+
+p-3　營收不到齊的資料不足月怎麼補算；正式紀錄檔上的 --rev
+改法：
+1. GOLIVE 第二節新增補算程序：等版本 m+1 登記 → --ensure 取路徑 → --month m --rev <版本 m+1 的檔> --rev-reason "…" → --recompute-windows → 看 --status。
+2. s158_monitor 新增 --rev-reason 與 rev_note()：凡帶 --rev，該列 note 多一段
+     「指定營收檔（--rev）：<檔名>（登記版本 <版本>｜未登記的檔，sha256 <完整值>），原因：<文字｜未填>」。
+   寫正式紀錄檔時另外兩條硬規定（否則拒絕、結束碼 2、不寫列）：--rev 的檔 sha256 必須等於某個已登記版本；必須附 --rev-reason。
+   原因文字不可含全形分號、定位字元、換行（不破壞 note 分段）。--rev-reason 不帶 --rev → 拒絕。
+   「必須是已登記版本」比 D-194 ② 的字面（須留紀錄）多一步，取自 MON p-3 建議的方向：正式紀錄只會出自可依登記重建、內容不變的檔，
+   補算列的值不隨執行時點改變。若總監或 MON 認為不需要，拿掉 rev_note() 裡一個判斷即可。
+3. 這一段列入「只記錄、不比對」（INFO_NOTE 第三個開頭）：數值欄照比，所以換檔而結果不同仍被拒絕；同檔換個原因重跑 → identical。
+4. --status 輸出多一欄 insufficient_months（最新列仍是資料不足的月份），補算前後可核對。
+測試：test_p3_rev_note_and_official_rules（正式＋沒原因、原因含分號／定位／換行、未登記的檔、原因單獨給 → 都拒絕且紀錄檔不動；
+      正式＋已登記版本＋原因 → 寫入，note 有完整一段；試算路徑寫「未登記的檔」「未填」；正式歷史 248 列沒有這一段）、
+      test_p3_backfill_insufficient_keeps_old_row（合成：補算列追加、資料不足列不動；之後資料不足列不能蓋回去、換版而數值不同被拒）、
+      重測試 test_mon_n1_scenario_and_n2_default 加一段真實資料補算：2026-10 先成為資料不足列（營收檔沒有該月），再用 --rev 指到登記版本 2026-10
+      加原因 → 追加正常列，n、F1、F2、M1～M3、旗標、報告句與預設路徑的值逐位相同，之前各列逐位元組不動。
+
+p-4　小處
+1. --register 中斷的復原：GOLIVE 第三節 3 分四種中斷點（a～d）寫處理方式；重點是 b「登記檔多一列、鎖定檔少一行」→ git diff 確認後
+   git checkout 還原兩檔再重跑，不手動補鎖定行。程式的寫入順序沒改。
+2. --status 空括號：未登記月份的 revenue 欄不再附「（）」（有檔名才加括號）。測試 test_p4_status_no_empty_brackets。
+3. identical 的新 note 留檔：新增 log_identical_note()／append_and_log()。同月重跑 identical 而新 note 與紀錄檔那一列不同時，
+   追加一行到紀錄檔旁的 idempotent_notes.log（台北時間、營收月、data_sha、code_sha、新 note；只增不改，寫後核對前段位元組；
+   同一筆不重複記；note 相同或被拒絕的重跑不記）。monitor_log.csv 的寫入邏輯（append_row）一行沒改。
+   測試 test_p4_identical_note_side_log、test_p4_identical_via_run_month_logs_rev_note。
+   正式資料夾目前沒有 idempotent_notes.log（還沒發生過）；它是執行期產物，不列入 code.sha256，第一次出現時提交版控（GOLIVE 第六節）。
+
+D-194 實測（台北 15:10～15:30；S158_CACHE_DIR＝scratchpad/s158_cache_d194/ext_v1、S158_WORK_DIR＝scratchpad/s158_cache_d194/work，跑完已刪）
+1. 測試：快速（S158_SKIP_HEAVY=1；快取空目錄由工具重建，四檔 sha＝登記值）56 項過、2 項重測試跳過，峰值 1,569MB；
+   完整（不設 S158_SKIP_HEAVY）58 項全過、0 跳過，93 秒，峰值 1,709MB；文件定稿後再跑完整一次 58 項全過、0 跳過，88 秒，峰值 1,715MB。
+2. 歷史：完整測試中的 test_history_matches_s156_and_official_log——--history 寫新檔 248 列，與正式 monitor_log.csv 除 code_sha 外每一欄
+   （含 note、data_sha）逐位相同；對 S156 的 F1、F2、M1～M3 逐位相同。
+3. 正式紀錄檔只讀驗證（預設 --log＝正式檔）：
+   - --check-history --check-out <暫存>：all_pass、exact_bitwise 全真；輸出與凍結的 history_check.json 逐位元組相同。
+   - --status（asof 2026-12-20）：2026-09 可計算（tw_revenue_ext.csv，上市 995 家）、2026-10 可計算（…2026-10.csv，997 家）、
+     2026-11 持有期未結束（到 2027-01-12）、2026-12 起持有期未結束且版本還沒登記（無空括號）；pending_window_recompute、insufficient_months 皆空。
+   - --month 2026-12、--month 2026-10 --rev <版本 2026-09 檔>：都因跳月被拒，結束碼 2。
+   - 前後比對：monitor_log.csv 248 列（2006-01～2026-08，kind 全為歷史，code_sha 全為 59d513c1…）、sha f946e9cc…、修改時間都沒變；
+     登記檔、鎖定檔、history_check.json、inputs/ 的 sha 與資料夾檔案清單前後相同（沒有多出 idempotent_notes.log、inputs 新檔或 __pycache__）。
+   - 沒有跑 --month 2026-09／2026-10（會寫入）；沒有寫入任何前推列（2026-12 營收月要到 2027-02 的訊號日收盤後才能算）。
+4. 峰值記憶體 ≤ 1,715MB（< 3GB），重程式一次只跑一支；都不在 08:00–08:50、18:15–19:10。

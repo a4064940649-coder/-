@@ -12,7 +12,8 @@
 登記：agents/s158_monitor/revenue_versions.tsv（只增不改）：每版一列＝版本營收月、檔名、sha256、列數、每個來源檔的完整 git blob sha。
   鎖定檔 revenue_versions.sha256（D-185 n-5）：每個資料列一行「n<TAB>登記檔前段（表頭＋前 n 個資料列，含換行位元組）的 sha256」，
   --register 每登記一版同時追加一行。每次讀登記檔都逐行核對：行號必須剛好 1…資料列數、每個前段 sha 都相同；
-  不符（舊列被改、被刪、或沒經 --register 就追加）→ 拒絕（結束碼 2）。
+  不符（舊列被改、被刪、或沒經 --register 就追加）→ 拒絕（結束碼 2）。登記檔本身不見（不論鎖定檔在不在）也一樣拒絕（D-194 p-1）。
+  鎖定檔只防意外，不防蓄意（同資料夾的人可以連鎖定行一起補）；實際防線是版控：每月 --register 後把兩檔提交（GOLIVE.txt 第三節 3）。
   每個來源檔讀進來後重算 git blob sha（sha1("blob <長度>\\0"＋內容)）核對，不符就停。
   已登記的版本可以隨時從 revenue_raw 依登記的 blob 逐位重建（快取被清掉也一樣）；重建結果 sha 不符就拒絕。
 
@@ -20,7 +21,7 @@
   python3 -I -B build_revenue.py --register YYYY-MM     # 用 _index.tsv 當下的最新版產生新版本並登記（只准登記最後一版的下一個月）
   python3 -I -B build_revenue.py --ensure [YYYY-MM]     # 依登記重建（不存在才建）並核對 sha；不給月份＝全部
   python3 -I -B build_revenue.py --list
-結束碼：0＝成功或已登記且逐位相同；2＝拒絕（來源不符、跳月、重建 sha 不符、同版本已登記但內容不同）。"""
+結束碼：0＝成功或已登記且逐位相同；2＝拒絕（來源不符、跳月、重建 sha 不符、同版本已登記但內容不同、登記檔不見或與鎖定檔不符）。"""
 import sys, os, gzip, json, hashlib, argparse
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -76,8 +77,10 @@ def verify_ledger(ledger=None):
 
 def read_ledger(path=None):
     path = Path(path or LEDGER)
-    if not path.exists():
-        return []
+    if not path.exists():                                         # D-194 p-1：登記檔不見＝被動過，不當成「還沒登記」
+        lp = lock_path(path)
+        raise RevError(f'找不到營收登記檔 {path.name}（鎖定檔 {lp.name} {"還在" if lp.exists() else "也不在"}）；'
+                       f'不使用、不重建，請人查原因並從版控還原（GOLIVE.txt 第三節 3）')
     verify_ledger(path)
     t = pd.read_csv(path, sep='\t', dtype=str, keep_default_na=False)
     if list(t.columns) != LEDGER_COLS:
@@ -191,6 +194,8 @@ def register(v, cache=None, ledger=None):
     if v in have:
         p = ensure_version(v, cache, ledger)
         return dict(result='identical', version=v, file=str(p), sha256=have[v]['sha256'])
+    if not rows:                                                  # D-194 p-1：不丟 IndexError
+        raise RevError('營收檔登記是空的（沒有任何版本列）；不登記，請人查原因')
     last = pd.Period(rows[-1]['version'], 'M')
     if pd.Period(v, 'M') != last + 1:
         raise RevError(f'只能登記最後一版（{last}）的下一個月；收到 {v}')
