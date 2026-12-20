@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""N04 乾跑驗收 K1～K4（PREREG 第九節）。不印任何報酬：只印布林值、筆數、相對差。輸出 scratchpad/n04/dry/dryrun_checks.json。
+"""N04 乾跑驗收 K1～K4（PREREG 第九節）。不印任何報酬：只印布林值、筆數、相對差。輸出 scratchpad/n04/dry2/dryrun_checks.json。
 K1  w≡1 的替換路徑（Mixer 'E0'）＝不替換的 E0：淨值、交易逐位相同，且 2019 起年化、全期年化、回撤、筆數與 s140lib.TARGET 逐位相同（只印是否相同）。
 K1b 一般公式算 w≡1 的混合指數（不走 identity 捷徑）對原 E50、E50O 相對差 < 1e-12。
 K2  替換機制傳入「0050 原陣列、成本不換」→ 淨值與交易逐位等於 K1；再傳入「原陣列＋成本縮放開但 f≡1」也逐位相同；例外中途離開也還原。
@@ -16,7 +16,7 @@ from n04lib import s10lib, stlib, COSTS
 
 t_all = time.time()
 rss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
-OUT = L.SCR / 'dry'; OUT.mkdir(parents=True, exist_ok=True)
+OUT = L.DRYDIR; OUT.mkdir(parents=True, exist_ok=True)
 R = {}
 
 # ---- K4（不需面板）

@@ -8,7 +8,10 @@ TAIEX 訊號狀態沿用 2021-12-30 收盤的狀態（只用過去的 TAIEX）�
   機制關（對 STATIC 同 w̄）：T0（FROZEN 的 T0_MECH_PASS）＋V1、V2、V3（凍結格與 STATIC 同禁同一批 5 筆）、V4。
   底線 S1～S5（驗證段重新起跑主跑）；DSR、PBO、RC／SPA 由 MON 依 MT_SPEC（本檔記輸入）。附加：成本 ×2 機制關 V2 > 0；對 E0「年化代價 ÷ 回撤改善」。
 results.json 已存在就拒絕重跑。python3 -I -B validate.py [--dry]
-乾跑 --dry（K5）：凍結格當作 RB_HALF 且 w≡1、另一格 RB_ZERO 用亂數 w（seed 204）；T0 當 False；輸出到 scratchpad/n04/dry；不印任何報酬。"""
+乾跑 --dry（K5）：RB_HALF 的 w≡1、RB_ZERO 用亂數 w（seed 204）；凍結格預設當作 RB_ZERO（走「主格不是凍結格」分支），--dryfz=RB_HALF 走另一分支；
+T0 當 False；輸出到 scratchpad/n04/dry2；不印任何報酬。
+MON_N04_CODE 修訂（訓練前）：V1 主格非凍結格時另報主格 V1～V4（含禁買主格自己最賺 5 筆、兩段空頭；對 CUR 與對 STATIC 都報，描述不判定）；
+V4 總判定在 MON 交出 DSR、PBO、RC／SPA 前一律帶「暫定」；σ* 斷言：judge 用的訓練窗波動（benchlib.sigma_star_from_returns，judge 內部同一函式）＝FROZEN 的 BENCH01_TARGET_VOL（相對差 < 1e-9）。"""
 import sys, json, hashlib, time, resource, gc, re
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -34,8 +37,9 @@ if not DRY:
     T0C = re.search(r'T0_CUR_PASS (\S+)', FZT).group(1) == 'True'
     TVOL = float(re.search(r'BENCH01_TARGET_VOL (\S+?)（', FZT).group(1))
 else:
-    FZ, T0M, T0C, TVOL = 'RB_HALF', False, False, float('nan')
-    H = L.SCR / 'dry'; H.mkdir(parents=True, exist_ok=True)
+    _a = [a for a in sys.argv if a.startswith('--dryfz=')]
+    FZ, T0M, T0C, TVOL = (_a[0].split('=', 1)[1] if _a else 'RB_ZERO'), False, False, float('nan')
+    H = L.DRYDIR; H.mkdir(parents=True, exist_ok=True)
 assert FZ in L.CELLS
 OTHER = [c for c in L.CELLS if c != FZ][0]
 SFZ, SOT = L.STATIC_OF[FZ], L.STATIC_OF[OTHER]
@@ -111,6 +115,13 @@ g_ = res['main']['E0|cont']
 assert g_['cagr']['since2019'] == L.TARGET['since2019'] and g_['n_closed'] == L.TARGET['n_closed'], 'SURGE 主跑與正式數字不符'
 print('主跑完成', f'{time.time()-t_all:.0f}s', rss(), 'MB', flush=True)
 
+# ---- σ* 斷言（MON_N04_CODE）：judge 的訓練窗波動＝FROZEN 的 BENCH01_TARGET_VOL；不符就停（尚未寫任何結果檔）
+SR_FZ = mainnav[f'{FZ}|cont'].loc[D0:].pct_change().dropna()
+SIG_J = BL.sigma_star_from_returns(SR_FZ, TA, TB)[0]
+if not DRY:
+    assert abs(SIG_J / TVOL - 1) < 1e-9, 'judge 的訓練窗波動與 FROZEN 的 BENCH01_TARGET_VOL 不符'
+res['sigma_check'] = dict(judge_train_vol=SIG_J, frozen_target_vol=TVOL, reldiff=(abs(SIG_J / TVOL - 1) if np.isfinite(TVOL) else None))
+
 # ---- V3 禁買：凍結格重新起跑主跑最賺 5 筆（凍結格與 STATIC 同禁；CUR 無個股交易）
 BLK, top5 = s2lib.block_from(mainlg[f'{FZ}|fresh'], 5)
 res['V3_block'] = [dict(code=str(r.code), ent=str(r.ent_date.date()), exit=str(r.exit_date.date()), ret=float(r.ret), pnl=float(r.pnl)) for r in top5.itertuples()]
@@ -120,6 +131,12 @@ PCELLS = ('CUR', 'E0', FZ, SFZ, OTHER, SOT)
 PATH = {f'{c}|fresh': {} for c in PCELLS}
 for k in (f'{FZ}|fresh_blk', f'{SFZ}|fresh_blk', f'{FZ}|fresh_x2', f'{SFZ}|fresh_x2', f'{FZ}|cont', 'E0|cont', 'CUR|cont'):
     PATH[k] = {}
+MC = L.MAIN_CANDIDATE
+if MC != FZ:                                                   # PREREG 第六節末句：主格另報 V1～V4（禁買主格自己的最賺 5 筆，主格與其 STATIC 同禁）
+    assert MC == OTHER
+    BLKM, top5m = s2lib.block_from(mainlg[f'{MC}|fresh'], 5)
+    res['V3_block_main_candidate'] = [dict(code=str(r.code), ent=str(r.ent_date.date()), exit=str(r.exit_date.date()), ret=float(r.ret), pnl=float(r.pnl)) for r in top5m.itertuples()]
+    PATH[f'{MC}|fresh_blk'] = {}; PATH[f'{SOT}|fresh_blk'] = {}
 for s in L.SHIFTS:
     for c in PCELLS:
         for cap in L.CAPS:
@@ -131,6 +148,8 @@ for s in L.SHIFTS:
             if c in (FZ, SFZ):
                 PATH[f'{c}|fresh_blk'][key] = dict(valid=cg(run(c, s, cap=FCAP(c, cap), fresh=True, block=BLK)[0], 'valid'))
                 PATH[f'{c}|fresh_x2'][key] = dict(valid=cg(run(c, s, cap=FCAP(c, cap), cost='strict_x2', fresh=True)[0], 'valid'))
+            if MC != FZ and c in (MC, SOT):
+                PATH[f'{c}|fresh_blk'][key] = dict(valid=cg(run(c, s, cap=FCAP(c, cap), fresh=True, block=BLKM)[0], 'valid'))
             if c in ('CUR', FZ, 'E0'):
                 nv = run(c, s, cap=cap)[0]
                 PATH[f'{c}|cont'][key] = dict(since2019=cg(nv, 'since2019'), full=cg(nv, 'full'), train=cg(nv, 'train'), maxdd=stlib.maxdd(nv, D0, DE))
@@ -162,6 +181,13 @@ x2_mech = pair(f'{FZ}|fresh_x2', f'{SFZ}|fresh_x2', 'valid')
 res['pairs'] = dict(vs_cur=p_cur, vs_static=p_mech, vs_static_costx2=x2_mech, vs_e0=dict(valid=pair(f'{FZ}|fresh', 'E0|fresh', 'valid'), valid_dd=pair(f'{FZ}|fresh', 'E0|fresh', 'valid_dd'),
                                                                                        seg={sg: pair(f'{FZ}|fresh', 'E0|fresh', 'seg', sg) for sg in L.SEGV}),
                     other_vs_cur=dict(valid=pair(f'{OTHER}|fresh', 'CUR|fresh', 'valid')), other_vs_static=dict(valid=pair(f'{OTHER}|fresh', f'{SOT}|fresh', 'valid')))
+if MC != FZ:
+    pm_cur, Vm_cur = gate(MC, 'CUR', f'{MC}|fresh_blk', 'CUR|fresh')
+    pm_mech, Vm_mech = gate(MC, SOT, f'{MC}|fresh_blk', f'{SOT}|fresh_blk')
+    res['main_candidate_descriptive'] = dict(cell=MC, note='事前指定的主格；非凍結格，只作描述，不取代判定（PREREG 第六節）',
+                                             vs_cur=dict(pairs=pm_cur, **Vm_cur), vs_static=dict(pairs=pm_mech, **Vm_mech))
+else:
+    res['main_candidate_descriptive'] = dict(cell=MC, note='主格即凍結格')
 res['paths_median'] = {nm: {f: med([D[k][f] for k in keys]) for f in D[keys[0]] if f != 'seg'} for nm, D in PATH.items()}
 
 # ---- 對 E0「年化代價 ÷ 回撤改善」（驗證窗主跑）
@@ -185,8 +211,7 @@ res['multiple_testing_inputs'] = dict(sr_daily_excess=float(ex.mean() / ex.std(d
                                       N_full=6488, N_upper=12077, note='DSR（N、N_upper）、PBO、RC／SPA 由 MON 依 MT_SPEC 計算；本檔只記輸入')
 
 # ---- B-VOL（benchlib v1.5 judge；暫定）
-nf = mainnav[f'{FZ}|cont']
-sr = nf.loc[D0:].pct_change().dropna()
+sr = SR_FZ
 try:
     j = BL.judge(sr, TA, TB, P.IDX[P.IDX > TB][0], DE, strategy_start=sr.index[0], strategy_sha256=BL.series_sha256(sr), p_adj=None)
     jj = json.loads(BL.judge_json(j))
@@ -194,6 +219,9 @@ try:
     res['bvol'] = dict(verdict=jj.get('verdict'), beat=jj.get('beat'), beat_provisional=jj.get('beat_provisional'), final=jj.get('final'), judge_core_sha256=jj.get('judge_core_sha256'),
                        strategy_sha256=jj.get('strategy_sha256'), frozen_target_vol=TVOL,
                        sigma_star_by_variant={lab: ev.get('sigma_star') for lab, ev in jj.get('variants', {}).items()}, file='bvol_judge.json')
+    _rv = jj.get('variants', {}).get('realized', {}).get('sigma_star')
+    res['sigma_check']['judge_realized_variant'] = _rv
+    res['sigma_check']['judge_realized_equals_function'] = (None if _rv is None else bool(abs(_rv / SIG_J - 1) < 1e-12))
 except Exception as e:                                         # 記錄錯誤，不改判定
     res['bvol'] = dict(error=f'{type(e).__name__}: {e}')
 bvol_beat = res['bvol'].get('beat') is True or (res['bvol'].get('beat') is None and res['bvol'].get('beat_provisional') is True)   # beat＝None（p_adj 未定版）時取暫定值，並在 gate1_note 標「暫定」
@@ -221,13 +249,17 @@ passed_cur = bool(T0C and all(V_cur.values()))
 passed_mech = bool(T0M and all(V_mech.values()))
 res['verdict'] = dict(frozen=FZ, gate1_bvol_beat=bool(bvol_beat), gate1_provisional=res['bvol'].get('beat') is None, gate1_note='p_adj 未定版只能暫定', gate2_vs_cur=dict(T0=T0C, **V_cur, passed=passed_cur),
                       mech_vs_static=dict(T0=T0M, **V_mech, passed=passed_mech), floor=S, costx2_mech_V2_positive=bool(x2_mech['median'] > 0),
-                      overall='通過' if (bvol_beat and passed_cur and passed_mech and all(S.values())) else '不通過',
+                      overall=('暫定：' + ('通過' if (bvol_beat and passed_cur and passed_mech and all(S.values())) else '不通過')
+                               + '（MON 交出 DSR、PBO、RC／SPA 前一律暫定；這些只會使判定更嚴）'),
                       note='DSR／PBO／RC／SPA 待 MON；任一不過即不通過')
 res['meta'].update(runtime_s=round(time.time() - t_all, 1), maxrss_mb=rss())
 (H / 'results.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
 pd.DataFrame({k: v for k, v in mainnav.items()}).to_csv(H / 'main_navs.csv.gz')
 if DRY:
-    print('DRY 檢查', json.dumps(dict(n_paths=len(keys), path_keys=list(PATH), n_offs=len(offs), bvol_error=res['bvol'].get('error'), file=str(H / 'results.json'),
+    print('DRY 檢查', json.dumps(dict(frozen=FZ, main_candidate_branch=res['main_candidate_descriptive']['note'], mc_keys=[k for k in res['main_candidate_descriptive'] if k.startswith('vs_')],
+                                     overall_prefix=res['verdict']['overall'][:3], sigma_check_keys=list(res['sigma_check']),
+                                     judge_realized_equals_function=res['sigma_check'].get('judge_realized_equals_function'),
+                                     n_paths=len(keys), path_keys=list(PATH), n_offs=len(offs), bvol_error=res['bvol'].get('error'), file=str(H / 'results.json'),
                                      all_finite=bool(all(np.isfinite(v) for D in PATH.values() for k in keys for f, v in D[k].items() if f != 'seg'))), ensure_ascii=False))
     print({k: res['meta'][k] for k in ('runtime_s', 'maxrss_mb')})
 else:

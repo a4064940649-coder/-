@@ -24,6 +24,7 @@ from s140lib import s19lib, s10lib, s9lib, s8lib, s7lib, s6lib, s5lib, s4lib, s3
 SCR = B.SCR.parent / 'n04'
 TMP = SCR / 'cache'
 TMP.mkdir(parents=True, exist_ok=True)
+DRYDIR = SCR / 'dry2'                                       # 乾跑輸出（MON_N04_CODE V2 後換新目錄；舊 dry/ 不再寫入）
 for _mod, _attr in ((s19lib, 'S19'), (s10lib, 'S10'), (s9lib, 'S9'), (s8lib, 'S8'), (s7lib, 'S7'), (s6lib, 'S6'), (s5lib, 'S5'),
                     (s4lib, 'S4'), (s3lib, 'S3'), (s2lib, 'S2'), (stlib, 'S1'), (cslib, 'TMP')):
     setattr(_mod, _attr, TMP)

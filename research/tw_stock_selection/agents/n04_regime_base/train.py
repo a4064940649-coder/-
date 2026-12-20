@@ -4,7 +4,7 @@
 訓練分數＝格 − STATIC 的訓練窗年化差（20 條中位數）；高者凍結，同分依 ≥ +0.25pp 路徑數，再依登記順序（RB_HALF 先）。
 T0（機制，對 STATIC）與 T0（第二關，對 CUR）都記入 FROZEN；BENCH01_TARGET_VOL＝凍結格主跑訓練窗日對數報酬 std×√252。
 PREREG.txt 的 sha256 須相符；CODE.sha256 列出的程式須未改；FROZEN.txt 已存在就拒絕重跑。python3 -I -B train.py [--dry]
-乾跑 --dry（K5）：RB_HALF 的 w 換成 w≡1、RB_ZERO 換成亂數 w（seed 204），1 條路徑，輸出到 scratchpad/n04/dry，不寫 FROZEN、不印任何報酬。"""
+乾跑 --dry（K5）：RB_HALF 的 w 換成 w≡1、RB_ZERO 換成亂數 w（seed 204），1 條路徑，輸出到 scratchpad/n04/dry2，不寫 FROZEN、不印任何報酬。"""
 import sys, json, hashlib, time, resource, gc, datetime
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -26,7 +26,7 @@ if not DRY:
     PSHA = (H / 'PREREG.sha256').read_text().split()[0]
 else:
     PSHA = 'DRY'
-OUT = L.SCR / 'dry' if DRY else H
+OUT = L.DRYDIR if DRY else H
 OUT.mkdir(parents=True, exist_ok=True)
 CAPS = (1e6,) if DRY else L.CAPS
 SHIFTS = (0,) if DRY else L.SHIFTS
