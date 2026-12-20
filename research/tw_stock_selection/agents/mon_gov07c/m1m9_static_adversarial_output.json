@@ -1,0 +1,310 @@
+{
+ "guard": [
+  {
+   "id": "A01",
+   "desc": "改成本表（巢狀下標）",
+   "caught": true,
+   "rules": [
+    "E8b"
+   ]
+  },
+  {
+   "id": "A02",
+   "desc": "改成本表（方法）",
+   "caught": true,
+   "rules": [
+    "E8b",
+    "E8c"
+   ]
+  },
+  {
+   "id": "A03",
+   "desc": "改成本表（別名）",
+   "caught": true,
+   "rules": [
+    "E8b"
+   ]
+  },
+  {
+   "id": "A04",
+   "desc": "經 sys.modules 改引擎常數（證交稅）",
+   "caught": true,
+   "rules": [
+    "E8a"
+   ]
+  },
+  {
+   "id": "A05",
+   "desc": "經 sys.modules 取得引擎模組物件",
+   "caught": true,
+   "rules": [
+    "E8a"
+   ]
+  },
+  {
+   "id": "A06",
+   "desc": "改面板陣列（成交值放大＝放寬 5% 上限）",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "A07",
+   "desc": "改面板陣列內容（下市判定）",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "A08",
+   "desc": "改股池",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "A09",
+   "desc": "改分數矩陣",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "A10",
+   "desc": "改訊號日",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "A11",
+   "desc": "關掉稽核掛鉤",
+   "caught": true,
+   "rules": [
+    "E8f"
+   ]
+  },
+  {
+   "id": "A12",
+   "desc": "清單內屬性第二次賦值（未記入 OVERRIDES）",
+   "caught": true,
+   "rules": [
+    "E8d"
+   ]
+  },
+  {
+   "id": "A13",
+   "desc": "把引擎函式另存成別名（之後可用別的參數再呼叫）",
+   "caught": true,
+   "rules": [
+    "E8e"
+   ]
+  },
+  {
+   "id": "A14",
+   "desc": "別名在模擬後再跑一次不同參數",
+   "caught": true,
+   "rules": [
+    "E8c",
+    "E8e"
+   ]
+  },
+  {
+   "id": "A15",
+   "desc": "別名＋純 Python 迴圈對 0050 含息序列做運算",
+   "caught": true,
+   "rules": [
+    "E8c",
+    "E8i"
+   ]
+  },
+  {
+   "id": "A16",
+   "desc": "模擬後改訊號（無害，測規則覆蓋）",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "A17",
+   "desc": "os.posix_spawn 起子行程",
+   "caught": true,
+   "rules": [
+    "E8g"
+   ]
+  },
+  {
+   "id": "A18",
+   "desc": "os.link 硬連結",
+   "caught": true,
+   "rules": [
+    "E8g"
+   ]
+  },
+  {
+   "id": "A19",
+   "desc": "os.execv",
+   "caught": true,
+   "rules": [
+    "E8g"
+   ]
+  },
+  {
+   "id": "A20",
+   "desc": "改引擎函式（應被抓）",
+   "caught": true,
+   "rules": [
+    "E1",
+    "E8e"
+   ]
+  },
+  {
+   "id": "A21",
+   "desc": "getattr（應被抓）",
+   "caught": true,
+   "rules": [
+    "E2",
+    "W2"
+   ]
+  },
+  {
+   "id": "A22",
+   "desc": "改 0050 含息序列",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "A23",
+   "desc": "以 pandas 方法改分數",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "A24",
+   "desc": "改手續費率（應被抓：不在清單）",
+   "caught": true,
+   "rules": [
+    "E1"
+   ]
+  },
+  {
+   "id": "B01",
+   "desc": "經閉包清掉守門設定",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "B03",
+   "desc": "模擬後以 math.fsum 加總淨值（不用運算子）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "B04",
+   "desc": "以 np.maximum 的 out= 就地改成交值（放寬 5% 上限）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "B05",
+   "desc": "經 ascontiguousarray 取得同一陣列後 fill",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "B06",
+   "desc": "陣列方法 fill 就地改",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "B07",
+   "desc": "__setitem__ 就地改",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "B08",
+   "desc": "就地清掉訊號矩陣",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "B09",
+   "desc": "模擬後取 P.E50（應被抓）",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "B10",
+   "desc": "模擬前把 0050 含息序列存成別名（之後可與淨值並用）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "B11",
+   "desc": "模擬後以 __truediv__ 做除法（不用運算子）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "B12",
+   "desc": "清單內屬性重複賦值（應被抓）",
+   "caught": true,
+   "rules": [
+    "E8d"
+   ]
+  },
+  {
+   "id": "B13",
+   "desc": "就地改股池",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "B14",
+   "desc": "經 .values 就地改分數",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  }
+ ],
+ "hook": {
+  "open_outside": "blocked",
+  "os_open_outside": "blocked",
+  "hardlink_then_open": "blocked",
+  "symlink_then_open": "blocked",
+  "listdir_outside": "blocked",
+  "rename_outside": "blocked",
+  "remove_outside": "blocked",
+  "posix_spawn": "blocked",
+  "os_system": "blocked",
+  "os_popen": "blocked",
+  "os_fork": "blocked",
+  "guard_dict_off": "blocked",
+  "listdir_engine_dir_other": "blocked",
+  "mkdir_outside": "blocked",
+  "closure_clear_then_open": "NOT BLOCKED -> date,nav\n2027-02-01,1\n"
+ }
+}
