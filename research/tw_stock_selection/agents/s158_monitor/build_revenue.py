@@ -10,6 +10,9 @@
      （該檔沒有任何 -KY／-DR 公司；唯一例外是 2009 年 3664「KY 安瑞」營收 0 的 8 列）。興櫃（esb）不收。
      revenue_k_twd＝「當月營收」轉成浮點數寫出（同策略檔的寫法，例 14321556.0）。
 登記：agents/s158_monitor/revenue_versions.tsv（只增不改）：每版一列＝版本營收月、檔名、sha256、列數、每個來源檔的完整 git blob sha。
+  鎖定檔 revenue_versions.sha256（D-185 n-5）：每個資料列一行「n<TAB>登記檔前段（表頭＋前 n 個資料列，含換行位元組）的 sha256」，
+  --register 每登記一版同時追加一行。每次讀登記檔都逐行核對：行號必須剛好 1…資料列數、每個前段 sha 都相同；
+  不符（舊列被改、被刪、或沒經 --register 就追加）→ 拒絕（結束碼 2）。
   每個來源檔讀進來後重算 git blob sha（sha1("blob <長度>\\0"＋內容)）核對，不符就停。
   已登記的版本可以隨時從 revenue_raw 依登記的 blob 逐位重建（快取被清掉也一樣）；重建結果 sha 不符就拒絕。
 
@@ -44,9 +47,38 @@ def git_blob_sha(data):
     return hashlib.sha1(b'blob %d\x00' % len(data) + data).hexdigest()
 
 
-def read_ledger(path=LEDGER):
-    if not Path(path).exists():
+def lock_path(ledger=None):
+    """登記檔的鎖定檔（D-185 n-5）：revenue_versions.tsv → revenue_versions.sha256。"""
+    return Path(ledger or LEDGER).with_suffix('.sha256')
+
+
+def _prefix_sha(lines, n):
+    return hashlib.sha256(b''.join(lines[:1 + n])).hexdigest()
+
+
+def verify_ledger(ledger=None):
+    """登記檔對鎖定檔逐行核對（只增不改）。不符 → RevError（結束碼 2）。回傳資料列數。"""
+    ledger = Path(ledger or LEDGER); lp = lock_path(ledger)
+    data = ledger.read_bytes()
+    if data and not data.endswith(b'\n'):
+        raise RevError(f'{ledger.name} 最後一行沒有換行（不是經 --register 寫入的格式）')
+    lines = data.splitlines(keepends=True); nrows = len(lines) - 1
+    if not lp.exists():
+        raise RevError(f'找不到登記檔的鎖定檔 {lp.name}（不使用登記檔；請人查原因）')
+    ent = [x.split('\t') for x in lp.read_text(encoding='utf-8').splitlines() if x.strip() and not x.startswith('#')]
+    if [e[0] for e in ent] != [str(i) for i in range(1, nrows + 1)] or any(len(e) != 2 for e in ent):
+        raise RevError(f'{ledger.name} 有 {nrows} 個資料列，鎖定檔 {lp.name} 卻是 {len(ent)} 行（只准經 --register 追加）')
+    bad = [e[0] for e in ent if _prefix_sha(lines, int(e[0])) != e[1]]
+    if bad:
+        raise RevError(f'{ledger.name} 的前 {bad[0]} 列與鎖定檔登記的 sha 不符（已登記的列被改過；不使用，請人查原因）')
+    return nrows
+
+
+def read_ledger(path=None):
+    path = Path(path or LEDGER)
+    if not path.exists():
         return []
+    verify_ledger(path)
     t = pd.read_csv(path, sep='\t', dtype=str, keep_default_na=False)
     if list(t.columns) != LEDGER_COLS:
         raise RevError(f'登記檔欄位不符：{list(t.columns)}')
@@ -134,11 +166,11 @@ def parse_sources(s):
     return dict(x.split('=') for x in s.split(';') if x)
 
 
-def ensure_version(v, cache=None, ledger=LEDGER):
+def ensure_version(v, cache=None, ledger=None):
     """已登記版本 v 的檔：不存在 → 依登記的 blob 重建；sha 必須等於登記值，否則 RevError。回傳路徑。"""
     rows = {r['version']: r for r in read_ledger(ledger)}
     if v not in rows:
-        raise RevError(f'營收檔版本 {v} 沒有登記（{Path(ledger).name}）')
+        raise RevError(f'營收檔版本 {v} 沒有登記（{Path(ledger or LEDGER).name}）')
     r = rows[v]; p = version_path(v, cache)
     if v == BASE_VERSION:
         try:
@@ -153,7 +185,7 @@ def ensure_version(v, cache=None, ledger=LEDGER):
     return p
 
 
-def register(v, cache=None, ledger=LEDGER):
+def register(v, cache=None, ledger=None):
     rows = read_ledger(ledger)
     have = {r['version']: r for r in rows}
     if v in have:
@@ -168,19 +200,28 @@ def register(v, cache=None, ledger=LEDGER):
     if sha2 != sha:
         raise RevError('同一組來源重建兩次 sha 不同（不登記）')
     src = ';'.join(f'{k}={b}' for k, b in sorted(blobs.items()))
+    ledger = Path(ledger or LEDGER)
     with open(ledger, 'a', encoding='utf-8', newline='') as f:
         f.write('\t'.join([v, p.name, sha, str(n), src]) + '\n')
+    lines = ledger.read_bytes().splitlines(keepends=True)          # n-5：鎖定檔追加一行（新的前段 sha），再核對一次
+    with open(lock_path(ledger), 'a', encoding='utf-8', newline='') as f:
+        f.write(f'{len(lines) - 1}\t{_prefix_sha(lines, len(lines) - 1)}\n')
+    verify_ledger(ledger)
     return dict(result='registered', version=v, file=str(p), sha256=sha, rows=n)
 
 
-def latest_version(ledger=LEDGER):
+def registered_versions(ledger=None):
+    return [r['version'] for r in read_ledger(ledger)]
+
+
+def latest_version(ledger=None):
     rows = read_ledger(ledger)
     if not rows:
         raise RevError('營收檔登記是空的')
     return rows[-1]['version']
 
 
-def previous_version(v, ledger=LEDGER):
+def previous_version(v, ledger=None):
     vs = [r['version'] for r in read_ledger(ledger)]
     older = [x for x in vs if pd.Period(x, 'M') < pd.Period(v, 'M')]
     return older[-1] if older else None

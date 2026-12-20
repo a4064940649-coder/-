@@ -12,12 +12,15 @@
                                           （預設寫到暫存目錄；不覆寫凍結的 history_check.json：目標已存在且內容不同 → 拒絕）。
   --status [--asof YYYY-MM-DD]            列出紀錄檔最後一月之後各營收月能否計算，以及待補算視窗的月份。
   --month YYYY-MM [--log PATH] [--asof D] [--rev PATH] [--work DIR]
-                                          只追加一個營收月（不改既有列；冪等：同月重跑數值逐位相同→不動，不同→拒絕）。
+                                          只追加一個營收月（不改既有列；冪等：同月重跑數值逐位相同→不動，不同→拒絕；
+                                          note 裡的營收檔版本與漂移核對兩段只記錄、不比對，D-185 n-1）。
   --recompute-windows [--log PATH]        資料不足月補算以後，把之後「status 正常、M 為資料不足」的列依規格重算視窗（追加一列，舊列不動）。
 共同參數：--cache-dir（延伸面板快取；預設＝環境變數 S158_CACHE_DIR，否則 <系統暫存區>/s158_cache/ext_v1；不存在就先重建，sha 不符就拒絕）、
   --work（前推面板暫存；預設＝環境變數 S158_WORK_DIR，否則 <系統暫存區>/s158_work）。
 上線登記日：同資料夾 GOLIVE_DATE 檔（列入 code.sha256）。未設定（UNSET）時拒絕寫正式紀錄檔；寫到其他路徑一律標「試算」。
-營收檔：預設＝revenue_versions.tsv 最新登記版（build_revenue.py；不存在就依登記重建，sha 不符就拒絕）。
+營收檔：營收月 m 預設＝revenue_versions.tsv 登記的版本 m（D-185 n-2；不是最新版。對齊歷史「次月 17 日前後快照」口徑；
+  版本 m 還沒登記 → 結束碼 3、不寫列；檔不存在就依登記重建，sha 不符或登記檔對鎖定檔 revenue_versions.sha256 不符 → 拒絕）。
+code_sha：sha256（「sha256(檔)␣␣檔名\n」依 CODE_FILES 順序串接）＝ sha256sum build_cache.py build_revenue.py s158_monitor.py | sha256sum（D-185 n-5）。
 結束碼：0＝寫入或逐位相同不動；2＝拒絕（會改到既有列、跳月、檔案不合格式、快取或營收檔 sha 不符、登記日未設定）；
         3＝還不能算（持有期未結束或日 K 封存還沒到持有期終點；不寫任何列）。"""
 import sys, os, io, csv, json, hashlib, argparse, shutil, re, resource, time, tempfile
@@ -66,6 +69,8 @@ REV_MIN_RATIO = 0.90                                      # 當月上市營收�
 COLUMNS = ['rev_month', 'sig_date', 'hold_end', 'status', 'kind', 'n', 'F1', 'F2', 'M1', 'M2', 'M3',
            'M1_flag', 'M2_flag', 'M3_flag', 'report_line', 'note', 'data_sha', 'code_sha']
 VERSION_FIELDS = ('data_sha', 'code_sha')                 # 版本欄；冪等比對只看其餘（數值）欄
+INFO_NOTE = re.compile(r'^(營收檔 \S+ 對前一版 |前推面板重算 )')   # D-185 n-1：note 中只記錄、不比對的兩段（營收檔版本與差異筆數、資料漂移核對）
+CODE_FILES = ('build_cache.py', 'build_revenue.py', 's158_monitor.py')   # D-185 n-5：code_sha 涵蓋的程式（順序固定）
 INSUFF = '資料不足'
 
 
@@ -110,8 +115,11 @@ def sha_file(p):
     return h.hexdigest()
 
 
-def code_sha():
-    return sha_file(Path(__file__).resolve())
+def code_sha(files=CODE_FILES, d=HERE):
+    """D-185 n-5：三個程式的組合 sha（決定性）＝sha256 of 依 CODE_FILES 順序逐行「<該檔 sha256>␣␣<檔名>\\n」，
+    與 shell 的 `sha256sum build_cache.py build_revenue.py s158_monitor.py | sha256sum` 相同。"""
+    lines = ''.join(f'{sha_file(Path(d) / f)}  {f}\n' for f in files)
+    return hashlib.sha256(lines.encode()).hexdigest()
 
 
 def fmt(x):
@@ -230,8 +238,20 @@ def fill_window(rows_upto, new):
     return new
 
 
+def note_core(note):
+    """D-185 n-1：note 去掉只記錄的段落（「營收檔 X 對前一版 Y：…差異 N 筆」與「前推面板重算 …」），其餘（資料不足原因、
+    人工確認停市日、視窗註記）照比。換營收版本後同月重跑，數值欄相同就回報 identical，不因營收檔名不同而拒絕。"""
+    return '；'.join(x for x in note.split('；') if x and not INFO_NOTE.match(x))
+
+
 def value_part(r):
-    return {k: r[k] for k in COLUMNS if k not in VERSION_FIELDS}
+    """冪等比對用：版本欄（data_sha、code_sha）以外的全部欄位；note 只比 note_core（n-1）。"""
+    return {k: (note_core(r[k]) if k == 'note' else r[k]) for k in COLUMNS if k not in VERSION_FIELDS}
+
+
+def value_diff(old, new):
+    a, b = value_part(old), value_part(new)
+    return [k for k in a if a[k] != b[k]]
 
 
 def write_rows(path, rows):
@@ -260,7 +280,7 @@ def check_prefix(before, after):
 
 def append_row(path, new):
     """只追加。回傳 'appended'｜'identical'。會改到既有列或跳月 → Refuse。
-    - 同月已有列且數值欄逐位相同 → 不動（'identical'）；版本欄（data_sha、code_sha）不同照樣不動，只回報。
+    - 同月已有列且數值欄逐位相同 → 不動（'identical'）；版本欄（data_sha、code_sha）不同、或 note 只有營收檔版本／漂移核對兩段不同（n-1），照樣不動，只回報。
     - 同月已有列、舊列 status＝資料不足、新列不是資料不足 → 追加新列（舊列不改），之後以最後一列為準。
     - 同月已有列、舊列 status＝正常但 M＝資料不足、新列當月值逐位相同且 M 已算出（視窗內的資料不足月已補算）→ 追加新列（m-1）。
     - 其餘同月不同 → 拒絕。
@@ -281,7 +301,7 @@ def append_row(path, new):
         elif window_recompute_ok(old, new):
             pass
         else:
-            diff = [k for k in COLUMNS if k not in VERSION_FIELDS and old[k] != new[k]]
+            diff = value_diff(old, new)
             raise Refuse(f'{m} 已有紀錄且數值不同（欄位 {diff}）；本工具不改既有列')
     else:
         last = cur[-1]['rev_month']
@@ -604,13 +624,20 @@ def today_taipei():
 
 
 # ---------------------------------------------------------------- 營收檔（B-2）
-def resolve_revenue(rev_arg=None):
+def resolve_revenue(rev_arg=None, month=None):
     """回傳 (路徑, 名稱, 前一版路徑或 None, 前一版名稱)。
-    rev_arg 沒給 → revenue_versions.tsv 最新登記版（不存在就依登記重建；sha 不符 → 拒絕），前一版＝登記檔裡的上一版。
+    rev_arg 沒給 → 登記的版本＝month（D-185 n-2：月 m 用版本 m，不用最新版；month 沒給才用最新版）。
+      版本 month 還沒登記 → NotYet（結束碼 3，不寫列）；檔不存在就依登記重建；sha 或登記檔鎖定不符 → 拒絕。前一版＝登記檔裡的上一版。
     rev_arg 有給 → 用該檔（只記錄 sha），前一版＝版本營收月早於該檔最後一月的最新登記版。"""
     try:
         if rev_arg is None:
-            v = BR.latest_version(); p = BR.ensure_version(v, BASE)
+            if month is None:
+                v = BR.latest_version()
+            else:
+                v = str(pd.Period(month, 'M'))
+                if v not in BR.registered_versions():
+                    raise NotYet(f'營收檔版本 {v} 還沒登記（月 m 預設用版本 m；資料組先跑 build_revenue.py --register {v}）；不寫任何列')
+            p = BR.ensure_version(v, BASE)
             pv = BR.previous_version(v)
             return p, p.name, (BR.ensure_version(pv, BASE) if pv else None), (BR.version_path(pv, BASE).name if pv else '')
         p = Path(rev_arg)
@@ -669,26 +696,31 @@ def recompute_windows(log):
 def status_table(log, asof, rev_arg=None, closed=(), n_ahead=6):
     rows_all = read_log(log); rows = latest_by_month(rows_all)
     last = pd.Period(rows[-1]['rev_month'], 'M'); cal = calendar_days(closed=closed); exc = deadline_exceptions()
-    rev_csv, rev_name, _, _ = resolve_revenue(rev_arg)
-    rev = pd.read_csv(rev_csv, dtype=str, usecols=['month', 'market'])
     dl = max(p[2] for p in daily_parts())
-    out = []
+    out = []; files = []
     for i in range(1, n_ahead + 1):
         m = last + i; sd = sig_date_cal(m, cal, exc); he = sig_date_cal(m + 1, cal, exc)
-        ok_rev, rv = revenue_complete(rev, m)
+        try:
+            rev_csv, rev_name, _, _ = resolve_revenue(rev_arg, m)          # n-2：每月用自己的版本
+            ok_rev, rv = revenue_complete(pd.read_csv(rev_csv, dtype=str, usecols=['month', 'market']), m)
+        except NotYet as e:
+            rev_name, ok_rev, rv = '', None, str(e)
+        files.append(rev_name)
         if he is None or sd is None:
             st = '行事曆不夠長'
         elif he > asof:
             st = '持有期未結束'
         elif dl < he:
             st = f'日 K 封存未到（只到 {dl.date()}；不寫列，結束碼 3）'
+        elif ok_rev is None:
+            st = f'營收檔版本 {m} 未登記（結束碼 3，不寫列）'
         elif not ok_rev:
             st = f'{INSUFF}（{rv}）'
         else:
             st = '可計算'
         out.append(dict(rev_month=str(m), sig_date=str(sd.date()) if sd is not None else '', hold_end=str(he.date()) if he is not None else '',
                         hold_ended=bool(he is not None and he <= asof), revenue=f'{rv}（{rev_name}）', daily_last=str(dl.date()), status=st))
-    return dict(months=out, pending_window_recompute=pending_window_recompute(rows_all), revenue_file=rev_name)
+    return dict(months=out, pending_window_recompute=pending_window_recompute(rows_all), revenue_files=files)
 
 
 def recheck_history_month(m, log):
@@ -702,7 +734,7 @@ def recheck_history_month(m, log):
         raise Refuse(f'{m} 不在歷史段的有效月份內')
     old, new = cur[str(m)], mine[str(m)]
     if value_part(old) != value_part(new):
-        diff = [k for k in COLUMNS if k not in VERSION_FIELDS and old[k] != new[k]]
+        diff = value_diff(old, new)
         raise Refuse(f'{m} 已有紀錄且重算數值不同（欄位 {diff}）；本工具不改既有列')
     return 'identical', old
 
@@ -728,6 +760,12 @@ def run_month(m, log, asof, rev_arg, work, closed=(), official=None, golive='fil
     dl = max(p[2] for p in daily_parts())
     if dl < he:                                                              # m-2：日 K 還沒抓到 → 還不能算，不寫列
         raise NotYet(f'日 K 封存只到 {dl.date()}，持有期到 {he.date()}；等資料組封存到 {he.date()} 再跑（不寫任何列）')
+    if rev_arg is None:                                                      # n-2：版本 m 未登記 → 還不能算，不寫列（不建面板）
+        try:
+            if str(m) not in BR.registered_versions():
+                raise NotYet(f'營收檔版本 {m} 還沒登記（月 m 預設用版本 m）；資料組先跑 build_revenue.py --register {m}（不寫任何列）')
+        except BR.RevError as e:
+            raise Refuse(f'營收檔：{e}')
     if official:
         gl = read_golive() if golive == 'file' else golive
         if gl is None:
@@ -739,7 +777,7 @@ def run_month(m, log, asof, rev_arg, work, closed=(), official=None, golive='fil
     csha = code_sha()
     base = dict(rev_month=str(m), sig_date=str(sd.date()), hold_end=str(he.date()), kind=kind, n='', F1='', F2='', note='', code_sha=csha)
     # ---- 資料到齊檢查（不到齊 → 資料不足列，不猜）
-    rev_csv, rev_name, prev_csv, prev_name = resolve_revenue(rev_arg)
+    rev_csv, rev_name, prev_csv, prev_name = resolve_revenue(rev_arg, m)
     rev = pd.read_csv(rev_csv, dtype=str, usecols=['month', 'market'])
     ok_rev, rv = revenue_complete(rev, m)
     why = []
@@ -840,7 +878,7 @@ def main(argv=None):
     g.add_argument('--recompute-windows', action='store_true')
     ap.add_argument('--out', default=str(LOG)); ap.add_argument('--log', default=str(LOG))
     ap.add_argument('--check-out', default=None, help='--check-history 的輸出檔；預設 <--work 的上層>/history_check.json（不寫進本資料夾）')
-    ap.add_argument('--asof', default=None); ap.add_argument('--rev', default=None, help='營收檔；預設＝revenue_versions.tsv 最新登記版')
+    ap.add_argument('--asof', default=None); ap.add_argument('--rev', default=None, help='營收檔；預設＝revenue_versions.tsv 登記的版本 m（m＝--month；D-185 n-2）')
     ap.add_argument('--cache-dir', default=None, help='延伸面板快取目錄；預設＝環境變數 S158_CACHE_DIR，否則 <系統暫存區>/s158_cache/ext_v1')
     ap.add_argument('--work', default=None, help='前推面板暫存；預設＝環境變數 S158_WORK_DIR，否則 <系統暫存區>/s158_work')
     ap.add_argument('--confirm-closed', default='', help='人工確認的臨時停市日，逗號分隔（例 2026-10-23）；會寫進該列 note 與資料清單')

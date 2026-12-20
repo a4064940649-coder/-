@@ -142,3 +142,86 @@ m-8（有餘力，做了）補合成測試：F1 剛好 0 的月份（M3 只算 >
 6. 最後定稿後再跑一次完整測試，快取目錄先設成空的：工具自己先呼叫 build_cache 重建（sha 相同）、營收檔兩版依登記重建（sha 相同），
    40 項全過，91 秒（含重建），峰值記憶體 1,743MB。
 7. 峰值記憶體全部 ≤ 1,743MB（< 3GB）。暫存（重建驗證用的第二份快取、前推面板、歷史新檔）跑完已刪。
+
+════════════════════════════════════════════════════════════════════════════════
+D-185　MON 複核次要意見 n-1～n-5（agents/mon_s158/MON_VERIFY_D184.txt 第四節；governance/DECISIONS.md D-185 ④）
+════════════════════════════════════════════════════════════════════════════════
+日期：2026-12-20（台北）　修改：資料組　試驗次數 N +0
+不變：指標 M1～M3、36 個月視窗、紅線、黃線、口徑；GOLIVE_DATE 仍為 UNSET；monitor_log.csv 一個位元組都沒動（sha f946e9cc…，前後相同）；
+      history_check.json、inputs/79e1c249….txt、revenue_versions.tsv（db41ff89…＝MON 記錄值）沒動。
+沒做：沒碰 governance/、mon_s158/、rep_s158/、s156；沒 git commit；沒連網；沒讀任何前推目錄或淨值檔；raw/ 只做一般檔案讀取，沒有執行 git。
+檔案：s158_monitor.py、build_revenue.py、test_s158_monitor.py（40 → 51 項）、GOLIVE.txt、code.sha256、CHANGES.txt（修改）；
+      revenue_versions.sha256（新增，登記檔的鎖定檔）。build_cache.py 沒改。
+
+n-1　換營收版本後同月重跑，因 note 的營收檔名不同被拒絕
+改法：冪等比對（value_part）時 note 改比「核心段」note_core：去掉只記錄的兩段——「營收檔 X 對前一版 Y：…差異 N 筆」與
+      「前推面板重算 …：F1 差…、F2 差…」（正則 INFO_NOTE）；其餘（資料不足原因、人工確認停市日、視窗未滿／補算註記）照比。
+      F1、F2、n、M1～M3、旗標、報告句等其他欄照舊逐位比；data_sha、code_sha 照舊是版本欄（不比）。identical 時不寫檔，新 note 印在輸出。
+      拒絕訊息的欄位清單改用同一套比較（value_diff）。歷史一致性測試另加「除 code_sha 外全部欄位（含 note 全文、data_sha）逐位相同」。
+      說明：沒有把 note 整欄排除——資料不足列的 note 是原因，整欄排除會讓「資料不足改成另一個原因」被當成 identical（D-183 m-8 的 M22 防護）。
+驗證：test_n1_note_revenue_name_not_compared（合成：營收檔名、前一版名、差異筆數、漂移值、data_sha 都不同 → identical、檔案不動；
+      F1／M2／旗標／n 不同或多一段停市日 → 拒絕）；重測試 test_mon_n1_scenario_and_n2_default（真實資料，MON 的情境：
+      2026-10 先用 2026-11 版寫入，改用預設（2026-10 版）重跑 → identical，檔案不動）。命令列也實測同一情境：結束碼 0、回報 identical。
+
+n-2　營收版本口徑
+改法：--month m 預設用登記的版本 m（resolve_revenue(rev_arg, month)），不是最新版；版本 m 還沒登記 → 結束碼 3、不寫列、不建面板。
+      --status 每個月顯示各自的版本（revenue_files）。--rev 照舊可指定別的檔（試算）。GOLIVE 第二、三、九節寫明：登記時點固定在次月 17 日前後
+      （對齊歷史策略檔「次月 17 日前後 MOPS 快照」）、已登記的版本不改值、事後更正只出現在下一版的差異筆數。
+驗證：test_n2_month_uses_version_m（2026-09→tw_revenue_ext.csv、2026-10→tw_revenue_s158_2026-10.csv、2026-11→…2026-11.csv，sha＝登記值；
+      未登記的月 → NotYet）、test_n2_unregistered_version_not_yet（登記檔只到 2026-09 時 --month 2026-10 → 結束碼 3、檔案不動）。
+      歷史 248 列：不經營收版本（用快取的 tw_revenue_ext.csv），--history 重產與正式紀錄檔除 code_sha 外每一欄逐位相同（見實測 2）。
+      試算值：2026-09、2026-10 的 n、F1、F2、M1～M3、旗標與 D-184 的試算值逐位相同（版本 2026-09＝策略檔與版本 2026-11 的 ≤2026-09 段逐位元組相同；
+      版本 2026-10 與 2026-11 對 ≤2026-10 差異 0 筆），只有 note 的營收檔名與 data_sha 不同（見實測 3）。
+
+n-3　測試缺口（變異存活）
+改法：補 4 項測試。
+  N01 → test_n3_N01_recompute_with_different_core_refused：舊列仍卡在「正常、M＝資料不足」（還沒 --recompute-windows）時，
+        送來 M 已算出但 F1 不同的列 → 拒絕（走 window_recompute_ok 的 CORE_FIELDS 核對，不是一般路徑）。
+  N06 → test_n3_N06_history_recheck_different_refused：歷史段重跑（recheck_history_month），重算值與紀錄檔 F2 不同 → 拒絕；相同 → identical
+        （用合成歷史列代替 history_rows，輕量）。
+  N13 → test_n3_N13_registered_sha_mismatch_refused：營收檔版本存在但 sha 不等於登記值 → RevError、檔案不被覆寫；經工具 → 拒絕（結束碼 2）。
+  N09 → test_n3_N09_ky_anywhere_in_name：名稱「某某-KY創」「KY安瑞」也要排除（只排 -KY 結尾會漏）。
+驗證：mutate_v2.py 實測（見實測 4）：31 個變異，baseline 51 項全過，其餘 30 個全部抓到，N01、N06、N13、N09 各由上面的新測試抓到。
+
+n-4　GOLIVE 第九節 KY 家數
+改法：改成「上市多 97 家＝KY 92 家＋DR 2 家＋非 KY 非 DR 3 家；上櫃多 37 家＝KY 30 家＋非 KY 7 家」；同段補 D-185 ③（19 家為 2026-10-17 快照之後的更正）
+      與 KY／DR 選項 A 已裁決。
+
+n-5　版本追溯
+改法：
+1. code_sha 涵蓋三個程式（CODE_FILES＝build_cache.py、build_revenue.py、s158_monitor.py，順序固定）：
+     code_sha＝sha256（依序每檔一行「<該檔 sha256>␣␣<檔名>\n」串接的 UTF-8 位元組）
+     ＝在本資料夾執行 `sha256sum build_cache.py build_revenue.py s158_monitor.py | sha256sum`。本版＝9b97adeb69b70ee6335b3b1f081ddd8cbb0180231db5e28ce852671e06a39adf。
+   正式紀錄檔歷史 248 列的 code_sha（59d513c1…，舊的單檔算法）不改寫（GOLIVE 第七節：舊列不改，code_sha 不同的列並存是正常的）。
+2. revenue_versions.tsv 加鎖定檔 revenue_versions.sha256：每個資料列一行「n<TAB>登記檔表頭＋前 n 個資料列（含換行位元組）的 sha256」。
+   build_revenue.read_ledger 每次都先 verify_ledger：行號必須剛好 1…資料列數、每個前段 sha 相同；不符（舊列被改／被刪、沒經 --register 追加、
+   鎖定檔不在）→ RevError → 工具拒絕（結束碼 2）。--register 寫入登記列後同時追加一行鎖定並再核對一次。
+   目前鎖定（＝本次以現有登記檔產生；登記檔 sha db41ff89… 與 MON 稽核時相同）：
+     1  a6ad95545d70478e97ff0654604f95325357d32c972a81984cebb0d160bffd78
+     2  b4b7f8f9171fc18a772122d5faa67992a3d8d77d7ea64fc3207c06fa0140b3e2
+     3  db41ff891f0ecb5d59bc11a6d65fddd0e8d244b8e09d0e8ce86e8fca4e11151d
+   登記檔與鎖定檔也列入 code.sha256（審查當時的快照）。
+3. build_revenue 的 ledger 參數預設改為執行時才取 LEDGER（測試可換暫存登記檔）；新增 registered_versions()。
+驗證：test_n5_code_sha_covers_three_files（等於 shell 的 sha256sum 組合；三檔任一改一個位元組 code_sha 就變）、
+      test_n5_ledger_lock（正式登記檔核對通過；改舊列、刪最後一列、未經 --register 追加、缺鎖定檔 → 拒絕）、
+      test_n5_ledger_tampered_cli_exit_2（登記檔被改 → --month 結束碼 2，紀錄檔不動）。
+
+D-185 實測（台北 09:37～10:10；S158_CACHE_DIR＝scratchpad/s158_cache_d185、S158_WORK_DIR＝scratchpad/s158_work_d185，跑完已刪）
+1. 測試：第一次（S158_SKIP_HEAVY=1，快取空目錄由工具自己呼叫 build_cache 重建，四檔 sha＝登記值、營收三版依登記重建 sha 相符）49 項過、2 項重測試跳過，
+   71 秒、峰值 1,569MB；完整（不設 S158_SKIP_HEAVY）51 項全過、0 跳過，53 秒、峰值 1,697MB；定稿後再跑完整一次 51 項全過，52 秒，峰值 1,713MB。
+2. 歷史：--history 寫新檔 248 列，data_sha 79e1c249…，與正式 monitor_log.csv 除 code_sha 外每一欄（含 note、data_sha）逐位相同；
+   code_sha 送審版 59d513c1… → 本版 9b97adeb…（換版正常現象）；inputs/79e1c249….txt 逐位元組相同。monitor_log.csv sha 前後都是 f946e9cc…。
+3. 試算（寫在 scratchpad 的紀錄檔複本，kind＝試算；只記錄，不代表任何行動）：
+   - --month 2026-09（預設＝版本 2026-09＝tw_revenue_ext.csv）：n 595、F1 −0.006467552225901035、F2 −0.06366484767590178、
+     M1 4.047980767859827、M2 0.03227005966740011（黃線）、M3 0.75（黃線）——與 D-184 試算（當時用 2026-11 版）逐位相同；
+     note 只剩「前推面板重算 2026-08：差 0」（版本 2026-09 沒有前一版，沒有差異筆數段）；data_sha 4fde45a5…。峰值 1,606MB。
+   - --month 2026-10（預設＝版本 2026-10）：n 583、F1 −0.04634945733125989、F2 −0.1408655128368792、M1 3.5591462601609605、
+     M2 0.02792776317211055（黃線）、M3 0.75（黃線）——與 D-184 逐位相同；note「營收檔 tw_revenue_s158_2026-10.csv 對前一版 tw_revenue_ext.csv：
+     已記錄月份（≤2026-09）差異 0 筆；前推面板重算 2026-09：差 0」；data_sha bf1f93e1…。峰值 1,650MB。
+   - 同月重跑 2026-10 → identical；MON 的 n-1 情境（先 --rev 2026-11 版寫入 2026-10，再用預設重跑）→ identical（結束碼 0）；
+     --month 2026-11 → not_yet（結束碼 3）；--status：2026-11 用 tw_revenue_s158_2026-11.csv，2026-12 起「版本還沒登記」。
+4. 變異（agents/mon_s158/tools/mutate_v2.py，未修改該工具）：鏡像目錄先用不存在的前綴建立，因 COPY 清單沒有新檔 revenue_versions.sha256，
+   手動放進鏡像；鏡像自己的 --history 產 mirror_log.csv（除版本欄外與正式檔相同）。31 個變異：M00 baseline 51 項全過；其餘 30 個全部抓到
+   （N01→test_n3_N01…、N06→test_n3_N06…、N13→test_n3_N13…、N09→test_n3_N09…；N12 等前次已抓的照樣抓到）。1,615 秒，峰值 1,840MB。
+   變異錨點在修改後的程式中各出現 1 次（逐一核對）。
+5. 峰值記憶體全部 ≤ 1,840MB（< 3GB）；重程式都不在 08:00–08:50、18:15–19:10。暫存（快取、前推面板、試算檔、變異鏡像）跑完已刪。

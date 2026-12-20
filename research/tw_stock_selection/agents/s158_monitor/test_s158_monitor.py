@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""s158_monitor.py 的測試。python3 -I -B test_s158_monitor.py（S158_SKIP_HEAVY=1 跳過約 30 秒、1.6GB 的歷史一致性測試）。
+"""s158_monitor.py 的測試。python3 -I -B test_s158_monitor.py（S158_SKIP_HEAVY=1 跳過兩項重測試：歷史一致性、2026-09／10 試算；合計約 25 秒、峰值約 1.7GB）。
 合成資料：觸線標註、冪等、拒絕改既有列、跳月拒絕、缺資料寫「資料不足」、持有期未結束不寫、同值排名、行事曆訊號日；
   D-183 起另測：登記日與 kind（B-3）、營收檔差異筆數與營收來源轉換（B-2）、快取 sha 不符拒絕（B-1）、視窗補算（m-1）、
-  日 K 未到（m-2）、歷史月重跑（m-4）、資料不足報告句（m-6）、一致性輸出不覆寫（m-7）、拒絕不用 assert（m-9）、變異測試缺口（m-8）。
+  日 K 未到（m-2）、歷史月重跑（m-4）、資料不足報告句（m-6）、一致性輸出不覆寫（m-7）、拒絕不用 assert（m-9）、變異測試缺口（m-8）；
+  D-185 起另測：換營收版本同月重跑 identical（n-1）、月 m 預設版本 m（n-2）、變異 N01／N06／N13／N09（n-3）、code_sha 三檔組合與登記檔鎖定（n-5）。
 真實資料：歷史一致性（對 S156 monitor_history.csv／monthly_B2.csv 逐位相同）、正式 monitor_log.csv 的數值欄與 data_sha 可由 --history 逐位重產
   （code_sha 會隨程式版本不同，這是換版的正常現象，見 GOLIVE 第七節）。
 需要延伸面板快取（--cache-dir／S158_CACHE_DIR）；不存在時第一個用到它的測試會先跑 build_cache.py 重建（實測約 70 秒、峰值約 1.6GB）。"""
@@ -470,6 +471,190 @@ class TestCacheAndRevenue(unittest.TestCase):
             self.assertTrue(p.read_bytes().startswith(base))
 
 
+def temp_ledger(d, rows=None, sha_override=None):
+    """把正式登記檔（可只取前 rows 個資料列、或改某版 sha）抄到 d，並依內容寫鎖定檔。回傳路徑。"""
+    lines = BR.LEDGER.read_bytes().splitlines(keepends=True)
+    lines = lines[:1 + (len(lines) - 1 if rows is None else rows)]
+    if sha_override:
+        v, sha = sha_override
+        lines = [l.replace(l.split(b'\t')[2], sha.encode()) if l.startswith(v.encode() + b'\t') else l for l in lines]
+    p = Path(d) / 'revenue_versions.tsv'; p.write_bytes(b''.join(lines))
+    BR.lock_path(p).write_text(''.join(f'{n}\t{hashlib.sha256(b"".join(lines[:1 + n])).hexdigest()}\n' for n in range(1, len(lines))), encoding='utf-8')
+    return p
+
+
+class TestD185(unittest.TestCase):
+    """D-185 次要意見 n-1～n-5。"""
+    def setUp(self):
+        self.d = tmpdir()
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+        BR.LEDGER = HERE / 'revenue_versions.tsv'
+
+    # ---- n-1：換營收版本後同月重跑，note 的營收檔名／差異筆數、漂移核對不同 → 仍 identical
+    def test_n1_note_revenue_name_not_compared(self):
+        log = self.d / 'monitor_log.csv'; rows = synth_rows(40); M.write_rows(log, rows)
+        a = next_row(rows, 0.01, 0.04, data_sha='dA')
+        a['note'] = '；'.join(['營收檔 tw_revenue_s158_2026-11.csv 對前一版 tw_revenue_s158_2026-10.csv：已記錄月份（≤2026-10）差異 0 筆',
+                              '前推面板重算 2026-09：F1 差 0.00e+00、F2 差 0.00e+00', a['note']]).rstrip('；')
+        self.assertEqual(M.append_row(log, a), 'appended'); b = log.read_bytes()
+        # MON 的情境：同月改用前一版營收檔重跑（data_sha、營收檔名、前一版名、差異筆數、漂移值都不同；數值欄相同）
+        a2 = dict(a, data_sha='dB', note=a['note'].replace('tw_revenue_s158_2026-11.csv 對前一版 tw_revenue_s158_2026-10.csv', 'tw_revenue_s158_2026-10.csv 對前一版 tw_revenue_ext.csv')
+                  .replace('≤2026-10）差異 0 筆', '≤2026-09）差異 3 筆（月份 2026-09）').replace('F1 差 0.00e+00', 'F1 差 1.20e-05'))
+        self.assertNotEqual(a2['note'], a['note'])
+        self.assertEqual(M.append_row(log, a2), 'identical'); self.assertEqual(log.read_bytes(), b)
+        # 數值欄（F1、M、旗標）不同 → 照樣拒絕
+        for k, v in (('F1', M.fmt(0.0123)), ('M2', M.fmt(0.01)), ('M2_flag', '紅線'), ('n', '499')):
+            with self.assertRaises(M.Refuse):
+                M.append_row(log, dict(a2, **{k: v}))
+        # note 的其他段（資料不足原因、人工確認停市日、視窗註記）仍要相同
+        with self.assertRaises(M.Refuse):
+            M.append_row(log, dict(a2, note=a2['note'] + '；人工確認臨時停市：2026-10-23'))
+        self.assertEqual(log.read_bytes(), b)
+        self.assertEqual(M.note_core('營收檔沒有 2026-10 的資料；營收檔 2026-10 上市只有 3 家（前 3 個月中位數 990）'),
+                         '營收檔沒有 2026-10 的資料；營收檔 2026-10 上市只有 3 家（前 3 個月中位數 990）')   # 資料不足原因不被排除
+
+    # ---- n-2：月 m 預設用登記版本 m
+    def test_n2_month_uses_version_m(self):
+        for m, want in (('2026-09', 'tw_revenue_ext.csv'), ('2026-10', 'tw_revenue_s158_2026-10.csv'), ('2026-11', 'tw_revenue_s158_2026-11.csv')):
+            p, name, pp, pn = M.resolve_revenue(None, m)
+            self.assertEqual(name, want)
+            self.assertEqual(BC.sha_file(p), {r['version']: r['sha256'] for r in BR.read_ledger()}[m])
+        self.assertEqual(M.resolve_revenue(None, '2026-10')[3], 'tw_revenue_ext.csv')               # 前一版＝登記檔裡的上一版
+        with self.assertRaises(M.NotYet):
+            M.resolve_revenue(None, '2027-06')                                                     # 版本未登記 → 結束碼 3
+
+    def test_n2_unregistered_version_not_yet(self):
+        """版本 m 未登記（登記檔只到 2026-09）→ --month 2026-10 結束碼 3、不寫列。"""
+        BR.LEDGER = temp_ledger(self.d, rows=1)
+        log = self.d / 'monitor_log.csv'; M.write_rows(log, synth_rows(40, start='2023-06')); b = log.read_bytes()
+        with self.assertRaises(M.NotYet) as cm:
+            M.run_month('2026-10', log, pd.Timestamp('2026-12-19'), None, self.d / 'w')
+        self.assertIn('還沒登記', str(cm.exception)); self.assertEqual(log.read_bytes(), b)
+
+    # ---- n-3：MON 變異 N01、N06、N13、N09
+    def test_n3_N01_recompute_with_different_core_refused(self):
+        """N01：舊列 status 正常、M＝資料不足（尚未補算視窗）時，送來 M 已算出、但當月值（F1）不同的列 → 拒絕（走 window_recompute_ok）。"""
+        log = self.d / 'monitor_log.csv'; rows = synth_rows(40); M.write_rows(log, rows)
+        r = M.read_log(log); bad = next_row(r, None, None, status=M.INSUFF); M.append_row(log, bad)
+        r = M.read_log(log); nxt = next_row(r, 0.01, 0.04); M.append_row(log, nxt)
+        r = M.read_log(log); fix = next_row([x for x in r if x['rev_month'] < bad['rev_month']], 0.01, 0.04); M.append_row(log, fix)
+        cur = M.latest_by_month(M.read_log(log)); self.assertEqual(cur[-1]['M1'], M.INSUFF)          # 舊列仍卡在資料不足
+        alt = next_row(cur[:-1], 0.5, 0.04, month=nxt['rev_month']); self.assertNotIn(alt['M1'], ('', M.INSUFF))
+        self.assertFalse(M.window_recompute_ok(cur[-1], alt))
+        b = log.read_bytes()
+        with self.assertRaises(M.Refuse):
+            M.append_row(log, alt)
+        self.assertEqual(log.read_bytes(), b)
+        ok = next_row(cur[:-1], 0.01, 0.04, month=nxt['rev_month'])                                 # 當月值相同 → 准追加（對照組）
+        self.assertTrue(M.window_recompute_ok(cur[-1], ok))
+
+    def test_n3_N06_history_recheck_different_refused(self):
+        """N06：歷史段月份重跑，重算值與紀錄檔不同 → 拒絕（m-4）；相同 → identical。用合成的歷史列代替 history_rows（輕量）。"""
+        rows = synth_rows(40, start='2023-01'); log = self.d / 'monitor_log.csv'; M.write_rows(log, rows)
+        orig = M.history_rows
+        try:
+            M.history_rows = lambda manifest_dir=None: ([dict(r) for r in rows], 'd0', 'c0')
+            self.assertEqual(M.recheck_history_month(pd.Period('2025-03', 'M'), log)[0], 'identical')
+            alt = [dict(r) for r in rows]; i = [r['rev_month'] for r in alt].index('2025-03'); alt[i]['F2'] = M.fmt(0.0501)
+            M.history_rows = lambda manifest_dir=None: (alt, 'd0', 'c0')
+            b = log.read_bytes()
+            with self.assertRaises(M.Refuse) as cm:
+                M.recheck_history_month(pd.Period('2025-03', 'M'), log)
+            self.assertIn('F2', str(cm.exception)); self.assertEqual(log.read_bytes(), b)
+        finally:
+            M.history_rows = orig
+
+    def test_n3_N13_registered_sha_mismatch_refused(self):
+        """N13：營收檔版本已存在但 sha 不等於登記值 → RevError／工具拒絕（結束碼 2），檔案不被覆寫。"""
+        c = self.d / 'cache'; (c / 'revenue').mkdir(parents=True)
+        led = temp_ledger(self.d)
+        f = BR.version_path('2026-10', c); f.write_bytes(b'tampered\n')
+        with self.assertRaises(BR.RevError) as cm:
+            BR.ensure_version('2026-10', c, led)
+        self.assertIn('不等於登記值', str(cm.exception)); self.assertEqual(f.read_bytes(), b'tampered\n')
+        BR.LEDGER = led; old = M.BASE
+        try:
+            M.BASE = c
+            with self.assertRaises(M.Refuse) as cm:
+                M.resolve_revenue(None, '2026-10')
+            self.assertEqual(cm.exception.code, 2)
+        finally:
+            M.BASE = old
+
+    def test_n3_N09_ky_anywhere_in_name(self):
+        """N09：名稱任何位置含 KY 都排除（不只 -KY 結尾；例：創新板「-KY創」、早年「KY 安瑞」寫法）。"""
+        raw = ('stock_id,name,period,market,產業別,當月營收,上月營收\n'
+               '1101,台泥,2026-10,twse,水泥工業,1,1\n6999,某某-KY創,2026-10,twse,電子,2,1\n3664,KY安瑞,2026-10,twse,電子,3,1\n'
+               '8888,甲-KY,2026-10,twse,電子,4,1\n').encode()
+        self.assertEqual(list(BR.convert(raw, '2026-10', 'twse', 'sii')['code']), ['1101'])
+
+    # ---- n-5：code_sha 三檔組合；登記檔鎖定
+    def test_n5_code_sha_covers_three_files(self):
+        import subprocess
+        want = subprocess.run('sha256sum build_cache.py build_revenue.py s158_monitor.py | sha256sum', shell=True, cwd=HERE,
+                              capture_output=True, text=True, check=True).stdout.split()[0]
+        self.assertEqual(M.code_sha(), want)
+        self.assertEqual(M.CODE_FILES, ('build_cache.py', 'build_revenue.py', 's158_monitor.py'))
+        for f in M.CODE_FILES:                                                                      # 任一檔改一個位元組，code_sha 就變
+            for g in M.CODE_FILES:
+                shutil.copy2(HERE / g, self.d / g)
+            (self.d / f).write_bytes((HERE / f).read_bytes() + b'#')
+            self.assertNotEqual(M.code_sha(d=self.d), want, f)
+
+    def test_n5_ledger_lock(self):
+        self.assertEqual(BR.verify_ledger(), len(BR.read_ledger()))                                 # 正式登記檔與鎖定檔相符
+        led = temp_ledger(self.d); self.assertEqual(BR.verify_ledger(led), 3)
+        data = led.read_bytes()
+        cases = {'改舊列': data.replace(b'\t426405\t', b'\t426406\t'),
+                 '刪最後一列': b''.join(data.splitlines(keepends=True)[:-1]),
+                 '未經 --register 追加': data + b'2026-12\tx.csv\t' + b'0' * 64 + b'\t1\t\n'}
+        for k, v in cases.items():
+            led.write_bytes(v)
+            with self.assertRaises(BR.RevError, msg=k):
+                BR.read_ledger(led)
+        led.write_bytes(data); BR.lock_path(led).unlink()
+        with self.assertRaises(BR.RevError):
+            BR.read_ledger(led)
+
+    def test_n5_ledger_tampered_cli_exit_2(self):
+        """登記檔被改（鎖定不符）→ --month 結束碼 2，紀錄檔不動。"""
+        led = temp_ledger(self.d); led.write_bytes(led.read_bytes().replace(b'\t428272\t', b'\t428273\t')); BR.LEDGER = led
+        log = self.d / 'monitor_log.csv'; M.write_rows(log, synth_rows(40, start='2023-06')); b = log.read_bytes()
+        rc = M.main(['--month', '2026-10', '--log', str(log), '--asof', '2026-12-19', '--work', str(self.d / 'w')])
+        self.assertEqual(rc, 2); self.assertEqual(log.read_bytes(), b)
+
+
+@unittest.skipIf(os.environ.get('S158_SKIP_HEAVY') == '1', '跳過重測試')
+class TestForwardTrial(unittest.TestCase):
+    """重測試（真實資料，試算檔）：n-2 月 m 用版本 m；n-1 MON 的情境——2026-10 先用 2026-11 版寫入，改用預設（2026-10 版）重跑 → identical。"""
+    def test_mon_n1_scenario_and_n2_default(self):
+        d = tmpdir()
+        try:
+            log = d / 'trial_log.csv'; shutil.copy2(M.LOG, log)
+            res, r9 = M.run_month('2026-09', log, pd.Timestamp('2026-12-19'), None, d / 'w')
+            self.assertEqual((res, r9['status'], r9['kind']), ('appended', '正常', '試算'))
+            man = (d / 'inputs' / f'{r9["data_sha"]}.txt').read_text(encoding='utf-8')
+            self.assertIn('revenue:tw_revenue_ext.csv ' + BC.FINAL_SHA['tw_revenue_ext.csv'], man)      # n-2：2026-09 用版本 2026-09
+            v11 = BR.ensure_version('2026-11', M.BASE)
+            res, r10 = M.run_month('2026-10', log, pd.Timestamp('2026-12-19'), str(v11), d / 'w')       # MON：先用 2026-11 版寫入
+            self.assertEqual(res, 'appended'); self.assertIn('營收檔 tw_revenue_s158_2026-11.csv 對前一版', r10['note'])
+            b = log.read_bytes()
+            res, r10b = M.run_month('2026-10', log, pd.Timestamp('2026-12-19'), None, d / 'w')          # 預設＝版本 2026-10
+            self.assertIn('營收檔 tw_revenue_s158_2026-10.csv 對前一版', r10b['note'])
+            self.assertNotEqual(r10b['note'], r10['note'])
+            self.assertEqual(res, 'identical'); self.assertEqual(log.read_bytes(), b)
+            for k in ('F1', 'F2', 'M1', 'M2', 'M3', 'M1_flag', 'M2_flag', 'M3_flag', 'n'):
+                self.assertEqual(r10b[k], r10[k], k)
+            st = M.status_table(log, pd.Timestamp('2026-12-19'))
+            self.assertEqual(st['months'][0]['rev_month'], '2026-11'); self.assertIn('tw_revenue_s158_2026-11.csv', st['months'][0]['revenue'])
+            self.assertIn('還沒登記', st['months'][1]['revenue'])
+            self.assertEqual(M.read_log(log)[:248], M.read_log(M.LOG))                                 # 歷史 248 列不動
+        finally:
+            shutil.rmtree(d)
+
+
 @unittest.skipIf(os.environ.get('S158_SKIP_HEAVY') == '1', '跳過重測試')
 class TestHistory(unittest.TestCase):
     def test_history_matches_s156_and_official_log(self):
@@ -486,6 +671,8 @@ class TestHistory(unittest.TestCase):
             if M.LOG.exists():                                                           # 正式紀錄檔的數值欄與 data_sha 可由 --history 逐位重產
                 off, mine = M.read_log(M.LOG)[:248], M.read_log(out)                     # （code_sha 隨程式版本不同：換版的正常現象，GOLIVE 第七節）
                 self.assertEqual([M.value_part(r) for r in off], [M.value_part(r) for r in mine])
+                strip = lambda r: {k: r[k] for k in M.COLUMNS if k != 'code_sha'}                 # 逐欄（note 全文、data_sha）逐位相同
+                self.assertEqual([strip(r) for r in off], [strip(r) for r in mine])
                 self.assertEqual([r['data_sha'] for r in off], [r['data_sha'] for r in mine])
             # m-4：重跑歷史段已記錄的月份 → identical（結束碼 0），不拋例外、不動檔案
             b = out.read_bytes()
