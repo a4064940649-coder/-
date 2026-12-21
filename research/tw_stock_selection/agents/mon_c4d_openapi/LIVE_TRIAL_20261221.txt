@@ -1,0 +1,57 @@
+C4-D 開放資料真實試跑紀錄（2026-12-21，台北；依 OPENAPI_LIVE_TRIAL_PLAN.txt）
+- 窗 1（08:15 slot，08:30～08:40）：未試跑。排程延遲約 5 小時於 13:19 才送達，已超過最晚開始時刻；依計畫第一節不延後、不補跑。第二節前置因此也未在 08:20 前做。
+- 窗 2（18:30 slot）：19:20:25 核對 c4d_disp_openapi.py sha256 bde5caf67b93bcc1… 與計畫檔頭相同；IS_BD 回 0；試跑目錄與正式目錄皆不存在。
+  19:20:29 init：「已寫入 MODE forward_openapi：agents/mon_c4d_openapi/live_trial_20261221」init=0
+  19:20:29～19:20:36 指令 `python3 -I -B agents/c4d/tools/c4d_disp_openapi.py --out "$T" --slot 18:30`
+  輸出：模式 forward_openapi；時段 18:30；台北日 2026-12-21；twse ok 5 列 新鍵 5 vanished 0；tpex ok 16 列 新鍵 16 vanished 0；實際請求 2 次；結束碼 0
+  rc=0。前一程序 snap.sh 19:05 已於 19:05 完成並推送（b777ad1b）。未做第二節第 7 項離線測試（時間窗內優先）。試跑目錄依計畫不 commit。
+- 窗 3（21:30 slot）：21:45:26～21:45:36，rc=0。輸出：模式 forward_openapi；時段 21:30；台北日 2026-12-21；twse ok 5 列 新鍵 0 vanished 0；tpex ok 16 列 新鍵 0 vanished 0；實際請求 2 次；結束碼 0
+
+第四節比對（22:11 後執行，程式照抄計畫第 72～152 行）：
+snapshots/20261221T112036719Z_tpex.csv: OK
+snapshots/20261221T134527997Z_twse.csv: OK
+snapshots/20261221T134536441Z_tpex.csv: OK
+FAIL C1 實際請求數 4（應為 6）
+FAIL C1 08:15 twse：0 筆
+FAIL C1 08:15 tpex：0 筆
+PASS C1 18:30 twse：status=ok http=200 curl_rc=0
+PASS C1 18:30 tpex：status=ok http=200 curl_rc=0
+PASS C1 21:30 twse：status=ok http=200 curl_rc=0
+PASS C1 21:30 tpex：status=ok http=200 curl_rc=0
+PASS C1 無 refused_duplicate／blocked 紀錄
+PASS C2 主機與 URL 只含兩個白名單端點
+PASS C3 runs.jsonl gap_prev_start_s 最小 3.20 秒（≥ 3.2）
+PASS C4 18:30 twse 台北 2026-12-21 19:20:29 在試跑窗 19:20～19:41
+PASS C4 18:30 tpex 台北 2026-12-21 19:20:32 在試跑窗 19:20～19:41
+PASS C4 21:30 twse 台北 2026-12-21 21:45:26 在試跑窗 21:45～22:06
+PASS C4 21:30 tpex 台北 2026-12-21 21:45:30 在試跑窗 21:45～22:06
+PASS C4 與同日 snap.sh 啟動時刻最小距離 13.6 分（≥ 10 分）
+PASS C4 與同日舊工具 www.tpex.org.tw 請求最小距離 無紀錄（≥ 1 分；同主機相鄰請求 ≥ 3.2 秒）
+PASS C5 18:30 twse raw 本文 sha 與 .sha256、runs 相符
+PASS C5 18:30 tpex raw 本文 sha 與 .sha256、runs 相符
+PASS C5 21:30 twse raw 本文 sha 與 .sha256、runs 相符
+PASS C5 21:30 tpex raw 本文 sha 與 .sha256、runs 相符
+PASS C7 正式目錄 agents/c4d/disp_openapi_pipeline 不存在（未寫入）
+PASS C6 18:30 twse vs snap.sh 台北 19:05：本文相同、鍵數 5/5、只在試跑 0（公告日 []）、只在 snap.sh 0（公告日 []）
+PASS C6 18:30 tpex vs snap.sh 台北 19:05：本文相同、鍵數 16/16、只在試跑 0（公告日 []）、只在 snap.sh 0（公告日 []）
+PASS C6 21:30 twse vs snap.sh 台北 21:31：本文相同、鍵數 5/5、只在試跑 0（公告日 []）、只在 snap.sh 0（公告日 []）
+PASS C6 21:30 tpex vs snap.sh 台北 21:31：本文相同、鍵數 16/16、只在試跑 0（公告日 []）、只在 snap.sh 0（公告日 []）
+| 台北日｜時段 | 市場 | 首次 | 請求數 | 各結果 | 重複觸發被拒 | 當日硬擋／上限未請求 |
+| 2026-12-21|18:30 | tpex | ok（HTTP 200） | 1 | ok（HTTP 200）×1 | 0 | 0 |
+| 2026-12-21|18:30 | twse | ok（HTTP 200） | 1 | ok（HTTP 200）×1 | 0 | 0 |
+| 2026-12-21|21:30 | tpex | ok（HTTP 200） | 1 | ok（HTTP 200）×1 | 0 | 0 |
+| 2026-12-21|21:30 | twse | ok（HTTP 200） | 1 | ok（HTTP 200）×1 | 0 | 0 |
+coverage 摘要（forward_openapi；台北日 2026-12-18～2026-12-21；來源 agents/mon_c4d_openapi/live_trial_20261221/coverage.csv）
+[twse] 交易日列 1；gap_type none×1；pit_gap 0 日；最長 obs_gap_run 0；api_lag 0；內容同前一窗 0 日（不是缺口）；vanished 0；unfetched 0
+  重算比對：不一致 0；紀錄停在 pending、重算已結束 0；重算有、紀錄無 0
+[tpex] 交易日列 1；gap_type none×1；pit_gap 0 日；最長 obs_gap_run 0；api_lag 0；內容同前一窗 0 日（不是缺口）；vanished 0；unfetched 0
+  重算比對：不一致 0；紀錄停在 pending、重算已結束 0；重算有、紀錄無 0
+
+PASS C8 c4d_disp_verify_openapi --summary --coverage（試跑目錄）rc=0、重算不一致 0
+
+判定：不通過（C1 實際請求數 4（應為 6）；C1 08:15 twse：0 筆；C1 08:15 tpex：0 筆）
+rc=0
+
+[exited with code 0]
+
+總監判讀：依第五節屬「未完成」（窗 1 未試跑，其餘 C1～C8 全過）。窗 1 於 2026-12-22 08:30～08:40 以新目錄 agents/mon_c4d_openapi/live_trial_20261222 補試 --slot 08:15；補試通過後於 12-22 白天依 OPENAPI_GOLIVE_STEPS.txt 上線。
