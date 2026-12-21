@@ -37,6 +37,7 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
          source_location、prepared_by），存檔放 evidence/；MON 在 receipts/ 放收件檔（kind closure、date N、evidence_sha256＝補記檔的 sha256）；
          然後 closure --forward F --upstream R --record <補記檔> --receipt <收件檔名> --commit <sync 印出的 FETCH_HEAD>。
          上游在該 commit（或任一暫收日記下的 commit）已有 N 的日 K → 結束碼 7、不補記，停下報總監（D-232 R2：「臨時休市」與上游資料矛盾）。
+         所給 commit 的時間早於最後一個已封存包所記的上游 commit 時間 → 結束碼 7（D-233 T1：補記不得用比已封存資料更舊的上游狀態）。
          訊號日若被認定為休市，該日已出的快照搬到 revenue/void/（不刪），由排程對新的訊號日另出。
   (3) 待認定期間只封存不重播；不得以「沒有收到日 K」自行認定休市。
   (4) 年度檔：取得當年證交所 holidaySchedule JSON 與櫃買 tradingDate JSON 原檔（存在 raw/official/… 的封存複本亦可），
@@ -87,5 +88,5 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
 ------------------------------------------------------------------------------------------
   D-232 未修、列為限制（登記文件照寫）：R4 白名單靜態檢查漏 4 類寫法（語法層，照舊不當防線）；R6 見第二節(4)；
   R8 暫收日輪到自己時另給 --commit 會用新版而非暫收版（包內記 held_commit_superseded）；R9 組裝目錄無外部簽章，防線是第三節的獨立重新組裝，**每日做，不是抽查**。
-  官方原始檔→日 K 轉檔程式、補列包、判定程式未實作；σ* 雜湊待 4.2 定值；利率檔的更新來源未定（正式模式用 benchlib 預設利率檔，
+  判定程式 fwd_judge.py 已寫（D-233；只在合成資料上測過；BENCH-01 judge() 未實作）；官方原始檔→日 K 轉檔程式、補列包未實作；σ* 雜湊待 4.2 定值；利率檔的更新來源未定（正式模式用 benchlib 預設利率檔，
   其最後月份之後的利率依 benchlib.rf_daily 的既有處理）；基期必須落在 2027-01；正式模式的延伸檔只在合成組裝上測過。

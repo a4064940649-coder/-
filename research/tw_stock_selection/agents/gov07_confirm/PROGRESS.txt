@@ -221,3 +221,35 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
   追加（總監裁示，07:22～07:29）：fwd_archive、fwd_events 讀上游 clone 的 git 子行程也設 GIT_NO_REPLACE_OBJECTS=1；p26 加測試（上游 clone 加 refs/replace，
      fwd_archive.blob、fwd_events.repo_files 讀到的仍是原物件）。重跑 test_phase2 7／7、test_forward_entry 19／19，fwd_guard 五支全過。
      新雜湊：fwd_archive 4287fb7dfaf8、fwd_events a76a1bf25d85、test_phase2 e0ae382f38d6（上列其餘檔不變）。
+
+十一、D-233 交辦：T1、判定程式、補列包與 σ* 盤點（2026-12-22 台北 07:44～08:00；只用合成資料）
+------------------------------------------------------------------------------------------
+  (1) T1：closure 取所給 commit 的時間（git show %cI），早於鏈上最後一個有 upstream_commit_utc 的包所記時間 → 結束碼 7。
+      測試 p20：以 2000-01-01 為 commit 時間的合成 commit 補記 → 7、不寫包（合成 commit 時間改為預設沿用 base commit）。
+  (2) 判定程式 fwd_judge.py（新檔，第一層候選）：讀判定序列 nav.csv、對照序列 b0050／bvol_nav.csv 與 BENCH_ENV.json、參數檔（σ*、h₀、h_V）、日曆、利率檔；
+      第五節四條序列 × PSR z／HAC t，門檻 z(1−0.05÷7)＝2.4499977（公式值）；甲乙兩窗（3.4 (d)）都過才通過；5.8 數值例外記不成立；
+      第六節 S1～S5（C4-B 7.6 含首年補計）另一句報告；5.3a 可並列全中心 k；BENCH-01 judge() 未實作。
+      評估日：正式模式由 --forward 的 2032 年度檔扣補記導出；牆上時間早於評估日次日台北 09:30 → 拒絕（2）；測試時鐘只能往前撥。
+      參數檔與對照序列讀的 σ* 檔須是同一個檔（sha256＝BENCH_ENV.sigma_star_file_sha256）；PARAMS_SHA256 未寫入前正式模式一律拒絕（3）。
+      測試 test_judge.py（新檔，合成資料，獨立純 Python 算式比到 1e-12）：j1 已知答案（交替序列封閉解，過／不過各一）、j2 一般隨機序列（rf 1.7%、h≠1）、
+      j3 評估日 0050 停牌 2 日（甲過乙不過→不通過）、j4 拒絕與數值例外 11 種 → 4 PASS／0 FAIL。
+  (3) 補列包與 σ* 還缺什麼：
+      補列包（未實作；組裝工具遇 amend 目錄即拒絕）——須先定：包格式（GOV07C-AMEND-1）與適用類別（9.6 (C) 晚到事件、(E) 首見日 K 更正；(A)(B)(D) 是否也走補列包）；
+        (E) 的系統性比對用哪一個第二來源、比對程式由誰寫；10 個交易日期限的計算起點；「新舊並列」的輸出目錄與前綴檢查的對應（fwd_prefix 已能收 --amend 清單＋MON 收件檔）。
+        定了之後本組可寫：fwd_archive amend 指令、fwd_inputs 依序套用、合成測試。
+      σ*／h₀／h_V（未定值）——須 GOV 依 4.2 以 V_MASK 訓練段算出、MON 獨立重算（本組不讀歷史淨值，不能代算）。本組已做：一個凍結檔 {"sigma_star","h0","h_V"}
+        同時供 fwd_bench（只讀 sigma_star）與 fwd_judge；定值後把同一個 sha256 寫進 fwd_bench.SIGMA_STAR_SHA256 與 fwd_judge.PARAMS_SHA256（兩處都是第一層改動）。
+  (4) 讀 PREREG v0.4e 時的條文不明處（未自行解釋者照「程式現況」列出，待總監裁）：
+      a. 5.4 的偏度、峰度用有偏或無偏估計未寫；程式用 mtlib.moments（scipy 預設，有偏），SR̂ 標準差用 ddof＝1（mtlib.sharpe）。
+      b. mtlib.moments、benchlib.hac_mean_t 會靜默剔除非有限值；判定程式改為輸入有非有限值即拒絕（4）。拒絕是否等於 5.7 的「未完成」未寫。
+      c. 11.1「收盤資料封存完成之前」未定時點；程式用評估日次日台北 09:30（每日封存時點）。11.3 (b)(c)(d)、3.6 的收件格式未定，程式未檢查。
+      d. 3.4 前段說評估日曆「以 benchlib 的交易日檔為準」，(a)(b) 與 1.4 (i) 說以年度檔扣補記；程式照後者。
+      e. 第六節 S1～S5 只寫「照算」，沒寫評估日 0050 停牌時是否也算甲乙兩次；程式只算甲窗。
+      f. C4-B 7.6 的 S3、S4 有「可評估條件」欄，本題 6.1 只報達到／沒達到；程式照報並附可評估資訊。另 m['worst_year'] 為 NaN（無完整年）時 min(worst_year, NAV1−1) 的讀法未寫；程式取 NAV1−1。
+      g. 4.2 說 h₀、h_V 依訓練段算出寫死；MULTIPLE_TESTING_SPEC 1.6 說 h 一律讀 judge() 輸出、不得另算。兩者的關係與凍結檔格式（4.2 待定）未定。
+      h. 6.2 BENCH-01 judge() 需要的訓練段策略報酬、oos 窗與 p_adj 寫法都未定；程式未實作，報告寫「未實作」。
+      i. 5.3a 的「評估日當時全中心一致 k」由何處讀取未寫；程式由命令列給（--k-center）。
+      j. 11.6 評估日後的執行期限未定；程式不檢查期限。
+  改動檔 sha256（前 12 碼）：fwd_archive 09dcf650a36e、fwd_judge b4969b3d9d1f（新）、test_judge 7a00cb6c9eb3（新）、test_phase2 35244aee026c。
+  測試：test_phase2 7／7（07:46～07:47）、test_forward_entry 19／19（07:53～07:59）、test_judge 4／4、fwd_guard 五支全過。沒有對真實資料或任何歷史淨值執行任何程式。
+  注意：fwd_archive 的雜湊因 T1 改變（D-233 鎖定值 4287fb7dfaf8 → 09dcf650a36e），須 MON 核差異。

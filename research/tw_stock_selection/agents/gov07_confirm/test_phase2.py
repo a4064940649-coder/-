@@ -7,7 +7,7 @@ N6～N8（2026-12-20）：p20 加停牌出處結構化與完整度放行程序�
 A1～A7、S1～S17、D-220 ③④（2026-12-21）：p20 加年度檔（兩所公告→排定開市日、MON 收件、兩份不一致→7）、缺日暫收與官方補件、臨時休市補記（2027-06-09）、
   沒有 0050 列須 MON 收件（S1）；p21 加休市日的除息事件順延與 e50_step 單元測試；p22 加興櫃略過、未知市場拒絕、空快照；p24 加補列收件檔（S16）與執行條件（S17）；
   p25 改為寫死 benchlib 雜湊（不再由命令列給）、加位元組碼投毒、延伸檔規則與正式模式、尾端與中段 0050 停牌（甲、乙窗）。
-R1～R7 中的 R2、R3、R5、R7（2026-12-22，D-232）：p20 加補記日上游有日 K（7）、年中新增交易日（7）、0050 事件三邊界（記缺 4）；p26 加 fwd_prefix 的 git 環境，以及 fwd_archive、fwd_events 讀上游 clone 不套用 refs/replace。
+R1～R7 中的 R2、R3、R5、R7（2026-12-22，D-232）：p20 加補記日上游有日 K（7）、補記 commit 時間早於最後封存包（7，D-233 T1）、年中新增交易日（7）、0050 事件三邊界（記缺 4）；p26 加 fwd_prefix 的 git 環境，以及 fwd_archive、fwd_events 讀上游 clone 不套用 refs/replace。
 對應：p20＝封存鏈與收件條件（設計書 T6）；p21＝T10 的合成版；p22＝T7、T20；p23＝正式格式組裝＋進入點＋SEALED_LOG；p24＝T5、T19；p25、p26＝T9、T21 的合成部分。"""
 import sys, os, csv, gzip, json, shutil, hashlib, argparse, subprocess, time
 from pathlib import Path
@@ -82,9 +82,11 @@ def main():
     def up_blob(c, path):
         return subprocess.run(['git', '-C', str(UP), 'cat-file', 'blob', f'{c}:{path}'], capture_output=True, env=dict(fwd_inputs.GIT_ENV), check=True).stdout
 
-    def commit_with(base, path, data):
-        """合成上游：在 base commit 上加（或換）一個檔，回傳新 commit（不動分支）。"""
-        env = dict(fwd_inputs.GIT_ENV); idx = S / 'tmp_index_d232'; e2 = dict(env, GIT_INDEX_FILE=str(idx))
+    def commit_with(base, path, data, date=None):
+        """合成上游：在 base commit 上加（或換）一個檔，回傳新 commit（不動分支）；commit 時間預設同 base（date 可另給）。"""
+        env = dict(fwd_inputs.GIT_ENV)
+        env['GIT_COMMITTER_DATE'] = date or subprocess.run(['git', '-C', str(UP), 'show', '-s', '--format=%cI', base], capture_output=True, env=env, check=True).stdout.decode().strip()
+        idx = S / 'tmp_index_d232'; e2 = dict(env, GIT_INDEX_FILE=str(idx))
         h = subprocess.run(['git', '-C', str(UP), 'hash-object', '-w', '--stdin'], input=data, capture_output=True, env=env, check=True).stdout.decode().strip()
         subprocess.run(['git', '-C', str(UP), 'read-tree', base], env=e2, check=True, capture_output=True)
         subprocess.run(['git', '-C', str(UP), 'update-index', '--add', '--cacheinfo', f'100644,{h},{path}'], env=e2, check=True, capture_output=True)
@@ -225,6 +227,8 @@ def main():
                 c_bad = commit_with(commit[d], f'data/universe/daily/{CLO}.csv', up_blob(commit[d], f'data/universe/daily/{prev_of(CLO)}.csv').replace(prev_of(CLO).encode(), CLO.encode()))
                 r = cl(rec, 'closure.json', 7, c=c_bad); assert '有日 K' in r.stdout and not (FW / 'inputs' / f'_closure_{CLO}').exists(), r.stdout   # R2：上游有該日日 K → 停
                 assert 'Traceback' not in r.stderr
+                c_old = commit_with(commit[d], 'data/d233_t1.txt', b't1\n', date='2000-01-01T00:00:00 +0000')
+                r = cl(rec, 'closure.json', 7, c=c_old); assert '早於' in r.stdout and not (FW / 'inputs' / f'_closure_{CLO}').exists(), r.stdout   # T1（D-233）
                 r = cl(rec, 'closure.json', 0); assert f'closure {CLO}' in r.stdout and f'archived {d}' in r.stdout and 'from held' in r.stdout, r.stdout
                 cl(rec, 'closure.json', 2)                                                             # 不得重補
                 assert [x['closure_date'] for x in rows(FW / 'CLOSURE_LIST.csv')] == [CLO]
@@ -663,7 +667,7 @@ def main():
             raise AssertionError(f'HEAD {hd[:12]} 的 {pth} 不是同一個物件，測試設定有誤')
         shutil.rmtree(U2)
         return ('R1 追加：上游 clone 加 refs/replace → fwd_archive.blob、fwd_events.repo_files 讀到的仍是原物件；R5：環境設 GIT_DIR 指向誘餌倉庫、日 K 倉庫加 refs/replace → fwd_prefix.reappear 都不受影響；'
-                f'R2（p20）：補記日上游有日 K → 7；R7（p20，{shared["r7r3"][0]}）：上游有年度檔以外的交易日 → 7；R3（p20）：{"、".join(shared["r7r3"][1])} → 記缺 4、不當掉；參考價取整的一拆四照收')
+                f'R2（p20）：補記日上游有日 K → 7；T1（p20）：補記 commit 早於最後封存包的上游 commit → 7；R7（p20，{shared["r7r3"][0]}）：上游有年度檔以外的交易日 → 7；R3（p20）：{"、".join(shared["r7r3"][1])} → 記缺 4、不當掉；參考價取整的一拆四照收')
 
     for fn in (p20_archive_chain, p21_events_and_e50, p22_revenue_ledger_and_snapshots, p23_assemble_archive_and_entry, p24_prefix_three_levels, p25_bench, p26_d232_prefix_git_env):
         test(fn)
