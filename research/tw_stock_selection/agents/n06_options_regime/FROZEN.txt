@@ -1,0 +1,18 @@
+N06 程式凍結（訓練前；寫入 2026-12-21 19:27 台北）
+PREREG_sha256 fd3eaa5a77fe144c4ca902b64277e03b6238a61c7e358a28c1ef52d2032447c7
+CODE.sha256 檔本身 sha256 4d439b4a4b1ec85272a0353cb4c3120f22dc145acefc80e86c618900f0a10944
+  714c09afb16904cd030f70fe77887547b05067ea7ea4d8bfb1d46f486c911d0a  n06lib.py
+  2da1572d683fac96e1df79b36fe00f4ed728808688dc82f7cc1da1c0ebaaddc4  train.py
+  e1d6d99872e462d9356418482a65d4d4008672626a5762475758f0f53cd005b2  dryrun_checks.py
+MON 預審：agents/mon_gov07c/MON_PREREG_N06.txt（無阻擋；N06-1～N06-4 已寫進 train.py）
+乾跑（scratchpad/n06/dry，結構檢查後整個目錄刪除）：
+  dryrun_checks.py：K1 過、K1b 過（相對差 2.1e-14）、K2 過、K2o（開盤執行手算）過、K3 過（SURGE 名單 129 個月相同、解碼路徑有呼叫、還原）、
+  K4 過（D_MA200B 25 筆與 LONG-TIMING 相同）、K5 過（三條訊號：只用公布日 < 面板日；改最後一值／改 2018-06-15 起的值，之前狀態不變）、
+  K6 過（PCR 未平倉量 2,916／2,916 可由 TXO 一般時段加總解釋；2017-05-15 以前 573／573 日一般時段成交量＝PCR 檔成交量；
+        FEASIBILITY 寫的 578 日＝這 573 日＋之後盤後成交量為 0 的 5 日，FEASIBILITY.md「正好是 2017-05-15 以前」一句不精確，數字本身無誤）、
+  暖機：S_OI、S_VOL 第一個狀態 2016-01-11，S_DOI 2016-01-18，都在 2016-01-29 前。
+  訊號面（只來自訊號，T0-OFF 用）：訓練窗 off 天數／段數 OI 268／85、VOL 303／198、DOI 293／121。
+  train.py --dry：OI 換 w≡1、VOL 換亂數（seed 206）、DOI 換 1.5−亂數、MA_HALF 換亂數；1 條路徑；結果檔只含訓練窗（檔內最晚日期 2021-12-30，meta 時間戳除外）；
+  另報 b、e 未算；結果檔結構檢查後即刪，未讀任何報酬欄位。
+揭露：執行者在檢查檔案格式時曾印出 PCR_201601.csv 前 5 列原始值（2016-01-26～01-30 的成交量、未平倉量與比率），未印任何分位數或狀態，不涉報酬。
+訓練：python3 -I -B train.py 一次；結果附加在本檔 TRAIN_RESULT 段之後（train.py 見到 TRAIN_RESULT 段即拒絕重跑）。validate.py 尚未撰寫：訓練關卡有格全過才寫並送審。
