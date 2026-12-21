@@ -59,7 +59,7 @@ INPUT_LOG（S4）：寫包時先寫 INPUT_LOG.pending.csv，再把暫存目錄�
   seal      --forward F --date D --outputs <進入點輸出目錄> --assembly <ASSEMBLY.json>
   verify    --forward F [--upto D]                                走訪雜湊鏈、核對每個檔；印出鏈頭、INPUT_LOG 前段雜湊、待補日與暫收日（供 MON 寫收件檔）
 結束碼：0 成功；2 參數或規則拒絕；3 鏈、紀錄或版本帳被動過，或營收快照缺批（short）；4 記缺；5 同步失敗；6 暫收（前面有待補日）；7 兩份官方行事曆不一致或規則外的公告內容、補記日上游有日 K（R2）、上游有年度檔以外的交易日（R7）（一律停下報總監）。
-git：對上游 clone 只用 ls-tree／cat-file／rev-parse／show（--no-optional-locks、GIT_NO_LAZY_FETCH=1、-c gc.auto=0；清掉環境中 GIT_ 開頭的設定，S7）；sync 才 fetch。"""
+git：對上游 clone 只用 ls-tree／cat-file／rev-parse／show（--no-optional-locks、GIT_NO_LAZY_FETCH=1、GIT_NO_REPLACE_OBJECTS=1、-c gc.auto=0；清掉環境中 GIT_ 開頭的設定，S7）；sync 才 fetch。"""
 import sys, os, io, re, csv, gzip, html, json, hashlib, argparse, subprocess, statistics, shutil, datetime as dt
 from pathlib import Path
 
@@ -100,7 +100,7 @@ def utcnow(now=None):
 
 def git(repo, *a, inp=None, check=True):
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}           # S7
-    env.update(GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0')
+    env.update(GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1', GIT_TERMINAL_PROMPT='0')   # R1 同理（D-232 追加）：不套用 refs/replace
     r = subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', str(repo), *a], input=inp, capture_output=True, env=env)
     if check and r.returncode != 0:
         raise ArchiveError(f'git {a[0]} 失敗：{r.stderr.decode("utf-8", "replace")[:200]}')

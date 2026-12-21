@@ -217,5 +217,7 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
   改動檔 sha256（前 12 碼）：forward_entry 7daf56cf4005、fwd_inputs ee1450bf8b27、fwd_prefix 726f521eff39、fwd_archive 2c1b0faaecf8、fwd_events 0cd029b83327、
      fwd_guard e30a5e79391a、test_phase2 9fcc8d152a9e、test_forward_entry 94a89b59d744。fwd_revenue、fwd_bench 沒動（9be8bbb83b50、0ead2f63bd0a）。
   沒做：沒有對真實資料跑 forward_entry、組裝或封存工具；沒有重跑 EVENTS_VERIFY（R3 的分割容許值只用參考價取整的合成例子驗，未對真實 0050 分割事件重算）。
-  待：MON 差異核對（第一層 forward_entry 雜湊已變，H1 重跑與 8249 實測須以新版為準）。fwd_archive／fwd_events 對上游 clone 的 git 子行程仍未設
-     GIT_NO_REPLACE_OBJECTS（不在 D-232 ① 範圍；上游 clone 由本組專用，若要一併改請裁示）。
+  待：MON 差異核對（第一層 forward_entry 雜湊已變，H1 重跑與 8249 實測須以新版為準）。
+  追加（總監裁示，07:22～07:29）：fwd_archive、fwd_events 讀上游 clone 的 git 子行程也設 GIT_NO_REPLACE_OBJECTS=1；p26 加測試（上游 clone 加 refs/replace，
+     fwd_archive.blob、fwd_events.repo_files 讀到的仍是原物件）。重跑 test_phase2 7／7、test_forward_entry 19／19，fwd_guard 五支全過。
+     新雜湊：fwd_archive 4287fb7dfaf8、fwd_events a76a1bf25d85、test_phase2 e0ae382f38d6（上列其餘檔不變）。

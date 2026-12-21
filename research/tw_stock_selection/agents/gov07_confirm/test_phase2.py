@@ -7,7 +7,7 @@ N6～N8（2026-12-20）：p20 加停牌出處結構化與完整度放行程序�
 A1～A7、S1～S17、D-220 ③④（2026-12-21）：p20 加年度檔（兩所公告→排定開市日、MON 收件、兩份不一致→7）、缺日暫收與官方補件、臨時休市補記（2027-06-09）、
   沒有 0050 列須 MON 收件（S1）；p21 加休市日的除息事件順延與 e50_step 單元測試；p22 加興櫃略過、未知市場拒絕、空快照；p24 加補列收件檔（S16）與執行條件（S17）；
   p25 改為寫死 benchlib 雜湊（不再由命令列給）、加位元組碼投毒、延伸檔規則與正式模式、尾端與中段 0050 停牌（甲、乙窗）。
-R1～R7 中的 R2、R3、R5、R7（2026-12-22，D-232）：p20 加補記日上游有日 K（7）、年中新增交易日（7）、0050 事件三邊界（記缺 4）；p26 加 fwd_prefix 的 git 環境。
+R1～R7 中的 R2、R3、R5、R7（2026-12-22，D-232）：p20 加補記日上游有日 K（7）、年中新增交易日（7）、0050 事件三邊界（記缺 4）；p26 加 fwd_prefix 的 git 環境，以及 fwd_archive、fwd_events 讀上游 clone 不套用 refs/replace。
 對應：p20＝封存鏈與收件條件（設計書 T6）；p21＝T10 的合成版；p22＝T7、T20；p23＝正式格式組裝＋進入點＋SEALED_LOG；p24＝T5、T19；p25、p26＝T9、T21 的合成部分。"""
 import sys, os, csv, gzip, json, shutil, hashlib, argparse, subprocess, time
 from pathlib import Path
@@ -649,7 +649,20 @@ def main():
                 if v is not None:
                     os.environ[k] = v
         shutil.rmtree(W2); shutil.rmtree(D2)
-        return ('R5：環境設 GIT_DIR 指向誘餌倉庫、日 K 倉庫加 refs/replace → fwd_prefix.reappear 都不受影響；'
+        # R1 同理（D-232 追加）：fwd_archive、fwd_events 讀上游 clone 也不套用 refs/replace
+        import fwd_archive
+        U2 = S / 'up_r1'; shutil.copytree(UP, U2, symlinks=True); dd = days[5]; pth = f'data/universe/daily/{dd}.csv'
+        orig = up_blob(commit[dd], pth); bs = g(U2, 'rev-parse', f'{commit[dd]}:{pth}').decode().strip()
+        fake = orig.replace(b'\n', b'\n' + f'{dd}_ZZ98,{dd},ZZ98\n'.encode(), 1); hf = g(U2, 'hash-object', '-w', '--stdin', inp=fake).decode().strip()
+        g(U2, 'replace', bs, hf); assert g(U2, 'cat-file', 'blob', bs) == fake                       # 不帶變數時讀到換過的內容
+        b_ar, s_ar = fwd_archive.blob(U2, commit[dd], pth); assert b_ar == orig and s_ar == bs, 'fwd_archive 吃了 refs/replace'
+        hd = g(U2, 'rev-parse', 'HEAD').decode().strip()
+        if g(U2, 'rev-parse', f'HEAD:{pth}').decode().strip() == bs:
+            assert fwd_events.repo_files(U2, 'data/universe/daily')[dd] == orig, 'fwd_events 吃了 refs/replace'
+        else:
+            raise AssertionError(f'HEAD {hd[:12]} 的 {pth} 不是同一個物件，測試設定有誤')
+        shutil.rmtree(U2)
+        return ('R1 追加：上游 clone 加 refs/replace → fwd_archive.blob、fwd_events.repo_files 讀到的仍是原物件；R5：環境設 GIT_DIR 指向誘餌倉庫、日 K 倉庫加 refs/replace → fwd_prefix.reappear 都不受影響；'
                 f'R2（p20）：補記日上游有日 K → 7；R7（p20，{shared["r7r3"][0]}）：上游有年度檔以外的交易日 → 7；R3（p20）：{"、".join(shared["r7r3"][1])} → 記缺 4、不當掉；參考價取整的一拆四照收')
 
     for fn in (p20_archive_chain, p21_events_and_e50, p22_revenue_ledger_and_snapshots, p23_assemble_archive_and_entry, p24_prefix_three_levels, p25_bench, p26_d232_prefix_git_env):

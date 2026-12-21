@@ -18,7 +18,7 @@
     組裝工具把每日列依日期順序接成月檔；同日同代號引擎留最後一筆，所以順序固定＝（日期、代號）。
 三、減資／面額變更事件每日列（上游 data/universe/reduce/<D>.csv、parvalue/<D>.csv → date,code,prev_close,ref_price,reason）
     同一天同一代號只留一列（先減資後面額變更，留最後一筆）；面額變更的 reason 填「面額變更」；字串原樣，不經浮點。
-用法（verify；只讀，git 一律 --no-optional-locks、GIT_NO_LAZY_FETCH=1；本機沒有內容的檔列為 unreadable，不當成沒有事件）：
+用法（verify；只讀，git 一律 --no-optional-locks、GIT_NO_LAZY_FETCH=1、GIT_NO_REPLACE_OBJECTS=1；本機沒有內容的檔列為 unreadable，不當成沒有事件）：
   python3 -I -B fwd_events.py verify --daily-repo <日 K 倉庫> [--daily-repo2 <第二個倉庫>] --event-repo <有事件檔的倉庫>
       --e50-dir <raw/e50_tr_official> --twt49u-dir <raw/twt49u/twse-exright> --reduce-csv <raw/twse_reduce/twse_reduce_events.csv> --out <json>"""
 import sys, os, io, csv, gzip, json, argparse, subprocess
@@ -157,7 +157,7 @@ def state_load(text):
 # ---------------------------------------------------------------- verify：對現有封存逐位元比對（只讀）
 def _git(repo, *a, inp=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}         # S7：不沿用會改讀別的倉庫的 GIT_ 設定
-    env.update(GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0')
+    env.update(GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1', GIT_TERMINAL_PROMPT='0')   # R1 同理（D-232 追加）：不套用 refs/replace
     return subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', str(repo), *a], input=inp, capture_output=True, env=env)
 
 
