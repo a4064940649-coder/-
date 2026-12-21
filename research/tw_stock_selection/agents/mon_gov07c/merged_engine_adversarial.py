@@ -16,7 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent; AG = HERE.parent; GC = AG / 'gov07_confirm'
 sys.path.insert(0, str(GC))
 import fwd_archive, fwd_events, fwd_inputs, fwd_bench            # noqa: E402  （都不 import 引擎）
-S = Path(sys.argv[1]); T = S / 'tp2'; X = S / 'adv'
+S = Path(sys.argv[1]); T = S / 'tp2'; X = S / ('adv' if len(sys.argv) <= 2 else 'adv_part')
 if X.exists():
     shutil.rmtree(X)
 X.mkdir(parents=True)
@@ -481,6 +481,8 @@ def E6_e50_independent():
             f(); return 'accepted'
         except fwd_events.EventError as e:
             return 'refused'
+        except Exception as e:                               # noqa: BLE001
+            return 'crash ' + type(e).__name__
     _, s1, _ = fwd_events.e50_step(s0, 'd1', None, [('息', 100.0, 98.0, 2.0, 'd1')])
     out['same_event_republished_next_day'] = tryit(lambda: fwd_events.e50_step(s1, 'd2', 99.0, [('息', 100.0, 98.0, 2.0, 'd2')]))
     out['deferred_split'] = fwd_events.e50_step(fwd_events.e50_step(s0, 'd1', float('nan'), [('分割', 100.0, 25.0, float('nan'), 'd1')])[1], 'd2', 25.5, [])[0]
@@ -556,5 +558,5 @@ for fn in (E1_replace_ref, E2_meta_tamper, E3_empty_month, E4_base_day, E5_archi
     if len(sys.argv) > 2 and fn.__name__[:2] not in sys.argv[2:]:
         continue
     scen(fn)
-(S / 'merged_engine_adversarial_raw.json').write_text(json.dumps(RES, ensure_ascii=False, indent=1).replace(str(S), '<暫存根目錄>') + '\n', encoding='utf-8')
+(S / ('merged_engine_adversarial_raw.json' if len(sys.argv) <= 2 else 'merged_engine_adversarial_part.json')).write_text(json.dumps(RES, ensure_ascii=False, indent=1).replace(str(S), '<暫存根目錄>') + '\n', encoding='utf-8')
 print('done')

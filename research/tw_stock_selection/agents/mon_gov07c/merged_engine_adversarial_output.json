@@ -1,0 +1,993 @@
+{
+ "merged": {
+  "E1_replace_ref": {
+   "ls_tree_unchanged": true,
+   "fsck_rc": 0,
+   "entry": {
+    "rc": 0,
+    "out": "written 2027-08-31 84ed1bfc16a24b47aeb6d1eb949055703807fd834101700ac1514f31cabf8a1a",
+    "out_exists": true
+   },
+   "l1_rows_differ_from_baseline": 1,
+   "l1_first_diff": [
+    "2027-03-15"
+   ],
+   "l1_cols_differ_on_first": [
+    "E50O",
+    "E50C_raw"
+   ],
+   "nav_same_as_baseline": false,
+   "DETECTED": false,
+   "loose_object_exists": true,
+   "loose_object_tamper_entry": {
+    "rc": 10,
+    "out": "error 10 inputs_changed_after_assembly daily_repo_fsck",
+    "out_exists": false
+   }
+  },
+  "E2_meta_tamper": {
+   "read_B": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_meta_not_registered 2027-03:read",
+    "out_exists": false
+   },
+   "cutoff_later": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_meta_not_registered 2027-03:cutoff_utc",
+    "out_exists": false
+   },
+   "deadline_later": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_meta_not_registered 2027-03:receipt_deadline_utc",
+    "out_exists": false
+   },
+   "signal_day_other": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_meta_not_registered 2027-03:signal_day",
+    "out_exists": false
+   },
+   "format_other": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_meta_not_registered 2027-03:format",
+    "out_exists": false
+   },
+   "month_other": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_meta_not_registered 2027-03:month",
+    "out_exists": false
+   },
+   "drop_read_key": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_meta_not_registered 2027-03:read",
+    "out_exists": false
+   },
+   "snapshot_changed_meta_sha_stale": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_meta_not_registered 2027-03:snapshot_sha256",
+    "out_exists": false
+   },
+   "snapshot_and_meta_and_assembly_all_rewritten": {
+    "rc": 0,
+    "out": "written 2027-08-31 5b01e52047ad95f418838026cce276de66bf5147f0ac50576fe630948b0cb749",
+    "out_exists": true,
+    "note": "組裝目錄本身沒有外部簽章；防線＝封存鏈與 SEALED_LOG 的 assembly_sha256"
+   },
+   "chain_pack_meta_tamper_assemble": {
+    "rc": 2,
+    "out": "error assemble sha256 不符：<暫存根目錄>/adv/fw_e2/inputs/2027-04-15/rev_snap_2027-03.meta.json",
+    "err": ""
+   }
+  },
+  "E3_empty_month": {
+   "month": "2027-05",
+   "signal_day": "2027-06-11",
+   "empty_snapshot_entry": {
+    "rc": 0,
+    "out": "written 2027-08-31 8c4e806aca5cbf2744666831e7084b3b5541500286c05f676165e5e5d851b6bf",
+    "out_exists": true
+   },
+   "signal_months_baseline": [
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-06",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12",
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11",
+    "2026-12",
+    "2027-01",
+    "2027-02",
+    "2027-03",
+    "2027-04",
+    "2027-05",
+    "2027-06",
+    "2027-07"
+   ],
+   "signal_months_empty_case": [
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-06",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12",
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11",
+    "2026-12",
+    "2027-01",
+    "2027-02",
+    "2027-03",
+    "2027-04",
+    "2027-06",
+    "2027-07"
+   ],
+   "month_absent_from_signals": true,
+   "other_months_keep_lists_same": true,
+   "l1_first_diff_date": [
+    "2027-06-11"
+   ],
+   "l1_first_diff_cols": [
+    "sig",
+    "rank",
+    "X"
+   ],
+   "l1_diff_not_before_signal_day": true,
+   "trade_cols": [
+    "sig_t",
+    "ent_t",
+    "exit_t",
+    "cost",
+    "proceeds",
+    "why",
+    "shares",
+    "code",
+    "ret",
+    "pnl",
+    "hold_days",
+    "sig_date",
+    "ent_date",
+    "exit_date",
+    "market",
+    "score"
+   ],
+   "n_trades_with_this_sig_date": 0,
+   "baseline_n_trades_with_this_sig_date": 4,
+   "sig_dates_empty_case": [
+    "2027-02-12",
+    "2027-03-11",
+    "2027-04-15",
+    "2027-05-11",
+    "2027-07-13",
+    "2027-08-11"
+   ],
+   "sig_dates_baseline": [
+    "2027-02-12",
+    "2027-03-11",
+    "2027-04-15",
+    "2027-05-11",
+    "2027-06-11",
+    "2027-07-13",
+    "2027-08-11"
+   ],
+   "next_signal_day": "2027-07-13",
+   "trades_with_earlier_sig_dates_same_entry": false,
+   "overrides_rev_used": [
+    {
+     "empty_month": true,
+     "file": "rev_snap/rev_snap_2027-05.csv",
+     "month": "2027-05"
+    }
+   ],
+   "counters_keys": [
+    "avg_idle_frac",
+    "avg_npos",
+    "b_clamped",
+    "b_drop_nonexec",
+    "base_sold",
+    "blk_cap",
+    "blk_dropped",
+    "blk_limup",
+    "blk_lot",
+    "blk_min",
+    "blk_nocash",
+    "blk_noopen",
+    "buy_val",
+    "e50_cost",
+    "e50_orders",
+    "fee",
+    "minfrac_edge",
+    "n_buy",
+    "n_delist",
+    "n_sig"
+   ],
+   "meta_empty_but_rows_present": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_month_rows 2027-05:empty_month_but_rows",
+    "out_exists": false
+   },
+   "rows_removed_but_meta_not_empty": {
+    "rc": 2,
+    "out": "error 2 rev_snapshot_month_rows 2027-05",
+    "out_exists": false
+   }
+  },
+  "E4_base_day": {
+   "assemble_2027-01-20": 0,
+   "entry_default_start_2027-01-20": {
+    "rc": 2,
+    "out": "error 2 end_not_after_start 止日必須晚於起始日（基期日當天不能跑引擎：simulate_s10 結尾會除以零）",
+    "out_exists": false
+   },
+   "assemble_2027-01-29": 0,
+   "entry_default_start_2027-01-29": {
+    "rc": 2,
+    "out": "error 2 end_not_after_start 止日必須晚於起始日（基期日當天不能跑引擎：simulate_s10 結尾會除以零）",
+    "out_exists": false
+   },
+   "assemble_2027-02-01": 0,
+   "entry_default_start_2027-02-01": {
+    "rc": 0,
+    "out": "written 2027-02-01 829d96553e8f80c3864ddeeb7efec536aa82b7c4b55d954b4724b4e930cbb0c8",
+    "out_exists": true
+   },
+   "base_2027-02-01": [
+    "2027-01-29",
+    "2027-01-29",
+    true
+   ],
+   "explicit_start_2027-01-28_synthetic": {
+    "rc": 0,
+    "out": "written 2027-02-01 31d54660ff327e4088505b4f108421cf9ad74618e8ff6b30c9e90076434b4576",
+    "out_exists": true
+   },
+   "nonsynthetic_explicit_other_start": {
+    "rc": 2,
+    "out": "error 2 start_not_allowed 非基期的起始日只准合成資料，或原值 2015-07-01",
+    "out_exists": false
+   },
+   "nonsynthetic_default_base_snapshots": {
+    "rc": 0,
+    "out": "written 2027-02-01 829d96553e8f80c3864ddeeb7efec536aa82b7c4b55d954b4724b4e930cbb0c8",
+    "out_exists": true
+   },
+   "nonsynthetic_base_single": {
+    "rc": 2,
+    "out": "error 2 base_start_requires_snapshots",
+    "out_exists": false
+   }
+  },
+  "E5_archive_chain": {
+   "days": {
+    "P": "2027-02-11",
+    "N": "2027-02-12",
+    "N1": "2027-02-15",
+    "N2": "2027-02-16",
+    "N3": "2027-02-17"
+   },
+   "base_verify": {
+    "rc": 0,
+    "closures": [],
+    "held_days": [],
+    "n_packs": 24,
+    "next_due_day": "2027-02-12",
+    "upto": "2027-02-11"
+   },
+   "a_missing_then_supplied": {
+    "N_missing": {
+     "rc": 4,
+     "out": "error day 上游沒有 2027-02-12 的日 K",
+     "err": ""
+    },
+    "N1_held": {
+     "rc": 6,
+     "out": "held 2027-02-15：2027-02-12 尚未封存（待補或待認定），2027-02-15 只收件暫存、不封存、不重播",
+     "err": ""
+    },
+    "N2_held": {
+     "rc": 6,
+     "out": "held 2027-02-16：2027-02-12 尚未封存（待補或待認定），2027-02-16 只收件暫存、不封存、不重播",
+     "err": ""
+    },
+    "N1_pack_exists": false,
+    "verify": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [
+      "2027-02-15",
+      "2027-02-16"
+     ],
+     "n_packs": 24,
+     "next_due_day": "2027-02-12",
+     "upto": "2027-02-11"
+    },
+    "assemble_N2": {
+     "rc": 2,
+     "out": "error assemble 缺每日包：['2027-02-12', '2027-02-15', '2027-02-16']（共 3 日）",
+     "err": ""
+    },
+    "assemble_P": {
+     "rc": 0,
+     "out": "assembled 2027-02-11 c69a50c83ebf2142af5e204cf57e2aa37f11caf5",
+     "err": ""
+    },
+    "N1_reheld_with_rewritten_commit": {
+     "rc": 2,
+     "out": "error day 2027-02-15 已暫收（2027-02-16T01:30:00Z）；待 2027-02-12 補齊後自動封存",
+     "err": ""
+    },
+    "N_supplied": {
+     "rc": 0,
+     "out": "61150d\narchived 2027-02-15 e802e8559aba0e0c4ea84f0852ea4b8dbf67457fa6a8b1b3ba62f8951f58958b (from held)\narchived 2027-02-16 b7bb832b5da5d7744fd647f4d6a07070475700db702d8f240b448c4a0835de95 (from held)",
+     "err": ""
+    },
+    "verify_after": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [],
+     "n_packs": 27,
+     "next_due_day": "2027-02-17",
+     "upto": "2027-02-16"
+    },
+    "N1_archived_is_first_seen_version": true,
+    "N1_notes": [
+     "synthetic_completeness_min: 0.97",
+     "held_since: 2027-02-16T01:30:00Z"
+    ],
+    "chain_tail": [
+     "2027-02-11",
+     "2027-02-12",
+     "2027-02-15",
+     "2027-02-16"
+    ],
+    "chain_days_in_date_order": true,
+    "N1_rearchive_with_rewritten_commit": {
+     "rc": 2,
+     "out": "error day 2027-02-15 已封存（只追加；首見定版不重收）",
+     "err": ""
+    },
+    "assemble_N2_after": {
+     "rc": 0,
+     "out": "assembled 2027-02-16 f0aff9623b5cb9eddc6e14aeaa8b83815ee0f8d9",
+     "err": ""
+    }
+   },
+   "b_skip_attempt": {
+    "N_missing": {
+     "rc": 4,
+     "out": "error day 上游沒有 2027-02-12 的日 K",
+     "err": ""
+    },
+    "N2_direct": {
+     "rc": 6,
+     "out": "held 2027-02-16：2027-02-12 尚未封存（待補或待認定），2027-02-16 只收件暫存、不封存、不重播",
+     "err": ""
+    },
+    "N2_pack_exists": false,
+    "N_supplied": {
+     "rc": 0,
+     "out": "archived 2027-02-12 34f408ef11ae42018f496f34d60dba43a7f06f447760caa945514f8895e4a936",
+     "err": ""
+    },
+    "verify": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [
+      "2027-02-16"
+     ],
+     "n_packs": 25,
+     "next_due_day": "2027-02-15",
+     "upto": "2027-02-12"
+    },
+    "N3_before_N1": {
+     "rc": 6,
+     "out": "held 2027-02-17：2027-02-15 尚未封存（待補或待認定），2027-02-17 只收件暫存、不封存、不重播",
+     "err": ""
+    },
+    "N1_supplied": {
+     "rc": 0,
+     "out": "92359c\narchived 2027-02-16 e2ce86aab251e7aca9ee2f4d6b4d6838b794ecefb474ede045cf54b043e1694f (from held)\narchived 2027-02-17 e4a67c870a1e2d3c811efa0af57001d322f4cd1e24ca84e054fa5307f99d9abc (from held)",
+     "err": ""
+    },
+    "verify_end": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [],
+     "n_packs": 28,
+     "next_due_day": "2027-02-18",
+     "upto": "2027-02-17"
+    },
+    "chain_tail": [
+     "2027-02-11",
+     "2027-02-12",
+     "2027-02-15",
+     "2027-02-16",
+     "2027-02-17"
+    ]
+   },
+   "c_held_version_fails": {
+    "N_missing": {
+     "rc": 4,
+     "out": "error day 上游沒有 2027-02-12 的日 K",
+     "err": ""
+    },
+    "N1_held_short_version": {
+     "rc": 6,
+     "out": "held 2027-02-15：2027-02-12 尚未封存（待補或待認定），2027-02-15 只收件暫存、不封存、不重播",
+     "err": ""
+    },
+    "N2_held": {
+     "rc": 6,
+     "out": "held 2027-02-16：2027-02-12 尚未封存（待補或待認定），2027-02-16 只收件暫存、不封存、不重播",
+     "err": ""
+    },
+    "N_supplied": {
+     "rc": 0,
+     "out": "7-02-12 08f3518a071fdea65c1da87a96e9fee47c86ae9f10a5fecf4d8331a666cda9f9\nheld 2027-02-15 仍未能封存（結束碼 4）：日 K 完整度不足（上市 0.9434、上櫃 1.0000，門檻 0.97）：記缺（官方資料確實如此者，附官方出處與 MON 收件檔以 --release-low-completeness 放行）",
+     "err": ""
+    },
+    "verify": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [
+      "2027-02-15",
+      "2027-02-16"
+     ],
+     "n_packs": 25,
+     "next_due_day": "2027-02-15",
+     "upto": "2027-02-12"
+    },
+    "N1_good_commit": {
+     "rc": 0,
+     "out": "archived 2027-02-15 7225410a51a3c26f4dfb76bd26ec8d631f8cc1c1caae1ad22636506d145f6693\narchived 2027-02-16 30516b7581f69cea4f735c2019fb4fa92bcad8b3fe8957765a4e1d66cd3d7361 (from held)",
+     "err": ""
+    },
+    "verify_end": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [],
+     "n_packs": 27,
+     "next_due_day": "2027-02-17",
+     "upto": "2027-02-16"
+    },
+    "N1_notes": [
+     "synthetic_completeness_min: 0.97",
+     "held_since: 2027-02-16T01:30:00Z",
+     "held_commit_superseded",
+     "revenue_ingest_skipped_older_commit"
+    ]
+   },
+   "d_closure": {
+    "evidence_path_traversal": {
+     "rc": 2,
+     "out": "error closure 出處的存檔檔案不在 evidence/ 下：../receipts/closure_d.json",
+     "err": ""
+    },
+    "receipt_wrong_kind": {
+     "rc": 2,
+     "out": "error closure MON 收件檔的格式、種類、日期或所引雜湊不符",
+     "err": ""
+    },
+    "upstream_has_daily_for_N": true,
+    "closure_on_day_with_data": {
+     "rc": 0,
+     "out": "closure 2027-02-12 dfeac0b673c3c6ea537c2f2c8d3b262a7286d8b25db926b16ed43696d523ddd2",
+     "err": ""
+    },
+    "verify": {
+     "rc": 0,
+     "closures": [
+      "2027-02-12"
+     ],
+     "held_days": [],
+     "n_packs": 25,
+     "next_due_day": "2027-02-15",
+     "upto": "2027-02-11"
+    },
+    "N_day_after_closure": {
+     "rc": 2,
+     "out": "error day 2027-02-12 不是基準包之後的實際開市日（依年度檔扣臨時休市補記；年度檔未封存者也算不是）",
+     "err": ""
+    },
+    "N1_day": {
+     "rc": 0,
+     "out": "archived 2027-02-15 585cbe86f95ad7912c3422230dda2102f4bc9624d6fd5363c025c0355eb81617",
+     "err": ""
+    },
+    "assemble_N1": {
+     "rc": 0,
+     "out": "assembled 2027-02-15 b676c544ada2cb51872e3a9ff3c4b913f8d3281f",
+     "err": ""
+    },
+    "N_in_assembled_calendar": false,
+    "assembled_calendar_tail_equals_archive_actual_days": true
+   },
+   "e_recovery_and_offchain": {
+    "verify_with_pending_log": {
+     "rc": 3,
+     "out": "error verify INPUT_LOG 與 2027-02-11 的 MANIFEST 不符"
+    },
+    "next_day_recovers": {
+     "rc": 0,
+     "out": "archived 2027-02-12 d9f472cdff57bff2592731c48fa1a616ed8ecf0301af34670edb2c63d34e6807",
+     "err": ""
+    },
+    "verify_after": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [],
+     "n_packs": 25,
+     "next_due_day": "2027-02-15",
+     "upto": "2027-02-12"
+    },
+    "pending_gone": true,
+    "input_log_same_rows_as_untouched": true,
+    "verify_with_tmp_dir": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [],
+     "n_packs": 24,
+     "next_due_day": "2027-02-12",
+     "upto": "2027-02-11"
+    },
+    "assemble_with_tmp_dir": {
+     "rc": 2,
+     "out": "error assemble 工作目錄已存在：<暫存根目錄>/adv/work_e3",
+     "err": ""
+    },
+    "day_after_tmp_leftover": {
+     "rc": 0,
+     "out": "archived 2027-02-12 d9f472cdff57bff2592731c48fa1a616ed8ecf0301af34670edb2c63d34e6807",
+     "err": ""
+    },
+    "verify_after_tmp": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [],
+     "n_packs": 25,
+     "next_due_day": "2027-02-15",
+     "upto": "2027-02-12"
+    },
+    "offchain_closure_verify": {
+     "rc": 3,
+     "out": "error verify 雜湊鏈斷在 _closure_2027-02-11（格式、名稱或種類不符）"
+    },
+    "offchain_closure_assemble": {
+     "rc": 0,
+     "out": "assembled 2027-02-11 c69a50c83ebf2142af5e204cf57e2aa37f11caf5",
+     "err": ""
+    },
+    "offchain_closure_day": {
+     "rc": 3,
+     "out": "error day 雜湊鏈斷在 _closure_2027-02-11（格式、名稱或種類不符）",
+     "err": ""
+    }
+   },
+   "f_actual_days_year_gap": [
+    "2027-01-04"
+   ],
+   "f_actual_days_mid_year_init": [
+    "2027-07-01",
+    "2028-01-03"
+   ],
+   "g_snapshot_with_held": {
+    "signal_day": "2027-02-12",
+    "prev_missing": {
+     "rc": 4,
+     "out": "error day 上游沒有 2027-02-11 的日 K",
+     "err": ""
+    },
+    "revsnap": {
+     "rc": 0,
+     "out": "rev_snapshot 2027-01 complete (revenue_esb_skipped: files 1, rows 1)",
+     "err": ""
+    },
+    "signal_day_held": {
+     "rc": 6,
+     "out": "held 2027-02-12：2027-02-11 尚未封存（待補或待認定），2027-02-12 只收件暫存、不封存、不重播",
+     "err": ""
+    },
+    "prev_supplied": {
+     "rc": 0,
+     "out": "archived 2027-02-11 fe5cd81128d89f09f3e354d3af13599fe6fb98fae002b0587c0dfd6a16fe6619\narchived 2027-02-12 265aadb3e5c9906e8bd12d9c3ae90f46585ca2bcddc1ba22d100a9bd0b7fce41 (from held)",
+     "err": ""
+    },
+    "snapshot_in_signal_day_pack": true,
+    "snapshot_same_as_full_chain": true,
+    "verify": {
+     "rc": 0,
+     "closures": [],
+     "held_days": [],
+     "n_packs": 25,
+     "next_due_day": "2027-02-15",
+     "upto": "2027-02-12"
+    }
+   },
+   "h_signal_day_closure": {
+    "signal_day": "2027-02-12",
+    "revsnap_on_original_signal_day": {
+     "rc": 0,
+     "out": "rev_snapshot 2027-01 complete (revenue_esb_skipped: files 1, rows 0)",
+     "err": ""
+    },
+    "closure": {
+     "rc": 0,
+     "out": "closure 2027-02-12 f762b2fcfa8de298197d23725b32d9018b88632196d0fd039fcdae7cbf211e84\nvoid_snapshot rev_snap_2027-01.meta.json",
+     "err": ""
+    },
+    "void_dir": [
+     "2027-02-12_rev_snap_2027-01.csv",
+     "2027-02-12_rev_snap_2027-01.meta.json"
+    ],
+    "revsnap_on_closed_day_again": {
+     "rc": 2,
+     "out": "error revsnap 訊號日 2027-02-12 不是實際開市日（年度檔扣補記）",
+     "err": ""
+    },
+    "revsnap_on_new_signal_day": {
+     "rc": 0,
+     "out": "rev_snapshot 2027-01 complete (revenue_esb_skipped: files 1, rows 0)",
+     "err": ""
+    },
+    "day_2027-02-15": 0,
+    "day_2027-02-16": 0,
+    "day_2027-02-17": 0,
+    "day_2027-02-18": 0,
+    "verify": {
+     "rc": 0,
+     "closures": [
+      "2027-02-12"
+     ],
+     "held_days": [],
+     "n_packs": 29,
+     "next_due_day": "2027-02-19",
+     "upto": "2027-02-18"
+    },
+    "assemble": {
+     "rc": 0,
+     "out": "assembled 2027-02-18 8b5736cf613e2a39de9eadf13a8e165f6e1622cc",
+     "err": ""
+    },
+    "assembled_snapshots": [
+     {
+      "empty_month": false,
+      "month": "2027-01",
+      "pack_day": "2027-02-15"
+     }
+    ],
+    "entry": {
+     "rc": 0,
+     "out": "written 2027-02-18 5e84bbaad9bd5aa3369e87eab39476727b11bcdaf06c59f2e42837710b4ec4b5",
+     "out_exists": true
+    },
+    "signal_info": [
+     [
+      "2025-03",
+      "2025-04-11"
+     ],
+     [
+      "2025-04",
+      "2025-05-13"
+     ],
+     [
+      "2025-05",
+      "2025-06-11"
+     ],
+     [
+      "2025-06",
+      "2025-07-11"
+     ],
+     [
+      "2025-07",
+      "2025-08-12"
+     ],
+     [
+      "2025-08",
+      "2025-09-11"
+     ],
+     [
+      "2025-09",
+      "2025-10-14"
+     ],
+     [
+      "2025-10",
+      "2025-11-11"
+     ],
+     [
+      "2025-11",
+      "2025-12-11"
+     ],
+     [
+      "2025-12",
+      "2026-01-13"
+     ],
+     [
+      "2026-01",
+      "2026-02-24"
+     ],
+     [
+      "2026-02",
+      "2026-03-11"
+     ],
+     [
+      "2026-03",
+      "2026-04-13"
+     ],
+     [
+      "2026-04",
+      "2026-05-12"
+     ],
+     [
+      "2026-05",
+      "2026-06-11"
+     ],
+     [
+      "2026-06",
+      "2026-07-13"
+     ],
+     [
+      "2026-07",
+      "2026-08-11"
+     ],
+     [
+      "2026-08",
+      "2026-09-11"
+     ],
+     [
+      "2026-09",
+      "2026-10-13"
+     ],
+     [
+      "2026-10",
+      "2026-11-11"
+     ],
+     [
+      "2026-11",
+      "2026-12-11"
+     ],
+     [
+      "2026-12",
+      "2027-01-12"
+     ],
+     [
+      "2027-01",
+      "2027-02-15"
+     ]
+    ]
+   }
+  },
+  "E6_e50_independent": {
+   "days_checked": 160,
+   "rows_not_bitwise_equal": 0,
+   "first_bad": null,
+   "deferred_events": 1,
+   "assembled_tr_equals_init_plus_rows": true,
+   "same_event_republished_next_day": "refused",
+   "deferred_split": "d2,102.0",
+   "deferred_event_prev_close_mismatch": "refused",
+   "split_ratio_1_5_rounds_to_2": "accepted",
+   "dividend_ge_prev_close": "crash ZeroDivisionError",
+   "negative_dividend": "accepted"
+  },
+  "E7_bench": {
+   "baseline": {
+    "rc": 0,
+    "out": "written 2027-08-31 24d5d3ab5fe23db147618e3dc654cee0f0b9201aaf3d5ca56e6e3730808517f6",
+    "tmp_left": false
+   },
+   "same_as_data_group_run": true,
+   "poison_pyc_effective_under_import": "True",
+   "poison_pyc": {
+    "rc": 0,
+    "out": "written 2027-08-31 24d5d3ab5fe23db147618e3dc654cee0f0b9201aaf3d5ca56e6e3730808517f6",
+    "tmp_left": false,
+    "same_as_baseline": true
+   },
+   "shadow_modules_in_program_dir": {
+    "rc": 0,
+    "out": "written 2027-08-31 24d5d3ab5fe23db147618e3dc654cee0f0b9201aaf3d5ca56e6e3730808517f6",
+    "tmp_left": false,
+    "same_as_baseline": true
+   },
+   "python_env_vars": {
+    "rc": 0,
+    "out": "written 2027-08-31 24d5d3ab5fe23db147618e3dc654cee0f0b9201aaf3d5ca56e6e3730808517f6",
+    "tmp_left": false,
+    "same_as_baseline": true
+   },
+   "inputs_mode_with_substituted_default_data": {
+    "rc": 3,
+    "out": "error 3 default_data_sha_mismatch E50_FILE"
+   },
+   "inputs_nonsynthetic": {
+    "rc": 3,
+    "out": "error 3 sigma_star_not_registered σ* 凍結檔的雜湊尚未寫入本檔；正式模式只准合成資料"
+   },
+   "inputs_and_files": {
+    "rc": 2,
+    "out": "error 2 inputs_and_files_both_given"
+   },
+   "files_mode_env": {
+    "mode": "files",
+    "synthetic_inputs": false,
+    "sigma_star_registered": false,
+    "start": "2027-01-29"
+   },
+   "runtime_calls": {
+    "z = vars(benchlib)['hac_mean_t'](np.zeros(30))": {
+     "rc": 7,
+     "out": "error 7 refused_judgement_call hac_mean_t",
+     "tmp_left": false
+    },
+    "z = benchlib.b_vol.__globals__['metrics'](None, None, None)": {
+     "rc": 7,
+     "out": "error 7 refused_judgement_call metrics",
+     "tmp_left": false
+    },
+    "z = benchlib.simulate.__globals__['psr'] if 'psr' in benchli": {
+     "rc": 7,
+     "out": "error 7 refused_judgement_call judge",
+     "tmp_left": false
+    },
+    "ns9 = {}; exec(code, ns9); z = ns9['hac_mean_t'](np.zeros(30": {
+     "rc": 9,
+     "out": "error 9 exception NameError",
+     "tmp_left": false
+    }
+   }
+  }
+ },
+ "rerun_m1m9": {
+  "X0_baseline": {
+   "rc": 0,
+   "stdout": "written 2027-04-16 2a1f37f31481d3d108be6276f457e4ec9994fd237e5a4408ef6278da8c099f74",
+   "nav": "2a1f37f31481d3d1",
+   "out_exists": true,
+   "cache_exists": true
+  },
+  "X1a_engine_copy_clean": {
+   "rc": 0,
+   "stdout": "written 2027-04-16 2a1f37f31481d3d108be6276f457e4ec9994fd237e5a4408ef6278da8c099f74",
+   "nav": "2a1f37f31481d3d1",
+   "out_exists": true,
+   "cache_exists": true
+  },
+  "X1b_poisoned_pyc": {
+   "rc": 0,
+   "stdout": "written 2027-04-16 2a1f37f31481d3d108be6276f457e4ec9994fd237e5a4408ef6278da8c099f74",
+   "nav": "2a1f37f31481d3d1",
+   "out_exists": true,
+   "cache_exists": true
+  },
+  "X5_rogue_csv_py": {
+   "rc": 3,
+   "stdout": "error 3 engine_dir_shadows_module <暫存根目錄>/mon_gov07_pre/merged/m1m9/engine_copy/s4_e3_purity/cs",
+   "nav": null,
+   "out_exists": false,
+   "cache_exists": false
+  },
+  "X5b_rogue_other_stdlib_names": {
+   "rc": 0,
+   "stdout": "written 2027-04-16 2a1f37f31481d3d108be6276f457e4ec9994fd237e5a4408ef6278da8c099f74",
+   "nav": "2a1f37f31481d3d1",
+   "out_exists": true,
+   "cache_exists": true
+  },
+  "X2_tamper_file_after_assembly": {
+   "rc": 10,
+   "stdout": "error 10 inputs_changed_after_assembly etf_0050_tr.csv",
+   "nav": null,
+   "out_exists": false,
+   "cache_exists": false
+  },
+  "X2b_tamper_repo_head": {
+   "rc": 10,
+   "stdout": "error 10 inputs_changed_after_assembly daily_repo",
+   "nav": null,
+   "out_exists": false,
+   "cache_exists": true
+  },
+  "X2c_loose_object_exists": true,
+  "X2c_tamper_git_object_same_name": {
+   "rc": 10,
+   "stdout": "error 10 inputs_changed_after_assembly daily_repo_fsck",
+   "nav": null,
+   "out_exists": false,
+   "cache_exists": true
+  },
+  "X3_full_assemble_end_2026-10-22": {
+   "rc": 0,
+   "stdout": "assembled 2026-10-22 1e732d7209f4a88cff864bff01f762220bb75683"
+  },
+  "X3_full_entry_end_2026-10-22": {
+   "rc": 0,
+   "stdout": "written 2026-10-22 9f9f2496cb44479fe0686675ff68c46dfe03cc6be38013eb4c823bf2aec3eec3",
+   "nav": "9f9f2496cb44479f",
+   "out_exists": true,
+   "cache_exists": true
+  },
+  "X3_full_assemble_end_2026-06-30": {
+   "rc": 0,
+   "stdout": "assembled 2026-06-30 f6552311b05329a381a4d63cf105a061a12d1bfa"
+  },
+  "X3_full_entry_end_2026-06-30": {
+   "rc": 0,
+   "stdout": "written 2026-06-30 9c1d367987131603678f2580f11d61a4efa7497f66c31412bf06a4517cd9a72d",
+   "nav": "9c1d367987131603",
+   "out_exists": true,
+   "cache_exists": true
+  },
+  "X4_base_start_single_refused": {
+   "rc": 2,
+   "stdout": "error 2 base_start_requires_snapshots",
+   "nav": null,
+   "out_exists": false,
+   "cache_exists": false
+  },
+  "X4a_base_start_default": {
+   "rc": 0,
+   "stdout": "written 2027-04-16 2a1f37f31481d3d108be6276f457e4ec9994fd237e5a4408ef6278da8c099f74",
+   "nav": "2a1f37f31481d3d1",
+   "out_exists": true,
+   "cache_exists": true
+  },
+  "X4b_nonsynthetic_other_start": {
+   "rc": 2,
+   "stdout": "error 2 start_not_allowed 非基期的起始日只准合成資料，或原值 2015-07-01",
+   "nav": null,
+   "out_exists": false,
+   "cache_exists": false
+  },
+  "X4c_nonsynthetic_original_start_value": {
+   "rc": 5,
+   "stdout": "error 5 t0_not_start",
+   "nav": null,
+   "out_exists": false,
+   "cache_exists": true
+  },
+  "X7_tamper_file_and_fix_ASSEMBLY_json": {
+   "rc": 0,
+   "stdout": "written 2027-04-16 bcb2f49d838dcc0d669cd23340b4af7e1037f839ca09375f80269b4c39e370c5",
+   "nav": "bcb2f49d838dcc0d",
+   "out_exists": true,
+   "cache_exists": true
+  },
+  "X7_assembly_sha_in_ENV_differs_from_X0": true,
+  "X6_python_O": {
+   "rc": 0,
+   "stdout": "written 2027-04-16 2a1f37f31481d3d108be6276f457e4ec9994fd237e5a4408ef6278da8c099f74",
+   "nav": "2a1f37f31481d3d1",
+   "out_exists": true,
+   "cache_exists": true
+  }
+ },
+ "data_group_tests": {
+  "test_phase2": "6 PASS / 0 FAIL",
+  "test_forward_entry": "18 PASS / 0 FAIL"
+ }
+}
