@@ -30,8 +30,9 @@
      e. 8 個引擎函式只准直接呼叫，不得當值另存；simulate_s10 的回傳值只准直接解開成 nav, lg, st。
      f. GUARD 只准在 _make_audit 內被寫。
      g. os 只准列舉的屬性（environ、path.realpath／basename、sep、devnull、fsdecode、O_* 旗標）。
-     h. subprocess 只准兩個字面指令、各恰一次：['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/']（核對日 K 倉庫清單）與
-        ['git', '-c', 'gc.auto=0', '-C', str(REPO), 'fsck', '--full', '--strict', '--no-dangling', '--no-progress']（N1：核對物件內容與名稱相符）。
+     h. subprocess 只准三個字面指令、各恰一次：['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/']（核對日 K 倉庫清單）與
+        ['git', '-c', 'gc.auto=0', '-C', str(REPO), 'fsck', '--full', '--strict', '--no-dangling', '--no-progress']（N1：核對物件內容與名稱相符）、
+        ['git', '-c', 'gc.auto=0', '-C', str(REPO), 'for-each-ref', '--format=%(refname)']（R1，D-232：只准 refs/heads/main 一筆參照）。
      i. 模擬之後不得有任何二元運算、複合賦值、一元運算（字串相加也不行；輸出一律用 join 與 f 字串）。
   E9 （MON_REVIEW_FWD_M1M9 N3：13 個新變體漏掉的 6 個；2026-12-20 補）
      a. 屬性名稱是雙底線者只准 __file__、__version__、__name__（擋 __closure__、__truediv__、__setitem__ 等以方法名代替運算子或改寫內容的寫法）；
@@ -91,7 +92,8 @@ OSPATH_OK = {'realpath', 'basename'}
 MUTATORS = {'fill', 'put', 'itemset', 'setflags', 'sort', 'partition', 'resize', 'update', 'pop', 'popitem', 'clear', 'append', 'extend', 'insert', 'remove',
             'setdefault', 'add', 'discard', '__setitem__', '__delitem__', '__setattr__'}
 GIT_OK = ("['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/']",
-          "['git', '-c', 'gc.auto=0', '-C', str(REPO), 'fsck', '--full', '--strict', '--no-dangling', '--no-progress']")
+          "['git', '-c', 'gc.auto=0', '-C', str(REPO), 'fsck', '--full', '--strict', '--no-dangling', '--no-progress']",
+          "['git', '-c', 'gc.auto=0', '-C', str(REPO), 'for-each-ref', '--format=%(refname)']")
 DUNDER_OK = {'__file__', '__version__', '__name__'}
 E50_ATTR = {'E50', 'E50O', 'E50O_raw', 'E50C_raw'}
 SIM_KW = "{'capital': '1000000.0', 'cost': \"COSTS['strict']\", 'lock': 'False', 'sat_w': '0.7', 'sizing': \"'W10'\"}"
@@ -355,7 +357,7 @@ def check_source(src, name='<src>'):
             v.append(f'E8g L{ln} os 被另存或傳遞')
         if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'subprocess':
             if not (isinstance(par, ast.Call) and par.args and ast.unparse(par.args[0]) in GIT_OK):
-                v.append(f'E8h L{ln} subprocess 只准核對日 K 倉庫清單與 fsck 兩個指令')
+                v.append(f'E8h L{ln} subprocess 只准核對日 K 倉庫清單、fsck、參照清單三個指令')
             else:
                 n_sub.append(ast.unparse(par.args[0]))
         # ---- E9（N3）
@@ -390,7 +392,7 @@ def check_source(src, name='<src>'):
             if n_assign.get(k, 0) != want:
                 v.append(f'E8d {k[0]}.{k[1]} 賦值 {n_assign.get(k, 0)} 次（須恰 {want} 次）')
         if sorted(n_sub) != sorted(GIT_OK):
-            v.append(f'E8h subprocess 兩個字面指令須各恰一次（實際 {len(n_sub)} 次）')
+            v.append(f'E8h subprocess 三個字面指令須各恰一次（實際 {len(n_sub)} 次）')
     return sorted(set(v))
 
 

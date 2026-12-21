@@ -23,6 +23,7 @@ surge 子指令（讀進入點的兩個輸出目錄與各自的 ASSEMBLY.json）
 bench 子指令：兩個對照序列輸出目錄的 b0050_nav.csv、bvol_nav.csv 在 D′ 以前逐字相同＝PASS，否則 FAIL（沒有例外類別）。
 執行條件一致（S17）：兩次輸出的進入點雜湊、起始日、營收模式（bench：程式、benchlib、σ* 雜湊與起始日）必須相同，否則 FAIL，並記入 run_params 欄。
 每次執行在 --log（PREFIX_LOG.csv，只追加）加一列：side,end_date,prev_end_date,level0,level1,level2,status,first_diff_date,run_params,detail_sha256；細節寫 --detail json。
+git 子行程（R5，D-232）：照 S7 清掉環境中 GIT_ 開頭的設定，另設 GIT_NO_LAZY_FETCH=1、GIT_NO_REPLACE_OBJECTS=1。
 終端只印狀態一行。結束碼：PASS 類 0、FAIL 1、參數或檔案錯 2。
 用法：python3 -I -B fwd_prefix.py surge --prev <前一次輸出> --cur <這一次輸出> --prev-assembly <json> --cur-assembly <json> --cur-inputs <這一次組好的目錄>
                                         --log <PREFIX_LOG.csv> --detail <json> [--amend <json>]
@@ -58,7 +59,8 @@ def keyed_diff(a, b, key, datecol, upto, before=None):
 
 def reappear(inputs, code, after, upto):
     """code 在 (after, upto] 的日 K 內第一次出現的日期；沒有回傳 None。只讀這一次組好的日 K 倉庫。"""
-    repo = str(Path(inputs) / 'daily_repo'); env = dict(os.environ, GIT_NO_LAZY_FETCH='1')
+    repo = str(Path(inputs) / 'daily_repo'); env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}   # R5（D-232）：照 S7 清掉 GIT_ 設定
+    env.update(GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1', GIT_TERMINAL_PROMPT='0')
     ls = subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', repo, 'ls-tree', 'HEAD', 'data/universe/daily/'], capture_output=True, env=env)
     if ls.returncode != 0:
         raise ValueError('讀不到這一次的日 K 倉庫')

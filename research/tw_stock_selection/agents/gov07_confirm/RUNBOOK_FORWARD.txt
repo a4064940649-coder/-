@@ -1,6 +1,6 @@
 GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026-12-21 初版）
 適用程式：fwd_archive.py、fwd_inputs.py、forward_entry.py、fwd_bench.py、fwd_prefix.py（雜湊見 PROGRESS.txt 第十節）。
-一律 python3 -I -B；git 一律 GIT_NO_LAZY_FETCH=1、-c gc.auto=0；--now 只供測試與重建，正式排程不給。
+一律 python3 -I -B；git 一律 GIT_NO_LAZY_FETCH=1、GIT_NO_REPLACE_OBJECTS=1（D-232 R1；各程式自行設定，並清掉環境中其他 GIT_ 設定）、-c gc.auto=0；--now 只供測試與重建，正式排程不給。
 本手冊只寫程序；真實資料上第一次執行進入點與對照序列，須另有總監書面指令（D-211、D-218 ③）。
 
 一、每日排程（台北時間）
@@ -8,13 +8,16 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
   1. 交易日 D 之後第一個日曆日 09:30：
        fwd_archive.py sync --upstream <專用 clone>            → 印出 synced <FETCH_HEAD>（唯一連網的指令；失敗＝結束碼 5，不重試，記錄後人工處理）
        fwd_archive.py day --forward F --upstream R --date D --commit <上一步印出的 commit>
-     結束碼 0＝封存；4＝記缺（見第二節）；6＝暫收（前面有待補日）；7＝年度檔不一致（報總監）；3＝鏈或版本帳被動過（停下報 MON）。
+     結束碼 0＝封存；4＝記缺（見第二節；含 0050 事件邊界：息值 ≤0 或 ≥前收、分割比不是整數，D-232 R3）；6＝暫收（前面有待補日）；
+     7＝年度檔不一致，或上游有日 K 的日子不在年度檔扣補記的開市日中（年中新增交易日或與補記矛盾，D-232 R7）——一律停下報總監，不得自行補年度檔或改補記；
+     3＝鏈或版本帳被動過（停下報 MON）。
   2. 訊號日 22:10（訊號日由 fwd_revenue.signal_day 依日曆與期限例外表算出；排程表每年一月與年度檔一起產生）：
        fwd_archive.py sync …；fwd_archive.py revsnap --forward F --upstream R --month <營收月> --signal-day D --commit <FETCH_HEAD>
      結束碼 3＝缺批（short），照樣出快照；印出 empty_month＝當月一家都沒到（A6），照樣出空快照、引擎該月不換股，記入當日報告。
      快照放 revenue/pending/，隔天 09:30 隨訊號日的每日包封存。
   3. 每日包封存後：fwd_inputs.py --pack F --end D --work <新目錄> --init-repo R；forward_entry.py --end D --inputs <該目錄> --out … --cache …
-     （不給 --start：基期由日曆導出）；fwd_archive.py seal …；fwd_prefix.py surge …（前一次與這一次的輸出）。
+     （不給 --start：基期由日曆導出）。組裝工具建完日 K 倉庫、進入點讀取前（守門上膛前）各核一次：倉庫參照只准 refs/heads/main 一筆、HEAD 指向它；
+     有 refs/replace、別的分支或標籤 → 組裝拒絕／進入點結束碼 10（daily_repo_refs）（D-232 R1）；fwd_archive.py seal …；fwd_prefix.py surge …（前一次與這一次的輸出）。
      對照序列另一個行程：fwd_bench.py --end D --inputs <同一組裝目錄> --out … --sigma-star-file <凍結檔>；fwd_prefix.py bench …。
   4. 每年 12 月 1 日以前：下一年的年度檔（第二節(4)）。逾期照收，但包內記 archived_on_or_after_dec01_of_previous_year。
 
@@ -32,7 +35,8 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
       c. 認定為臨時休市：資料組寫補記檔（format GOV07C-CLOSURE-1、closure_date＝N、scope「全市場全日」、sources：兩所公告各一筆，
          或單一機關公告並標 covers_both_markets＝true；每筆含 agency、notice_date、notice_ref、archive_file、archive_sha256、retrieved_utc、
          source_location、prepared_by），存檔放 evidence/；MON 在 receipts/ 放收件檔（kind closure、date N、evidence_sha256＝補記檔的 sha256）；
-         然後 closure --forward F --upstream R --record <補記檔> --receipt <收件檔名>。
+         然後 closure --forward F --upstream R --record <補記檔> --receipt <收件檔名> --commit <sync 印出的 FETCH_HEAD>。
+         上游在該 commit（或任一暫收日記下的 commit）已有 N 的日 K → 結束碼 7、不補記，停下報總監（D-232 R2：「臨時休市」與上游資料矛盾）。
          訊號日若被認定為休市，該日已出的快照搬到 revenue/void/（不刪），由排程對新的訊號日另出。
   (3) 待認定期間只封存不重播；不得以「沒有收到日 K」自行認定休市。
   (4) 年度檔：取得當年證交所 holidaySchedule JSON 與櫃買 tradingDate JSON 原檔（存在 raw/official/… 的封存複本亦可），
@@ -40,6 +44,9 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
       （kind year_calendar、date "Y"、evidence_sha256＝scheduled_sha256）後，yearcal … --receipt <檔名>。
       兩份導出的排定開市日不同、或公告有週末開市／補行交易（規則外）→ 結束碼 7，停下報總監，不封存。
       （寫死的規則在 fwd_archive.py 檔頭；2008～2023 年櫃買公告有補行交易日，故規則只適用 2024 年以後的格式，這是刻意的停點。）
+      年度檔收件時 MON 須自己數一次該年星期六的交易日（R6：櫃買規則對 2016～2018 格式的補行交易日擋不下；現行格式已實測正確）。
+  (5) 年度檔只追加、不得重做。年中政府新增假日 → 走 (2)c 休市補記；年中新增交易日（取消假日、補行交易）→ 沒有程序可走：
+      day 偵測到上游在（最後封存日, D] 有不在開市日中的日 K 即結束碼 7，停下報總監（D-232 R7）。
 
 三、MON 的獨立重新組裝（N5）
 ------------------------------------------------------------------------------------------
@@ -78,5 +85,7 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
 
 七、已知限制（摘要；細節見 PROGRESS.txt）
 ------------------------------------------------------------------------------------------
+  D-232 未修、列為限制（登記文件照寫）：R4 白名單靜態檢查漏 4 類寫法（語法層，照舊不當防線）；R6 見第二節(4)；
+  R8 暫收日輪到自己時另給 --commit 會用新版而非暫收版（包內記 held_commit_superseded）；R9 組裝目錄無外部簽章，防線是第三節的獨立重新組裝，**每日做，不是抽查**。
   官方原始檔→日 K 轉檔程式、補列包、判定程式未實作；σ* 雜湊待 4.2 定值；利率檔的更新來源未定（正式模式用 benchlib 預設利率檔，
   其最後月份之後的利率依 benchlib.rf_daily 的既有處理）；基期必須落在 2027-01；正式模式的延伸檔只在合成組裝上測過。

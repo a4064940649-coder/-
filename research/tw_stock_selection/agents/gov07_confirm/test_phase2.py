@@ -7,6 +7,7 @@ N6～N8（2026-12-20）：p20 加停牌出處結構化與完整度放行程序�
 A1～A7、S1～S17、D-220 ③④（2026-12-21）：p20 加年度檔（兩所公告→排定開市日、MON 收件、兩份不一致→7）、缺日暫收與官方補件、臨時休市補記（2027-06-09）、
   沒有 0050 列須 MON 收件（S1）；p21 加休市日的除息事件順延與 e50_step 單元測試；p22 加興櫃略過、未知市場拒絕、空快照；p24 加補列收件檔（S16）與執行條件（S17）；
   p25 改為寫死 benchlib 雜湊（不再由命令列給）、加位元組碼投毒、延伸檔規則與正式模式、尾端與中段 0050 停牌（甲、乙窗）。
+R1～R7 中的 R2、R3、R5、R7（2026-12-22，D-232）：p20 加補記日上游有日 K（7）、年中新增交易日（7）、0050 事件三邊界（記缺 4）；p26 加 fwd_prefix 的 git 環境。
 對應：p20＝封存鏈與收件條件（設計書 T6）；p21＝T10 的合成版；p22＝T7、T20；p23＝正式格式組裝＋進入點＋SEALED_LOG；p24＝T5、T19；p25、p26＝T9、T21 的合成部分。"""
 import sys, os, csv, gzip, json, shutil, hashlib, argparse, subprocess, time
 from pathlib import Path
@@ -75,6 +76,20 @@ def main():
     nxt_after = lambda x: min(d for d in cal if d > x)
     prev_of = lambda x: max(d for d in cal if d < x)
     shared = {}
+    import datetime as _dt
+    R7DAY = next(d for d in days if d > '2027-04-01' and _dt.date.fromisoformat(d).weekday() == 0 and prev_of(d) == str(_dt.date.fromisoformat(d) - _dt.timedelta(days=3)))
+
+    def up_blob(c, path):
+        return subprocess.run(['git', '-C', str(UP), 'cat-file', 'blob', f'{c}:{path}'], capture_output=True, env=dict(fwd_inputs.GIT_ENV), check=True).stdout
+
+    def commit_with(base, path, data):
+        """合成上游：在 base commit 上加（或換）一個檔，回傳新 commit（不動分支）。"""
+        env = dict(fwd_inputs.GIT_ENV); idx = S / 'tmp_index_d232'; e2 = dict(env, GIT_INDEX_FILE=str(idx))
+        h = subprocess.run(['git', '-C', str(UP), 'hash-object', '-w', '--stdin'], input=data, capture_output=True, env=env, check=True).stdout.decode().strip()
+        subprocess.run(['git', '-C', str(UP), 'read-tree', base], env=e2, check=True, capture_output=True)
+        subprocess.run(['git', '-C', str(UP), 'update-index', '--add', '--cacheinfo', f'100644,{h},{path}'], env=e2, check=True, capture_output=True)
+        t = subprocess.run(['git', '-C', str(UP), 'write-tree'], capture_output=True, env=e2, check=True).stdout.decode().strip(); idx.unlink()
+        return subprocess.run(['git', '-C', str(UP), 'commit-tree', t, '-p', base, '-m', 'd232'], capture_output=True, env=env, check=True).stdout.decode().strip()
 
     def archive_day(F, d, ok=0, extra=(), c=None):
         return sh(*PY, AR, 'day', '--forward', F, '--upstream', UP, '--date', d, '--commit', c or commit[d], '--now', f'{nxt(d)}T01:30:00Z', '--test-completeness-min', '0.97', *extra, ok=ok)
@@ -198,18 +213,43 @@ def main():
                                  retrieved_utc=f'{prev_of(CLO)}T13:00:00Z', source_location='合成網址', prepared_by='資料組')
                 rec = dict(format='GOV07C-CLOSURE-1', closure_date=CLO, scope='全市場全日', sources=[ev['twse'], ev['tpex']])
                 RF = S / 'closure.json'
-                cl = lambda rec_, rc, ok: (RF.write_text(json.dumps(rec_, ensure_ascii=False), encoding='utf-8'),
-                                           sh(*PY, AR, 'closure', '--forward', FW, '--upstream', UP, '--record', RF, '--receipt', rc, '--now', f'{d}T02:00:00Z', ok=ok))[1]
+                cl = lambda rec_, rc, ok, c=None: (RF.write_text(json.dumps(rec_, ensure_ascii=False), encoding='utf-8'),
+                                                   sh(*PY, AR, 'closure', '--forward', FW, '--upstream', UP, '--record', RF, '--receipt', rc, '--commit', c or commit[d],
+                                                      '--now', f'{d}T02:00:00Z', ok=ok))[1]
                 cl(dict(rec, sources=[ev['twse']]), 'closure.json', 2)                                 # 只有一所的公告
                 cl(dict(rec, scope='上市'), 'closure.json', 2)                                         # 不是全市場全日
                 cl(rec, 'closure.json', 2)                                                             # 沒有 MON 收件檔
                 RF.write_text(json.dumps(rec, ensure_ascii=False), encoding='utf-8')
                 receipt(FW, 'closure.json', kind='closure', date=CLO, evidence_sha256=sha(RF))
                 cl(dict(rec, closure_date=d), 'closure.json', 2)                                       # 不是下一個應封存日
+                c_bad = commit_with(commit[d], f'data/universe/daily/{CLO}.csv', up_blob(commit[d], f'data/universe/daily/{prev_of(CLO)}.csv').replace(prev_of(CLO).encode(), CLO.encode()))
+                r = cl(rec, 'closure.json', 7, c=c_bad); assert '有日 K' in r.stdout and not (FW / 'inputs' / f'_closure_{CLO}').exists(), r.stdout   # R2：上游有該日日 K → 停
+                assert 'Traceback' not in r.stderr
                 r = cl(rec, 'closure.json', 0); assert f'closure {CLO}' in r.stdout and f'archived {d}' in r.stdout and 'from held' in r.stdout, r.stdout
                 cl(rec, 'closure.json', 2)                                                             # 不得重補
                 assert [x['closure_date'] for x in rows(FW / 'CLOSURE_LIST.csv')] == [CLO]
+                assert jload(FW / 'inputs' / f'_closure_{CLO}' / 'MANIFEST.json')['upstream_commit'] == commit[d]
+                shared['r2'] = True
                 continue
+            if d == R7DAY:                                   # D-232 R7、R3（在複本上試）
+                F5 = S / 'forward_d232'; shutil.copytree(FW, F5)
+                sat = str(_dt.date.fromisoformat(d) - _dt.timedelta(days=2)); body = up_blob(commit[d], f'data/universe/daily/{d}.csv')
+                c7 = commit_with(commit[d], f'data/universe/daily/{sat}.csv', body.replace(d.encode(), sat.encode()))
+                r = archive_day(F5, d, ok=7, c=c7); assert sat in r.stdout and '年中新增交易日' in r.stdout and not (F5 / 'inputs' / d).exists(), r.stdout
+                r = sh(*PY, AR, 'day', '--forward', F5, '--upstream', UP, '--date', sat, '--commit', c7, '--now', f'{d}T01:30:00Z', ok=7); assert '年中新增交易日' in r.stdout
+                sh(*PY, AR, 'day', '--forward', F5, '--upstream', UP, '--date', sat, '--commit', commit[d], '--now', f'{d}T01:30:00Z', ok=2)   # 上游沒有該日 → 照舊 2
+                pd5 = prev_of(d); pc = fwd_events.e50_close((F5 / 'inputs' / pd5 / f'daily_{pd5}.csv').read_bytes(), pd5); assert pc == pc and pc > 0
+                exh = 'date,stock_id,pre_close,ref_price,value,kind,open_base,limit_up,limit_down,ex_div_ref\n'
+                bad3 = {'息值＝前收': ('exright', exh + f'{d},0050,{pc!r},0.01,{pc!r},息,,,,\n'), '息值＞前收': ('exright', exh + f'{d},0050,{pc!r},0.01,{pc * 1.2!r},息,,,,\n'),
+                        '息值為負': ('exright', exh + f'{d},0050,{pc!r},{pc + 1.0!r},-1.0,息,,,,\n'),
+                        '分割比 1.5': ('etfsplit', f'date,stock_id,pre_close,ref_price\n{d},0050,{pc!r},{pc / 1.5!r}\n'),
+                        '分割比 3.6': ('etfsplit', f'date,stock_id,pre_close,ref_price\n{d},0050,{pc!r},{pc / 3.6!r}\n')}
+                for k3, (sub3, txt3) in bad3.items():
+                    r = archive_day(F5, d, ok=4, c=commit_with(commit[d], f'data/universe/{sub3}/{d}.csv', txt3.encode()))
+                    assert '事件' in r.stdout and 'Traceback' not in r.stderr and not (F5 / 'inputs' / d).exists(), (k3, r.stdout, r.stderr[-300:])
+                r = archive_day(F5, d, ok=0, c=commit_with(commit[d], f'data/universe/etfsplit/{d}.csv', f'date,stock_id,pre_close,ref_price\n{d},0050,{pc!r},{round(pc / 4, 2)!r}\n'.encode()))
+                ev4 = rows(F5 / 'inputs' / d / f'e50_events_{d}.csv')[0]; assert ev4['factor'] == '4.0', ev4      # 對照：參考價取整的一拆四照收
+                shutil.rmtree(F5); shared['r7r3'] = (sat, sorted(bad3))
             archive_day(FW, d)
         archive_day(FW, days[10], ok=2)                      # 已封存的日子不得重收（首見定版）
         v = json.loads(sh(*PY, AR, 'verify', '--forward', FW, ok=0).stdout)
@@ -581,7 +621,38 @@ def main():
                 f'benchlib 旁放投毒位元組碼（import 會載入）→ 結果逐位元相同；benchlib 雜湊寫死、不符 → 3；'
                 f'{len(env["replaced_functions"])} 個統計與判定函式被換成拒絕函式，5 種呼叫全部被拒（7）；基期非交易日、輸出已存在、禁讀目錄 → 拒絕')
 
-    for fn in (p20_archive_chain, p21_events_and_e50, p22_revenue_ledger_and_snapshots, p23_assemble_archive_and_entry, p24_prefix_three_levels, p25_bench):
+    def p26_d232_prefix_git_env():
+        """R5（D-232）：fwd_prefix 的 git 子行程清掉 GIT_ 設定、不套用 refs/replace。"""
+        import fwd_prefix
+        w = shared['w']; W2 = S / 'work_r5'; shutil.copytree(w, W2); repo = W2 / 'daily_repo'
+        plain = {k: v for k, v in fwd_inputs.GIT_ENV.items() if k != 'GIT_NO_REPLACE_OBJECTS'}
+        g = lambda rp, *x, inp=None: subprocess.run(['git', '-c', 'gc.auto=0', '-C', str(rp), *x], input=inp, capture_output=True, env=plain, check=True).stdout
+        ls = g(repo, 'ls-tree', 'HEAD', 'data/universe/daily/').decode().strip().split('\n'); dl = ls[-1].split('\t')[1].rsplit('/', 1)[1][:10]; old = ls[-1].split()[2]
+        assert fwd_prefix.reappear(W2, 'ZZ99', '2000-01-01', '2099-12-31') is None
+        new = g(repo, 'cat-file', 'blob', old) + f'{dl}_ZZ99,{dl},ZZ99\n'.encode(); h = g(repo, 'hash-object', '-w', '--stdin', inp=new).decode().strip()
+        D2 = S / 'decoy_repo'; shutil.copytree(repo, D2)                   # 誘餌倉庫：最後一日多一列 ZZ99
+        t = g(D2, 'mktree', inp=f'100644 blob {h}\t{dl}.csv\n'.encode()).decode().strip()
+        for sub in ('daily', 'universe', 'data'):
+            t = g(D2, 'mktree', inp=f'040000 tree {t}\t{sub}\n'.encode()).decode().strip()
+        g(D2, 'update-ref', 'refs/heads/main', g(D2, 'commit-tree', t, '-m', 'decoy').decode().strip())
+        saved = {k: os.environ.get(k) for k in ('GIT_DIR', 'GIT_NO_REPLACE_OBJECTS')}
+        try:
+            os.environ['GIT_DIR'] = str(D2); os.environ.pop('GIT_NO_REPLACE_OBJECTS', None)
+            assert subprocess.run(['git', '-C', str(repo), 'ls-tree', 'HEAD', 'data/universe/daily/'], capture_output=True).stdout.count(b'\n') == 1   # GIT_DIR 確實會改讀誘餌
+            assert fwd_prefix.reappear(W2, 'ZZ99', '2000-01-01', '2099-12-31') is None, '沿用了環境中的 GIT_DIR'
+            del os.environ['GIT_DIR']
+            g(repo, 'replace', old, h); assert g(repo, 'cat-file', 'blob', old) == new                 # refs/replace 在不帶變數時生效
+            assert fwd_prefix.reappear(W2, 'ZZ99', '2000-01-01', '2099-12-31') is None, '吃了 refs/replace'
+        finally:
+            for k, v in saved.items():
+                os.environ.pop(k, None)
+                if v is not None:
+                    os.environ[k] = v
+        shutil.rmtree(W2); shutil.rmtree(D2)
+        return ('R5：環境設 GIT_DIR 指向誘餌倉庫、日 K 倉庫加 refs/replace → fwd_prefix.reappear 都不受影響；'
+                f'R2（p20）：補記日上游有日 K → 7；R7（p20，{shared["r7r3"][0]}）：上游有年度檔以外的交易日 → 7；R3（p20）：{"、".join(shared["r7r3"][1])} → 記缺 4、不當掉；參考價取整的一拆四照收')
+
+    for fn in (p20_archive_chain, p21_events_and_e50, p22_revenue_ledger_and_snapshots, p23_assemble_archive_and_entry, p24_prefix_three_levels, p25_bench, p26_d232_prefix_git_env):
         test(fn)
     nfail = sum(1 for r in RESULTS if r[1] == 'FAIL')
     print(f'\n彙總：{len(RESULTS) - nfail} PASS、{nfail} FAIL')

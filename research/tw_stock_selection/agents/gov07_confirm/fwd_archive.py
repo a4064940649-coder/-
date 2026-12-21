@@ -25,6 +25,7 @@ MANIFEST.json（UTF-8、鍵排序、indent 1、結尾換行）：{"format":"GOV0
   排定開市日的寫死規則：證交所公告該年各日中，名稱含「開始交易」或「最後交易」者為開市標記，其餘所列日期（含「市場無交易，僅辦理結算交割」）為休市；
   另把開市標記列說明中「M月D日…市場無交易」所列日期也算休市；排定開市日＝該年週一至週五扣掉休市日。公告列有週末交易或「補行交易」→ 停下（結束碼 7）。
   櫃買公告以同一規則（另含股票交易系統最後交易日列說明中的僅給付結算日）導出；兩份排定開市日不同 → 停下報總監（結束碼 7），不封存。
+  年中新增交易日（R7，D-232；年度檔只追加、不得重做，沒有路可走）：day 發現上游在（最後封存日, D] 有日 K、而該日不在年度檔扣補記的開市日中（已有年度檔的年份）→ 停（7）報總監。
 缺日與補齊（A2；9.2(c)；D-218 ②(b)）：每日包只能依實際開市日的順序封存，不得跳日。下一個應封存日 N 收件不過＝記缺（結束碼 4）；
   其後的日子 D 照常每天執行 day：記暫收（held/，結束碼 6）並做營收收件，但不封存、不重播（組裝因缺包而停＝待認定期間只封存不重播）。
   N 的補齊有三條路：(1) 上游補上，day --date N --commit <新 commit>；(2) 官方原始來源補件：day --date N --official-dailyk <出處 JSON>
@@ -50,13 +51,14 @@ INPUT_LOG（S4）：寫包時先寫 INPUT_LOG.pending.csv，再把暫存目錄�
   sync      --upstream <專用 clone>                              git fetch（唯一會連網的指令）；印出 FETCH_HEAD，排程以它為 --commit（S2）
   init      --forward F --upstream R --commit C --init-end D --calendar … --twt49u-dir … --reduce-csv … --deadline-dir … --e50-dir … --twii … --rev-base …
   yearcal   --forward F --year Y --twse <json> --tpex <json> (--preview | --receipt <receipts/ 下檔名>)   年度檔（--preview 只印導出清單的 sha256，給 MON 寫收件檔）
-  closure   --forward F --upstream R --record <補記 JSON> --receipt <receipts/ 下檔名>                     臨時休市補記（GOV07C-CLOSURE-1）
+  closure   --forward F --upstream R --record <補記 JSON> --receipt <receipts/ 下檔名> --commit C          臨時休市補記（GOV07C-CLOSURE-1）
+            （R2，D-232：上游在 C 或任一暫收日記下的 commit 有該日日 K → 停（7）報總監，不補記）
   day       --forward F --upstream R --date D --commit C [--allow-no-0050 …] [--release-low-completeness …] [--official-dailyk …]
             （--commit 必填（S2）；D 有暫收紀錄時可省略，取暫收時的 commit。同時做營收版本帳的每日收件）
   revsnap   --forward F --upstream R --month M --signal-day D --commit C   訊號日台北 22:10：營收收件＋出該月快照（放 revenue/pending/，隨訊號日的每日包封存）
   seal      --forward F --date D --outputs <進入點輸出目錄> --assembly <ASSEMBLY.json>
   verify    --forward F [--upto D]                                走訪雜湊鏈、核對每個檔；印出鏈頭、INPUT_LOG 前段雜湊、待補日與暫收日（供 MON 寫收件檔）
-結束碼：0 成功；2 參數或規則拒絕；3 鏈、紀錄或版本帳被動過，或營收快照缺批（short）；4 記缺；5 同步失敗；6 暫收（前面有待補日）；7 兩份官方行事曆不一致或規則外的公告內容（報總監）。
+結束碼：0 成功；2 參數或規則拒絕；3 鏈、紀錄或版本帳被動過，或營收快照缺批（short）；4 記缺；5 同步失敗；6 暫收（前面有待補日）；7 兩份官方行事曆不一致或規則外的公告內容、補記日上游有日 K（R2）、上游有年度檔以外的交易日（R7）（一律停下報總監）。
 git：對上游 clone 只用 ls-tree／cat-file／rev-parse／show（--no-optional-locks、GIT_NO_LAZY_FETCH=1、-c gc.auto=0；清掉環境中 GIT_ 開頭的設定，S7）；sync 才 fetch。"""
 import sys, os, io, re, csv, gzip, html, json, hashlib, argparse, subprocess, statistics, shutil, datetime as dt
 from pathlib import Path
@@ -392,6 +394,15 @@ def next_due(ch):
     return next((d for d in act if d > last), None), act, last
 
 
+def unscheduled_upstream_days(upstream, commit, ch, lo, hi):
+    """R2、R7（D-232）：上游該 commit 在 (lo, hi] 有日 K、卻不是實際開市日（年度檔扣補記）的日子；只看已有年度檔的年份。"""
+    st = calendar_state(ch); act = set(actual_days(st, None))
+    ls = git(upstream, 'ls-tree', commit, 'data/universe/daily/').stdout.decode().strip()
+    names = [l.split('\t')[1].rsplit('/', 1)[1] for l in ls.split('\n')] if ls else []
+    return sorted(n[:10] for n in names if n.endswith('.csv') and DATE_RE.match(n[:10]) and lo < n[:10] <= hi
+                  and n[:10] not in act and int(n[:4]) in st['years'])
+
+
 # ---------------------------------------------------------------- 出處與收件
 def official_source(F, path, fmt, D, keys=SOURCE_KEYS):
     """N7、N8：結構化官方出處。回傳 (出處 dict, (封存檔名, 存檔檔案 bytes))。任何不符即拒絕（結束碼 4＝當日記缺）。"""
@@ -588,11 +599,17 @@ def cmd_closure(a):
     ch = chain(F); N, act, last = next_due(ch)
     if D != N:
         raise ArchiveError(f'只能補記下一個應封存日 {N}（{D} 不是）')
+    commit = git(a.upstream, 'rev-parse', a.commit).stdout.decode().strip()
+    hd = sorted((F / 'held').glob('*.json')) if (F / 'held').is_dir() else []
+    for c in [commit] + [json.loads(h.read_text(encoding='utf-8'))['upstream_commit'] for h in hd]:   # R2（D-232）：上游有該日日 K → 停
+        if git(a.upstream, 'ls-tree', c, f'data/universe/daily/{D}.csv').stdout.strip():
+            raise ArchiveError(f'補記日 {D} 上游（commit {c[:12]}）有日 K：與「臨時休市」矛盾，停下報總監', 7)
     rsha, rf = mon_receipt(F, a.receipt, 'closure', D, sha_b(rb), code=2)
     files = [(f'closure_{D}.json', rb, str(a.record)), rf + ('receipts/',)] + [x + ('evidence/',) for x in ev]
     if len({x[0] for x in files}) != len(files):
         raise ArchiveError('補記用了同名的存檔檔案')
-    msha, _ = write_pack(F, f'_closure_{D}', 'closure', files, dict(closure_date=D, sources=srcs, mon_receipt_sha256=rsha, notes=[]), ch[-1][3], now)
+    msha, _ = write_pack(F, f'_closure_{D}', 'closure', files, dict(closure_date=D, sources=srcs, mon_receipt_sha256=rsha, notes=[]), ch[-1][3], now,
+                         a.upstream, commit)
     append(F / 'CLOSURE_LIST.csv', CLOSURE_COLS, [D, sha_b(rb), Path(a.receipt).name, rsha, msha, now])
     out = [f'closure {D} {msha}']
     pend = F / 'revenue' / 'pending'                         # 訊號日被認定為休市：該日的快照作廢（只搬不刪），由排程對新的訊號日另出
@@ -746,6 +763,8 @@ def cmd_day(a):
     F = Path(a.forward); now = utcnow(a.now); D = a.date; recover(F)
     ch = chain(F); N, act, last = next_due(ch)
     if D not in act:
+        if a.commit and D > last and unscheduled_upstream_days(a.upstream, git(a.upstream, 'rev-parse', a.commit).stdout.decode().strip(), ch, last, D)[-1:] == [D]:
+            raise ArchiveError(f'{D} 上游有日 K 卻不在年度檔導出的開市日（年中新增交易日或與補記矛盾）：停下報總監', 7)    # R7（D-232）
         raise ArchiveError(f'{D} 不是基準包之後的實際開市日（依年度檔扣臨時休市補記；年度檔未封存者也算不是）')
     if D <= last:
         raise ArchiveError(f'{D} 已封存（只追加；首見定版不重收）')
@@ -755,6 +774,9 @@ def cmd_day(a):
     if not commit:
         raise ArchiveError('--commit 必填（S2：排程以 sync 印出的 FETCH_HEAD 為準，不讀上游 HEAD）')
     commit = git(a.upstream, 'rev-parse', commit).stdout.decode().strip()
+    extra = unscheduled_upstream_days(a.upstream, commit, ch, last, D)
+    if extra:                                                # R7（D-232）：年中新增交易日（或補記日上游其實有日 K）沒有路可走 → 停
+        raise ArchiveError(f'上游在 {extra[:5]} 有日 K，卻不在年度檔導出的開市日（年中新增交易日或與補記矛盾）：停下報總監', 7)
     if D != N:                                               # A2：前面有待補日 → 暫收，不封存、不跳日
         if held:
             raise ArchiveError(f'{D} 已暫收（{held["held_utc"]}）；待 {N} 補齊後自動封存')
@@ -847,7 +869,7 @@ def main():
         p.add_argument(k, required=True)
     p.add_argument('--receipt'); p.add_argument('--preview', action='store_true'); p.add_argument('--now')
     p = sub.add_parser('closure')
-    for k in ('--forward', '--upstream', '--record', '--receipt'):
+    for k in ('--forward', '--upstream', '--record', '--receipt', '--commit'):
         p.add_argument(k, required=True)
     p.add_argument('--now')
     p = sub.add_parser('day')

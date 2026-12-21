@@ -24,7 +24,7 @@
   6　前推段 0050 含息序列缺值而當日 0050 有成交；　7　載入了禁用模組；
   8　稽核掛鉤當場擋下：開了輸入、快取、輸出、13 個引擎檔以外的檔，列了別的目錄，改名／刪除／連結／另起行程等；
   10　組裝之後輸入被改：輸入目錄各檔 sha256 或日 K 倉庫清單與 ASSEMBLY.json 所記不符，或多了、少了檔；日 K 倉庫 git fsck 不過
-      （N1：物件內容被改而名稱不變）；　9　其他例外（含引擎自己丟的）。
+      （N1：物件內容被改而名稱不變）；日 K 倉庫的參照不是恰好 refs/heads/main 一筆、或 HEAD 不指向它（R1，D-232：refs/replace 等一律拒絕，daily_repo_refs）；　9　其他例外（含引擎自己丟的）。
 輸出（--out；全部寫完才改名成正式目錄）：nav.csv、state.csv、trades.csv、fills.csv、signals.json、counters.json、
   l1.csv（前綴檢查用的逐日中間量雜湊；N4 起 0050 含息四欄也只寫每日數值的雜湊前 16 碼，不寫原始數值）、
   OVERRIDES.json、ENV.json。終端只印「written <止日> <nav.csv 的 sha256>」或「error <碼> <名稱>」，不印任何淨值或報酬。
@@ -37,6 +37,7 @@
   另把 E0 路徑不讀的 4 個外部路徑（cslib.E50_CSV、cslib.PEAD、cslib.DISP_CSV、s4lib.STOCK_LIST）指到不存在的路徑。其他一律不覆寫；每個屬性只賦值一次
   （快照模式逐月改 stlib.REV_CSV 例外，逐次記入 OVERRIDES.json）。
 制度變動（漲跌幅、稅費率等）：期中生效者依 D-197 ⑧ 改檔並由 MON 重播驗證；本程式不處理。
+git 環境（S7、R1）：檔頭清掉環境中 GIT_ 開頭的設定後設 GIT_NO_REPLACE_OBJECTS=1；本程式與引擎起的 git 子行程都沿用這個環境。
 已知限制：引擎載入後到結束前之間仍可能有人「換檔再換回」（import 後與結束前各驗一次雜湊，中間不驗；fsck 在守門上膛前做一次，之後的竄改同屬此類）。
   本程式保證的是「實際輸入與 ASSEMBLY.json 一致」；輸入目錄與 ASSEMBLY.json 被一起改時本程式不會發現——ASSEMBLY.json 與封存鏈一致，
   由 MON 以封存獨立重新組裝、核對 SEALED_LOG 所記組裝檔雜湊（N5；RUNBOOK_FORWARD 第三節）。「合成資料」旗標是包自己宣告的，只擋誤用、擋不了故意標錯（N5）。"""
@@ -47,6 +48,7 @@ for _k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXP
     os.environ[_k] = '1'
 for _k in [k for k in os.environ if k.startswith('GIT_')]:                                           # 引擎的 git 子行程沿用本行程環境：清掉會改讀別的倉庫的設定
     del os.environ[_k]
+os.environ['GIT_NO_REPLACE_OBJECTS'] = '1'                                                            # R1（D-232）：所有 git 子行程（含引擎的）不套用 refs/replace
 
 T_BEGIN = time.time()
 HERE = Path(__file__).resolve().parent
@@ -281,6 +283,9 @@ def run(a):
                         capture_output=True, env=dict(os.environ, GIT_NO_LAZY_FETCH='1'))   # N1：物件內容須與名稱（sha1）相符；守門上膛前做
     if fk.returncode != 0:
         raise Refuse(10, 'inputs_changed_after_assembly', 'daily_repo_fsck')
+    rf = subprocess.run(['git', '-c', 'gc.auto=0', '-C', str(REPO), 'for-each-ref', '--format=%(refname)'], capture_output=True)   # R1（D-232）：只准 refs/heads/main 一筆參照
+    if rf.returncode != 0 or rf.stdout != b'refs/heads/main\n' or (REPO / 'HEAD').read_bytes() != b'ref: refs/heads/main\n':
+        raise Refuse(10, 'inputs_changed_after_assembly', 'daily_repo_refs')
     guard_on(INP, CACHE, TMPOUT, AG, OUT)
     # MON 預審 M2：日 K 倉庫 HEAD 的檔名與 blob 清單須等於組裝時所記
     ls = subprocess.run(['git', '-C', str(REPO), 'ls-tree', 'HEAD', 'data/universe/daily/'], capture_output=True)

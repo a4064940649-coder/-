@@ -11,6 +11,7 @@
     事件日不是 0050 成交日（A5，D-218；臨時休市日、0050 停牌日、週末等）：事件**順延**到其後第一個 0050 成交日套用，倍數照乘，
     並以事件的前收核對前一成交日收盤；順延中的事件記在狀態檔的 pending。兩個以上事件在同一個成交日之前累積：丟錯（不猜）。
     事件的前收與前一成交日收盤不符（差 ≥ 1e-9）：丟錯，不出列。分割倍數 round(前收 ÷ 參考價) 必須是 ≥ 2 的整數（S9：反分割或比值不足即丟錯）。
+    R3（D-232）：息值須 > 0 且 < 前收；分割比與最近整數的相對差須 ≤ SPLIT_TOL（1.5 之類不四捨五入照收）；前收、參考價須為正數。不符一律丟錯（封存工具記缺、結束碼 4）。
     0050 收盤以 stock_id 欄找（S8；不靠 key 欄字樣），與 fwd_archive 判斷有沒有 0050 列用同一欄；同一檔兩列 0050 即丟錯。
 二、除權息事件每日列（上游 data/universe/exright/<D>.csv → TWT49U 封存格式 date,code,prev_close,ref_price,value,type）
     規則同 agents/eng_audit_fixes_2026-11/convert_exright.py：數字只做字串處理（去尾端 0），列依（日期、代號）排序。
@@ -25,6 +26,9 @@ from pathlib import Path
 
 TW_HEADER = 'date,code,prev_close,ref_price,value,type'
 RD_HEADER = 'date,code,prev_close,ref_price,reason'
+
+
+SPLIT_TOL = 1e-3                                             # R3：分割比與最近整數的相對差上限（參考價依升降單位取整，0050 一拆四約 5e-5）
 
 
 class EventError(Exception):
@@ -119,11 +123,16 @@ def e50_step(state, day, close, events):
         k, pc, ref, val, evday = allev[0]
         if state['prev_close'] is None or abs(pc - state['prev_close']) >= 1e-9:
             raise EventError(f'{day} 0050 事件（{evday}）的前收 {pc} 與前一成交日收盤 {state["prev_close"]} 不符')
+        if not (pc == pc and pc > 0):
+            raise EventError(f'{evday} 0050 事件的前收 {pc} 不是正數')
         if k == '分割':
-            f = float(round(pc / ref))
-            if not f >= 2.0:
-                raise EventError(f'{evday} 0050 分割倍數 round({pc}/{ref}) 不是 ≥ 2 的整數')
+            r = pc / ref if ref == ref and ref > 0 else float('nan')
+            f = float(round(r)) if r == r and r < 1e6 else float('nan')
+            if not (f >= 2.0 and abs(r - f) <= SPLIT_TOL * f):           # R3（D-232）：比值須貼近整數，不四捨五入（1.5 不收）
+                raise EventError(f'{evday} 0050 分割比 {pc}/{ref} 不是 ≥ 2 的整數（容許相對差 {SPLIT_TOL}）')
         else:
+            if not (val == val and 0 < val < pc):                        # R3（D-232）：息值須 > 0 且 < 前收（否則記缺，不除以零、不收負息）
+                raise EventError(f'{evday} 0050 息值 {val} 不在（0, 前收 {pc}）之間')
             f = pc / (pc - val)
         evrow = dict(date=day, kind=k, prev_close=pc, ref_price=ref, value='' if val != val else val, factor=repr(f), event_date=evday)
     cum = state['cum'] * f

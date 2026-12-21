@@ -23,12 +23,12 @@
   每日包內的事件列：事件日須在（前一個實際開市日, 該包日期]（A5：臨時休市日的事件檔隨其後第一個交易日收件）。
   營收快照 meta 的 empty_month（A6）：當月一家都沒到的空快照照收，進入點另行處理。
   --init-repo：基準包若以 _init/daily_blobs.csv（name,blob_sha）表示日 K，從這個倉庫以 git cat-file 讀出（只讀；--no-optional-locks）。
-本程式不 import 引擎、不算任何數字；只搬檔、核對 sha256、建 git 物件。git 一律 GIT_NO_LAZY_FETCH=1、-c gc.auto=0、作者與時間寫固定值，
+本程式不 import 引擎、不算任何數字；只搬檔、核對 sha256、建 git 物件。git 一律 GIT_NO_LAZY_FETCH=1、GIT_NO_REPLACE_OBJECTS=1（R1）、-c gc.auto=0、作者與時間寫固定值，
 所以同一包輸入組出的 tree sha 與 commit sha 相同。"""
 import sys, os, io, csv, gzip, json, hashlib, argparse, subprocess, shutil, datetime as dt
 from pathlib import Path
 
-GIT_ENV = dict(GIT_NO_LAZY_FETCH='1', GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT='0',
+GIT_ENV = dict(GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1', GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT='0',
                GIT_AUTHOR_NAME='gov07c', GIT_AUTHOR_EMAIL='gov07c@invalid', GIT_AUTHOR_DATE='2000-01-01T00:00:00 +0000',
                GIT_COMMITTER_NAME='gov07c', GIT_COMMITTER_EMAIL='gov07c@invalid', GIT_COMMITTER_DATE='2000-01-01T00:00:00 +0000',
                PATH=os.environ.get('PATH', '/usr/bin:/bin'), LC_ALL='C')
@@ -268,6 +268,8 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
         t = git(repo, 'mktree', stdin=f'040000 tree {t}\t{sub}\n'.encode()).decode().strip()
     commit = git(repo, 'commit-tree', t, '-m', 'gov07c assembled daily').decode().strip()
     git(repo, 'update-ref', 'refs/heads/main', commit)
+    if git(repo, 'for-each-ref', '--format=%(refname)') != b'refs/heads/main\n':        # R1（D-232）：組好的倉庫只准 refs/heads/main 一筆參照
+        raise AssemblyError('日 K 倉庫的參照不是恰好 refs/heads/main 一筆')
     shutil.rmtree(blobs)
     daily_ls = sha256_bytes(git(repo, 'ls-tree', 'HEAD', 'data/universe/daily/'))   # 進入點以同一指令的輸出核對（組裝後倉庫不得被改）
 

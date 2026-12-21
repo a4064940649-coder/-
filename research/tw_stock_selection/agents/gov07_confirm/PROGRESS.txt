@@ -198,3 +198,24 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
     S17 列出全部下市回轉、比對執行條件並記 PREFIX_LOG.run_params。
     沒做：S11（除權息每日列與原轉檔程式的逐行比、EVENTS_VERIFY 重跑）——須 MON 自行核或另給指令；補列包本身仍未實作（S16 只做了收件檔核對）。
   沒有對真實資料跑引擎、進入點或對照序列；H1 重跑與 8249 下市回轉實測待 MON 核完差異、總監另給指令清單。
+
+十、D-232 ① 修正 R1、R2、R3、R5、R7（2026-12-22 台北 07:10～07:25；MON_REVIEW_MERGED 第三節）
+------------------------------------------------------------------------------------------
+  只改這五項；引擎核心報酬計算、第一層 13 檔沒動。R4／R6／R8／R9 不修，列為限制（RUNBOOK_FORWARD 第七節；登記文件請治理組照寫）。
+  R1 refs/replace：forward_entry.py 檔頭清 GIT_ 設定後設 os.environ['GIT_NO_REPLACE_OBJECTS']='1'（本程式與引擎起的 git 子行程都沿用）；
+     守門上膛前、fsck 之後加 git for-each-ref --format=%(refname)，輸出須恰為 refs/heads/main 一行、且 HEAD 檔＝ref: refs/heads/main，否則 10（daily_repo_refs）。
+     fwd_inputs.py：GIT_ENV 加 GIT_NO_REPLACE_OBJECTS=1（含從 --init-repo 以 cat-file 讀日 K）；update-ref 之後核對同一條件，不符即組裝拒絕。
+     fwd_guard.py：E8h 的字面指令清單加上這一條（兩條 → 三條，各恰一次）。
+  R2 休市補記：closure 多收必填 --commit；上游在該 commit 或任一暫收日記下的 commit 有 data/universe/daily/<N>.csv → 結束碼 7、不補記。補記包 MANIFEST 記 upstream_commit。
+  R3 0050 事件（fwd_events.e50_step）：前收須為正；息值須 0 < 息值 < 前收；分割比與最近整數的相對差 ≤ SPLIT_TOL＝1e-3（參考價依升降單位取整的一拆四約 5e-5）且 ≥ 2；
+     不符一律 EventError → 封存工具記缺（4），不再除以零當掉、不收負息、1.5 不四捨五入成 2。
+  R5 fwd_prefix.reappear 的 git 子行程：照 S7 清掉 GIT_ 設定，另設 GIT_NO_LAZY_FETCH=1、GIT_NO_REPLACE_OBJECTS=1、GIT_TERMINAL_PROMPT=0。
+  R7 年中新增交易日：day 在（最後封存日, D] 之間若上游有日 K、而該日不在年度檔扣補記的開市日中（只看已有年度檔的年份）→ 結束碼 7；
+     對這種日子直接下 day --date 也回 7（上游沒有該日日 K 的非開市日照舊 2）。
+  測試（只用合成資料；台北 07:12～07:21，峰值 154 MB）：test_phase2.py 7 PASS／0 FAIL（新增 p26；p20 加 R2、R7、R3 情境）；
+     test_forward_entry.py 19 PASS／0 FAIL（新增 t18；進入點成功 32 次）。
+  改動檔 sha256（前 12 碼）：forward_entry 7daf56cf4005、fwd_inputs ee1450bf8b27、fwd_prefix 726f521eff39、fwd_archive 2c1b0faaecf8、fwd_events 0cd029b83327、
+     fwd_guard e30a5e79391a、test_phase2 9fcc8d152a9e、test_forward_entry 94a89b59d744。fwd_revenue、fwd_bench 沒動（9be8bbb83b50、0ead2f63bd0a）。
+  沒做：沒有對真實資料跑 forward_entry、組裝或封存工具；沒有重跑 EVENTS_VERIFY（R3 的分割容許值只用參考價取整的合成例子驗，未對真實 0050 分割事件重算）。
+  待：MON 差異核對（第一層 forward_entry 雜湊已變，H1 重跑與 8249 實測須以新版為準）。fwd_archive／fwd_events 對上游 clone 的 git 子行程仍未設
+     GIT_NO_REPLACE_OBJECTS（不在 D-232 ① 範圍；上游 clone 由本組專用，若要一併改請裁示）。

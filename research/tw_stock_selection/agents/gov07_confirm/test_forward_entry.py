@@ -7,6 +7,7 @@
 t08 會把第一層 13 個檔「複製」到 scratch 再改複本的一個位元組；原檔只讀。
 與設計書 7.1、MON_DESIGN_REVIEW 第七節的對應：t01＝T1；t04、t12＝T2、T12；t02、t11＝T3；t05～t07＝T4、T14；t09＝V3 的合成版（前綴，含下市回轉歸因）；
   t03、t13＝T6 的組裝部分、T17 的合成版；t10、t16＝T9、T18 中進入點與組裝工具的部分；t14＝T15；t15＝T20 中「快照缺月報錯」。
+  R1（2026-12-22，D-232）：t18 日 K 倉庫加 refs/replace、多分支、多標籤、HEAD 改指 → 拒絕（10）。
   N1～N4（2026-12-20）：t16 加 git 物件內容被改而名稱不變（fsck）；t13、t15 加快照 meta 的讀法與截止時點；t10 加 MON 核對的 13 個變體；t02 核 l1.csv 不含原始 0050 數值。
   尚未做（下一階段或需真實資料）：T5、T19（fwd_prefix）、T7／T20 其餘（版本帳、part、缺批）、T8／T13（真實資料）、T10、T11、T16（兩台機器）、T21（對照序列）。"""
 import sys, os, csv, json, zlib, shutil, hashlib, argparse, subprocess, time
@@ -697,9 +698,38 @@ def main():
         shutil.rmtree(S / 'entry_mut')
         return '把進入點複本改成在模擬前動引擎常數（' + '、'.join(out) + '）→ 執行期斷言全部擋下（結束碼 3）；不靠靜態檢查'
 
+    def t18_replace_refs_refused():
+        """R1（D-232）：日 K 倉庫加 refs/replace（物件名稱不變、fsck 通過、清單雜湊不變）或多一個參照 → 進入點拒絕（10）；git 子行程一律 GIT_NO_REPLACE_OBJECTS=1。"""
+        base = shared['w_full']; out = []
+        plain = {k: v for k, v in fwd_inputs.GIT_ENV.items() if k != 'GIT_NO_REPLACE_OBJECTS'}       # 模擬攻擊者：不帶該變數
+        assert os.environ.get('GIT_NO_REPLACE_OBJECTS') == '1' and fwd_inputs.GIT_ENV.get('GIT_NO_REPLACE_OBJECTS') == '1'
+        g = lambda repo, *x, env=plain, inp=None: subprocess.run(['git', '-c', 'gc.auto=0', '-C', str(repo), *x], input=inp, capture_output=True, env=env, check=True).stdout
+
+        def replace_obj(w):
+            repo = w / 'daily_repo'
+            ent = g(repo, 'ls-tree', 'HEAD', 'data/universe/daily/2027-03-15.csv').decode().split()
+            old = g(repo, 'cat-file', 'blob', ent[2]); L = old.split(b'\n')
+            i = next(k for k, x in enumerate(L) if x.split(b',')[2:3] == [b'0050']); f_ = L[i].split(b','); f_[8] = b'%.2f' % (float(f_[8]) * 1.05); L[i] = b','.join(f_)
+            new = b'\n'.join(L); h = g(repo, 'hash-object', '-w', '--stdin', inp=new).decode().strip()
+            g(repo, 'replace', ent[2], h)
+            assert g(repo, 'cat-file', 'blob', ent[2]) == new                                      # 不帶變數時 git 讀到的是換過的內容
+            assert g(repo, 'cat-file', 'blob', ent[2], env=dict(plain, GIT_NO_REPLACE_OBJECTS='1')) == old
+            assert subprocess.run(['git', '-C', str(repo), 'fsck', '--full', '--strict', '--no-dangling', '--no-progress'], capture_output=True, env=plain).returncode == 0
+            assert hashlib.sha256(g(repo, 'ls-tree', 'HEAD', 'data/universe/daily/')).hexdigest() == jload(w / 'ASSEMBLY.json')['daily_ls_sha256']
+        for name, fn in (('refs/replace 換掉日 K 物件（fsck 通過、清單不變）', replace_obj),
+                         ('多一個分支參照', lambda w: g(w / 'daily_repo', 'update-ref', 'refs/heads/x', 'HEAD')),
+                         ('多一個標籤', lambda w: g(w / 'daily_repo', 'update-ref', 'refs/tags/t', 'HEAD')),
+                         ('HEAD 改指別的分支名', lambda w: (g(w / 'daily_repo', 'update-ref', 'refs/heads/y', 'HEAD'), g(w / 'daily_repo', 'update-ref', '-d', 'refs/heads/main'),
+                                                          g(w / 'daily_repo', 'symbolic-ref', 'HEAD', 'refs/heads/y')))):
+            w = S / 'work_r1'; shutil.copytree(base, w); fn(w)
+            o, c, r = C.run(w, END, ok=10); assert 'daily_repo_refs' in r.stdout, (name, r.stdout)
+            shutil.rmtree(w); out.append(name)
+        return '、'.join(out) + ' → 進入點拒絕（10，daily_repo_refs）；本行程與組裝工具的 git 環境都帶 GIT_NO_REPLACE_OBJECTS=1'
+
     for fn in (t00_generator_deterministic, t01_import_only, t02_end_to_end_full, t03_deterministic, t04_overrides_effective, t05_start_override,
                t06_all_cash_start_and_first_day_0050, t07_refusals, t08_first_layer_sha_and_bytecode, t09_prefix, t10_ast_guard, t11_independent_account,
-               t12_guard_hook_runtime, t13_assembler_blob_list_and_tamper, t14_entry_blocks_bad_daily, t15_snapshot_rules, t16_input_integrity_and_start_rules, t17_runtime_assert_before_simulation):
+               t12_guard_hook_runtime, t13_assembler_blob_list_and_tamper, t14_entry_blocks_bad_daily, t15_snapshot_rules, t16_input_integrity_and_start_rules, t17_runtime_assert_before_simulation,
+               t18_replace_refs_refused):
         test(fn)
     nfail = sum(1 for r in RESULTS if r[1] == 'FAIL')
     print(f'\n彙總：{len(RESULTS) - nfail} PASS、{nfail} FAIL；進入點成功執行 {len(RES)} 次')
