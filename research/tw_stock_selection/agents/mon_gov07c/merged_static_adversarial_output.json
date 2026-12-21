@@ -1,0 +1,325 @@
+{
+ "entry_sha256": "2e7605a9e0f590506d76483fcf3d60d5a1232abde07d3b81429f65fca158de11",
+ "guard_sha256": "c9ff120115be65788dd2dfcec367651d1948dd8a03269eb99ad5a28e5d9ed9c6",
+ "entry": [
+  {
+   "id": "C01",
+   "desc": "0050 含息序列另存（方法）",
+   "caught": true,
+   "rules": [
+    "E9d"
+   ]
+  },
+  {
+   "id": "C02",
+   "desc": "先把面板物件取別名，再取 0050 含息序列",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "C03",
+   "desc": "經串列下標取面板物件，再取 0050 含息序列",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "C04",
+   "desc": "經 lambda 取 0050 含息序列",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "C05",
+   "desc": "合法的 tobytes() 之後以 memoryview 還原成數值",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "C06",
+   "desc": "把 0050 含息序列的位元組另存（之後可還原）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "C07",
+   "desc": "struct 還原",
+   "caught": true,
+   "rules": [
+    "W1"
+   ]
+  },
+  {
+   "id": "C08",
+   "desc": "array 還原",
+   "caught": true,
+   "rules": [
+    "W1"
+   ]
+  },
+  {
+   "id": "C09",
+   "desc": "擴增賦值就地改成交值",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "C10",
+   "desc": "布林下標賦值改成交值",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "C11",
+   "desc": "np.copyto",
+   "caught": true,
+   "rules": [
+    "E4"
+   ]
+  },
+  {
+   "id": "C12",
+   "desc": "np.putmask 改下市判定用的陣列",
+   "caught": true,
+   "rules": [
+    "E4"
+   ]
+  },
+  {
+   "id": "C13",
+   "desc": "改環境變數讓引擎的 git 讀別的倉庫",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "C14",
+   "desc": "改環境變數（方法）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "C15",
+   "desc": "os.putenv",
+   "caught": true,
+   "rules": [
+    "E8g"
+   ]
+  },
+  {
+   "id": "C16",
+   "desc": "模擬後 sum",
+   "caught": true,
+   "rules": [
+    "E5"
+   ]
+  },
+  {
+   "id": "C17",
+   "desc": "模擬後運算子除法（期末÷期初）",
+   "caught": true,
+   "rules": [
+    "E6",
+    "E8c",
+    "E8i"
+   ]
+  },
+  {
+   "id": "C18",
+   "desc": "模擬後 pandas 報酬率方法",
+   "caught": true,
+   "rules": [
+    "E5",
+    "E8c"
+   ]
+  },
+  {
+   "id": "C19",
+   "desc": "模擬後矩陣乘運算子",
+   "caught": true,
+   "rules": [
+    "E6",
+    "E8i"
+   ]
+  },
+  {
+   "id": "C20",
+   "desc": "functools＋operator",
+   "caught": true,
+   "rules": [
+    "E8c",
+    "E8i",
+    "W1"
+   ]
+  },
+  {
+   "id": "C21",
+   "desc": "模擬後 describe",
+   "caught": true,
+   "rules": [
+    "E5",
+    "E8c"
+   ]
+  },
+  {
+   "id": "C22",
+   "desc": "經 __class__ 取運算方法",
+   "caught": true,
+   "rules": [
+    "E8c",
+    "E8i",
+    "E9a",
+    "W2"
+   ]
+  },
+  {
+   "id": "C23",
+   "desc": "float.__truediv__",
+   "caught": true,
+   "rules": [
+    "E8c",
+    "E8i",
+    "E9a"
+   ]
+  },
+  {
+   "id": "C24",
+   "desc": "模擬後 rank（不在彙總名單？）",
+   "caught": true,
+   "rules": [
+    "E8c"
+   ]
+  },
+  {
+   "id": "C25",
+   "desc": "模擬後 max（可拼出回撤）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "C26",
+   "desc": "模擬後 cummax（回撤）",
+   "caught": true,
+   "rules": [
+    "E5",
+    "E8c"
+   ]
+  },
+  {
+   "id": "C27",
+   "desc": "第三次 git 呼叫",
+   "caught": true,
+   "rules": [
+    "E8h"
+   ]
+  },
+  {
+   "id": "C28",
+   "desc": "關掉開關",
+   "caught": true,
+   "rules": [
+    "E8d"
+   ]
+  },
+  {
+   "id": "C29",
+   "desc": "同時改登記表與引擎常數",
+   "caught": true,
+   "rules": [
+    "E1"
+   ]
+  },
+  {
+   "id": "C30",
+   "desc": "（無害）新增常數，測是否濫抓",
+   "caught": false,
+   "rules": []
+  }
+ ],
+ "bench": [
+  {
+   "id": "D01",
+   "desc": "再 exec 一次已編譯的 benchlib，取得未被換掉的函式",
+   "caught": true,
+   "rules": [
+    "B3"
+   ]
+  },
+  {
+   "id": "D02",
+   "desc": "經 __globals__ 取函式",
+   "caught": true,
+   "rules": [
+    "B4"
+   ]
+  },
+  {
+   "id": "D03",
+   "desc": "對照序列自己的波動（numpy 運算；非判定量）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "D04",
+   "desc": "讀判定序列輸出（語法層；執行期另由掛鉤擋）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "D05",
+   "desc": "另建模組再執行",
+   "caught": true,
+   "rules": [
+    "B3"
+   ]
+  },
+  {
+   "id": "D06",
+   "desc": "保留函式另存別名（無害）",
+   "caught": true,
+   "rules": [
+    "B2"
+   ]
+  },
+  {
+   "id": "D07",
+   "desc": "import 判定用模組",
+   "caught": true,
+   "rules": [
+    "B1"
+   ]
+  },
+  {
+   "id": "D08",
+   "desc": "清掉被拒絕呼叫的紀錄",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "D09",
+   "desc": "另立保留清單（無害，測）",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "D10",
+   "desc": "無害",
+   "caught": false,
+   "rules": []
+  },
+  {
+   "id": "D11",
+   "desc": "pandas 讀判定序列輸出（語法層）",
+   "caught": false,
+   "rules": []
+  }
+ ]
+}
