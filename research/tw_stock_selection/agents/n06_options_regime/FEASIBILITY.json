@@ -1,0 +1,209 @@
+{
+ "F0_sha256sums": {
+  "n_listed": 312,
+  "n_mismatch": 0,
+  "mismatch": [],
+  "n_missing": 0
+ },
+ "F0_txo_raw_sha_in_log": 144,
+ "F0_n_txo_files": 144,
+ "F0_n_pcr_files": 144,
+ "F1_pcr": {
+  "headers": [
+   [
+    "日期",
+    "賣權成交量",
+    "買權成交量",
+    "買賣權成交量比率%",
+    "賣權未平倉量",
+    "買權未平倉量",
+    "買賣權未平倉量比率%"
+   ]
+  ],
+  "n_rows": 2916,
+  "dup_dates": 0,
+  "first": "2015-01-05",
+  "last": "2026-12-21",
+  "na_counts": {},
+  "nonpositive_rows": 0,
+  "ratio_recalc_mismatch(>0.01)": {},
+  "taiex_calendar_end": "2026-10-22",
+  "n_calendar_days_2015-01-05..min(end)": 2877,
+  "missing_vs_taiex_calendar": [
+   "2026-09-20"
+  ],
+  "extra_vs_taiex_calendar(<=taiex_end)": [],
+  "n_saturday_rows": 8,
+  "n_sunday_rows": 0,
+  "per_year_rows": {
+   "2015": 244,
+   "2016": 244,
+   "2017": 246,
+   "2018": 247,
+   "2019": 242,
+   "2020": 245,
+   "2021": 244,
+   "2022": 246,
+   "2023": 239,
+   "2024": 242,
+   "2025": 243,
+   "2026": 234
+  },
+  "PCR_2015.csv_is_html_error": true
+ },
+ "F2_vs_S121_thirdparty": {
+  "sha256": "8be8f2257d7cc84866cb05a15c1f43b37104d2134bbc77e564a5b042f15b979f",
+  "n_common_dates": 2876,
+  "n_equal_to_official_oi_ratio": 2876,
+  "n_equal_to_official_vol_ratio": 0,
+  "official_only_dates_in_overlap_range": 0,
+  "thirdparty_only_dates": 0
+ },
+ "F3_txo": {
+  "n_rows": 4448954,
+  "n_dates": 2916,
+  "first": "2015-01-05",
+  "last": "2026-12-21",
+  "header_variants": [
+   [
+    "交易日期",
+    "契約",
+    "到期月份(週別)",
+    "履約價",
+    "買賣權",
+    "開盤價",
+    "最高價",
+    "最低價",
+    "收盤價",
+    "成交量",
+    "結算價",
+    "未沖銷契約數",
+    "最後最佳買價",
+    "最後最佳賣價",
+    "歷史最高價",
+    "歷史最低價",
+    "是否因訊息面暫停交易",
+    "交易時段",
+    "漲跌價",
+    "漲跌%"
+   ],
+   [
+    "交易日期",
+    "契約",
+    "到期月份(週別)",
+    "履約價",
+    "買賣權",
+    "開盤價",
+    "最高價",
+    "最低價",
+    "收盤價",
+    "成交量",
+    "結算價",
+    "未沖銷契約數",
+    "最後最佳買價",
+    "最後最佳賣價",
+    "歷史最高價",
+    "歷史最低價",
+    "是否因訊息面暫停交易",
+    "交易時段",
+    "漲跌價",
+    "漲跌%",
+    "契約到期日"
+   ]
+  ],
+  "expiry_date_column_first_file": "TXO_daily_202512.csv.gz",
+  "sessions": {
+   "一般": 2371474,
+   "盤後": 2077480
+  },
+  "first_after_hours_date": "2017-05-16",
+  "callput_values": {
+   "買權": 2224477,
+   "賣權": 2224477
+  },
+  "expiry_code_kinds": {
+   "######W#": 711748,
+   "monthly": 3369294,
+   "######F#": 367912
+  },
+  "expiry_kind_first_date": {
+   "######W#": "2015-01-05",
+   "monthly": "2015-01-05",
+   "######F#": "2025-06-27"
+  },
+  "oi_dash_by_session": {
+   "盤後": 2077480
+  },
+  "nonempty_unparsed_lines": 0,
+  "dates_equal_pcr_dates": true,
+  "n_days_compared_with_pcr": 2916,
+  "pcr_oi_equals_sum_regular_session_oi(put&call)": 2224,
+  "first_oi_mismatch_dates": [
+   "2015-01-07",
+   "2015-01-14",
+   "2015-01-21",
+   "2015-01-28",
+   "2015-02-04",
+   "2015-02-11",
+   "2015-02-24",
+   "2015-02-25",
+   "2015-03-04",
+   "2015-03-11",
+   "2015-03-18",
+   "2015-03-25",
+   "2015-04-01",
+   "2015-04-08",
+   "2015-04-15",
+   "2015-04-22",
+   "2015-04-29",
+   "2015-05-06",
+   "2015-05-13",
+   "2015-05-20"
+  ],
+  "pcr_vol_equals_regular_only": 578,
+  "pcr_vol_equals_regular_plus_afterhours": 2916,
+  "distinct_expiries_per_day_regular(min,median,max)": [
+   5,
+   6,
+   10
+  ],
+  "missing_vs_taiex_calendar": [
+   "2026-09-20"
+  ]
+ },
+ "F4_inst": {
+  "n_rows": 4356,
+  "n_dates": 726,
+  "first": "2023-12-21",
+  "last": "2026-12-21",
+  "rows_per_date": {
+   "6": 726
+  },
+  "callput_x_identity": {
+   "CALL|自營商": 726,
+   "CALL|投信": 726,
+   "CALL|外資及陸資": 726,
+   "PUT|自營商": 726,
+   "PUT|投信": 726,
+   "PUT|外資及陸資": 726
+  },
+  "missing_vs_pcr_dates_in_range": []
+ },
+ "F5_publication_evidence": [
+  {
+   "file": "TXO_daily_202612.csv.gz",
+   "fetch_utc": "2026-12-21T08:09:35+00:00",
+   "last_date_in_file": "2026-12-21"
+  },
+  {
+   "file": "TXO_inst_callsputs_2026.csv",
+   "fetch_utc": "2026-12-21T08:11:34+00:00",
+   "last_date_in_file": "2026-12-21"
+  },
+  {
+   "file": "PCR_202612.csv",
+   "fetch_utc": "2026-12-21T08:20:09+00:00",
+   "last_date_in_file": "2026-12-21"
+  }
+ ]
+}
