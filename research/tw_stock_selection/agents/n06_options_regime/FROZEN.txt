@@ -15,4 +15,23 @@ MON 預審：agents/mon_gov07c/MON_PREREG_N06.txt（無阻擋；N06-1～N06-4 �
   train.py --dry：OI 換 w≡1、VOL 換亂數（seed 206）、DOI 換 1.5−亂數、MA_HALF 換亂數；1 條路徑；結果檔只含訓練窗（檔內最晚日期 2021-12-30，meta 時間戳除外）；
   另報 b、e 未算；結果檔結構檢查後即刪，未讀任何報酬欄位。
 揭露：執行者在檢查檔案格式時曾印出 PCR_201601.csv 前 5 列原始值（2016-01-26～01-30 的成交量、未平倉量與比率），未印任何分位數或狀態，不涉報酬。
-訓練：python3 -I -B train.py 一次；結果附加在本檔 TRAIN_RESULT 段之後（train.py 見到 TRAIN_RESULT 段即拒絕重跑）。validate.py 尚未撰寫：訓練關卡有格全過才寫並送審。
+訓練：python3 -I -B train.py 一次；結果由 train.py 附加在本檔之後（見到訓練段標記即拒絕重跑）。validate.py 尚未撰寫：訓練關卡有格全過才寫並送審。
+第一次呼叫 19:27 在 train.py 第 34 行守門斷言停下（本檔文字含訓練段標記字樣），未載入任何資料；改字後重新執行。
+
+==== TRAIN_RESULT ====
+N06 訓練期結果與凍結（2016-02～2021-12；PREREG 第六節）
+寫入時間 2026-12-21T11:28:19
+PREREG_sha256 fd3eaa5a77fe144c4ca902b64277e03b6238a61c7e358a28c1ef52d2032447c7
+results_train.json sha256 1567df634b6f80a89fed40414446f2e4d3f014acf3d257f3d59b92bca801f4f1
+FROZEN_CELL 無
+PASSED_CELLS 無
+OPT_OI_HALF：T0_MECH=不過、T0_CUR=過、T0_E0=不過、T0_MA=不過、T0_K7=不過、T0_OFF=過；對 STATIC 中位數 -1.27pp（≥+0.25pp 0/20）；對 CUR +10.69pp（20/20）；對 E0 年化 -2.48pp、Sharpe 差>0 1/20；對 MA_HALF -1.11pp（Sharpe 差中位數 -0.062）；K7 -3.03pp
+OPT_VOL_HALF：T0_MECH=不過、T0_CUR=過、T0_E0=不過、T0_MA=不過、T0_K7=不過、T0_OFF=過；對 STATIC 中位數 -0.72pp（≥+0.25pp 0/20）；對 CUR +11.13pp（20/20）；對 E0 年化 -2.11pp、Sharpe 差>0 12/20；對 MA_HALF -0.70pp（Sharpe 差中位數 -0.025）；K7 -2.10pp
+OPT_DOI_HALF：T0_MECH=不過、T0_CUR=過、T0_E0=不過、T0_MA=不過、T0_K7=不過、T0_OFF=過；對 STATIC 中位數 -1.06pp（≥+0.25pp 0/20）；對 CUR +10.62pp（20/20）；對 E0 年化 -2.41pp、Sharpe 差>0 2/20；對 MA_HALF -1.04pp（Sharpe 差中位數 -0.055）；K7 -2.60pp
+WBAR_TRAIN_STATIC_OI 0.907394609536973
+WBAR_TRAIN_STATIC_VOL 0.8953006219765031
+WBAR_TRAIN_STATIC_DOI 0.8987560469937802
+BENCH01_TARGET_VOL None（無凍結格）
+RF_LAST_MONTH 2025-11
+MAIN_CANDIDATE OPT_OI_HALF
+判定：沒有任何格全過訓練關卡 → 整題結案「不通過」，驗證期不跑（PREREG 第六節、D-229 ①）。
