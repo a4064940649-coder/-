@@ -1,0 +1,7 @@
+C4-D 開放資料真實試跑紀錄（2026-12-21，台北；依 OPENAPI_LIVE_TRIAL_PLAN.txt）
+- 窗 1（08:15 slot，08:30～08:40）：未試跑。排程延遲約 5 小時於 13:19 才送達，已超過最晚開始時刻；依計畫第一節不延後、不補跑。第二節前置因此也未在 08:20 前做。
+- 窗 2（18:30 slot）：19:20:25 核對 c4d_disp_openapi.py sha256 bde5caf67b93bcc1… 與計畫檔頭相同；IS_BD 回 0；試跑目錄與正式目錄皆不存在。
+  19:20:29 init：「已寫入 MODE forward_openapi：agents/mon_c4d_openapi/live_trial_20261221」init=0
+  19:20:29～19:20:36 指令 `python3 -I -B agents/c4d/tools/c4d_disp_openapi.py --out "$T" --slot 18:30`
+  輸出：模式 forward_openapi；時段 18:30；台北日 2026-12-21；twse ok 5 列 新鍵 5 vanished 0；tpex ok 16 列 新鍵 16 vanished 0；實際請求 2 次；結束碼 0
+  rc=0。前一程序 snap.sh 19:05 已於 19:05 完成並推送（b777ad1b）。未做第二節第 7 項離線測試（時間窗內優先）。試跑目錄依計畫不 commit。
