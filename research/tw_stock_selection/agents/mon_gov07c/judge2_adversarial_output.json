@@ -1,0 +1,511 @@
+{
+ "B1_recompute_formal": {
+  "plain": {
+   "run": {
+    "rc": 0,
+    "out": "judged formal 通過",
+    "status": "通過",
+    "stage": "post_read"
+   },
+   "diffA": 3.8745461617675197e-16,
+   "monA": true,
+   "judgeA": true,
+   "status_agrees": true,
+   "section6_A_gates_agree": true,
+   "section6_A_max_rel_diff": 1.3322676295501878e-15,
+   "eval_day": "2025-12-31",
+   "base": "2020-01-31",
+   "closures": [],
+   "deadline": "2026-01-14",
+   "report_line1": "模式：正式判定（formal）"
+  },
+  "tail2": {
+   "run": {
+    "rc": 0,
+    "out": "judged formal 通過",
+    "status": "通過",
+    "stage": "post_read"
+   },
+   "diffA": 4.3230916150332096e-16,
+   "monA": true,
+   "judgeA": true,
+   "diffB": 1.9769578286405614e-16,
+   "monB": true,
+   "judgeB": true,
+   "status_agrees": true,
+   "section6_A_gates_agree": true,
+   "section6_A_max_rel_diff": 1.3322676295501878e-15,
+   "section6_B_present": true,
+   "section6_B_gates_agree": true,
+   "eval_day": "2025-12-31",
+   "base": "2020-01-31",
+   "closures": [],
+   "deadline": "2026-01-14",
+   "report_line1": "模式：正式判定（formal）"
+  },
+  "weak": {
+   "run": {
+    "rc": 0,
+    "out": "judged formal 不通過",
+    "status": "不通過",
+    "stage": "post_read"
+   },
+   "diffA": 2.220446049250313e-16,
+   "monA": false,
+   "judgeA": false,
+   "status_agrees": true,
+   "section6_A_gates_agree": true,
+   "section6_A_max_rel_diff": 2.886579864025407e-15,
+   "eval_day": "2025-12-31",
+   "base": "2020-01-31",
+   "closures": [],
+   "deadline": "2026-01-14",
+   "report_line1": "模式：正式判定（formal）"
+  },
+  "closure_shift": {
+   "run": {
+    "rc": 0,
+    "out": "judged formal 通過",
+    "status": "通過",
+    "stage": "post_read"
+   },
+   "diffA": 2.8381587382709306e-16,
+   "monA": true,
+   "judgeA": true,
+   "status_agrees": true,
+   "section6_A_gates_agree": true,
+   "section6_A_max_rel_diff": 8.881784197001252e-16,
+   "eval_day": "2025-12-29",
+   "base": "2020-01-31",
+   "closures": [
+    "2025-12-30",
+    "2025-12-31"
+   ],
+   "deadline": "2026-01-14",
+   "report_line1": "模式：正式判定（formal）"
+  }
+ },
+ "B2_J1_previous_attacks": {
+  "rows_before_base_day|log_untouched": {
+   "rc": 3,
+   "out": "error 3 surge_not_sealed",
+   "status": null,
+   "stage": "pre_read",
+   "incomplete": null,
+   "consumed": false
+  },
+  "base_nav_not_capital|log_untouched": {
+   "rc": 3,
+   "out": "error 3 surge_not_sealed",
+   "status": null,
+   "stage": "pre_read",
+   "incomplete": null,
+   "consumed": false
+  },
+  "surge_nan_in_middle|log_untouched": {
+   "rc": 3,
+   "out": "error 3 surge_not_sealed",
+   "status": null,
+   "stage": "pre_read",
+   "incomplete": null,
+   "consumed": false
+  },
+  "surge_text_in_middle|log_untouched": {
+   "rc": 3,
+   "out": "error 3 surge_not_sealed",
+   "status": null,
+   "stage": "pre_read",
+   "incomplete": null,
+   "consumed": false
+  },
+  "rows_before_base_day|resealed": {
+   "rc": 4,
+   "out": "error 4 dates_mismatch",
+   "status": null,
+   "stage": "post_read",
+   "incomplete": null,
+   "consumed": true
+  },
+  "base_nav_not_capital|resealed": {
+   "rc": 0,
+   "out": "judged formal 未完成",
+   "status": "未完成",
+   "stage": "post_read",
+   "incomplete": [
+    "surge_base_nav_not_capital"
+   ],
+   "consumed": true
+  },
+  "surge_nan_in_middle|resealed": {
+   "rc": 0,
+   "out": "judged formal 未完成",
+   "status": "未完成",
+   "stage": "post_read",
+   "incomplete": [
+    "surge_nav_not_numeric_or_nonpositive:2022-10-06"
+   ],
+   "consumed": true
+  },
+  "surge_text_in_middle|resealed": {
+   "rc": 0,
+   "out": "judged formal 未完成",
+   "status": "未完成",
+   "stage": "post_read",
+   "incomplete": [
+    "surge_nav_not_numeric_or_nonpositive:2022-10-06"
+   ],
+   "consumed": true
+  },
+  "bench_files_swapped|log_untouched": {
+   "rc": 4,
+   "out": "error 4 header_mismatch",
+   "status": null,
+   "stage": "post_read",
+   "incomplete": null,
+   "consumed": true
+  },
+  "entry_sha_other": {
+   "rc": 3,
+   "out": "error 3 entry_sha_not_registered",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "overrides_rev_mode_single": {
+   "rc": 3,
+   "out": "error 3 surge_run_params_mismatch",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "overrides_start_2015": {
+   "rc": 3,
+   "out": "error 3 surge_run_params_mismatch",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "bench_sha_other": {
+   "rc": 3,
+   "out": "error 3 bench_run_params_mismatch",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "bench_start_other": {
+   "rc": 3,
+   "out": "error 3 bench_run_params_mismatch",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "bench_mode_files": {
+   "rc": 3,
+   "out": "error 3 bench_not_formal",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "calendar_one_day_removed": {
+   "rc": 3,
+   "out": "error 3 calendar_not_from_assembly",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "assembly_other": {
+   "rc": 3,
+   "out": "error 3 surge_not_sealed",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "sealed_log_two_ok_rows": {
+   "rc": 3,
+   "out": "error 3 surge_not_sealed",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "params_other_h0": {
+   "rc": 3,
+   "out": "error 3 params_not_registered",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "tail_list_wrong": {
+   "rc": 4,
+   "out": "error 4 tail_untraded_inconsistent",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "tail_as_int_old_format": {
+   "rc": 4,
+   "out": "error 4 tail_untraded_inconsistent",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "bench_nav_values_edited_by_hand": {
+   "untouched_status": "不通過",
+   "edited": {
+    "rc": 0,
+    "out": "judged formal 通過",
+    "status": "通過",
+    "stage": "post_read"
+   },
+   "note": "對照序列檔不在 SEALED_LOG，也沒有收件雜湊"
+  }
+ },
+ "B3_once_only_and_stages": {
+  "sequence": [
+   [
+    "before_eval",
+    {
+     "rc": 2,
+     "out": "error 2 before_evaluation_day",
+     "status": null,
+     "stage": "pre_read"
+    }
+   ],
+   [
+    "k_center_5",
+    {
+     "rc": 2,
+     "out": "error 2 k_center_below_registered",
+     "status": null,
+     "stage": "pre_read"
+    }
+   ],
+   [
+    "test_now_arg",
+    {
+     "rc": 2,
+     "out": "error 2 test_args_need_synthetic",
+     "status": null,
+     "stage": "pre_read"
+    }
+   ],
+   [
+    "env_json_missing(exception)",
+    {
+     "rc": 9,
+     "out": "error 9 exception FileNotFoundError",
+     "status": null,
+     "stage": "pre_read"
+    }
+   ],
+   [
+    "first_real_run",
+    {
+     "rc": 0,
+     "out": "judged formal 通過",
+     "status": "通過",
+     "stage": "post_read"
+    }
+   ],
+   [
+    "second_run",
+    {
+     "rc": 2,
+     "out": "error 2 already_judged",
+     "status": null,
+     "stage": "pre_read"
+    }
+   ]
+  ],
+  "log_stages": [
+   [
+    "pre_read",
+    "2",
+    "refused"
+   ],
+   [
+    "pre_read",
+    "2",
+    "refused"
+   ],
+   [
+    "pre_read",
+    "2",
+    "refused"
+   ],
+   [
+    "pre_read",
+    "9",
+    "exception"
+   ],
+   [
+    "post_read",
+    "0",
+    "通過"
+   ],
+   [
+    "pre_read",
+    "2",
+    "refused"
+   ]
+  ],
+  "pre_read_check_fires_before_nav_is_parsed": {
+   "rc": 4,
+   "out": "error 4 tail_untraded_inconsistent",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "post_read_exception_bvol_missing": {
+   "rc": 9,
+   "out": "error 9 exception FileNotFoundError",
+   "status": null,
+   "stage": "post_read",
+   "consumed": true
+  },
+  "post_read_refusal_extra_row": {
+   "rc": 4,
+   "out": "error 4 dates_mismatch",
+   "status": null,
+   "stage": "post_read",
+   "consumed": true
+  },
+  "log_unwritable_then_rerun": {
+   "first": {
+    "rc": 1,
+    "result_file_written": true,
+    "status": "通過"
+   },
+   "second": {
+    "rc": 0,
+    "out": "judged formal 通過",
+    "status": "通過"
+   },
+   "ONE_SHOT_BYPASSED": true
+  },
+  "log_deleted_then_rerun": {
+   "first": "通過",
+   "second": "通過",
+   "note": "紀錄檔是封存目錄下的一般檔，不在雜湊鏈內"
+  },
+  "killed_after_result_before_log": {
+   "first_rc": 137,
+   "result_file_written": true,
+   "log_rows_after_first": 0,
+   "second": {
+    "rc": 0,
+    "out": "judged formal 通過"
+   },
+   "ONE_SHOT_BYPASSED": true
+  }
+ },
+ "B4_rates": {
+  "later_file_revises_old_month": {
+   "rc": 0,
+   "out": "judged formal 通過",
+   "status": "通過",
+   "stage": "post_read",
+   "revisions": [
+    "2025-12:2024-03"
+   ],
+   "sources": [
+    "2025-11",
+    "2025-12"
+   ]
+  },
+  "revised_file_gives_same_statistics_as_no_revision": true,
+  "first_versions_deleted": {
+   "rc": 0,
+   "out": "judged formal 通過",
+   "status": "通過",
+   "stage": "post_read",
+   "revisions": [],
+   "statistics_changed": true,
+   "note": "rates/ 與 receipts/ 不在雜湊鏈內；刪掉首版後程式無從得知"
+  },
+  "month_dir_gap_2025-12_absent": {
+   "rc": 0,
+   "out": "judged formal 未完成",
+   "status": "未完成",
+   "stage": "post_read"
+  },
+  "needed_months_missing": {
+   "rc": 0,
+   "out": "judged formal 未完成",
+   "status": "未完成",
+   "stage": "post_read",
+   "incomplete": [
+    "rf_missing_months:2025-06,2025-07,2025-08,2025-09,2025-10,2025-11"
+   ],
+   "consumed": true
+  },
+  "no_rate_files": {
+   "rc": 0,
+   "out": "judged formal 未完成",
+   "status": "未完成",
+   "stage": "post_read",
+   "incomplete": [
+    "rate_file_missing",
+    "rf_missing_months:2019-12,2020-01,2020-02,2020-03,2020-04,2020-05"
+   ]
+  },
+  "receipt_hash_mismatch": {
+   "rc": 3,
+   "out": "error 3 rate_receipt_mismatch",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "bench_used_fewer_rate_files": {
+   "rc": 3,
+   "out": "error 3 rate_differs_from_bench",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "file_later_than_eval_month_ignored": {
+   "rc": 0,
+   "out": "judged formal 通過",
+   "status": "通過",
+   "stage": "post_read"
+  }
+ },
+ "B5_chain_and_params": {
+  "closure_list_decoy_ignored": {
+   "rc": 0,
+   "out": "judged formal 通過",
+   "status": "通過",
+   "stage": "post_read",
+   "eval_day": "2025-12-29"
+  },
+  "offchain_closure_pack": {
+   "rc": 3,
+   "out": "error 3 archive_chain_broken",
+   "status": null,
+   "stage": "pre_read",
+   "consumed": false
+  },
+  "year_file_edited": {
+   "rc": 3,
+   "out": "error 3 archive_chain_broken",
+   "status": null,
+   "stage": "pre_read"
+  },
+  "sealed_head_not_on_chain": {
+   "rc": 3,
+   "out": "error 3 surge_not_sealed",
+   "status": null,
+   "stage": "pre_read"
+  },
+  "real_program_synthetic_mode_with_synthetic_params": {
+   "rc": 0,
+   "out": "judged synthetic 通過",
+   "report_line1": "模式：合成資料測試（synthetic）——不是判定，不得引用",
+   "report_has_forbidden_phrase": false
+  },
+  "real_program_formal_mode_on_fixture": {
+   "rc": 2,
+   "out": "error 2 eval_year_file_missing",
+   "stage": "pre_read"
+  }
+ }
+}
