@@ -1,0 +1,139 @@
+{
+ "plain": {
+  "assemble_rc": 0,
+  "assemble_out": "assembled 2027-03-10 8573a210b79368e2497fec1f331acde4e20b4199",
+  "entry_rc": 0,
+  "entry_out": "written 2027-03-10 91e888262331ea3e406be",
+  "n_packs": 42,
+  "chain_kinds": [
+   "_init",
+   "_year_",
+   "day"
+  ],
+  "verify": {
+   "rc": 0,
+   "n_packs": 42,
+   "upto": "2027-03-10",
+   "next_due": "2027-03-11",
+   "held": []
+  }
+ },
+ "mid_steps": {
+  "rate_2026-12_before_yearcal": {
+   "rc": 0,
+   "out": "rate 2026-12 283e2cb343b8c7a6ee3c0bc92cde6a00c655df607366cf906b828e8f60e060fc"
+  },
+  "rate_2027-01_between_days": {
+   "rc": 0,
+   "out": "rate 2027-01 eedeb7c1568a4985513b8c7613741e2e0ff8e0983684dee008b2c853ba0a5fb8"
+  },
+  "rate_2027-01_again": {
+   "rc": 2,
+   "out": "error rate 2027-01 已封存（首版）；修正版放 rates_revised/，不得重封（D-238 ②）"
+  },
+  "rate_skip_to_2027-03": {
+   "rc": 2,
+   "out": "error rate 利率月份須逐月往後加：最後已封存 2027-01，下一份應為 2027-02"
+  },
+  "day_missing": 4,
+  "next_day_held": 6,
+  "rate_2027-02_while_held": {
+   "rc": 0,
+   "out": "rate 2027-02 613c8fff27c759f00f5e829363d636006f6278d4082d70699b4109beab2f7841"
+  },
+  "verify_while_held": {
+   "rc": 0,
+   "n_packs": 25,
+   "upto": "2027-01-29",
+   "next_due": "2027-02-01",
+   "held": [
+    "2027-02-11"
+   ]
+  },
+  "missing_day_supplied": {
+   "rc": 0,
+   "drained": true
+  },
+  "rate_2027-03_at_tail": {
+   "rc": 0,
+   "out": "rate 2027-03 85898cb3c01ab16faab92fe00488e9b9ab4f9adaa8da60a10a950dcf837aa8d4"
+  }
+ },
+ "mid_verify": {
+  "rc": 0,
+  "n_packs": 46,
+  "upto": "2027-03-10",
+  "next_due": "2027-03-11",
+  "held": []
+ },
+ "mid_verify_upto": {
+  "rc": 0,
+  "n_packs": 13,
+  "upto": "2027-01-14",
+  "next_due": "2027-03-11",
+  "held": []
+ },
+ "mid_rate_positions_in_chain": {
+  "_rate_2026-12": 1,
+  "_rate_2027-01": 9,
+  "_rate_2027-02": 24,
+  "_rate_2027-03": 45,
+  "n_packs": 46
+ },
+ "mid": {
+  "assemble_rc": 0,
+  "assemble_out": "assembled 2027-03-10 8573a210b79368e2497fec1f331acde4e20b4199",
+  "entry_rc": 0,
+  "entry_out": "written 2027-03-10 91e888262331ea3e406be",
+  "n_packs": 45,
+  "chain_kinds": [
+   "_init",
+   "_rate_",
+   "_year_",
+   "day"
+  ]
+ },
+ "entry_outputs_identical_with_and_without_rate_packs": {
+  "nav.csv": true,
+  "trades.csv": true,
+  "signals.json": true,
+  "l1.csv": true,
+  "fills.csv": true,
+  "state.csv": true
+ },
+ "assembled_data_identical": true,
+ "mid_early": {
+  "assemble_rc": 0,
+  "assemble_out": "assembled 2027-02-15 41a4db419be1cacbc49aa09073a3fa667f97b6b8",
+  "entry_rc": 0,
+  "entry_out": "written 2027-02-15 7665c03b73577f6fbbc57",
+  "n_packs": 29,
+  "chain_kinds": [
+   "_init",
+   "_rate_",
+   "_year_",
+   "day"
+  ]
+ },
+ "prefix_across_rate_packs": "PASS",
+ "bench_with_chain_rates": {
+  "rc": 0,
+  "out": "written 2027-03-10 4db5ca44f73ed7efb0217af340505e7c7937505e65de95cdb193cbfdff55bccb"
+ },
+ "bench_env": {
+  "rate_mode": "sealed_monthly",
+  "sources": [
+   "2026-12",
+   "2027-01",
+   "2027-02",
+   "2027-03"
+  ],
+  "revisions": [
+   "2027-02:2026-10"
+  ]
+ },
+ "bench_no_rate_packs_on_chain": {
+  "rc": 4,
+  "out": "error 4 rate_month_missing 2026-12,2027-01,2027-02"
+ }
+}
