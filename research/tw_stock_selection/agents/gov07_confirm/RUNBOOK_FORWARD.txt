@@ -93,7 +93,9 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
   R8 暫收日輪到自己時另給 --commit 會用新版而非暫收版（包內記 held_commit_superseded）；R9 組裝目錄無外部簽章，防線是第三節的獨立重新組裝，**每日做，不是抽查**。
   判定程式 fwd_judge.py 已寫（D-233、D-235；只在合成資料與移年份複本上測過；BENCH-01 judge() 未實作）；補列包與官方原始檔→日 K 轉檔已寫（第九節；合成測試）；
   fwd_judge 認得鏈上的補列包（D-246 ①），並要求 ASSEMBLY.json 的 amends＝鏈上所屬日 ≤ 評估日的全部補列包（否則 3 amend_not_applied，pre_read）；
-  **待補跑：test_forward_entry.py（fwd_inputs 改於 commit e82c677a；須在台北 2026-12-23 08:00 前以 nice 19 補跑，勿碰 08:00～08:50；由總監安排）**；σ*／h₀／h_V 凍結檔雜湊已寫入（D-237）；
+  **test_forward_entry.py 已補跑（D-257 鎖定條件①）：台北 2026-12-23 06:31:48～06:37:50（362 秒），nice 19、合成資料，19 PASS、0 FAIL，進入點成功執行 32 次，
+  峰值記憶體 154 MB；所用十支：forward_entry 7daf56cf4005、fwd_inputs c806bcba8884、fwd_revenue 9be8bbb83b50、fwd_bench f21056cf18c6、fwd_judge 7975eeb7d4bb、
+  fwd_archive 0cbb027cd114、fwd_events a76a1bf25d85、fwd_prefix cc8ea79ab4a2、fwd_guard 0a9badb015ac、fwd_official fe5faee2749a（與 D-257 相同）**；σ*／h₀／h_V 凍結檔雜湊已寫入（D-237）；
   對照序列與判定程式都用逐月封存利率首版（D-238 ①②）；T1 時間相等的補記仍收、下一交易日由 R7 擋（MON 收件核 commit）；基期必須落在 2027-01；正式模式的延伸檔只在合成組裝上測過。
 
 八、判定程式 fwd_judge.py（評估日後只執行一次；D-233、D-235）
