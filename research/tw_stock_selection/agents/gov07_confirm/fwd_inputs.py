@@ -190,7 +190,9 @@ def check_manifest_json(d, name, prev):
 
 def check_daily(b, day, where, need_0050=False):
     """日 K 收件條件（第一階段只做格式面）：欄名相同、至少一列、每列日期都是檔名那一天（面板用檔內日期、創新板旗標用檔名，兩者必須一致）。
-    need_0050（每日包）：必須有 0050 一列；「有列但無成交」是停牌、照收，「沒有這一列」是收件不符（MON 5.8）。"""
+    含雙引號（b'"'）的檔一律拒絕（D-248 N2）。need_0050（每日包）：必須有 0050 一列；「有列但無成交」是停牌、照收，「沒有這一列」是收件不符（MON 5.8）。"""
+    if b'"' in b:                                              # D-248 N2：含雙引號的日 K 一律拒收（split 與 pandas 讀法會不同）
+        raise AssemblyError(f'日 K 含雙引號：{where}')
     try:
         lines = b.decode('utf-8').split('\n')
     except UnicodeDecodeError:

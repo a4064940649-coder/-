@@ -427,3 +427,11 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
      **test_forward_entry 未跑**（總監排 12-23 06:30）。
   限制（照列，未改）：D-232 R4／R6／R8／R9 照舊；S2、S5 由治理組辦。真正晚到的新事件在期限過後才被上游補上 → 次日自動 incomplete_close（規格 5.1 嚴格讀法），
      列入已知限制待總監確認。B2、B3 只以合成資料與手寫輸出測（未跑引擎）。
+  D-248（MON_REVIEW_AMEND2 再審通過後一併改；台北 11:00～11:10，nice 19）：
+   N1 fwd_judge（3323fa4f360d → 32ab18daf84c；第一層）：amend_not_applied 檢查之後（仍屬 pre_read）依 AMEND_PENDING_LOG 重建狀態（同 fwd_archive.pending_state），
+      所屬日 ≤ E 仍 open → 3 amend_pending_open；DEADLINE_LOG 有 class C 列 → 3 incomplete_close。test_judge j6 加：有未結 → 拒且 JUDGE_LOG 只一列 pre_read；
+      MON 撤回結清後（所屬日 > E 的未結紀錄不擋）照常判定；C 類逾期 → 拒。
+   N2 fwd_archive count_rows（272be575451f → 88c6061a33cb）含雙引號 → 4；fwd_inputs check_daily（7c8ab58b1c0f → 6892a570d8e7；第一層）含雙引號 → 拒絕。
+      test_amend a5 加：E 類補列插入加引號的偽 0050 列（收盤 90）→ 組裝拒絕，count_rows 同檔 → 4。唯讀核上游 HEAD 2904 個日 K 檔都不含雙引號。
+   N3、N4：RUNBOOK 第九節加程序句（MON 自行重跑轉檔核輸出雜湊；往返核對另核 0050 列與含逗號名稱）。
+   測試：test_amend 11／11、test_judge 8／8、test_phase2 7／7、fwd_guard 三支通過。test_forward_entry 仍留 12-23 06:30。

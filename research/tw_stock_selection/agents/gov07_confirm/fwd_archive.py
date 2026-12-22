@@ -180,6 +180,8 @@ def count_rows(b, day):
     """日 K 格式檢查並回傳 (上市四碼普通股列數, 上櫃, 是否有 0050 列)。與組裝工具 check_daily 一樣嚴（S5）。"""
     if b.startswith(b'\xef\xbb\xbf'):
         raise ArchiveError('日 K 有位元組順序記號', 4)
+    if b'"' in b:                                              # D-248 N2：含雙引號的檔 split 與 pandas 會讀到不同的列（例：加引號的偽 0050 列）
+        raise ArchiveError('日 K 含雙引號：拒收', 4)
     try:
         lines = b.decode('utf-8').split('\n')
     except UnicodeDecodeError:

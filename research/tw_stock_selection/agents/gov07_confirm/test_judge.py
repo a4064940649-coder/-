@@ -450,6 +450,22 @@ def main():
         Ca, Fa, asma = fixture('amend_last_old', lambda C, F, asm: (F / 'SEALED_LOG.csv').write_text(
             (F / 'SEALED_LOG.csv').read_text() + ','.join([E, '0' * 64, fake_entry, C.head, '0' * 64, 'ok_amended', 'x@' + '0' * 64]) + '\n'), amends=AMS)
         r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'surge_not_sealed' in r.stdout, r.stdout
+        PCOLS = 'utc,pending,date,class,event,ref,sha256\n'          # D-248 N1
+        def pend(rows_):
+            return lambda C, F, asm: (F / 'AMEND_PENDING_LOG.csv').write_text(PCOLS + ''.join(rows_))
+        Ca, Fa, asma = fixture('pend_open', pend(['2025-12-20T00:00:00Z,2025-12-29.E.1.json,2025-12-29,E,opened,upstream_rewrite,' + '1' * 64 + '\n',
+                                                 '2025-12-20T00:00:00Z,2026-01-05.E.1.json,2026-01-05,E,opened,upstream_rewrite,' + '2' * 64 + '\n']), amends=AMS)
+        r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'amend_pending_open' in r.stdout, r.stdout
+        assert [x['stage'] for x in csv.DictReader(open(Fa / 'JUDGE_LOG.csv', encoding='utf-8'))] == ['pre_read'], '有未結待補列 → 拒絕、不消耗'
+        with open(Fa / 'AMEND_PENDING_LOG.csv', 'a') as fh:
+            fh.write('2025-12-31T00:00:00Z,2025-12-29.E.1.json,2025-12-29,E,withdrawn,mon,' + '1' * 64 + '\n')
+        Ja, _, _ = go(Ca, Fa, asma, '2025-12-30T01:32:00+00:00', 0)
+        assert Ja['window_A']['series'] == base_series, '結清（所屬日 > E 的未結紀錄不擋）後可判'
+        Ca, Fa, asma = fixture('dl_c', lambda C, F, asm: (F / 'DEADLINE_LOG.csv').write_text(
+            'utc,pending,class,date,deadline_trading_day,pending_sha256,outcome\n2025-12-20T00:00:00Z,2025-12-01.C.1.json,C,2025-12-01,2025-12-15,' + '1' * 64 + ',incomplete_close\n'))
+        r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'incomplete_close' in r.stdout, r.stdout
+        assert [x['stage'] for x in csv.DictReader(open(Fa / 'JUDGE_LOG.csv', encoding='utf-8'))] == ['pre_read']
+        out.append('D-248 N1：所屬日 ≤ E 有未結待補列 → 3 amend_pending_open（pre_read、不消耗）→ MON 撤回結清後照常判定（所屬日 > E 的未結紀錄不擋）；DEADLINE_LOG 有 C 類列 → 3 incomplete_close')
         out.append('D-247 B3：評估日先封 ok（少一包）再追加 ok_amended（現行組裝）→ 取最後一列照常判定；前列補列包與末列相同、不是子集 → 3 surge_not_sealed；'
                    '組裝雜湊不是最後一列 → 3')
         out.append('D-246 ①：鏈上有補列包（含所屬日晚於 E 的一包）照常判定；組裝紀錄少列、多列或雜湊不符的補列包 → 3 amend_not_applied（pre_read，不消耗）')

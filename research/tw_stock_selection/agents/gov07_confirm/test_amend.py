@@ -11,7 +11,7 @@
   a7 新舊並列 amend-replay：PASS_B → old.json＋AMEND_REPLAY_LOG；組裝不含本包 → 2；不得重記；FAIL 細節 → 7
   a8 利率包月份標籤（D-243 M4、D-245）：於 M 月封存、內含截至 M−1 月 → 收；只到 M−2 月 → 拒；晚於 M−1（補封）須 MON 收件記 late_seal＋latest_data_month；收件檔帶 BOM → 拒；
      最新年月只看臺灣銀行列（D-247 S1）
-  （D-247）a2 另含 B2：E 類改到 0050 列 → 7；a5 另含 B2 組裝層同核
+  （D-247）a2 另含 B2：E 類改到 0050 列 → 7；a5 另含 B2 組裝層同核；（D-248 N2）a5 另含加引號的偽 0050 列 → 組裝拒絕、fwd_archive.count_rows 拒收（4）
   a9 B1：上游只改事件檔換行 → 不開待補列紀錄、不結案（COMPARE_LOG event_rewrite_same_rows 一列）；改了列 → 照舊開
   a10 B3：seal 同一止日只准追加 ok_amended（新組裝補列包集合嚴格包含前一列）
   a11 S3：fwd_official 方向欄辨識（缺「漲跌(+/-)」不乘號）
@@ -352,6 +352,16 @@ def main():
             y = ls[k].split(','); y[8] = f'{float(y[8]) + 0.05:.2f}'; ls[k] = ','.join(y); b = '\n'.join(ls).encode()
             f[f'daily_{D_E}.csv'] = b; am['replaced_files'][0]['new_sha256'] = hashlib.sha256(b).hexdigest()
         forge('E 類改到 0050 列', e50, '0050 列')
+        def quoted(am, f, rk):                                # D-248 N2：加引號的偽 0050 列（split 認不到、pandas 會讀到）
+            ls = cur.decode().split('\n'); k = next(j for j, ln in enumerate(ls) if ln and ln.split(',')[2] == '0050')
+            y = ls[k].split(','); y[0] = '"' + y[0] + '"'; y[2] = '"0050"'; y[8] = '90.00'; ls.insert(k, ','.join(y)); b = '\n'.join(ls).encode()
+            f[f'daily_{D_E}.csv'] = b; am['replaced_files'][0]['new_sha256'] = hashlib.sha256(b).hexdigest()
+            sh_['quoted'] = b
+        forge('加引號的偽 0050 列', quoted, '雙引號')
+        try:
+            fwd_archive.count_rows(sh_['quoted'], D_E); raise AssertionError('count_rows 應拒收含雙引號的日 K')
+        except fwd_archive.ArchiveError as e:
+            assert e.code == 4 and '雙引號' in str(e)
         forge('old_sha256 不是現行內容', lambda am, f, rk: am['replaced_files'][0].update(old_sha256=am1['replaced_files'][0]['old_sha256']), 'old_sha256')
         return '；'.join(out)
 

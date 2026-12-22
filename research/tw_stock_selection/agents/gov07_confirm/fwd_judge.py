@@ -22,6 +22,7 @@
   拒絕＝不准執行或輸入來歷不符：評估日前、已有一次正式判定（J2：紀錄檔固定為 <封存目錄>/JUDGE_LOG.csv；D-239：已有 stage＝post_read 的正式列即拒絕；讀入淨值內容前的拒絕記 pre_read、不消耗）、
         封存鏈斷或分岔（D-238 ⑥：補記與年度檔由封存鏈導出，不讀 CLOSURE_LIST.csv；鏈上可有補列包 <D>.amend<n>，D-246 ①）、
         組裝紀錄 ASSEMBLY.json 的 amends 不等於鏈上所屬日 ≤ 評估日的全部補列包（依鏈序，名稱與 MANIFEST sha256；amend_not_applied）、
+        AMEND_PENDING_LOG 重建後所屬日 ≤ 評估日仍有未結待補列（amend_pending_open）、DEADLINE_LOG 有 C 類列（incomplete_close）（D-248 N1；皆 pre_read）、
         雜湊或登記值不符、進入點／對照序列的程式雜湊與起止日與營收模式不符（J1）、淨值檔雜湊不等於 SEALED_LOG 評估日最後一列（ok 或其後追加的 ok_amended；前列補列包須為其子集；D-247 B3）（J1）、
         日曆檔雜湊不等於組裝紀錄（J1）、日期不逐日等於日曆 [B, E]（第一列須是 B、最後一列須是 E）、欄名不符、尾端停牌紀錄不一致、--k-center ＜ 7（D-234 ⑨）。
   未完成＝准執行、但資料有缺：任一淨值不是數字、空白、非有限或 ≤ 0；判定序列基期淨值不是 1000000.0；評估窗任一日 rf 所需的月利率缺（不以 benchlib 的沿用補值）；
@@ -351,6 +352,17 @@ def run(a, now, ctx):
             raise Refuse(3, 'calendar_not_from_assembly')
         if [list(x[:2]) for x in asm.get('amends') or []] != [x for x in amends if x[0][:10] <= E]:   # D-246 ①、AMEND 規格 6.4：期末重播須套用鏈上全部所屬日 ≤ E 的補列包
             raise Refuse(3, 'amend_not_applied', '組裝紀錄的補列包清單不等於封存鏈上所屬日 ≤ 評估日的全部補列包')
+        pl, dl = Path(a.forward) / 'AMEND_PENDING_LOG.csv', Path(a.forward) / 'DEADLINE_LOG.csv'   # D-248 N1：待補列結清與 C 類逾期由程式核（同 fwd_archive.pending_state）
+        pst = {}
+        for r in (read_dicts(pl) if pl.is_file() else []):
+            if r['event'] == 'opened':
+                pst[r['pending']] = (r['date'], 'open')
+            elif pst.get(r['pending'], ('', ''))[1] == 'open':
+                pst[r['pending']] = (pst[r['pending']][0], r['event'])
+        if any(d <= E and st == 'open' for d, st in pst.values()):
+            raise Refuse(3, 'amend_pending_open', '所屬日 ≤ 評估日仍有未結的待補列紀錄（AMEND_PENDING_LOG）：結清並追加 ok_amended 後再判定')
+        if any(r['class'] == 'C' for r in (read_dicts(dl) if dl.is_file() else [])):
+            raise Refuse(3, 'incomplete_close', 'DEADLINE_LOG 有 C 類逾期列（9.2(c) 資料中斷，本題以未完成結案）：不判定，報總監')
         brc = Path(a.forward) / 'receipts' / f'bench_{E}.json'         # K2（D-240）：MON 獨立重跑對照序列後的收件檔；只算檔案雜湊（讀入前）
         if not brc.is_file():
             raise Refuse(3, 'bench_receipt_missing', brc.name)
