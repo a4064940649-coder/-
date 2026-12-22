@@ -1,0 +1,420 @@
+{
+ "A1_independent_recompute": {
+  "z_k_stdlib": 2.449997660602729,
+  "strong": {
+   "T": 1545,
+   "max_rel_diff_vs_mon": 3.8283255931551765e-16,
+   "mon_pass": true,
+   "judge_status": "通過",
+   "agree": true,
+   "z_k_diff": 8.881784197001252e-16,
+   "n_items_true": 8
+  },
+  "weak": {
+   "T": 1545,
+   "max_rel_diff_vs_mon": 2.0335245983314092e-16,
+   "mon_pass": false,
+   "judge_status": "不通過",
+   "agree": true,
+   "z_k_diff": 8.881784197001252e-16,
+   "n_items_true": 0
+  },
+  "autocorr": {
+   "T": 1545,
+   "max_rel_diff_vs_mon": 2.457616514966011e-16,
+   "mon_pass": true,
+   "judge_status": "通過",
+   "agree": true,
+   "z_k_diff": 8.881784197001252e-16,
+   "n_items_true": 8
+  },
+  "skewed": {
+   "T": 1545,
+   "max_rel_diff_vs_mon": 2.7166906657161164e-16,
+   "mon_pass": true,
+   "judge_status": "通過",
+   "agree": true,
+   "z_k_diff": 8.881784197001252e-16,
+   "n_items_true": 8
+  },
+  "negative": {
+   "T": 1545,
+   "max_rel_diff_vs_mon": 3.660826688649131e-16,
+   "mon_pass": false,
+   "judge_status": "不通過",
+   "agree": true,
+   "z_k_diff": 8.881784197001252e-16,
+   "n_items_true": 0
+  }
+ },
+ "A2_threshold_edges": {
+  "just_above": {
+   "mon_psr_z_minus_zk": 2.449998408593501e-07,
+   "judge_psr_ok": true,
+   "judge_hac_ok": true,
+   "status": "通過",
+   "mon_pass": true
+  },
+  "just_below": {
+   "mon_psr_z_minus_zk": -2.4499982531622777e-07,
+   "judge_psr_ok": false,
+   "judge_hac_ok": true,
+   "status": "不通過",
+   "mon_pass": false
+  },
+  "at_k6_threshold": {
+   "mon_psr_z_minus_zk": -0.05601762138624089,
+   "judge_psr_ok": false,
+   "judge_hac_ok": true,
+   "status": "不通過",
+   "mon_pass": false
+  },
+  "at_2.450_rounded": {
+   "mon_psr_z_minus_zk": 2.339397266570842e-06,
+   "judge_psr_ok": true,
+   "judge_hac_ok": true,
+   "status": "通過",
+   "mon_pass": true
+  },
+  "one_series_fails": {
+   "n_true": 6,
+   "false_items": [
+    "dtV.psr_ok",
+    "dtV.hac_ok"
+   ],
+   "status": "不通過",
+   "mon_pass": false,
+   "max_rel_diff": 1.9941083778778604e-16
+  }
+ },
+ "A3_window_B": {
+  "tail1_A_fails_B_passes": {
+   "mon_A": true,
+   "mon_B": true,
+   "judge_A": true,
+   "judge_B": true,
+   "status": "通過",
+   "B_end": "2032-12-30",
+   "expect_B_end": "2032-12-30",
+   "diffA": 3.317347303370984e-16,
+   "diffB": 3.046397182656718e-16,
+   "section6_window": "A"
+  },
+  "tail1_both": {
+   "mon_A": true,
+   "mon_B": true,
+   "status": "通過",
+   "agree": true
+  },
+  "tail3_A_fails_B_passes": {
+   "mon_A": false,
+   "mon_B": true,
+   "judge_A": false,
+   "judge_B": true,
+   "status": "不通過",
+   "B_end": "2032-12-28",
+   "expect_B_end": "2032-12-28",
+   "diffA": 2.1494439171350052e-16,
+   "diffB": 1.663063383683464e-16,
+   "section6_window": "A"
+  },
+  "tail3_both": {
+   "mon_A": true,
+   "mon_B": true,
+   "status": "通過",
+   "agree": true
+  }
+ },
+ "A4_input_tampering": {
+  "baseline": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "surge_missing_day": {
+   "rc": 4,
+   "out": "error 4 dates_mismatch",
+   "wrote": false
+  },
+  "surge_duplicate_day": {
+   "rc": 4,
+   "out": "error 4 dates_mismatch",
+   "wrote": false
+  },
+  "surge_unsorted": {
+   "rc": 4,
+   "out": "error 4 dates_mismatch",
+   "wrote": false
+  },
+  "surge_nan": {
+   "rc": 4,
+   "out": "error 4 nav_not_finite_or_nonpositive",
+   "wrote": false
+  },
+  "surge_inf": {
+   "rc": 4,
+   "out": "error 4 nav_not_finite_or_nonpositive",
+   "wrote": false
+  },
+  "surge_zero": {
+   "rc": 4,
+   "out": "error 4 nav_not_finite_or_nonpositive",
+   "wrote": false
+  },
+  "surge_negative": {
+   "rc": 4,
+   "out": "error 4 nav_not_finite_or_nonpositive",
+   "wrote": false
+  },
+  "surge_text": {
+   "rc": 9,
+   "out": "error 9 exception ValueError",
+   "wrote": false
+  },
+  "surge_blank": {
+   "rc": 9,
+   "out": "error 9 exception ValueError",
+   "wrote": false
+  },
+  "bench_nan": {
+   "rc": 4,
+   "out": "error 4 nav_not_finite_or_nonpositive",
+   "wrote": false
+  },
+  "bench_missing_last_day": {
+   "rc": 4,
+   "out": "error 4 dates_mismatch",
+   "wrote": false
+  },
+  "surge_extra_day_after_eval": {
+   "rc": 4,
+   "out": "error 4 dates_mismatch",
+   "wrote": false
+  },
+  "surge_series_starts_before_base_day": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "surge_base_nav_not_1e6": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "bench_files_swapped": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "tail_env_says_1_file_says_0": {
+   "rc": 4,
+   "out": "error 4 tail_untraded_inconsistent",
+   "wrote": false
+  },
+  "window_A_end_other": {
+   "rc": 4,
+   "out": "error 4 tail_untraded_inconsistent",
+   "wrote": false
+  },
+  "window_B_end_other": {
+   "rc": 4,
+   "out": "error 4 window_B_end_inconsistent",
+   "wrote": false
+  },
+  "params_sigma_changed": {
+   "rc": 3,
+   "out": "error 3 sigma_star_differs_from_bench",
+   "wrote": false
+  },
+  "params_h0_changed_no_bench_hash_(synthetic)": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "params_h0_nan": {
+   "rc": 2,
+   "out": "error 2 bad_params",
+   "wrote": false
+  },
+  "params_h0_string": {
+   "rc": 2,
+   "out": "error 2 bad_params",
+   "wrote": false
+  },
+  "params_h0_changed_with_bench_hash": {
+   "rc": 3,
+   "out": "error 3 params_file_differs_from_bench",
+   "wrote": false
+  },
+  "k_center_3_(below_registered)": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "k_center_cli_nonsynthetic_flag_only": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "run_twice_same_inputs_new_out_dir": {
+   "first": {
+    "rc": 0,
+    "out": "judged 通過",
+    "wrote": true
+   },
+   "second": {
+    "rc": 0,
+    "out": "judged 通過",
+    "wrote": true
+   },
+   "ops_rows": 2
+  }
+ },
+ "A5_early_execution_and_mode": {
+  "nonsynthetic_no_forward": {
+   "rc": 2,
+   "out": "error 2 forward_required",
+   "wrote": false
+  },
+  "nonsynthetic_with_test_args": {
+   "rc": 2,
+   "out": "error 2 test_args_need_synthetic",
+   "wrote": false
+  },
+  "nonsynthetic_formal_before_eval_day": {
+   "rc": 2,
+   "out": "error 2 before_evaluation_day",
+   "wrote": false
+  },
+  "nonsynthetic_formal_test_now_2033": {
+   "rc": 2,
+   "out": "error 2 before_evaluation_day",
+   "wrote": false
+  },
+  "flags_flipped_by_hand_runs_as_synthetic": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true,
+   "mode": "synthetic"
+  },
+  "synthetic_mid_window_eval_date_with_later_rows_present": {
+   "rc": 4,
+   "out": "error 4 dates_mismatch",
+   "wrote": false
+  },
+  "tampered_k_copy": {
+   "honest": {
+    "status": "通過",
+    "k": 7,
+    "z_k": 2.44999766060273
+   },
+   "tampered": {
+    "rc": 0,
+    "status": "通過",
+    "k": 1,
+    "z_k": 1.6448536269514722
+   },
+   "judge_sha_differs": true,
+   "program_self_detects": false
+  },
+  "mtlib_one_byte_changed": {
+   "rc": 3,
+   "out": "error 3 mtlib_sha_mismatch",
+   "wrote": false
+  },
+  "poisoned_mtlib_pyc": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true,
+   "same_as_honest": true
+  }
+ },
+ "A6_formal_path_on_shifted_copy": {
+  "eval_day_not_yet_in_calendar_(scheduled_2026-12-31)": {
+   "rc": 2,
+   "out": "error 2 before_evaluation_day",
+   "wrote": false
+  },
+  "formal_branch_run": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "formal_branch_detail": {
+   "mode": "formal",
+   "base": "2021-01-29",
+   "eval": "2026-11-30",
+   "status": "通過",
+   "mon_pass": true,
+   "max_rel_diff": 2.361716046767028e-16
+  },
+  "formal_with_test_args": {
+   "rc": 2,
+   "out": "error 2 test_args_need_synthetic",
+   "wrote": false
+  },
+  "formal_with_test_k_center": {
+   "rc": 2,
+   "out": "error 2 test_args_need_synthetic",
+   "wrote": false
+  },
+  "formal_with_k_center_10": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "formal_with_k_center_3": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "formal_run_again_(11.4_once_only)": {
+   "rc": 0,
+   "out": "judged 通過",
+   "wrote": true
+  },
+  "formal_bench_mode_files": {
+   "rc": 3,
+   "out": "error 3 bench_not_formal",
+   "wrote": false
+  },
+  "formal_sigma_not_registered": {
+   "rc": 3,
+   "out": "error 3 bench_not_formal",
+   "wrote": false
+  },
+  "formal_bench_param_hash_other": {
+   "rc": 3,
+   "out": "error 3 params_file_differs_from_bench",
+   "wrote": false
+  },
+  "formal_params_swapped": {
+   "rc": 3,
+   "out": "error 3 params_not_registered",
+   "wrote": false
+  },
+  "formal_rate_file_swapped": {
+   "rc": 3,
+   "out": "error 3 rate_file_sha_mismatch",
+   "wrote": false
+  },
+  "formal_nonfinite_nav": {
+   "rc": 4,
+   "out": "error 4 nav_not_finite_or_nonpositive",
+   "wrote": false,
+   "ops_last": ",,4,refused,nav_not_finite_or_nonpositive nav.csv"
+  }
+ },
+ "A7_rf_missing": {
+  "rc": 0,
+  "out": "judged 不通過",
+  "wrote": true,
+  "status": "不通過",
+  "exceptions": {
+   "d0": null,
+   "dV": null,
+   "dt0": "sd_zero_or_nonfinite",
+   "dtV": "sd_zero_or_nonfinite"
+  }
+ }
+}

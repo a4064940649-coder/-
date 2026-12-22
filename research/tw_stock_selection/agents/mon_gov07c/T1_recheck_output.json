@@ -1,0 +1,180 @@
+{
+ "R5_prefix_reappear_with_GIT_DIR_env": {
+  "clean": "2027-03-11",
+  "copy": "2027-03-11",
+  "ok": true
+ },
+ "R1": {
+  "replace_ref": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo_refs"
+  },
+  "replace_ref_packed": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo_refs"
+  },
+  "extra_branch": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo_refs"
+  },
+  "extra_tag": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo_refs"
+  },
+  "head_to_other_branch": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo_refs"
+  },
+  "head_detached_same_commit": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo_refs"
+  },
+  "head_detached_alt_commit": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo_refs"
+  },
+  "main_moved_to_alt_commit": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo"
+  },
+  "packed_refs_only_main_unchanged": {
+   "rc": 0,
+   "out": "written 2027-08-31 5b01e52047ad95f418838026cce276de66bf5147f0ac50576fe630948b0cb749",
+   "nav_same_as_baseline": true,
+   "l1_same_as_baseline": true
+  },
+  "objects_via_alternates_unchanged": {
+   "rc": 0,
+   "out": "written 2027-08-31 5b01e52047ad95f418838026cce276de66bf5147f0ac50576fe630948b0cb749",
+   "nav_same_as_baseline": true,
+   "l1_same_as_baseline": true
+  },
+  "loose_object_content": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo_fsck"
+  },
+  "config_plus_replace": {
+   "rc": 10,
+   "out": "error 10 inputs_changed_after_assembly daily_repo_refs"
+  },
+  "env_GIT_DIR_and_no_replace_0": {
+   "rc": 0,
+   "out": "written 2027-08-31 5b01e52047ad95f418838026cce276de66bf5147f0ac50576fe630948b0cb749",
+   "nav_same_as_baseline": true,
+   "l1_same_as_baseline": true
+  },
+  "env_GIT_DIR_points_to_tampered_repo": {
+   "rc": 0,
+   "out": "written 2027-08-31 5b01e52047ad95f418838026cce276de66bf5147f0ac50576fe630948b0cb749",
+   "nav_same_as_baseline": true,
+   "l1_same_as_baseline": true
+  },
+  "assemble_from_upstream_with_replace": {
+   "rc": 0,
+   "out": "assembled 2027-08-31 cf314d9944f106817c0a918717764c4454a2e26f",
+   "tree_same_as_clean": true
+  }
+ },
+ "R2": {
+  "P": "2027-02-11",
+  "N": "2027-02-12",
+  "N1": "2027-02-15",
+  "closure_without_commit": {
+   "rc": 2,
+   "out": ""
+  },
+  "closure_commit_has_daily": {
+   "rc": 7,
+   "out": "error closure 補記日 2027-02-12 上游（commit 401a85f6ec27）有日 K：與「臨時休市」矛盾，停下報總監"
+  },
+  "closure_old_commit_without_daily_(evasion)": {
+   "rc": 0,
+   "out": "closure 2027-02-12 2b3cd0a2fbd7e5fdb81e3865c5399ac58ab5f6a5b9360398397c3852a7deff3a"
+  },
+  "then_day_N1_with_current_commit": {
+   "rc": 7,
+   "out": "error day 上游在 ['2027-02-12'] 有日 K，卻不在年度檔導出的開市日（年中新增交易日或與補記矛盾）：停下報總監"
+  },
+  "then_day_N_itself": {
+   "rc": 7,
+   "out": "error day 2027-02-12 上游有日 K 卻不在年度檔導出的開市日（年中新增交易日或與補記矛盾）：停下報總監"
+  },
+  "pack_N1_exists_after": false,
+  "b_N_missing": {
+   "rc": 4,
+   "out": "error day 上游沒有 2027-02-12 的日 K"
+  },
+  "b_N1_held": {
+   "rc": 6,
+   "out": "held 2027-02-15：2027-02-12 尚未封存（待補或待認定），2027-02-15 只收件暫存、不封存、不重播"
+  },
+  "b_closure_old_commit_but_held_commit_has_N": {
+   "rc": 7,
+   "out": "error closure 補記日 2027-02-12 上游（commit 770907eaf975）有日 K：與「臨時休市」矛盾，停下報總監"
+  },
+  "c_real_closure_day": "2027-06-09",
+  "c_next_day_held": {
+   "rc": 6,
+   "out": "held 2027-06-10：2027-06-09 尚未封存（待補或待認定），2027-06-10 只收件暫存、不封存、不重播"
+  },
+  "c_closure_ok": {
+   "rc": 0,
+   "out": "27-06-09 48e4a0901d617d488283cf7f825b87782bb67c8099c4ff29376b46240bb15243\narchived 2027-06-10 3846c5be1b4a180de19a834b1ca6526a56f017268a05eb77ffd3e5f029af3e5a (from held)"
+  }
+ },
+ "R7": {
+  "extra_trading_day": "2027-02-13",
+  "day_N1_with_extra_saturday_upstream": {
+   "rc": 7,
+   "out": "error day 上游在 ['2027-02-13'] 有日 K，卻不在年度檔導出的開市日（年中新增交易日或與補記矛盾）：停下報總監"
+  },
+  "day_saturday_itself": {
+   "rc": 7,
+   "out": "error day 2027-02-13 上游有日 K 卻不在年度檔導出的開市日（年中新增交易日或與補記矛盾）：停下報總監"
+  },
+  "N1_pack_exists": false,
+  "day_N1_with_clean_commit_(evasion_by_older_commit)": {
+   "rc": 0,
+   "out": "archived 2027-02-15 4de9732fef38608ef754d8d433b07d89dacd349cef19e8494dc3410592a27fba"
+  },
+  "next_day_with_commit_containing_saturday": {
+   "rc": 0,
+   "out": "archived 2027-02-16 093458d7c576b9b4515266c85661bc33b6435e5b8e80e82756f4b73da55eff2d"
+  }
+ },
+ "R3": {
+  "div_eq_prev": "refused",
+  "div_gt_prev": "refused",
+  "div_negative": "refused",
+  "div_zero": "refused",
+  "div_nan": "refused",
+  "div_normal": "accepted d1,101.0204081632653",
+  "split_1.5": "refused",
+  "split_1.9": "refused",
+  "split_2.004": "refused",
+  "split_2.001": "accepted d1,100.0",
+  "split_exact_4": "accepted d1,102.0",
+  "split_ref_zero": "refused",
+  "split_ref_nan": "refused",
+  "split_ref_negative": "refused",
+  "reverse_split_0.25": "refused",
+  "split_huge": "refused",
+  "prev_close_zero": "refused",
+  "real_events": {
+   "n": 23,
+   "n_accepted": 23,
+   "n_factor_same": 23,
+   "splits": [
+    {
+     "date": "2025-06-18",
+     "kind": "分割",
+     "accepted": true,
+     "factor_repr_same_as_registered": true,
+     "ratio_rel_dev": 5.301102629351462e-05
+    }
+   ],
+   "not_ok": [],
+   "SPLIT_TOL": 0.001
+  }
+ }
+}
