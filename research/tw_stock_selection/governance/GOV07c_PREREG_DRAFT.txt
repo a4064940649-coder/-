@@ -1,4 +1,4 @@
-GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿 v0.4m（凍結候選；v0.4l 依 D-253、D-254 的修訂版）
+GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿 v0.4n（凍結候選；v0.4m 依 D-258 的修訂版）
 ==========================================================================================================
 狀態：**草稿。尚未登記、尚未凍結、尚未定版。本檔任何一條在登記完成前都沒有約束力。**
       v0.1 經總監收件並裁決待釐清事項（D-187）；v0.2 依 D-187 ⑨ 改寫並送數據稽核部（MON）審查（D-188）；
@@ -71,6 +71,8 @@ GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿
       **第五節與 1.4 (iv) 與 v0.4l 逐位元組相同；沒有降低任何門檻。**待定仍 11 處。逐條對應見 GOV07c_CHANGES.txt 第二十二節。
       **v0.4m-a（2026-12-22）依 D-255 F2 只改 17.26 (o) 一處字**（「資料組實作中」改為「已實作；fwd_archive 待 R2 修正後鎖定」）；第五節與 1.4 (iv) 未動。見 GOV07c_CHANGES.txt 第二十三節。
       **v0.4m-b（2026-12-22）依 D-256 D6 只改 17.26 (n) 一處字**（補「或新訊號日已過而當天沒有取快照」）；第五節與 1.4 (iv) 未動。見 GOV07c_CHANGES.txt 第二十四節。
+      **v0.4n（2026-12-23）依 D-258 只改 1.4 (iv) 與 17.19**：1.4 (iv) 加 D-258 鎖定段（十支完整 sha256，取代 D-241 段；D-249 已由 D-253 作廢）；
+      17.19 加 v0.4n 段（清單第 1～3 點的程式鎖定已完成）。第五節未動。見 GOV07c_CHANGES.txt 第二十六節。
 日期：2026-12-20（v0.1、v0.2、v0.3、v0.3a、v0.4、v0.4a、v0.4b、v0.4c 同日；v0.4d、v0.4e 2026-12-21；v0.4f、v0.4g、v0.4h、v0.4i、v0.4j、v0.4k、v0.4l、v0.4m 2026-12-22）　起草：治理組（GOV）；第一節與規則文字檔會同策略研究部
 依據：DECISIONS D-186（產品擁有者 2026-12-20 裁決，其訊息原文見 DECISIONS 中 D-186 的上一列）；D-187（總監 2026-12-20 對 v0.1 的裁決）；
       D-188（總監對 v0.2 的初裁 8 點；其中 ①、⑤ 已由 D-190 ⑦、⑥ 改裁）；D-190（總監對 MON 審查的再裁）；D-191（總監對 v0.3 的裁決）；
@@ -333,6 +335,27 @@ GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿
         **鎖定順序**：fwd_judge 內含 fwd_bench 的雜湊，fwd_bench 日後若再改，fwd_judge 必須跟著改、兩支一起重鎖。
         v0.4f 段所列「已知會再變」三處（兩個雜湊常數、乙窗、凍結檔核對）已在本輪落實（D-237、D-235 ④、D-240 K2）。
         尚未存在、登記前須寫好並鎖雜湊的：補列包實作（9.6 末；GOV07c_AMEND_SPEC.txt 第七節）、官方原始檔轉日 K 程式（D-237 ③）。
+        【已裁定 D-258；v0.4n；**取代上列 D-241 段**（D-249 附條件鎖定已由 D-253 作廢，未曾生效）】補列包（GOV07C-AMEND-1）、官方原始檔轉日 K、ruleupd／rulecheck
+        與 R1～R3 修正完成後，D-257 三項鎖定條件全部成立（① test_forward_entry 19 PASS／0 FAIL，commit 5eb2cd82；② MON 重組裝 W1m 不加與加 --final 兩次
+        tree 皆 d2bbe7aa283c2f92e47dd48c86707d4f00a58579、161 檔雜湊全同，MON_W1M_D257.txt，commit 641ecb3e；③ T1 已補，test_ruleupd 13/13，commit f072cef3），
+        總監正式鎖定十支（D-258，commit e353141b）。此後任何一支變更都須重新送 MON 審並另記決策（D-258）。完整值引自 DECISIONS D-258；
+        v0.4n 起草時以 sha256sum 重測十支全部相同：
+        第一層：
+        7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2  agents/gov07_confirm/forward_entry.py（自 D-233 未變）
+        c806bcba8884cba980dbd2b98c76ff000ad5260955e622a69094b79a1253f6da  agents/gov07_confirm/fwd_inputs.py（補列包、ruleupd；D-253）
+        9be8bbb83b5039e89e4e8b7ec6d4ee4f9d5497a15e6f35be537691af9f899df4  agents/gov07_confirm/fwd_revenue.py（未變）
+        f21056cf18c6ad5c698fd353c0648546ae04c3bff95a3d5c50cc7f0b620ad7a3  agents/gov07_confirm/fwd_bench.py（自 D-241 未變）
+        7975eeb7d4bb196f8c390fd78fdea9bb917df0223de01ddcace4d87e52371046  agents/gov07_confirm/fwd_judge.py（amend／ruleupd 認列、pre_read 待補列核對；D-253）
+        第二層：
+        0cbb027cd11441c091eae75158dbd9da21c6e632151e07f5fa6d669aa5ff5f83  agents/gov07_confirm/fwd_archive.py（含 R1～R3；D-254～D-257）
+        a76a1bf25d85519c92724568f1dac38058ffafbd6af050af5a6c15407af9e789  agents/gov07_confirm/fwd_events.py（未變）
+        cc8ea79ab4a261c8f74f6f46f457fc17f962f8c333a1b16aec7d9469d3ed2007  agents/gov07_confirm/fwd_prefix.py（D-253）
+        0a9badb015ac067e139d457f30a904818622d73086e10bff57f8ad42153d7a4f  agents/gov07_confirm/fwd_guard.py（自 D-241 未變）
+        fe5faee2749ab1d4404cee0e4eb047a6f2a5bc5dca8e3868d573ad6d58c2d36f  agents/gov07_confirm/fwd_official.py（新列；官方原始檔轉日 K，GOV07C-CONVERT-RULES-2）
+        被鎖的相依檔（D-241 所列，D-258 未改；v0.4n 重測三檔全部等於 D-241 段的值）：governance/GOV07c_PARAMS.json 0536222b76e3、
+        benchmark/benchlib_v14.py 9a2ff4711210、governance/mtlib.py 6ff9d4ad8a7a。
+        上列 D-241 段末「尚未存在、登記前須寫好並鎖雜湊的」兩項（補列包實作、轉日 K 程式）已在本鎖定內完成；ruleupd 實作亦在內。
+        仍未鎖雜湊的文字件（AMEND 規格、規則文字檔、明講清單、補記程序）照 17.19 清單第 6 點與本稿一起鎖。登記一律以登記時重測值為準（1.8）。
 1.5 待定（登記前；v0.2 的 1.5 (a)(c) 已由 D-190 ②③ 裁定，剩下列各點）：
     (a) 規則文字檔的定稿與鎖定：MON 逐條對程式、清完不一致清單後鎖雜湊（治理組起草、資料組核、MON 逐條對；見 GOV07c_OPEN_ITEMS 第 28 項）。
     (b) 【已裁定 D-190 ④】每日前推進入點程式：資料組撰寫、MON 稽核，**2027-01-12 前**交可稽核版本。現行 run_official.py 是對整段面板一次跑完的回測程式，
@@ -1366,6 +1389,13 @@ GOVERNANCE.md 的改動與登記檔同一次推送、同列雜湊。寫入文字
 17.27 【已裁定 D-237 ③；v0.4g】首見日 K 更正（9.6 (E)）的第二來源（證交所、櫃買每日收盤行情）**尚未核准**（須產品擁有者決定）。核准前 (E) 類只靠「上游改寫自動列出」觸發，
       不做每日全檔比對：上游沒有改寫、但首見版本身有錯的日子不會被發現，首見版照舊用到評估日。影響大小：資料不足。已列入明講清單第 21 項。
       【已裁定 D-242 ②；v0.4h】登記前未回覆，照「未核准」登記並揭露，不延後登記（與 1.6 (b) 機率表回覆不同：後者未回覆即不登記）。
+17.19 本稿（v0.4n；計法同 v0.4a）標「待定」者共 **11 處**，與 v0.4m 相同（1.5 (d) 所列補列包程式、轉日 K 程式已由 D-258 鎖定，但 1.5 另有 (a)(c) 與成本規則檔未結，照舊計入）。
+      登記前最後清單照 v0.4j（下段，含 v0.4k 第 3 點），v0.4n 進度：
+        1. 補列包：**程式已鎖定（D-258）**；剩 AMEND 規格經 MON 核改字後鎖雜湊（併第 6 點）。
+        2. 官方原始檔轉日 K 程式：**已鎖定（D-258；fwd_official fe5faee2749a）**；真實檔往返見第 8 點。
+        3. (A)(B) ruleupd：**已實作、MON 已審（MON_REVIEW_RULEUPD～RULEUPD4）、已鎖定（D-258）**；本點結清。
+        4～8. 未變（產品擁有者回覆、真實利率檔演練、文字件鎖雜湊、RUNBOOK 鏈頭紀錄、真實官方檔往返）。
+      以下為 v0.4k 時的原文，保留：
 17.19 本稿（v0.4k；計法同 v0.4a）標「待定」者共 **11 處**，與 v0.4j 相同。登記前最後清單照 v0.4j（下段），第 3 點改為：
         3. (A)(B) ruleupd：規格 AMEND v0.3 第九節（含 9.1a RULECHECK_LOG、9.3 兩種組裝、9.5 具體時點）；讀取路徑已查明經組裝目錄（D-250）。
            **實作會改 fwd_judge、fwd_inputs（第一層）**及 fwd_archive、fwd_prefix 與測試，須在登記前完成、MON 差異核對、重組裝並重鎖；**D-249 的鎖定只涵蓋補列包，不涵蓋 ruleupd**。
