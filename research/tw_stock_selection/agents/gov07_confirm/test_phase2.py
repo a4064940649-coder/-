@@ -580,37 +580,43 @@ def main():
         assert [x['date'] for x in vi] == [y['date'] for y in bv]                               # B-VOL 的波動估計用到接續日以前的歷史（正式模式＝benchlib 預設檔），不比數值
         ext_l = (oi / 'ext' / 'e50_ext.csv').read_text().split('\n')
         assert ext_l[0] == 'date,adj' and ext_l[1][:10] == '2026-11-20' and [x[:10] for x in ext_l[2:] if x] == [x[:10] for x in tr[1:] if '2026-11-20' < x[:10] <= END]
-        # ---- D-238 ①②：現金腿改讀逐月封存利率（首版）；缺月 → 4；修正版不採用
-        def rate_dir(name, files, revised=None, bad_receipt=None):
-            Fr = S / name; (Fr / 'receipts').mkdir(parents=True)
-            for M, months in files.items():
-                (Fr / 'rates' / M).mkdir(parents=True)
-                with gzip.open(Fr / 'rates' / M / 'A13Rate.csv.gz', 'wt', encoding='utf-8') as fh:
-                    fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{int(k[:4]) - 1911}{k[5:]},{v:.3f}\n' for k, v in months))
-                h = sha(Fr / 'rates' / M / 'A13Rate.csv.gz')
-                (Fr / 'receipts' / f'rate_{M}.json').write_text(json.dumps(dict(format='GOV07C-RECEIPT-1', kind='rate', date=M, evidence_sha256='0' * 64 if M == bad_receipt else h)))
-            if revised:
-                (Fr / 'rates_revised' / revised).mkdir(parents=True); (Fr / 'rates_revised' / revised / 'A13Rate.csv.gz').write_bytes(b'junk')
-            return Fr
+        # ---- D-238 ①②、K3（D-240）：現金腿讀封存鏈上的逐月利率包（首版）；缺月 → 4；修正版不進鏈；抽換首版 → 鏈斷
         mon = lambda a_, b_: [f'{y}-{m:02d}' for y in range(2014, 2028) for m in range(1, 13) if a_ <= f'{y}-{m:02d}' <= b_]
-        hist = [(k, 1.6) for k in mon('2014-01', '2027-02')]
-        later = [(k, 1.7) for k in mon('2027-03', '2027-07')]
-        F1 = rate_dir('rates_ok', {'2027-03': hist, '2027-08': hist + later})
-        F2 = rate_dir('rates_rev', {'2027-03': hist, '2027-08': [(k, 9.9 if k == '2027-01' else v) for k, v in hist] + later}, revised='2027-08_r1')
-        F3 = rate_dir('rates_miss', {'2027-03': hist, '2027-07': hist + later[:-1]})
-        F4 = rate_dir('rates_badrc', {'2027-03': hist, '2027-08': hist + later}, bad_receipt='2027-08')
+        def gz(rows):
+            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{int(k[:4]) - 1911}{k[5:]},{v:.3f}\n' for k, v in rows)).encode('utf-8'), mtime=0)
+        def seal_rate(Fr, M, rows, ok=0, bad_receipt=False):
+            (Fr / 'rate_src').mkdir(exist_ok=True); src = Fr / 'rate_src' / f'{M}.csv.gz'; src.write_bytes(gz(rows))
+            receipt(Fr, f'rate_{M}.json', kind='rate', date=M, evidence_sha256='0' * 64 if bad_receipt else sha(src))
+            return sh(*PY, AR, 'rate', '--forward', Fr, '--month', M, '--file', src, '--receipt', f'rate_{M}.json', '--now', '2027-09-01T00:00:00Z', ok=ok)
+        def rate_chain(name, upto='2027-08', revise=None):
+            Fr = S / name; shutil.copytree(FW, Fr, symlinks=True)
+            for M in mon('2027-03', upto):
+                rows = [(k, 1.6 if k < '2027-03' else 1.7) for k in mon('2014-01', mon('2014-01', M)[-2])]
+                if revise and M == revise[0]:
+                    rows = [(k, 9.9 if k == revise[1] else v) for k, v in rows]
+                seal_rate(Fr, M, rows)
+            return Fr
+        F1 = rate_chain('rates_ok'); F2 = rate_chain('rates_rev', revise=('2027-08', '2027-01')); F3 = rate_chain('rates_miss', upto='2027-07')
+        (F2 / 'rates_revised' / '2027-08_r1').mkdir(parents=True); (F2 / 'rates_revised' / '2027-08_r1' / 'A13Rate.csv.gz').write_bytes(b'junk')
+        r = seal_rate(F1, '2027-08', [('2027-07', 1.7)], ok=2); assert '已封存' in r.stdout, r.stdout                     # 同月不得重封（首版）
+        r = seal_rate(F1, '2027-10', [('2027-09', 1.7)], ok=2); assert '逐月' in r.stdout, r.stdout                       # 不得跳月
+        r = seal_rate(F3, '2027-08', [('2027-07', 1.7)], ok=2, bad_receipt=True); assert '收件' in r.stdout, r.stdout     # 收件檔不符
+        wr = S / 'work_rate'; sh(*PY, HERE / 'fwd_inputs.py', '--pack', F1, '--end', END, '--work', wr, '--init-repo', UP, ok=0)   # 組裝工具接受鏈上的利率包
+        assert (wr / 'calendar.csv').read_bytes() == (w / 'calendar.csv').read_bytes() and jload(wr / 'ASSEMBLY.json')['n_packs'] == jload(w / 'ASSEMBLY.json')['n_packs']   # 利率包在止日最後一個每日包之後，不進組裝
         ro1, ro2 = S / 'bench_rate1', S / 'bench_rate2'
         sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', ro1, '--sigma-star-file', B / 'sigma.json', '--inputs', w, '--forward', F1, ok=0)
         sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', ro2, '--sigma-star-file', B / 'sigma.json', '--inputs', w, '--forward', F2, ok=0)
         e1, e2 = jload(ro1 / 'BENCH_ENV.json'), jload(ro2 / 'BENCH_ENV.json')
-        assert e1['rate_mode'] == 'sealed_monthly' and [x[0] for x in e1['rate_sources']] == ['2027-03', '2027-08'] and e1['rate_sources'][1][1] == sha(F1 / 'rates' / '2027-08' / 'A13Rate.csv.gz'), (e1.get('rate_mode'), e1.get('rate_sources'))
+        assert e1['rate_mode'] == 'sealed_monthly' and [x[0] for x in e1['rate_sources']] == mon('2027-03', '2027-08') \
+            and e1['rate_sources'][-1][1] == sha(F1 / 'inputs' / '_rate_2027-08' / 'A13Rate.csv.gz'), (e1.get('rate_mode'), e1.get('rate_sources'))
         assert all((ro1 / f).read_bytes() == (ro2 / f).read_bytes() for f in ('b0050_nav.csv', 'bvol_nav.csv')), '首版：後一份對 2027-01 的修正值不得採用'
         assert e2['rate_revisions_disclosed'] == ['2027-08:2027-01'] and e2['rate_revised_area'] == ['2027-08_r1'] and e1['rate_revisions_disclosed'] == [], (e2.get('rate_revisions_disclosed'), e2.get('rate_revised_area'))
-        assert (ro1 / 'bvol_nav.csv').read_bytes() != (oi / 'bvol_nav.csv').read_bytes(), 'same as default'                # 確實改用封存利率（與預設利率檔不同）
+        assert (ro1 / 'bvol_nav.csv').read_bytes() != (oi / 'bvol_nav.csv').read_bytes(), 'same as default'                # 確實改用封存利率
         r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_rate3', '--sigma-star-file', B / 'sigma.json', '--inputs', w, '--forward', F3, ok=4)
         assert 'rate_month_missing' in r.stdout and not (S / 'bench_rate3').exists() and not (S / 'bench_rate3.tmp').exists(), r.stdout
-        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_rate4', '--sigma-star-file', B / 'sigma.json', '--inputs', w, '--forward', F4, ok=3); assert 'rate_receipt_mismatch' in r.stdout
-        rate_msg = ('D-238 ①②：逐月封存利率（首版；後一份修正 2027-01 不採用、輸出逐位元相同並揭露；並列區不讀）、缺 2027-07 → 4、收件檔不符 → 3、正式組裝不給 --forward → 2；')
+        shutil.rmtree(F2 / 'inputs' / '_rate_2027-03')                                       # MON 實測情境：抽掉首版那一包 → 鏈斷
+        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_rate4', '--sigma-star-file', B / 'sigma.json', '--inputs', w, '--forward', F2, ok=3); assert 'archive_chain_broken' in r.stdout, r.stdout
+        rate_msg = ('D-238 ①②：封存鏈上逐月利率包（首版；後一份修正 2027-01 不採用、輸出逐位元相同並揭露；並列區不讀）、缺 2027-07 → 4、抽掉首版那一包 → 3（鏈斷）；fwd_archive rate：同月重封、跳月、收件不符 → 2；組裝工具接受利率包；正式組裝不給 --forward → 2；')
         wn = S / 'work_nonsyn'; shutil.copytree(w, wn, symlinks=True)
         (wn / 'ASSEMBLY.json').write_text(json.dumps(dict(jload(w / 'ASSEMBLY.json'), synthetic=False)))
         r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns', '--sigma-star-file', B / 'sigma.json', '--inputs', wn, ok=2); assert 'forward_required' in r.stdout

@@ -9,8 +9,12 @@
   （旗標是輸入檔自己宣告的，技術上擋不住手改；算數的只有 mode＝formal、程式雜湊＝登記值的那一次——11.2 的紀律與 MON 核雜湊，MON_REVIEW_JUDGE P1。）
 輸入：--surge <進入點輸出目錄>（nav.csv、ENV.json、OVERRIDES.json）、--bench <對照序列輸出目錄>（b0050_nav.csv、bvol_nav.csv、BENCH_ENV.json）、
   --params <凍結參數檔 {"sigma_star","h0","h_V"}；與 fwd_bench 的 --sigma-star-file 是同一個檔>、--calendar <組裝目錄的 calendar.csv>。
-  利率：formal 讀封存目錄 rates/<YYYY-MM>/A13Rate.csv.gz（前推期間逐月封存的央行公告檔；收件檔 receipts/rate_<YYYY-MM>.json，D-235 ③；格式見 PROGRESS 第十二節），
-        每個月份取首次封存版本（D-238 ②；修正版在 rates_revised/ 並列、不讀），且須與 BENCH_ENV.rate_sources 相同（D-238 ①）；
+  利率：formal 由封存鏈上的逐月利率包 inputs/_rate_<YYYY-MM>/ 導出（K3，D-240；fwd_archive rate 封存，包內利率檔＋MON 收件檔），
+        每個月份取鏈上首次出現的值（D-238 ②；修正版在 rates_revised/ 並列、不讀），且須與 BENCH_ENV.rate_sources 相同（D-238 ①）；
+  對照序列（K2，D-240）：formal 須有 MON 收件檔 <封存目錄>/receipts/bench_<評估日>.json，所記 b0050_nav.csv、bvol_nav.csv、BENCH_ENV.json 三檔 sha256 與
+        bench_sha256 皆相符（只算檔案雜湊，讀入前）；
+  消耗紀錄（K1，D-240）：formal 在打開任何淨值檔之前，先在 JUDGE_LOG.csv 追加 stage＝post_read、status＝reading_started 的一列並 fsync；寫不進 → 拒絕（2，讀入前、不消耗）；
+        之後不論怎麼結束都已消耗；結束時再補一列結果。
         synthetic 讀 --rate-file。
 日期：基期 B＝日曆上不晚於 BASE_ANCHOR 的最後一個實際交易日（3.2）；評估日 E＝EVAL_ANCHOR 那一年的年度檔排定開市日中不晚於 EVAL_ANCHOR 的最後一日，
   扣掉臨時休市補記（3.4 (a)(b)；D-234 ④）。牆上時間（台北）早於 E 次日 09:30 → 拒絕（11.1；D-234 ③；--test-now 只准合成模式）。
@@ -32,7 +36,7 @@
 benchlib、mtlib：讀原始位元組、核對寫死的 sha256、compile 後 exec（不經 import、不讀位元組碼）。
 輸出（--out，必須不存在）：JUDGE.json、REPORT.txt（第一行：模式；第五節一句；第六節另一句）。終端只印「judged <模式> <狀態>」或「error <碼> <名稱>」。
 結束碼：0 已產生結果（通過、不通過、未完成）；2 參數、評估日未到、已判定過、輸出已存在；3 雜湊、登記值或來歷不符；4 日期或欄位不符；9 其他例外。"""
-import sys, csv, json, math, types, hashlib, argparse, datetime as dt
+import sys, os, csv, json, math, types, hashlib, argparse, datetime as dt
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -42,7 +46,7 @@ MTLIB = RESEARCH / 'governance' / 'mtlib.py'
 BENCHLIB_SHA256 = '9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900'      # 登記文件 4.3；與 fwd_bench 相同
 MTLIB_SHA256 = '6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b'
 ENTRY_SHA256 = '7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2'        # forward_entry.py（D-233 鎖定值；登記時重測）
-BENCH_SHA256 = 'ec16e7d5023c909592faa55f14ec9d5a51c7e6b34a0a027651c8cda402984e73'        # fwd_bench.py（D-238 ①：現金腿改讀逐月封存利率後的版本；登記時重測）
+BENCH_SHA256 = 'f21056cf18c6ad5c698fd353c0648546ae04c3bff95a3d5c50cc7f0b620ad7a3'        # fwd_bench.py（K3 D-240：利率由封存鏈導出後的版本；登記時重測）
 PARAMS_SHA256 = '0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4'      # governance/GOV07c_PARAMS.json（D-237；與 fwd_bench.SIGMA_STAR_SHA256 同一檔）
 K_REGISTERED = 7
 ALPHA = 0.05
@@ -157,6 +161,8 @@ def archive_chain(F):
             return 'year'
         if n.startswith('_closure_') and len(n) == 19:
             return 'closure'
+        if n.startswith('_rate_') and len(n) == 13:
+            return 'rate'
         return 'day' if len(n) == 10 and n[4] == '-' and n[7] == '-' else None
     info, by_prev = {}, {}
     for n in names:
@@ -208,22 +214,50 @@ def deadline_day(years, clo, E):
 
 
 def sealed_rates(F, last_month, load):
-    """D-235 ③、D-238 ①②：逐月封存利率檔 rates/<YYYY-MM>/A13Rate.csv.gz（≤ last_month），每份須有收件檔 receipts/rate_<YYYY-MM>.json 且雜湊相符。
-    每個月份的利率取**首次出現**的那一份（首版；後來各份對同一月份的不同值只記入 revisions 揭露，不採用）。
-    事後修正版放並列區 rates_revised/（本程式不讀其內容，只列名稱揭露）。回傳 ({'YYYY-MM': 年利率小數}, [[月, sha256]...], revisions, 並列區名稱)。"""
-    R = Path(F) / 'rates'
-    months = sorted(p.name for p in R.iterdir() if p.is_dir()) if R.is_dir() else []
-    bad = [m for m in months if not (len(m) == 7 and m[4] == '-' and m[:4].isdigit() and m[5:].isdigit())]
-    if bad:
-        raise Refuse(3, 'rate_dir_name', bad[0])
+    """K3（D-240）、D-238 ①②：逐月利率一律由封存鏈導出（fwd_bench 與 fwd_judge 是同一段程式）。依 MANIFEST 的 prev 指標從 _init 走到底，
+    inputs/ 下每個包都須在鏈上（鏈外、分岔、斷鏈 → 3）。利率包 _rate_<YYYY-MM>（≤ last_month）：A13Rate.csv.gz 的 sha256 須等於 MANIFEST 所記，
+    包內 MON 收件檔（GOV07C-RECEIPT-1、kind rate、date＝月、evidence_sha256＝利率檔）雜湊須等於 MANIFEST 所記；月份須依鏈序逐月連續（缺月、倒序 → 3）。
+    每個月份的值取鏈上首次出現那一份（首版）；後來各份對同一月份的不同值只列入揭露、不採用；修正版並列區 rates_revised/ 不讀內容、只列名稱。
+    回傳 ({'YYYY-MM': 年利率小數}, [[月, 利率檔 sha256]…], 修正揭露, 並列區名稱)。"""
+    H = lambda b: hashlib.sha256(b).hexdigest()
+    root = Path(F) / 'inputs'
+    names = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.endswith('.tmp')) if root.is_dir() else []
+    info, by_prev = {}, {}
+    for n in names:
+        if not (root / n / 'MANIFEST.json').is_file():
+            raise Refuse(3, 'archive_chain_broken', n)
+        mb = (root / n / 'MANIFEST.json').read_bytes(); man = json.loads(mb)
+        if man.get('format') != 'GOV07C-ARCHIVE-1' or man.get('date') != n:
+            raise Refuse(3, 'archive_chain_broken', n)
+        info[n] = (man, H(mb)); by_prev.setdefault(man.get('prev_manifest_sha256'), []).append(n)
+    seq, prev = [], None
+    while by_prev.get(prev):
+        if len(by_prev[prev]) > 1 or (not seq and by_prev[prev][0] != '_init'):
+            raise Refuse(3, 'archive_chain_broken', 'fork_or_no_init')
+        seq.append(by_prev[prev][0]); prev = info[seq[-1]][1]
+    if not seq or len(seq) != len(names):
+        raise Refuse(3, 'archive_chain_broken', 'not_on_chain')
     first, srcs, rev = {}, [], []
-    for M in [m for m in months if m <= last_month]:
-        f = R / M / 'A13Rate.csv.gz'; rc = Path(F) / 'receipts' / f'rate_{M}.json'
-        if not (f.is_file() and rc.is_file()):
-            raise Refuse(3, 'rate_receipt_missing', M)
-        r = json.loads(rc.read_text(encoding='utf-8')); h = sha256_file(f)
-        if not (r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'rate' and r.get('date') == M and r.get('evidence_sha256') == h):
+    for n in [x for x in seq if x.startswith('_rate_')]:
+        man, M = info[n][0], n[6:]
+        if man.get('kind') != 'rate' or man.get('rate_month') != M:
+            raise Refuse(3, 'rate_pack_invalid', n)
+        if M > last_month:
+            continue
+        ent = {e.get('path'): e for e in man.get('files', [])}
+        rcs = [k for k in ent if k.startswith('mon_receipt_')]
+        f = root / n / 'A13Rate.csv.gz'
+        h = H(f.read_bytes()) if f.is_file() else None
+        if h is None or ent.get('A13Rate.csv.gz', {}).get('sha256') != h or man.get('rate_sha256') != h or len(rcs) != 1 or not (root / n / rcs[0]).is_file():
+            raise Refuse(3, 'rate_pack_invalid', n)
+        rb = (root / n / rcs[0]).read_bytes(); r = json.loads(rb)
+        if H(rb) != ent[rcs[0]].get('sha256') or H(rb) != man.get('mon_receipt_sha256') or not (
+                r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'rate' and r.get('date') == M and r.get('evidence_sha256') == h):
             raise Refuse(3, 'rate_receipt_mismatch', M)
+        if srcs:
+            y, m = int(srcs[-1][0][:4]), int(srcs[-1][0][5:])
+            if M != f'{y + m // 12:04d}-{m % 12 + 1:02d}':
+                raise Refuse(3, 'rate_month_gap', f'{srcs[-1][0]}→{M}')
         for p, v in load(f).items():
             k = str(p)
             if k not in first:
@@ -308,6 +342,15 @@ def run(a, now, ctx):
         asm = json.loads(Path(a.assembly).read_text(encoding='utf-8'))
         if asm.get('files', {}).get('calendar.csv') != sha256_file(a.calendar) or asm.get('end') != E:
             raise Refuse(3, 'calendar_not_from_assembly')
+        brc = Path(a.forward) / 'receipts' / f'bench_{E}.json'         # K2（D-240）：MON 獨立重跑對照序列後的收件檔；只算檔案雜湊（讀入前）
+        if not brc.is_file():
+            raise Refuse(3, 'bench_receipt_missing', brc.name)
+        br = json.loads(brc.read_text(encoding='utf-8'))
+        if not (br.get('format') == 'GOV07C-RECEIPT-1' and br.get('kind') == 'bench' and br.get('date') == E and br.get('bench_sha256') == BENCH_SHA256
+                and br.get('b0050_nav_sha256') == sha256_file(files['b0050']) and br.get('bvol_nav_sha256') == sha256_file(files['bvol'])
+                and br.get('bench_env_sha256') == sha256_file(B_DIR / 'BENCH_ENV.json')):
+            raise Refuse(3, 'bench_receipt_mismatch', '對照序列三檔雜湊與 MON 收件檔不符')
+        ctx['bench_receipt'] = sha256_file(brc)
     incomplete = []                                         # D-239：以下到讀入淨值內容之前的檢查都不消耗正式判定
     rate_rev, rate_side = [], []
     if synthetic:
@@ -333,6 +376,11 @@ def run(a, now, ctx):
     if benv.get('window_A_end') != E or not isinstance(tv, list) or tv != days[len(days) - len(tv):] or len(tv) >= len(days) - 1 \
             or benv.get('window_B_end') != days[len(days) - 1 - len(tv)]:
         raise Refuse(4, 'tail_untraded_inconsistent', 'BENCH_ENV 的甲乙窗紀錄與評估日不符（讀入前）')
+    if not synthetic:                                        # K1（D-240）：打開任何淨值檔之前先落盤「已開始讀入」列；寫不進去 → 拒絕（仍屬讀入前、不消耗）
+        try:
+            log_row(ctx['log'], [ctx['stamp'], 'formal', E, 'post_read', '', 'reading_started', ctx['me'], ''])
+        except OSError as e:
+            raise Refuse(2, 'judge_log_unwritable', f'{e!r:.120}')
     ctx['stage'] = 'post_read'                               # D-239：從這裡開始讀入淨值檔內容；之後任何結果（含未完成、拒絕、例外）都消耗唯一一次
     raw = {}
     for k, p in files.items():
@@ -362,7 +410,7 @@ def run(a, now, ctx):
                tail_untraded_days=tail, window_B_end=E_B, judge_sha256=sha256_file(__file__), benchlib_sha256=BENCHLIB_SHA256, mtlib_sha256=MTLIB_SHA256,
                inputs={k: sha256_file(p) for k, p in files.items()} | dict(bench_env=sha256_file(B_DIR / 'BENCH_ENV.json'), params=hashlib.sha256(pb).hexdigest(),
                                                                          calendar=sha256_file(a.calendar), rate=sha256_file(rate_file) if rate_file else None),
-               closures_from_chain=sorted(clo) if not synthetic else None,
+               closures_from_chain=sorted(clo) if not synthetic else None, bench_receipt_sha256=ctx.get('bench_receipt'),
                rate_sources=rate_months, rate_revisions_disclosed=rate_rev, rate_revised_area=rate_side)
     if not synthetic:                                        # D-234 ⑩：評估日後 10 個交易日內
         dl = deadline_day(years, clo, E)
@@ -429,12 +477,28 @@ def run(a, now, ctx):
 
 
 def log_row(path, row):
+    """追加一列並確實落盤（flush＋fsync；新檔另 fsync 所在目錄）。寫不進去丟 OSError。"""
     p = Path(path); new = not p.exists()
     with open(p, 'a', encoding='utf-8', newline='') as fh:
         w = csv.writer(fh, lineterminator='\n')
         if new:
             w.writerow(LOG_COLS.split(','))
         w.writerow(row)
+        fh.flush(); os.fsync(fh.fileno())
+    if new:
+        fd = os.open(str(p.parent), os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def log_safe(path, row):
+    """結束時補記的結果列：寫不進去只警告（是否已消耗以「已開始讀入」列為準，K1）。"""
+    try:
+        log_row(path, row)
+    except OSError as e:
+        sys.stderr.write(f'JUDGE_LOG 寫不進結果列：{e!r:.200}\n')
 
 
 def main():
@@ -448,19 +512,19 @@ def main():
     now = utc.astimezone(dt.timezone(dt.timedelta(hours=8))).replace(tzinfo=None)    # 台北牆上時間
     if a.test_now:                                           # 只准合成模式（run 內檢查）；只能把時鐘往前撥
         now = min(now, dt.datetime.fromisoformat(a.test_now))
-    ctx = dict(mode='', E='', log=None, stage='pre_read')
     stamp = utc.strftime('%Y-%m-%dT%H:%M:%SZ'); me = sha256_file(__file__)
+    ctx = dict(mode='', E='', log=None, stage='pre_read', stamp=stamp, me=me)
     try:
         out = run(a, now, ctx)
-        log_row(ctx['log'], [stamp, out['mode'], out['eval_day'], ctx['stage'], 0, out['status'], me, ';'.join(out.get('incomplete', []))[:200]])
+        log_safe(ctx['log'], [stamp, out['mode'], out['eval_day'], ctx['stage'], 0, out['status'], me, ';'.join(out.get('incomplete', []))[:200]])
         print('judged', out['mode'], out['status'])
     except Refuse as e:
         if ctx['log']:
-            log_row(ctx['log'], [stamp, ctx['mode'], ctx['E'], ctx['stage'], e.code, 'refused', me, f'{e.name} {e.detail}'[:200]])
+            log_safe(ctx['log'], [stamp, ctx['mode'], ctx['E'], ctx['stage'], e.code, 'refused', me, f'{e.name} {e.detail}'[:200]])
         print('error', e.code, e.name); sys.exit(e.code)
     except Exception as e:                                   # noqa: BLE001
         if ctx['log']:
-            log_row(ctx['log'], [stamp, ctx['mode'], ctx['E'], ctx['stage'], 9, 'exception', me, type(e).__name__])
+            log_safe(ctx['log'], [stamp, ctx['mode'], ctx['E'], ctx['stage'], 9, 'exception', me, type(e).__name__])
         print('error', 9, 'exception', type(e).__name__); sys.stderr.write(f'{e!r:.400}\n'); sys.exit(9)
 
 

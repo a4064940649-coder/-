@@ -164,7 +164,8 @@ def check_bench(src, name='<src>'):
     return sorted(set(v))
 
 
-JUDGE_TOP = {'sys', 'csv', 'json', 'math', 'types', 'hashlib', 'argparse', 'datetime'}
+JUDGE_TOP = {'sys', 'os', 'csv', 'json', 'math', 'types', 'hashlib', 'argparse', 'datetime'}
+JUDGE_OS = {'fsync', 'open', 'close', 'O_RDONLY'}                # K1（D-240）：只准在 log_row 內落盤
 JUDGE_INNER = {'numpy', 'pandas'}
 JUDGE_LINES = ("exec(compile(src, str(path), 'exec', dont_inherit=True), vars(m))",)
 JUDGE_LOCKED = {'bl': {'hac_mean_t', 'nw_lag', 'rf_daily', 'load_rate_monthly', 'metrics'}, 'mt': {'moments'}}
@@ -181,11 +182,12 @@ def _jroot(node):
 
 def check_judge(src, name='<src>'):
     """判定程式（原始碼含 GOV07C-JUDGE-1 字樣者）的規則 J1～J6（D-235 ⑤；MON_REVIEW_JUDGE P3）。
-    J1 import：模組層只准 JUDGE_TOP 與 from pathlib import Path；函式內只准 numpy、pandas、from scipy import stats（不准 os、subprocess、網路、importlib、pickle、shutil）。
+    J1 import：模組層只准 JUDGE_TOP 與 from pathlib import Path；函式內只准 numpy、pandas、from scipy import stats（不准 subprocess、網路、importlib、pickle、shutil）。
     J2 exec／compile／vars／getattr 等只准出現在逐字列舉的一行（load_locked 執行已驗雜湊的 benchlib、mtlib）；BAD_DUNDER 名稱一律不准。
     J3 鎖定模組 bl、mt 只准取列舉屬性（bl：hac_mean_t、nw_lag、rf_daily、load_rate_monthly、metrics；mt：moments），模組物件只准傳給本檔的 stats_one、window_result、section6。
     J4 K_REGISTERED＝7、ALPHA＝0.05 在模組層各指定恰好一次，其他地方不得指定；z_k 只准以 K_REGISTERED 或 a.k_center 呼叫；不得出現門檻常數 2.449998、2.45。
-    J5 寫檔：open 只准讀（不給模式）或在 log_row 內以 'a' 追加；Path 的寫入、改名、刪除類方法只准作用在 TMP（輸出暫存目錄）。
+    J5 寫檔：open 只准讀（不給模式）或在 log_row 內以 'a' 追加；os 只准在 log_row 內取 fsync／open／close／O_RDONLY（落盤）；
+       Path 的寫入、改名、刪除類方法只准作用在 TMP（輸出暫存目錄）。
     J6 判定量只准在本檔算：不准匯入其他研究模組（由 J1 涵蓋）。"""
     tree = ast.parse(src, filename=name); v = []
     parent = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
@@ -229,6 +231,10 @@ def check_judge(src, name='<src>'):
             v.append(f'J4 L{ln} z_k({", ".join(ast.unparse(x) for x in n.args)})')
         if isinstance(n, ast.Constant) and isinstance(n.value, float) and any(abs(n.value - c) < 1e-9 for c in BAD_CONST):
             v.append(f'J4 L{ln} 常數 {n.value}')
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'os' and (n.attr not in JUDGE_OS or _func_of(n, parent) != 'log_row'):
+            v.append(f'J5 L{ln} os.{n.attr} 於 {_func_of(n, parent)}')
+        if isinstance(n, ast.Name) and n.id == 'os' and isinstance(n.ctx, ast.Load) and not isinstance(parent.get(n), ast.Attribute):
+            v.append(f'J5 L{ln} os 模組物件被另用')
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'open':
             mode = [ast.unparse(x) for x in n.args[1:2]] + [ast.unparse(k.value) for k in n.keywords if k.arg == 'mode']
             fn = _func_of(n, parent)

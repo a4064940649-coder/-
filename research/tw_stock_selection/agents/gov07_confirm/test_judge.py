@@ -12,7 +12,8 @@
   j5 未完成（D-234 ②、D-235 ③④）：淨值為文字、空白、0、負、inf、nan、基期淨值不是本金、評估窗 rf 缺月 → 結果檔狀態未完成、結束碼 0。
   j6 移年份複本（MON_REVIEW_JUDGE 第六節）：在暫存區產生錨點前移 7 年、寫入合成檔雜湊與固定時鐘的複本，走正式分支：評估日推導、時間檢查、
      統計量獨立重算、J1 來歷（基期前多列、SEALED_LOG、進入點與對照序列雜湊、起止日、營收模式、檔互換、日曆與組裝紀錄）、J2 只一次、
-     J3 逐月利率檔與收件檔、⑨ k＜7、⑩ 期限（逾期 → 未完成；無下一年度檔 → unchecked）。
+     J3 逐月利率包（封存鏈）、⑨ k＜7、⑩ 期限（逾期 → 未完成；無下一年度檔 → unchecked）；D-240 K1 紀錄先落盤（寫不進、寫結果後被殺、讀入前被殺）、
+     K2 對照序列收件檔（缺、壓低）、K3 利率包抽換／刪除／跳月。
   j7 fwd_guard 判定程式規則：本檔通過；改 k、z_k 常數、門檻常數、import subprocess／os、取 benchlib 其他函式、模組物件另存、另一處 exec、open 寫入、寫到輸出目錄外 → 全被擋。
   j8 D-237：PARAMS_SHA256＝SIGMA_STAR_SHA256＝治理組凍結檔雜湊；BENCH_SHA256、ENTRY_SHA256＝目前檔案。
 用法：python3 -I -B test_judge.py [--scratch <目錄>] [--keep]"""
@@ -81,17 +82,24 @@ def weekdays(a, b):
     return out
 
 
-def make_chain(F, years, closures=()):
-    """合成封存鏈（fwd_archive 的 MANIFEST 格式 GOV07C-ARCHIVE-1，依 prev 指標串接）：_init → 各年度檔 → 各休市補記。回傳各包 MANIFEST sha256（依序）。"""
+def make_chain(F, years, closures=(), rates=()):
+    """合成封存鏈（fwd_archive 的 MANIFEST 格式 GOV07C-ARCHIVE-1，依 prev 指標串接）：_init → 各年度檔 → 各休市補記 → 各逐月利率包。回傳各包 MANIFEST sha256（依序）。"""
     import hashlib
     H = lambda b: hashlib.sha256(b).hexdigest(); prev, out = None, []
-    packs = [('_init', 'init', {})] + [(f'_year_{Y}', 'year', dict(Y=Y)) for Y in sorted(years)] + [(f'_closure_{d}', 'closure', dict(closure_date=d)) for d in sorted(closures)]
+    packs = [('_init', 'init', {})] + [(f'_year_{Y}', 'year', dict(Y=Y)) for Y in sorted(years)] + [(f'_closure_{d}', 'closure', dict(closure_date=d)) for d in sorted(closures)] \
+        + [(f'_rate_{M}', 'rate', dict(M=M, gz=gzb)) for M, gzb in rates]
     for n, k, x in packs:
         d = Path(F) / 'inputs' / n; d.mkdir(parents=True); files = []
         if k == 'year':
             b = ('date\n' + ''.join(v + '\n' for v in years[x['Y']])).encode(); (d / f'scheduled_{x["Y"]}.csv').write_bytes(b)
             files.append(dict(path=f'scheduled_{x["Y"]}.csv', sha256=H(b), bytes=len(b)))
-        man = dict(format='GOV07C-ARCHIVE-1', kind=k, date=n, prev_manifest_sha256=prev, files=files, **({'closure_date': x['closure_date']} if k == 'closure' else {}))
+        extra = {'closure_date': x['closure_date']} if k == 'closure' else {}
+        if k == 'rate':                                   # fwd_archive rate 的包：利率檔＋MON 收件檔（kind rate）
+            (d / 'A13Rate.csv.gz').write_bytes(x['gz']); rb = json.dumps(dict(format='GOV07C-RECEIPT-1', kind='rate', date=x['M'], evidence_sha256=H(x['gz']))).encode()
+            (d / f'mon_receipt_rate_{x["M"]}.json').write_bytes(rb)
+            files += [dict(path='A13Rate.csv.gz', sha256=H(x['gz']), bytes=len(x['gz'])), dict(path=f'mon_receipt_rate_{x["M"]}.json', sha256=H(rb), bytes=len(rb))]
+            extra = dict(rate_month=x['M'], rate_sha256=H(x['gz']), mon_receipt_sha256=H(rb))
+        man = dict(format='GOV07C-ARCHIVE-1', kind=k, date=n, prev_manifest_sha256=prev, files=files, **extra)
         mb = (json.dumps(man, sort_keys=True) + '\n').encode(); (d / 'MANIFEST.json').write_bytes(mb); prev = H(mb); out.append(prev)
     return out
 
@@ -339,32 +347,33 @@ def main():
         rnd = random.Random(7); m0 = [rnd.gauss(0.0003, 0.01) for _ in range(T)]
         rB0 = [x + rnd.gauss(0, 0.002) for x in m0]; rBV = [0.8 * x + rnd.gauss(0, 0.001) for x in m0]; rS = [1.1 * x + rnd.gauss(0.0009, 0.005) for x in m0]
 
-        def fixture(tag, mutate=None, yrs=(2025, 2026)):
+        def rate_gz(M, revise=None):                      # 該月份封存的利率檔：涵蓋到前一個月，年利率 1.5%（revise＝(月, 值) 改一個舊月份）
+            hi = (int(M[:4]), int(M[5:]) - 1) if M[5:] != '01' else (int(M[:4]) - 1, 12)
+            rows = [(y, m, 9.0 if revise and f'{y}-{m:02d}' == revise else 1.5) for y in range(2019, 2026) for m in range(1, 13) if (y, m) <= hi]
+            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},{v:.3f}\n' for y, m, v in rows)).encode('utf-8'), mtime=0)
+
+        def fixture(tag, mutate=None, yrs=(2025, 2026), rates=('2025-11', '2025-12'), revise=None, patch=()):
             C = Case(W, tag, days6, rS, rB0, rBV, rate=0.015, h0=1.05, hV=1.2, synthetic=False)
             (C.d / 'calendar.csv').write_text('date\n' + ''.join(d + '\n' for d in cal), encoding='utf-8')
             F = C.d / 'forward'
-            shas = make_chain(F, {Y: weekdays(f'{Y}-01-01', f'{Y}-12-31') for Y in yrs}, clo)                # D-238 ⑥：補記由封存鏈導出
+            shas = make_chain(F, {Y: weekdays(f'{Y}-01-01', f'{Y}-12-31') for Y in yrs}, clo,                 # D-238 ⑥、K3：補記與逐月利率包都在封存鏈上
+                              [(M, rate_gz(M, revise if M == '2025-12' else None)) for M in rates])
             (F / 'CLOSURE_LIST.csv').write_text('closure_date\n2025-12-29\n')                # 誘餌：判定程式不讀此檔（若讀，E 會變 12-26）
-            for M in ('2025-11', '2025-12'):                # 逐月封存（後一份涵蓋到 2025-11）
-                (F / 'rates' / M).mkdir(parents=True); (F / 'receipts').mkdir(exist_ok=True)
-                hi = int(M[5:]) - 1
-                with gzip.open(F / 'rates' / M / 'A13Rate.csv.gz', 'wt', encoding='utf-8') as fh:
-                    fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},1.500\n' for y in range(2019, 2026) for m in range(1, 13) if (y, m) <= (2025, hi)))
-                (F / 'receipts' / f'rate_{M}.json').write_text(json.dumps(dict(format='GOV07C-RECEIPT-1', kind='rate', date=M, evidence_sha256=H((F / 'rates' / M / 'A13Rate.csv.gz').read_bytes()))))
             asm = C.d / 'ASSEMBLY.json'; asm.write_text(json.dumps(dict(end=E, files={'calendar.csv': H((C.d / 'calendar.csv').read_bytes())})))
             (C.d / 'surge' / 'ENV.json').write_text(json.dumps(dict(entry_sha256=fake_entry)))
             (C.d / 'surge' / 'OVERRIDES.json').write_text(json.dumps(dict(start=B, end=E, start_is_base_day=True, rev_mode='snapshots')))
             pb = (C.d / 'params.json').read_bytes()
             C.env.update(mode='inputs', sigma_star_registered=True, sigma_star_file_sha256=H(pb), bench_sha256=fake_bench, start=B, end=E,
-                         rate_sources=[[M, H((F / 'rates' / M / 'A13Rate.csv.gz').read_bytes())] for M in ('2025-11', '2025-12')])
+                         rate_sources=[[M, H((F / 'inputs' / f'_rate_{M}' / 'A13Rate.csv.gz').read_bytes())] for M in rates])
             C.head = shas[-1]
             (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(C.env))
+            bench_receipt(C, F)
             (F / 'SEALED_LOG.csv').write_text('end_date,nav_sha256,entry_sha256,inputs_head_manifest_sha256,assembly_sha256,status\n'
                                               f'{E},{H((C.d / "surge" / "nav.csv").read_bytes())},{fake_entry},{C.head},{H(asm.read_bytes())},ok\n')
             if mutate:
                 mutate(C, F, asm)
             src = (HERE / 'fwd_judge.py').read_text(encoding='utf-8')
-            for a_, b_ in (("HERE = Path(__file__).resolve().parent", f"HERE = Path({str(HERE)!r})"),
+            for a_, b_ in tuple(patch) + (("HERE = Path(__file__).resolve().parent", f"HERE = Path({str(HERE)!r})"),
                            ("BASE_ANCHOR = '2027-01-29'", "BASE_ANCHOR = '2020-01-29'"), ("EVAL_ANCHOR = '2032-12-31'", "EVAL_ANCHOR = '2025-12-31'"),
                            (f"ENTRY_SHA256 = '{REG['ENTRY_SHA256']}'", f"ENTRY_SHA256 = '{fake_entry}'"),
                            (f"BENCH_SHA256 = '{REG['BENCH_SHA256']}'", f"BENCH_SHA256 = '{fake_bench}'"),
@@ -374,6 +383,12 @@ def main():
                 src = src.replace(a_, b_)
             (C.d / 'judge_copy.py').write_text(src, encoding='utf-8')
             return C, F, asm
+
+        def bench_receipt(C, F):                          # K2：MON 獨立重跑對照序列後的收件檔（三檔 sha256）
+            (F / 'receipts').mkdir(exist_ok=True)
+            (F / 'receipts' / f'bench_{E}.json').write_text(json.dumps(dict(format='GOV07C-RECEIPT-1', kind='bench', date=E, bench_sha256=fake_bench,
+                b0050_nav_sha256=H((C.d / 'bench' / 'b0050_nav.csv').read_bytes()), bvol_nav_sha256=H((C.d / 'bench' / 'bvol_nav.csv').read_bytes()),
+                bench_env_sha256=H((C.d / 'bench' / 'BENCH_ENV.json').read_bytes()))))
 
         def go(C, F, asm, now_utc, ok, k=None):
             C.n += 1; o = C.d / f'out_{C.n}'
@@ -389,7 +404,7 @@ def main():
         J, _, _ = go(C, F, asm, '2025-12-30T01:31:00+00:00', 0); assert J['status'] in ('通過', '不通過')
         r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
         jl = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8')))
-        assert [(x['stage'], x['exit_code']) for x in jl] == [('pre_read', '2'), ('post_read', '0'), ('pre_read', '2')], jl
+        assert [(x['stage'], x['status'], x['exit_code']) for x in jl] == [('pre_read', 'refused', '2'), ('post_read', 'reading_started', ''), ('post_read', jl[2]['status'], '0'), ('pre_read', 'refused', '2')], jl
         out.append('D-239：評估日次日 09:30 前 → 2（pre_read，不消耗）→ 時間到再跑得出結果（post_read）→ 再跑 already_judged')
         C, F, asm = fixture('prov', lambda C, F, asm: (C.d / 'surge' / 'ENV.json').write_text(json.dumps(dict(entry_sha256='0' * 64))))
         r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 3)[1]; assert 'entry_sha_not_registered' in r.stdout
@@ -407,7 +422,7 @@ def main():
         base_series = J['window_A']['series']
         out.append(f'E＝{E}（封存鏈年度檔扣鏈上補記；CLOSURE_LIST.csv 誘餌不讀）、mode＝formal、統計量獨立重算相符（1e-12）、結論 {J["status"]}、期限 {J["deadline"]}')
         r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
-        jl = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8'))); assert [x['exit_code'] for x in jl] == ['0', '2'], jl
+        jl = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8'))); assert [x['exit_code'] for x in jl] == ['', '0', '2'] and jl[0]['status'] == 'reading_started', jl
         out.append('第二次正式判定 → 2（JUDGE_LOG 固定在封存目錄）')
         C, F, asm = fixture('late')
         J, _, o = go(C, F, asm, '2026-01-15T02:00:00+00:00', 0)
@@ -433,12 +448,16 @@ def main():
             ('起始日不是基期', lambda C, F, asm: (C.d / 'surge' / 'OVERRIDES.json').write_text(json.dumps(dict(start='2015-07-01', end=E, start_is_base_day=False, rev_mode='snapshots'))), 3, 'surge_run_params_mismatch'),
             ('營收模式不是逐月快照', lambda C, F, asm: (C.d / 'surge' / 'OVERRIDES.json').write_text(json.dumps(dict(start=B, end=E, start_is_base_day=True, rev_mode='single'))), 3, 'surge_run_params_mismatch'),
             ('對照序列程式雜湊不符', lambda C, F, asm: (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(dict(C.env, bench_sha256='0' * 64))), 3, 'bench_run_params_mismatch'),
-            ('兩條對照序列檔互換', lambda C, F, asm: [(C.d / 'bench' / 'x').write_bytes((C.d / 'bench' / 'b0050_nav.csv').read_bytes()),
+            ('兩條對照序列檔互換（K2 收件檔先擋）', lambda C, F, asm: [(C.d / 'bench' / 'x').write_bytes((C.d / 'bench' / 'b0050_nav.csv').read_bytes()),
                                               (C.d / 'bench' / 'b0050_nav.csv').write_bytes((C.d / 'bench' / 'bvol_nav.csv').read_bytes()),
-                                              (C.d / 'bench' / 'bvol_nav.csv').write_bytes((C.d / 'bench' / 'x').read_bytes())], 4, 'header_mismatch'),
+                                              (C.d / 'bench' / 'bvol_nav.csv').write_bytes((C.d / 'bench' / 'x').read_bytes())], 3, 'bench_receipt_mismatch'),   # K2 後於讀入前即擋
             ('日曆檔≠組裝紀錄', lambda C, F, asm: (C.d / 'calendar.csv').write_text((C.d / 'calendar.csv').read_text() + '2025-12-30\n'), 3, 'calendar_not_from_assembly'),
-            ('利率收件檔雜湊不符', lambda C, F, asm: (F / 'receipts' / 'rate_2025-12.json').write_text(json.dumps(dict(format='GOV07C-RECEIPT-1', kind='rate', date='2025-12', evidence_sha256='0' * 64))), 3, 'rate_receipt_mismatch'),
-            ('利率檔缺收件檔', lambda C, F, asm: (F / 'receipts' / 'rate_2025-12.json').unlink(), 3, 'rate_receipt_missing'),
+            ('利率包內收件檔被改', lambda C, F, asm: (F / 'inputs' / '_rate_2025-12' / 'mon_receipt_rate_2025-12.json').write_text('{}'), 3, 'rate_receipt_mismatch'),
+            ('利率包內利率檔被抽掉', lambda C, F, asm: (F / 'inputs' / '_rate_2025-12' / 'A13Rate.csv.gz').unlink(), 3, 'rate_pack_invalid'),
+            ('首版利率檔內容被抽換（MANIFEST 未動）', lambda C, F, asm: (F / 'inputs' / '_rate_2025-11' / 'A13Rate.csv.gz').write_bytes(rate_gz('2025-11', '2025-06')), 3, 'rate_pack_invalid'),
+            ('首版利率包整包刪除（MON 實測情境）', lambda C, F, asm: shutil.rmtree(F / 'inputs' / '_rate_2025-11'), 3, 'archive_chain_broken'),
+            ('對照序列收件檔缺（K2）', lambda C, F, asm: (F / 'receipts' / f'bench_{E}.json').unlink(), 3, 'bench_receipt_missing'),
+            ('對照檔淨值壓低（K2；MON 實測情境）', lambda C, F, asm: [(C.d / 'bench' / f).write_text((C.d / 'bench' / f).read_text().replace(',1.0', ',0.999', 3)) for f in ('b0050_nav.csv', 'bvol_nav.csv')], 3, 'bench_receipt_mismatch'),
             ('對照序列為檔案模式', lambda C, F, asm: (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(dict(C.env, mode='files'))), 3, 'bench_not_formal'),
             )
         post = {'dates_mismatch', 'header_mismatch'}
@@ -458,32 +477,36 @@ def main():
         C, F, asm = fixture('r', lambda C, F, asm: None)
         (C.d / 'params.json').write_text(json.dumps(dict(C.par, h0=1.06)))                 # 複本寫入的是原參數檔雜湊
         r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 3)[1]; assert 'params_not_registered' in r.stdout, r.stdout; out.append('參數檔被換 → 3')
-        def drop_rates(*Ms):
-            def m(C, F, asm):
-                for M in Ms:
-                    shutil.rmtree(F / 'rates' / M); (F / 'receipts' / f'rate_{M}.json').unlink()
-                C.env['rate_sources'] = [x for x in C.env['rate_sources'] if x[0] not in Ms]; (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(C.env))
-            return m
-        C, F, asm = fixture('r', drop_rates('2025-11', '2025-12'))
+        C, F, asm = fixture('r', rates=())
         J, _, _ = go(C, F, asm, '2025-12-30T02:00:00+00:00', 0); assert J['status'] == '未完成' and 'rate_file_missing' in J['incomplete'], J
-        C, F, asm = fixture('r', drop_rates('2025-12'))
+        C, F, asm = fixture('r', rates=('2025-11',))
         J, _, _ = go(C, F, asm, '2025-12-30T02:00:00+00:00', 0)                             # 只剩 2025-11 那份（到 2025-10）→ 2025-11 缺
         assert J['status'] == '未完成' and any(x.startswith('rf_missing_months:2025-11') for x in J['incomplete']), J['incomplete']
         out.append('沒有逐月利率檔、或最後一份沒涵蓋評估窗 → 未完成')
-        def revise(C, F, asm):                            # D-238 ②：2025-12 那份把 2025-06 改成 9%（修正），另在並列區放修正版
-            f = F / 'rates' / '2025-12' / 'A13Rate.csv.gz'
-            t = gzip.decompress(f.read_bytes()).decode().replace('臺灣銀行,11406,1.500', '臺灣銀行,11406,9.000')
-            with gzip.open(f, 'wt', encoding='utf-8') as fh:
-                fh.write(t)
-            (F / 'receipts' / 'rate_2025-12.json').write_text(json.dumps(dict(format='GOV07C-RECEIPT-1', kind='rate', date='2025-12', evidence_sha256=H(f.read_bytes()))))
-            (F / 'rates_revised' / '2025-12_r1').mkdir(parents=True); (F / 'rates_revised' / '2025-12_r1' / 'A13Rate.csv.gz').write_bytes(b'junk')
-            C.env['rate_sources'][1][1] = H(f.read_bytes()); (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(C.env))
-        C, F, asm = fixture('rev', revise)
+        C, F, asm = fixture('rev', lambda C, F, asm: [(F / 'rates_revised' / '2025-12_r1').mkdir(parents=True), (F / 'rates_revised' / '2025-12_r1' / 'A13Rate.csv.gz').write_bytes(b'junk')],
+                            revise='2025-06')                # D-238 ②：鏈上後一包（2025-12）把 2025-06 改成 9%
         J, _, _ = go(C, F, asm, '2025-12-30T02:00:00+00:00', 0)
         assert J['window_A']['series'] == base_series and J['rate_revisions_disclosed'] == ['2025-12:2025-06'] and J['rate_revised_area'] == ['2025-12_r1'], J['rate_revisions_disclosed']
         out.append('D-238 ②：後一份修正舊月份 → 取首版、統計量與未修正時完全相同、修正與並列區揭露')
+        C, F, asm = fixture('gap', rates=('2025-10', '2025-12'))
+        r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 3)[1]; assert 'rate_month_gap' in r.stdout, r.stdout; out.append('K3：鏈上利率包跳月 → 3')
+        # ---- K1（D-240）：消耗以「已開始讀入」列為準，先落盤再打開淨值
+        C, F, asm = fixture('k1a', lambda C, F, asm: (F / 'JUDGE_LOG.csv').mkdir())
+        J, r, o = go(C, F, asm, '2025-12-30T02:00:00+00:00', 2); assert 'judge_log_unwritable' in r.stdout and not o.exists(), r.stdout
+        (F / 'JUDGE_LOG.csv').rmdir()
+        J, _, _ = go(C, F, asm, '2025-12-30T02:01:00+00:00', 0); assert J['status'] in ('通過', '不通過')
+        out.append('K1：紀錄檔寫不進 → 拒絕、不出結果（pre_read，不消耗）→ 障礙移開後可正式執行一次（MON 實測情境）')
+        C, F, asm = fixture('k1b', patch=(("    TMP.rename(OUT)\n", "    TMP.rename(OUT)\n    os._exit(1)\n"),))
+        _, r, o = go(C, F, asm, '2025-12-30T02:00:00+00:00', 1); assert o.is_dir()
+        jl = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8'))); assert [(x['stage'], x['status']) for x in jl] == [('post_read', 'reading_started')], jl
+        r = go(C, F, asm, '2025-12-30T02:01:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
+        out.append('K1：寫出結果後、補結果列前被殺 → 已消耗，再跑 already_judged（MON 實測情境）')
+        C, F, asm = fixture('k1c', patch=(("    ctx['stage'] = 'post_read'", "    os._exit(1)\n    ctx['stage'] = 'post_read'"),))
+        _, r, o = go(C, F, asm, '2025-12-30T02:00:00+00:00', 1); assert not o.exists()
+        r = go(C, F, asm, '2025-12-30T02:01:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
+        out.append('K1：「已開始讀入」落盤後即被殺 → 已消耗')
         for name, mut, key in (
-                ('對照序列用的利率檔不同（D-238 ①）', lambda C, F, asm: (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(dict(C.env, rate_sources=C.env['rate_sources'][1:]))), 'rate_differs_from_bench'),
+                ('對照序列用的利率檔不同（D-238 ①）', lambda C, F, asm: [(C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(dict(C.env, rate_sources=C.env['rate_sources'][1:]))), bench_receipt(C, F)], 'rate_differs_from_bench'),
                 ('inputs/ 下有不在鏈上的目錄', lambda C, F, asm: (F / 'inputs' / '2025-12-15').mkdir(), 'archive_chain_broken'),
                 ('年度檔內容被改', lambda C, F, asm: (F / 'inputs' / '_year_2025' / 'scheduled_2025.csv').write_text('date\n2025-12-31\n'), 'archive_chain_broken'),
                 ('補記包 MANIFEST 被改（鏈斷）', lambda C, F, asm: (F / 'inputs' / f'_closure_{clo[0]}' / 'MANIFEST.json').write_text((F / 'inputs' / f'_closure_{clo[0]}' / 'MANIFEST.json').read_text().replace('"prev_manifest_sha256": "', '"prev_manifest_sha256": "0')), 'archive_chain_broken'),
@@ -500,8 +523,9 @@ def main():
                 ('k 改 3', 'K_REGISTERED = 7\n', 'K_REGISTERED = 3\n', 'J4'),
                 ('z_k 用常數', 'zk = z_k(K_REGISTERED); out', 'zk = z_k(3); out', 'J4'),
                 ('門檻常數', 'ALPHA = 0.05\n', 'ALPHA = 0.05\nTHR = 2.45\n', 'J4'),
-                ('import subprocess', 'import sys, csv,', 'import subprocess, sys, csv,', 'J1'),
-                ('import os', 'import sys, csv,', 'import os, sys, csv,', 'J1'),
+                ('import subprocess', 'import sys, os, csv,', 'import subprocess, sys, os, csv,', 'J1'),
+                ('import shutil', 'import sys, os, csv,', 'import shutil, sys, os, csv,', 'J1'),
+                ('os.system', "    TMP.rename(OUT)\n", "    TMP.rename(OUT)\n    os.system('true')\n", 'J5'),
                 ('取 benchlib 其他函式', 'm, se, t = bl.hac_mean_t(x)', 'm, se, t = bl.psr(x)', 'J3'),
                 ('模組物件另存', 'sr, g3, g4, n = mt.moments(x)', 'mm = mt; sr, g3, g4, n = mm.moments(x)', 'J3'),
                 ('另一處 exec', 'def z_k(k):\n', 'def z_k(k):\n    exec("pass")\n', 'J2'),

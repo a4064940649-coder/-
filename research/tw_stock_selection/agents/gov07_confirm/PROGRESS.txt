@@ -333,3 +333,29 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
   順手修正：fwd_bench 的 BENCH_ENV.tail_untraded_days 是日期清單，判定程式先前用 int() 讀（遇真實格式會例外 9）；改為讀清單並核對等於日曆尾端那幾日，合成測試改用相同格式。
   測試：test_judge 8／8（新增：pre_read 拒絕〔評估日前、合成參數、來歷雜湊〕後可再跑；post_read 拒絕〔基期前多一列、對照檔互換〕後 already_judged；
     讀入後缺值 → 未完成且消耗；JUDGE_LOG stage 欄逐列核對）；test_phase2 7／7、test_forward_entry 19／19（09:18～09:24）；fwd_guard 全過。
+
+十五、D-240：K1、K2、K3 同輪修正（2026-12-22 台北 09:37～；只用合成資料）
+------------------------------------------------------------------------------------------
+  K1 消耗紀錄先落盤：正式模式在打開任何淨值檔之前，先在 <封存目錄>/JUDGE_LOG.csv 追加一列 stage＝post_read、status＝reading_started（exit_code 空白），
+     寫入後 flush＋fsync（新檔另 fsync 目錄）；寫不進 → 拒絕（2，judge_log_unwritable；pre_read，不消耗，也不出結果）。already_judged 以 stage＝post_read 的列為準，
+     所以之後不論正常結束、拒絕、例外或被殺，都已消耗。結束時再補一列結果（補不進只警告）。fwd_judge 因此 import os；fwd_guard 判定規則 J5 只准 log_row 內用
+     os.fsync／open／close／O_RDONLY。
+  K2 對照序列收件檔（提案格式，請治理組寫進 PREREG 11.3）：MON 於評估時以登記版 fwd_bench 獨立重跑對照序列（--inputs <同一組裝目錄> --forward F，止日＝評估日），
+     確認與資料組輸出逐位元相同後，在 <封存目錄>/receipts/bench_<評估日>.json 放：
+       {"format":"GOV07C-RECEIPT-1","kind":"bench","date":"<評估日>","bench_sha256":"<fwd_bench.py sha256>",
+        "b0050_nav_sha256":…,"bvol_nav_sha256":…,"bench_env_sha256":"<BENCH_ENV.json sha256>","rerun_by":"MON","rerun_utc":…,"assembly_sha256":…}
+     判定程式正式模式核 format、kind、date、bench_sha256（＝登記值）與三檔雜湊（只算檔案雜湊，讀入前）；缺 → 3（bench_receipt_missing），不符 → 3（bench_receipt_mismatch）。
+     JUDGE.json 記 bench_receipt_sha256。對照檔被壓低或兩檔互換 → 讀入前即擋。
+  K3 逐月利率包進封存鏈：fwd_archive 新指令 rate --forward F --month YYYY-MM --file <A13Rate.csv.gz> --receipt <receipts/ 下檔名>，寫包 inputs/_rate_<月>/
+     （利率檔＋MON 收件檔 kind rate、evidence_sha256＝利率檔；MANIFEST 記 rate_month、rate_sha256、mon_receipt_sha256；prev 指標接鏈頭）。
+     每月只封一次（重封 → 2）、須是鏈上最後利率月的下一個月（跳月 → 2）、收件不符 → 2；修正版不進鏈，放 rates_revised/。
+     fwd_bench、fwd_judge 的 sealed_rates 改為同一段程式：走整條封存鏈（鏈外、分岔、斷鏈 → 3），取鏈上 _rate_ 包（≤ 評估月），核利率檔與收件檔雜湊＝MANIFEST、
+     收件內容相符（→ 3），月份須逐月連續（→ 3，rate_month_gap），各月份取鏈上首次出現的值。原 rates/<月>/ 與 receipts/rate_<月>.json 的讀法取消
+     （第十二節 (3) 的收件格式改為：MON 收件檔放 receipts/ 後由 fwd_archive rate 抄進包內）。
+     fwd_inputs：kind_of 認得 _rate_<YYYY-MM>（組裝只核 MANIFEST 與鏈，不取用內容）——第一層檔改動（ee1450bf8b27 → 2c9e44deda68），須 MON 一併核。
+  測試：test_judge 8／8——K1 紀錄檔寫不進（換成同名目錄）→ 拒絕、不出結果、移開後可跑一次；寫出結果後被殺 → 只剩 reading_started 列、再跑 already_judged；
+       落盤後即被殺 → 再跑 already_judged；K2 收件檔缺、對照檔壓低、兩檔互換 → 3（讀入前）；K3 首版利率包整包刪除 → 鏈斷 3、首版利率檔內容抽換 → 3、
+       包內收件檔被改 → 3、利率檔被抽掉 → 3、跳月 → 3；判定程式白名單變體加 os.system。
+       test_phase2 7／7——p25 改用 fwd_archive rate 在封存鏈上封利率包：首版、修正不採用且輸出逐位元相同、缺月 → 4、抽掉首版包 → 3、同月重封／跳月／收件不符 → 2、
+       組裝工具接受含利率包的鏈。test_forward_entry 19／19（09:44～09:51，nice 19）。fwd_guard 七支全過。
+  限制（揭露）：JUDGE_LOG.csv 是封存目錄下的一般檔，整檔刪除即可再跑——程式無法自防；防線是 MON 評估日前後各記一次該檔 sha256（RUNBOOK 第八節）。

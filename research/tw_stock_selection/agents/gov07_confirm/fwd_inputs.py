@@ -73,7 +73,7 @@ def check_manifest(d):
 
 
 def kind_of(name):
-    """包名 → 種類（init、day、year、closure）；其他（補列包、暫存目錄）回傳 None。"""
+    """包名 → 種類（init、day、year、closure、rate）；其他（補列包、暫存目錄）回傳 None。"""
     ok_date = lambda x: len(x) == 10 and x[4] == '-' and x[7] == '-' and (x[:4] + x[5:7] + x[8:]).isdigit()
     if name == '_init':
         return 'init'
@@ -83,6 +83,8 @@ def kind_of(name):
         return 'year'
     if name.startswith('_closure_') and ok_date(name[9:]):
         return 'closure'
+    if name.startswith('_rate_') and len(name) == 13 and name[10] == '-' and (name[6:10] + name[11:]).isdigit():
+        return 'rate'                                        # K3（D-240）：逐月利率包；組裝只核 MANIFEST 與鏈，不取用內容
     return None
 
 

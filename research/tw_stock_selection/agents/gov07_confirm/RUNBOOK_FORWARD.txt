@@ -93,12 +93,19 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
 
 八、判定程式 fwd_judge.py（評估日後只執行一次；D-233、D-235）
 ------------------------------------------------------------------------------------------
-  前置（11.3）：評估日那一天已封存（SEALED_LOG 有該列）；對照序列以 --inputs <組裝目錄> --forward F 正式模式跑到評估日（現金腿用 F/rates/ 首版；缺月 → 4 停）；參數檔雜湊已寫入 PARAMS_SHA256；
-    rates/<月>/A13Rate.csv.gz 與 receipts/rate_<月>.json 逐月收齊（格式見 PROGRESS 第十二節 (3)）；評估日後 10 個交易日內、評估日次日台北 09:30 之後。
+  前置（11.3）：評估日那一天已封存（SEALED_LOG 有該列）；對照序列以 --inputs <組裝目錄> --forward F 正式模式跑到評估日（現金腿用封存鏈上 _rate_ 包首版；缺月 → 4 停）；參數檔雜湊已寫入 PARAMS_SHA256；
+    鏈上逐月利率包齊全、MON 對照序列收件檔已放（見下）；評估日後 10 個交易日內、評估日次日台北 09:30 之後。
   指令：python3 -I -B fwd_judge.py --surge <進入點輸出> --bench <對照序列輸出> --params <凍結參數檔> --calendar <組裝目錄>/calendar.csv
           --forward F --assembly <組裝目錄>/ASSEMBLY.json --out <新目錄> [--k-center K（K≥7，只並列）]
   紀錄：F/JUDGE_LOG.csv（固定位置；每列記 stage。D-239：讀入淨值內容前的拒絕〔pre_read：時間未到、參數錯、來歷雜湊不符〕不消耗，改正後可再跑；
         一旦讀入淨值內容〔post_read〕，任何結果——通過、不通過、未完成、拒絕、例外——都用掉唯一一次）。
-  休市補記與年度檔由封存鏈導出（D-238 ⑥），不讀 CLOSURE_LIST.csv。利率修正版放 F/rates_revised/，不覆蓋 F/rates/<月>/。結束碼 0＝已產生結果（通過／不通過／未完成），2／3／4／9＝拒絕或例外（見程式說明）。
+  休市補記與年度檔由封存鏈導出（D-238 ⑥），不讀 CLOSURE_LIST.csv。利率修正版放 F/rates_revised/，不進鏈。結束碼 0＝已產生結果（通過／不通過／未完成），2／3／4／9＝拒絕或例外（見程式說明）。
   REPORT.txt 第一行是模式；只有「模式：正式判定」且 JUDGE.json 的 judge_sha256＝登記值的那一次算數。合成模式（--ops-log、--rate-file、--test-*）只供測試。
   改版後必跑：python3 -I -B test_judge.py（含移年份複本走正式分支）與 python3 -I -B fwd_guard.py fwd_judge.py。
+  D-240 追加（評估日前後的步驟，依序）：
+    1. 前推期間每月：資料組下載央行利率檔 → MON 核對後在 receipts/ 放收件檔（kind rate）→ fwd_archive rate --month <月> 封成鏈上的 _rate_<月> 包（只封一次、逐月連續）。
+    2. **評估日前 MON 先核利率月份齊全**：鏈上 _rate_ 包自基期所需的第一個月起逐月連續到評估月，涵蓋評估窗每一日 rf 所需月份（缺一個月判定會記未完成並用掉唯一一次）。
+    3. MON 以登記版 fwd_bench 獨立重跑對照序列，逐位元相同後放 receipts/bench_<評估日>.json（三檔 sha256，格式見 PROGRESS 第十五節）。
+    4. **MON 在執行判定前記一次 F/JUDGE_LOG.csv 的 sha256（檔不存在就記「不存在」）**，執行判定，**執行後再記一次**；兩次之間只准多出本次的列。
+       （JUDGE_LOG 整檔刪除即可再跑，程式無法自防，靠這兩次雜湊。）
+    5. 判定程式在打開淨值前先落盤「已開始讀入」列；寫不進即拒絕、不消耗。之後任何結束方式都已用掉唯一一次。

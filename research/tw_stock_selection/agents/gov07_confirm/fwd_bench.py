@@ -14,8 +14,9 @@
       0050 延伸檔＝benchlib 預設 0050 檔的最後一列（逐字，作重疊段）＋其後每個官方含息序列日期 d ≤ 止日一列，值＝原檔最後值 ×（官方含息[d] ÷ 官方含息[原檔最後日]），
       以 '%.10f' 寫出（與原檔同格式）；交易日延伸檔＝benchlib 預設交易日檔最後一列（逐字）＋其後 calendar.csv 的每一日 ≤ 止日。兩檔與清單 JSON 寫在輸出目錄 ext/，
       經 benchlib.load_extension 的規則（sha 相符、重疊段逐字相同、只在尾端加列）載入。兩個輸入檔的 sha256 須與 ASSEMBLY.json 所記相同。
-      利率（D-238 ①②）：正式模式必給 --forward <封存目錄>，現金腿用 rates/<YYYY-MM>/A13Rate.csv.gz（≤ 止日所屬月；收件檔 receipts/rate_<YYYY-MM>.json）
-      各月份的首次封存值，與判定程式同一組檔（BENCH_ENV.rate_sources）；窗內任一日 rf 所需月份缺 → 4，不沿用最後值。合成組裝不給 --forward 時沿用預設利率檔。
+      利率（D-238 ①②、K3 D-240）：正式模式必給 --forward <封存目錄>，現金腿用封存鏈上的逐月利率包 inputs/_rate_<YYYY-MM>/（≤ 止日所屬月；
+      fwd_archive rate 封存，包內有利率檔與 MON 收件檔），各月份取鏈上首次出現的值，與判定程式同一段程式（sealed_rates）、同一組包（BENCH_ENV.rate_sources）；
+      鏈斷、鏈外、利率包跳月 → 3；窗內任一日 rf 所需月份缺 → 4，不沿用最後值。合成組裝不給 --forward 時沿用預設利率檔。
   --e50-file／--td-file／--rate-file　測試與替代方案：直接指定三個檔。合成資料測試走這條；BENCH_ENV 記 mode＝files（不是正式輸出）。
   兩種都把 benchlib.Data 的欄位照其 __init__ 的七行自己組起來（因為 Data.__init__ 的檔名是寫死的預設參數，無法由外部指定）；組法逐行相同，
   只多一步（D-220 ④）：**benchlib 的日曆止於 0050 含息序列最後一日；止日之前若 0050 停牌（含息序列沒有列），把（含息序列最後一日, 止日] 的市場交易日補進日曆，
@@ -161,22 +162,50 @@ def make_extension(orig_e50, orig_td, tr_rows, cal_days, end):
 
 
 def sealed_rates(F, last_month, load):
-    """D-235 ③、D-238 ①②（與 fwd_judge.sealed_rates 同一規則）：逐月封存利率檔 rates/<YYYY-MM>/A13Rate.csv.gz（≤ last_month），每份須有
-    收件檔 receipts/rate_<YYYY-MM>.json（GOV07C-RECEIPT-1、kind rate、date、evidence_sha256 相符）。每個月份取首次出現那一份的值（首版）；
-    後來各份對同一月份的不同值只記入揭露、不採用；修正版並列區 rates_revised/ 不讀內容、只列名稱。"""
-    R = Path(F) / 'rates'
-    months = sorted(p.name for p in R.iterdir() if p.is_dir()) if R.is_dir() else []
-    bad = [m for m in months if not (len(m) == 7 and m[4] == '-' and m[:4].isdigit() and m[5:].isdigit())]
-    if bad:
-        raise Refuse(3, 'rate_dir_name', bad[0])
+    """K3（D-240）、D-238 ①②：逐月利率一律由封存鏈導出（fwd_bench 與 fwd_judge 是同一段程式）。依 MANIFEST 的 prev 指標從 _init 走到底，
+    inputs/ 下每個包都須在鏈上（鏈外、分岔、斷鏈 → 3）。利率包 _rate_<YYYY-MM>（≤ last_month）：A13Rate.csv.gz 的 sha256 須等於 MANIFEST 所記，
+    包內 MON 收件檔（GOV07C-RECEIPT-1、kind rate、date＝月、evidence_sha256＝利率檔）雜湊須等於 MANIFEST 所記；月份須依鏈序逐月連續（缺月、倒序 → 3）。
+    每個月份的值取鏈上首次出現那一份（首版）；後來各份對同一月份的不同值只列入揭露、不採用；修正版並列區 rates_revised/ 不讀內容、只列名稱。
+    回傳 ({'YYYY-MM': 年利率小數}, [[月, 利率檔 sha256]…], 修正揭露, 並列區名稱)。"""
+    H = lambda b: hashlib.sha256(b).hexdigest()
+    root = Path(F) / 'inputs'
+    names = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.endswith('.tmp')) if root.is_dir() else []
+    info, by_prev = {}, {}
+    for n in names:
+        if not (root / n / 'MANIFEST.json').is_file():
+            raise Refuse(3, 'archive_chain_broken', n)
+        mb = (root / n / 'MANIFEST.json').read_bytes(); man = json.loads(mb)
+        if man.get('format') != 'GOV07C-ARCHIVE-1' or man.get('date') != n:
+            raise Refuse(3, 'archive_chain_broken', n)
+        info[n] = (man, H(mb)); by_prev.setdefault(man.get('prev_manifest_sha256'), []).append(n)
+    seq, prev = [], None
+    while by_prev.get(prev):
+        if len(by_prev[prev]) > 1 or (not seq and by_prev[prev][0] != '_init'):
+            raise Refuse(3, 'archive_chain_broken', 'fork_or_no_init')
+        seq.append(by_prev[prev][0]); prev = info[seq[-1]][1]
+    if not seq or len(seq) != len(names):
+        raise Refuse(3, 'archive_chain_broken', 'not_on_chain')
     first, srcs, rev = {}, [], []
-    for M in [m for m in months if m <= last_month]:
-        f = R / M / 'A13Rate.csv.gz'; rc = Path(F) / 'receipts' / f'rate_{M}.json'
-        if not (f.is_file() and rc.is_file()):
-            raise Refuse(3, 'rate_receipt_missing', M)
-        r = json.loads(rc.read_text(encoding='utf-8')); h = sha256_file(f)
-        if not (r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'rate' and r.get('date') == M and r.get('evidence_sha256') == h):
+    for n in [x for x in seq if x.startswith('_rate_')]:
+        man, M = info[n][0], n[6:]
+        if man.get('kind') != 'rate' or man.get('rate_month') != M:
+            raise Refuse(3, 'rate_pack_invalid', n)
+        if M > last_month:
+            continue
+        ent = {e.get('path'): e for e in man.get('files', [])}
+        rcs = [k for k in ent if k.startswith('mon_receipt_')]
+        f = root / n / 'A13Rate.csv.gz'
+        h = H(f.read_bytes()) if f.is_file() else None
+        if h is None or ent.get('A13Rate.csv.gz', {}).get('sha256') != h or man.get('rate_sha256') != h or len(rcs) != 1 or not (root / n / rcs[0]).is_file():
+            raise Refuse(3, 'rate_pack_invalid', n)
+        rb = (root / n / rcs[0]).read_bytes(); r = json.loads(rb)
+        if H(rb) != ent[rcs[0]].get('sha256') or H(rb) != man.get('mon_receipt_sha256') or not (
+                r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'rate' and r.get('date') == M and r.get('evidence_sha256') == h):
             raise Refuse(3, 'rate_receipt_mismatch', M)
+        if srcs:
+            y, m = int(srcs[-1][0][:4]), int(srcs[-1][0][5:])
+            if M != f'{y + m // 12:04d}-{m % 12 + 1:02d}':
+                raise Refuse(3, 'rate_month_gap', f'{srcs[-1][0]}→{M}')
         for p, v in load(f).items():
             k = str(p)
             if k not in first:

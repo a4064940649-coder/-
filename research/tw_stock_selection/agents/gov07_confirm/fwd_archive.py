@@ -15,6 +15,7 @@
   evidence/、receipts/       官方出處存檔（資料組放）、MON 收件檔（MON 放；本工具只讀、核雜湊，並把用到的那一份抄進包內）
   INPUT_LOG.csv              每個封存檔一列（含 MANIFEST.json 本身）：date,path,sha256,bytes,acquired_utc,source,source_commit,manifest_sha256
   CLOSURE_LIST.csv           臨時休市補記清單（只增不改；每筆補記一列）
+  inputs/_rate_<YYYY-MM>/    逐月利率包（K3，D-240）：央行公告利率檔 A13Rate.csv.gz＋MON 收件檔；對照序列與判定程式由鏈導出（首版）
   SEALED_LOG.csv、OPS_LOG.csv 進入點成功執行紀錄；本工具每次執行（含被拒絕的）一列
 雜湊鏈：每包 MANIFEST.json 的 prev_manifest_sha256＝前一個封存的包（依封存先後，不依名稱）；從 _init 走下去必須是單一一條、沒有分岔、沒有遺漏的包。
 MANIFEST.json（UTF-8、鍵排序、indent 1、結尾換行）：{"format":"GOV07C-ARCHIVE-1","kind":"init|day|year|closure","date":<包名>,"prev_manifest_sha256",
@@ -54,6 +55,8 @@ INPUT_LOG（S4）：寫包時先寫 INPUT_LOG.pending.csv，再把暫存目錄�
   closure   --forward F --upstream R --record <補記 JSON> --receipt <receipts/ 下檔名> --commit C          臨時休市補記（GOV07C-CLOSURE-1）
             （R2，D-232：上游在 C 或任一暫收日記下的 commit 有該日日 K → 停（7）報總監，不補記；
              T1，D-233：C 的 commit 時間早於最後一個已封存包所記的上游 commit 時間 → 停（7））
+  rate      --forward F --month YYYY-MM --file <A13Rate.csv.gz> --receipt <receipts/ 下檔名>   逐月利率包 _rate_<月>（K3，D-240；MON 收件 kind＝rate，
+            evidence_sha256＝利率檔 sha256；每月只封一次、逐月往後加（不得跳月）；修正版不進鏈，放 rates_revised/）
   day       --forward F --upstream R --date D --commit C [--allow-no-0050 …] [--release-low-completeness …] [--official-dailyk …]
             （--commit 必填（S2）；D 有暫收紀錄時可省略，取暫收時的 commit。同時做營收版本帳的每日收件）
   revsnap   --forward F --upstream R --month M --signal-day D --commit C   訊號日台北 22:10：營收收件＋出該月快照（放 revenue/pending/，隨訊號日的每日包封存）
@@ -80,6 +83,7 @@ CLOSURE_COLS = 'closure_date,record_sha256,receipt_file,receipt_sha256,pack_mani
 LEDGER_FILES = ('REV_VERSIONS.csv', 'REV_INGEST_LOG.csv', 'REV_BATCH_LOG.csv')
 EVENT_DIRS = ('exright', 'etfsplit', 'reduce', 'parvalue')
 DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+MONTH_RE = re.compile(r'^\d{4}-(0[1-9]|1[0-2])$')
 
 
 class ArchiveError(Exception):
@@ -235,6 +239,8 @@ def pack_kind(name):
         return 'year'
     if name.startswith('_closure_') and DATE_RE.match(name[9:]):
         return 'closure'
+    if name.startswith('_rate_') and MONTH_RE.match(name[6:]):
+        return 'rate'
     return None
 
 
@@ -572,6 +578,34 @@ def cmd_yearcal(a):
     return f'yearcal {Y} {msha}'
 
 
+def cmd_rate(a):
+    """K3（D-240）：逐月利率包 _rate_<YYYY-MM>（央行公告利率檔 A13Rate.csv.gz＋MON 收件檔 kind＝rate），比照年度檔進雜湊鏈。
+    每個月份只封存一次（首版；D-238 ②）；月份須是鏈上最後一個利率月的下一個月（逐月連續、只往後加）。修正版不進鏈，放 rates_revised/ 並列揭露。"""
+    F = Path(a.forward); now = utcnow(a.now); recover(F)
+    M = a.month
+    if not MONTH_RE.match(M or ''):
+        raise ArchiveError(f'月份格式須為 YYYY-MM：{M}')
+    gb = Path(a.file).read_bytes()
+    try:
+        head = gzip.decompress(gb).decode('utf-8').split('\n', 1)[0]
+    except (OSError, UnicodeDecodeError, EOFError):
+        raise ArchiveError('利率檔不是 UTF-8 gzip', 4)
+    if not head.startswith('銀行,年月,'):
+        raise ArchiveError('利率檔欄名不是「銀行,年月,…」', 4)
+    ch = chain(F)
+    have = [m['rate_month'] for n, k, m, _ in ch if k == 'rate']
+    if M in have:
+        raise ArchiveError(f'{M} 已封存（首版）；修正版放 rates_revised/，不得重封（D-238 ②）')
+    if have:
+        y, m = int(have[-1][:4]), int(have[-1][5:])
+        if M != f'{y + m // 12:04d}-{m % 12 + 1:02d}':
+            raise ArchiveError(f'利率月份須逐月往後加：最後已封存 {have[-1]}，下一份應為 {y + m // 12:04d}-{m % 12 + 1:02d}')
+    rsha, rf = mon_receipt(F, a.receipt, 'rate', M, sha_b(gb), code=2)
+    msha, _ = write_pack(F, f'_rate_{M}', 'rate', [('A13Rate.csv.gz', gb, str(a.file)), rf + ('receipts/',)],
+                         dict(rate_month=M, rate_sha256=sha_b(gb), mon_receipt_sha256=rsha, notes=[]), ch[-1][3], now)
+    return f'rate {M} {msha}'
+
+
 def cmd_closure(a):
     """A1：臨時休市補記（GOV07c_HOLIDAY_PROCEDURE 第四、五節）。只能補記下一個應封存日 N；收件後依日序封存暫收的日子。"""
     F = Path(a.forward); now = utcnow(a.now); recover(F)
@@ -877,6 +911,10 @@ def main():
     for k in ('--forward', '--upstream', '--record', '--receipt', '--commit'):
         p.add_argument(k, required=True)
     p.add_argument('--now')
+    p = sub.add_parser('rate')
+    for k in ('--forward', '--month', '--file', '--receipt'):
+        p.add_argument(k, required=True)
+    p.add_argument('--now')
     p = sub.add_parser('day')
     for k in ('--forward', '--upstream', '--date'):
         p.add_argument(k, required=True)
@@ -896,7 +934,7 @@ def main():
     arg = d.get('date') or d.get('month') or d.get('init_end') or d.get('year') or (Path(d['record']).name if d.get('record') else '')
     code = 0
     try:
-        out = dict(sync=cmd_sync, init=cmd_init, yearcal=cmd_yearcal, closure=cmd_closure, day=cmd_day, revsnap=cmd_revsnap, seal=cmd_seal,
+        out = dict(sync=cmd_sync, init=cmd_init, yearcal=cmd_yearcal, closure=cmd_closure, rate=cmd_rate, day=cmd_day, revsnap=cmd_revsnap, seal=cmd_seal,
                    verify=cmd_verify)[a.cmd](a)
         if isinstance(out, tuple):
             out, code = out
