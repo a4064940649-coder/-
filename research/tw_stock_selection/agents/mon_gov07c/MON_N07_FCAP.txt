@@ -1,0 +1,60 @@
+MON 核對：N07 F-CAP 容量關卡（D-266）
+=====================================
+審查人：數據稽核部 MON（替補稽核員）。2026-12-23 台北 07:25～07:28 執行（08:00 以前），nice 19。
+受審：agents/n07_bear_contra/fcap.py（sha256 718437569debd228ac66b7a0531503f205b6cf6aa8a576789eec894860139144）、
+      FCAP_RESULT.json（bef0d53fd00d…）、FCAP_RESULT.md（8ecc5f4720aa…）；commit cd0cd361（23:24:59Z），晚於 PREREG 定版 4490faf1（23:13:57Z）。
+      依據：PREREG.txt（bd96ad311217…）第四節 4.2～4.4、第九節 K4／K8、第十節 F-CAP。
+
+結論：**F-CAP 不通過可以確認，整題停在 0 格。**
+  比例逐位重現（主跑 CT12_HALF 50.387%、CT1_HALF 50.388%，都 < 60%）；只在訓練窗建籃；輸出不含代號、名單、日期或報酬；程式不讀 n04_regime_base 的結果檔。
+  沒有阻擋事項。另有兩項說明（第五節），都不影響結論。
+
+一、重跑方式
+ - 把 fcap.py 複製到 MON 自己的 scratch 目錄（scratchpad/mon_n07fcap），只改兩行：
+   HERE 改成原目錄的絕對路徑（讓 AG 指向同一個 agents/）；SCR 改成 MON 的 scratch 目錄（快取與輸出不與 scratchpad/n07 共用）。
+   diff 確認只有這兩行不同，其餘逐位元組相同。
+ - 執行：python3 -I -B，nice 19，GIT_NO_LAZY_FETCH=1。以實體記憶體看門狗監看（>3GB 或台北時間進入 07:58～08:50 就停止）。
+   沒有用 ulimit -v，研究員已記錄它會讓面板組裝配置失敗。
+ - 冷快取整體約 66 秒，峰值 RSS 1,876 MB（研究員熱快取 6 秒、1,391 MB；差別來自快取冷熱，不影響結果）。
+ - 結束後以明確絕對路徑刪除 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon_n07fcap，已確認不存在。
+   沒有碰 scratchpad/n07。
+
+二、可重現性 —— 通過
+ MON 輸出與 FCAP_RESULT.json 逐鍵比較：k4、n_exec_days_train（13）、gate、paths（五條路徑 × 兩格的 n_builds、n_skipped_pool_lt20、median、min、share_ge_60，浮點逐位相同）、
+ e0_main_matches_official（true）、pass（兩格 false）全部相同。只有 seconds（66／6）與 peak_rss_mb（1876／1391）不同，屬執行環境差異。
+ 主跑（100 萬、位移 0）中位數：CT12_HALF 0.5038692…、CT1_HALF 0.5038802…，門檻 0.60，兩格都不過。
+ 離門檻約 10pp，不是邊界案例；13 次建籃中達到 60% 的只有 46%。
+
+三、只在訓練窗 —— 通過（附說明 5.1）
+ - 建籃執行日 EX＝range(TA+1, TB+1)：TA＝2016-02-01 前最後一日（2016-01-29），TB＝2022-01-01 前最後一日（2021-12-30），與 PREREG 第十節一致。
+ - 輸家分數與合格判斷只在 EX 上計算（形成日 t＝e−1，只用 G[t]、G[t−21]、G[t−252]、UA[t]、V60s[t]，都 ≤ t）。驗證窗沒有建任何名單。
+ - 時點與 PREREG 4.2 相符：
+   target_on 取執行日前一個 TAIEX 日的狀態；on→off（ON[e−1] 真、ON[e] 假），以及 off 期間月底（month_end[e−1]）次日執行。
+
+四、輸出內容與 N04 結果檔 —— 通過
+ - FCAP_RESULT.json 的鍵只有：k4（兩個計數＋布林）、n_exec_days_train、gate、paths（比例統計）、e0_main_matches_official、pass、peak_rss_mb、seconds。
+   用正規式掃過，沒有日期字串；四位數只有 1391（峰值記憶體）；沒有股票代號、名單、off 起訖日或報酬。
+   E0 驗收只輸出布林值，比較時用的 CAGR／MDD 數字不輸出。
+ - 標準輸出只有進度列（秒數、記憶體、K4 布林、建籃次數）與同一份 JSON；第一列「P0 2876 2145 2026-10-22」是 s140lib.load 的面板終點，不是 off 日期。
+ - K8：fcap.py 不含「n04_regime_base」字串，s140_sbl_signal/*.py 也沒有。
+   n07 目錄唯一的命中是 feasibility.py 第 84 行，只對 n04lib.py 做存在與大小檢查，不是結果檔。
+   fcap.py 讀的外部結果檔只有 agents/long_timing/results.json 的 main.D_MA200B.events（K4 用，PREREG R2-S1 已准）。
+ - 規則核對（PREREG 4.3、4.4）：
+   - 合格條件：UA[t]、V60≥3,000 萬、≥253 根日 K、三個 G 有值且 >0。
+   - 排除同路徑 E0 在 t 收盤後的衛星持股：ent_t ≤ t，且 exit_t > t 或尚未出場。
+   - 合格 <20 檔跳過（實際 0 次）。取分數最低 5 檔，同分依代號。
+   - 目標＝0.5 × E0 在執行日收盤的 0050 部位（nav ×(1−stockfrac)），每檔 ÷5。
+   - 整張取 floor；不超過當日成交值 5%；執行日無價或收盤 ≥ 漲停記 0。
+   以上都與 PREREG 一致。
+
+五、說明（不影響結論）
+ 5.1 taiex_state() 與 target_on() 在記憶體中算了全期（含驗證窗）的 D_MA200B 狀態，E0 也是全期模擬。原因：
+     - K4 依 PREREG 第九節要比對 LONG-TIMING 全部 25 筆事件；
+     - E0 驗收要與正式全期數字比對。
+     兩者都只輸出計數與布林，不輸出驗證窗狀態、名單或報酬，所以 PREREG 第十節「不計算驗證窗的 D_MA200B 狀態」的實質目的（不洩出 off 期間）沒有被破壞。
+     建議在 FCAP_RESULT.md「驗收與程序」補一句揭露：「K4 與 E0 驗收在記憶體中用到全期訊號與 E0 淨值，只輸出布林與計數。」
+ 5.2 可買判斷用 has＝C 有限且 >0，沒有另查當日成交量。如果面板在無成交日沿用前收，可能把當日無成交的股票算成可買。
+     這只會讓比例偏高，不會偏低，所以「不通過」的結論不受影響。MON 沒有另行追查面板的填值方式。
+
+MON 意見：F-CAP 不通過屬實。依 PREREG 第十節，N07 停在 0 格，不寫回測、不訓練、不驗證，不改 K、資金、門檻，不改用零股。
+已登記的 2 格照 D-223 ③ 前例計入 N（帳本序 387，6,493／12,086），帳本不需更動。
