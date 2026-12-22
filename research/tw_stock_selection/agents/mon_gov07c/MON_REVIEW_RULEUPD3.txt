@@ -1,0 +1,72 @@
+GOV07c　MON 差異核對：fwd_archive D-255（R2 修正）＋治理組 F1～F3 改字
+================================================================================
+稽核：MON 替補稽核員　日期：2026-12-22（台北）
+受審：commit 0e5cf43c（fwd_archive 365df0ec9454 → 450965d7af02；test_ruleupd r12；RUNBOOK 第十節；PROGRESS）
+      commit 08d951b1、0a97f714（AMEND 規格 3c97cdbff7b4、明講清單 50670748ab65、PREREG v0.4m-a 791c67378319）
+方式：只讀程式碼與文件；輕量合成測試 nice 19（合成上游、不跑引擎）；未讀前推淨值；未做 W1m 重組裝與 test_forward_entry。
+
+結論：有阻擋（R3，一項：R2 的上界只看「最新已封存每日包」，沒看「現在時刻」；修法 2 行，只改 fwd_archive）
+      R2 修正本身（範圍下界、跨月、預覽／封存兩階段、無每日包）均通過；F1～F3 改字通過；另有 2 處文件建議於鎖定前一併改字。
+
+一、雜湊核對（與總監所列相符）
+  fwd_archive 450965d7af02…、AMEND 規格 3c97cdbff7b4…、明講清單 50670748ab65…（全碼見第五節）。
+  fwd_guard fwd_archive.py：PASS 450965d7af02979b2b3458e9bbe016dc5175c5e18d71c21002792e5fb40bd6fe。
+  PREREG 第五節（39 行）與 1.4 全段（103 行）與 v0.4l（d4218088）逐位元組相同（git show 切段 cmp）。
+
+二、R2 修正逐點（通過）
+  (1) 下界：m 自 ym_next(base_last_month(F)) 起，與進入點 m0＝S.index.max()+1（forward_entry 391 行）同義；進入點另核基準檔最後月＝登記值。通過。
+  (2) 上界與跨月：迴圈到 LD[:7]（LD＝最新已封存每日包日）。營收月 m 的訊號日一定在 m 的次月（≥ 次月 10 日）或更晚，
+      故凡新訊號日 ≤ LD 的月份必 ≤ LD 所在月減一，全在範圍內；LD 跨月（例：LD＝03-01、1 月營收訊號日 02-26）亦涵蓋；
+      期限延很久使訊號日落在隔兩個月者亦涵蓋（m 更早）。跨年：次年度檔未封存時 engine_signal_day 為 None → 略過，此時 LD 也不可能在次年，不漏。通過。
+  (3) 比較式 n_ ≤ LD 與進入點 due（av_c[m] < P.T，即訊號日 ≤ 止日）同一方向；已有快照（已封存或 pending）者另由 R1 ① 核。通過。
+  (4) 預覽與封存：檢查在 `if a.preview` 之前，兩階段同一路徑；7、不寫包、RULEUPD_LOG 不加列（r12 實測）。通過。
+  (5) 無每日包：last_day(ch) 此時回 init_end（不是 None），故範圍不是空的，而是「基準檔次月～init_end 所在月」；
+      這些月份的訊號日正常都晚於 init_end，不會被擋；若真有 ≤ init_end 者，進入點同樣會因缺快照拒跑，擋下是對的、不是誤擋。
+      → 行為通過；總監訊息「無每日包時範圍為空」的說法不精確（不影響結論）。
+  (6) 測試：test_ruleupd 12/12 PASS（含 r12），我在自建暫存目錄以副本加跑 MON 探針 r13，共 13/13 執行完成（r13 見第三節）。
+
+三、阻擋 R3：新訊號日已過、但當天每日包尚未封存的空窗（R2 上界只用 LD）
+  排程（RUNBOOK 第一節）：訊號日 D 22:10 取快照進 pending，D 的每日包「隔天 09:30」才封存；暫收（第二節）時 LD 可停在缺日前好幾天。
+  所以「D 22:10 之後、D 包封存之前」（每天約 11 小時，暫收期間可連續數日）LD＝D 之前。此時官方撤回延後使某月新訊號日＝D（或落在 (LD, 今天) 間），
+  那天依舊排程沒有取快照 → n_ > LD → 照收；之後 D 包封存，進入點從 D 起永久 rev_snapshots_not_match_engine_signal_days 拒跑——與 R2 同一後果。
+  實測（MON 探針 r13，合成）：延後收 _ruleupd_A_2 後封存到法定訊號日 sJ＝2027-02-12 的前一天（LD＝2027-02-11），
+    於 --now 2027-02-15T00:30Z（台北 08:30，sJ 22:10 已過、sJ 包未封存）撤回延後 → ruleupd 預覽結束碼 0（_ruleupd_A_3，sealed_before_effect false）。
+    封存階段走同一段檢查，同樣會收。
+  正式目錄 --now 已一律拒收（W2），now 即實際時間，可直接拿來判斷。
+  建議改法（fwd_archive cmd_ruleupd，R2 段）：
+      lim = max(LD, taipei_date(now))
+      while DATE_RE.match(LD or '') and m <= lim[:7]:
+          n_ = engine_signal_day(cal, m, ext)
+          if m not in have and n_ is not None and (n_ <= LD or now >= f'{n_}T14:00:00Z'):
+              bad.append((m, '無', 'none', n_))
+          m = ym_next(m)
+    （14:00Z＝台北 22:00，與同函式 sealed_before_effect 同一時點，早於 22:10 取快照；訊息字樣「不晚於最新已封存每日包 {LD}」改為「當晚取快照時點已過」。）
+    合成測試補一例：即本 r13 情形（sJ 包未封存、now＝sJ 次日台北 08:30）預覽與封存都 7、不寫包；
+    另一例 now＝sJ 當天台北 21:00（未過 22:00）→ 照收（排程重產後當晚仍可取快照）。
+
+四、文件
+  F1 通過：規格 9.8 (e) 欄位列＝程式 RULECHECK_COLS（utc…program_sha256,late）逐字相符。
+  F2 通過：規格 9.8 (h)、PREREG 17.26 (o) 已刪「實作中」；PREREG 只改 17.26 (o) 一處＋檔頭一段，與 CHANGES 第二十三節相符。
+  F3 通過：明講清單第 23 項補「撤回延後……新的日子已經過了，那天的資料沒有存，也補不回來」，白話正確、不誤導（R3 修好後與程式完全一致）。
+  建議（鎖定前與 R3 一起改字，不另審）：
+    D5 規格 9.8 (g) ① 仍只寫「快照已封存或在 pending、新訊號日≠快照日」，未寫 R2／R3 這一種（該月沒有快照、新訊號日當晚取快照時點已過 → 7）；
+       (h)「fwd_archive 待 R2 修正」於 R3 修好審過後改為已實作。十 (j) 同步一句。
+    D6 PREREG 17.26 (n) 寫「延後（或撤回延後）……而該月營收快照已依舊訊號日取得」：撤回延後的情形其實是「新訊號日已過、那天沒有取快照」，
+       建議改為「……而該月營收快照已依舊訊號日取得，或新訊號日已過而當天沒有取快照」。（只動 17.26，不動第五節與 1.4。）
+
+五、建議鎖定雜湊（10 支；fwd_archive 待 R3 修正後換新雜湊，其餘 9 支不變）
+  第一層
+    forward_entry.py  7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2
+    fwd_inputs.py     c806bcba8884cba980dbd2b98c76ff000ad5260955e622a69094b79a1253f6da
+    fwd_revenue.py    9be8bbb83b5039e89e4e8b7ec6d4ee4f9d5497a15e6f35be537691af9f899df4
+    fwd_bench.py      f21056cf18c6ad5c698fd353c0648546ae04c3bff95a3d5c50cc7f0b620ad7a3
+    fwd_judge.py      7975eeb7d4bb196f8c390fd78fdea9bb917df0223de01ddcace4d87e52371046
+  第二層
+    fwd_archive.py    450965d7af02979b2b3458e9bbe016dc5175c5e18d71c21002792e5fb40bd6fe（本輪受審版；R3 須改）
+    fwd_events.py     a76a1bf25d85519c92724568f1dac38058ffafbd6af050af5a6c15407af9e789
+    fwd_prefix.py     cc8ea79ab4a261c8f74f6f46f457fc17f962f8c333a1b16aec7d9469d3ed2007
+    fwd_guard.py      0a9badb015ac067e139d457f30a904818622d73086e10bff57f8ad42153d7a4f
+    fwd_official.py   fe5faee2749ab1d4404cee0e4eb047a6f2a5bc5dca8e3868d573ad6d58c2d36f
+  文件：AMEND 規格 3c97cdbff7b4eb99bf2d9ba7404fd000b4793dcec5812c666bd8e067a1b3b6b0；明講清單 50670748ab6539f88f87ef45359d800bb02e373be027d0b9f3236197a84c6a67；
+        PREREG v0.4m-a 791c67378319d7d370248d9e3ddc97726c0b6e9bd6609dd39761c2b2e441725f（D5、D6 改字後換新）。
+  12-23 06:30 W1m 重組裝與 test_forward_entry 不受影響（fwd_archive 不參與組裝），可照排；fwd_archive 鎖定待 R3 修正並經 MON 審差異後。
