@@ -1,0 +1,146 @@
+MON 差異核對：D-249 以來全部改動（ruleupd／rulecheck／ruleupd-replay）與 AMEND 規格 v0.4、PREREG v0.4l（D-253）
+==========================================================================================
+審核：數據稽核部（MON）替補稽核員，2026-12-22（台北 09:30 後）。
+受審範圍：commit 76ea3ad4、7418f232（程式），d4218088（文件）。比對基準 3b3f50e3（MON_REVIEW_AMEND3 建議鎖定版）。
+審法：只讀程式碼，只跑輕量合成測試（nice 19）。沒有跑引擎、進入點、對照序列，沒有讀前推淨值，沒有做 W1m 重組裝與 test_forward_entry。
+受審雜湊（本部實測，與總監所列相符）：
+  fwd_archive 75e5afd9828e
+  fwd_inputs  c806bcba8884
+  fwd_judge   7975eeb7d4bb
+  fwd_prefix  cc8ea79ab4a2
+  AMEND 規格 v0.4  5d07983618d7
+  PREREG v0.4l     4eb1b175b814
+
+一、結論：有阻擋（R1，一項）
+------------------------------------------------------------------------------------------
+R1：A 表（營收期限例外表）的 ruleupd 一旦改到某營收月的訊號日，而該月營收快照已依舊訊號日封存，之後每一次進入點執行都會被拒，
+    前推就此卡死，也無從重播。這包括逾時的 ruleupd，也包括準時封存、但排程沒跟著改的情形。
+    營收快照只能在訊號日當晚取，事後無法補做。
+    依現行程序，這種情形可能由一筆合法的官方公告引發。詳見第三節。
+修法只需動 fwd_archive（第二層）、RUNBOOK 與文件。本輪沒有要求 fwd_inputs、fwd_judge、fwd_prefix 再改。
+總監交辦的其餘重點都通過，或只有建議（第二節）。文件有 4 處與程式不一致，須改字（第四節）。
+第五節（39 行）、1.4 全段（103 行，含 (iv)）與 v0.4k（a233596a）逐位元組相同：用 git show 切段後以 cmp 比對。
+
+二、逐項（總監所列重點）
+------------------------------------------------------------------------------------------
+1. 偽造、跳號、改兩表以外的檔、收件不符：組裝層通過。
+   fwd_inputs apply_ruleupd 會擋下：跳號、包內多出兩表以外的檔、prev／new sha 不符、row_diff 與重算不符、更正列沒有出處、收件不是恰一份、收件所引雜湊不符。
+   test_ruleupd r4 本部重跑通過。
+   殘餘風險與補列包 S2 同類：整包偽造再加偽造 MON 收件，組裝與判定都會接受，因為兩者不讀 RULEUPD_LOG。
+     擋得住的只有 fwd_prefix：它的清單由 RULEUPD_LOG 導出，查不到的包歸 FAIL（r6）。
+   另外，組裝與判定不重算 effective_signal_date，也不核「期限後拒收」；這兩項只在 fwd_archive 把關。
+   → 建議 W1：PREREG 17.26 (g) 與規格第十節把 ruleupd 一併寫入；MON 評估時核 RULEUPD_LOG＝鏈上全部 ruleupd＝ASSEMBLY.ruleupd，並以 MON 自存的收件清單逐一核對。
+2. 生效訊號日的導出：通過。
+   規則是「法定期限：次月 10 日（含）起第一個交易日的下一個交易日」，與 cslib.rev_avail_days 在 pit 模式下同一寫法；例外表只會讓期限延後（max），所以法定日是最早的可能受影響日。
+   本部用純函式驗算以下情形，結果都正確：
+     A 表新增列、A 表更正（取新舊 rev_month 較早者）；
+     B 表延長 end_month（取舊 end 的次月）、B 表由無結束月改成有結束月（取新 end 的次月）、B 表更正 start_month（取較早者）。
+   B 表更正 deadline_day 時走 start_month 分支，是保守方向。
+3. 期限後拒收（D-252 K2）：通過。
+   評估日後第 8 個交易日台北 24:00 之後回 2；導不出期限日時也一律拒收（保守）。
+   r7 已核 fwd_archive 與 fwd_judge 的 EVAL_ANCHOR 同值（2032-12-31）。
+   注意：--now 可以填過去的時間，這是既有設計，RUNBOOK 規定只供測試與重建。用 --now 倒填，就能繞過這道拒收，也能把逾時包標成準時。
+   → 建議 W2：MON 評估時核正式封存目錄的 OPS_LOG 沒有任何一列帶 --now（ops 函式會記下 --now 的值），並寫入 17.26。
+4. rulecheck 兩個固定日：部分通過。
+   符合的部分：
+     - slot 1＝當月第 1 個實際交易日；slot 2＝10 日（含）以前最後一個實際交易日。
+     - 依登記日曆計算，不讀 (A)(B) 表。
+     - 必須依序寫，不得跳號、不得重複；固定日未到不得寫。
+     - 查核範圍必須涵蓋四個機關；查到的公告要核 evidence。
+   與總監所述不同的地方：程式並沒有擋「補寫」。固定日之後任何一天都可以寫，而且因為必須依序，漏掉的那一格還必須事後補上，下一格才寫得進去。
+     第一列的月份也沒有限制，可以從任意月份開始。
+   這兩點不影響結果的可利用性：每一列都記了 utc 與 fixed_day，逾時與否看得出來；查到的公告仍須提出。
+   → 建議 W3（請總監裁）：
+     (甲) 程式加一個由程式導出的 late 欄（台北寫入日 ≠ fixed_day 時為 1），並規定第一列的月份＝前推起始月；
+          逾時列由 MON 依 9.6 程序 8 處理，並列入 K2 那份揭露。
+     (乙) 固定日以外一律拒寫，另設「missed」列由 MON 收件寫入。
+     本部傾向 (甲)：改動小，不會讓序列卡住。
+5. 每日組裝與 --final：通過。
+   每日組裝取「止日那個每日包之前封存的」ruleupd，--final 取鏈上全部。r2 本部重跑通過。
+   sealed_before_effect 以生效日台北 22:00 為界。這和流程一致：每日包在次日 09:30 才封存，所以生效日 22:00 前封存的 ruleupd 一定排在生效日每日包之前。
+   ASSEMBLY.json 不記是否加了 --final：每日執行若誤加 --final，seal 不會擋。影響只有一天，下一次每日組裝就會含進去，前綴檢查也照常管得到。
+   → 建議 W4：seal 對止日不是評估日、組裝卻多含止日那包之後 ruleupd 的情形回 2；也可以等下次重鎖時再處理。
+6. fwd_judge 的 ruleupd_not_applied，以及 ok_amended 含 ruleupd：通過。
+   archive_chain 認得 _ruleupd_ 包，並回傳鏈上全部 ruleupd；ASSEMBLY.ruleupd 不等於鏈上全部時回 3（讀入前）。
+   SEALED_LOG 的 amends 欄＝補列包加 ruleupd，seal 與 judge 的串接順序相同（amends 在前、ruleupd 在後）。
+   test_judge j6 本部重跑通過。
+7. fwd_prefix：通過。
+   清單只由 RULEUPD_LOG 導出並逐列核對，不符回 2。這一次鏈上多出、且生效日不晚於 D′ 的包，或不在清單內的包，算入「多出的包」；
+   有紀錄的歸 PASS_B，第一個不同日不得早於生效日。生效日晚於 D′ 的包若實際上改到前段，會被 L1／L2 抓成 FAIL，是保守方向。r6 通過。
+8. ruleupd-replay 多出的兩欄（effective_signal_date、prefix_first_diff_date）與第一個不同日檢查：同意接受。
+   第一個不同日取 L1、L2 兩者較早的一個；不是含本包的 PASS_B，或早於生效日，就回 7；同一包不得重記。r9 通過。
+9. 沒有 ruleupd 時，組裝與前版逐位元相同：通過。
+   r1 拿 ff0ad2c4 的 fwd_inputs（6892a570d8e7）比對，45 檔逐位元相同，ASSEMBLY 只差 assembler_sha256；--final 也逐位元相同。本部重跑 r1 通過。
+本部重跑（nice 19）：test_ruleupd 9/9、test_judge 8/8、test_amend 11/11；fwd_guard 對 fwd_archive、fwd_inputs、fwd_judge、fwd_prefix 全部 PASS；
+  另以純函式驗算生效訊號日與固定查核日。
+
+三、阻擋
+------------------------------------------------------------------------------------------
+R1　A 表 ruleupd 改到「營收快照已封存月份」的訊號日，前推從此卡死。
+  事實：
+    - forward_entry 第 391～397 行用凍結的引擎函式 s19lib.a10_rows 算出各營收月的訊號日，再核對封存快照的封存日（pack_day）；
+      兩者不一致即拒絕（2 rev_snapshots_not_match_engine_signal_days）。
+      a10_rows 等於 cslib.rev_avail_days(pit=True)；forward_entry 第 358 行把 DEADLINE_FIX 設為 True，所以訊號日會讀組裝目錄裡的 A 表。
+    - 營收快照（revsnap）在訊號日台北 22:10 取，截止時點由訊號日導出（N2），隨該日的每日包封存，事後不能重取。
+      fwd_inputs 也核 meta 的 signal_day 等於包日。
+    - cmd_revsnap 只核 --signal-day 是不是實際開市日，不核它是否等於「以鏈上最新 A 表算出的訊號日」。
+      RUNBOOK 的排程表一年只產生一次（第 14 行），收到 ruleupd 之後不會重產。
+  後果：
+    (a) 逾時的 A 表 ruleupd：某營收月的快照已依舊訊號日封存，之後 A 表把該月期限延後（或撤回延後）。
+        從下一次每日組裝起，進入點每次都拒絕，--final 與 ruleupd-replay 也一樣。結果是前推中斷，到判定期限記未完成；
+        這與 9.4「逾時本身不結案」、9.5「不另增結案事由」直接矛盾。
+    (b) 準時的 A 表 ruleupd：若排程沒有改，revsnap 仍在舊訊號日執行，結果同 (a)。
+    (c) B 表（15 日名單）不改訊號日，只遮蔽個股，不受影響。
+    這是 D-250「forward_entry 與引擎 13 檔不需改」查讀取路徑時沒有涵蓋到的連動。test_ruleupd 不跑進入點，所以測不出來。
+    本部依程式碼判斷，沒有以進入點實跑；依本輪限制不跑引擎。
+  建議改法（只動第二層，不動第一層）：
+    ① cmd_ruleupd（A 表）：用新表依引擎同一規則〔max(法定 10 日, apply＝1 列的 actual_deadline)〕重算每個受影響營收月的訊號日。
+       凡是「該月快照已封存，或已在 revenue/pending/」、而且新訊號日不等於快照日的，一律拒收（結束碼 7，報總監）。
+       這類公告在本版補不了，比照 K2 揭露，不另增結案事由。
+    ② cmd_revsnap：--signal-day 必須等於「以鏈上最新 A 表、同一規則」算出的該月訊號日，否則回 2。
+       這樣排程有錯就在取快照當下擋住，不必等到進入點才發現。
+    ③ RUNBOOK 第一、十節：A 表 ruleupd 封存後，立即重產當年剩餘月份的 revsnap 排程。
+       合成測試補兩例：已封存月份被改訊號日 → 7；revsnap 日期不等於新表訊號日 → 2。
+    ④ 規格第九節、PREREG 17.26：加一條已知限制——「A 表更新若改到已取快照月份的訊號日，本版無法套用（拒收、揭露）」；
+       並在 9.2 寫明 effective_signal_date 與訊號日重算的規則。
+  第一層 fwd_inputs、fwd_judge 不需要因 R1 而改：沒有 ① 時，進入點本身會擋，只是會卡死。
+    若總監要第一層也預先拒絕，可以在 fwd_inputs 核同一條件，但要重鎖第一層。本部不要求。
+
+四、文件須改字（與程式不一致；隨 R1 一併處理，不另擋）
+------------------------------------------------------------------------------------------
+D1 規格 9.1a v0.4 段、PREREG 9.6 末 (i) v0.4l 段：「當月 10 日前最後一個實際交易日」改為「當月 10 日（含）以前最後一個實際交易日」，依 D-253 ②。
+D2 規格 9.3 v0.3 段、PREREG 11.3 (i)：ASSEMBLY.json 的鍵名，程式是 ruleupd（內容為 [包名, MANIFEST sha256, 表, 版]），文件寫成 ruleupds；
+   並註明期末組裝是 fwd_inputs --final，ASSEMBLY 不記這個旗標。
+D3 規格 9.2、9.4 寫明程式的實際做法：
+   - MON 收件 date＝effective_signal_date；
+   - effective_signal_date 導出規則：法定期限、取最早；B 表只改 end_month 時取新舊較早者的次月；
+   - sealed_before_effect＝封存早於生效日台北 22:00；
+   - 出處機關含金融監督管理委員會；
+   - RULEUPD_LOG 與 RULEUPD_REPLAY_LOG 的欄位，含多出的兩欄；
+   - ruleupd-replay 的 7 條件。
+D4 規格 9.1a：寫明 rulecheck 的程式條件（依序、不得跳號、不得重複、未到固定日不得寫、四個機關、evidence 雜湊），
+   以及目前「可逾時補寫、第一列月份不限」的事實或 W3 裁定後的規則。
+另：明講清單本輪沒有改動（c17f528fd878）；若採 R1 ④，第 22 項之後要補一項白話：「期限例外表事後更新若改到已過的訊號日，這一版補不了，會揭露」。
+
+五、雜湊（sha256 全碼；本部實測，HEAD 7418f232）
+------------------------------------------------------------------------------------------
+本輪受審版本。因 R1 暫不建議鎖定 fwd_archive；其餘三支本輪無須再改，可隨 R1 修正後一併鎖定：
+  第一層
+    fwd_inputs.py     c806bcba8884cba980dbd2b98c76ff000ad5260955e622a69094b79a1253f6da
+    fwd_judge.py      7975eeb7d4bb196f8c390fd78fdea9bb917df0223de01ddcace4d87e52371046
+  第二層
+    fwd_archive.py    75e5afd9828e9d2b1a7d7cd8fcbb068a5adc6de23c2bf7b065b1b50c1cf892ef   （R1 須改）
+    fwd_prefix.py     cc8ea79ab4a261c8f74f6f46f457fc17f962f8c333a1b16aec7d9469d3ed2007
+未變（與 MON_REVIEW_AMEND3 相同，本部重測一致）：
+    forward_entry.py  7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2
+    fwd_revenue.py    9be8bbb83b5039e89e4e8b7ec6d4ee4f9d5497a15e6f35be537691af9f899df4
+    fwd_bench.py      f21056cf18c6ad5c698fd353c0648546ae04c3bff95a3d5c50cc7f0b620ad7a3
+    fwd_events.py     a76a1bf25d85519c92724568f1dac38058ffafbd6af050af5a6c15407af9e789
+    fwd_guard.py      0a9badb015ac067e139d457f30a904818622d73086e10bff57f8ad42153d7a4f
+    fwd_official.py   fe5faee2749ab1d4404cee0e4eb047a6f2a5bc5dca8e3868d573ad6d58c2d36f
+若 R1 只改 fwd_archive，本部下一輪只審那段差異。12-23 06:30 的 W1m 重組裝與 test_forward_entry 可以用 fwd_inputs c806bcba8884 照排，
+  因為 fwd_archive 不參與組裝；但鎖定要等 R1 修正並經本部審過之後。
+
+六、沒有做的
+------------------------------------------------------------------------------------------
+沒有跑引擎、進入點、對照序列或判定；沒有讀前推淨值；沒有做 W1m 重組裝與 test_forward_entry。R1 由讀程式判斷，未以進入點實演。
