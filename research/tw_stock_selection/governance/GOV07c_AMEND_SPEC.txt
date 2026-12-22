@@ -268,7 +268,7 @@ v0.5（2026-12-22）：依 D-253、D-254（MON_REVIEW_RULEUPD：R1、W1～W4、D
           ⑦ L1、L2 第一個不同日（取兩者較早者）不早於 effective_signal_date。①～④ 不成立 → 拒絕；⑤～⑦ 不成立 → 記一列後結束碼 7，照登記文件 9.1 第二層程式錯誤程序報 MON。
     (e) 【D4、W3 (甲)】rulecheck（9.1a 的實作）：每月 slot 1、slot 2 兩列；**依序、不得跳號、不得重複、固定日未到不得寫**；查核範圍須涵蓋四個機關
         （金融監督管理委員會、臺灣證券交易所、證券櫃檯買賣中心、公開資訊觀測站）；查到的公告記出處雜湊並核 evidence/。
-        欄位：utc, check_month, slot, fixed_day, checker, result, n_scope, scope_json, found_json, program_sha256。
+        欄位：utc, check_month, slot, fixed_day, checker, result, n_scope, scope_json, found_json, program_sha256, late〔late 欄 v0.5a 補，D-255 F1〕。
         程式不擋固定日之後補寫（且因須依序，漏掉的那一格必須事後補上下一格才寫得進去）。**W3 (甲)**：程式另加由程式導出的 **late 欄**（台北寫入日 ≠ fixed_day 時為 1），
         並規定**第一列的月份＝前推起始月**；逾時列由 MON 依登記文件 9.6 程序 8 處理，並列入 9.5 v0.4 段那份揭露。
     (f) 【W2】正式封存目錄（非合成）的 fwd_archive **一律拒收 --now**（--now 可填過去時間，用以倒填即可繞過 9.5 的期限後拒收，或把逾時包標成準時）；
@@ -281,7 +281,8 @@ v0.5（2026-12-22）：依 D-253、D-254（MON_REVIEW_RULEUPD：R1、W1～W4、D
           ③ A 表 ruleupd 封存後，資料組立即重產當年剩餘月份的 revsnap 排程（RUNBOOK）。
         性質：官方事後延後（或撤回延後）期限、而該月快照已依舊日取得者，屬**無法回補的資料限制**（第十節 (j)）。B 表只遮蔽個股、不改訊號日，不受影響。
     (h) 實作狀態：(a)(c)(d) 與 (e) 前段已實作（fwd_inputs c806bcba8884、fwd_judge 7975eeb7d4bb、fwd_prefix cc8ea79ab4a2，MON 審過不需再改）；
-        (b)(e) late 欄與第一列月份、(f)(g) 由資料組改 fwd_archive（第二層）並補合成測試，MON 審後與其餘九支一起鎖定（D-254）。
+        (b)(e) late 欄與第一列月份、(f)(g) 已由資料組改 fwd_archive（第二層）並補合成測試（commit 7e81e4e4；MON_REVIEW_RULEUPD2 審過 R1 ①～④、W2～W4）〔v0.5a 改字，D-255 F2〕。
+        fwd_archive 待 R2 修正（A 表更新使無快照月份的訊號日提前到已過日期——如官方撤回延後——時一併停 7；D-255）經 MON 審過後，與其餘九支一起鎖定。
 
 十、已知限制（v0.2 新增、v0.3 增補、v0.5 增補；登記文件 17.26 (g)～(o) 同步）
 ------------------------------------------------------------------------------------------
