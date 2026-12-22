@@ -164,8 +164,87 @@ def check_bench(src, name='<src>'):
     return sorted(set(v))
 
 
+JUDGE_TOP = {'sys', 'csv', 'json', 'math', 'types', 'hashlib', 'argparse', 'datetime'}
+JUDGE_INNER = {'numpy', 'pandas'}
+JUDGE_LINES = ("exec(compile(src, str(path), 'exec', dont_inherit=True), vars(m))",)
+JUDGE_LOCKED = {'bl': {'hac_mean_t', 'nw_lag', 'rf_daily', 'load_rate_monthly', 'metrics'}, 'mt': {'moments'}}
+JUDGE_PASS = {'stats_one', 'window_result', 'section6'}
+JUDGE_WRITE = {'write_text', 'write_bytes', 'mkdir', 'rename', 'replace', 'unlink', 'rmdir', 'touch', 'chmod', 'symlink_to', 'hardlink_to'}
+
+
+def _jroot(node):
+    """路徑運算式的根名稱（TMP / 'x' → TMP）。"""
+    while isinstance(node, (ast.BinOp, ast.Attribute, ast.Subscript, ast.Call)):
+        node = node.left if isinstance(node, ast.BinOp) else node.func if isinstance(node, ast.Call) else node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def check_judge(src, name='<src>'):
+    """判定程式（原始碼含 GOV07C-JUDGE-1 字樣者）的規則 J1～J6（D-235 ⑤；MON_REVIEW_JUDGE P3）。
+    J1 import：模組層只准 JUDGE_TOP 與 from pathlib import Path；函式內只准 numpy、pandas、from scipy import stats（不准 os、subprocess、網路、importlib、pickle、shutil）。
+    J2 exec／compile／vars／getattr 等只准出現在逐字列舉的一行（load_locked 執行已驗雜湊的 benchlib、mtlib）；BAD_DUNDER 名稱一律不准。
+    J3 鎖定模組 bl、mt 只准取列舉屬性（bl：hac_mean_t、nw_lag、rf_daily、load_rate_monthly、metrics；mt：moments），模組物件只准傳給本檔的 stats_one、window_result、section6。
+    J4 K_REGISTERED＝7、ALPHA＝0.05 在模組層各指定恰好一次，其他地方不得指定；z_k 只准以 K_REGISTERED 或 a.k_center 呼叫；不得出現門檻常數 2.449998、2.45。
+    J5 寫檔：open 只准讀（不給模式）或在 log_row 內以 'a' 追加；Path 的寫入、改名、刪除類方法只准作用在 TMP（輸出暫存目錄）。
+    J6 判定量只准在本檔算：不准匯入其他研究模組（由 J1 涵蓋）。"""
+    tree = ast.parse(src, filename=name); v = []
+    parent = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
+
+    def stmt(n):
+        while not isinstance(n, ast.stmt):
+            n = parent[n]
+        return n
+    for n in ast.walk(tree):
+        ln = getattr(n, 'lineno', '?')
+        top = parent.get(n) is tree
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                ok = JUDGE_TOP if top else JUDGE_INNER
+                if a.name not in ok:
+                    v.append(f'J1 L{ln} import {a.name}')
+        elif isinstance(n, ast.ImportFrom):
+            nm = [a.name for a in n.names]
+            if not ((top and n.module == 'pathlib' and nm == ['Path']) or (not top and n.module == 'scipy' and nm == ['stats'])):
+                v.append(f'J1 L{ln} from {n.module} import …')
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in BAD_CALLS and ast.unparse(stmt(n)) not in JUDGE_LINES:
+            v.append(f'J2 L{ln} 呼叫 {n.func.id}')
+        if (isinstance(n, ast.Name) and n.id in BAD_DUNDER) or (isinstance(n, ast.Attribute) and n.attr in BAD_DUNDER):
+            v.append(f'J2 L{ln} 名稱 {getattr(n, "id", getattr(n, "attr", ""))}')
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in JUDGE_LOCKED and n.attr not in JUDGE_LOCKED[n.value.id]:
+            v.append(f'J3 L{ln} {n.value.id}.{n.attr} 不在清單內')
+        if isinstance(n, ast.Name) and n.id in JUDGE_LOCKED and isinstance(n.ctx, ast.Load):
+            p = parent.get(n)
+            if not (isinstance(p, ast.Attribute) or (isinstance(p, ast.Call) and n in p.args and isinstance(p.func, ast.Name) and p.func.id in JUDGE_PASS)):
+                v.append(f'J3 L{ln} 模組物件 {n.id} 被另用')
+        if isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                for x in ast.walk(t):
+                    if isinstance(x, ast.Name) and x.id in ('K_REGISTERED', 'ALPHA') and isinstance(x.ctx, ast.Store):
+                        want = dict(K_REGISTERED=7, ALPHA=0.05)[x.id]
+                        if not (parent.get(n) is tree and isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) and n.value.value == want and type(n.value.value) is type(want)):
+                            v.append(f'J4 L{ln} {x.id} 指定不合')
+        if isinstance(n, (ast.Global, ast.Nonlocal)) and set(n.names) & {'K_REGISTERED', 'ALPHA'}:
+            v.append(f'J4 L{ln} global {n.names}')
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'z_k' and [ast.unparse(x) for x in n.args] not in (['K_REGISTERED'], ['a.k_center']):
+            v.append(f'J4 L{ln} z_k({", ".join(ast.unparse(x) for x in n.args)})')
+        if isinstance(n, ast.Constant) and isinstance(n.value, float) and any(abs(n.value - c) < 1e-9 for c in BAD_CONST):
+            v.append(f'J4 L{ln} 常數 {n.value}')
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'open':
+            mode = [ast.unparse(x) for x in n.args[1:2]] + [ast.unparse(k.value) for k in n.keywords if k.arg == 'mode']
+            fn = _func_of(n, parent)
+            if not (mode == [] and fn in ('read_rows', 'read_dicts')) and not (mode == ["'a'"] and fn == 'log_row'):
+                v.append(f'J5 L{ln} open 模式 {mode} 於 {fn}')
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in JUDGE_WRITE and _jroot(n.func.value) != 'TMP' \
+                and not (n.func.attr == 'replace' and not (len(n.args) == 1 and not n.keywords)):       # str.replace（兩個引數）、datetime.replace（關鍵字）不是寫檔
+            if ast.unparse(n) != 'TMP.rename(OUT)':
+                v.append(f'J5 L{ln} {ast.unparse(n.func)} 不是寫在輸出暫存目錄')
+    return sorted(set(v))
+
+
 def check_source(src, name='<src>'):
     """回傳違規清單（空＝通過）。"""
+    if 'GOV07C-JUDGE-1' in src:
+        return check_judge(src, name)
     if 'benchlib_locked' in src and 'import s19lib' not in src:
         return check_bench(src, name)
     tree = ast.parse(src, filename=name)

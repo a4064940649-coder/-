@@ -8,7 +8,7 @@
   載入之後、做任何事之前，把 benchlib 內**其餘所有函式**換成「丟出例外並記一列 refused_judgement_call」的函式（只改本行程內的模組屬性，不改 benchlib 檔）。
   本程式不算任何超額、檢定量或績效指標；輸出只有兩條對照序列的每日淨值、曝險、波動估計與 0050 當日是否成交。
 寫死的雜湊（A4(2)）：BENCHLIB_SHA256（benchlib 原始檔）、DEFAULT_DATA_SHA256（benchlib 預設的 0050 含息檔、交易日檔、利率檔）、
-  SIGMA_STAR_SHA256（σ* 凍結檔；登記文件 4.2 定值後寫入，現為 None：正式模式只准合成資料）。命令列不再給 benchlib 的路徑或雜湊。
+  SIGMA_STAR_SHA256（σ* 凍結檔 governance/GOV07c_PARAMS.json 的 sha256；D-237 寫入）。命令列不再給 benchlib 的路徑或雜湊。
 輸入兩種（擇一）：
   --inputs <fwd_inputs.py 組好的目錄>　正式（A7）：由組裝目錄的 etf_0050_tr.csv（官方含息序列）與 calendar.csv（實際開市日）產生 benchlib 的延伸清單：
       0050 延伸檔＝benchlib 預設 0050 檔的最後一列（逐字，作重疊段）＋其後每個官方含息序列日期 d ≤ 止日一列，值＝原檔最後值 ×（官方含息[d] ÷ 官方含息[原檔最後日]），
@@ -22,7 +22,7 @@
 評估日遇 0050 停牌（D-220 ④；登記文件 3.4 (d)）：本程式輸出甲（窗不變、尾端停牌日照中段停牌處理）的序列，並在 BENCH_ENV 記 e50_last_traded（乙＝評估止日改為 0050
   最後成交日）與 tail_untraded_days；乙由判定程式截窗，不另跑對照序列。每列另有 e50_traded 欄（1／0）。
 基期（D-218 ②(f)）：不晚於 2027-01-29 的最後一個實際交易日，由日曆導出；正式模式不得另給 --start（合成資料除外）。
-σ*：--sigma-star-file 的 json {"sigma_star": 數值}；本程式只讀不算；sha256 須等於 SIGMA_STAR_SHA256（尚未登記時正式模式只准合成資料）。
+σ*：--sigma-star-file 的 json {"sigma_star": 數值}；本程式只讀不算；正式模式（--inputs 且組裝非合成）sha256 須等於 SIGMA_STAR_SHA256；合成資料與檔案模式不核，BENCH_ENV.sigma_star_registered 記是否為登記檔。
 稽核掛鉤（與進入點同一套）：只能讀輸入檔、benchlib 檔、直譯器與套件目錄；只能寫、建目錄、改名在輸出暫存目錄；不得另起行程、連網、連結、刪改目錄外的檔；
   --deny 指定的目錄（判定序列輸出目錄）下任何檔一律打不開。
 被拒絕或出錯時刪掉本次建立的暫存目錄（<out>.tmp），不留半成品。
@@ -45,7 +45,7 @@ BENCHLIB_SHA256 = '9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf
 DEFAULT_DATA_SHA256 = dict(E50_FILE='54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7',    # agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv
                            TD_FILE='eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738',     # raw/ext_ownership/trading_days.txt
                            RATE_FILE='9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba')   # raw/ext_macro/cbc/…/A13Rate.csv.gz
-SIGMA_STAR_SHA256 = None                                    # 登記文件 4.2 定值、凍結檔產生後寫入（第一層改動，登記前）
+SIGMA_STAR_SHA256 = '0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4'   # governance/GOV07c_PARAMS.json（D-237：MON 獨立重算逐位相同）
 KEEP = ('file_sha256', 'series_sha256', '_read_lines', 'load_extension', '_fkey', 'load_calendar_and_e50', 'load_rate_monthly', 'rf_daily', 'realized_vol',
         'month_end_pos', 'vol_target_weights', 'etf_trade_cost', 'simulate', 'b_vol', 'b_0050', 'Data', 'BenchInputError')
 REFUSED, VIOL, MADE = [], [], []
@@ -188,10 +188,11 @@ def run(a):
             raise Refuse(2, 'inputs_missing')
         files += [Path(a.e50_file).resolve(), Path(a.td_file).resolve(), Path(a.rate_file).resolve()]
         cal_all = [x.strip() for x in read_lines(a.td_file)]
-    if SIGMA_STAR_SHA256 is not None and sha256_file(SIG) != SIGMA_STAR_SHA256:
-        raise Refuse(3, 'sigma_star_sha_mismatch')
+    sig_ok = SIGMA_STAR_SHA256 is not None and sha256_file(SIG) == SIGMA_STAR_SHA256
     if SIGMA_STAR_SHA256 is None and a.inputs and not synthetic:
         raise Refuse(3, 'sigma_star_not_registered', 'σ* 凍結檔的雜湊尚未寫入本檔；正式模式只准合成資料')
+    if a.inputs and not synthetic and not sig_ok:             # 正式模式只收登記的凍結檔；合成資料與檔案模式不核（BENCH_ENV 記 sigma_star_registered）
+        raise Refuse(3, 'sigma_star_sha_mismatch')
     base = max([d for d in cal_all if d <= BASE_ANCHOR], default='')
     start = a.start or base
     if a.inputs and start != base and not synthetic:
@@ -264,7 +265,7 @@ def run(a):
         raise Refuse(7, 'forbidden_module_or_refused_call', ','.join(bad + REFUSED))
     env = dict(python=platform.python_version(), numpy=np.__version__, pandas=pd.__version__, platform=plat, benchlib=str(BENCHLIB), benchlib_sha256=BENCHLIB_SHA256,
                bench_sha256=sha256_file(__file__), sigma_star=sig, sigma_star_hex=float(sig).hex(), sigma_star_file_sha256=sha256_file(SIG),
-               sigma_star_registered=SIGMA_STAR_SHA256 is not None, start=start, base_anchor=BASE_ANCHOR, end=a.end, mode='inputs' if a.inputs else 'files',
+               sigma_star_registered=sig_ok, start=start, base_anchor=BASE_ANCHOR, end=a.end, mode='inputs' if a.inputs else 'files',
                synthetic_inputs=synthetic, input_sha256={str(f): sha256_file(f) for f in files[3:]}, extension=ext_info, rate_last=D.rate_last,
                e50_last_traded=e50_last, tail_untraded_days=tail, window_A_end=a.end, window_B_end=e50_last if tail else a.end,
                n_days=len(dates), n_untraded_days_in_window=trd.count('0'), replaced_functions=replaced, kept_functions=list(KEEP), argv=list(sys.argv),

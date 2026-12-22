@@ -253,3 +253,51 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
   改動檔 sha256（前 12 碼）：fwd_archive 09dcf650a36e、fwd_judge b4969b3d9d1f（新）、test_judge 7a00cb6c9eb3（新）、test_phase2 35244aee026c。
   測試：test_phase2 7／7（07:46～07:47）、test_forward_entry 19／19（07:53～07:59）、test_judge 4／4、fwd_guard 五支全過。沒有對真實資料或任何歷史淨值執行任何程式。
   注意：fwd_archive 的雜湊因 T1 改變（D-233 鎖定值 4287fb7dfaf8 → 09dcf650a36e），須 MON 核差異。
+
+十二、D-235 落實：判定程式 J1～J3、D-234 ②⑤⑨⑩、報告模式、fwd_guard 判定規則（2026-12-22 台北 08:12～；只用合成資料）
+------------------------------------------------------------------------------------------
+  (1) J1 來歷與起點（正式模式；併入 11.3 收件條件）：必給 --forward 與 --assembly。拒絕（3）：ENV.json 的 entry_sha256≠登記值（ENTRY_SHA256）；
+      OVERRIDES.json 的 start≠基期、start_is_base_day 非 true、rev_mode≠snapshots、end≠評估日；BENCH_ENV 的 bench_sha256≠登記值（BENCH_SHA256）、start／end 不符；
+      SEALED_LOG 評估日那一列（status ok，恰一列）的 nav_sha256≠nav.csv、entry_sha256≠登記值或 assembly_sha256≠所給 ASSEMBLY.json；
+      ASSEMBLY.json 的 files["calendar.csv"]≠日曆檔或 end≠評估日。拒絕（4）：任一檔欄名不符（B-0050 無 vol_est 欄、B-VOL 有，兩檔互換即擋）、
+      某列欄數不符、日期不逐日等於日曆 [基期, 評估日]（基期前多一列、評估日後多一列都擋）。判定序列基期淨值文字≠"1000000.0" → 未完成。
+      ENTRY_SHA256＝D-233 鎖定值 7daf56cf4005…；BENCH_SHA256＝寫入 σ* 雜湊後的 fwd_bench 9ca1689aaa39…（見 (11)）。
+  (2) J2 只一次：正式模式紀錄檔固定為 <封存目錄>/JUDGE_LOG.csv（不由命令列給；--ops-log 只用於合成模式）；已有 mode＝formal、exit_code＝0 的列 → 拒絕（2，already_judged）。
+      「未完成」也是結束碼 0，算用掉那一次。每次執行（含被拒絕）寫一列：run_utc,mode,eval_date,exit_code,status,judge_sha256,detail。
+  (3) J3 利率（D-235 ③）：正式模式不再讀凍結的預設利率檔，改讀 <封存目錄>/rates/<YYYY-MM>/A13Rate.csv.gz 中不晚於評估日所屬月的最後一份；
+      評估窗任一日 rf 所需月份（t−1 日所屬月的前一月，benchlib.rf_daily 的定義）不在該檔 → 狀態未完成（不用 benchlib 的沿用補值）；沒有任何逐月檔 → 未完成。
+      **利率收件格式（提案，請治理組寫進 PREREG）**：
+        a. 每月第 5 個實際交易日前，資料組把央行公告的本國銀行存放款利率月資料（與 benchlib 預設檔同一出處、同一欄位：臺灣銀行 定存利率-一年期-機動）
+           整檔另存 evidence/rate_<YYYY-MM>/（原始下載檔＋下載時間、網址、檔案 sha256），轉成與預設檔相同欄位的 rates/<YYYY-MM>/A13Rate.csv.gz（UTF-8、gzip，
+           欄名「銀行,年月,定存利率-一年期-機動」，年月為民國 YYYMM，只追加新月份，既有月份數值不得改動）。
+        b. MON 核對轉檔與原始檔一致、與上月檔相比只多出新月份後，在 receipts/ 放 rate_<YYYY-MM>.json：
+           {"format":"GOV07C-RECEIPT-1","kind":"rate","date":"<YYYY-MM>","evidence_sha256":"<A13Rate.csv.gz 的 sha256>","prev_sha256":"<上月檔 sha256>","source_location":…,"checked_utc":…}
+           （判定程式只核 format、kind、date、evidence_sha256；其餘欄供 MON 稽核）。
+        c. 央行修正已公告月份時：不改舊檔；新月份檔照新值，MON 收件檔記 revised_months；判定只用評估時最後一份（待裁：是否接受修正值）。
+  (4) D-234 ② 未完成：任一淨值不是數字、空白、inf、nan、0 或負 → 產生 JUDGE.json／REPORT.txt，狀態「未完成」、結束碼 0、列出原因（不再是結束碼 4 或 9）；統計量不算。
+  (5) D-234 ⑤ 第六節：評估日 0050 停牌時 S1～S5 甲窗、乙窗並列（JUDGE.json section6.A／section6.B；報告一句內並列）。
+  (6) D-234 ⑨：--k-center 小於 7 → 拒絕（2）；正式模式不准 --test-now／--test-base／--test-eval-date（2）。
+  (7) D-234 ⑩：期限＝評估日後第 10 個實際交易日（年度檔扣補記；評估年剩餘日＋下一年度檔）；有下一年度檔且執行日（台北）晚於期限 → 照算、狀態未完成、
+      JUDGE.json 記 overdue 與 result_computed、報告揭露；沒有下一年度檔 → deadline＝unchecked 並記入 JUDGE.json。
+  (8) 報告：REPORT.txt 第一行寫「模式：正式判定（formal）」或「模式：合成資料測試（synthetic）——不是判定，不得引用」；合成模式的第五節句寫「八項計算結果＝…」，
+      不出現「本題」二字（測試核對無「本題通過」）。
+  (9) fwd_guard：原始碼含 GOV07C-JUDGE-1 者走判定程式規則 J1～J6（import 白名單、不准 os／subprocess／網路；exec 只准 load_locked 那一行；
+      bl、mt 只准取列舉屬性且模組物件不得另存；K_REGISTERED＝7、ALPHA＝0.05 只指定一次、z_k 只准以 K_REGISTERED 或 a.k_center 呼叫、無門檻常數；
+      寫檔只准輸出暫存目錄與 log_row 追加）。fwd_judge.py 移除未用的 os、time 匯入。
+  (10) test_judge.py 7 組（新增 j5 未完成 8 種、j6 移年份複本、j7 判定規則變體 10 種）：j6 在暫存區產生錨點前移 7 年（2020-01-29／2025-12-31）、
+       寫入合成檔雜湊與固定時鐘的複本（替換處逐一核對恰好一處，程式改版而替換失效時測試直接失敗），走完正式分支：
+       評估日次日 09:30 前拒絕、年底兩日補記 → E 前移、統計量獨立重算 1e-12、第二次 → 拒絕、逾期 → 未完成、無下一年度檔 → unchecked、k＜7、J1 14 種換檔、利率缺 → 未完成。
+  仍待裁：
+    a. fwd_bench 的 B-0050、B-VOL 現金部位也用 rf（benchlib.simulate 讀 D.rf），仍讀凍結的預設利率檔；判定程式的 d̃ 用逐月封存檔。兩者是否要一致（改 fwd_bench 正式模式
+       也讀 rates/ 最後一份）——改的話是第一層改動、BENCH_SHA256 隨之更新。本次未改。
+    b. 利率收件 (3)c 央行修正舊月份時用哪一版。
+    c. 「未完成」也算用掉唯一一次正式判定（程式現況）；若資料補正後可否重判，條文未寫。
+    d. T1 時間相等的情形（D-235 ⑥）列為已知限制：補記所給 commit 與最後一包同時間仍收，下一交易日封存時由 R7 擋下；MON 收件時核對補記包所記 commit。
+    e. MON 建議「讀補記時走封存鏈而不只讀 CLOSURE_LIST.csv」：判定程式仍讀清單檔（與 fwd_archive 寫入同源），未改。
+  (11) D-237 追加：凍結檔 governance/GOV07c_PARAMS.json 的 sha256 0536222b76e3…（全碼 0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4）
+       寫入 fwd_bench.SIGMA_STAR_SHA256 與 fwd_judge.PARAMS_SHA256。fwd_bench 的 σ* 核對改為：正式模式（--inputs 且組裝非合成）只收此雜湊（不符 → 3），
+       合成組裝與檔案模式不核，BENCH_ENV.sigma_star_registered＝「所讀檔是否為登記檔」。fwd_bench 雜湊因此 0ead2f63bd0a → 9ca1689aaa39，判定程式 BENCH_SHA256 同步。
+       測試：test_phase2 p25 正式組裝＋合成 σ* 檔 → 3（sigma_star_sha_mismatch）、正式組裝＋登記檔 → 通過 σ* 核對且記 registered；合成組裝＋合成 σ* 檔照跑、記未登記；
+       test_judge j8 核三處雜湊一致。合成測試照舊用合成參數檔。
+  測試（2026-12-22）：test_judge 8／8、test_phase2 7／7（08:56～08:57）、test_forward_entry 19／19（08:51～08:58）、fwd_guard 七支全過。
+  沒有對真實資料或任何歷史淨值執行任何程式（讀 GOV07c_PARAMS.json 只算雜湊）。

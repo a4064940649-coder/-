@@ -582,7 +582,12 @@ def main():
         assert ext_l[0] == 'date,adj' and ext_l[1][:10] == '2026-11-20' and [x[:10] for x in ext_l[2:] if x] == [x[:10] for x in tr[1:] if '2026-11-20' < x[:10] <= END]
         wn = S / 'work_nonsyn'; shutil.copytree(w, wn, symlinks=True)
         (wn / 'ASSEMBLY.json').write_text(json.dumps(dict(jload(w / 'ASSEMBLY.json'), synthetic=False)))
-        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns', '--sigma-star-file', B / 'sigma.json', '--inputs', wn, ok=3); assert 'sigma_star_not_registered' in r.stdout
+        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns', '--sigma-star-file', B / 'sigma.json', '--inputs', wn, ok=3); assert 'sigma_star_sha_mismatch' in r.stdout     # D-237：正式模式只收登記的凍結檔
+        PARAMS = HERE.parents[1] / 'governance' / 'GOV07c_PARAMS.json'; assert sha(PARAMS) == fwd_bench.SIGMA_STAR_SHA256
+        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns1', '--sigma-star-file', PARAMS, '--inputs', wn); assert 'sigma_star' not in r.stdout, r.stdout
+        if r.returncode == 0:
+            assert jload(S / 'bench_ns1' / 'BENCH_ENV.json')['sigma_star_registered'] is True
+        assert jload(oi / 'BENCH_ENV.json')['sigma_star_registered'] is False                  # 合成組裝＋合成 σ* 檔照跑、記未登記
         (wn / 'ASSEMBLY.json').write_text((w / 'ASSEMBLY.json').read_text()); (wn / 'calendar.csv').write_text((wn / 'calendar.csv').read_text() + '2099-01-01\n')
         r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns2', '--sigma-star-file', B / 'sigma.json', '--inputs', wn, ok=3); assert 'inputs_changed_after_assembly' in r.stdout
         shutil.rmtree(wn)
