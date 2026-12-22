@@ -359,3 +359,35 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
        test_phase2 7／7——p25 改用 fwd_archive rate 在封存鏈上封利率包：首版、修正不採用且輸出逐位元相同、缺月 → 4、抽掉首版包 → 3、同月重封／跳月／收件不符 → 2、
        組裝工具接受含利率包的鏈。test_forward_entry 19／19（09:44～09:51，nice 19）。fwd_guard 七支全過。
   限制（揭露）：JUDGE_LOG.csv 是封存目錄下的一般檔，整檔刪除即可再跑——程式無法自防；防線是 MON 評估日前後各記一次該檔 sha256（RUNBOOK 第八節）。
+
+十六、補列包 GOV07C-AMEND-1、官方原始檔→日 K 轉檔、D-243 M4／M5、D-245（2026-12-22 台北 10:03～10:30；只用合成資料）
+------------------------------------------------------------------------------------------
+  依 governance/GOV07c_AMEND_SPEC.txt（1c0fde4e9de4）與 D-237 ③。改到 D-241 已鎖的 fwd_archive、fwd_inputs（第一層）、fwd_prefix，另新檔 fwd_official.py，須 MON 差異核對後重鎖。
+  各支改動範圍：
+   fwd_inputs（2c9e44deda68 → ed22b04a6594；第一層）：kind_of 認得 <D>.amend<n>；新增 canon_sha、apply_amends（逐包核格式、類別 C／E、target_pack、連號、
+     replaced_files 路徑白名單〔C：twt49u_D、reduce_D；E：daily_D〕、old／new sha、包內只准資料檔＋evidence_*＋mon_receipt_*、MON 收件所引雜湊）；
+     鏈前段另加「封存在止日那包之後、所屬日 ≤ 止日」的補列包（其間的包只核鏈不用）；日 K 與 twt49u／reduce 每日列改讀現行內容；ASSEMBLY 加 amends 欄；
+     原「遇補列包即拒絕」改為只拒不認得的目錄。沒有補列包時組出的檔與 git tree 與前版相同（ASSEMBLY.json 多 amends＝[] 與新的 assembler_sha256）。
+   fwd_archive（93f5a59ef9df → 921a707c2732）：pack_kind 認得 amend；每日包 MANIFEST 加 event_files（當日收的上游事件檔與 blob）；新增 amend、amend-withdraw、
+     amend-replay 三指令與 scan_late_events（4.1）、scan_rewrites（3.1 (a)）、deadline_check（5.2／5.3）；day 開頭做期限判定（有 C 類逾期 → 8）、
+     R7 檢查後做兩種偵測並把 pending_amend 記入當日包 notes；sync 給 --forward 時也做偵測（新增 --now）；新紀錄檔 AMEND_LOG、AMEND_PENDING_LOG、
+     DEADLINE_LOG、COMPARE_LOG、AMEND_REPLAY_LOG、amend_pending/、outputs_amend/；新結束碼 8。
+     另（D-243 M4、D-245）rate：利率檔最後年月早於 M−1 → 拒；晚於 M−1（補封）須 MON 收件 late_seal＝true 與 latest_data_month＝檔內最新月，非補封不得記 late_seal；
+     MANIFEST 加 latest_data_month、late_seal。mon_receipt：收件檔帶 BOM → 拒（D-243）。
+   fwd_prefix（726f521eff39 → 140dbc542c7d）：receipt_ok 換成 amend_list（--forward F，由 AMEND_LOG 導出並核包與收件，不符 → 2）；--amend／--receipts 一律 2；
+     細節 L0 加 amend_packs。
+   fwd_official（新，cbf66dcd66db）：convert（證交所 MI_INDEX、櫃買 otc 原始 JSON → 日 K，規則寫死在檔頭；轉檔紀錄 GOV07C-CONVERT-1）；crosscheck 介面
+     （SECOND_SOURCE_APPROVED＝False，一律 2）與比對函式 crosscheck_rows。fwd_guard 工具規則通過（沒有 import fwd_guard 允許清單外的模組；fwd_archive 不 import 它，只核雜湊）。
+  測試：test_amend.py（新）8／8（a1～a8，約 20 秒）；test_phase2 7／7（p24 改為手寫 --amend → 2；10:19、10:23 兩次，nice 19）；test_judge 8／8；fwd_guard 九支全過。
+       **test_forward_entry 未跑**（約 7 分鐘的重運算；09:30 後不跑）——fwd_inputs 已改，須在下一個允許時段（台北 08:00 前或 08:50～09:30）補跑。
+  與規格的出入、待裁（照實列）：
+   (1) fwd_judge（第一層、已鎖）的封存鏈走訪不認得 <D>.amend<n> → 鏈上一有補列包判定即拒絕（3）。改法是 archive_chain 的 kind() 加一行；未改，待總監裁。
+       fwd_bench 的 sealed_rates 只核格式與鏈，會接受補列包。
+   (2) 0050 晚到事件（2.1 (C) 列的「0050 除息與分割事件」）：補列會連動其後各日 e50_row 與 e50_state，違反 2.3「一包一日」，本版停 7 報總監，不補。
+   (3) (C) 只准「多列」（上游重算後少列或改列 → 7 報 MON）。
+   (4) AMEND_LOG 1.4 的 replay_* 欄：封存時寫列、只增不改，所以留空；新舊並列另記 AMEND_REPLAY_LOG.csv（同欄＋前綴狀態與細節雜湊）。
+   (5) 待補列紀錄檔名用 amend_pending/<D>.<C|E>.<k>.json（同日兩類、同類多次觸發都要能並存）；MON 收件的 evidence_sha256＝amend 物件去掉 mon_receipt 後
+       以鍵排序、緊湊分隔、UTF-8 寫出的 sha256（自我引用不得不排除）。
+   (6) (E) 轉檔：證交所 MI_INDEX 沒有發行股數，上市 shares 沿用現行日 K；興櫃列逐字沿用（官方兩檔不含）；兩者引擎都不讀，轉檔紀錄記筆數。
+   (7) 晚到事件偵測靠每日包的 event_files（本版起才記）；沒有該欄的舊包所屬日子不判（正式前推尚未開始，無影響）。
+  RUNBOOK：第四節 (3)、第七節、第八節（D-243 M5 第 6、7 步；利率包標籤 M4 與補封 D-245）、新第九節（補列包與轉檔程序）。

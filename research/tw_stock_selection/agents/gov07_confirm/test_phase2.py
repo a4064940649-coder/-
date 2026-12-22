@@ -486,22 +486,19 @@ def main():
             a_ = jload(wd / 'ASSEMBLY.json'); a_['chain'] = [[n, ('f' * 64 if n == '2027-06-29' else s)] for n, s in a_['chain']]; (wd / 'ASSEMBLY.json').write_text(json.dumps(a_))
         det = doctored('舊輸入包被換（無補列紀錄）', chain, 'FAIL'); assert det['L0']['changed'] == ['2027-06-29']
         am = S / 'amend.json'; am.write_text(json.dumps([dict(pack='2027-06-29', earliest_data_date='2027-06-29', mon_receipt='合成收件檔')]))
-        RD = S / 'amend_receipts'; RD.mkdir(); rcf = RD / 'amend_0629.json'
-        rcf.write_text(json.dumps(dict(format='GOV07C-RECEIPT-1', kind='amend', pack='2027-06-29')))
-        det = doctored('補列只附自由文字收件（S16）', chain, 'FAIL', extra=('--amend', am, '--receipts', RD))
-        am.write_text(json.dumps([dict(pack='2027-06-29', earliest_data_date='2027-06-29', mon_receipt=dict(file=rcf.name, sha256='0' * 64))]))
-        det = doctored('補列收件檔雜湊不符（S16）', chain, 'FAIL', extra=('--amend', am, '--receipts', RD))
-        am.write_text(json.dumps([dict(pack='2027-06-29', earliest_data_date='2027-06-29', mon_receipt=dict(file=rcf.name, sha256=sha(rcf)))]))
-        det = doctored('舊輸入包被換（有 MON 收件檔的補列）', chain, 'PASS_B', extra=('--amend', am, '--receipts', RD))
+        RD = S / 'amend_receipts'; RD.mkdir()
+        r = sh(*PY, HERE / 'fwd_prefix.py', 'surge', '--prev', op, '--cur', o, '--prev-assembly', wp / 'ASSEMBLY.json', '--cur-assembly', w / 'ASSEMBLY.json',
+               '--cur-inputs', w, '--log', S / 'PREFIX_LOG.csv', '--detail', S / 'prefix_hand.json', '--amend', am, '--receipts', RD, ok=2)
+        assert '手寫補列清單不收' in r.stdout                      # GOV07c_AMEND_SPEC 1.4：清單只准由 AMEND_LOG 導出（PASS_B 的正例在 test_amend.py a6）
         det = doctored('執行條件不同（營收模式，S17）', lambda d, wd: (d / 'OVERRIDES.json').write_text(json.dumps(dict(jload(d / 'OVERRIDES.json'), rev_mode='single'))), 'FAIL')
         assert det['run_params']['same'] is False
 
         def chain_and_early(d, wd):
             chain(d, wd); (d / 'nav.csv').write_text((d / 'nav.csv').read_text().replace('2027-05-20,1', '2027-05-20,2'))
-        det = doctored('補列之前就不同', chain_and_early, 'FAIL', extra=('--amend', am, '--receipts', RD))
-        pl = rows(S / 'PREFIX_LOG.csv'); assert len(pl) >= 15 and {r['status'] for r in pl} == {'PASS', 'PASS_A', 'PASS_B', 'FAIL'}
+        det = doctored('補列之前就不同（無補列紀錄）', chain_and_early, 'FAIL')
+        pl = rows(S / 'PREFIX_LOG.csv'); assert len(pl) >= 12 and {r['status'] for r in pl} == {'PASS', 'PASS_A', 'FAIL'}
         assert {r['run_params'] for r in pl} == {'same', 'diff'}
-        out.append('補列：自由文字或雜湊不符的收件 FAIL、MON 收件檔相符 PASS_B（S16）；營收模式不同 FAIL（S17）')
+        out.append('補列：手寫 --amend／--receipts 清單 → 2（只准由 AMEND_LOG 導出；PASS_B 正例在 test_amend.py）；營收模式不同 FAIL（S17）')
         shared['runs'] = runs
         return '；'.join(out)
 

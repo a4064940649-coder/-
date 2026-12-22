@@ -5,8 +5,10 @@
 
 surge 子指令（讀進入點的兩個輸出目錄與各自的 ASSEMBLY.json）三層：
   L0 輸入鏈：前一次的 MANIFEST 鏈（ASSEMBLY.json 的 chain）必須是這一次的鏈的前段；不是前段＝輸入在事後被動過。
-            （補列包尚未實作；--amend 可給「已有 MON 收件的補列清單」json：[{"pack":…,"earliest_data_date":…,"mon_receipt":{"file":…,"sha256":…}}]，
-             須同時給 --receipts <MON 收件目錄>：收件檔須存在、sha256 相符、format GOV07C-RECEIPT-1、kind＝amend、pack 相同才算有收件（S16）。）
+            補列清單**只由 <forward>/AMEND_LOG.csv 導出**（--forward F；GOV07c_AMEND_SPEC 1.4、6.3）；手寫清單（--amend、--receipts）一律拒絕（結束碼 2）。
+            AMEND_LOG 每一列都核：inputs/<包名>/MANIFEST.json 的 sha256＝amend_manifest_sha256、kind amend、amend.earliest_data_date＝該列；
+            包內 MON 收件檔（amend.mon_receipt.file）sha256＝mon_receipt_sha256、format GOV07C-RECEIPT-1、kind amend、pack＝包名、date＝所屬日（S16）；
+            任一列不符 → 結束碼 2（不默默略過）。
             鏈上的年度檔與臨時休市補記包（_year_、_closure_）不是資料日的包，只比前段關係，不列入「止日前多出的包」。
   L1 中間量：l1.csv（進入點在模擬前算的逐日雜湊：O、C、CF、R、REF、AMT、MK、LIMUP、LIMDN、G、U、F_MA60、RET20、sig、rank、X 十六個矩陣，
             與 E50、E50O、E50O_raw、E50C_raw 四個數的逐日雜湊（N4 起不寫原始數值））日期 ≤ D′ 的每一列逐字相同——列的日期本身就是面板日期索引；
@@ -26,7 +28,7 @@ bench 子指令：兩個對照序列輸出目錄的 b0050_nav.csv、bvol_nav.csv
 git 子行程（R5，D-232）：照 S7 清掉環境中 GIT_ 開頭的設定，另設 GIT_NO_LAZY_FETCH=1、GIT_NO_REPLACE_OBJECTS=1。
 終端只印狀態一行。結束碼：PASS 類 0、FAIL 1、參數或檔案錯 2。
 用法：python3 -I -B fwd_prefix.py surge --prev <前一次輸出> --cur <這一次輸出> --prev-assembly <json> --cur-assembly <json> --cur-inputs <這一次組好的目錄>
-                                        --log <PREFIX_LOG.csv> --detail <json> [--amend <json>]
+                                        --log <PREFIX_LOG.csv> --detail <json> [--forward <封存目錄>]
       python3 -I -B fwd_prefix.py bench --prev <目錄> --cur <目錄> --log <PREFIX_LOG.csv> --detail <json>"""
 import sys, os, csv, json, hashlib, argparse, subprocess
 from pathlib import Path
@@ -74,19 +76,24 @@ def reappear(inputs, code, after, upto):
     return None
 
 
-def receipt_ok(rdir, x):
-    """S16：補列清單的 MON 收件檔須存在、雜湊相符、種類與包名相符。"""
-    rc = x.get('mon_receipt')
-    if not rdir or not isinstance(rc, dict) or not rc.get('file') or not rc.get('sha256'):
-        return False
-    root = Path(rdir).resolve(); f = (root / rc['file']).resolve()
-    if root not in f.parents or not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != rc['sha256']:
-        return False
-    try:
-        r = json.loads(f.read_text(encoding='utf-8'))
-    except ValueError:
-        return False
-    return r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'amend' and r.get('pack') == x.get('pack')
+def amend_list(F):
+    """補列清單由 AMEND_LOG.csv 導出並逐列核對（見檔頭）；不符丟 ValueError（結束碼 2）。回傳 [{pack, earliest_data_date}]。"""
+    if not F:
+        return []
+    H = lambda b: hashlib.sha256(b).hexdigest(); out = []
+    for x in (rows(Path(F) / 'AMEND_LOG.csv') if (Path(F) / 'AMEND_LOG.csv').is_file() else []):
+        d = Path(F) / 'inputs' / x['pack']
+        mb = (d / 'MANIFEST.json').read_bytes() if (d / 'MANIFEST.json').is_file() else b''
+        man = json.loads(mb) if mb else {}; am = man.get('amend') or {}; rc = am.get('mon_receipt') or {}
+        rf = d / str(rc.get('file') or '_')
+        rb = rf.read_bytes() if rc.get('file') and rf.is_file() and rf.parent == d else b''
+        r = json.loads(rb) if rb else {}
+        if not (mb and H(mb) == x['amend_manifest_sha256'] and man.get('kind') == 'amend' and am.get('pack') == x['pack']
+                and am.get('earliest_data_date') == x['earliest_data_date'] == x['pack'][:10] and rb and H(rb) == x['mon_receipt_sha256'] == rc.get('sha256')
+                and r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'amend' and r.get('pack') == x['pack'] and r.get('date') == x['pack'][:10]):
+            raise ValueError(f'AMEND_LOG 列與補列包或 MON 收件檔不符：{x["pack"]}')
+        out.append(dict(pack=x['pack'], earliest_data_date=x['earliest_data_date']))
+    return out
 
 
 def run_params(O, side):
@@ -111,12 +118,13 @@ def surge(a):
     pc, cc = [tuple(x) for x in pa['chain']], [tuple(x) for x in ca['chain']]
     changed = sorted(n for n, s in pc if dict(cc).get(n) != s)
     extra = sorted(n for n, s in cc if n not in dict(pc) and not n.startswith('_') and n[:10] <= Dp)
-    amend = json.loads(Path(a.amend).read_text(encoding='utf-8')) if a.amend else []
-    covered = {x['pack'] for x in amend if receipt_ok(a.receipts, x)}
+    amend = amend_list(a.forward)
+    covered = {x['pack'] for x in amend}
     l0_same = cc[:len(pc)] == pc and not extra
     l0_ok_b = (not l0_same) and all(n in covered for n in changed + extra)
     amend_first = min((x['earliest_data_date'] for x in amend if x['pack'] in changed + extra), default=None)
-    det['L0'] = dict(same=l0_same, changed=changed[:20], extra=extra[:20], covered_by_amend=l0_ok_b, amend_first=amend_first)
+    det['L0'] = dict(same=l0_same, changed=changed[:20], extra=extra[:20], covered_by_amend=l0_ok_b, amend_first=amend_first,
+                     amend_packs=sorted(covered & set(changed + extra)))
     # ---- L1
     l1d = first_diff(rows(P / 'l1.csv'), rows(C / 'l1.csv'), Dp)
     cols = []
@@ -191,11 +199,13 @@ def main():
     p = sub.add_parser('surge')
     for k in ('--prev', '--cur', '--prev-assembly', '--cur-assembly', '--cur-inputs', '--log', '--detail'):
         p.add_argument(k, required=True)
-    p.add_argument('--amend'); p.add_argument('--receipts')
+    p.add_argument('--forward'); p.add_argument('--amend'); p.add_argument('--receipts')
     p = sub.add_parser('bench')
     for k in ('--prev', '--cur', '--log', '--detail'):
         p.add_argument(k, required=True)
     a = ap.parse_args()
+    if a.side == 'surge' and (a.amend or a.receipts):
+        print('error prefix 手寫補列清單不收：補列清單只准由 AMEND_LOG.csv 導出（--forward <封存目錄>；GOV07c_AMEND_SPEC 1.4）'); sys.exit(2)
     try:
         status, det, Dc, Dp, first = surge(a) if a.side == 'surge' else bench(a)
     except (OSError, ValueError, KeyError) as e:

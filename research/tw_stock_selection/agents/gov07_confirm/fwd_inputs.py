@@ -4,7 +4,15 @@
   GOV07C-ARCHIVE-1（正式；fwd_archive.py 產生）：<forward>/inputs/_init/、inputs/<D>/、inputs/_year_<YYYY>/、inputs/_closure_<D>/，
       每包一個 MANIFEST.json，以 prev_manifest_sha256 依封存先後串成單一雜湊鏈（依指標走，不依名稱；不得分岔、不得有鏈外的包）；
   GOV07C-PACK-P1（第一階段合成資料包；synth_gen.py 產生）：_init/ 與 days/<D>/，每包一個 MANIFEST.sha256，沒有鏈。
-兩種格式包內的資料檔名與內容格式相同；差別只在清單與鏈。補列包（inputs/<D>.amend<n>/）本版尚不支援，遇到即拒絕。
+兩種格式包內的資料檔名與內容格式相同；差別只在清單與鏈。
+補列包（GOV07C-AMEND-1；governance/GOV07c_AMEND_SPEC.txt 1c0fde4e9de4 第一、四、七節；D-237 ③）inputs/<D>.amend<n>/：fwd_archive.py amend 封存，與其他包同一條鏈。
+  組裝時套用「鏈上、所屬日 D ≤ 止日」的全部補列包（不論封存在止日那一包之前或之後；期末整段重播套用全部已收件的補列包，6.4），依鏈的封存先後；
+  同一路徑以鏈上最後一個補列包為準（沒有選擇權）。每包核對（任一不符即拒絕）：kind＝amend、amend.format＝GOV07C-AMEND-1、class 只能 C 或 E、
+  pack＝包名、target_pack＝鏈上 D 那個每日包（名稱與 MANIFEST sha256）、earliest_data_date＝D、同一 D 的 n 從 1 起連號；
+  replaced_files 只准 (C) twt49u_<D>.csv、reduce_<D>.csv，(E) daily_<D>.csv（別日的檔、營收快照、0050 列、其他路徑一律拒絕），
+  每筆 new_sha256＝包內該檔、old_sha256＝套用前的現行內容（原包或前一個補列包；原本沒有＝null）；包內其他檔只准 evidence_*、mon_receipt_*；
+  MON 收件檔恰一份、雜湊＝amend.mon_receipt、format GOV07C-RECEIPT-1、kind amend、date＝D、pack＝包名、evidence_sha256＝amend 物件（不含 mon_receipt 鍵）
+  以鍵排序、緊湊分隔、UTF-8 寫出的 sha256。取代後的日 K 照每日包同樣核對（欄名、日期、0050 一列）。
 組出的目錄：
   daily_repo/                         本地 git 倉庫（bare）；HEAD 樹 data/universe/daily/<D>.csv（引擎只會用 git ls-tree HEAD／cat-file 讀日 K）
   twt49u/twse-exright/<年>/<年-月>.csv.gz   除權息參考價事件（gzip mtime＝0，重產逐位元相同）
@@ -85,7 +93,58 @@ def kind_of(name):
         return 'closure'
     if name.startswith('_rate_') and len(name) == 13 and name[10] == '-' and (name[6:10] + name[11:]).isdigit():
         return 'rate'                                        # K3（D-240）：逐月利率包；組裝只核 MANIFEST 與鏈，不取用內容
+    if len(name) > 16 and ok_date(name[:10]) and name[10:16] == '.amend' and name[16:].isdigit() and name[16] != '0':
+        return 'amend'                                       # 補列包 <D>.amend<n>（GOV07C-AMEND-1）
     return None
+
+
+def canon_sha(obj):
+    """補列包 amend 物件的雜湊（MON 收件檔 evidence_sha256 所引）：鍵排序、緊湊分隔、UTF-8。"""
+    return sha256_bytes(json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8'))
+
+
+def apply_amends(droot, use, mans, chain_sha):
+    """依鏈序核對並套用補列包。回傳 ({(D, 檔名): bytes}, [[包名, MANIFEST sha256, class, D]…])。規則見檔頭。"""
+    eff, out, seen = {}, [], {}
+    for n in use:
+        if kind_of(n) != 'amend':
+            continue
+        D = n[:10]; man = mans[n][1]; am = man.get('amend')
+        if man.get('kind') != 'amend' or not isinstance(am, dict) or am.get('format') != 'GOV07C-AMEND-1' or am.get('class') not in ('C', 'E') \
+                or am.get('pack') != n or am.get('earliest_data_date') != D:
+            raise AssemblyError(f'補列包格式、類別或所屬日不符（只准 C、E）：{n}')
+        tp = am.get('target_pack') or {}
+        if tp.get('name') != D or chain_sha.get(D) is None or tp.get('manifest_sha256') != chain_sha[D]:
+            raise AssemblyError(f'補列包的 target_pack 不是鏈上 {D} 那個每日包：{n}')
+        seen[D] = seen.get(D, 0) + 1
+        if n != f'{D}.amend{seen[D]}':
+            raise AssemblyError(f'補列包編號不連號：{n}')
+        allowed = {'C': {f'twt49u_{D}.csv', f'reduce_{D}.csv'}, 'E': {f'daily_{D}.csv'}}[am['class']]
+        rp = am.get('replaced_files') or []
+        paths = [x.get('path') for x in rp]
+        if not rp or len(set(paths)) != len(paths) or not set(paths) <= allowed:
+            raise AssemblyError(f'補列包取代了不准的路徑（{am["class"]} 類只准 {sorted(allowed)}）：{n} {paths}')
+        listed = {e['path']: e['sha256'] for e in man['files']}
+        rcs = [p for p in listed if p.startswith('mon_receipt_')]
+        bad = [p for p in listed if p not in paths and not p.startswith('evidence_') and not p.startswith('mon_receipt_')]
+        if bad:
+            raise AssemblyError(f'補列包內有清單以外的資料檔：{n} {bad[:3]}')
+        mr = am.get('mon_receipt') or {}
+        if len(rcs) != 1 or mr.get('file') != rcs[0] or mr.get('sha256') != listed[rcs[0]]:
+            raise AssemblyError(f'補列包的 MON 收件檔不是恰好一份或雜湊不符：{n}')
+        r = json.loads((droot / n / rcs[0]).read_bytes())
+        body = {k: v for k, v in am.items() if k != 'mon_receipt'}
+        if r.get('format') != 'GOV07C-RECEIPT-1' or r.get('kind') != 'amend' or r.get('date') != D or r.get('pack') != n or r.get('evidence_sha256') != canon_sha(body):
+            raise AssemblyError(f'補列包的 MON 收件檔格式、種類、日期、包名或所引雜湊不符：{n}')
+        for x in rp:
+            cur = eff.get((D, x['path']))
+            if cur is None and (droot / D / x['path']).is_file():
+                cur = (droot / D / x['path']).read_bytes()
+            if x.get('old_sha256') != (sha256_bytes(cur) if cur is not None else None) or x.get('new_sha256') != listed.get(x['path']):
+                raise AssemblyError(f'補列包 {n} 的 {x["path"]}：old_sha256 不是套用前的現行內容或 new_sha256 不是包內檔')
+            eff[(D, x['path'])] = (droot / n / x['path']).read_bytes()
+        out.append([n, mans[n][0], am['class'], D])
+    return eff, out
 
 
 def check_manifest_json(d, name, prev):
@@ -158,7 +217,7 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
         names = sorted(p.name for p in droot.iterdir() if p.is_dir())
         odd = [n for n in names if kind_of(n) is None]
         if odd:
-            raise AssemblyError(f'本版不支援補列包或未完成的暫存目錄：{odd[:3]}')
+            raise AssemblyError(f'inputs/ 下有不認得的目錄（未完成的暫存目錄等）：{odd[:3]}')
         mans = {}
         for n in names:
             mb = (droot / n / 'MANIFEST.json').read_bytes() if (droot / n / 'MANIFEST.json').is_file() else None
@@ -180,10 +239,13 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
         cal_file = init / 'calendar.csv'
         days_all = [n for n in order if kind_of(n) == 'day']
         last_k = max([i for i, n in enumerate(order) if kind_of(n) == 'day' and n <= end], default=0)
-        order = order[:last_k + 1]                           # 鏈的前段：到日期 ≤ 止日的最後一個每日包為止
+        is_am = lambda i, n: kind_of(n) == 'amend' and n[:10] <= end
+        cut = max([last_k] + [i for i, n in enumerate(order) if is_am(i, n)])
+        use = [n for i, n in enumerate(order[:cut + 1]) if is_am(i, n) or (kind_of(n) != 'amend' and i <= last_k)]
+        order = order[:cut + 1]                              # 鏈的前段：到日期 ≤ 止日的最後一個每日包為止，另加其後封存、所屬日 ≤ 止日的補列包（只核鏈、不用其間的包）
         if days_all != sorted(days_all):
             raise AssemblyError('每日包的封存先後不是日期順序（跳日封存）')
-        have = [n for n in order if kind_of(n) == 'day']
+        have = [n for n in use if kind_of(n) == 'day']
     else:
         meta = json.loads((pack / 'PACK.json').read_text(encoding='utf-8'))
         if meta.get('format') != 'GOV07C-PACK-P1':
@@ -218,12 +280,17 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
     miss = [d for d in need if d not in have]
     if miss:
         raise AssemblyError(f'缺每日包：{miss[:5]}（共 {len(miss)} 日）')
+    eff, amends = {}, []
     if archive:
-        chain = [('_init', h0)]
+        chain = [('_init', h0)]; prev = h0; use_set = set(use)
         for d in order[1:]:                                  # 鏈前段的每一包都核對（每日包須是實際開市日）
+            hh = check_manifest_json(droot / d, d, prev)[0]; prev = hh
+            if d not in use_set:
+                continue
             if kind_of(d) == 'day' and d not in need:
                 raise AssemblyError(f'每日包 {d} 不是基準包之後的實際開市日')
-            chain.append((d, check_manifest_json(droot / d, d, chain[-1][1])[0]))
+            chain.append((d, hh))
+        eff, amends = apply_amends(droot, use, mans, {n: h for n, h in chain if kind_of(n) == 'day'})
     else:
         chain = [('_init', check_manifest(init))] + [(d, check_manifest(droot / d)) for d in need]
     work.mkdir(parents=True)
@@ -253,7 +320,7 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
         f = droot / d / f'daily_{d}.csv'
         if not f.is_file():
             raise AssemblyError(f'每日包缺日 K：{d}')
-        b = f.read_bytes(); check_daily(b, d, f, need_0050=True)
+        b = eff.get((d, f.name)) or f.read_bytes(); check_daily(b, d, f, need_0050=True)
         (blobs / f'{d}.csv').write_bytes(b); names.append(f'{d}.csv')
     names = sorted(names)
     if [n[:10] for n in names] != [d for d in cal if names and names[0][:10] <= d <= end]:
@@ -282,8 +349,8 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
         p = work / rel; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b); out[rel] = sha256_bytes(b)
 
     def day_parts(prefix):
-        return [(f'{d}/{prefix}_{d}.csv', (droot / d / f'{prefix}_{d}.csv').read_bytes()) for d in need
-                if (droot / d / f'{prefix}_{d}.csv').is_file()]
+        return [(f'{d}/{prefix}_{d}.csv', eff.get((d, f'{prefix}_{d}.csv')) or (droot / d / f'{prefix}_{d}.csv').read_bytes()) for d in need
+                if (d, f'{prefix}_{d}.csv') in eff or (droot / d / f'{prefix}_{d}.csv').is_file()]
 
     def events(base_name, prefix):
         """基準包的列：事件日晚於止日者略過（止日可以早於基準包止日；引擎本來就只用面板內的日期）。
@@ -340,7 +407,7 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
     info = dict(format='GOV07C-ASSEMBLY-P1', pack_format=meta['format'], synthetic=bool(meta.get('synthetic')), end=end, init_end=init_end,
                 n_daily_files=len(names), daily_first=names[0][:10], daily_last=names[-1][:10], git_tree=t, git_commit=commit, daily_ls_sha256=daily_ls,
                 manifest_chain_head=chain[-1][1], manifest_chain_sha256=sha256_bytes(''.join(f'{a} {b}\n' for a, b in chain).encode()),
-                n_packs=len(chain), chain=[list(x) for x in chain], rev_single=bool(rev_single), rev_single_source=(dict(path=str(Path(rev_single).resolve()), sha256=sha256_file(rev_single)) if rev_single else None), rev_snapshots=snaps, files=dict(sorted(out.items())),
+                n_packs=len(chain), chain=[list(x) for x in chain], amends=amends, rev_single=bool(rev_single), rev_single_source=(dict(path=str(Path(rev_single).resolve()), sha256=sha256_file(rev_single)) if rev_single else None), rev_snapshots=snaps, files=dict(sorted(out.items())),
                 assembler_sha256=sha256_file(__file__))
     (work / 'ASSEMBLY.json').write_text(json.dumps(info, ensure_ascii=False, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     return info
