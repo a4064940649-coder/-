@@ -82,12 +82,13 @@ def weekdays(a, b):
     return out
 
 
-def make_chain(F, years, closures=(), rates=()):
-    """合成封存鏈（fwd_archive 的 MANIFEST 格式 GOV07C-ARCHIVE-1，依 prev 指標串接）：_init → 各年度檔 → 各休市補記 → 各逐月利率包。回傳各包 MANIFEST sha256（依序）。"""
+def make_chain(F, years, closures=(), rates=(), amends=()):
+    """合成封存鏈（fwd_archive 的 MANIFEST 格式 GOV07C-ARCHIVE-1，依 prev 指標串接）：_init → 各年度檔 → 各休市補記 → 各逐月利率包 → 各補列包（<D>.amend<n>）。
+    回傳各包 MANIFEST sha256（依序）。"""
     import hashlib
     H = lambda b: hashlib.sha256(b).hexdigest(); prev, out = None, []
     packs = [('_init', 'init', {})] + [(f'_year_{Y}', 'year', dict(Y=Y)) for Y in sorted(years)] + [(f'_closure_{d}', 'closure', dict(closure_date=d)) for d in sorted(closures)] \
-        + [(f'_rate_{M}', 'rate', dict(M=M, gz=gzb)) for M, gzb in rates]
+        + [(f'_rate_{M}', 'rate', dict(M=M, gz=gzb)) for M, gzb in rates] + [(n, 'amend', {}) for n in amends]
     for n, k, x in packs:
         d = Path(F) / 'inputs' / n; d.mkdir(parents=True); files = []
         if k == 'year':
@@ -352,14 +353,15 @@ def main():
             rows = [(y, m, 9.0 if revise and f'{y}-{m:02d}' == revise else 1.5) for y in range(2019, 2026) for m in range(1, 13) if (y, m) <= hi]
             return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},{v:.3f}\n' for y, m, v in rows)).encode('utf-8'), mtime=0)
 
-        def fixture(tag, mutate=None, yrs=(2025, 2026), rates=('2025-11', '2025-12'), revise=None, patch=()):
+        def fixture(tag, mutate=None, yrs=(2025, 2026), rates=('2025-11', '2025-12'), revise=None, patch=(), amends=(), asm_amends=None):
             C = Case(W, tag, days6, rS, rB0, rBV, rate=0.015, h0=1.05, hV=1.2, synthetic=False)
             (C.d / 'calendar.csv').write_text('date\n' + ''.join(d + '\n' for d in cal), encoding='utf-8')
             F = C.d / 'forward'
             shas = make_chain(F, {Y: weekdays(f'{Y}-01-01', f'{Y}-12-31') for Y in yrs}, clo,                 # D-238 ⑥、K3：補記與逐月利率包都在封存鏈上
-                              [(M, rate_gz(M, revise if M == '2025-12' else None)) for M in rates])
+                              [(M, rate_gz(M, revise if M == '2025-12' else None)) for M in rates], amends)
             (F / 'CLOSURE_LIST.csv').write_text('closure_date\n2025-12-29\n')                # 誘餌：判定程式不讀此檔（若讀，E 會變 12-26）
-            asm = C.d / 'ASSEMBLY.json'; asm.write_text(json.dumps(dict(end=E, files={'calendar.csv': H((C.d / 'calendar.csv').read_bytes())})))
+            am_list = [[n, h, 'E', n[:10]] for n, h in zip(amends, shas[len(shas) - len(amends):]) if n[:10] <= E] if asm_amends is None else asm_amends
+            asm = C.d / 'ASSEMBLY.json'; asm.write_text(json.dumps(dict(end=E, files={'calendar.csv': H((C.d / 'calendar.csv').read_bytes())}, amends=am_list)))
             (C.d / 'surge' / 'ENV.json').write_text(json.dumps(dict(entry_sha256=fake_entry)))
             (C.d / 'surge' / 'OVERRIDES.json').write_text(json.dumps(dict(start=B, end=E, start_is_base_day=True, rev_mode='snapshots')))
             pb = (C.d / 'params.json').read_bytes()
@@ -420,6 +422,19 @@ def main():
         assert J['status'] == ('通過' if okx else '不通過') and rp.startswith('模式：正式判定') and f'本題{J["status"]}' in rp and [x[0] for x in J['rate_sources']] == ['2025-11', '2025-12'], rp
         assert J['closures_from_chain'] == clo and J['rate_revisions_disclosed'] == [] and J['rate_revised_area'] == [], J['closures_from_chain']
         base_series = J['window_A']['series']
+        # D-246 ①：鏈上有補列包（所屬日 ≤ E 兩包、> E 一包）仍能判定，且組裝紀錄須列齊套用了的補列包（判定讀的是套用補列後的輸入）
+        AMS = ('2025-12-01.amend1', '2025-12-15.amend1', '2025-12-31.amend1')
+        Ca, Fa, asma = fixture('amend', amends=AMS)
+        Ja, _, _ = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 0)
+        assert Ja['window_A']['series'] == base_series and Ja['status'] == J['status'], 'amend 包在鏈上：判定照常、結果與無補列相同（合成淨值未變）'
+        for tag, al in (('amend_missing', lambda L: L[:1]), ('amend_extra', lambda L: L + [['2025-12-31.amend1', '0' * 64, 'E', '2025-12-31']]),
+                        ('amend_sha', lambda L: [[L[0][0], '0' * 64] + L[0][2:]] + L[1:])):
+            C0, F0, asm0 = fixture('amend_ref', amends=AMS)
+            full = json.loads(asm0.read_text())['amends']
+            Ca, Fa, asma = fixture('amend_ref', amends=AMS, asm_amends=al(full))
+            r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'amend_not_applied' in r.stdout, (tag, r.stdout)
+            assert list(csv.DictReader(open(Fa / 'JUDGE_LOG.csv', encoding='utf-8')))[-1]['stage'] == 'pre_read'
+        out.append('D-246 ①：鏈上有補列包（含所屬日晚於 E 的一包）照常判定；組裝紀錄少列、多列或雜湊不符的補列包 → 3 amend_not_applied（pre_read，不消耗）')
         out.append(f'E＝{E}（封存鏈年度檔扣鏈上補記；CLOSURE_LIST.csv 誘餌不讀）、mode＝formal、統計量獨立重算相符（1e-12）、結論 {J["status"]}、期限 {J["deadline"]}')
         r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
         jl = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8'))); assert [x['exit_code'] for x in jl] == ['', '0', '2'] and jl[0]['status'] == 'reading_started', jl

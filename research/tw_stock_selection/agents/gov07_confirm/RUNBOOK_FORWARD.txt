@@ -89,7 +89,8 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
   D-232 未修、列為限制（登記文件照寫）：R4 白名單靜態檢查漏 4 類寫法（語法層，照舊不當防線）；R6 見第二節(4)；
   R8 暫收日輪到自己時另給 --commit 會用新版而非暫收版（包內記 held_commit_superseded）；R9 組裝目錄無外部簽章，防線是第三節的獨立重新組裝，**每日做，不是抽查**。
   判定程式 fwd_judge.py 已寫（D-233、D-235；只在合成資料與移年份複本上測過；BENCH-01 judge() 未實作）；補列包與官方原始檔→日 K 轉檔已寫（第九節；合成測試）；
-  **fwd_judge 的封存鏈走訪不認得補列包目錄（<D>.amend<n>）→ 鏈上一有補列包判定即拒絕（3），須總監裁定是否改 fwd_judge（第一層、已鎖）**；σ*／h₀／h_V 凍結檔雜湊已寫入（D-237）；
+  fwd_judge 認得鏈上的補列包（D-246 ①），並要求 ASSEMBLY.json 的 amends＝鏈上所屬日 ≤ 評估日的全部補列包（否則 3 amend_not_applied，pre_read）；
+  **待補跑：test_forward_entry.py（fwd_inputs 改於 commit e82c677a；須在台北 2026-12-23 08:00 前以 nice 19 補跑，勿碰 08:00～08:50；由總監安排）**；σ*／h₀／h_V 凍結檔雜湊已寫入（D-237）；
   對照序列與判定程式都用逐月封存利率首版（D-238 ①②）；T1 時間相等的補記仍收、下一交易日由 R7 擋（MON 收件核 commit）；基期必須落在 2027-01；正式模式的延伸檔只在合成組裝上測過。
 
 八、判定程式 fwd_judge.py（評估日後只執行一次；D-233、D-235）
@@ -145,4 +146,5 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
   撤回待補列紀錄：只能 MON 收件（kind amend_withdraw、evidence_sha256＝紀錄檔 sha256）→ fwd_archive amend-withdraw --forward F --pending <紀錄名> --receipt <檔名>。
   第二來源每日全檔比對（3.1 (b)）：未獲產品擁有者核准（D-237 ③）→ fwd_official.py crosscheck 一律 2；(E) 只靠上游改寫自動列出（揭露為限制）。
   限制：0050 晚到事件不支援（會連動其後各日 0050 含息列，一包一日補不到）→ 停 7 報總監；(E) 轉檔的上市 shares 欄與興櫃列沿用現行日 K（引擎不讀）；
-    AMEND_LOG 的 replay_* 欄封存時留空（只增不改），新舊並列另記 AMEND_REPLAY_LOG；fwd_judge 不認得補列包目錄（見第七節）。
+    AMEND_LOG 的 replay_* 欄封存時留空（只增不改），新舊並列另記 AMEND_REPLAY_LOG。
+  判定（D-246 ①）：期末組裝須套用鏈上全部所屬日 ≤ 評估日的補列包；fwd_judge 核 ASSEMBLY.json 的 amends 與鏈一致，不一致即拒絕（不消耗）。

@@ -391,3 +391,8 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
    (6) (E) 轉檔：證交所 MI_INDEX 沒有發行股數，上市 shares 沿用現行日 K；興櫃列逐字沿用（官方兩檔不含）；兩者引擎都不讀，轉檔紀錄記筆數。
    (7) 晚到事件偵測靠每日包的 event_files（本版起才記）；沒有該欄的舊包所屬日子不判（正式前推尚未開始，無影響）。
   RUNBOOK：第四節 (3)、第七節、第八節（D-243 M5 第 6、7 步；利率包標籤 M4 與補封 D-245）、新第九節（補列包與轉檔程序）。
+  D-246（10:27～10:35）：①fwd_judge（4761c70b5b4f → ea6bbd042c0c；第一層）archive_chain 的 kind() 認得 <D>.amend<n>，回傳鏈上補列包清單；
+     正式模式另核 ASSEMBLY.json 的 amends（名稱、MANIFEST sha256，依鏈序）＝鏈上所屬日 ≤ E 的全部補列包，不符 → 3 amend_not_applied（pre_read，不消耗）。
+     fwd_bench 不含 fwd_judge 的雜湊、其 sealed_rates 本來就接受補列包 → 無須同步（fwd_bench 仍 f21056cf18c6）。
+     test_judge j6 加：鏈上三個補列包（兩個 ≤ E、一個 > E）照常判定且結果與無補列相同；組裝紀錄少列、多列、雜湊不符 → 3。test_judge 8／8；fwd_guard 通過。
+     ②～⑦照第十六節做法，接受（規格由治理組同步）。③test_forward_entry 本輪未跑（已過可跑時段）→ RUNBOOK 第七節記「待補跑」，請總監安排 12-23 08:00 前。

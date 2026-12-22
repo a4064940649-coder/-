@@ -20,7 +20,8 @@
   扣掉臨時休市補記（3.4 (a)(b)；D-234 ④）。牆上時間（台北）早於 E 次日 09:30 → 拒絕（11.1；D-234 ③；--test-now 只准合成模式）。
 拒絕（不產生結果；結束碼見下）與「未完成」（產生結果檔，狀態＝未完成；D-234 ②⑩、D-235 ③④）分開：
   拒絕＝不准執行或輸入來歷不符：評估日前、已有一次正式判定（J2：紀錄檔固定為 <封存目錄>/JUDGE_LOG.csv；D-239：已有 stage＝post_read 的正式列即拒絕；讀入淨值內容前的拒絕記 pre_read、不消耗）、
-        封存鏈斷或分岔（D-238 ⑥：補記與年度檔由封存鏈導出，不讀 CLOSURE_LIST.csv）、
+        封存鏈斷或分岔（D-238 ⑥：補記與年度檔由封存鏈導出，不讀 CLOSURE_LIST.csv；鏈上可有補列包 <D>.amend<n>，D-246 ①）、
+        組裝紀錄 ASSEMBLY.json 的 amends 不等於鏈上所屬日 ≤ 評估日的全部補列包（依鏈序，名稱與 MANIFEST sha256；amend_not_applied）、
         雜湊或登記值不符、進入點／對照序列的程式雜湊與起止日與營收模式不符（J1）、淨值檔雜湊不等於 SEALED_LOG 評估日那一列（J1）、
         日曆檔雜湊不等於組裝紀錄（J1）、日期不逐日等於日曆 [B, E]（第一列須是 B、最後一列須是 E）、欄名不符、尾端停牌紀錄不一致、--k-center ＜ 7（D-234 ⑨）。
   未完成＝准執行、但資料有缺：任一淨值不是數字、空白、非有限或 ≤ 0；判定序列基期淨值不是 1000000.0；評估窗任一日 rf 所需的月利率缺（不以 benchlib 的沿用補值）；
@@ -163,6 +164,8 @@ def archive_chain(F):
             return 'closure'
         if n.startswith('_rate_') and len(n) == 13:
             return 'rate'
+        if len(n) > 16 and n[4] == '-' and n[7] == '-' and n[10:16] == '.amend' and n[16:].isdigit() and n[16] != '0':
+            return 'amend'                                   # 補列包 <D>.amend<n>（GOV07C-AMEND-1；D-246 ①）
         return 'day' if len(n) == 10 and n[4] == '-' and n[7] == '-' else None
     info, by_prev = {}, {}
     for n in names:
@@ -192,7 +195,7 @@ def archive_chain(F):
             if len(ent) != 1 or ent[0].get('sha256') != sha256_file(root / n / fn):
                 raise Refuse(3, 'archive_chain_broken', f'{n}/{fn}')
             years[int(Y)] = [x for x in (root / n / fn).read_text(encoding='utf-8').split('\n')[1:] if x]
-    return clo, years, {info[n][1] for n in seq}
+    return clo, years, {info[n][1] for n in seq}, [[n, info[n][1]] for n in seq if kind(n) == 'amend']
 
 
 def eval_day_formal(years, clo):
@@ -302,7 +305,7 @@ def run(a, now, ctx):
     bl = load_locked(BENCHLIB, BENCHLIB_SHA256, 'benchlib'); mt = load_locked(MTLIB, MTLIB_SHA256, 'mtlib')
     cal = [x for x in Path(a.calendar).read_text(encoding='utf-8').split('\n')[1:] if x]
     if not synthetic:
-        clo, years, chain_shas = archive_chain(a.forward)
+        clo, years, chain_shas, amends = archive_chain(a.forward)
     E = a.test_eval_date if (synthetic and a.test_eval_date) else (eval_day_formal(years, clo) if not synthetic else max(cal))
     ctx['E'] = E
     if not synthetic:                                        # 11.1、D-234 ③：評估日次日台北 09:30 之前拒絕；先於其他檢查
@@ -342,6 +345,8 @@ def run(a, now, ctx):
         asm = json.loads(Path(a.assembly).read_text(encoding='utf-8'))
         if asm.get('files', {}).get('calendar.csv') != sha256_file(a.calendar) or asm.get('end') != E:
             raise Refuse(3, 'calendar_not_from_assembly')
+        if [list(x[:2]) for x in asm.get('amends') or []] != [x for x in amends if x[0][:10] <= E]:   # D-246 ①、AMEND 規格 6.4：期末重播須套用鏈上全部所屬日 ≤ E 的補列包
+            raise Refuse(3, 'amend_not_applied', '組裝紀錄的補列包清單不等於封存鏈上所屬日 ≤ 評估日的全部補列包')
         brc = Path(a.forward) / 'receipts' / f'bench_{E}.json'         # K2（D-240）：MON 獨立重跑對照序列後的收件檔；只算檔案雜湊（讀入前）
         if not brc.is_file():
             raise Refuse(3, 'bench_receipt_missing', brc.name)
