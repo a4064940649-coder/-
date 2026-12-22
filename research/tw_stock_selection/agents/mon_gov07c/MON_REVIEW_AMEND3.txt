@@ -1,0 +1,57 @@
+MON 差異核對（第三輪）：D-248 改動（N1、N2；RUNBOOK 第九節 N3、N4）
+==========================================================================================
+受審：commit ff0ad2c4（資料組，說明見 PROGRESS 第十七節 D-248 段）。比對基準 9a07de4f。
+審核：數據稽核部（MON）替補稽核員，2026-12-22。
+範圍：只讀 9a07de4f..ff0ad2c4 的改動；只跑輕量合成測試（nice 19）。沒有跑引擎，沒有讀前推淨值，也沒有做 W1m 重組裝與 test_forward_entry。
+
+一、結論：可鎖定（待重組裝與 test_forward_entry）
+------------------------------------------------------------------------------------------
+N1、N2 都已照本部建議落實，RUNBOOK 的 N3、N4 文字正確。本輪沒有阻擋。另有一項建議 R1，不擋鎖定。
+
+二、逐項
+------------------------------------------------------------------------------------------
+N1  通過  fwd_judge 在 amend_not_applied 之後、對照序列收件檔之前的 pre_read 段新增兩項檢查：
+          - 依 AMEND_PENDING_LOG 重建各待補列紀錄的狀態，算法與 fwd_archive.pending_state 等價：opened 開啟；之後只有第一個事件會改變狀態。
+            所屬日 ≤ E 且狀態仍是 open → Refuse 3 amend_pending_open。
+          - DEADLINE_LOG 有任何一列 class C → Refuse 3 incomplete_close。
+          兩者都記 pre_read，不消耗判定機會。test_judge j6 新增三個情境：未結 → 3（pre_read）；撤回結清後照常判定；
+          只有所屬日 > E 的未結紀錄 → 不擋；C 類逾期 → 3。本部重跑通過。
+N2  通過  fwd_archive count_rows 與 fwd_inputs check_daily 都會拒收含 b'"' 的日 K，fwd_archive 的結束碼是 4。
+          這道檢查排在 BOM 與 UTF-8 檢查之後、逐列解析之前，所以每日包、E 類新日 K、組裝三個入口都被涵蓋。
+          本部重跑上一輪的 q50.py：加引號的偽 0050 列，在 count_rows 與 check_daily 兩邊都被拒收；其他情境的結果與上一輪相同。
+          資料組另以 git grep 唯讀核對上游 HEAD 的 2904 個日 K，都不含雙引號，所以這道檢查不會擋到現有資料。本部沒有重核這個數字。
+N3  通過  RUNBOOK 第九節步驟 3 的文字和本部建議一致：E 類補列，MON 要用 evidence/ 裡的官方原始檔與 carry 自己重跑轉檔，
+          核對輸出 sha256 等於轉檔紀錄所記的值，才發收件檔。
+N4  通過  RUNBOOK 第九節的往返待辦已加入兩點：
+          - 0050 列依 rows_0050 規則與首見日 K 完全相同；
+          - 名稱含逗號時，轉出的檔會帶雙引號而被 N2 拒收，遇到就報總監。
+          措辭正確，不誤導。
+
+三、建議（不擋）
+------------------------------------------------------------------------------------------
+R1  N1 只讀 AMEND_PENDING_LOG。如果這個紀錄檔整份不見，或被刪掉幾列，amend_pending/ 底下仍有的紀錄就不會被看到。
+    這兩個檔都不在封存鏈上，屬於封存目錄被竄改的情境，與 S2 同類。
+    建議：MON 在發評估月對照序列收件檔前，人工核對 amend_pending/*.json 的每一份都在 AMEND_PENDING_LOG 有 opened 列，
+    並由治理組寫入 17.26。之後若因其他事由重鎖 fwd_judge，可以順手加程式檢查：有 amend_pending/*.json 不在紀錄檔內 → 3。
+
+四、本部重跑（nice 19，合成資料）
+------------------------------------------------------------------------------------------
+test_amend 11/11 PASS；test_judge 8/8 PASS；fwd_guard 對 fwd_archive、fwd_inputs、fwd_judge 全 PASS。
+b1_test 新版仍不開待補列紀錄、不結案，day 14～18 結束碼都是 0。
+
+五、建議鎖定的雜湊（sha256 全碼；本部實測，HEAD ff0ad2c4）
+------------------------------------------------------------------------------------------
+第一層
+  forward_entry.py  7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2
+  fwd_inputs.py     6892a570d8e7a70bb3b93f5e1fd491961a5af9743546386c963ac6befedfffaf   （新）
+  fwd_revenue.py    9be8bbb83b5039e89e4e8b7ec6d4ee4f9d5497a15e6f35be537691af9f899df4
+  fwd_bench.py      f21056cf18c6ad5c698fd353c0648546ae04c3bff95a3d5c50cc7f0b620ad7a3
+  fwd_judge.py      32ab18daf84c165fc641c7570cffcb9068a2364363dba9c7530c33080fb5266d   （新）
+第二層
+  fwd_archive.py    88c6061a33cbb29b8fce469aed75551a1d6a0c1a577c86a99dc2d3fd2d776c6c   （新）
+  fwd_events.py     a76a1bf25d85519c92724568f1dac38058ffafbd6af050af5a6c15407af9e789
+  fwd_prefix.py     140dbc542c7d6135960c90e97f577f2f229feb01a74bbbff586fecf25713be76
+  fwd_guard.py      0a9badb015ac067e139d457f30a904818622d73086e10bff57f8ad42153d7a4f
+  fwd_official.py   fe5faee2749ab1d4404cee0e4eb047a6f2a5bc5dca8e3868d573ad6d58c2d36f
+fwd_judge 的 ENTRY_SHA256、BENCH_SHA256、PARAMS_SHA256 都沒變（j8 通過）。沒有程式內嵌本輪改動檔的雜湊，所以不需要連動。
+鎖定前還要兩個條件：12-23 06:30 以新版 fwd_inputs 做 W1m 重組裝，tree 仍是 d2bbe7aa…；test_forward_entry 全過。
