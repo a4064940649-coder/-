@@ -1,0 +1,74 @@
+GOV07c　MON 差異核對：fwd_archive D-256（R3）＋ r7 改 B 表連帶 ＋ 治理組 D5、D6 改字
+================================================================================
+稽核：MON 替補稽核員　日期：2026-12-22（台北）
+受審：commit 9a550c9a（fwd_archive 450965d7af02 → 0cbb027cd114；test_ruleupd r13、r7；RUNBOOK 第十節；PROGRESS）
+      commit 517ecd67（AMEND 規格 v0.5b c73f4e1ef470；PREREG v0.4m-b 668f57cd750d）
+方式：只讀程式碼與文件；輕量合成測試 nice 19（合成上游、不跑引擎）；未讀前推淨值。
+
+結論：可鎖定（待 12-23 06:30 重組裝與 test_forward_entry）
+      另有必改 T1：只補一例測試。test_ruleupd 不在 10 支鎖定程式內，所以 T1 不影響下列任何雜湊；但須在鎖定前補上。
+
+一、雜湊
+  fwd_archive 0cbb027cd114…、AMEND 規格 c73f4e1ef470…、PREREG 668f57cd750d…，都與總監所列相符。
+  fwd_guard fwd_archive.py：PASS 0cbb027cd11441c091eae75158dbd9da21c6e632151e07f5fa6d669aa5ff5f83。
+
+二、R2 段差異（R3）：通過
+  · 上界：lim＝max(LD, 台北今日)。LD 一律是日期（沒有每日包時取 init_end），所以 lim 不會是空的。
+    範圍到台北今日所在月，已涵蓋「當日包未封存」與「暫收期間 LD 停在前面好幾天」兩種情形。
+  · 條件：n_ ≤ LD 或 now ≥ n_ 當天 14:00Z（台北 22:00）。
+    這與同一函式判定 sealed_before_effect 用的時點相同，早於 22:10 取快照。
+    正式目錄已拒收 --now（W2），now 即實際時間。
+  · 寫法與 MON_REVIEW_RULEUPD3 建議的改法一致。訊息字樣已改為「當晚取快照時點已過」。
+  · 兩例測試（r13）都已實跑：
+    after：sJ 包未封存、台北 sJ 次日 08:30 撤回延後 → 預覽與封存都 7、不寫包、RULEUPD_LOG 不加列。
+    before：台北 sJ 當天 21:00 撤回延後 → 照收 _ruleupd_A_3。
+  · 實跑結果：test_ruleupd（副本另加 MON 探針 r14）14/14 PASS，其中原有 13 例全部 PASS。
+  · 建議 S1（不擋）：條件不分新舊訊號日是否改變。
+    每天台北 22:00 到當晚 revsnap 完成之間，如果收任何一筆 A 表更新（即使只改未來月份），會因「今天的訊號月還沒有快照」而被誤停 7。
+    快照進 pending 後重送即可收，後果只是多一次停下報總監。
+    可以只對「新訊號日 ≠ 舊表訊號日」的月份套 R3 條件；或在 RUNBOOK 寫明「A 表更新避開 22:00～revsnap 完成」。
+    兩者擇一即可，不必重審。
+
+三、連帶：r7 改用 B 表 —— A 表期限後仍拒收，但已無測試覆蓋 → 必改 T1
+  · 程式檢查順序：cmd_ruleupd 一開頭（判斷表別之後、讀表與快照核對之前）就做期限拒收（2）。
+    這一段不分 A、B 表，所以 A 表在期限後一律先得 2，不會走到快照核對（7）。
+    期限前若有快照衝突或取快照時點已過，則得 7。兩者都會擋：期限後是 2，期限前有衝突是 7。
+  · MON 探針 r14（合成；A 表只加 2027-06 一列未來月份；錨點移到 2027-02-26，cut＝2027-03-11）：
+    台北 cut 23:59 → 7（合成 FW 沒有取快照，2027-01 的訊號日 2027-02-12 已過，被 R3 擋）
+    台北 cut 次日 00:00 → 2（「…台北 24:00 之後一律拒收 ruleupd」）
+    確認期限拒收排在快照核對之前。
+  · 但 repo 內的 test_ruleupd 已沒有任何一例覆蓋 A 表的期限後拒收。依總監指示列為必改。
+  · T1 改法：r7 保留 B 表兩例，另加一例 A 表：
+      Ac＝_ruleupd_A_1 的 A 表，加一列未來月份（例：2027-06,2027-07-10,2027-07-14,1,…）
+      以 table='A'、now＝f'{cut}T16:00:00Z' 呼叫 cmd_ruleupd → 斷言 e.code == 2 且訊息含「拒收 ruleupd」
+    （合成 FW 沒有快照，所以 A 表在期限前會被 R3 擋成 7，不能用「期限前收」當對照；
+      但期限後得 2 而不是 7，本身就證明期限拒收先於快照核對。）
+    改後只需 MON 看該例的測試輸出，不需重審程式。
+
+四、文件（D5、D6）：通過
+  · 規格 9.8 (g) ① 補了「沒有快照、新訊號日當晚取快照時點已過 → 7」，範圍寫法與程式一致：
+    起點是基準營收檔次月；上界 max(最新封存日, 台北今日)；條件「≤ 最新封存日，或已過台北 22:00」。
+  · 9.8 (h) 改為「R2 已實作、R3 待 MON 審」；本輪審過後可改為已實作（下一版順手改，不必再審）。
+  · 十 (j) 補「或新訊號日已過而當天沒有取快照」，通過。
+  · PREREG 17.26 (n) 只動一處字。RUNBOOK 第十節與程式一致，並寫明「今天且台北 22:00 前照收」。
+  · 第五節與 1.4 (iv)：commit 517ecd67 的 PREREG 差異只在 17.26 (n) 與檔頭版次說明，沒有碰第五節與 1.4。
+
+五、10 支建議鎖定雜湊（完整）
+  第一層
+    forward_entry.py  7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2
+    fwd_inputs.py     c806bcba8884cba980dbd2b98c76ff000ad5260955e622a69094b79a1253f6da
+    fwd_revenue.py    9be8bbb83b5039e89e4e8b7ec6d4ee4f9d5497a15e6f35be537691af9f899df4
+    fwd_bench.py      f21056cf18c6ad5c698fd353c0648546ae04c3bff95a3d5c50cc7f0b620ad7a3
+    fwd_judge.py      7975eeb7d4bb196f8c390fd78fdea9bb917df0223de01ddcace4d87e52371046
+  第二層
+    fwd_archive.py    0cbb027cd11441c091eae75158dbd9da21c6e632151e07f5fa6d669aa5ff5f83
+    fwd_events.py     a76a1bf25d85519c92724568f1dac38058ffafbd6af050af5a6c15407af9e789
+    fwd_prefix.py     cc8ea79ab4a261c8f74f6f46f457fc17f962f8c333a1b16aec7d9469d3ed2007
+    fwd_guard.py      0a9badb015ac067e139d457f30a904818622d73086e10bff57f8ad42153d7a4f
+    fwd_official.py   fe5faee2749ab1d4404cee0e4eb047a6f2a5bc5dca8e3868d573ad6d58c2d36f
+  文件
+    AMEND 規格 v0.5b  c73f4e1ef470414d118297560ac262545d7633ba20bce5622f2a0c4d74f92f29
+    PREREG v0.4m-b    668f57cd750df22036f915aba809cf36ce2ec0ee93773ba90249fa6304fb1590
+    明講清單          50670748ab6539f88f87ef45359d800bb02e373be027d0b9f3236197a84c6a67
+  鎖定條件：12-23 06:30 W1m 重組裝與 test_forward_entry 通過；T1 補測試。
+  若採 S1 的程式改法，fwd_archive 會換雜湊，須 MON 再看差異。
