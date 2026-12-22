@@ -301,3 +301,24 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
        test_judge j8 核三處雜湊一致。合成測試照舊用合成參數檔。
   測試（2026-12-22）：test_judge 8／8、test_phase2 7／7（08:56～08:57）、test_forward_entry 19／19（08:51～08:58）、fwd_guard 七支全過。
   沒有對真實資料或任何歷史淨值執行任何程式（讀 GOV07c_PARAMS.json 只算雜湊）。
+
+十三、D-238 落實：①④⑥（含 ②③）（2026-12-22 台北 09:00～；只用合成資料）
+------------------------------------------------------------------------------------------
+  ① fwd_bench 現金腿（B-0050、B-VOL 的 benchlib.simulate 讀 D.rf）改讀逐月封存利率：新參數 --forward <封存目錄>（只配 --inputs）；正式組裝必給（否則 2，forward_required）。
+     讀 rates/<YYYY-MM>/A13Rate.csv.gz（≤ 止日所屬月）＋ receipts/rate_<YYYY-MM>.json（不符 → 3）；窗內任一日 rf 所需月份（t−1 日所屬月的前一月）缺 → 4（rate_month_missing），
+     不沿用最後值、不留輸出。BENCH_ENV 新增 rate_mode（sealed_monthly／default_file／files）、rate_sources [[月, sha256]…]、rate_revisions_disclosed、rate_revised_area。
+     合成組裝不給 --forward 時照舊用預設利率檔（舊合成測試不變）。fwd_judge 正式模式要求自己導出的 rate_sources 與 BENCH_ENV 相同（不同 → 3，rate_differs_from_bench）。
+     fwd_bench 雜湊 9ca1689aaa39 → ec16e7d5023c；fwd_judge.BENCH_SHA256 同步。
+  ② 首版：兩支程式同一規則——依月份目錄先後讀，每個月份的值取首次出現那一份；後來各份對同一月份的不同值不採用，只列入 rate_revisions_disclosed（"<檔月>:<被改月>"）；
+     修正版放 rates_revised/（不讀內容，只列目錄名揭露）。收件格式同第十二節 (3)，(3)c 改為：修正版放 rates_revised/<YYYY-MM>_r<n>/，不覆蓋 rates/<YYYY-MM>/。
+  ③ 正式判定只一次：JUDGE_LOG.csv 已有任何一列 mode＝formal（結果、未完成、拒絕、例外都算）→ already_judged（2）。正式模式的「未完成」報告另加
+     「依 D-238 ③，未完成即為最終結果、等同不通過；資料更正後也不重跑」。
+     注意：因此評估日前誤跑、或命令列打錯被拒，也會用掉唯一一次（照指示實作；若要區分「拒絕」與「判定」請另裁）。
+  ④ 「拒絕並視同未完成」＝產出狀態未完成的結果（exit 0），程式現況即此，未改。
+  ⑥ 判定程式的休市補記與年度檔改由封存鏈導出（依 MANIFEST prev 指標從 _init 走到底；inputs/ 下每包都須在鏈上、名稱與種類相符、不分岔；年度檔 sha256 須等於 MANIFEST 所記；
+     補記包 closure_date 須等於名稱），不讀 CLOSURE_LIST.csv；鏈斷 → 3（archive_chain_broken）。另核 SEALED_LOG 評估日那一列的 inputs_head_manifest_sha256 在鏈上。
+     JUDGE.json 記 closures_from_chain。
+  測試：test_judge 8／8（j4：拒絕也用掉一次；j6：CLOSURE_LIST 誘餌不讀、首版與修正揭露、對照序列利率不同 → 3、鏈上多目錄／年度檔被改／補記包被改／鏈頭不在鏈上 → 3、
+       評估日前被拒後再跑 → already_judged、正式未完成報告寫「等同不通過」）；test_phase2 7／7（p25：封存利率首版、修正不採用且輸出逐位元相同、缺月 → 4、收件不符 → 3、
+       正式組裝不給 --forward → 2）；test_forward_entry 19／19（09:09～09:16）；fwd_guard 七支全過。沒有對真實或歷史淨值執行。
+  ⑦ 待 MON 核差異並重新鎖定雜湊（fwd_bench、fwd_judge 均變）；治理組出 v0.4g。

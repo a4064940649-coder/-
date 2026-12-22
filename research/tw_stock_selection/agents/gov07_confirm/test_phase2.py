@@ -580,11 +580,43 @@ def main():
         assert [x['date'] for x in vi] == [y['date'] for y in bv]                               # B-VOL 的波動估計用到接續日以前的歷史（正式模式＝benchlib 預設檔），不比數值
         ext_l = (oi / 'ext' / 'e50_ext.csv').read_text().split('\n')
         assert ext_l[0] == 'date,adj' and ext_l[1][:10] == '2026-11-20' and [x[:10] for x in ext_l[2:] if x] == [x[:10] for x in tr[1:] if '2026-11-20' < x[:10] <= END]
+        # ---- D-238 ①②：現金腿改讀逐月封存利率（首版）；缺月 → 4；修正版不採用
+        def rate_dir(name, files, revised=None, bad_receipt=None):
+            Fr = S / name; (Fr / 'receipts').mkdir(parents=True)
+            for M, months in files.items():
+                (Fr / 'rates' / M).mkdir(parents=True)
+                with gzip.open(Fr / 'rates' / M / 'A13Rate.csv.gz', 'wt', encoding='utf-8') as fh:
+                    fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{int(k[:4]) - 1911}{k[5:]},{v:.3f}\n' for k, v in months))
+                h = sha(Fr / 'rates' / M / 'A13Rate.csv.gz')
+                (Fr / 'receipts' / f'rate_{M}.json').write_text(json.dumps(dict(format='GOV07C-RECEIPT-1', kind='rate', date=M, evidence_sha256='0' * 64 if M == bad_receipt else h)))
+            if revised:
+                (Fr / 'rates_revised' / revised).mkdir(parents=True); (Fr / 'rates_revised' / revised / 'A13Rate.csv.gz').write_bytes(b'junk')
+            return Fr
+        mon = lambda a_, b_: [f'{y}-{m:02d}' for y in range(2014, 2028) for m in range(1, 13) if a_ <= f'{y}-{m:02d}' <= b_]
+        hist = [(k, 1.6) for k in mon('2014-01', '2027-02')]
+        later = [(k, 1.7) for k in mon('2027-03', '2027-07')]
+        F1 = rate_dir('rates_ok', {'2027-03': hist, '2027-08': hist + later})
+        F2 = rate_dir('rates_rev', {'2027-03': hist, '2027-08': [(k, 9.9 if k == '2027-01' else v) for k, v in hist] + later}, revised='2027-08_r1')
+        F3 = rate_dir('rates_miss', {'2027-03': hist, '2027-07': hist + later[:-1]})
+        F4 = rate_dir('rates_badrc', {'2027-03': hist, '2027-08': hist + later}, bad_receipt='2027-08')
+        ro1, ro2 = S / 'bench_rate1', S / 'bench_rate2'
+        sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', ro1, '--sigma-star-file', B / 'sigma.json', '--inputs', w, '--forward', F1, ok=0)
+        sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', ro2, '--sigma-star-file', B / 'sigma.json', '--inputs', w, '--forward', F2, ok=0)
+        e1, e2 = jload(ro1 / 'BENCH_ENV.json'), jload(ro2 / 'BENCH_ENV.json')
+        assert e1['rate_mode'] == 'sealed_monthly' and [x[0] for x in e1['rate_sources']] == ['2027-03', '2027-08'] and e1['rate_sources'][1][1] == sha(F1 / 'rates' / '2027-08' / 'A13Rate.csv.gz'), (e1.get('rate_mode'), e1.get('rate_sources'))
+        assert all((ro1 / f).read_bytes() == (ro2 / f).read_bytes() for f in ('b0050_nav.csv', 'bvol_nav.csv')), '首版：後一份對 2027-01 的修正值不得採用'
+        assert e2['rate_revisions_disclosed'] == ['2027-08:2027-01'] and e2['rate_revised_area'] == ['2027-08_r1'] and e1['rate_revisions_disclosed'] == [], (e2.get('rate_revisions_disclosed'), e2.get('rate_revised_area'))
+        assert (ro1 / 'bvol_nav.csv').read_bytes() != (oi / 'bvol_nav.csv').read_bytes(), 'same as default'                # 確實改用封存利率（與預設利率檔不同）
+        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_rate3', '--sigma-star-file', B / 'sigma.json', '--inputs', w, '--forward', F3, ok=4)
+        assert 'rate_month_missing' in r.stdout and not (S / 'bench_rate3').exists() and not (S / 'bench_rate3.tmp').exists(), r.stdout
+        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_rate4', '--sigma-star-file', B / 'sigma.json', '--inputs', w, '--forward', F4, ok=3); assert 'rate_receipt_mismatch' in r.stdout
+        rate_msg = ('D-238 ①②：逐月封存利率（首版；後一份修正 2027-01 不採用、輸出逐位元相同並揭露；並列區不讀）、缺 2027-07 → 4、收件檔不符 → 3、正式組裝不給 --forward → 2；')
         wn = S / 'work_nonsyn'; shutil.copytree(w, wn, symlinks=True)
         (wn / 'ASSEMBLY.json').write_text(json.dumps(dict(jload(w / 'ASSEMBLY.json'), synthetic=False)))
-        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns', '--sigma-star-file', B / 'sigma.json', '--inputs', wn, ok=3); assert 'sigma_star_sha_mismatch' in r.stdout     # D-237：正式模式只收登記的凍結檔
+        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns', '--sigma-star-file', B / 'sigma.json', '--inputs', wn, ok=2); assert 'forward_required' in r.stdout
+        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns', '--sigma-star-file', B / 'sigma.json', '--inputs', wn, '--forward', F1, ok=3); assert 'sigma_star_sha_mismatch' in r.stdout     # D-237：正式模式只收登記的凍結檔
         PARAMS = HERE.parents[1] / 'governance' / 'GOV07c_PARAMS.json'; assert sha(PARAMS) == fwd_bench.SIGMA_STAR_SHA256
-        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns1', '--sigma-star-file', PARAMS, '--inputs', wn); assert 'sigma_star' not in r.stdout, r.stdout
+        r = sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / 'bench_ns1', '--sigma-star-file', PARAMS, '--inputs', wn, '--forward', F1); assert 'sigma_star' not in r.stdout, r.stdout
         if r.returncode == 0:
             assert jload(S / 'bench_ns1' / 'BENCH_ENV.json')['sigma_star_registered'] is True
         assert jload(oi / 'BENCH_ENV.json')['sigma_star_registered'] is False                  # 合成組裝＋合成 σ* 檔照跑、記未登記
@@ -624,7 +656,7 @@ def main():
         for ins in ('    z = benchlib.hac_mean_t(np.zeros(30))\n', '    q = benchlib\n', "    setattr(benchlib, 'b_vol', None)\n", '    import scipy.stats\n', '    psr = 1\n',
                     '    import importlib\n', "    benchlib = __import__('benchlib_v14')\n"):
             assert fwd_guard.check_source(src.replace(a1, ins + a1)), ins
-        return (f'合成 0050 序列上產生 B-0050 與 B-VOL（{len(b0)} 日；基期由日曆導出、全現金、次日建倉）；重跑逐位元相同；前綴 PASS、改一格 FAIL、σ* 檔不同 FAIL（S17）；'
+        return rate_msg + (f'合成 0050 序列上產生 B-0050 與 B-VOL（{len(b0)} 日；基期由日曆導出、全現金、次日建倉）；重跑逐位元相同；前綴 PASS、改一格 FAIL、σ* 檔不同 FAIL（S17）；'
                 f'中段 0050 無成交日照常並標 0；評估日＝0050 停牌日（1 日、4 日跨月底）照常輸出甲、記乙窗止日＝最後成交日，停牌期間不換倉、前段與全期相同（D-220 ④）；'
                 f'延伸檔規則單元測試與正式模式（合成組裝）通過，與直接給檔相對差 {rel:.1e}；非合成資料而 σ* 未登記、組裝後改檔 → 拒絕（3）；'
                 f'benchlib 旁放投毒位元組碼（import 會載入）→ 結果逐位元相同；benchlib 雜湊寫死、不符 → 3；'

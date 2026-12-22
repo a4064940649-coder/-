@@ -9,12 +9,14 @@
   （旗標是輸入檔自己宣告的，技術上擋不住手改；算數的只有 mode＝formal、程式雜湊＝登記值的那一次——11.2 的紀律與 MON 核雜湊，MON_REVIEW_JUDGE P1。）
 輸入：--surge <進入點輸出目錄>（nav.csv、ENV.json、OVERRIDES.json）、--bench <對照序列輸出目錄>（b0050_nav.csv、bvol_nav.csv、BENCH_ENV.json）、
   --params <凍結參數檔 {"sigma_star","h0","h_V"}；與 fwd_bench 的 --sigma-star-file 是同一個檔>、--calendar <組裝目錄的 calendar.csv>。
-  利率：formal 讀封存目錄 rates/<YYYY-MM>/A13Rate.csv.gz（前推期間逐月封存的央行公告檔；收件檔 receipts/rate_<YYYY-MM>.json，D-235 ③；格式見 PROGRESS 第十二節）；
+  利率：formal 讀封存目錄 rates/<YYYY-MM>/A13Rate.csv.gz（前推期間逐月封存的央行公告檔；收件檔 receipts/rate_<YYYY-MM>.json，D-235 ③；格式見 PROGRESS 第十二節），
+        每個月份取首次封存版本（D-238 ②；修正版在 rates_revised/ 並列、不讀），且須與 BENCH_ENV.rate_sources 相同（D-238 ①）；
         synthetic 讀 --rate-file。
 日期：基期 B＝日曆上不晚於 BASE_ANCHOR 的最後一個實際交易日（3.2）；評估日 E＝EVAL_ANCHOR 那一年的年度檔排定開市日中不晚於 EVAL_ANCHOR 的最後一日，
   扣掉臨時休市補記（3.4 (a)(b)；D-234 ④）。牆上時間（台北）早於 E 次日 09:30 → 拒絕（11.1；D-234 ③；--test-now 只准合成模式）。
 拒絕（不產生結果；結束碼見下）與「未完成」（產生結果檔，狀態＝未完成；D-234 ②⑩、D-235 ③④）分開：
-  拒絕＝不准執行或輸入來歷不符：評估日前、已有一次正式判定（J2：紀錄檔固定為 <封存目錄>/JUDGE_LOG.csv，已有正式結束碼 0 的列即拒絕）、
+  拒絕＝不准執行或輸入來歷不符：評估日前、已有一次正式判定（J2：紀錄檔固定為 <封存目錄>/JUDGE_LOG.csv；D-238 ③：已有任何一列正式紀錄——結果、未完成、拒絕、例外——即拒絕）、
+        封存鏈斷或分岔（D-238 ⑥：補記與年度檔由封存鏈導出，不讀 CLOSURE_LIST.csv）、
         雜湊或登記值不符、進入點／對照序列的程式雜湊與起止日與營收模式不符（J1）、淨值檔雜湊不等於 SEALED_LOG 評估日那一列（J1）、
         日曆檔雜湊不等於組裝紀錄（J1）、日期不逐日等於日曆 [B, E]（第一列須是 B、最後一列須是 E）、欄名不符、尾端停牌紀錄不一致、--k-center ＜ 7（D-234 ⑨）。
   未完成＝准執行、但資料有缺：任一淨值不是數字、空白、非有限或 ≤ 0；判定序列基期淨值不是 1000000.0；評估窗任一日 rf 所需的月利率缺（不以 benchlib 的沿用補值）；
@@ -40,7 +42,7 @@ MTLIB = RESEARCH / 'governance' / 'mtlib.py'
 BENCHLIB_SHA256 = '9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900'      # 登記文件 4.3；與 fwd_bench 相同
 MTLIB_SHA256 = '6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b'
 ENTRY_SHA256 = '7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2'        # forward_entry.py（D-233 鎖定值；登記時重測）
-BENCH_SHA256 = '9ca1689aaa39d26aa4082551d05c19bb69ea374bd73713e28af07c689be3c216'        # fwd_bench.py（D-237 寫入 σ* 雜湊後的版本；登記時重測）
+BENCH_SHA256 = 'ec16e7d5023c909592faa55f14ec9d5a51c7e6b34a0a027651c8cda402984e73'        # fwd_bench.py（D-238 ①：現金腿改讀逐月封存利率後的版本；登記時重測）
 PARAMS_SHA256 = '0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4'      # governance/GOV07c_PARAMS.json（D-237；與 fwd_bench.SIGMA_STAR_SHA256 同一檔）
 K_REGISTERED = 7
 ALPHA = 0.05
@@ -139,55 +141,104 @@ def section6(bl, rS, rf, days, B, nav_rel):
     return dict(end=E, Y=Y, metrics=m, gates=g, evaluable=dict(n_yearly=len(m['yearly']), n_rolling12_windows=max(0, len({d[:7] for d in days}) - 12)))
 
 
-def year_days(F, Y, closures):
-    p = Path(F) / 'inputs' / f'_year_{Y}' / f'scheduled_{Y}.csv'
-    if not p.is_file():
-        return None
-    return [x for x in p.read_text(encoding='utf-8').split('\n')[1:] if x and x not in closures]
+ARCHIVE_FORMAT = 'GOV07C-ARCHIVE-1'                           # fwd_archive 的包格式（MANIFEST.json）
 
 
-def closures_of(F):
-    p = Path(F) / 'CLOSURE_LIST.csv'
-    return {r['closure_date'] for r in read_dicts(p)} if p.is_file() else set()
+def archive_chain(F):
+    """D-238 ⑥：休市補記與年度檔一律由封存鏈導出（不讀 CLOSURE_LIST.csv）。依 prev 指標從基準包走到底；inputs/ 下每個包都須在鏈上、
+    名稱與種類相符、不分岔。回傳 (補記日集合, {年: 排定開市日 list（檔案 sha256 須等於 MANIFEST 所記）}, 鏈上各包 MANIFEST sha256 的集合)。"""
+    root = Path(F) / 'inputs'
+    names = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.endswith('.tmp')) if root.is_dir() else []
+
+    def kind(n):
+        if n == '_init':
+            return 'init'
+        if n.startswith('_year_') and len(n) == 10 and n[6:].isdigit():
+            return 'year'
+        if n.startswith('_closure_') and len(n) == 19:
+            return 'closure'
+        return 'day' if len(n) == 10 and n[4] == '-' and n[7] == '-' else None
+    info, by_prev = {}, {}
+    for n in names:
+        mb = (root / n / 'MANIFEST.json').read_bytes() if (root / n / 'MANIFEST.json').is_file() else b'{}'
+        man = json.loads(mb)
+        if kind(n) is None or man.get('format') != ARCHIVE_FORMAT or man.get('date') != n or man.get('kind', kind(n)) != kind(n):
+            raise Refuse(3, 'archive_chain_broken', n)
+        info[n] = (man, hashlib.sha256(mb).hexdigest())
+        by_prev.setdefault(man.get('prev_manifest_sha256'), []).append(n)
+    seq, prev = [], None
+    while by_prev.get(prev):
+        if len(by_prev[prev]) > 1 or (not seq and by_prev[prev][0] != '_init'):
+            raise Refuse(3, 'archive_chain_broken', 'fork_or_no_init')
+        n = by_prev[prev][0]; seq.append(n); prev = info[n][1]
+    if not seq or len(seq) != len(names):
+        raise Refuse(3, 'archive_chain_broken', 'not_on_chain')
+    clo, years = set(), {}
+    for n in seq:
+        man = info[n][0]
+        if kind(n) == 'closure':
+            if man.get('closure_date') != n[9:]:
+                raise Refuse(3, 'archive_chain_broken', n)
+            clo.add(n[9:])
+        elif kind(n) == 'year':
+            Y = n[6:]; fn = f'scheduled_{Y}.csv'
+            ent = [e for e in man.get('files', []) if e.get('path') == fn]
+            if len(ent) != 1 or ent[0].get('sha256') != sha256_file(root / n / fn):
+                raise Refuse(3, 'archive_chain_broken', f'{n}/{fn}')
+            years[int(Y)] = [x for x in (root / n / fn).read_text(encoding='utf-8').split('\n')[1:] if x]
+    return clo, years, {info[n][1] for n in seq}
 
 
-def eval_day_formal(F):
+def eval_day_formal(years, clo):
     """3.4 (a)(b)：EVAL_ANCHOR 那一年的年度檔排定開市日 ≤ EVAL_ANCHOR 的最後一日 S，扣補記後不晚於 S 的最後一個實際交易日。"""
-    Y = int(EVAL_ANCHOR[:4]); clo = closures_of(F)
-    sch = year_days(F, Y, set())
-    if not sch:
-        raise Refuse(2, 'eval_year_file_missing', f'沒有 {Y} 年度檔')
-    S = max(d for d in sch if d <= EVAL_ANCHOR)
-    return max(d for d in sch if d <= S and d not in clo)
+    Y = int(EVAL_ANCHOR[:4])
+    if not years.get(Y):
+        raise Refuse(2, 'eval_year_file_missing', f'封存鏈上沒有 {Y} 年度檔')
+    S = max(d for d in years[Y] if d <= EVAL_ANCHOR)
+    return max(d for d in years[Y] if d <= S and d not in clo)
 
 
-def deadline_day(F, E):
+def deadline_day(years, clo, E):
     """D-234 ⑩：評估日後第 10 個實際交易日（下一年度檔扣補記）；沒有下一年度檔 → None。"""
-    nxt = year_days(F, int(E[:4]) + 1, closures_of(F))
-    if nxt is None:
+    Y = int(E[:4])
+    if Y + 1 not in years:
         return None
-    rest = [d for d in (year_days(F, int(E[:4]), closures_of(F)) or []) if d > E] + nxt
+    rest = [d for d in years.get(Y, []) + years[Y + 1] if d > E and d not in clo]
     return rest[DEADLINE_TRADING_DAYS - 1] if len(rest) >= DEADLINE_TRADING_DAYS else None
 
 
-def formal_rate_file(F, E):
-    """D-235 ③：封存目錄 rates/ 下不晚於評估日所屬月的最後一份逐月封存檔；收件檔 receipts/rate_<月>.json 須在且雜湊相符。"""
+def sealed_rates(F, last_month, load):
+    """D-235 ③、D-238 ①②：逐月封存利率檔 rates/<YYYY-MM>/A13Rate.csv.gz（≤ last_month），每份須有收件檔 receipts/rate_<YYYY-MM>.json 且雜湊相符。
+    每個月份的利率取**首次出現**的那一份（首版；後來各份對同一月份的不同值只記入 revisions 揭露，不採用）。
+    事後修正版放並列區 rates_revised/（本程式不讀其內容，只列名稱揭露）。回傳 ({'YYYY-MM': 年利率小數}, [[月, sha256]...], revisions, 並列區名稱)。"""
     R = Path(F) / 'rates'
-    months = sorted(p.name for p in R.iterdir() if p.is_dir() and p.name <= E[:7]) if R.is_dir() else []
-    if not months:
-        return None, []
-    M = months[-1]; f = R / M / 'A13Rate.csv.gz'
-    rc = Path(F) / 'receipts' / f'rate_{M}.json'
-    if not (f.is_file() and rc.is_file()):
-        raise Refuse(3, 'rate_receipt_missing', M)
-    r = json.loads(rc.read_text(encoding='utf-8'))
-    if not (r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'rate' and r.get('date') == M and r.get('evidence_sha256') == sha256_file(f)):
-        raise Refuse(3, 'rate_receipt_mismatch', M)
-    return f, months
+    months = sorted(p.name for p in R.iterdir() if p.is_dir()) if R.is_dir() else []
+    bad = [m for m in months if not (len(m) == 7 and m[4] == '-' and m[:4].isdigit() and m[5:].isdigit())]
+    if bad:
+        raise Refuse(3, 'rate_dir_name', bad[0])
+    first, srcs, rev = {}, [], []
+    for M in [m for m in months if m <= last_month]:
+        f = R / M / 'A13Rate.csv.gz'; rc = Path(F) / 'receipts' / f'rate_{M}.json'
+        if not (f.is_file() and rc.is_file()):
+            raise Refuse(3, 'rate_receipt_missing', M)
+        r = json.loads(rc.read_text(encoding='utf-8')); h = sha256_file(f)
+        if not (r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'rate' and r.get('date') == M and r.get('evidence_sha256') == h):
+            raise Refuse(3, 'rate_receipt_mismatch', M)
+        for p, v in load(f).items():
+            k = str(p)
+            if k not in first:
+                first[k] = float(v)
+            elif float(v) != first[k]:
+                rev.append(f'{M}:{k}')
+        srcs.append([M, h])
+    RV = Path(F) / 'rates_revised'
+    side = sorted(p.name for p in RV.iterdir()) if RV.is_dir() else []
+    return first, srcs, rev, side
 
 
 def prior_formal(log):
-    return Path(log).is_file() and any(r.get('mode') == 'formal' and r.get('exit_code') == '0' for r in read_dicts(log))
+    """D-238 ③：任何一列正式模式紀錄（含結果、未完成、拒絕、例外）即視為已用掉唯一一次正式判定。"""
+    return Path(log).is_file() and any(r.get('mode') == 'formal' for r in read_dicts(log))
 
 
 def run(a, now, ctx):
@@ -215,7 +266,9 @@ def run(a, now, ctx):
         raise Refuse(2, 'already_judged', '已有一次正式判定（11.4）')
     bl = load_locked(BENCHLIB, BENCHLIB_SHA256, 'benchlib'); mt = load_locked(MTLIB, MTLIB_SHA256, 'mtlib')
     cal = [x for x in Path(a.calendar).read_text(encoding='utf-8').split('\n')[1:] if x]
-    E = a.test_eval_date if (synthetic and a.test_eval_date) else (eval_day_formal(a.forward) if not synthetic else max(cal))
+    if not synthetic:
+        clo, years, chain_shas = archive_chain(a.forward)
+    E = a.test_eval_date if (synthetic and a.test_eval_date) else (eval_day_formal(years, clo) if not synthetic else max(cal))
     ctx['E'] = E
     if not synthetic:                                        # 11.1、D-234 ③：評估日次日台北 09:30 之前拒絕；先於其他檢查
         if now < dt.datetime.fromisoformat(E) + dt.timedelta(days=1, hours=9, minutes=30):
@@ -249,7 +302,7 @@ def run(a, now, ctx):
         if not (benv.get('bench_sha256') == BENCH_SHA256 and benv.get('start') == B and benv.get('end') == E):
             raise Refuse(3, 'bench_run_params_mismatch', '對照序列的程式雜湊或起止日不是登記值')
         sl = [r for r in read_dicts(Path(a.forward) / 'SEALED_LOG.csv') if r['end_date'] == E and r['status'] == 'ok'] if (Path(a.forward) / 'SEALED_LOG.csv').is_file() else []
-        if len(sl) != 1 or sl[0]['entry_sha256'] != ENTRY_SHA256 or sl[0]['nav_sha256'] != sha256_file(files['surge']) or sl[0]['assembly_sha256'] != sha256_file(a.assembly):
+        if len(sl) != 1 or sl[0].get('inputs_head_manifest_sha256') not in chain_shas or sl[0]['entry_sha256'] != ENTRY_SHA256 or sl[0]['nav_sha256'] != sha256_file(files['surge']) or sl[0]['assembly_sha256'] != sha256_file(a.assembly):
             raise Refuse(3, 'surge_not_sealed', '判定序列或組裝紀錄的雜湊不等於 SEALED_LOG 評估日那一列')
         asm = json.loads(Path(a.assembly).read_text(encoding='utf-8'))
         if asm.get('files', {}).get('calendar.csv') != sha256_file(a.calendar) or asm.get('end') != E:
@@ -278,26 +331,34 @@ def run(a, now, ctx):
     E_B = days[len(days) - 1 - tail]
     if benv.get('window_B_end') != E_B:
         raise Refuse(4, 'window_B_end_inconsistent')
+    rate_rev, rate_side = [], []
     if synthetic:
         rate_file, rate_months = a.rate_file, []
     else:
-        rate_file, rate_months = formal_rate_file(a.forward, E)
+        rate_first, rate_months, rate_rev, rate_side = sealed_rates(a.forward, E[:7], bl.load_rate_monthly)
+        if [list(x) for x in benv.get('rate_sources') or []] != rate_months:
+            raise Refuse(3, 'rate_differs_from_bench', '對照序列與判定程式須用同一組逐月封存利率檔（D-238 ①）')
+        rate_file = None
     out = dict(format='GOV07C-JUDGE-1', mode=ctx['mode'], base_day=B, eval_day=E, k=K_REGISTERED, alpha=ALPHA, h0=h0, h_V=hV, sigma_star=float(par['sigma_star']),
                tail_untraded_days=tail, window_B_end=E_B, judge_sha256=sha256_file(__file__), benchlib_sha256=BENCHLIB_SHA256, mtlib_sha256=MTLIB_SHA256,
                inputs={k: sha256_file(p) for k, p in files.items()} | dict(bench_env=sha256_file(B_DIR / 'BENCH_ENV.json'), params=hashlib.sha256(pb).hexdigest(),
                                                                          calendar=sha256_file(a.calendar), rate=sha256_file(rate_file) if rate_file else None),
-               rate_snapshot_months=rate_months)
+               closures_from_chain=sorted(clo) if not synthetic else None,
+               rate_sources=rate_months, rate_revisions_disclosed=rate_rev, rate_revised_area=rate_side)
     IDX = pd.DatetimeIndex(days)
     need = sorted({str(p) for p in (pd.PeriodIndex(IDX[:-1], freq='M') - 1)})        # rf_daily 用到的月份：t−1 日所屬月的前一月
-    if rate_file is None:
-        incomplete.append('rate_file_missing'); have = set()
+    if synthetic:
+        rm = bl.load_rate_monthly(rate_file)
     else:
-        rm = bl.load_rate_monthly(rate_file); have = {str(p) for p in rm.index}
+        rm = pd.Series(list(rate_first.values()), index=pd.PeriodIndex(list(rate_first), freq='M'), dtype=float).sort_index()
+        if not rate_first:
+            incomplete.append('rate_file_missing')
+    have = {str(p) for p in rm.index}
     miss = [m for m in need if m not in have]
     if miss:                                                 # D-235 ③：評估窗任一日 rf 缺值 → 未完成（不以沿用補值）
         incomplete.append(f'rf_missing_months:{",".join(miss[:6])}')
     if not synthetic:                                        # D-234 ⑩：評估日後 10 個交易日內
-        dl = deadline_day(a.forward, E)
+        dl = deadline_day(years, clo, E)
         out['deadline'] = dl or 'unchecked'
         if dl and now.date().isoformat() > dl:
             out['overdue'] = True
@@ -343,6 +404,8 @@ def run(a, now, ctx):
         rep.append(f'第五節（k＝{K_REGISTERED}，門檻 {zk:.7f}）：本題{st}。' + (f'（逾期執行；照算結果為「{out["result_computed"]}」，依 D-234 ⑩ 記未完成。）' if out.get('overdue') else ''))
     if out.get('incomplete') and st == '未完成' and not out.get('overdue'):
         rep[-1] += f'（未完成原因：{"；".join(out["incomplete"])}）'
+    if st == '未完成' and not synthetic:
+        rep[-1] += '依 D-238 ③，未完成即為最終結果、等同不通過；資料更正後也不重跑。'
     if tail and 'window_A' in out:
         rep[-1] += f'（評估日 0050 停牌 {tail} 日：甲 {"過" if out["window_A"]["passed"] else "不過"}、乙 {"過" if out["window_B"]["passed"] else "不過"}，兩者都過才算過。）'
     if 'section6' in out:

@@ -13,7 +13,9 @@
   --inputs <fwd_inputs.py 組好的目錄>　正式（A7）：由組裝目錄的 etf_0050_tr.csv（官方含息序列）與 calendar.csv（實際開市日）產生 benchlib 的延伸清單：
       0050 延伸檔＝benchlib 預設 0050 檔的最後一列（逐字，作重疊段）＋其後每個官方含息序列日期 d ≤ 止日一列，值＝原檔最後值 ×（官方含息[d] ÷ 官方含息[原檔最後日]），
       以 '%.10f' 寫出（與原檔同格式）；交易日延伸檔＝benchlib 預設交易日檔最後一列（逐字）＋其後 calendar.csv 的每一日 ≤ 止日。兩檔與清單 JSON 寫在輸出目錄 ext/，
-      經 benchlib.load_extension 的規則（sha 相符、重疊段逐字相同、只在尾端加列）載入。兩個輸入檔的 sha256 須與 ASSEMBLY.json 所記相同。利率檔＝benchlib 預設檔（雜湊寫死）。
+      經 benchlib.load_extension 的規則（sha 相符、重疊段逐字相同、只在尾端加列）載入。兩個輸入檔的 sha256 須與 ASSEMBLY.json 所記相同。
+      利率（D-238 ①②）：正式模式必給 --forward <封存目錄>，現金腿用 rates/<YYYY-MM>/A13Rate.csv.gz（≤ 止日所屬月；收件檔 receipts/rate_<YYYY-MM>.json）
+      各月份的首次封存值，與判定程式同一組檔（BENCH_ENV.rate_sources）；窗內任一日 rf 所需月份缺 → 4，不沿用最後值。合成組裝不給 --forward 時沿用預設利率檔。
   --e50-file／--td-file／--rate-file　測試與替代方案：直接指定三個檔。合成資料測試走這條；BENCH_ENV 記 mode＝files（不是正式輸出）。
   兩種都把 benchlib.Data 的欄位照其 __init__ 的七行自己組起來（因為 Data.__init__ 的檔名是寫死的預設參數，無法由外部指定）；組法逐行相同，
   只多一步（D-220 ④）：**benchlib 的日曆止於 0050 含息序列最後一日；止日之前若 0050 停牌（含息序列沒有列），把（含息序列最後一日, 止日] 的市場交易日補進日曆，
@@ -28,10 +30,10 @@
 被拒絕或出錯時刪掉本次建立的暫存目錄（<out>.tmp），不留半成品。
 輸出（--out；必須不存在）：b0050_nav.csv（date,nav,x,e50_traded）、bvol_nav.csv（date,nav,x,vol_est,e50_traded）、BENCH_ENV.json、ext/（正式模式）。
   終端只印「written <止日> <雜湊>」或「error <碼> <名稱>」。
-結束碼：2 參數或目錄錯；3 benchlib、預設資料檔或 σ* 的 sha256 與寫死值不符，或輸入與組裝紀錄不符；5 基期不是交易日或止日不在日曆內；
+結束碼：2 參數或目錄錯；3 benchlib、預設資料檔、σ* 或利率收件檔的 sha256 與寫死值或收件紀錄不符，或輸入與組裝紀錄不符；4 窗內利率缺月（D-238 ①）；5 基期不是交易日或止日不在日曆內；
   7 載入了禁用模組或有被拒絕的呼叫；8 讀寫了不允許的檔或做了不允許的動作；9 其他例外。
 隔離的說法（登記文件 11.8）：鎖雜湊的程式＋逐行審＋11.2 的紀律；不是技術上算不出來。
-用法：python3 -I -B fwd_bench.py --end D --out <目錄> --sigma-star-file <json> (--inputs <組好的目錄> | --e50-file … --td-file … --rate-file … [--start D]) [--deny <目錄>]"""
+用法：python3 -I -B fwd_bench.py --end D --out <目錄> --sigma-star-file <json> (--inputs <組好的目錄> [--forward <封存目錄>] | --e50-file … --td-file … --rate-file … [--start D]) [--deny <目錄>]"""
 import sys, os, json, time, types, hashlib, argparse, resource, platform
 from pathlib import Path
 
@@ -158,6 +160,35 @@ def make_extension(orig_e50, orig_td, tr_rows, cal_days, end):
     return e50_text, td_text
 
 
+def sealed_rates(F, last_month, load):
+    """D-235 ③、D-238 ①②（與 fwd_judge.sealed_rates 同一規則）：逐月封存利率檔 rates/<YYYY-MM>/A13Rate.csv.gz（≤ last_month），每份須有
+    收件檔 receipts/rate_<YYYY-MM>.json（GOV07C-RECEIPT-1、kind rate、date、evidence_sha256 相符）。每個月份取首次出現那一份的值（首版）；
+    後來各份對同一月份的不同值只記入揭露、不採用；修正版並列區 rates_revised/ 不讀內容、只列名稱。"""
+    R = Path(F) / 'rates'
+    months = sorted(p.name for p in R.iterdir() if p.is_dir()) if R.is_dir() else []
+    bad = [m for m in months if not (len(m) == 7 and m[4] == '-' and m[:4].isdigit() and m[5:].isdigit())]
+    if bad:
+        raise Refuse(3, 'rate_dir_name', bad[0])
+    first, srcs, rev = {}, [], []
+    for M in [m for m in months if m <= last_month]:
+        f = R / M / 'A13Rate.csv.gz'; rc = Path(F) / 'receipts' / f'rate_{M}.json'
+        if not (f.is_file() and rc.is_file()):
+            raise Refuse(3, 'rate_receipt_missing', M)
+        r = json.loads(rc.read_text(encoding='utf-8')); h = sha256_file(f)
+        if not (r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'rate' and r.get('date') == M and r.get('evidence_sha256') == h):
+            raise Refuse(3, 'rate_receipt_mismatch', M)
+        for p, v in load(f).items():
+            k = str(p)
+            if k not in first:
+                first[k] = float(v)
+            elif float(v) != first[k]:
+                rev.append(f'{M}:{k}')
+        srcs.append([M, h])
+    RV = Path(F) / 'rates_revised'
+    side = sorted(p.name for p in RV.iterdir()) if RV.is_dir() else []
+    return first, srcs, rev, side
+
+
 def run(a):
     import numpy as np, pandas as pd
     OUT = Path(a.out).resolve()
@@ -183,7 +214,11 @@ def run(a):
                 raise Refuse(3, 'inputs_changed_after_assembly', rel)
         files += [INP / 'ASSEMBLY.json', INP / 'etf_0050_tr.csv', INP / 'calendar.csv']
         cal_all = read_lines(INP / 'calendar.csv')[1:]
+        if not synthetic and not a.forward:
+            raise Refuse(2, 'forward_required', '正式模式須給 --forward（逐月封存利率檔；D-238 ①）')
     else:
+        if a.forward:
+            raise Refuse(2, 'forward_needs_inputs')
         if not (a.e50_file and a.td_file and a.rate_file):
             raise Refuse(2, 'inputs_missing')
         files += [Path(a.e50_file).resolve(), Path(a.td_file).resolve(), Path(a.rate_file).resolve()]
@@ -210,6 +245,9 @@ def run(a):
             if sha256_file(defaults[k]) != want:
                 raise Refuse(3, 'default_data_sha_mismatch', k)
         files += list(defaults.values())
+    rate = None
+    if a.forward:                                            # D-238 ①②：現金腿用逐月封存利率（首版），與判定程式同一組檔
+        rate = sealed_rates(a.forward, a.end[:7], benchlib.load_rate_monthly)
     TMP.mkdir(parents=True); MADE.append(TMP)
     _arm(dict(read=tuple(sorted(system)), files=frozenset(rp(f) for f in files), write=(rp(TMP),), out=rp(OUT), devnull=rp(os.devnull),
               deny=tuple(rp(d) for d in (a.deny or [str(HERE / 'forward' / 'outputs')]))))
@@ -233,7 +271,8 @@ def run(a):
     D.ext = str(TMP / 'ext' / 'EXT_MANIFEST.json') if a.inputs else None
     if a.inputs:
         D.IDX, D.C, D.TRADED, D.e50 = benchlib.load_calendar_and_e50(ext=D.ext)
-        D.rm = benchlib.load_rate_monthly()
+        D.rm = benchlib.load_rate_monthly() if rate is None else \
+            pd.Series(list(rate[0].values()), index=pd.PeriodIndex(list(rate[0]), freq='M'), dtype=float).sort_index()
     else:
         D.IDX, D.C, D.TRADED, D.e50 = benchlib.load_calendar_and_e50(e50_file=a.e50_file, td_file=a.td_file)
         D.rm = benchlib.load_rate_monthly(rate_file=a.rate_file)
@@ -250,6 +289,10 @@ def run(a):
         raise Refuse(5, 'base_not_trading_day')
     if D.IDX[-1] != t_end or not t_end > t_start:
         raise Refuse(5, 'end_not_in_calendar', f'日曆最後一日 {D.IDX[-1].date()}')
+    if rate is not None:                                     # 窗內任一日 rf 所需月份（t−1 日所屬月的前一月）不在封存檔 → 記缺並停（不沿用最後值）
+        miss = sorted({str(p) for p in pd.PeriodIndex(D.IDX[D.t0:-1], freq='M') - 1} - set(rate[0]))
+        if miss:
+            raise Refuse(4, 'rate_month_missing', ','.join(miss[:6]))
     D.dec = np.unique(np.r_[D.t0, benchlib.month_end_pos(D.IDX, D.t0)]).astype(int)
     b0 = benchlib.b_0050(D)
     bv = benchlib.b_vol(D, sig)
@@ -267,6 +310,9 @@ def run(a):
                bench_sha256=sha256_file(__file__), sigma_star=sig, sigma_star_hex=float(sig).hex(), sigma_star_file_sha256=sha256_file(SIG),
                sigma_star_registered=sig_ok, start=start, base_anchor=BASE_ANCHOR, end=a.end, mode='inputs' if a.inputs else 'files',
                synthetic_inputs=synthetic, input_sha256={str(f): sha256_file(f) for f in files[3:]}, extension=ext_info, rate_last=D.rate_last,
+               rate_mode='sealed_monthly' if rate is not None else ('default_file' if a.inputs else 'files'),
+               rate_sources=rate[1] if rate is not None else None, rate_revisions_disclosed=rate[2] if rate is not None else None,
+               rate_revised_area=rate[3] if rate is not None else None,
                e50_last_traded=e50_last, tail_untraded_days=tail, window_A_end=a.end, window_B_end=e50_last if tail else a.end,
                n_days=len(dates), n_untraded_days_in_window=trd.count('0'), replaced_functions=replaced, kept_functions=list(KEEP), argv=list(sys.argv),
                secs=round(time.time() - T0, 2), peak_rss_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
@@ -292,7 +338,7 @@ def main():
     ap = argparse.ArgumentParser()
     for k in ('--end', '--out', '--sigma-star-file'):
         ap.add_argument(k, required=True)
-    ap.add_argument('--start'); ap.add_argument('--inputs')
+    ap.add_argument('--start'); ap.add_argument('--inputs'); ap.add_argument('--forward')
     ap.add_argument('--e50-file'); ap.add_argument('--td-file'); ap.add_argument('--rate-file'); ap.add_argument('--deny', action='append')
     a = ap.parse_args()
     sys.addaudithook(_audit)

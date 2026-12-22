@@ -80,6 +80,21 @@ def weekdays(a, b):
     return out
 
 
+def make_chain(F, years, closures=()):
+    """合成封存鏈（fwd_archive 的 MANIFEST 格式 GOV07C-ARCHIVE-1，依 prev 指標串接）：_init → 各年度檔 → 各休市補記。回傳各包 MANIFEST sha256（依序）。"""
+    import hashlib
+    H = lambda b: hashlib.sha256(b).hexdigest(); prev, out = None, []
+    packs = [('_init', 'init', {})] + [(f'_year_{Y}', 'year', dict(Y=Y)) for Y in sorted(years)] + [(f'_closure_{d}', 'closure', dict(closure_date=d)) for d in sorted(closures)]
+    for n, k, x in packs:
+        d = Path(F) / 'inputs' / n; d.mkdir(parents=True); files = []
+        if k == 'year':
+            b = ('date\n' + ''.join(v + '\n' for v in years[x['Y']])).encode(); (d / f'scheduled_{x["Y"]}.csv').write_bytes(b)
+            files.append(dict(path=f'scheduled_{x["Y"]}.csv', sha256=H(b), bytes=len(b)))
+        man = dict(format='GOV07C-ARCHIVE-1', kind=k, date=n, prev_manifest_sha256=prev, files=files, **({'closure_date': x['closure_date']} if k == 'closure' else {}))
+        mb = (json.dumps(man, sort_keys=True) + '\n').encode(); (d / 'MANIFEST.json').write_bytes(mb); prev = H(mb); out.append(prev)
+    return out
+
+
 class Case:
     def __init__(self, S, name, days, rS, rB0, rBV, rate=0.0, h0=1.0, hV=1.0, tail=0, sigma=0.2262, synthetic=True, base=None, end=None):
         self.d = S / name
@@ -247,15 +262,18 @@ def main():
         r = C.run(ok=2, extra=('--k-center', '3'))[1]; assert 'k_center_below_registered' in r.stdout; out.append('--k-center 3（＜7）→ 2')
         Cn = Case(S, 'j4_nonsyn', days, d_, z0, z0, synthetic=False)
         r = Cn.run(ok=2)[1]; assert 'forward_and_assembly_required' in r.stdout, r.stdout; out.append('正式模式不給封存目錄、組裝紀錄 → 2')
-        F = S / 'j4_forward'; (F / 'inputs' / '_year_2032').mkdir(parents=True); asm = S / 'j4_asm.json'; asm.write_text('{}')
-        sch = weekdays('2032-01-01', '2032-12-31'); (F / 'inputs' / '_year_2032' / 'scheduled_2032.csv').write_text('date\n' + ''.join(x + '\n' for x in sch))
-        fx = ('--forward', F, '--assembly', asm)
-        r = Cn.run(ok=2, extra=fx)[1]; assert 'test_args_need_synthetic' in r.stdout, r.stdout; out.append('非合成資料給測試參數 → 2')
-        r = Cn.run(ok=2, extra=fx, synth_args=False)[1]; assert 'before_evaluation_day' in r.stdout, r.stdout
-        r = Cn.run(ok=2, extra=fx + ('--test-now', '2033-06-01T00:00:00'), synth_args=False)[1]; assert 'test_args_need_synthetic' in r.stdout, r.stdout
-        out.append('正式模式評估日（2032-12-31）前 → 2；正式模式不准 --test-now')
-        jl = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8')))
-        assert [x['exit_code'] for x in jl] == ['2', '2', '2'] and all(x['mode'] == 'formal' for x in jl) and not (Cn.d / 'OPS_LOG.csv').exists(), jl
+        asm = S / 'j4_asm.json'; asm.write_text('{}'); FF = []
+        for i in range(3):
+            FF.append(S / f'j4_forward{i}'); make_chain(FF[-1], {2032: weekdays('2032-01-01', '2032-12-31')})
+        fx = lambda i: ('--forward', FF[i], '--assembly', asm)
+        r = Cn.run(ok=2, extra=fx(0))[1]; assert 'test_args_need_synthetic' in r.stdout, r.stdout; out.append('非合成資料給測試參數 → 2')
+        r = Cn.run(ok=2, extra=fx(0), synth_args=False)[1]; assert 'already_judged' in r.stdout, r.stdout
+        out.append('D-238 ③：已有一列正式紀錄（即使是拒絕）→ 再跑一律 already_judged')
+        r = Cn.run(ok=2, extra=fx(1), synth_args=False)[1]; assert 'before_evaluation_day' in r.stdout, r.stdout
+        r = Cn.run(ok=2, extra=fx(2) + ('--test-now', '2033-06-01T00:00:00'), synth_args=False)[1]; assert 'test_args_need_synthetic' in r.stdout, r.stdout
+        out.append('正式模式評估日（2032-12-31，由封存鏈年度檔導出）前 → 2；正式模式不准 --test-now')
+        jl = list(csv.DictReader(open(FF[0] / 'JUDGE_LOG.csv', encoding='utf-8')))
+        assert [x['exit_code'] for x in jl] == ['2', '2'] and all(x['mode'] == 'formal' for x in jl) and not (Cn.d / 'OPS_LOG.csv').exists(), jl
         out.append('正式模式紀錄寫在 <封存目錄>/JUDGE_LOG.csv，不寫命令列給的檔')
         for name, fn, code, key in (
                 ('日期缺一日', lambda c: (c.d / 'bench' / 'bvol_nav.csv').write_text(''.join(x + '\n' for i, x in enumerate((c.d / 'bench' / 'bvol_nav.csv').read_text().split('\n')[:-1]) if i != 50)), 4, 'dates_mismatch'),
@@ -321,14 +339,12 @@ def main():
         rnd = random.Random(7); m0 = [rnd.gauss(0.0003, 0.01) for _ in range(T)]
         rB0 = [x + rnd.gauss(0, 0.002) for x in m0]; rBV = [0.8 * x + rnd.gauss(0, 0.001) for x in m0]; rS = [1.1 * x + rnd.gauss(0.0009, 0.005) for x in m0]
 
-        def fixture(tag, mutate=None):
+        def fixture(tag, mutate=None, yrs=(2025, 2026)):
             C = Case(W, tag, days6, rS, rB0, rBV, rate=0.015, h0=1.05, hV=1.2, synthetic=False)
             (C.d / 'calendar.csv').write_text('date\n' + ''.join(d + '\n' for d in cal), encoding='utf-8')
             F = C.d / 'forward'
-            for Y in (2025, 2026):
-                (F / 'inputs' / f'_year_{Y}').mkdir(parents=True)
-                (F / 'inputs' / f'_year_{Y}' / f'scheduled_{Y}.csv').write_text('date\n' + ''.join(x + '\n' for x in weekdays(f'{Y}-01-01', f'{Y}-12-31')))
-            (F / 'CLOSURE_LIST.csv').write_text('closure_date\n' + ''.join(x + '\n' for x in clo))
+            shas = make_chain(F, {Y: weekdays(f'{Y}-01-01', f'{Y}-12-31') for Y in yrs}, clo)                # D-238 ⑥：補記由封存鏈導出
+            (F / 'CLOSURE_LIST.csv').write_text('closure_date\n2025-12-29\n')                # 誘餌：判定程式不讀此檔（若讀，E 會變 12-26）
             for M in ('2025-11', '2025-12'):                # 逐月封存（後一份涵蓋到 2025-11）
                 (F / 'rates' / M).mkdir(parents=True); (F / 'receipts').mkdir(exist_ok=True)
                 hi = int(M[5:]) - 1
@@ -339,10 +355,12 @@ def main():
             (C.d / 'surge' / 'ENV.json').write_text(json.dumps(dict(entry_sha256=fake_entry)))
             (C.d / 'surge' / 'OVERRIDES.json').write_text(json.dumps(dict(start=B, end=E, start_is_base_day=True, rev_mode='snapshots')))
             pb = (C.d / 'params.json').read_bytes()
-            C.env.update(mode='inputs', sigma_star_registered=True, sigma_star_file_sha256=H(pb), bench_sha256=fake_bench, start=B, end=E)
+            C.env.update(mode='inputs', sigma_star_registered=True, sigma_star_file_sha256=H(pb), bench_sha256=fake_bench, start=B, end=E,
+                         rate_sources=[[M, H((F / 'rates' / M / 'A13Rate.csv.gz').read_bytes())] for M in ('2025-11', '2025-12')])
+            C.head = shas[-1]
             (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(C.env))
-            (F / 'SEALED_LOG.csv').write_text('end_date,nav_sha256,entry_sha256,assembly_sha256,status\n'
-                                              f'{E},{H((C.d / "surge" / "nav.csv").read_bytes())},{fake_entry},{H(asm.read_bytes())},ok\n')
+            (F / 'SEALED_LOG.csv').write_text('end_date,nav_sha256,entry_sha256,inputs_head_manifest_sha256,assembly_sha256,status\n'
+                                              f'{E},{H((C.d / "surge" / "nav.csv").read_bytes())},{fake_entry},{C.head},{H(asm.read_bytes())},ok\n')
             if mutate:
                 mutate(C, F, asm)
             src = (HERE / 'fwd_judge.py').read_text(encoding='utf-8')
@@ -366,24 +384,29 @@ def main():
             return (json.loads((o / 'JUDGE.json').read_text(encoding='utf-8')) if ok == 0 else None), r, o
 
         out = []
-        C, F, asm = fixture('base')
+        C, F, asm = fixture('early')
         r = go(C, F, asm, '2025-12-30T01:29:00+00:00', 2)[1]; assert 'before_evaluation_day' in r.stdout, r.stdout     # 台北 12-30 09:29
-        out.append('評估日次日 09:30 前 → 2')
+        r = go(C, F, asm, '2025-12-30T01:31:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
+        out.append('評估日次日 09:30 前 → 2，且該次拒絕即用掉正式判定（D-238 ③：之後 → already_judged）')
+        C, F, asm = fixture('base')
         J, r, o = go(C, F, asm, '2025-12-30T01:31:00+00:00', 0)
         a_, b_, c_ = C.returns(); rf = ind_rf(days6, 0.015)
         ex, okx = expected(a_, b_, c_, rf, 1.05, 1.2, zk); check_series(J, 'window_A', ex)
         rp = (o / 'REPORT.txt').read_text(encoding='utf-8')
         assert J['mode'] == 'formal' and J['eval_day'] == E and J['base_day'] == B and J['deadline'] == '2026-01-14' and not J.get('overdue'), (J['eval_day'], J['deadline'])
-        assert J['status'] == ('通過' if okx else '不通過') and rp.startswith('模式：正式判定') and f'本題{J["status"]}' in rp and J['rate_snapshot_months'] == ['2025-11', '2025-12'], rp
-        out.append(f'E＝{E}（年度檔扣補記）、mode＝formal、統計量獨立重算相符（1e-12）、結論 {J["status"]}、期限 {J["deadline"]}')
+        assert J['status'] == ('通過' if okx else '不通過') and rp.startswith('模式：正式判定') and f'本題{J["status"]}' in rp and [x[0] for x in J['rate_sources']] == ['2025-11', '2025-12'], rp
+        assert J['closures_from_chain'] == clo and J['rate_revisions_disclosed'] == [] and J['rate_revised_area'] == [], J['closures_from_chain']
+        base_series = J['window_A']['series']
+        out.append(f'E＝{E}（封存鏈年度檔扣鏈上補記；CLOSURE_LIST.csv 誘餌不讀）、mode＝formal、統計量獨立重算相符（1e-12）、結論 {J["status"]}、期限 {J["deadline"]}')
         r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
-        jl = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8'))); assert [x['exit_code'] for x in jl] == ['2', '0', '2'], jl
+        jl = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8'))); assert [x['exit_code'] for x in jl] == ['0', '2'], jl
         out.append('第二次正式判定 → 2（JUDGE_LOG 固定在封存目錄）')
         C, F, asm = fixture('late')
         J, _, o = go(C, F, asm, '2026-01-15T02:00:00+00:00', 0)
-        assert J['status'] == '未完成' and J['overdue'] and J['result_computed'] in ('通過', '不通過') and '逾期' in (o / 'REPORT.txt').read_text(encoding='utf-8'), J['status']
+        rp = (o / 'REPORT.txt').read_text(encoding='utf-8')
+        assert J['status'] == '未完成' and J['overdue'] and J['result_computed'] in ('通過', '不通過') and '逾期' in rp and '等同不通過' in rp, J['status']
         out.append('評估日後第 10 個交易日之後 → 照算、狀態未完成並揭露')
-        C, F, asm = fixture('noyr', lambda C, F, asm: shutil.rmtree(F / 'inputs' / '_year_2026'))
+        C, F, asm = fixture('noyr', yrs=(2025,))
         J, _, _ = go(C, F, asm, '2026-02-01T02:00:00+00:00', 0); assert J['deadline'] == 'unchecked' and J['status'] in ('通過', '不通過'), J['deadline']
         out.append('沒有下一年度檔 → deadline＝unchecked（揭露）')
         C, F, asm = fixture('kc'); r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 2, k=5)[1]; assert 'k_center_below_registered' in r.stdout
@@ -392,7 +415,7 @@ def main():
             def m(C, F, asm):
                 p = C.d / 'surge' / 'nav.csv'; p.write_text(fn(p.read_text()))
                 (F / 'SEALED_LOG.csv').write_text((F / 'SEALED_LOG.csv').read_text().split('\n')[0] + '\n' +
-                                                  f'{E},{H(p.read_bytes())},{fake_entry},{H(asm.read_bytes())},ok\n')
+                                                  f'{E},{H(p.read_bytes())},{fake_entry},{C.head},{H(asm.read_bytes())},ok\n')
             return m
         refusals = (
             ('判定序列在基期前多一列', nav_edit(lambda t: t.replace('date,nav\n', 'date,nav\n2020-01-28,1000000.0\n')), 4, 'dates_mismatch'),
@@ -416,13 +439,38 @@ def main():
         C, F, asm = fixture('r', lambda C, F, asm: None)
         (C.d / 'params.json').write_text(json.dumps(dict(C.par, h0=1.06)))                 # 複本寫入的是原參數檔雜湊
         r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 3)[1]; assert 'params_not_registered' in r.stdout, r.stdout; out.append('參數檔被換 → 3')
-        C, F, asm = fixture('r', lambda C, F, asm: [shutil.rmtree(F / 'rates' / '2025-12'), (F / 'receipts' / 'rate_2025-12.json').unlink(),
-                                                     shutil.rmtree(F / 'rates' / '2025-11'), (F / 'receipts' / 'rate_2025-11.json').unlink()])
+        def drop_rates(*Ms):
+            def m(C, F, asm):
+                for M in Ms:
+                    shutil.rmtree(F / 'rates' / M); (F / 'receipts' / f'rate_{M}.json').unlink()
+                C.env['rate_sources'] = [x for x in C.env['rate_sources'] if x[0] not in Ms]; (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(C.env))
+            return m
+        C, F, asm = fixture('r', drop_rates('2025-11', '2025-12'))
         J, _, _ = go(C, F, asm, '2025-12-30T02:00:00+00:00', 0); assert J['status'] == '未完成' and 'rate_file_missing' in J['incomplete'], J
-        C, F, asm = fixture('r', lambda C, F, asm: [shutil.rmtree(F / 'rates' / '2025-12'), (F / 'receipts' / 'rate_2025-12.json').unlink()])
+        C, F, asm = fixture('r', drop_rates('2025-12'))
         J, _, _ = go(C, F, asm, '2025-12-30T02:00:00+00:00', 0)                             # 只剩 2025-11 那份（到 2025-10）→ 2025-11 缺
         assert J['status'] == '未完成' and any(x.startswith('rf_missing_months:2025-11') for x in J['incomplete']), J['incomplete']
         out.append('沒有逐月利率檔、或最後一份沒涵蓋評估窗 → 未完成')
+        def revise(C, F, asm):                            # D-238 ②：2025-12 那份把 2025-06 改成 9%（修正），另在並列區放修正版
+            f = F / 'rates' / '2025-12' / 'A13Rate.csv.gz'
+            t = gzip.decompress(f.read_bytes()).decode().replace('臺灣銀行,11406,1.500', '臺灣銀行,11406,9.000')
+            with gzip.open(f, 'wt', encoding='utf-8') as fh:
+                fh.write(t)
+            (F / 'receipts' / 'rate_2025-12.json').write_text(json.dumps(dict(format='GOV07C-RECEIPT-1', kind='rate', date='2025-12', evidence_sha256=H(f.read_bytes()))))
+            (F / 'rates_revised' / '2025-12_r1').mkdir(parents=True); (F / 'rates_revised' / '2025-12_r1' / 'A13Rate.csv.gz').write_bytes(b'junk')
+            C.env['rate_sources'][1][1] = H(f.read_bytes()); (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(C.env))
+        C, F, asm = fixture('rev', revise)
+        J, _, _ = go(C, F, asm, '2025-12-30T02:00:00+00:00', 0)
+        assert J['window_A']['series'] == base_series and J['rate_revisions_disclosed'] == ['2025-12:2025-06'] and J['rate_revised_area'] == ['2025-12_r1'], J['rate_revisions_disclosed']
+        out.append('D-238 ②：後一份修正舊月份 → 取首版、統計量與未修正時完全相同、修正與並列區揭露')
+        for name, mut, key in (
+                ('對照序列用的利率檔不同（D-238 ①）', lambda C, F, asm: (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(dict(C.env, rate_sources=C.env['rate_sources'][1:]))), 'rate_differs_from_bench'),
+                ('inputs/ 下有不在鏈上的目錄', lambda C, F, asm: (F / 'inputs' / '2025-12-15').mkdir(), 'archive_chain_broken'),
+                ('年度檔內容被改', lambda C, F, asm: (F / 'inputs' / '_year_2025' / 'scheduled_2025.csv').write_text('date\n2025-12-31\n'), 'archive_chain_broken'),
+                ('補記包 MANIFEST 被改（鏈斷）', lambda C, F, asm: (F / 'inputs' / f'_closure_{clo[0]}' / 'MANIFEST.json').write_text((F / 'inputs' / f'_closure_{clo[0]}' / 'MANIFEST.json').read_text().replace('"prev_manifest_sha256": "', '"prev_manifest_sha256": "0')), 'archive_chain_broken'),
+                ('SEALED_LOG 的輸入鏈頭不在鏈上', lambda C, F, asm: (F / 'SEALED_LOG.csv').write_text((F / 'SEALED_LOG.csv').read_text().replace(C.head, '0' * 64)), 'surge_not_sealed')):
+            C, F, asm = fixture('r', mut)
+            r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 3)[1]; assert key in r.stdout, (name, r.stdout); out.append(f'{name} → 3')
         return '；'.join(out)
 
     def j7_guard():
