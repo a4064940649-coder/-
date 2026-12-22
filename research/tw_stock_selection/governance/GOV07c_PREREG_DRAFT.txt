@@ -1045,7 +1045,7 @@ GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿
          （verify 的輸出），存於 MON 自己的紀錄；評估時以此核對 JUDGE.json 的利率來源清單與鏈頭（MON_REVIEW_JUDGE3 第二節 K3 殘餘）。
          【已裁定 D-243（M5）；v0.4h；取代上句「評估時以此核對…」】JUDGE.json 沒有鏈頭欄位。評估時核對：MON 每月所記的每一個鏈頭仍在現行封存鏈上
          （fwd_archive verify --upto 逐一可走到），且 JUDGE.json 的 rate_sources 各月 sha256 等於 MON 當月所記的利率檔 sha256。
-         RUNBOOK 對應：第八節步驟 6（每月記）、7（評估時核對）；已補（RUNBOOK 88a93c4341a6）。
+         RUNBOOK 對應：第八節步驟 6（每月記）、7（評估時核對）；已補（RUNBOOK sha256 08dccaba0c2dab24eb4076fb866c48da3160843d5ec58904fd0be92202e3b7ff，commit a342fd5f；D-260 W2-1）。
      (b) **評估日前，MON 先核利率月份齊全**：鏈上 _rate_ 包自基期所需的第一個月起逐月連續到評估月，涵蓋評估窗每一日 rf 所需的月份。
          缺一個月，判定會記未完成並用掉唯一一次，所以必須在執行判定前補齊（補的只能是首次封存的官方值；13.7）。
          【已裁定 D-243（M2）；v0.4h；取代 (b) 全文；括號內於 v0.4i 依 D-244 ① 改字】評估日前，MON 先核鏈上 _rate_ 包涵蓋評估窗每一日 rf 所需月份
@@ -1395,7 +1395,7 @@ GOVERNANCE.md 的改動與登記檔同一次推送、同列雜湊。寫入文字
         2. 官方原始檔轉日 K 程式：**已鎖定（D-258；fwd_official fe5faee2749a）**；真實檔往返見第 8 點。
         3. (A)(B) ruleupd：**已實作、MON 已審（MON_REVIEW_RULEUPD～RULEUPD4）、已鎖定（D-258）**；本點結清。
         4～6、8. 未變（產品擁有者回覆、真實利率檔演練、文字件鎖雜湊、真實官方檔往返）。
-        7. RUNBOOK 鏈頭紀錄：**已結**（RUNBOOK 第八節步驟 6、7；RUNBOOK 88a93c4341a6；D-259、MON_REVIEW_WORDING1 (4)）。
+        7. RUNBOOK 鏈頭紀錄：**已結**（RUNBOOK 第八節步驟 6、7；RUNBOOK 08dccaba0c2d；D-259、D-260、MON_REVIEW_WORDING1 (4)）。
       以下為 v0.4k 時的原文，保留：
 17.19 本稿（v0.4k；計法同 v0.4a）標「待定」者共 **11 處**，與 v0.4j 相同。登記前最後清單照 v0.4j（下段），第 3 點改為：
         3. (A)(B) ruleupd：規格 AMEND v0.3 第九節（含 9.1a RULECHECK_LOG、9.3 兩種組裝、9.5 具體時點）；讀取路徑已查明經組裝目錄（D-250）。
