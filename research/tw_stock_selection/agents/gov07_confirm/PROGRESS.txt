@@ -477,3 +477,6 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
      W4：seal 讀鏈——止日不是評估日（ruleupd_cutoff 的 E）時，組裝含止日那包之後封存或鏈上沒有的 ruleupd → 2。不需 ASSEMBLY 記 --final 旗標，故未改 fwd_inputs（第一層）。
        seal 現須在含基準包與止日每日包的封存目錄上執行（test_amend a10 改用 FW 複本）。
      測試（nice 19、合成）：test_ruleupd 11／11（加 r10、r11，改 r5、r7、r8）、test_amend 11／11、test_judge 8／8、test_phase2 7／7；fwd_guard fwd_archive 通過。test_forward_entry 未跑（總監排程）。
+  D-255（台北 11:55；只改 fwd_archive）：R2——cmd_ruleupd（A 表，預覽與封存兩階段）另核自 base_last_month 次月（與進入點 m0 相同）到最新已封存每日包所在月的每個營收月：
+     沒有快照（已封存、待封存都沒有）而新表訊號日 ≤ 最新已封存每日包日期 → 7、不封存、不加 RULEUPD_LOG 列，訊息同 R1。
+     test_ruleupd r12：延後（收 _ruleupd_A_2）→ 封存過法定訊號日未取快照 → 撤回延後（apply→0）→ 預覽與封存都 7。test_ruleupd 12／12、test_amend 11／11、test_judge 8／8、test_phase2 7／7；fwd_guard 通過。

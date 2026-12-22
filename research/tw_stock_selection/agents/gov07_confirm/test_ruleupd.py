@@ -403,7 +403,33 @@ def main():
         shutil.rmtree(F12)
         return '；'.join(out)
 
-    for fn in (r1_no_ruleupd_identical, r2_ruleupd_A, r3_refusals, r4_forgery, r5_seal, r6_prefix, r7_cutoff, r8_rulecheck, r9_replay, r10_now_formal, r11_snapshot_signal):
+    def r12_withdraw_delay():
+        """R2（D-255）：現行 A 表延後 → 該月依新排程未取快照 → 官方撤回延後使訊號日回到已過日期 → 停 7。"""
+        F13 = S / 'forward_withdraw'; shutil.copytree(FW, F13)
+        ch = fwd_archive.chain(F13); tc = fwd_archive.table_calendar(F13, ch); LD0 = fwd_archive.last_day(ch)
+        sJ = fwd_archive.engine_signal_day(tc, '2027-01', fwd_archive.a_table_ext(A1))       # 法定訊號日
+        dl = [x for x in cal if x > sJ][2]
+        Ad = A1 + f'2027-01,2027-02-10,{dl},1,全體,合成：延長,合成資料\n'.encode()
+        sD = fwd_archive.engine_signal_day(tc, '2027-01', fwd_archive.a_table_ext(Ad))
+        assert LD0 < sJ < sD, (LD0, sJ, sD)
+        pv, r = ruleupd(F13, 'A', Ad, st['srcA'], now=f'{nxt(LD0)}T05:00:00Z', tag='delay')   # 延後：當時尚未到任何相關日 → 收
+        assert r.returncode == 0 and pv['pack'] == '_ruleupd_A_2'
+        for d in [x for x in cal if LD0 < x <= sJ]:                                       # 依新排程，法定訊號日 sJ 不取快照
+            day(F13, d)
+        L = Ad.decode().split('\n'); g = L[-2].split(','); g[3] = '0'; L[-2] = ','.join(g); Aw = '\n'.join(L).encode()   # 撤回延後：apply 1 → 0
+        nrow = len(L) - 2
+        assert fwd_archive.engine_signal_day(tc, '2027-01', fwd_archive.a_table_ext(Aw)) == sJ
+        srcW = sources(F13, 'srcW.json', ['ann_R.pdf'], rows_=[nrow]); n_log = len(rows(F13 / 'RULEUPD_LOG.csv'))
+        tf = S / 'table_A_wd.csv'; tf.write_bytes(Aw)
+        base = [*PY, AR, 'ruleupd', '--forward', F13, '--table', 'A', '--file', tf, '--sources', srcW, '--now', f'{nxt(sJ)}T05:00:00Z']
+        r = sh(*base, '--preview', ok=7); assert '沒有快照' in r.stdout and sJ in r.stdout, r.stdout
+        r = sh(*base, '--receipt', 'none.json', ok=7)
+        assert len(rows(F13 / 'RULEUPD_LOG.csv')) == n_log and not (F13 / 'inputs' / '_ruleupd_A_3').exists()
+        shutil.rmtree(F13)
+        return (f'2027-01 期限延到 {dl}（訊號日 {sD}）→ 收 _ruleupd_A_2；封存到法定訊號日 {sJ} 未取快照；撤回延後（apply→0）使訊號日回到 {sJ}'
+                f'（≤ 最新已封存每日包）→ 預覽與封存都 7、不寫包、RULEUPD_LOG 不加列')
+
+    for fn in (r1_no_ruleupd_identical, r2_ruleupd_A, r3_refusals, r4_forgery, r5_seal, r6_prefix, r7_cutoff, r8_rulecheck, r9_replay, r10_now_formal, r11_snapshot_signal, r12_withdraw_delay):
         test(fn)
     nfail = sum(1 for r in RESULTS if r[1] == 'FAIL')
     print(f'\n彙總：{len(RESULTS) - nfail} PASS、{nfail} FAIL')

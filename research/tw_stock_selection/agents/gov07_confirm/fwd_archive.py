@@ -1069,10 +1069,17 @@ def cmd_ruleupd(a):
     eff = effective_signal_date(table_calendar(F, ch), T, prev_b.decode('utf-8').split('\n')[0].split(','), rd)
     if T == 'A':                                             # R1（D-254 ①）：改到已取快照月份的訊號日 → 本版補不了，停 7、不封存
         cal = table_calendar(F, ch); ext = a_table_ext(new_b)
-        bad = [(m, d, w, engine_signal_day(cal, m, ext)) for m, d, w in snapshot_days(F, ch) if engine_signal_day(cal, m, ext) != d]
+        snaps = snapshot_days(F, ch)
+        bad = [(m, d, w, engine_signal_day(cal, m, ext)) for m, d, w in snaps if engine_signal_day(cal, m, ext) != d]
+        LD = last_day(ch); have = {m for m, _, _ in snaps}; m = ym_next(base_last_month(F))     # R2（D-255）：無快照月份的新訊號日落在已封存日（含）以前
+        while DATE_RE.match(LD or '') and m <= LD[:7]:
+            n_ = engine_signal_day(cal, m, ext)
+            if m not in have and n_ is not None and n_ <= LD:
+                bad.append((m, '無', 'none', n_))
+            m = ym_next(m)
         if bad:
-            raise ArchiveError('A 表更新改到營收快照已' + '、'.join(f'{"封存" if w == "sealed" else "產生（待封存）"}月份 {m} 的訊號日（快照 {d} → 新表 {n or "導不出"}）'
-                                                          for m, d, w, n in bad[:3])
+            raise ArchiveError('A 表更新改到營收快照已' + '、'.join((f'{"封存" if w == "sealed" else "產生（待封存）"}月份 {m} 的訊號日（快照 {d} → 新表 {n or "導不出"}）' if w != 'none'
+                                                           else f'過的訊號日：月份 {m} 沒有快照、新表訊號日 {n} 不晚於最新已封存每日包 {LD}（R2）') for m, d, w, n in bad[:3])
                                + '：快照只能在訊號日當晚取、無法回補，本版不封存此更新；停下報總監，依 9.6 程序 8 揭露（屬資料限制，不另增結案事由；D-254）', 7)
     ru = dict(format='GOV07C-RULEUPD-1', pack=name, table=T, version=v, file=fn, prev_table_sha256=sha_b(prev_b), new_table_sha256=sha_b(new_b),
               row_diff=rd, official_sources=srcs, effective_signal_date=eff, sealed_before_effect=now < f'{eff}T14:00:00Z')
