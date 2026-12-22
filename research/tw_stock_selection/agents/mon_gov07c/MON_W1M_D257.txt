@@ -1,0 +1,25 @@
+GOV07c　MON：D-257 鎖定條件② W1m 重組裝（不加／加 --final）
+================================================================================
+執行：MON 替補稽核員。台北 2026-12-23 06:32～06:34（UTC 12-22 22:32～22:34），在 08:00 之前完成。
+範圍：只跑組裝工具（不經引擎、進入點、對照序列或判定）；未讀前推淨值；只在自建暫存目錄 <S>/mon_w1m_d257 操作；未用 rm。
+資源限制：nice 19，ulimit -v 3 GB。
+程式：fwd_inputs.py sha256 c806bcba8884cba980dbd2b98c76ff000ad5260955e622a69094b79a1253f6da（與 D-257 相同）。
+輸入：驗收包 <S>/replay_pack（PACK_MANIFEST 85148c3f5eb7…，與先前相同、未更動）。
+      --init-repo <R>/raw/jb7k6295r7-bot_tw-stock-data
+對照：舊 W1（<S>/W1，tree d2bbe7aa…）。
+
+指令：python3 -I -B fwd_inputs.py --pack <S>/replay_pack --end 2026-10-22 --work <S>/mon_w1m_d257/W1m_daily --init-repo <R>/raw/jb7k6295r7-bot_tw-stock-data
+      第二次加 --final，--work 改為 …/W1m_final。
+
+結果：符合預期
+  | 次別 | 結束碼 | 秒 | 印出 tree |
+  |---|---|---|---|
+  | 不加 --final | 0 | 43.2 | d2bbe7aa283c2f92e47dd48c86707d4f00a58579 |
+  | 加 --final   | 0 | 30.2 | d2bbe7aa283c2f92e47dd48c86707d4f00a58579 |
+  · 兩次目錄內 daily_repo 的 HEAD^{tree} 也都是 d2bbe7aa283c2f92e47dd48c86707d4f00a58579。
+  · 日 K 倉庫以外的 161 個資料檔（不含 ASSEMBLY.json），兩次與舊 W1 逐檔 sha256 全同；三份雜湊清單逐位元相同（清單 sha256 4aac35d74734…）。
+  · ASSEMBLY.json：兩次之間逐位元相同（b04e905cbf40…）。驗收包裡沒有 ruleupd，所以不加與加 --final 組出完全一樣，兩份都沒有 ruleupd 鍵。
+  · ASSEMBLY.json 與舊 W1 比，只差兩處：assembler_sha256（工具版本不同，預期內）；新版多一個 amends 鍵、值為 []（補列包實作後的格式，沒有補列包）。
+    其餘各鍵（git_commit c6b357a2…、git_tree、daily_ls_sha256、n_daily_files 2876、files、chain、rev_snapshots 等）全同。
+  · 峰值記憶體：所測子行程約 38 MB，遠低於 3 GB 上限。
+結論：D-257 鎖定條件②（W1m 重組裝含 --final，tree 仍為 d2bbe7aa283c…）成立。條件①（test_forward_entry）與③（T1）不在本檔範圍。
