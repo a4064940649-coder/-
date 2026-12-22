@@ -435,3 +435,28 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
       test_amend a5 加：E 類補列插入加引號的偽 0050 列（收盤 90）→ 組裝拒絕，count_rows 同檔 → 4。唯讀核上游 HEAD 2904 個日 K 檔都不含雙引號。
    N3、N4：RUNBOOK 第九節加程序句（MON 自行重跑轉檔核輸出雜湊；往返核對另核 0050 列與含逗號名稱）。
    測試：test_amend 11／11、test_judge 8／8、test_phase2 7／7、fwd_guard 三支通過。test_forward_entry 仍留 12-23 06:30。
+
+十八、ruleupd（GOV07C-RULEUPD-1）與 RULECHECK_LOG（D-250、D-251 M3、D-252；AMEND 規格 v0.3 7c5fb9c21875 第九節；2026-12-22 台北 11:10～11:30）
+------------------------------------------------------------------------------------------
+  各支改動範圍：
+   fwd_archive（88c6061a33cb → 528daa1e4246）：pack_kind 認 _ruleupd_<A|B>_<v>；新增 table_diff、signal_day_of、effective_signal_date、table_calendar、ruleupd_cutoff、
+     rulecheck_fixed_day、cmd_ruleupd、cmd_rulecheck；新常數 EVAL_ANCHOR（＝fwd_judge）、RULEUPD_CUTOFF_DAYS＝8、RULE_AGENCIES（另加金融監督管理委員會）、
+     RULE_FILES、RULEUPD_RE、RULEUPD_COLS、RULECHECK_COLS；新紀錄檔 RULEUPD_LOG.csv、RULECHECK_LOG.csv。seal 的 amends 欄改為補列包＋ruleupd 的聯集（D-250 ①）。
+     ruleupd：v 自 1 連號；只准尾端新增列或原位更正（更正列須在出處 rows 列出序號）；刪列、雙引號、\r、與前一版相同 → 2；出處機關限主管機關／證交所／櫃買中心／公開資訊觀測站；
+     effective_signal_date 程式導出（受影響最早營收月份的法定期限訊號日；A＝rev_month，B＝start_month，只改 end_month 時取新舊較早者的次月）；
+     sealed_before_effect＝封存時點早於生效訊號日 14:00Z；MON 收件 kind ruleupd、date＝effective_signal_date；評估日後第 8 個交易日台北 24:00 之後一律 2（D-252 ②）。
+     rulecheck：每月 slot 1（當月第 1 個實際交易日）、slot 2（10 日（含）以前最後一個實際交易日）兩列，依序、不得跳或重複、未到固定日不得寫；範圍須涵蓋四機關；
+     查到的公告記出處雜湊（evidence/ 核對）；欄 utc,check_month,slot,fixed_day,checker,result,n_scope,scope_json,found_json,program_sha256。
+   fwd_inputs（6892a570d8e7 → c806bcba8884；第一層）：kind_of 認 ruleupd；新增 table_diff（同 fwd_archive）、apply_ruleupd（逐包核格式、連號、只准整檔取代該表、
+     prev／new sha、row_diff 重算、更正列有出處、收件）；每日組裝取止日那包之前封存的、--final 取鏈上全部；rev_deadline/ 兩檔改用現行版；
+     ASSEMBLY.json 只有用到 ruleupd 時加 ruleupd 欄（沒有就不加鍵 → 與前版逐位元相同，assembler_sha256 除外）。
+   fwd_judge（32ab18daf84c → 7975eeb7d4bb；第一層）：archive_chain 的 kind() 認 ruleupd，另回傳鏈上 ruleupd 清單；ASSEMBLY.ruleupd ≠ 鏈上全部 → 3 ruleupd_not_applied（pre_read）；
+     SEALED_LOG 最後一列 amends 欄須＝ASSEMBLY 補列包＋ruleupd。
+   fwd_prefix（140dbc542c7d → cc8ea79ab4a2）：ruleupd_list 由 RULEUPD_LOG 導出並逐列核（不符 → 2）；這一次鏈上多出、生效訊號日 ≤ D′（或不在清單）的 ruleupd 列入 L0 多出的包，
+     有紀錄者歸 PASS_B、第一個不同日不得早於生效訊號日；細節 L0 加 ruleupd_packs。
+   未動：forward_entry、fwd_bench、fwd_events、fwd_revenue、fwd_official、fwd_guard、引擎 13 檔。
+  測試（nice 19）：test_ruleupd.py（新）8／8（r1 沒有 ruleupd 時新版與 git HEAD 版 fwd_inputs 組出 45 檔逐位元相同、ASSEMBLY 只差 assembler_sha256、--final 逐位元相同；
+     r2～r8 見檔頭）；test_judge 8／8（j6 加 ruleupd：記齊照判、漏包／缺欄 → 3、評估日後才進鏈的 ruleupd 追加 ok_amended 照判、前列＝末列 → 3）；
+     test_amend 11／11；test_phase2 7／7；fwd_guard 四支通過。test_forward_entry 未跑（另排）。
+  未做／限制：9.4 逾時重播的 RULEUPD_REPLAY_LOG 寫入指令（比照 amend-replay）未實作，RUNBOOK 第十節記由 MON 手記；ruleupd 截止以 fwd_archive 內 EVAL_ANCHOR 導出，
+     須與 fwd_judge 同值（登記時一併鎖）；rulecheck 只記錄，「查到一律提出」由 MON 核。fwd_inputs、fwd_judge 改動須 MON 差異核對、重組裝並重鎖（D-250 ②）。

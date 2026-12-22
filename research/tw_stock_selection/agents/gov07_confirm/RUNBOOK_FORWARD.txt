@@ -116,6 +116,13 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
        當月 rate_sources〔鏈上各利率月與其利率檔 sha256〕），記在 **MON 自己的檔**（不放封存目錄 F 內，資料組不得寫）。
     7. **評估時核對**：MON 每月所記的每一個鏈頭 MANIFEST sha256 都仍在現在的鏈上（依 prev 指標走得到；鏈被重寫則對不上），
        且判定程式 JUDGE.json／對照序列 BENCH_ENV 所記的 rate_sources 等於 MON 在評估月所記的那一份；任一不符 → 不執行判定，報總監。
+  評估日後時程（OPEN_ITEMS 54；AMEND 規格 v0.3 5.3 段 (a)(b)、9.5；D-251、D-252）：
+    a. 評估日 E 之後每日 day（及每日組裝、進入點、seal）照常執行，直到判定完成（期限判定、window_closed、incomplete_close 都靠 day 寫入）。
+    b. 所屬日 ≤ E 的待補列（C、E 兩類）須在 **E 後第 8 個實際交易日台北 24:00 前**補列並收件，或依 5.2 v0.3 段條件撤回（MON 收件；有疑義從嚴不撤回）。
+    c. 同一時點是 ruleupd 的截止：其後 fwd_archive ruleupd 一律結束碼 2（程式以 EVAL_ANCHOR 與鏈上年度檔導出 E 與第 8 個交易日），期末組裝不含；
+       被拒的公告與 RULECHECK_LOG 查到未提出者，MON 依 9.6 程序 8 從嚴處理並列於評估報告同一份揭露。
+    d. 期末組裝：fwd_inputs --end <E> --final（含鏈上全部補列包與 ruleupd）→ 進入點跑到 E → fwd_archive seal 追加 ok_amended（若與評估日原列不同）→
+       MON 重跑對照序列、發收件檔 → 判定（fwd_judge 核 ASSEMBLY.ruleupd＝鏈上全部，否則 3 ruleupd_not_applied；pre_read 不消耗）。
   利率包月份標籤（D-243 M4、D-245）：_rate_<M> 於 M 月封存、內含截至 M−1 月資料；fwd_archive rate 拒收最後年月早於 M−1 的檔（最後年月只看臺灣銀行列，D-247 S1）。
     補封（月份漏封後補）：標籤照逐月連續取應封的 M，檔內最新年月可晚於 M−1，MON 收件檔另記 late_seal＝true、latest_data_month＝檔內最新月（兩欄須與檔相符，否則拒收）；
     不是補封時 late_seal 須缺或 false。收件檔一律 UTF-8 不含 BOM（帶 BOM 即拒收）。
@@ -166,3 +173,24 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
     逐欄比對 0 不符（特別核成交量單位〔股或張〕與漲跌方向欄的實際字樣）。
     N4（D-248）：另核 0050 那一列在 rows_0050 規則（各欄逐字、只有 change 以數值比）下與首見日 K 完全相同（否則每筆真實 E 類更正都會停 7）；
     並確認含逗號的名稱（csv.writer 會加雙引號）——日 K 收件與組裝拒收含雙引號的檔（N2），若真實官方名稱含逗號，轉出的檔會被拒，須報總監。方向欄只認欄名含「漲跌」且含「+」、不是價差欄本身；找不到不乘號（規則版 GOV07C-CONVERT-RULES-2）。
+
+十、(A)(B) 規則表更新 ruleupd（GOV07C-RULEUPD-1；AMEND 規格 v0.3 第九節；D-250、D-251 M3、D-252）
+------------------------------------------------------------------------------------------
+  適用：只 (A) deadline_exceptions.csv、(B) ins15_list.csv（登記版＝基準包 _init 內的第 0 版）。前推期間兩表經組裝目錄給引擎（forward_entry 改 cslib.REV_DEADLINE_DIR）。
+  固定查核（9.1a、D-252 ①）：每月兩次——slot 1＝當月第 1 個實際交易日、slot 2＝當月 10 日（含）以前最後一個實際交易日（依登記日曆，不讀 (A)(B) 表）——
+    全面查核主管機關、證交所、櫃買中心、公開資訊觀測站的相關公告後執行：
+    fwd_archive rulecheck --forward F --month YYYY-MM --slot 1|2 --scope <[{agency, location}]，四機關都要有> --found <查到的公告 list，沒有＝[]> --checker <查核人>
+    （寫 RULECHECK_LOG.csv 一列；依序、不得跳、不得重複、未到固定日不得寫；查到的公告出處存檔放 evidence/，列記 archive_sha256）。查到的一律提 ruleupd，不得選擇。
+  提出步驟：
+    1. 官方公告存進 F/evidence/；出處清單 JSON（每筆 agency〔金融監督管理委員會／臺灣證券交易所／證券櫃檯買賣中心／公開資訊觀測站〕、announce_date、doc_no_or_title、
+       archive_file、archive_sha256、retrieved_utc、source_location；更正既有列時另加 rows＝[該出處支持的資料列序號]）。
+    2. 寫該表**整檔新版本**（UTF-8、無 BOM、無雙引號、\n 換行）：既有列原位保留或原位更正、新列接在尾端、不得刪列。
+    3. fwd_archive ruleupd --forward F --table A|B --file <新版> --sources <清單> --preview → 印包名、evidence_sha256、effective_signal_date（程式導出：
+       受影響最早營收月份以法定期限規則〔次月 10 日（含）以後第一個交易日的下一個交易日〕算出的訊號日）、sealed_before_effect。
+    4. MON 逐列核對差異只含公告內容（9.6）後在 receipts/ 放收件檔：kind ruleupd、date＝effective_signal_date、pack＝包名、evidence_sha256＝預覽雜湊（UTF-8 無 BOM）。
+    5. 同一指令去掉 --preview、加 --receipt → 封存 inputs/_ruleupd_<表>_<v>/、RULEUPD_LOG.csv 一列。每包記入 DECISIONS（不附判定量）。
+  組裝：每日組裝用止日那個每日包之前已封存的最後一版；期末組裝加 --final 用鏈上全部最後一版；ASSEMBLY.json 有用到時記 ruleupd 欄。
+  前綴檢查：fwd_prefix 由 RULEUPD_LOG 導出清單；生效訊號日 ≤ 前一次止日的 ruleupd 歸 PASS_B（第一個不同日不得早於生效訊號日），生效日在後的不影響前段。
+  逾時（sealed_before_effect＝false；9.4）：自 effective_signal_date 起以新組裝整段重播、與逾時前最後一次每日輸出並列於 F/outputs_ruleupd/<包名>/、前綴須 PASS_B；
+    **RULEUPD_REPLAY_LOG 的寫入指令本版尚未實作**（比照 amend-replay，待補；在此之前由 MON 手記並列兩份輸出的 nav sha256 與前綴細節雜湊）。
+  截止：評估日後第 8 個實際交易日台北 24:00（第八節 c）。

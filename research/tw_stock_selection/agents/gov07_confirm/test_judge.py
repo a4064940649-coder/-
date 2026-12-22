@@ -82,13 +82,13 @@ def weekdays(a, b):
     return out
 
 
-def make_chain(F, years, closures=(), rates=(), amends=()):
-    """合成封存鏈（fwd_archive 的 MANIFEST 格式 GOV07C-ARCHIVE-1，依 prev 指標串接）：_init → 各年度檔 → 各休市補記 → 各逐月利率包 → 各補列包（<D>.amend<n>）。
+def make_chain(F, years, closures=(), rates=(), amends=(), ruleupds=()):
+    """合成封存鏈（fwd_archive 的 MANIFEST 格式 GOV07C-ARCHIVE-1，依 prev 指標串接）：_init → 各年度檔 → 各休市補記 → 各逐月利率包 → 各 ruleupd → 各補列包（<D>.amend<n>）。
     回傳各包 MANIFEST sha256（依序）。"""
     import hashlib
     H = lambda b: hashlib.sha256(b).hexdigest(); prev, out = None, []
     packs = [('_init', 'init', {})] + [(f'_year_{Y}', 'year', dict(Y=Y)) for Y in sorted(years)] + [(f'_closure_{d}', 'closure', dict(closure_date=d)) for d in sorted(closures)] \
-        + [(f'_rate_{M}', 'rate', dict(M=M, gz=gzb)) for M, gzb in rates] + [(n, 'amend', {}) for n in amends]
+        + [(f'_rate_{M}', 'rate', dict(M=M, gz=gzb)) for M, gzb in rates] + [(n, 'ruleupd', {}) for n in ruleupds] + [(n, 'amend', {}) for n in amends]
     for n, k, x in packs:
         d = Path(F) / 'inputs' / n; d.mkdir(parents=True); files = []
         if k == 'year':
@@ -353,15 +353,18 @@ def main():
             rows = [(y, m, 9.0 if revise and f'{y}-{m:02d}' == revise else 1.5) for y in range(2019, 2026) for m in range(1, 13) if (y, m) <= hi]
             return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},{v:.3f}\n' for y, m, v in rows)).encode('utf-8'), mtime=0)
 
-        def fixture(tag, mutate=None, yrs=(2025, 2026), rates=('2025-11', '2025-12'), revise=None, patch=(), amends=(), asm_amends=None):
+        def fixture(tag, mutate=None, yrs=(2025, 2026), rates=('2025-11', '2025-12'), revise=None, patch=(), amends=(), asm_amends=None, ruleupds=(), asm_ru=None):
             C = Case(W, tag, days6, rS, rB0, rBV, rate=0.015, h0=1.05, hV=1.2, synthetic=False)
             (C.d / 'calendar.csv').write_text('date\n' + ''.join(d + '\n' for d in cal), encoding='utf-8')
             F = C.d / 'forward'
             shas = make_chain(F, {Y: weekdays(f'{Y}-01-01', f'{Y}-12-31') for Y in yrs}, clo,                 # D-238 ⑥、K3：補記與逐月利率包都在封存鏈上
-                              [(M, rate_gz(M, revise if M == '2025-12' else None)) for M in rates], amends)
+                              [(M, rate_gz(M, revise if M == '2025-12' else None)) for M in rates], amends, ruleupds)
             (F / 'CLOSURE_LIST.csv').write_text('closure_date\n2025-12-29\n')                # 誘餌：判定程式不讀此檔（若讀，E 會變 12-26）
             am_list = [[n, h, 'E', n[:10]] for n, h in zip(amends, shas[len(shas) - len(amends):]) if n[:10] <= E] if asm_amends is None else asm_amends
-            asm = C.d / 'ASSEMBLY.json'; asm.write_text(json.dumps(dict(end=E, files={'calendar.csv': H((C.d / 'calendar.csv').read_bytes())}, amends=am_list)))
+            nr = len(shas) - len(amends)
+            ru_list = [[n, h, n[9], int(n[11:])] for n, h in zip(ruleupds, shas[nr - len(ruleupds):nr])] if asm_ru is None else asm_ru
+            asm = C.d / 'ASSEMBLY.json'; asm.write_text(json.dumps(dict(end=E, files={'calendar.csv': H((C.d / 'calendar.csv').read_bytes())}, amends=am_list,
+                                                                        **({'ruleupd': ru_list} if ru_list else {}))))
             (C.d / 'surge' / 'ENV.json').write_text(json.dumps(dict(entry_sha256=fake_entry)))
             (C.d / 'surge' / 'OVERRIDES.json').write_text(json.dumps(dict(start=B, end=E, start_is_base_day=True, rev_mode='snapshots')))
             pb = (C.d / 'params.json').read_bytes()
@@ -372,7 +375,7 @@ def main():
             bench_receipt(C, F)
             (F / 'SEALED_LOG.csv').write_text('end_date,nav_sha256,entry_sha256,inputs_head_manifest_sha256,assembly_sha256,status,amends\n'
                                               f'{E},{H((C.d / "surge" / "nav.csv").read_bytes())},{fake_entry},{C.head},{H(asm.read_bytes())},ok,'
-                                              + ' '.join(f'{x[0]}@{x[1]}' for x in am_list) + '\n')
+                                              + ' '.join(f'{x[0]}@{x[1]}' for x in am_list + ru_list) + '\n')
             if mutate:
                 mutate(C, F, asm)
             src = (HERE / 'fwd_judge.py').read_text(encoding='utf-8')
@@ -466,6 +469,21 @@ def main():
         r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'incomplete_close' in r.stdout, r.stdout
         assert [x['stage'] for x in csv.DictReader(open(Fa / 'JUDGE_LOG.csv', encoding='utf-8'))] == ['pre_read']
         out.append('D-248 N1：所屬日 ≤ E 有未結待補列 → 3 amend_pending_open（pre_read、不消耗）→ MON 撤回結清後照常判定（所屬日 > E 的未結紀錄不擋）；DEADLINE_LOG 有 C 類列 → 3 incomplete_close')
+        RUS = ('_ruleupd_A_1', '_ruleupd_B_1')                # ruleupd（AMEND 規格 v0.3 9.3；評估日後才進鏈者亦同）
+        Ca, Fa, asma = fixture('ru', amends=AMS, ruleupds=RUS)
+        Ja, _, _ = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 0); assert Ja['window_A']['series'] == base_series, '鏈上有 ruleupd、期末組裝全數套用 → 照常判定'
+        for tag, f_ in (('ru_missing', lambda L: L[:1]), ('ru_none', lambda L: [])):
+            C0, F0, asm0 = fixture('ru_ref_' + tag, amends=AMS, ruleupds=RUS)
+            Ca, Fa, asma = fixture('ru_' + tag, amends=AMS, ruleupds=RUS, asm_ru=f_(json.loads(asm0.read_text())['ruleupd']))
+            r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'ruleupd_not_applied' in r.stdout, (tag, r.stdout)
+            assert [x['stage'] for x in csv.DictReader(open(Fa / 'JUDGE_LOG.csv', encoding='utf-8'))] == ['pre_read']
+        Ca, Fa, asma = fixture('ru_late', earlier_row(lambda L: [x for x in L if not x.startswith('_ruleupd_B_1@')]), amends=AMS, ruleupds=RUS)
+        Ja, _, _ = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 0)
+        assert Ja['window_A']['series'] == base_series, '評估日先封 ok（缺 _ruleupd_B_1）、期末組裝後追加 ok_amended（含之）→ 取最後一列照常判定'
+        Ca, Fa, asma = fixture('ru_late_same', earlier_row(lambda L: L), amends=AMS, ruleupds=RUS)
+        r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'surge_not_sealed' in r.stdout, r.stdout
+        out.append('ruleupd：鏈上兩包、組裝記齊 → 照常判定；組裝漏一包或沒有 ruleupd 欄 → 3 ruleupd_not_applied（pre_read）；'
+                   '評估日先 ok（缺評估日後才封的 ruleupd）再追加 ok_amended → 照常判定；前列與末列相同 → 3')
         out.append('D-247 B3：評估日先封 ok（少一包）再追加 ok_amended（現行組裝）→ 取最後一列照常判定；前列補列包與末列相同、不是子集 → 3 surge_not_sealed；'
                    '組裝雜湊不是最後一列 → 3')
         out.append('D-246 ①：鏈上有補列包（含所屬日晚於 E 的一包）照常判定；組裝紀錄少列、多列或雜湊不符的補列包 → 3 amend_not_applied（pre_read，不消耗）')

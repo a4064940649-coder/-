@@ -9,6 +9,9 @@ surge 子指令（讀進入點的兩個輸出目錄與各自的 ASSEMBLY.json）
             AMEND_LOG 每一列都核：inputs/<包名>/MANIFEST.json 的 sha256＝amend_manifest_sha256、kind amend、amend.earliest_data_date＝該列；
             包內 MON 收件檔（amend.mon_receipt.file）sha256＝mon_receipt_sha256、format GOV07C-RECEIPT-1、kind amend、pack＝包名、date＝所屬日（S16）；
             任一列不符 → 結束碼 2（不默默略過）。
+            ruleupd（_ruleupd_<A|B>_<v>；AMEND 規格 v0.3 9.4）：清單**只由 <forward>/RULEUPD_LOG.csv 導出**並逐列核（MANIFEST sha256、kind、pack、effective_signal_date、
+            MON 收件檔 sha256／format／kind ruleupd／pack／date＝effective_signal_date；不符 → 2）。這一次的鏈多出、且生效訊號日 ≤ D′（或不在清單內）的 ruleupd
+            算「止日前多出的包」；有紀錄者與補列包同樣歸入 PASS_B，第一個不同日不得早於其 effective_signal_date。生效訊號日晚於 D′ 的不影響前段，不列入。
             鏈上的年度檔與臨時休市補記包（_year_、_closure_）不是資料日的包，只比前段關係，不列入「止日前多出的包」。
   L1 中間量：l1.csv（進入點在模擬前算的逐日雜湊：O、C、CF、R、REF、AMT、MK、LIMUP、LIMDN、G、U、F_MA60、RET20、sig、rank、X 十六個矩陣，
             與 E50、E50O、E50O_raw、E50C_raw 四個數的逐日雜湊（N4 起不寫原始數值））日期 ≤ D′ 的每一列逐字相同——列的日期本身就是面板日期索引；
@@ -19,7 +22,7 @@ surge 子指令（讀進入點的兩個輸出目錄與各自的 ASSEMBLY.json）
   PASS　　三層全同。
   PASS_A　下市回轉：L0、L1 全同；L2 第一個不同日 s*，前一次的交易紀錄有原因為 delist、出場日＝s* 的代號，且該代號在 (D′, D] 的日 K 內重新出現
           （以這一次組好的日 K 倉庫查）；s* 之前 L2 全同。逐筆列出代號、s*、重新出現日；s* 之後（≤ D′）其他出場日的下市回轉也逐筆列出（S17，只列不另判）。
-  PASS_B　有紀錄的補列：L0 的差異全部列在 --amend 清單；L1、L2 第一個不同日不早於清單中最早的資料日。
+  PASS_B　有紀錄的補列或 ruleupd：L0 的差異全部在 AMEND_LOG／RULEUPD_LOG 導出的清單；L1、L2 第一個不同日不早於其中最早的所屬日／生效訊號日。
   PASS_AB　兩者同時發生：補列之前另有一筆可歸因的下市回轉。
   FAIL　　其餘一切（有疑義從嚴）。FAIL 時不得改輸入或重跑到相同為止；下一次檢查仍與最近一次執行比（不論其狀態）。
 bench 子指令：兩個對照序列輸出目錄的 b0050_nav.csv、bvol_nav.csv 在 D′ 以前逐字相同＝PASS，否則 FAIL（沒有例外類別）。
@@ -96,6 +99,27 @@ def amend_list(F):
     return out
 
 
+def ruleupd_list(F):
+    """ruleupd 清單由 RULEUPD_LOG.csv 導出並逐列核對（AMEND 規格 v0.3 9.2、9.4、9.7）；不符丟 ValueError（結束碼 2）。
+    回傳 [{pack, effective_signal_date}]。"""
+    if not F:
+        return []
+    H = lambda b: hashlib.sha256(b).hexdigest(); out = []
+    for x in (rows(Path(F) / 'RULEUPD_LOG.csv') if (Path(F) / 'RULEUPD_LOG.csv').is_file() else []):
+        d = Path(F) / 'inputs' / x['pack']
+        mb = (d / 'MANIFEST.json').read_bytes() if (d / 'MANIFEST.json').is_file() else b''
+        man = json.loads(mb) if mb else {}; ru = man.get('ruleupd') or {}; rc = ru.get('mon_receipt') or {}
+        rf = d / str(rc.get('file') or '_')
+        rb = rf.read_bytes() if rc.get('file') and rf.is_file() and rf.parent == d else b''
+        r = json.loads(rb) if rb else {}
+        if not (mb and H(mb) == x['ruleupd_manifest_sha256'] and man.get('kind') == 'ruleupd' and ru.get('pack') == x['pack']
+                and ru.get('effective_signal_date') == x['effective_signal_date'] and rb and H(rb) == x['mon_receipt_sha256'] == rc.get('sha256')
+                and r.get('format') == 'GOV07C-RECEIPT-1' and r.get('kind') == 'ruleupd' and r.get('pack') == x['pack'] and r.get('date') == x['effective_signal_date']):
+            raise ValueError(f'RULEUPD_LOG 列與 ruleupd 包或 MON 收件檔不符：{x["pack"]}')
+        out.append(dict(pack=x['pack'], effective_signal_date=x['effective_signal_date']))
+    return out
+
+
 def run_params(O, side):
     """S17：兩次執行必須相同的條件。"""
     if side == 'surge':
@@ -119,12 +143,14 @@ def surge(a):
     changed = sorted(n for n, s in pc if dict(cc).get(n) != s)
     extra = sorted(n for n, s in cc if n not in dict(pc) and not n.startswith('_') and n[:10] <= Dp)
     amend = amend_list(a.forward)
-    covered = {x['pack'] for x in amend}
+    ru = {x['pack']: x['effective_signal_date'] for x in ruleupd_list(a.forward)}
+    extra += sorted(n for n, s in cc if n not in dict(pc) and n.startswith('_ruleupd_') and (n not in ru or ru[n] <= Dp))   # 生效訊號日 ≤ D′ 的 ruleupd（或不在清單內者）
+    covered = {x['pack'] for x in amend} | set(ru)
     l0_same = cc[:len(pc)] == pc and not extra
     l0_ok_b = (not l0_same) and all(n in covered for n in changed + extra)
-    amend_first = min((x['earliest_data_date'] for x in amend if x['pack'] in changed + extra), default=None)
+    amend_first = min([x['earliest_data_date'] for x in amend if x['pack'] in changed + extra] + [ru[n] for n in changed + extra if n in ru], default=None)
     det['L0'] = dict(same=l0_same, changed=changed[:20], extra=extra[:20], covered_by_amend=l0_ok_b, amend_first=amend_first,
-                     amend_packs=sorted(covered & set(changed + extra)))
+                     amend_packs=sorted({x['pack'] for x in amend} & set(changed + extra)), ruleupd_packs=sorted(set(ru) & set(changed + extra)))
     # ---- L1
     l1d = first_diff(rows(P / 'l1.csv'), rows(C / 'l1.csv'), Dp)
     cols = []

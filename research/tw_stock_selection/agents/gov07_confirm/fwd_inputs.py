@@ -14,6 +14,12 @@
   MON 收件檔恰一份、雜湊＝amend.mon_receipt、format GOV07C-RECEIPT-1、kind amend、date＝D、pack＝包名、evidence_sha256＝amend 物件（不含 mon_receipt 鍵）
   以鍵排序、緊湊分隔、UTF-8 寫出的 sha256。取代後的日 K 照每日包同樣核對（欄名、日期、0050 一列）。
   (E) 類取代後日 K 中 stock_id＝0050 的列須與該日原每日包日 K 的 0050 列相同（各欄逐字，只有 change 欄以數值比），否則拒絕（D-247 B2：0050 含息序列由首見日 K 算出並累積，補列包改不到）。
+ruleupd（GOV07C-RULEUPD-1；AMEND 規格第九節；D-250、D-251 M3）inputs/_ruleupd_<A|B>_<v>/：(A) deadline_exceptions.csv、(B) ins15_list.csv 的整檔新版本。
+  每日組裝取「封存在止日那個每日包之前」的各表最後一版；期末組裝（--final；止日＝評估日、判定用）取鏈上全部 ruleupd 的最後一版；沒有就用基準包登記版（第 0 版）。
+  沒有選擇權（不得指定版本）。每包核對：kind＝ruleupd、format GOV07C-RULEUPD-1、pack／table／version／file 與包名相符、同表 v 自 1 連號、包內只准該表檔＋evidence_*＋mon_receipt_*、
+  prev_table_sha256＝前一版、new_table_sha256＝包內檔、row_diff＝重算（只准尾端新增或原位更正、刪列拒絕、無雙引號）、更正列須對到出處 rows、
+  MON 收件檔恰一份（kind ruleupd、date＝effective_signal_date、pack＝包名、evidence_sha256＝ruleupd 物件去掉 mon_receipt 的 canon sha256）。
+  ASSEMBLY.json 有用到 ruleupd 時加 ruleupd 欄 [[包名, MANIFEST sha256, 表, 版]…]（沒有就不加鍵）。
 組出的目錄：
   daily_repo/                         本地 git 倉庫（bare）；HEAD 樹 data/universe/daily/<D>.csv（引擎只會用 git ls-tree HEAD／cat-file 讀日 K）
   twt49u/twse-exright/<年>/<年-月>.csv.gz   除權息參考價事件（gzip mtime＝0，重產逐位元相同）
@@ -27,7 +33,7 @@
   calendar.csv（A1，D-218 ②(a)；登記文件 1.4 (i)）：止日 ≤ 基準包止日時＝基準包日曆原檔；否則＝基準包日曆原檔（只到基準包止日）接上
       （基準包止日, 止日] 的實際開市日＝鏈上各年度檔 scheduled_<YYYY>.csv 的排定開市日扣掉鏈上臨時休市補記的日期。不由有沒有日 K 導出。
   ASSEMBLY.json（各檔 sha256、git tree／commit sha、所用各包 MANIFEST 的 sha256）
-用法：python3 -I -B fwd_inputs.py --pack <包> --end YYYY-MM-DD --work <全新目錄> [--rev-single <檔>] [--init-repo <git 倉庫>]
+用法：python3 -I -B fwd_inputs.py --pack <包> --end YYYY-MM-DD --work <全新目錄> [--rev-single <檔>] [--init-repo <git 倉庫>] [--final]
   只用鏈上到「日期 ≤ --end 的最後一個每日包」為止的前段；(init_end, end] 之間實際開市日的每一天都必須有包，缺一天即停（待補、待認定期間不重播）。
   每日包內的事件列：事件日須在（前一個實際開市日, 該包日期]（A5：臨時休市日的事件檔隨其後第一個交易日收件）。
   營收快照 meta 的 empty_month（A6）：當月一家都沒到的空快照照收，進入點另行處理。
@@ -82,7 +88,7 @@ def check_manifest(d):
 
 
 def kind_of(name):
-    """包名 → 種類（init、day、year、closure、rate）；其他（補列包、暫存目錄）回傳 None。"""
+    """包名 → 種類（init、day、year、closure、rate、amend、ruleupd）；其他（暫存目錄等）回傳 None。"""
     ok_date = lambda x: len(x) == 10 and x[4] == '-' and x[7] == '-' and (x[:4] + x[5:7] + x[8:]).isdigit()
     if name == '_init':
         return 'init'
@@ -96,6 +102,8 @@ def kind_of(name):
         return 'rate'                                        # K3（D-240）：逐月利率包；組裝只核 MANIFEST 與鏈，不取用內容
     if len(name) > 16 and ok_date(name[:10]) and name[10:16] == '.amend' and name[16:].isdigit() and name[16] != '0':
         return 'amend'                                       # 補列包 <D>.amend<n>（GOV07C-AMEND-1）
+    if name[:11] in ('_ruleupd_A_', '_ruleupd_B_') and name[11:].isdigit() and name[11:12] != '0':
+        return 'ruleupd'                                     # (A)(B) 規則表更新 _ruleupd_<A|B>_<v>（GOV07C-RULEUPD-1；D-250、D-251）
     return None
 
 
@@ -119,6 +127,73 @@ def rows_0050(b):
                 pass
             out.append(f)
     return out
+
+
+RULE_FILES = {'A': 'deadline_exceptions.csv', 'B': 'ins15_list.csv'}
+
+
+def table_diff(prev_b, new_b, table):
+    """規則表新舊整檔比對（與 fwd_archive.table_diff 同一寫法）：UTF-8、無 BOM、無雙引號、無 \\r、以 \\n 結尾、無空列、欄名相同；
+    既有列只准原位保留或原位更正、新列只准接在尾端、刪列拒絕；A 的 rev_month、B 的 (code, start_month) 不得重複。回傳 row_diff。"""
+    try:
+        if new_b.startswith(b'\xef\xbb\xbf') or b'"' in new_b or b'\r' in new_b or not new_b.endswith(b'\n'):
+            raise ValueError
+        P, N = prev_b.decode('utf-8').rstrip('\n').split('\n'), new_b.decode('utf-8').split('\n')[:-1]
+    except (UnicodeDecodeError, ValueError):
+        raise AssemblyError('規則表須 UTF-8、無 BOM、無雙引號與 \\r、以換行結尾')
+    if not N or N[0] != P[0] or any(not x for x in N):
+        raise AssemblyError('規則表欄名與前一版不同或有空列')
+    h = N[0].split(','); kc = ('rev_month',) if table == 'A' else ('code', 'start_month')
+    if any(k not in h for k in kc) or any(len(x.split(',')) != len(h) for x in N[1:]):
+        raise AssemblyError('規則表欄數不符或缺鍵欄')
+    keys = [tuple(x.split(',')[h.index(k)] for k in kc) for x in N[1:]]
+    if len(set(keys)) != len(keys) or len(N) < len(P):
+        raise AssemblyError('規則表的鍵重複，或新版少了列（刪列一律拒絕）')
+    out = dict(added=[dict(row=i, new=N[i]) for i in range(len(P), len(N))],
+               corrected=[dict(row=i, old=P[i], new=N[i]) for i in range(1, len(P)) if N[i] != P[i]])
+    if not out['added'] and not out['corrected']:
+        raise AssemblyError('規則表新版與前一版相同')
+    return out
+
+
+def apply_ruleupd(droot, init, use, mans):
+    """依鏈序核對並套用 ruleupd 包（規則見檔頭）。回傳 ({檔名: bytes}, [[包名, MANIFEST sha256, 表, 版]…])。"""
+    cur = {fn: (init / fn).read_bytes() for fn in RULE_FILES.values()}; ver = {'A': 0, 'B': 0}; out = []
+    for n in use:
+        if kind_of(n) != 'ruleupd':
+            continue
+        T, v = n[9], int(n[11:]); fn = RULE_FILES[T]; man = mans[n][1]; ru = man.get('ruleupd')
+        if man.get('kind') != 'ruleupd' or not isinstance(ru, dict) or ru.get('format') != 'GOV07C-RULEUPD-1' or ru.get('pack') != n \
+                or ru.get('table') != T or ru.get('version') != v or ru.get('file') != fn:
+            raise AssemblyError(f'ruleupd 包格式、表或版號與包名不符：{n}')
+        if v != ver[T] + 1:
+            raise AssemblyError(f'ruleupd 版號不連號（{T} 表上一版 {ver[T]}）：{n}')
+        listed = {e['path']: e['sha256'] for e in man['files']}
+        rcs = [p for p in listed if p.startswith('mon_receipt_')]
+        bad = [p for p in listed if p != fn and not p.startswith('evidence_') and not p.startswith('mon_receipt_')]
+        if bad or fn not in listed:
+            raise AssemblyError(f'ruleupd 包只准整檔取代 {fn}（另只准 evidence_*、mon_receipt_*）：{n} {bad[:3]}')
+        nb = (droot / n / fn).read_bytes()
+        if ru.get('prev_table_sha256') != sha256_bytes(cur[fn]) or ru.get('new_table_sha256') != listed[fn]:
+            raise AssemblyError(f'ruleupd 包 {n}：prev_table_sha256 不是前一版或 new_table_sha256 不是包內檔')
+        if ru.get('row_diff') != table_diff(cur[fn], nb, T):
+            raise AssemblyError(f'ruleupd 包 {n}：row_diff 與重算的新舊差異不符')
+        srcs = ru.get('official_sources')
+        if not isinstance(srcs, list) or not srcs or any(x['row'] not in {r for s in srcs for r in (s or {}).get('rows', [])} for x in ru['row_diff']['corrected']):
+            raise AssemblyError(f'ruleupd 包 {n}：沒有官方出處，或更正列沒有對到出處')
+        eff = ru.get('effective_signal_date') or ''
+        if not (len(eff) == 10 and eff[4] == '-' and eff[7] == '-') or not isinstance(ru.get('sealed_before_effect'), bool):
+            raise AssemblyError(f'ruleupd 包 {n}：effective_signal_date 或 sealed_before_effect 格式不符')
+        mr = ru.get('mon_receipt') or {}
+        if len(rcs) != 1 or mr.get('file') != rcs[0] or mr.get('sha256') != listed[rcs[0]]:
+            raise AssemblyError(f'ruleupd 包的 MON 收件檔不是恰好一份或雜湊不符：{n}')
+        r = json.loads((droot / n / rcs[0]).read_bytes())
+        body = {k: v_ for k, v_ in ru.items() if k != 'mon_receipt'}
+        if r.get('format') != 'GOV07C-RECEIPT-1' or r.get('kind') != 'ruleupd' or r.get('date') != eff or r.get('pack') != n or r.get('evidence_sha256') != canon_sha(body):
+            raise AssemblyError(f'ruleupd 包的 MON 收件檔格式、種類、日期、包名或所引雜湊不符：{n}')
+        cur[fn] = nb; ver[T] = v
+        out.append([n, mans[n][0], T, v])
+    return cur, out
 
 
 def apply_amends(droot, use, mans, chain_sha):
@@ -230,7 +305,7 @@ def concat_csv(parts, where):
     return hdr, out
 
 
-def assemble(pack, end, work, rev_single=None, init_repo=None):
+def assemble(pack, end, work, rev_single=None, init_repo=None, final=False):
     pack, work = Path(pack), Path(work)
     if work.exists():
         raise AssemblyError(f'工作目錄已存在：{work}')
@@ -263,8 +338,9 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
         days_all = [n for n in order if kind_of(n) == 'day']
         last_k = max([i for i, n in enumerate(order) if kind_of(n) == 'day' and n <= end], default=0)
         is_am = lambda i, n: kind_of(n) == 'amend' and n[:10] <= end
-        cut = max([last_k] + [i for i, n in enumerate(order) if is_am(i, n)])
-        use = [n for i, n in enumerate(order[:cut + 1]) if is_am(i, n) or (kind_of(n) != 'amend' and i <= last_k)]
+        is_ru = lambda i, n: kind_of(n) == 'ruleupd' and (final or i <= last_k)       # D-251 M3 (b)：每日組裝＝止日那包之前封存的；期末（--final）＝鏈上全部
+        cut = max([last_k] + [i for i, n in enumerate(order) if is_am(i, n) or is_ru(i, n)])
+        use = [n for i, n in enumerate(order[:cut + 1]) if is_am(i, n) or is_ru(i, n) or (kind_of(n) not in ('amend', 'ruleupd') and i <= last_k)]
         order = order[:cut + 1]                              # 鏈的前段：到日期 ≤ 止日的最後一個每日包為止，另加其後封存、所屬日 ≤ 止日的補列包（只核鏈、不用其間的包）
         if days_all != sorted(days_all):
             raise AssemblyError('每日包的封存先後不是日期順序（跳日封存）')
@@ -303,7 +379,8 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
     miss = [d for d in need if d not in have]
     if miss:
         raise AssemblyError(f'缺每日包：{miss[:5]}（共 {len(miss)} 日）')
-    eff, amends = {}, []
+    eff, amends, ruleupds = {}, [], []
+    rules = {fn: (init / fn).read_bytes() for fn in RULE_FILES.values()}
     if archive:
         chain = [('_init', h0)]; prev = h0; use_set = set(use)
         for d in order[1:]:                                  # 鏈前段的每一包都核對（每日包須是實際開市日）
@@ -314,6 +391,7 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
                 raise AssemblyError(f'每日包 {d} 不是基準包之後的實際開市日')
             chain.append((d, hh))
         eff, amends = apply_amends(droot, use, mans, {n: h for n, h in chain if kind_of(n) == 'day'})
+        rules, ruleupds = apply_ruleupd(droot, init, use, mans)
     else:
         chain = [('_init', check_manifest(init))] + [(d, check_manifest(droot / d)) for d in need]
     work.mkdir(parents=True)
@@ -404,8 +482,8 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
         raise AssemblyError('0050 含息序列日期未遞增或重複')
     put('etf_0050_tr.csv', (hdr + '\n' + ''.join(r + '\n' for r in rows)).encode())
     put('taiex_twii.csv', (init / 'taiex_twii.csv').read_bytes())
-    put('rev_deadline/deadline_exceptions.csv', (init / 'deadline_exceptions.csv').read_bytes())
-    put('rev_deadline/ins15_list.csv', (init / 'ins15_list.csv').read_bytes())
+    put('rev_deadline/deadline_exceptions.csv', rules['deadline_exceptions.csv'])          # 沒有 ruleupd 包時＝基準包登記版（第 0 版）
+    put('rev_deadline/ins15_list.csv', rules['ins15_list.csv'])
     put('tw_revenue.csv', Path(rev_single).read_bytes() if rev_single else (init / 'REV_BASE.csv').read_bytes())
     snaps = []
     for d in need:
@@ -432,6 +510,8 @@ def assemble(pack, end, work, rev_single=None, init_repo=None):
                 manifest_chain_head=chain[-1][1], manifest_chain_sha256=sha256_bytes(''.join(f'{a} {b}\n' for a, b in chain).encode()),
                 n_packs=len(chain), chain=[list(x) for x in chain], amends=amends, rev_single=bool(rev_single), rev_single_source=(dict(path=str(Path(rev_single).resolve()), sha256=sha256_file(rev_single)) if rev_single else None), rev_snapshots=snaps, files=dict(sorted(out.items())),
                 assembler_sha256=sha256_file(__file__))
+    if ruleupds:                                             # 沒有 ruleupd 時不加鍵：組裝紀錄與前版逐位元相同（assembler_sha256 除外）
+        info['ruleupd'] = ruleupds
     (work / 'ASSEMBLY.json').write_text(json.dumps(info, ensure_ascii=False, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     return info
 
@@ -440,9 +520,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--pack', required=True); ap.add_argument('--end', required=True); ap.add_argument('--work', required=True)
     ap.add_argument('--rev-single'); ap.add_argument('--init-repo')
+    ap.add_argument('--final', action='store_true')          # 期末組裝（止日＝評估日、判定用）：採鏈上全部 ruleupd 的最後一版（D-251 M3 (b)）
     a = ap.parse_args()
     try:
-        info = assemble(a.pack, a.end, a.work, a.rev_single, a.init_repo)
+        info = assemble(a.pack, a.end, a.work, a.rev_single, a.init_repo, a.final)
     except AssemblyError as e:
         print('error assemble', e); sys.exit(2)
     print('assembled', info['end'], info['git_tree'])
