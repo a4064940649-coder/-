@@ -1,0 +1,179 @@
+GOV07c　資料組填：9.6 官方來源清單、13.4 每日輸入清單、13.4 月營收 (h) 維護人提案（D-261 ②）
+==========================================================================================================
+撰寫：資料組　日期：2026-12-23（台北）
+對象：governance/GOV07c_PENDING_RESOLUTION.txt 第三節（9.6）、第六節（13.4 每日輸入清單）、第七節 (h) 末；PREREG 草稿 9.6、13.4。
+性質：純文書。不改 PREREG，不改任何程式，未執行程式，未連網，未讀前推淨值。
+依據：只用倉庫內已有的檔：
+  - 程式：agents/gov07_confirm/fwd_archive.py、fwd_revenue.py、fwd_official.py、fwd_inputs.py、forward_entry.py、fwd_bench.py（十支已鎖，D-258）；
+    agents/eng_official_second_source/fetch_official.py。
+  - 手冊：agents/gov07_confirm/RUNBOOK_FORWARD.txt（f708dcc3 之後版；第一、二、四、八～十節）。
+  - 原始資料夾的說明檔：raw/rev_deadline_exceptions/README.md、raw/twt49u/README.md、raw/twse_reduce/README.md、raw/e50_tr_official/README.md、
+    raw/official/SOURCES.csv、raw/ext_macro/SOURCE.txt。
+  - 決定與程序：governance/DECISIONS.md（D-193 ③、D-197 ⑨、D-200 ④、D-213 ④、D-227、D-238、D-242 ②、D-243 M4、D-247 S1／S3、D-252 K1）、
+    governance/GOV07c_HOLIDAY_PROCEDURE.txt。
+  - 上游倉庫位址：以 git --no-optional-locks config 唯讀取得（raw/jb7k6295r7-bot_tw-stock-data 的 remote.origin.url）。
+標記：
+  - 〔待連網查證〕：倉庫內只有新聞轉述或只有路徑，原文或完整網址要連網才能核，本輪不連網。
+  - 〔提案〕：倉庫內沒有裁定，資料組提出，須總監或 MON 核。
+負責人一律寫職稱，不寫人名。人名由總監指定後記入 DECISIONS。
+
+一、9.6 各類輸入的官方來源清單（PENDING 第三節的表）
+----------------------------------------------------------------------------------------------------------
+共通的負責分工（各列「負責人」欄都照此，另有寫明者除外）。分工依 RUNBOOK 第一、四、十節與 9.6 程序第 1、4 點：
+  - 取得、提出：資料組前推作業負責人。代理是資料組另一名成員〔提案〕。
+  - 核對、收件：MON。
+  - 程式強制：fwd_archive（封存、拒收、停止）。
+
+(A) 營收期限例外表（deadline_exceptions.csv）
+  官方來源（機關）：
+    金融監督管理委員會（證券期貨局）、臺灣證券交易所、證券櫃檯買賣中心、公開資訊觀測站。
+    這四處就是 fwd_archive RULE_AGENCIES 的範圍；rulecheck 強制查核範圍必須涵蓋這四處。
+  文號：〔待連網查證〕
+    現行表內 apply＝1 的兩列（2019-01、2023-03）與 apply＝0 的 2020-01，出處都是新聞轉述：
+    ETtoday 2019、中央社 2020-02-03、工商時報 2023-02-22，見 raw/rev_deadline_exceptions/README.md。
+    README 寫明「金管會／證交所原文從本環境讀不到」。倉庫內沒有任何函令文號。
+  公告位置：
+    - 前推期間：每次固定查核（RULECHECK_LOG）的 scope_json 逐筆記「機關＋查核位置」。
+    - 查到的公告：原檔存在 F/evidence/，出處清單記 archive_file、archive_sha256、retrieved_utc、source_location（RUNBOOK 第十節步驟 1）。
+    - 各機關的具體網址〔待連網查證〕。倉庫內只有公開資訊觀測站首頁 https://mops.twse.com.tw/mops/（raw/official/SOURCES.csv mops_probe）。
+      金管會、證交所、櫃買中心的「營收申報期限」公告頁網址，倉庫內沒有。
+  查核頻率：照治理組已填（每月兩次固定日；RULECHECK_LOG；D-252 K1）。
+  負責人：
+    - 查核並執行 rulecheck、提 ruleupd：資料組前推作業負責人。
+    - 逐列核對、發收件檔：MON。
+    - 原文逐列核對（OPEN_ITEMS 第 38 項）：〔待連網查證〕。
+
+(B) 15 日期限公司名單（ins15_list.csv）
+  官方來源（機關）：同 (A)。
+    依據是金管會修正「公開發行公司財務報告及營運情形公告申報特殊適用範圍辦法」第 3 條，金管證審字第 1140346436 號（2025-07-01）。
+    倉庫內只有新聞轉述（聯合報、優分析；raw/rev_deadline_exceptions/README.md），原始條文〔待連網查證〕。
+    2884 玉山金一列的出處是 S40 註記（2026-09 起實際於 15 日公告），不是官方公告，同樣〔待連網查證〕。
+  公告位置：同 (A)，〔待連網查證〕。
+    名單的增減（新掛牌、下市、金控取得或處分保險子公司）依金管會公告。
+    更新方法照 README：新增加一列；不再適用填 end_month、不刪列。前推期間一律走 ruleupd。
+  查核頻率：同上（每月兩次固定日）。
+  負責人：同 (A)。
+
+(C) 除權息（TWT49U）、減資、面額變更、0050 除息與分割事件
+  官方來源（機關）：臺灣證券交易所、證券櫃檯買賣中心、公開資訊觀測站。
+    第三方轉載不算官方來源（D-200 ④）。fwd_archive OFFICIAL_AGENCIES 也只收這三處。
+  公告位置：
+    - 前推每日實際讀的位置：上游日 K 倉庫的四個事件目錄：data/universe/exright、data/universe/etfsplit、data/universe/reduce、data/universe/parvalue
+      （fwd_archive EVENT_DIRS）。隨每日包封存（event_files）。晚到或改寫的事件由 day／sync 自動列成待補列（RUNBOOK 第九節）。
+      上游不是官方機關（見 13.4 日 K 列），補列時一律另附官方原始公告。
+    - 官方原始公告：
+      - 上市除權息：證交所 TWT49U，https://www.twse.com.tw/rwd/zh/exRight/TWT49U?startDate=…&endDate=…&response=json
+        （raw/official/SOURCES.csv twse_exright；raw/twt49u/README.md）。
+      - 上市減資恢復買賣：證交所 TWTAUU，https://www.twse.com.tw/rwd/zh/reducation/TWTAUU?response=json&startDate=…&endDate=…
+        （fetch_official.py URL_TWTAUU）。
+      - 上櫃除權除息計算結果、面額變更、0050 分割公告的完整網址：〔待連網查證〕。
+        倉庫內只有櫃買 OpenAPI 目錄（https://www.tpex.org.tw/openapi/swagger.json；SOURCES.csv tpex_openapi「除權除息預告／計算結果」），沒有逐一端點。
+    - 證交所主站有請求頻率限制：一天 ≤ 4 次、同站間隔 ≥ 20 秒（fetch_official.py HOST_RULE；raw/twt49u/README.md）。
+  查核頻率：照治理組已填（每日，事件封存）。晚到事件由程式自動列出，D 後第 10 個實際交易日台北 24:00 前補列或撤回（RUNBOOK 第九節）。
+  負責人：
+    - 取官方原始公告、做 amend 預覽與封存：資料組前推作業負責人。
+    - 收件：MON。
+    - 0050 晚到事件本版不支援，程式停 7，報總監（RUNBOOK 第九節限制）。
+
+(D) 交易日曆年度檔、臨時休市
+  官方來源（機關）：臺灣證券交易所、證券櫃檯買賣中心（年度檔兩份都要，不一致即停 7；RUNBOOK 第二節 (4)）。
+  公告位置：
+    - 年度檔：
+      - 證交所 holidaySchedule JSON：https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?date=YYYY0101&response=json
+      - 櫃買 tradingDate JSON：https://www.tpex.org.tw/www/zh-tw/bulletin/tradingDate?date=YYYY&response=json
+        （另有頁面 /zh-tw/announce/market/holiday.html）
+      - 以上依 raw/official/SOURCES.csv twse_holiday、tpex_holiday。原檔在 raw/official/ 的封存複本也可用（RUNBOOK 第二節 (4)）。
+    - 臨時休市：兩機關的停止交易公告，照 GOV07c_HOLIDAY_PROCEDURE 第四節的結構化出處。
+      逐列累積的補記清單是 F/CLOSURE_LIST.csv（fwd_archive closure 寫入；欄位 closure_date,record_sha256,receipt_file,receipt_sha256,pack_manifest_sha256,written_utc）。
+      這補上 HOLIDAY_PROCEDURE 4.1 末「清單檔名與路徑由資料組提出」〔提案；MON 核〕。
+      公告頁網址〔待連網查證〕：2026-10-23 的官方停止交易公告本地也沒有，列「需查證」（D-213 ④、D-215 ⑥）。
+  查核頻率：照治理組已填（年度一次，每年 12 月 1 日前；加臨時公告）。
+  負責人：
+    - 取兩份年度檔、做 yearcal 預覽；臨時休市補記（closure）：資料組前推作業負責人。
+    - 收件（kind year_calendar／closure）：MON。
+
+(E) 官方日 K 更正
+  官方來源（機關）：臺灣證券交易所、證券櫃檯買賣中心（只限原始公告；D-200 ④）。第二來源每日比對照未核准（D-242 ②）。
+  公告位置：
+    - 證交所 afterTrading/MI_INDEX（type＝ALLBUT0999）JSON、櫃買 afterTrading/otc JSON。這是 fwd_official.py 收的官方原始檔，路徑依該檔說明。
+      兩者的完整網址與參數〔待連網查證〕，倉庫內只有路徑名。
+    - 本機 raw/official/ 沒有這兩類原始檔（D-247 S3，列為登記前待辦）。
+    - 觸發的依據是上游改寫（COMPARE_LOG upstream_rewrite），上游的新內容不作為更正來源（RUNBOOK 第九節）。
+  查核頻率：照治理組已填（上游改寫由程式自動列出）。
+  負責人：
+    - 取官方原始兩檔、轉檔（fwd_official convert）、做 amend：資料組前推作業負責人。
+    - 以 evidence/ 內原檔自行重跑轉檔、核對 output_sha256 後才收件：MON（D-248 N3）。
+
+13.7 無風險利率
+  官方來源（機關）：中央銀行。
+  公告位置：
+    - 中央銀行開放資料「五大銀行存放款利率歷史月資料」（資料集 10359），https://www.cbc.gov.tw/public/data/OpenData/A13Rate.csv
+      （raw/ext_macro/SOURCE.txt 第 90～91 行）。封存複本：raw/ext_macro/cbc/10359_五大銀行存放款利率歷史月資料/A13Rate.csv.gz。
+    - 只看臺灣銀行列（fwd_archive RATE_BANK；D-247 S1）。
+    - 封入鏈上 _rate_<M> 包。修正版放 F/rates_revised/，不進鏈（D-238 ②）。
+  查核頻率：照治理組已填（每月一次，_rate_<M>）。M 月封存的包含截至 M−1 月的資料（D-243 M4、D-245）。
+  負責人：
+    - 下載、封包（fwd_archive rate）：資料組前推作業負責人。
+    - 核對、發收件檔（kind rate），每月記鏈頭雜湊（RUNBOOK 第八節步驟 6）：MON。
+
+二、13.4 每日輸入清單（PENDING 第六節的表；只填「資料組填」的格）
+----------------------------------------------------------------------------------------------------------
+官方日 K
+  抓取時點（台北）：交易日 D 之後第一個日曆日 09:30 起（RUNBOOK 第一節 1.；D-197 ⑨）。
+    - 先 fwd_archive sync：唯一連網的指令，失敗結束碼 5，不重試。
+    - 再 day --date D --commit <sync 印出的 FETCH_HEAD>。
+    - 收件不過記缺。其後日子暫收，結束碼 6（RUNBOOK 第二節）。
+  遠端位置：
+    - 上游（取得來源，非官方機關）：GitHub 倉庫 github.com/jb7k6295r7-bot/tw-stock-data 的 data/universe/daily/。
+      本機專用 clone 是 raw/jb7k6295r7-bot_tw-stock-data（PREREG 1.4 第 1 列）。
+    - 封存（本題的紀錄）：前推封存目錄 F，含 inputs/ 雜湊鏈、各 LOG、receipts/、evidence/。
+      推到研究中心倉庫的 origin（github.com/a4064940649-coder/-）。
+      F 在倉庫內的路徑與分支，倉庫內尚無裁定〔提案：agents/gov07_confirm/forward/，由總監指定〕。
+      本欄以下各列的「同上」都指這個 F。
+事件（TWT49U、減資、0050）
+  抓取時點（台北）：與官方日 K 同一次，D 後第一個日曆日 09:30 的 sync＋day。
+    事件檔取自同一個 FETCH_HEAD 的四個事件目錄。晚到與改寫的事件，每次 day 與 sync（帶 --forward）都自動列出（RUNBOOK 第九節）。
+加權指數
+  官方來源：
+    - 倉庫內沒有原始官方出處的紀錄〔待連網查證〕。
+    - 現行檔取自倉庫之外的 /home/user/jonatw/finlab-txd/data/raw/taiex_twii.csv（sha256 648adb5c8c60…；PREREG 1.4 末列），那是第三方整理檔，不是官方原檔。
+    - 依 D-193 ③ 凍結一份、不延伸，所以前推期間不需要官方來源。
+  抓取時點：不抓。建基準輸入包（fwd_archive init --twii）時整檔原樣複製一次，前推期間不再取。
+  修正：不適用（凍結）。凍結檔若有錯，不改檔，照 9.6 另案報總監〔提案〕。
+  缺漏：前推期間不延伸（D-193 ③）。Panel 載入會讀，SURGE 規則與 E0 路徑沒有用到（PREREG 1.4 末列；forward_entry 覆寫 cslib.TWII_CSV 指向組裝目錄內的這份）。
+  封存格式：
+    - 基準輸入包 inputs/_init/taiex_twii.csv（MANIFEST 記 sha256），每日組裝時原樣放進組裝目錄（fwd_inputs）。
+    - 位元組與 1.4 所記 sha256 相同，MON 重組裝核。
+  遠端位置：同上（F 的 _init 包）。
+另：「10 個交易日補齊期限自資料所屬日的次一交易日起算」與程式一致。
+  fwd_archive deadline_of(ch, D) 取 D 之後第 10 個實際開市日（年度檔扣補記），即自 D 的次一交易日起數第 10 個，台北 24:00 為限。
+
+三、13.4 月營收 (h) 末：六年內上游來源與版本帳的維護人〔提案；總監核〕
+----------------------------------------------------------------------------------------------------------
+  維護人：資料組前推作業負責人（職稱）。
+    負責每日 sync／revsnap 排程、上游來源變動的處理、revenue/ 版本帳三檔（REV_VERSIONS、REV_INGEST_LOG、REV_BATCH_LOG）的收件。
+  代理人：資料組另一名成員（職稱「資料組前推作業代理人」）。只在維護人不能執行時代行，代行期間每次執行記入 OPS_LOG（程式自動記）。
+  不由 MON 兼任，以保持稽核獨立。
+  交接：在 DECISIONS 記一列（交接日、新舊維護人職稱與人名、交接時 verify 印出的 head_manifest_sha256 與 chain_sha256）。
+    MON 以自己的 clone 核版本帳只增不改（程式每次收件前也自動核：現檔前段須等於最近一包所記，否則結束碼 3；fwd_archive check_ledger）。
+  人名：由總監指定。
+
+四、統計
+----------------------------------------------------------------------------------------------------------
+本檔填了 22 格。PENDING 中標「資料組填」的格：
+  - 9.6 表：12 格（6 列 × 公告位置、負責人）。
+  - (A) 文號：1 格。
+  - 13.4 表：8 格（日 K 抓取時點、遠端位置；事件抓取時點；加權指數官方來源、抓取時點、修正、缺漏、封存格式）。
+  - (h) 維護人：1 格。
+
+其中含〔待連網查證〕的有 7 格（另有一處只是附註）。這 7 格已先填入倉庫內可得的部分：
+  - (A) 文號。
+  - (A)、(B)、(C)、(D)、(E) 公告位置中的具體網址或原文。
+  - 加權指數官方來源。
+(A) 負責人格裡「原文逐列核對（OPEN_ITEMS 第 38 項）」那一項也標了〔待連網查證〕。它是待做的事項，不是缺的內容，不計入 7 格。
+
+另有 4 處〔提案〕，須總監或 MON 核：
+  - 代理人。
+  - F 的遠端路徑與分支。
+  - CLOSURE_LIST 的路徑。
+  - (h) 的維護人與代理人人選。
