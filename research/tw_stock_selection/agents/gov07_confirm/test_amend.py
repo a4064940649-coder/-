@@ -470,7 +470,8 @@ def main():
 
     def a10_seal_amended():
         """D-247 B3：同一止日只准追加 ok_amended，且新組裝的補列包集合嚴格包含前一列。"""
-        F10 = S / 'forward_seal'; F10.mkdir(); E = days[17]
+        F10 = S / 'forward_seal'; shutil.copytree(FW, F10); E = days[17]      # seal 讀鏈（W4，D-254：止日須有每日包）
+        (F10 / 'SEALED_LOG.csv').unlink(missing_ok=True)
         o = mkout(S / 'out_seal', E); env = jload(o / 'ENV.json'); env.update(panel_last=E, python='3.x'); (o / 'ENV.json').write_text(json.dumps(env))
         def seal(tag, amends, ok):
             p = S / f'asm_{tag}.json'; p.write_text(json.dumps(dict(end=E, manifest_chain_head='h' * 64, amends=[[n, h, 'E', n[:10]] for n, h in amends])))

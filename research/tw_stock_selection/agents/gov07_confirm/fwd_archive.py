@@ -978,6 +978,36 @@ def effective_signal_date(cal, table, h, rd):
     return eff
 
 
+def a_table_ext(table_b):
+    """A 表 → {營收月: actual_deadline}：只取 apply＝1 的列（與引擎 cslib.deadline_exceptions 同）。"""
+    rs = list(csv.DictReader(io.StringIO(table_b.decode('utf-8'))))
+    return {r['rev_month'].strip(): r['actual_deadline'].strip() for r in rs if (r.get('apply') or '').strip() == '1'}
+
+
+def chain_a_table(F, ch):
+    """鏈上最新 A 表（最後一個 _ruleupd_A_v；沒有＝_init 登記版）的位元組。"""
+    mine = [x[0] for x in ch if x[1] == 'ruleupd' and RULEUPD_RE.match(x[0]).group(1) == 'A']
+    return (Path(F) / 'inputs' / (mine[-1] if mine else '_init') / RULE_FILES['A']).read_bytes()
+
+
+def engine_signal_day(cal, m, ext):
+    """R1（D-254）：與引擎 rev_avail_days(pit, DEADLINE_FIX) 同一規則——max(次月 10 日, 例外表 apply＝1 的 actual_deadline) 起第一個交易日的下一個交易日。"""
+    return fwd_revenue.signal_day(cal, m, ext)
+
+
+def snapshot_days(F, ch):
+    """已封存（每日包內 rev_snap_<月>.csv，訊號日＝包日）與待封存區（revenue/pending/）的營收快照：[(月, 快照訊號日, 所在)]。"""
+    out = []
+    for n, k, _, _ in ch:
+        if k == 'day':
+            out += [(f.name[9:16], n, 'sealed') for f in sorted((Path(F) / 'inputs' / n).glob('rev_snap_*.csv'))]
+    pend = Path(F) / 'revenue' / 'pending'
+    for m in sorted(pend.glob('rev_snap_*.meta.json')) if pend.is_dir() else []:
+        meta = json.loads(m.read_text(encoding='utf-8'))
+        out.append((meta.get('month', ''), meta.get('signal_day', ''), 'pending'))
+    return out
+
+
 EVAL_ANCHOR = '2032-12-31'                                   # 與 fwd_judge.EVAL_ANCHOR 相同（評估日＝該年度檔排定開市日 ≤ 錨點、扣補記的最後一個實際交易日）
 RULEUPD_CUTOFF_DAYS = 8                                      # D-252 ②（K2）：評估日後第 8 個實際交易日台北 24:00 之後拒收 ruleupd
 
@@ -996,7 +1026,9 @@ RULE_AGENCIES = OFFICIAL_AGENCIES + ('金融監督管理委員會',)       # 9.2
 RULE_FILES = {'A': 'deadline_exceptions.csv', 'B': 'ins15_list.csv'}
 RULEUPD_RE = re.compile(r'^_ruleupd_([AB])_([1-9]\d*)$')
 RULEUPD_COLS = 'pack,table,version,prev_table_sha256,new_table_sha256,effective_signal_date,sealed_before_effect,ruleupd_manifest_sha256,sealed_utc,mon_receipt_sha256'
-RULECHECK_COLS = 'utc,check_month,slot,fixed_day,checker,result,n_scope,scope_json,found_json,program_sha256'
+RULECHECK_COLS = 'utc,check_month,slot,fixed_day,checker,result,n_scope,scope_json,found_json,program_sha256,late'
+BASE_ANCHOR = '2027-01-29'                                   # 與 fwd_judge.BASE_ANCHOR 相同（前推起點所在月）
+RULECHECK_FIRST_MONTH = ym_next(BASE_ANCHOR[:7])   # W3（D-254）：RULECHECK_LOG 第一列月份＝前推起始月
 
 
 def cmd_ruleupd(a):
@@ -1035,6 +1067,13 @@ def cmd_ruleupd(a):
     if any(x['row'] not in cited for x in rd['corrected']):
         raise ArchiveError('每一更正列須對到一筆官方出處（出處的 rows 列出該列序號；9.2 row_diff）')
     eff = effective_signal_date(table_calendar(F, ch), T, prev_b.decode('utf-8').split('\n')[0].split(','), rd)
+    if T == 'A':                                             # R1（D-254 ①）：改到已取快照月份的訊號日 → 本版補不了，停 7、不封存
+        cal = table_calendar(F, ch); ext = a_table_ext(new_b)
+        bad = [(m, d, w, engine_signal_day(cal, m, ext)) for m, d, w in snapshot_days(F, ch) if engine_signal_day(cal, m, ext) != d]
+        if bad:
+            raise ArchiveError('A 表更新改到營收快照已' + '、'.join(f'{"封存" if w == "sealed" else "產生（待封存）"}月份 {m} 的訊號日（快照 {d} → 新表 {n or "導不出"}）'
+                                                          for m, d, w, n in bad[:3])
+                               + '：快照只能在訊號日當晚取、無法回補，本版不封存此更新；停下報總監，依 9.6 程序 8 揭露（屬資料限制，不另增結案事由；D-254）', 7)
     ru = dict(format='GOV07C-RULEUPD-1', pack=name, table=T, version=v, file=fn, prev_table_sha256=sha_b(prev_b), new_table_sha256=sha_b(new_b),
               row_diff=rd, official_sources=srcs, effective_signal_date=eff, sealed_before_effect=now < f'{eff}T14:00:00Z')
     ev_sha = canon_sha(ru)
@@ -1118,6 +1157,10 @@ def cmd_rulecheck(a):
         want = (lm, '2') if ls == '1' else (ym_next(lm), '1')
         if (M, a.slot) != want:
             raise ArchiveError(f'查核須依序、每月兩次（slot 1、2）：上一列 {lm} slot {ls}，本次應為 {want[0]} slot {want[1]}')
+    elif (M, a.slot) != (RULECHECK_FIRST_MONTH, '1'):
+        raise ArchiveError(f'RULECHECK_LOG 第一列須為前推起始月 {RULECHECK_FIRST_MONTH} slot 1（W3，D-254）')
+    if (F / 'RULECHECK_LOG.csv').is_file() and (F / 'RULECHECK_LOG.csv').read_text(encoding='utf-8').split('\n', 1)[0] != RULECHECK_COLS:
+        raise ArchiveError('RULECHECK_LOG.csv 欄名不是本版（D-254 加 late 欄）：停下報總監，不得改寫既有列')
     fd = rulecheck_fixed_day(table_calendar(F, ch), M, a.slot)
     if fd is None:
         raise ArchiveError(f'{M} slot {a.slot} 的固定查核日導不出（日曆不涵蓋；先封存年度檔）')
@@ -1140,8 +1183,9 @@ def cmd_rulecheck(a):
         raise ArchiveError('須記查核人（--checker）')
     cj = lambda o: json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     res = 'found' if found else 'none'
-    append(F / 'RULECHECK_LOG.csv', RULECHECK_COLS, [now, M, a.slot, fd, a.checker, res, len(scope), cj(scope), cj(found), sha_f(HERE / 'fwd_archive.py')])
-    return f'rulecheck {M} slot {a.slot} {res}（固定日 {fd}）' + ('；查到的公告一律須提 ruleupd（9.6 程序 1、8）' if found else '')
+    late = int(taipei_date(now) != fd)                       # W3 (甲)：台北寫入日不是固定日＝逾時（程式導出；MON 依 9.6 程序 8 處理並列入揭露）
+    append(F / 'RULECHECK_LOG.csv', RULECHECK_COLS, [now, M, a.slot, fd, a.checker, res, len(scope), cj(scope), cj(found), sha_f(HERE / 'fwd_archive.py'), late])
+    return f'rulecheck {M} slot {a.slot} {res}（固定日 {fd}）' + ('；逾時（late＝1）' if late else '') + ('；查到的公告一律須提 ruleupd（9.6 程序 1、8）' if found else '')
 
 
 # ---------------------------------------------------------------- 指令
@@ -1505,6 +1549,9 @@ def cmd_revsnap(a):
     ch = chain(F); _, act, _ = next_due(ch)
     if a.signal_day not in act:
         raise ArchiveError(f'訊號日 {a.signal_day} 不是實際開市日（年度檔扣補記）')
+    want = engine_signal_day(table_calendar(F, ch), a.month, a_table_ext(chain_a_table(F, ch)))     # R1（D-254 ②）
+    if want != a.signal_day:
+        raise ArchiveError(f'{a.month} 的訊號日依鏈上最新 A 表與引擎同一規則應為 {want or "導不出"}，不是 {a.signal_day}（排程須於 A 表更新後重產）')
     commit = git(a.upstream, 'rev-parse', a.commit).stdout.decode().strip()
     check_ledger(F, ch); notes = []
     ingest(F, a.upstream, commit, base_last_month(F), now, notes)
@@ -1550,6 +1597,14 @@ def cmd_seal(a):
     sf = F / 'SEALED_LOG.csv'
     if sf.is_file() and sf.read_text(encoding='utf-8').split('\n', 1)[0] != SEALED_COLS:
         raise ArchiveError('SEALED_LOG.csv 欄名不是本版（D-247 加 amends 欄）：停下報總監，不得改寫既有列')
+    ch = chain(F); E, _ = ruleupd_cutoff(ch)                 # W4（D-254）：止日不是評估日，組裝不得含止日那包之後封存的 ruleupd（每日執行誤加 --final）
+    if a.date != E:
+        k = next((i for i, x in enumerate(ch) if x[0] == a.date), None)
+        ok_ru = {x[0] for x in ch[:k + 1] if x[1] == 'ruleupd'} if k is not None else set()
+        extra_ru = [x[0] for x in (asm.get('ruleupd') or []) if x[0] not in ok_ru]
+        if k is None or extra_ru:
+            raise ArchiveError(f'{a.date} 不是評估日，組裝卻含止日那包之後（或鏈上沒有）的 ruleupd {extra_ru[:3]}：每日執行不得用 --final 組裝' if k is not None
+                               else f'{a.date} 沒有每日包')
     ams = [f'{x[0]}@{x[1]}' for x in (asm.get('amends') or []) + (asm.get('ruleupd') or [])]     # D-250 ①：嚴格包含條件含 ruleupd
     prev = [r for r in read_rows(sf) if r['end_date'] == a.date and r['status'] in ('ok', 'ok_amended')]
     status = 'ok'
@@ -1572,6 +1627,19 @@ def cmd_sync(a):
         F = Path(a.forward); now = utcnow(a.now); recover(F); ch = chain(F)
         out += [f'amend_pending_opened {x}' for x in scan_rewrites(F, a.upstream, head, ch, now) + scan_late_events(F, a.upstream, head, ch, now)]
     return '\n'.join(out)
+
+
+def now_guard(a, d):
+    """W2（D-254）：--now（倒填或指定時點）只准合成資料：init 須同時給 --synthetic；其他指令的封存目錄基準包須記 synthetic＝true。正式封存目錄一律拒收（2）。"""
+    if not d.get('now'):
+        return
+    if a.cmd == 'init':
+        if not a.synthetic:
+            raise ArchiveError('--now 只准合成資料（init 須同時給 --synthetic）；正式封存目錄一律以實際時間寫入（W2，D-254）')
+        return
+    mf = Path(d['forward']) / 'inputs' / '_init' / 'MANIFEST.json' if d.get('forward') else None
+    if mf is not None and mf.is_file() and json.loads(mf.read_bytes()).get('synthetic') is not True:
+        raise ArchiveError('--now 只准合成資料：本封存目錄的基準包不是合成（synthetic），正式封存一律以實際時間寫入（W2，D-254）')
 
 
 def main():
@@ -1637,6 +1705,11 @@ def main():
     arg = d.get('date') or d.get('month') or d.get('init_end') or d.get('year') or d.get('pack') or d.get('pending') or d.get('table') or (Path(d['record']).name if d.get('record') else '')
     code = 0
     try:
+        try:
+            now_guard(a, d)
+        except ArchiveError:
+            d['now'] = None                                  # 拒收的 --now 不寫進 OPS_LOG 的時間欄
+            raise
         out = dict(sync=cmd_sync, init=cmd_init, yearcal=cmd_yearcal, closure=cmd_closure, rate=cmd_rate, day=cmd_day, revsnap=cmd_revsnap, seal=cmd_seal,
                    verify=cmd_verify, amend=cmd_amend, ruleupd=cmd_ruleupd, rulecheck=cmd_rulecheck, **{'amend-withdraw': cmd_amend_withdraw, 'amend-replay': cmd_amend_replay, 'ruleupd-replay': cmd_ruleupd_replay})[a.cmd](a)
         if isinstance(out, tuple):

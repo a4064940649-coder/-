@@ -1,6 +1,7 @@
 GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026-12-21 初版）
 適用程式：fwd_archive.py、fwd_inputs.py、forward_entry.py、fwd_bench.py、fwd_prefix.py（雜湊見 PROGRESS.txt 第十節）。
 一律 python3 -I -B；git 一律 GIT_NO_LAZY_FETCH=1、GIT_NO_REPLACE_OBJECTS=1（D-232 R1；各程式自行設定，並清掉環境中其他 GIT_ 設定）、-c gc.auto=0；--now 只供測試與重建，正式排程不給。
+**fwd_archive 對正式（基準包 synthetic≠true）封存目錄一律拒收 --now（結束碼 2；init 須同時給 --synthetic 才收；D-254 W2）**；MON 評估時另核 OPS_LOG 無任何 --now 列。
 本手冊只寫程序；真實資料上第一次執行進入點與對照序列，須另有總監書面指令（D-211、D-218 ③）。
 
 一、每日排程（台北時間）
@@ -11,7 +12,9 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
      結束碼 0＝封存；4＝記缺（見第二節；含 0050 事件邊界：息值 ≤0 或 ≥前收、分割比不是整數，D-232 R3）；6＝暫收（前面有待補日）；
      7＝年度檔不一致，或上游有日 K 的日子不在年度檔扣補記的開市日中（年中新增交易日或與補記矛盾，D-232 R7）——一律停下報總監，不得自行補年度檔或改補記；
      3＝鏈或版本帳被動過（停下報 MON）。
-  2. 訊號日 22:10（訊號日由 fwd_revenue.signal_day 依日曆與期限例外表算出；排程表每年一月與年度檔一起產生）：
+  2. 訊號日 22:10（訊號日由 fwd_revenue.signal_day 依日曆與期限例外表算出；排程表每年一月與年度檔一起產生；
+     **(A) 表 ruleupd 封存後立即以鏈上最新 A 表重產當年剩餘月份的排程**（D-254 R1 ③）。revsnap 核 --signal-day＝以鏈上最新 A 表、與引擎同一規則
+     〔max(次月 10 日, apply＝1 列的 actual_deadline) 起第一個交易日的下一個交易日〕算出的該月訊號日，不符 → 結束碼 2、不出快照（D-254 R1 ②））：
        fwd_archive.py sync …；fwd_archive.py revsnap --forward F --upstream R --month <營收月> --signal-day D --commit <FETCH_HEAD>
      結束碼 3＝缺批（short），照樣出快照；印出 empty_month＝當月一家都沒到（A6），照樣出空快照、引擎該月不換股，記入當日報告。
      快照放 revenue/pending/，隔天 09:30 隨訊號日的每日包封存。
@@ -180,7 +183,8 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
   固定查核（9.1a、D-252 ①）：每月兩次——slot 1＝當月第 1 個實際交易日、slot 2＝當月 10 日（含）以前最後一個實際交易日（依登記日曆，不讀 (A)(B) 表）——
     全面查核主管機關、證交所、櫃買中心、公開資訊觀測站的相關公告後執行：
     fwd_archive rulecheck --forward F --month YYYY-MM --slot 1|2 --scope <[{agency, location}]，四機關都要有> --found <查到的公告 list，沒有＝[]> --checker <查核人>
-    （寫 RULECHECK_LOG.csv 一列；依序、不得跳、不得重複、未到固定日不得寫；查到的公告出處存檔放 evidence/，列記 archive_sha256）。查到的一律提 ruleupd，不得選擇。
+    （寫 RULECHECK_LOG.csv 一列；第一列須為前推起始月 2027-02 slot 1；依序、不得跳、不得重複、未到固定日不得寫；固定日之後補寫照收、程式自動記 late＝1，
+    MON 依 9.6 程序 8 處理並列入評估報告揭露（D-254 W3 甲）；查到的公告出處存檔放 evidence/，列記 archive_sha256）。查到的一律提 ruleupd，不得選擇。
   提出步驟：
     1. 官方公告存進 F/evidence/；出處清單 JSON（每筆 agency〔金融監督管理委員會／臺灣證券交易所／證券櫃檯買賣中心／公開資訊觀測站〕、announce_date、doc_no_or_title、
        archive_file、archive_sha256、retrieved_utc、source_location；更正既有列時另加 rows＝[該出處支持的資料列序號]）。
@@ -189,7 +193,11 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
        受影響最早營收月份以法定期限規則〔次月 10 日（含）以後第一個交易日的下一個交易日〕算出的訊號日）、sealed_before_effect。
     4. MON 逐列核對差異只含公告內容（9.6）後在 receipts/ 放收件檔：kind ruleupd、date＝effective_signal_date、pack＝包名、evidence_sha256＝預覽雜湊（UTF-8 無 BOM）。
     5. 同一指令去掉 --preview、加 --receipt → 封存 inputs/_ruleupd_<表>_<v>/、RULEUPD_LOG.csv 一列。每包記入 DECISIONS（不附判定量）。
+    6. (A) 表：封存後**立即重產當年剩餘月份的 revsnap 排程**（第一節 2.；D-254 R1 ③）。
+  A 表更新改到已取快照月份（D-254 R1 ①）：預覽與封存時都以新表、引擎同一規則重算各營收月訊號日；凡快照已封存或在 revenue/pending/、而新訊號日≠快照日者
+    → 結束碼 7、不封存、RULEUPD_LOG 不加列。停下報總監，依 9.6 程序 8 揭露（快照只能在訊號日當晚取、無法回補，屬資料限制，不另增結案事由）。
   組裝：每日組裝用止日那個每日包之前已封存的最後一版；期末組裝加 --final 用鏈上全部最後一版；ASSEMBLY.json 有用到時記 ruleupd 欄。
+    seal：止日不是評估日時，組裝含止日那包之後封存（或鏈上沒有）的 ruleupd → 結束碼 2（每日執行誤加 --final；D-254 W4，判斷在 fwd_archive，ASSEMBLY 不記 --final）。
   前綴檢查：fwd_prefix 由 RULEUPD_LOG 導出清單；生效訊號日 ≤ 前一次止日的 ruleupd 歸 PASS_B（第一個不同日不得早於生效訊號日），生效日在後的不影響前段。
   逾時（sealed_before_effect＝false；9.4；D-253 ①）：以新組裝（含本包）整段重播 → 進入點輸出到 F/outputs_ruleupd/<包名>/new/
     → fwd_prefix surge --prev <逾時前最後一次每日輸出> --cur <new> … --forward F（須 PASS_B、本包列在 L0 ruleupd_packs）

@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import fwd_inputs, fwd_archive                              # noqa: E402
+import fwd_inputs, fwd_archive, fwd_revenue                 # noqa: E402
 
 PY = [sys.executable, '-I', '-B']
 RESULTS = []
@@ -229,14 +229,25 @@ def main():
         return '；'.join(out)
 
     def r5_seal():
-        F10 = S / 'forward_seal'; F10.mkdir(); o = mkout(S / 'out_seal', E19)
+        import argparse as ap_
+        F10 = S / 'forward_seal'; shutil.copytree(FW, F10); o = mkout(S / 'out_seal', E19)
         sh(*PY, AR, 'seal', '--forward', F10, '--date', E19, '--outputs', o, '--assembly', st['wd'] / 'ASSEMBLY.json', '--now', f'{nxt(E19)}T01:00:00Z', ok=0)
-        r = sh(*PY, AR, 'seal', '--forward', F10, '--date', E19, '--outputs', o, '--assembly', st['wf'] / 'ASSEMBLY.json', '--now', f'{nxt(E19)}T02:00:00Z', ok=0)
-        assert 'ok_amended' in r.stdout
-        sh(*PY, AR, 'seal', '--forward', F10, '--date', E19, '--outputs', o, '--assembly', st['wf'] / 'ASSEMBLY.json', ok=2)
+        r = sh(*PY, AR, 'seal', '--forward', F10, '--date', E19, '--outputs', o, '--assembly', st['wf'] / 'ASSEMBLY.json', '--now', f'{nxt(E19)}T02:00:00Z', ok=2)
+        assert '--final' in r.stdout, r.stdout                 # W4（D-254）：止日不是評估日 → 每日執行不得用期末組裝
+        old = fwd_archive.EVAL_ANCHOR; fwd_archive.EVAL_ANCHOR = E19   # 移錨點：E19 即評估日 → 期末組裝可封
+        try:
+            ns = lambda now: ap_.Namespace(forward=str(F10), date=E19, outputs=str(o), assembly=str(st['wf'] / 'ASSEMBLY.json'), now=now)
+            assert 'ok_amended' in fwd_archive.cmd_seal(ns(f'{nxt(E19)}T02:00:00Z'))
+            try:
+                fwd_archive.cmd_seal(ns(None)); raise AssertionError('同一期末組裝再封應拒')
+            except fwd_archive.ArchiveError as e:
+                assert e.code == 2 and '嚴格包含' in str(e), e
+        finally:
+            fwd_archive.EVAL_ANCHOR = old
         sl = rows(F10 / 'SEALED_LOG.csv'); assert [x['status'] for x in sl] == ['ok', 'ok_amended'] and sl[0]['amends'] == '' and sl[1]['amends'].startswith('_ruleupd_A_1@')
         shutil.rmtree(F10)
-        return '每日組裝封 ok（amends 空）→ 期末組裝（含 _ruleupd_A_1）追加 ok_amended；同一期末組裝再封 → 2'
+        return ('每日組裝封 ok（amends 空）；止日不是評估日而用期末組裝（含止日之後的 _ruleupd_A_1）→ 2（W4）；'
+                '（移錨點使止日＝評估日）期末組裝追加 ok_amended；同一期末組裝再封 → 2')
 
     def r6_prefix():
         prev, good, early = mkout(S / 'p_prev', E19), mkout(S / 'p_good', days[20], diff_from=EFF_A), mkout(S / 'p_early', days[20], diff_from=days[2])
@@ -263,6 +274,8 @@ def main():
         import re as re_                                       # D-253 ③：fwd_archive 與 fwd_judge 的 EVAL_ANCHOR 同值（判定評估日與 ruleupd 截止同一來源）
         ja = re_.findall(r"^EVAL_ANCHOR = '(\d{4}-\d{2}-\d{2})'", (HERE / 'fwd_judge.py').read_text(encoding='utf-8'), re_.M)
         assert ja == [fwd_archive.EVAL_ANCHOR], (ja, fwd_archive.EVAL_ANCHOR)
+        jb = re_.findall(r"^BASE_ANCHOR = '(\d{4}-\d{2}-\d{2})'", (HERE / 'fwd_judge.py').read_text(encoding='utf-8'), re_.M)
+        assert jb == [fwd_archive.BASE_ANCHOR] and fwd_archive.RULECHECK_FIRST_MONTH == '2027-02', (jb, fwd_archive.BASE_ANCHOR)
         old = fwd_archive.EVAL_ANCHOR; fwd_archive.EVAL_ANCHOR = '2027-02-26'
         try:
             ch = fwd_archive.chain(FW); E, cut = fwd_archive.ruleupd_cutoff(ch)
@@ -275,7 +288,7 @@ def main():
                 assert e.code == 2 and '拒收 ruleupd' in str(e), e
         finally:
             fwd_archive.EVAL_ANCHOR = old
-        return f'EVAL_ANCHOR 兩支同值（{old}）；（移錨點）評估日 {E}、第 8 個交易日 {cut}：台北 {cut} 23:59 → 收（預覽）；台北 {nxt(cut)} 00:00 → 2'
+        return f'EVAL_ANCHOR 兩支同值（{old}）、BASE_ANCHOR 同值（RULECHECK 起始月 2027-02）；（移錨點）評估日 {E}、第 8 個交易日 {cut}：台北 {cut} 23:59 → 收（預覽）；台北 {nxt(cut)} 00:00 → 2'
 
     def r8_rulecheck():
         F8 = S / 'forward_rc'; shutil.copytree(FW, F8)
@@ -292,17 +305,19 @@ def main():
         rc = lambda M, slot, now, f=none, sc=scope, ok=0: sh(*PY, AR, 'rulecheck', '--forward', F8, '--month', M, '--slot', slot, '--scope', sc, '--found', f,
                                                                 '--checker', '資料組（測試）', '--now', now, ok=ok)
         prev = cal[cal.index(s1) - 1]
+        r = rc('2027-03', '1', f'{mar[0]}T01:00:00Z', ok=2); assert '前推起始月' in r.stdout   # W3：第一列月份＝前推起始月 2027-02
         rc('2027-02', '1', f'{prev}T08:00:00Z', ok=2)                                  # 未到固定日
         rc('2027-02', '1', f'{s1}T01:00:00Z', sc=short, ok=2)                          # 範圍缺機關
         rc('2027-02', '1', f'{s1}T01:00:00Z')
         rc('2027-02', '1', f'{s1}T02:00:00Z', ok=2)                                    # 重複
         rc('2027-03', '1', f'{mar[0]}T01:00:00Z', ok=2)                               # 跳過 slot 2
         rc('2027-02', '2', f'{s2}T01:00:00Z', f=found)
-        rc('2027-03', '1', f'{mar[0]}T01:00:00Z')
+        r = rc('2027-03', '1', f'{nxt(mar[0])}T01:00:00Z'); assert '逾時' in r.stdout       # 逾時補寫：照收、late＝1
         lg = rows(F8 / 'RULECHECK_LOG.csv')
-        assert [(x['check_month'], x['slot'], x['fixed_day'], x['result']) for x in lg] == [('2027-02', '1', s1, 'none'), ('2027-02', '2', s2, 'found'), ('2027-03', '1', mar[0], 'none')]
+        assert [(x['check_month'], x['slot'], x['fixed_day'], x['result'], x['late']) for x in lg] == [
+            ('2027-02', '1', s1, 'none', '0'), ('2027-02', '2', s2, 'found', '0'), ('2027-03', '1', mar[0], 'none', '1')]
         shutil.rmtree(F8)
-        return f'2027-02 固定日 slot 1＝{s1}、slot 2＝{s2}（10 日（含）以前最後一個交易日；合成日曆 2 月 2～10 日休市）、2027-03 兩固定日亦相符；未到固定日、範圍缺機關、重複、跳序 → 2；沒有變動也寫（none）、查到記 found'
+        return f'2027-02 固定日 slot 1＝{s1}、slot 2＝{s2}（10 日（含）以前最後一個交易日；合成日曆 2 月 2～10 日休市）、2027-03 兩固定日亦相符；第一列不是前推起始月、未到固定日、範圍缺機關、重複、跳序 → 2；沒有變動也寫（none）、查到記 found；固定日後補寫照收並自動記 late＝1（W3）'
 
     def r9_replay():
         """D-253 ①：ruleupd-replay（比照 amend-replay）。"""
@@ -326,7 +341,69 @@ def main():
         assert lg[1]['prefix_first_diff_date'] == days[2]
         return f'ruleupd-replay：不在 RULEUPD_LOG、組裝不含本包 → 2；PASS_B → old.json＋RULEUPD_REPLAY_LOG；重記 → 2；前綴 FAIL（第一個不同日 {days[2]}）→ 記一列並 7'
 
-    for fn in (r1_no_ruleupd_identical, r2_ruleupd_A, r3_refusals, r4_forgery, r5_seal, r6_prefix, r7_cutoff, r8_rulecheck, r9_replay):
+    def r10_now_formal():
+        """W2（D-254）：正式（非合成）封存目錄一律拒收 --now。"""
+        F11 = S / 'forward_formal'
+        ia = ['init', '--forward', F11, '--upstream', UP, '--commit', commit['2026-12-31'], '--init-end', '2026-12-31', '--calendar', SRC / 'calendar.csv',
+              '--twt49u-dir', SRC / 'twt49u', '--reduce-csv', SRC / 'reduce.csv', '--deadline-dir', SRC / 'deadline', '--e50-dir', SRC / 'e50',
+              '--twii', SRC / 'taiex_twii.csv', '--rev-base', SRC / 'REV_BASE.csv']
+        r = sh(*PY, AR, *ia, '--now', '2027-01-01T01:30:00Z', ok=2); assert '--synthetic' in r.stdout
+        assert not (F11 / 'inputs' / '_init').exists()
+        sh(*PY, AR, *ia, ok=0)                                                        # 非合成基準包（實際時間）
+        assert jload(F11 / 'inputs' / '_init' / 'MANIFEST.json')['synthetic'] is False
+        fake = '2027-01-01T02:00:00Z'
+        r = sh(*PY, AR, 'yearcal', '--forward', F11, '--year', '2027', '--twse', TWJ, '--tpex', TPJ, '--receipt', 'year_2027.json', '--now', fake, ok=2)
+        assert '只准合成資料' in r.stdout and not (F11 / 'inputs' / '_year_2027').exists()
+        r = sh(*PY, AR, 'rulecheck', '--forward', F11, '--month', '2027-02', '--slot', '1', '--scope', S / 'none.json', '--found', S / 'none.json',
+               '--checker', 'x', '--now', fake, ok=2)
+        ol = rows(F11 / 'OPS_LOG.csv'); assert [x['exit_code'] for x in ol] == ['2', '0', '2', '2'] and all(x['utc'] != fake and x['utc'] > '2026-12' for x in ol), ol
+        shutil.rmtree(F11)
+        return 'init 帶 --now 不帶 --synthetic → 2；非合成封存目錄的 yearcal、rulecheck 帶 --now → 2（不寫包、OPS_LOG 時間用實際時間）；合成目錄照收（其餘各例）'
+
+    def r11_snapshot_signal():
+        """R1（D-254 ①②④）：A 表更新改到已取快照月份的訊號日 → 7；未取快照月份的更新照收，revsnap 須用新訊號日。"""
+        F12 = S / 'forward_snap'; shutil.copytree(FW, F12); out = []
+        ch = fwd_archive.chain(F12); tc = fwd_archive.table_calendar(F12, ch)
+        ext1 = fwd_archive.a_table_ext(A1)
+        sJ = fwd_archive.engine_signal_day(tc, '2027-01', ext1)
+        assert sJ == fwd_revenue.signal_day(cal, '2027-01', ext1), '排程函式與封存工具同值'
+        done = {x[0] for x in ch if x[1] == 'day'}
+        for d in [x for x in cal if '2027-01-01' < x < sJ and x not in done]:
+            day(F12, d)
+        sh(*PY, AR, 'revsnap', '--forward', F12, '--upstream', UP, '--month', '2027-01', '--signal-day', nxt(sJ), '--commit', commit[sJ],
+           '--now', f'{sJ}T14:10:00Z', ok=2)                                                    # ②：不是引擎規則算出的訊號日
+        sh(*PY, AR, 'revsnap', '--forward', F12, '--upstream', UP, '--month', '2027-01', '--signal-day', sJ, '--commit', commit[sJ], '--now', f'{sJ}T14:10:00Z', ok=0)
+        late = [x for x in cal if x > sJ][2]
+        A2c = A1 + f'2027-01,2027-02-10,{late},1,全體,合成：延長,合成資料\n'.encode()             # 把 2027-01 期限延後到快照日之後
+        src = st['srcA']; n_log = len(rows(F12 / 'RULEUPD_LOG.csv'))
+        tf = S / 'table_A_conf.csv'; tf.write_bytes(A2c)
+        base = [*PY, AR, 'ruleupd', '--forward', F12, '--table', 'A', '--file', tf, '--sources', src, '--now', f'{nxt(sJ)}T05:00:00Z']
+        r = sh(*base, '--preview', ok=7); assert '待封存' in r.stdout and sJ in r.stdout, r.stdout
+        out.append(f'2027-01 快照在待封存區（訊號日 {sJ}）時 A 表把期限延到 {late} → 預覽即 7')
+        day(F12, sJ); assert (F12 / 'inputs' / sJ / 'rev_snap_2027-01.csv').is_file()
+        r = sh(*base, '--preview', ok=7); assert '已封存' in r.stdout
+        r = sh(*base, '--receipt', 'none.json', ok=7)
+        assert len(rows(F12 / 'RULEUPD_LOG.csv')) == n_log and not (F12 / 'inputs' / '_ruleupd_A_2').exists()
+        out.append('隨訊號日每日包封存後再試 → 7、不封存、RULEUPD_LOG 不加列')
+        sF_old = fwd_archive.engine_signal_day(tc, '2027-02', ext1)
+        late2 = [x for x in cal if x > sF_old][1]
+        A2 = A1 + f'2027-02,2027-03-10,{late2},1,全體,合成：延長,合成資料\n'.encode()            # 2027-02 尚未取快照
+        pv, r = ruleupd(F12, 'A', A2, src, now=f'{nxt(sJ)}T05:00:00Z', tag='feb')
+        assert pv['pack'] == '_ruleupd_A_2' and r.returncode == 0
+        sF_new = fwd_archive.engine_signal_day(fwd_archive.table_calendar(F12, fwd_archive.chain(F12)), '2027-02', fwd_archive.a_table_ext(A2))
+        assert sF_new > sF_old and sF_new == fwd_revenue.signal_day(cal, '2027-02', fwd_archive.a_table_ext(A2)), (sF_old, sF_new)
+        for d in [x for x in cal if sJ < x < sF_new]:
+            day(F12, d)
+        assert sF_old < sF_new and sF_old in {x[0] for x in fwd_archive.chain(F12)}
+        r = sh(*PY, AR, 'revsnap', '--forward', F12, '--upstream', UP, '--month', '2027-02', '--signal-day', sF_old, '--commit', commit[sF_old],
+               '--now', f'{sF_new}T14:10:00Z', ok=2); assert sF_new in r.stdout
+        sh(*PY, AR, 'revsnap', '--forward', F12, '--upstream', UP, '--month', '2027-02', '--signal-day', sF_new, '--commit', commit[sF_new], '--now', f'{sF_new}T14:10:00Z', ok=0)
+        day(F12, sF_new); assert (F12 / 'inputs' / sF_new / 'rev_snap_2027-02.csv').is_file()
+        out.append(f'2027-02（未取快照）期限延後 → 照收 _ruleupd_A_2；revsnap 用舊訊號日 {sF_old} → 2，用新訊號日 {sF_new} → 收並隨該日封存')
+        shutil.rmtree(F12)
+        return '；'.join(out)
+
+    for fn in (r1_no_ruleupd_identical, r2_ruleupd_A, r3_refusals, r4_forgery, r5_seal, r6_prefix, r7_cutoff, r8_rulecheck, r9_replay, r10_now_formal, r11_snapshot_signal):
         test(fn)
     nfail = sum(1 for r in RESULTS if r[1] == 'FAIL')
     print(f'\n彙總：{len(RESULTS) - nfail} PASS、{nfail} FAIL')
