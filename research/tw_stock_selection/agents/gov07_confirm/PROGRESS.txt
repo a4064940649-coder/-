@@ -322,3 +322,14 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
        評估日前被拒後再跑 → already_judged、正式未完成報告寫「等同不通過」）；test_phase2 7／7（p25：封存利率首版、修正不採用且輸出逐位元相同、缺月 → 4、收件不符 → 3、
        正式組裝不給 --forward → 2）；test_forward_entry 19／19（09:09～09:16）；fwd_guard 七支全過。沒有對真實或歷史淨值執行。
   ⑦ 待 MON 核差異並重新鎖定雜湊（fwd_bench、fwd_judge 均變）；治理組出 v0.4g。
+
+十四、D-239：正式判定「消耗」以是否讀入淨值內容為界（2026-12-22 台北 09:16～09:25；只用合成資料）
+------------------------------------------------------------------------------------------
+  JUDGE_LOG.csv 加 stage 欄（run_utc,mode,eval_date,stage,exit_code,status,judge_sha256,detail）：pre_read＝讀入任何淨值檔內容之前；post_read＝之後。
+  already_judged 只看 mode＝formal 且 stage≠pre_read 的列（缺 stage 欄的舊列一律當已消耗）。
+  程式順序調整：所有不需淨值內容的檢查都在讀入前——時間、參數、k、封存鏈、J1 來歷（只算檔案雜湊）、σ*／參數、逐月利率收件與 rate_sources 一致性、
+    rf 所需月份核對、BENCH_ENV 的甲乙窗紀錄（window_A_end、tail_untraded_days 日期清單、window_B_end）——之後才 ctx.stage＝post_read 讀三個淨值檔。
+  讀入後才能發現的：欄名、列欄數、日期逐日相符、非數字／非有限／≤0、基期淨值、e50_traded 與尾端停牌日數 → 拒絕或未完成，皆 post_read、消耗。
+  順手修正：fwd_bench 的 BENCH_ENV.tail_untraded_days 是日期清單，判定程式先前用 int() 讀（遇真實格式會例外 9）；改為讀清單並核對等於日曆尾端那幾日，合成測試改用相同格式。
+  測試：test_judge 8／8（新增：pre_read 拒絕〔評估日前、合成參數、來歷雜湊〕後可再跑；post_read 拒絕〔基期前多一列、對照檔互換〕後 already_judged；
+    讀入後缺值 → 未完成且消耗；JUDGE_LOG stage 欄逐列核對）；test_phase2 7／7、test_forward_entry 19／19（09:18～09:24）；fwd_guard 全過。

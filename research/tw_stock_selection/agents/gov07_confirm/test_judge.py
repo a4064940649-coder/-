@@ -6,6 +6,7 @@
      一組過門檻（通過）、一組不過（不通過）。
   j2 一般情形：隨機報酬、利率 1.7%、h₀、h_V ≠ 1；四條序列 × 兩個統計量逐項比；第六節 CAGR、夏普獨立重算。
   j3 甲乙（3.4 (d)）：評估日前 2 日 0050 停牌；甲過、乙不過（乙為已知答案）→ 不通過；tail＝0 時乙不啟動。
+  （D-239：JUDGE_LOG 每列記 stage；讀入淨值前的拒絕 pre_read 不消耗，讀入後任何結果 post_read 消耗。）
   j4 拒絕：合成參數用在非合成資料、正式模式缺封存目錄、評估日前（11.1）、正式模式 --test-now、--k-center ＜ 7、日期缺一日、尾端停牌與 BENCH_ENV 不一致、σ* 與對照序列不同、輸出已存在；
      數值例外（5.8）：判定序列＝對照序列（標準差 0）→ 不通過、不當掉；5.3a 並列 k＝10；OPS_LOG 每次一列。
   j5 未完成（D-234 ②、D-235 ③④）：淨值為文字、空白、0、負、inf、nan、基期淨值不是本金、評估窗 rf 缺月 → 結果檔狀態未完成、結束碼 0。
@@ -115,7 +116,7 @@ class Case:
         (self.d / 'bench' / 'b0050_nav.csv').write_text('date,nav,x,e50_traded\n' + ''.join(f'{d},{v!r},1.0,{t}\n' for d, v, t in zip(days, self.nB0, tr)), encoding='utf-8')
         (self.d / 'bench' / 'bvol_nav.csv').write_text('date,nav,x,vol_est,e50_traded\n' + ''.join(f'{d},{v!r},0.8,0.2,{t}\n' for d, v, t in zip(days, self.nBV, tr)), encoding='utf-8')
         self.env = dict(synthetic_inputs=synthetic, mode='files', sigma_star=sigma, sigma_star_hex=float(sigma).hex(), sigma_star_registered=False,
-                        tail_untraded_days=tail, window_A_end=days[-1], window_B_end=days[-1 - tail])
+                        tail_untraded_days=days[len(days) - tail:] if tail else [], window_A_end=days[-1], window_B_end=days[-1 - tail])     # 與 fwd_bench 相同：日期清單
         (self.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(self.env), encoding='utf-8')
         self.par = dict(sigma_star=sigma, h0=h0, h_V=hV, synthetic=synthetic)
         (self.d / 'params.json').write_text(json.dumps(self.par), encoding='utf-8')
@@ -267,13 +268,12 @@ def main():
             FF.append(S / f'j4_forward{i}'); make_chain(FF[-1], {2032: weekdays('2032-01-01', '2032-12-31')})
         fx = lambda i: ('--forward', FF[i], '--assembly', asm)
         r = Cn.run(ok=2, extra=fx(0))[1]; assert 'test_args_need_synthetic' in r.stdout, r.stdout; out.append('非合成資料給測試參數 → 2')
-        r = Cn.run(ok=2, extra=fx(0), synth_args=False)[1]; assert 'already_judged' in r.stdout, r.stdout
-        out.append('D-238 ③：已有一列正式紀錄（即使是拒絕）→ 再跑一律 already_judged')
-        r = Cn.run(ok=2, extra=fx(1), synth_args=False)[1]; assert 'before_evaluation_day' in r.stdout, r.stdout
+        r = Cn.run(ok=2, extra=fx(0), synth_args=False)[1]; assert 'before_evaluation_day' in r.stdout, r.stdout
+        out.append('D-239：讀入前的拒絕（pre_read）不消耗，可再跑')
         r = Cn.run(ok=2, extra=fx(2) + ('--test-now', '2033-06-01T00:00:00'), synth_args=False)[1]; assert 'test_args_need_synthetic' in r.stdout, r.stdout
         out.append('正式模式評估日（2032-12-31，由封存鏈年度檔導出）前 → 2；正式模式不准 --test-now')
         jl = list(csv.DictReader(open(FF[0] / 'JUDGE_LOG.csv', encoding='utf-8')))
-        assert [x['exit_code'] for x in jl] == ['2', '2'] and all(x['mode'] == 'formal' for x in jl) and not (Cn.d / 'OPS_LOG.csv').exists(), jl
+        assert [x['exit_code'] for x in jl] == ['2', '2'] and all(x['mode'] == 'formal' and x['stage'] == 'pre_read' for x in jl) and not (Cn.d / 'OPS_LOG.csv').exists(), jl
         out.append('正式模式紀錄寫在 <封存目錄>/JUDGE_LOG.csv，不寫命令列給的檔')
         for name, fn, code, key in (
                 ('日期缺一日', lambda c: (c.d / 'bench' / 'bvol_nav.csv').write_text(''.join(x + '\n' for i, x in enumerate((c.d / 'bench' / 'bvol_nav.csv').read_text().split('\n')[:-1]) if i != 50)), 4, 'dates_mismatch'),
@@ -386,8 +386,16 @@ def main():
         out = []
         C, F, asm = fixture('early')
         r = go(C, F, asm, '2025-12-30T01:29:00+00:00', 2)[1]; assert 'before_evaluation_day' in r.stdout, r.stdout     # 台北 12-30 09:29
-        r = go(C, F, asm, '2025-12-30T01:31:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
-        out.append('評估日次日 09:30 前 → 2，且該次拒絕即用掉正式判定（D-238 ③：之後 → already_judged）')
+        J, _, _ = go(C, F, asm, '2025-12-30T01:31:00+00:00', 0); assert J['status'] in ('通過', '不通過')
+        r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
+        jl = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8')))
+        assert [(x['stage'], x['exit_code']) for x in jl] == [('pre_read', '2'), ('post_read', '0'), ('pre_read', '2')], jl
+        out.append('D-239：評估日次日 09:30 前 → 2（pre_read，不消耗）→ 時間到再跑得出結果（post_read）→ 再跑 already_judged')
+        C, F, asm = fixture('prov', lambda C, F, asm: (C.d / 'surge' / 'ENV.json').write_text(json.dumps(dict(entry_sha256='0' * 64))))
+        r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 3)[1]; assert 'entry_sha_not_registered' in r.stdout
+        (C.d / 'surge' / 'ENV.json').write_text(json.dumps(dict(entry_sha256=fake_entry)))
+        J, _, _ = go(C, F, asm, '2025-12-30T02:01:00+00:00', 0); assert J['status'] in ('通過', '不通過')
+        out.append('來歷核對被拒（只算雜湊，pre_read）→ 改正後可再跑')
         C, F, asm = fixture('base')
         J, r, o = go(C, F, asm, '2025-12-30T01:31:00+00:00', 0)
         a_, b_, c_ = C.returns(); rf = ind_rf(days6, 0.015)
@@ -433,9 +441,20 @@ def main():
             ('利率檔缺收件檔', lambda C, F, asm: (F / 'receipts' / 'rate_2025-12.json').unlink(), 3, 'rate_receipt_missing'),
             ('對照序列為檔案模式', lambda C, F, asm: (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(dict(C.env, mode='files'))), 3, 'bench_not_formal'),
             )
+        post = {'dates_mismatch', 'header_mismatch'}
         for name, mut, code, key in refusals:
             C, F, asm = fixture('r', mut)
-            r = go(C, F, asm, '2025-12-30T02:00:00+00:00', code)[1]; assert key in r.stdout, (name, r.stdout); out.append(f'{name} → {code}')
+            r = go(C, F, asm, '2025-12-30T02:00:00+00:00', code)[1]; assert key in r.stdout, (name, r.stdout)
+            st = list(csv.DictReader(open(F / 'JUDGE_LOG.csv', encoding='utf-8')))[-1]['stage']
+            assert st == ('post_read' if key in post else 'pre_read'), (name, st)
+            if key in post:                               # D-239：讀入淨值後才發現的拒絕也消耗
+                r = go(C, F, asm, '2025-12-30T02:01:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, (name, r.stdout)
+            out.append(f'{name} → {code}（{st}）')
+        C, F, asm = fixture('na', nav_edit(lambda t: t.replace(f'\n{days6[100]},', f'\n{days6[100]},x', 1)))
+        J, _, o = go(C, F, asm, '2025-12-30T02:00:00+00:00', 0)
+        assert J['status'] == '未完成' and '等同不通過' in (o / 'REPORT.txt').read_text(encoding='utf-8'), J['status']
+        r = go(C, F, asm, '2025-12-30T02:01:00+00:00', 2)[1]; assert 'already_judged' in r.stdout
+        out.append('讀入後才發現缺值 → 未完成（post_read）且消耗，再跑 → already_judged')
         C, F, asm = fixture('r', lambda C, F, asm: None)
         (C.d / 'params.json').write_text(json.dumps(dict(C.par, h0=1.06)))                 # 複本寫入的是原參數檔雜湊
         r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 3)[1]; assert 'params_not_registered' in r.stdout, r.stdout; out.append('參數檔被換 → 3')

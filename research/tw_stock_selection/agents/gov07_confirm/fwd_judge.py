@@ -15,7 +15,7 @@
 日期：基期 B＝日曆上不晚於 BASE_ANCHOR 的最後一個實際交易日（3.2）；評估日 E＝EVAL_ANCHOR 那一年的年度檔排定開市日中不晚於 EVAL_ANCHOR 的最後一日，
   扣掉臨時休市補記（3.4 (a)(b)；D-234 ④）。牆上時間（台北）早於 E 次日 09:30 → 拒絕（11.1；D-234 ③；--test-now 只准合成模式）。
 拒絕（不產生結果；結束碼見下）與「未完成」（產生結果檔，狀態＝未完成；D-234 ②⑩、D-235 ③④）分開：
-  拒絕＝不准執行或輸入來歷不符：評估日前、已有一次正式判定（J2：紀錄檔固定為 <封存目錄>/JUDGE_LOG.csv；D-238 ③：已有任何一列正式紀錄——結果、未完成、拒絕、例外——即拒絕）、
+  拒絕＝不准執行或輸入來歷不符：評估日前、已有一次正式判定（J2：紀錄檔固定為 <封存目錄>/JUDGE_LOG.csv；D-239：已有 stage＝post_read 的正式列即拒絕；讀入淨值內容前的拒絕記 pre_read、不消耗）、
         封存鏈斷或分岔（D-238 ⑥：補記與年度檔由封存鏈導出，不讀 CLOSURE_LIST.csv）、
         雜湊或登記值不符、進入點／對照序列的程式雜湊與起止日與營收模式不符（J1）、淨值檔雜湊不等於 SEALED_LOG 評估日那一列（J1）、
         日曆檔雜湊不等於組裝紀錄（J1）、日期不逐日等於日曆 [B, E]（第一列須是 B、最後一列須是 E）、欄名不符、尾端停牌紀錄不一致、--k-center ＜ 7（D-234 ⑨）。
@@ -52,7 +52,7 @@ EVAL_ANCHOR = '2032-12-31'
 DEADLINE_TRADING_DAYS = 10                                   # D-234 ⑩
 SERIES = ('d0', 'dV', 'dt0', 'dtV')
 HDR = dict(surge='date,nav', b0050='date,nav,x,e50_traded', bvol='date,nav,x,vol_est,e50_traded')
-LOG_COLS = 'run_utc,mode,eval_date,exit_code,status,judge_sha256,detail'
+LOG_COLS = 'run_utc,mode,eval_date,stage,exit_code,status,judge_sha256,detail'
 
 
 class Refuse(Exception):
@@ -237,8 +237,9 @@ def sealed_rates(F, last_month, load):
 
 
 def prior_formal(log):
-    """D-238 ③：任何一列正式模式紀錄（含結果、未完成、拒絕、例外）即視為已用掉唯一一次正式判定。"""
-    return Path(log).is_file() and any(r.get('mode') == 'formal' for r in read_dicts(log))
+    """D-238 ③、D-239：已讀入淨值內容（stage＝post_read）的任何一列正式紀錄（結果、未完成、拒絕、例外）即用掉唯一一次正式判定；
+    讀入前的拒絕（stage＝pre_read：時間未到、參數錯、來歷核對只算檔案雜湊）不消耗。缺 stage 欄的列一律當作已消耗。"""
+    return Path(log).is_file() and any(r.get('mode') == 'formal' and r.get('stage') != 'pre_read' for r in read_dicts(log))
 
 
 def run(a, now, ctx):
@@ -307,7 +308,33 @@ def run(a, now, ctx):
         asm = json.loads(Path(a.assembly).read_text(encoding='utf-8'))
         if asm.get('files', {}).get('calendar.csv') != sha256_file(a.calendar) or asm.get('end') != E:
             raise Refuse(3, 'calendar_not_from_assembly')
-    raw, incomplete = {}, []
+    incomplete = []                                         # D-239：以下到讀入淨值內容之前的檢查都不消耗正式判定
+    rate_rev, rate_side = [], []
+    if synthetic:
+        rate_file, rate_months = a.rate_file, []
+    else:
+        rate_first, rate_months, rate_rev, rate_side = sealed_rates(a.forward, E[:7], bl.load_rate_monthly)
+        if [list(x) for x in benv.get('rate_sources') or []] != rate_months:
+            raise Refuse(3, 'rate_differs_from_bench', '對照序列與判定程式須用同一組逐月封存利率檔（D-238 ①）')
+        rate_file = None
+    IDX = pd.DatetimeIndex(days)
+    need = sorted({str(p) for p in (pd.PeriodIndex(IDX[:-1], freq='M') - 1)})        # rf_daily 用到的月份：t−1 日所屬月的前一月
+    if synthetic:
+        rm = bl.load_rate_monthly(rate_file)
+    else:
+        rm = pd.Series(list(rate_first.values()), index=pd.PeriodIndex(list(rate_first), freq='M'), dtype=float).sort_index()
+        if not rate_first:
+            incomplete.append('rate_file_missing')
+    have = {str(p) for p in rm.index}
+    miss = [m for m in need if m not in have]
+    if miss:                                                 # D-235 ③：評估窗任一日 rf 缺值 → 未完成（不以沿用補值）
+        incomplete.append(f'rf_missing_months:{",".join(miss[:6])}')
+    tv = benv.get('tail_untraded_days')                      # fwd_bench 記的是尾端停牌日的日期清單
+    if benv.get('window_A_end') != E or not isinstance(tv, list) or tv != days[len(days) - len(tv):] or len(tv) >= len(days) - 1 \
+            or benv.get('window_B_end') != days[len(days) - 1 - len(tv)]:
+        raise Refuse(4, 'tail_untraded_inconsistent', 'BENCH_ENV 的甲乙窗紀錄與評估日不符（讀入前）')
+    ctx['stage'] = 'post_read'                               # D-239：從這裡開始讀入淨值檔內容；之後任何結果（含未完成、拒絕、例外）都消耗唯一一次
+    raw = {}
     for k, p in files.items():
         rows = read_rows(p)
         if not rows or ','.join(rows[0]) != HDR[k]:
@@ -326,37 +353,17 @@ def run(a, now, ctx):
     if tr0 != [r[-1] for r in raw['bvol']] or set(tr0) - {'0', '1'}:
         raise Refuse(4, 'e50_traded_differs')
     tail = len(tr0) - len(''.join(tr0).rstrip('0'))
-    if tail != int(benv.get('tail_untraded_days', -1)) or benv.get('window_A_end') != E or tail >= len(days) - 1:
+    if tail != len(tv):
         raise Refuse(4, 'tail_untraded_inconsistent')
     E_B = days[len(days) - 1 - tail]
     if benv.get('window_B_end') != E_B:
         raise Refuse(4, 'window_B_end_inconsistent')
-    rate_rev, rate_side = [], []
-    if synthetic:
-        rate_file, rate_months = a.rate_file, []
-    else:
-        rate_first, rate_months, rate_rev, rate_side = sealed_rates(a.forward, E[:7], bl.load_rate_monthly)
-        if [list(x) for x in benv.get('rate_sources') or []] != rate_months:
-            raise Refuse(3, 'rate_differs_from_bench', '對照序列與判定程式須用同一組逐月封存利率檔（D-238 ①）')
-        rate_file = None
     out = dict(format='GOV07C-JUDGE-1', mode=ctx['mode'], base_day=B, eval_day=E, k=K_REGISTERED, alpha=ALPHA, h0=h0, h_V=hV, sigma_star=float(par['sigma_star']),
                tail_untraded_days=tail, window_B_end=E_B, judge_sha256=sha256_file(__file__), benchlib_sha256=BENCHLIB_SHA256, mtlib_sha256=MTLIB_SHA256,
                inputs={k: sha256_file(p) for k, p in files.items()} | dict(bench_env=sha256_file(B_DIR / 'BENCH_ENV.json'), params=hashlib.sha256(pb).hexdigest(),
                                                                          calendar=sha256_file(a.calendar), rate=sha256_file(rate_file) if rate_file else None),
                closures_from_chain=sorted(clo) if not synthetic else None,
                rate_sources=rate_months, rate_revisions_disclosed=rate_rev, rate_revised_area=rate_side)
-    IDX = pd.DatetimeIndex(days)
-    need = sorted({str(p) for p in (pd.PeriodIndex(IDX[:-1], freq='M') - 1)})        # rf_daily 用到的月份：t−1 日所屬月的前一月
-    if synthetic:
-        rm = bl.load_rate_monthly(rate_file)
-    else:
-        rm = pd.Series(list(rate_first.values()), index=pd.PeriodIndex(list(rate_first), freq='M'), dtype=float).sort_index()
-        if not rate_first:
-            incomplete.append('rate_file_missing')
-    have = {str(p) for p in rm.index}
-    miss = [m for m in need if m not in have]
-    if miss:                                                 # D-235 ③：評估窗任一日 rf 缺值 → 未完成（不以沿用補值）
-        incomplete.append(f'rf_missing_months:{",".join(miss[:6])}')
     if not synthetic:                                        # D-234 ⑩：評估日後 10 個交易日內
         dl = deadline_day(years, clo, E)
         out['deadline'] = dl or 'unchecked'
@@ -441,19 +448,19 @@ def main():
     now = utc.astimezone(dt.timezone(dt.timedelta(hours=8))).replace(tzinfo=None)    # 台北牆上時間
     if a.test_now:                                           # 只准合成模式（run 內檢查）；只能把時鐘往前撥
         now = min(now, dt.datetime.fromisoformat(a.test_now))
-    ctx = dict(mode='', E='', log=None)
+    ctx = dict(mode='', E='', log=None, stage='pre_read')
     stamp = utc.strftime('%Y-%m-%dT%H:%M:%SZ'); me = sha256_file(__file__)
     try:
         out = run(a, now, ctx)
-        log_row(ctx['log'], [stamp, out['mode'], out['eval_day'], 0, out['status'], me, ';'.join(out.get('incomplete', []))[:200]])
+        log_row(ctx['log'], [stamp, out['mode'], out['eval_day'], ctx['stage'], 0, out['status'], me, ';'.join(out.get('incomplete', []))[:200]])
         print('judged', out['mode'], out['status'])
     except Refuse as e:
         if ctx['log']:
-            log_row(ctx['log'], [stamp, ctx['mode'], ctx['E'], e.code, 'refused', me, f'{e.name} {e.detail}'[:200]])
+            log_row(ctx['log'], [stamp, ctx['mode'], ctx['E'], ctx['stage'], e.code, 'refused', me, f'{e.name} {e.detail}'[:200]])
         print('error', e.code, e.name); sys.exit(e.code)
     except Exception as e:                                   # noqa: BLE001
         if ctx['log']:
-            log_row(ctx['log'], [stamp, ctx['mode'], ctx['E'], 9, 'exception', me, type(e).__name__])
+            log_row(ctx['log'], [stamp, ctx['mode'], ctx['E'], ctx['stage'], 9, 'exception', me, type(e).__name__])
         print('error', 9, 'exception', type(e).__name__); sys.stderr.write(f'{e!r:.400}\n'); sys.exit(9)
 
 
