@@ -1,0 +1,77 @@
+{
+ "inputs": {
+  "nav_sha256": "2191c8dd3a5f260abea444446b9468f03a846eb00b4548e0280b82cb53216bd3",
+  "benchlib_sha256": "9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900",
+  "e50_sha256": "54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7",
+  "td_sha256": "eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738",
+  "rate_sha256": "9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba"
+ },
+ "train": {
+  "start_exclusive": "2008-01-02",
+  "end_inclusive": "2026-10-22",
+  "n_days": 4617,
+  "first": "2008-01-03",
+  "last": "2026-10-22"
+ },
+ "mon": {
+  "values": {
+   "sigma_star": 0.2261807932679025,
+   "h0": 1.0841173705851708,
+   "h_V": 1.2287089599451704
+  },
+  "hex": {
+   "sigma_star": "0x1.cf37e0308d447p-3",
+   "h0": "0x1.1588b74bb0569p+0",
+   "h_V": "0x1.3a8cab9f44453p+0"
+  }
+ },
+ "path2_judge_h_value": {
+  "h0": 1.0841173705851708,
+  "h_V": 1.2287089599451704,
+  "src": [
+   "same_benchmark",
+   "same_benchmark"
+  ],
+  "same_as_path1": true
+ },
+ "path3_own_math": {
+  "sigma_star": 0.2261807932679025,
+  "h0": 1.0841173705851708,
+  "h_V": 1.2287089599451704,
+  "rel_diff_vs_path1": {
+   "sigma_star": 0.0,
+   "h0": 0.0,
+   "h_V": 0.0
+  }
+ },
+ "compare_with_gov": {
+  "params_sha256": "0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4",
+  "keys": [
+   "h0",
+   "h_V",
+   "sigma_star"
+  ],
+  "keys_exact": true,
+  "per_key": {
+   "sigma_star": {
+    "gov": 0.2261807932679025,
+    "mon": 0.2261807932679025,
+    "hex_identical": true,
+    "rel_diff": 0.0
+   },
+   "h0": {
+    "gov": 1.0841173705851708,
+    "mon": 1.0841173705851708,
+    "hex_identical": true,
+    "rel_diff": 0.0
+   },
+   "h_V": {
+    "gov": 1.2287089599451704,
+    "mon": 1.2287089599451704,
+    "hex_identical": true,
+    "rel_diff": 0.0
+   }
+  },
+  "all_hex_identical": true
+ }
+}

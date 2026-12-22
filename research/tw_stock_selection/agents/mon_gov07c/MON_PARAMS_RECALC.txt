@@ -1,0 +1,99 @@
+MON_PARAMS_RECALC　數據稽核部：σ*、h₀、h_V 獨立重算（PREREG v0.4f 4.2 (c)；D-234 ⑦）
+==========================================================================================================
+日期：2026-12-22（台北）　撰寫：數據稽核部（MON）
+條文：governance/GOV07c_PREREG_DRAFT.txt v0.4f（54088223e61b）4.2 (a)～(e)。治理組凍結檔：governance/GOV07c_PARAMS.json（0536222b76e3）。
+做法：依條文自行寫程式（附於文末，另存 params_recalc.py；結果 PARAMS_RECALC.json）。**撰寫與執行時沒有讀 governance/GOV07c_params_calc.py，也沒有讀 GOV07c_PARAMS_CALC.txt。**
+  程式先把本部的數字寫檔，之後才打開治理組的凍結檔比對。只讀 4.2 (a) 指定的 V_MASK 歷史正式淨值與 benchlib v1.4 既有基準資料；沒有讀任何前推淨值。試驗數 +0。
+
+一、結論：**三個值逐位相同（float.hex() 相同，相對差 0）。4.2 (c) 的條件成立，可以把凍結檔雜湊寫入兩支程式。**
+------------------------------------------------------------------------------------------
+  | 參數 | 本部重算 | float.hex() | 治理組凍結檔 | 逐位相同 |
+  |---|---|---|---|---|
+  | σ* | 0.2261807932679025 | 0x1.cf37e0308d447p-3 | 0.2261807932679025 | 是 |
+  | h₀ | 1.0841173705851708 | 0x1.1588b74bb0569p+0 | 1.0841173705851708 | 是 |
+  | h_V | 1.2287089599451704 | 0x1.3a8cab9f44453p+0 | 1.2287089599451704 | 是 |
+  與 4.2 所列類比值（22.62%、1.0841、1.2287）四捨五入後相同。凍結檔恰為三個鍵，沒有多餘的鍵。
+
+二、本部怎麼算的（三條路徑，結果互相逐位相同）
+------------------------------------------------------------------------------------------
+  訓練段 (2008-01-02, 2026-10-22]：4,617 個交易日（2008-01-03～2026-10-22）。V_MASK 的日期與 benchlib 市場日曆在此段逐日相同（程式內斷言）；淨值檔第一列就是基期 2008-01-02。
+  路徑一（條文字面）：σ*＝benchlib.sigma_star_from_returns；基準以 Data(基期 2008-01-02) 建 b_0050、b_vol(σ*)，各去掉基期列；h＝σ*÷log_vol(基準於訓練段)。
+  路徑二（judge() 的訓練段算法）：直接呼叫 judge() 內算 h 的函式 _h_value，builder 的寫法與 judge() 相同；兩個 h 都走 same_benchmark 分支，與路徑一逐位相同。
+  路徑三（本部自己的算式）：對數報酬、樣本標準差（分母 n−1）、×√252，用標準庫 math 的 log1p 與 fsum 寫，不經 numpy 的標準差；三個值與路徑一相對差 0。
+  沒有取 judge() 的 realized_preoos、ex_post 變體，沒有算 BVOL_REF 的 h（照 4.2 (a)）。
+
+三、輸入檔雜湊（重算當時）
+------------------------------------------------------------------------------------------
+  V_MASK 淨值檔 nav_2008_2026_v3.csv.gz：2191c8dd3a5f…；benchlib_v14.py：9a2ff4711210…（與 fwd_bench、fwd_judge 寫死值相同）；
+  benchlib 預設三檔：0050 含息檔 54b94cda4e9a…、交易日檔 eb1b083c4bcd…、利率檔 9b5fbc55ac21…（與 fwd_bench 寫死值相同）。
+  提醒：這三個值依賴上列五個檔；任何一個檔之後被換，參數就不能重現。請治理組在 GOV07c_PARAMS_CALC.txt 記同一組雜湊（本部沒有打開那個檔，無法確認已記）。
+
+四、接下來
+------------------------------------------------------------------------------------------
+  資料組把 0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4 寫入 fwd_bench.SIGMA_STAR_SHA256 與 fwd_judge.PARAMS_SHA256（第一層改動），交本部核差異。
+  凍結檔內的數值型別是浮點數、沒有 synthetic 鍵，兩支程式現行的讀法都收得下（fwd_bench 要求 σ* 為 0.01～1.0 的浮點數）。
+
+五、本部的程式（params_recalc.py 全文）
+------------------------------------------------------------------------------------------
+#!/usr/bin/env python3
+"""MON 獨立重算 σ*、h₀、h_V（PREREG v0.4f 4.2 (a)～(e)）。依條文自行撰寫；撰寫與執行時沒有讀 governance/GOV07c_params_calc.py。
+只讀：V_MASK 歷史正式淨值（4.2 (a) 指定檔）與 benchlib v1.4 既有基準資料。不讀任何前推淨值。
+兩條算法路徑並列：
+  路徑一（條文字面）：benchlib.sigma_star_from_returns、Data(基期 2008-01-02)、b_0050、b_vol、log_vol。
+  路徑二（judge() 的訓練段算法）：benchlib._h_value（judge() 內算 h 的那個函式），builder 與 judge() L905～907 相同寫法。
+  另以本部自己的算式（math.log1p、math.fsum，不經 numpy 的標準差）重算三個對數波動，當作第三個對照。
+先把本部結果寫進 <輸出 json>，**之後**才打開治理組的 GOV07c_PARAMS.json 比對。
+用法：python3 -I -B params_recalc.py <輸出 json>"""
+import sys, json, math, hashlib
+from pathlib import Path
+R = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(R / 'benchmark'))
+sys.dont_write_bytecode = True
+import numpy as np, pandas as pd
+import benchlib_v14 as bl
+assert hashlib.sha256((R / 'benchmark/benchlib_v14.py').read_bytes()).hexdigest().startswith('9a2ff4711210')
+NAV = R / 'agents/s75_continuous_2008_2026/v3_2026-11-25_limit7/nav_2008_2026_v3.csv.gz'
+TS, TE = '2008-01-02', '2026-10-22'
+df = pd.read_csv(NAV, parse_dates=['date']).set_index('date')
+nav = df['V_MASK'].astype(float); r = (nav / nav.shift(1) - 1).iloc[1:]
+ts, te = pd.Timestamp(TS), pd.Timestamp(TE)
+Db = bl.Data(TS)
+cal = Db.IDX[(Db.IDX > ts) & (Db.IDX <= te)]
+seg = r[(r.index > ts) & (r.index <= te)]
+assert nav.index[0] == ts and seg.index.equals(cal), 'V_MASK 的日期與 benchlib 市場日曆在訓練段不逐日相同'
+
+
+def my_log_vol(x):
+    L = [math.log1p(float(v)) for v in x]; n = len(L); m = math.fsum(L) / n
+    return math.sqrt(math.fsum((v - m) ** 2 for v in L) / (n - 1)) * math.sqrt(252)
+
+
+# 路徑一
+sig, n_train = bl.sigma_star_from_returns(r, TS, TE)
+b0 = bl.b_0050(Db)['ret'].iloc[1:]; bv = bl.b_vol(Db, sig)['ret'].iloc[1:]
+win = lambda s: s[(s.index > ts) & (s.index <= te)]
+assert win(b0).index.equals(cal) and win(bv).index.equals(cal)
+h0_1 = sig / bl.log_vol(win(b0)); hV_1 = sig / bl.log_vol(win(bv))
+# 路徑二：judge() 的 _h_value（訓練段起點＝基期 → same_benchmark）
+base = Db.IDX[Db.t0]
+h0_2, src0 = bl._h_value(sig, lambda E: (bl.b_0050(E)['ret'].iloc[1:] if E is not None else b0), base, ts, te, Db)
+hV_2, srcV = bl._h_value(sig, lambda E, sg=sig: (bl.b_vol(E, sg)['ret'].iloc[1:] if E is not None else bv), base, ts, te, Db)
+# 第三個對照：本部算式
+sig_3 = my_log_vol(seg); h0_3 = sig_3 / my_log_vol(win(b0)); hV_3 = sig_3 / my_log_vol(win(bv))
+mine = dict(sigma_star=float(sig), h0=float(h0_1), h_V=float(hV_1))
+res = dict(inputs=dict(nav_sha256=hashlib.sha256(NAV.read_bytes()).hexdigest(), benchlib_sha256=hashlib.sha256((R / 'benchmark/benchlib_v14.py').read_bytes()).hexdigest(),
+                       e50_sha256=bl.file_sha256(bl.E50_FILE), td_sha256=bl.file_sha256(bl.TD_FILE), rate_sha256=bl.file_sha256(bl.RATE_FILE)),
+           train=dict(start_exclusive=TS, end_inclusive=TE, n_days=int(n_train), first=str(seg.index[0].date()), last=str(seg.index[-1].date())),
+           mon=dict(values=mine, hex={k: v.hex() for k, v in mine.items()}),
+           path2_judge_h_value=dict(h0=float(h0_2), h_V=float(hV_2), src=(src0, srcV), same_as_path1=(float(h0_2).hex() == float(h0_1).hex() and float(hV_2).hex() == float(hV_1).hex())),
+           path3_own_math=dict(sigma_star=sig_3, h0=h0_3, h_V=hV_3, rel_diff_vs_path1={k: abs(a / b - 1) for k, a, b in (('sigma_star', sig_3, sig), ('h0', h0_3, h0_1), ('h_V', hV_3, hV_1))}))
+out = Path(sys.argv[1]); out.write_text(json.dumps(res, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+print(json.dumps(res, ensure_ascii=False, indent=1))
+# ---- 到這裡本部的數字已寫檔；現在才打開治理組的凍結檔比對
+pf = R / 'governance/GOV07c_PARAMS.json'; pb = pf.read_bytes(); gov = json.loads(pb)
+cmp = dict(params_sha256=hashlib.sha256(pb).hexdigest(), keys=sorted(gov), keys_exact=sorted(gov) == ['h0', 'h_V', 'sigma_star'],
+           per_key={k: dict(gov=gov.get(k), mon=mine[k], hex_identical=(isinstance(gov.get(k), float) and float(gov[k]).hex() == mine[k].hex()),
+                            rel_diff=(abs(gov[k] / mine[k] - 1) if isinstance(gov.get(k), (int, float)) else None)) for k in mine})
+cmp['all_hex_identical'] = all(v['hex_identical'] for v in cmp['per_key'].values())
+res['compare_with_gov'] = cmp; out.write_text(json.dumps(res, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+print(json.dumps(cmp, ensure_ascii=False, indent=1))
