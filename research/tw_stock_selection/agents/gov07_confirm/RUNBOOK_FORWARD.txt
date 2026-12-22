@@ -119,20 +119,28 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
   D-243 M5 追加（利率包的鏈頭紀錄）：
     6. **MON 每月封利率包後，記一次鏈頭雜湊**（fwd_archive verify 印出的 head_manifest_sha256 與 chain_sha256、該月 _rate_ 包 MANIFEST sha256、
        當月 rate_sources〔鏈上各利率月與其利率檔 sha256〕），記在 **MON 自己的檔**（不放封存目錄 F 內，資料組不得寫）。
+       rate_sources 與 fwd_judge、fwd_bench 同一規則：取標籤 ≤ 該月的 _rate_ 包，各月取鏈上首次出現的利率檔 sha256（格式與 JUDGE.json 相同，免得假不符；D-259 S-b）。
     7. **評估時核對**：MON 每月所記的每一個鏈頭 MANIFEST sha256 都仍在現在的鏈上（依 prev 指標走得到；鏈被重寫則對不上），
        且判定程式 JUDGE.json／對照序列 BENCH_ENV 所記的 rate_sources 等於 MON 在評估月所記的那一份；任一不符 → 不執行判定，報總監。
+       做法：對每個 M 執行 fwd_archive verify --forward F --upto _rate_<M>，其 head_manifest_sha256 應等於 M 月所記（D-259 S-b）。
   評估日後時程（OPEN_ITEMS 54；AMEND 規格 v0.3 5.3 段 (a)(b)、9.5；D-251、D-252）：
     a. 評估日 E 之後每日 day（及每日組裝、進入點、seal）照常執行，直到判定完成（期限判定、window_closed、incomplete_close 都靠 day 寫入）。
     b. 所屬日 ≤ E 的待補列（C、E 兩類）須在 **E 後第 8 個實際交易日台北 24:00 前**補列並收件，或依 5.2 v0.3 段條件撤回（MON 收件；有疑義從嚴不撤回）。
     c. 同一時點是 ruleupd 的截止：其後 fwd_archive ruleupd 一律結束碼 2（程式以 EVAL_ANCHOR 與鏈上年度檔導出 E 與第 8 個交易日），期末組裝不含；
        被拒的公告與 RULECHECK_LOG 查到未提出者，MON 依 9.6 程序 8 從嚴處理並列於評估報告同一份揭露。
+    b′. E＋8 是 MON 掌握的目標時點，程式只對 ruleupd 強制。補列包到該列自己的期限（所屬日 D 後第 10 個實際交易日台北 24:00）前程式都照收；
+        過了 E＋8 仍要盡快補列或撤回，不得因此放著不處理（D-259 R1）。
+    b″. E＋8 之後才開立的待補列（例如上游在 E＋9 改寫所屬日 ≤ E 的日 K），同樣須在判定前結清（規格 5.3 v0.4 段）。
+    b‴. 判定期限＝E 後第 10 個實際交易日台北 24:00（fwd_judge）。有未結待補列時判定被擋（pre_read，不消耗）；到判定期限仍未結 → 記未完成（9.2 (h)、11.6）。
+        所屬日＝E 的 E 類列，期限與判定期限同一刻，必須補列或撤回；所屬日＜E 者到期由 day 自動關窗（window_closed）、照首見版。
     d. 期末組裝：fwd_inputs --end <E> --final（含鏈上全部補列包與 ruleupd）→ 進入點跑到 E → fwd_archive seal 追加 ok_amended（若與評估日原列不同）→
-       MON 重跑對照序列、發收件檔 → 判定（fwd_judge 核 ASSEMBLY.ruleupd＝鏈上全部，否則 3 ruleupd_not_applied；pre_read 不消耗）。
+       MON 重跑對照序列、發收件檔 → 步驟 7 鏈頭核對 → 步驟 4 記 JUDGE_LOG 雜湊 → 判定（fwd_judge 核 ASSEMBLY.ruleupd＝鏈上全部，否則 3 ruleupd_not_applied；
+       pre_read 不消耗）→ 步驟 4 判定後再記一次 JUDGE_LOG 雜湊。
   利率包月份標籤（D-243 M4、D-245）：_rate_<M> 於 M 月封存、內含截至 M−1 月資料；fwd_archive rate 拒收最後年月早於 M−1 的檔（最後年月只看臺灣銀行列，D-247 S1）。
     補封（月份漏封後補）：標籤照逐月連續取應封的 M，檔內最新年月可晚於 M−1，MON 收件檔另記 late_seal＝true、latest_data_month＝檔內最新月（兩欄須與檔相符，否則拒收）；
     不是補封時 late_seal 須缺或 false。收件檔一律 UTF-8 不含 BOM（帶 BOM 即拒收）。
 
-九、補列包（GOV07C-AMEND-1；governance/GOV07c_AMEND_SPEC.txt 1c0fde4e9de4；D-237 ③）與官方原始檔→日 K 轉檔
+九、補列包（GOV07C-AMEND-1；governance/GOV07c_AMEND_SPEC.txt 現行版 v0.5c 第一～八節，雜湊以登記文件所記為準；D-237 ③）與官方原始檔→日 K 轉檔
 ------------------------------------------------------------------------------------------
   適用：只 (C) 晚到事件（除權息、減資／面額變更參考價；**0050 事件除外，見限制**）與 (E) 首見日 K 確有官方出處的錯誤。
     (A)(B) 走 ruleupd（另案）、(D) 改程式常數、月營收、日曆、缺日 → 一律不得走補列包（amend --class 其他值 → 2）。
@@ -179,7 +187,7 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
     N4（D-248）：另核 0050 那一列在 rows_0050 規則（各欄逐字、只有 change 以數值比）下與首見日 K 完全相同（否則每筆真實 E 類更正都會停 7）；
     並確認含逗號的名稱（csv.writer 會加雙引號）——日 K 收件與組裝拒收含雙引號的檔（N2），若真實官方名稱含逗號，轉出的檔會被拒，須報總監。方向欄只認欄名含「漲跌」且含「+」、不是價差欄本身；找不到不乘號（規則版 GOV07C-CONVERT-RULES-2）。
 
-十、(A)(B) 規則表更新 ruleupd（GOV07C-RULEUPD-1；AMEND 規格 v0.3 第九節；D-250、D-251 M3、D-252）
+十、(A)(B) 規則表更新 ruleupd（GOV07C-RULEUPD-1；AMEND 規格現行版 v0.5c 第九節；D-250、D-251 M3、D-252～D-257）
 ------------------------------------------------------------------------------------------
   適用：只 (A) deadline_exceptions.csv、(B) ins15_list.csv（登記版＝基準包 _init 內的第 0 版）。前推期間兩表經組裝目錄給引擎（forward_entry 改 cslib.REV_DEADLINE_DIR）。
   固定查核（9.1a、D-252 ①）：每月兩次——slot 1＝當月第 1 個實際交易日、slot 2＝當月 10 日（含）以前最後一個實際交易日（依登記日曆，不讀 (A)(B) 表）——
