@@ -184,7 +184,7 @@ benchmark/BENCHMARK_SPEC.txt v1.5、benchmark/COST_RULES.txt、agents/mix07/SUCC
  K6 暖機：斷言 2016-01-29 的合格股票數 ≥ 50（只印檔數）；記錄合格股票 < 20 而不建籃（4.3）的次數。
  K7 train.py --dry、validate.py --dry：分數換成亂數（seed 207），輸出放 scratchpad/n07/dry，只測程式路徑；乾跑結果檔結構檢查後即刪（N04 FINDINGS 1.1 教訓）；
     --dry 下不得用真實 D_MA200B 狀態算任何 off 期間報酬（關掉第八節 b）。
- K8 以 grep 檢查 n07 全部程式不含 results.json（N04 目錄）、results_train.json、main_navs.csv.gz、bvol_judge.json 等檔名（見第十二節）。
+ K8 以 grep 檢查 n07 全部程式不含 n04_regime_base/results、n04_regime_base/main_navs、n04_regime_base/bvol_judge 路徑字串（見第十二節；MON R2-S1；agents/long_timing/results.json 的 K4 讀取不在此限）。
  任何一項不符 → 停止、不報結果、回報總監。
 
 十、停損條件（任一成立就停在 0 格；PREREG 定版後已登記 2 格依 D-223 ③ 前例照計入正式 N）
