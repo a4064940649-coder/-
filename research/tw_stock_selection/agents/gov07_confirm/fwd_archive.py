@@ -83,6 +83,8 @@ INPUT_LOG（S4）：寫包時先寫 INPUT_LOG.pending.csv，再把暫存目錄�
             (A)(B) 規則表更新 _ruleupd_<A|B>_<v>（GOV07C-RULEUPD-1；AMEND 規格第九節、D-250、D-251）：v 自 1 連號、只增；只准尾端新增列或原位更正
             （更正列須在某筆出處的 rows 列出序號）、刪列拒絕；出處機關限主管機關、證交所、櫃買中心、公開資訊觀測站；effective_signal_date 由程式導出；
             MON 收件 kind ruleupd、date＝effective_signal_date、pack＝包名、evidence_sha256＝ruleupd 物件（不含 mon_receipt）的 canon sha256；寫 RULEUPD_LOG.csv
+  ruleupd-replay --forward F --pack <包名> --old <舊輸出> --new <F/outputs_ruleupd/<包名>/new> --new-assembly <json> --prefix-detail <fwd_prefix 細節 json>
+            逾時 ruleupd 的新舊並列（9.4、D-253 ①）：寫 old.json 與 RULEUPD_REPLAY_LOG.csv；前綴不是含本包的 PASS_B 或第一個不同日早於生效訊號日 → 7；不得重記
   rulecheck --forward F --month YYYY-MM --slot 1|2 --scope <JSON list> --found <JSON list> --checker <查核人>
             每月兩個固定日（D-252 ①：slot 1＝當月第 1 個實際交易日、slot 2＝當月 10 日（含）以前最後一個實際交易日；依登記日曆，不讀 (A)(B) 表）
             全面查核紀錄 RULECHECK_LOG.csv（只增、依序、沒有變動也寫；規格 9.1a）
@@ -1051,8 +1053,41 @@ def cmd_ruleupd(a):
             files.append((nm_, eb, 'evidence/'))
     msha, _ = write_pack(F, name, 'ruleupd', files, dict(ruleupd=ru, notes=[]), ch[-1][3], now)
     append(F / 'RULEUPD_LOG.csv', RULEUPD_COLS, [name, T, v, ru['prev_table_sha256'], ru['new_table_sha256'], eff, str(ru['sealed_before_effect']).lower(), msha, now, rsha])
-    tail = '' if ru['sealed_before_effect'] else f'\n逾時（封存晚於 {eff} 訊號截止）：照 9.4 自 {eff} 起以新組裝重播、新舊並列（前綴第一個不同日不得早於 {eff}）'
+    tail = '' if ru['sealed_before_effect'] else f'\n逾時（封存晚於 {eff} 訊號截止）：照 9.4 自 {eff} 起以新組裝重播、新舊並列（fwd_archive ruleupd-replay；前綴第一個不同日不得早於 {eff}）'
     return f'ruleupd {name} {msha} effective {eff}' + tail
+
+
+RULEUPD_REPLAY_COLS = 'pack,effective_signal_date,replay_old_dir,replay_new_dir,replay_old_nav_sha256,replay_new_nav_sha256,prefix_status,prefix_first_diff_date,prefix_detail_sha256,written_utc'
+
+
+def cmd_ruleupd_replay(a):
+    """9.4（D-253 ①）：逾時（sealed_before_effect＝false）ruleupd 的新舊並列，比照 amend-replay。新重播輸出須在 <F>/outputs_ruleupd/<包名>/new/、組裝含本包；
+    舊輸出只記路徑與逐檔 sha256（old.json，不複製不改）；前綴檢查（fwd_prefix surge --forward F）須為 PASS_B、本包列在 L0 ruleupd_packs，且 L1、L2 第一個不同日
+    不早於 effective_signal_date，否則記一列並停（7）報 MON。紀錄寫 RULEUPD_REPLAY_LOG.csv（只增；同一包不得重記）。新結果為判定序列所用（D-196 ⑥）。"""
+    F = Path(a.forward); now = utcnow(a.now); P = a.pack
+    lg = [r for r in read_rows(F / 'RULEUPD_LOG.csv') if r['pack'] == P]
+    if not lg:
+        raise ArchiveError(f'RULEUPD_LOG 沒有 {P}')
+    eff = lg[0]['effective_signal_date']
+    base = (F / 'outputs_ruleupd' / P).resolve(); new = Path(a.new).resolve(); old = Path(a.old).resolve()
+    if new != base / 'new' or not (new / 'nav.csv').is_file() or not (old / 'nav.csv').is_file():
+        raise ArchiveError('新重播輸出須在 outputs_ruleupd/<包名>/new/，新舊兩邊都須有 nav.csv')
+    if (base / 'old.json').exists() or any(r['pack'] == P for r in read_rows(F / 'RULEUPD_REPLAY_LOG.csv')):
+        raise ArchiveError(f'{P} 已記過新舊並列（只追加）')
+    asm = json.loads(Path(a.new_assembly).read_text(encoding='utf-8')); env = json.loads((new / 'ENV.json').read_text(encoding='utf-8'))
+    if env.get('assembly_sha256') != sha_f(a.new_assembly) or P not in [x[0] for x in asm.get('chain', [])] or P not in [x[0] for x in asm.get('ruleupd') or []]:
+        raise ArchiveError('新重播的組裝不含本 ruleupd，或 ENV.json 所記組裝雜湊不符')
+    db = Path(a.prefix_detail).read_bytes(); det = json.loads(db)
+    files = {x.relative_to(old).as_posix(): sha_f(x) for x in sorted(old.rglob('*')) if x.is_file()}
+    ob = (json.dumps(dict(format='GOV07C-RULEUPD-OLD-1', pack=P, old_dir=str(old), files=files), ensure_ascii=False, indent=1, sort_keys=True) + '\n').encode('utf-8')
+    with open(base / 'old.json', 'xb') as fh:
+        fh.write(ob)
+    st = det.get('status', '')
+    fd = min([x for x in ((det.get('L1') or {}).get('first_diff_date'), (det.get('L2') or {}).get('first_diff_date')) if x], default='')
+    append(F / 'RULEUPD_REPLAY_LOG.csv', RULEUPD_REPLAY_COLS, [P, eff, str(old), str(new), files['nav.csv'], sha_f(new / 'nav.csv'), st, fd, sha_b(db), now])
+    if st != 'PASS_B' or P not in (det.get('L0') or {}).get('ruleupd_packs', []) or (fd and fd < eff):
+        return f'ruleupd_replay {P} 前綴檢查 {st}、第一個不同日 {fd or "無"}（須為含本包的 PASS_B 且不早於 {eff}）：停下報 MON（草稿 9.1 第二層程式錯誤程序）', 7
+    return f'ruleupd_replay {P} PASS_B old_nav {files["nav.csv"][:12]} new_nav {sha_f(new / "nav.csv")[:12]}'
 
 
 def rulecheck_fixed_day(cal, M, slot):
@@ -1581,6 +1616,10 @@ def main():
     for k in ('--forward', '--table', '--file', '--sources'):
         p.add_argument(k, required=True)
     p.add_argument('--receipt'); p.add_argument('--preview', action='store_true'); p.add_argument('--now')
+    p = sub.add_parser('ruleupd-replay')
+    for k in ('--forward', '--pack', '--old', '--new', '--new-assembly', '--prefix-detail'):
+        p.add_argument(k, required=True)
+    p.add_argument('--now')
     p = sub.add_parser('rulecheck')
     for k in ('--forward', '--month', '--slot', '--scope', '--found', '--checker'):
         p.add_argument(k, required=True)
@@ -1599,7 +1638,7 @@ def main():
     code = 0
     try:
         out = dict(sync=cmd_sync, init=cmd_init, yearcal=cmd_yearcal, closure=cmd_closure, rate=cmd_rate, day=cmd_day, revsnap=cmd_revsnap, seal=cmd_seal,
-                   verify=cmd_verify, amend=cmd_amend, ruleupd=cmd_ruleupd, rulecheck=cmd_rulecheck, **{'amend-withdraw': cmd_amend_withdraw, 'amend-replay': cmd_amend_replay})[a.cmd](a)
+                   verify=cmd_verify, amend=cmd_amend, ruleupd=cmd_ruleupd, rulecheck=cmd_rulecheck, **{'amend-withdraw': cmd_amend_withdraw, 'amend-replay': cmd_amend_replay, 'ruleupd-replay': cmd_ruleupd_replay})[a.cmd](a)
         if isinstance(out, tuple):
             out, code = out
         print(out)

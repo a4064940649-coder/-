@@ -460,3 +460,8 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
      test_amend 11／11；test_phase2 7／7；fwd_guard 四支通過。test_forward_entry 未跑（另排）。
   未做／限制：9.4 逾時重播的 RULEUPD_REPLAY_LOG 寫入指令（比照 amend-replay）未實作，RUNBOOK 第十節記由 MON 手記；ruleupd 截止以 fwd_archive 內 EVAL_ANCHOR 導出，
      須與 fwd_judge 同值（登記時一併鎖）；rulecheck 只記錄，「查到一律提出」由 MON 核。fwd_inputs、fwd_judge 改動須 MON 差異核對、重組裝並重鎖（D-250 ②）。
+  D-253（台北 11:30～11:40）：①fwd_archive 新指令 ruleupd-replay（比照 amend-replay：新輸出須在 outputs_ruleupd/<包名>/new/、組裝 chain 與 ruleupd 都含本包、
+     ENV.assembly_sha256 相符；寫 old.json〔GOV07C-RULEUPD-OLD-1〕與 RULEUPD_REPLAY_LOG.csv〔pack,effective_signal_date,replay_old_dir,replay_new_dir,
+     replay_old_nav_sha256,replay_new_nav_sha256,prefix_status,prefix_first_diff_date,prefix_detail_sha256,written_utc〕；不是含本包的 PASS_B 或第一個不同日早於生效訊號日 → 7；
+     同一包不得重記 → 2）；RUNBOOK 第十節改用指令。②「10 日前」含當天：照現行。③test_ruleupd r7 核 fwd_archive 與 fwd_judge 的 EVAL_ANCHOR 同值。
+     test_ruleupd 9／9（加 r9 ruleupd-replay；r1 對照版改釘 ruleupd 實作前的 commit ff0ad2c4〔fwd_inputs 6892a570d8e7〕，因 HEAD 已是新版）；test_amend 11／11；fwd_guard 通過。

@@ -191,6 +191,9 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
     5. 同一指令去掉 --preview、加 --receipt → 封存 inputs/_ruleupd_<表>_<v>/、RULEUPD_LOG.csv 一列。每包記入 DECISIONS（不附判定量）。
   組裝：每日組裝用止日那個每日包之前已封存的最後一版；期末組裝加 --final 用鏈上全部最後一版；ASSEMBLY.json 有用到時記 ruleupd 欄。
   前綴檢查：fwd_prefix 由 RULEUPD_LOG 導出清單；生效訊號日 ≤ 前一次止日的 ruleupd 歸 PASS_B（第一個不同日不得早於生效訊號日），生效日在後的不影響前段。
-  逾時（sealed_before_effect＝false；9.4）：自 effective_signal_date 起以新組裝整段重播、與逾時前最後一次每日輸出並列於 F/outputs_ruleupd/<包名>/、前綴須 PASS_B；
-    **RULEUPD_REPLAY_LOG 的寫入指令本版尚未實作**（比照 amend-replay，待補；在此之前由 MON 手記並列兩份輸出的 nav sha256 與前綴細節雜湊）。
+  逾時（sealed_before_effect＝false；9.4；D-253 ①）：以新組裝（含本包）整段重播 → 進入點輸出到 F/outputs_ruleupd/<包名>/new/
+    → fwd_prefix surge --prev <逾時前最後一次每日輸出> --cur <new> … --forward F（須 PASS_B、本包列在 L0 ruleupd_packs）
+    → fwd_archive ruleupd-replay --forward F --pack <包名> --old <舊輸出> --new F/outputs_ruleupd/<包名>/new --new-assembly <ASSEMBLY.json> --prefix-detail <細節 json>
+    （寫 old.json 與 RULEUPD_REPLAY_LOG.csv；不是含本包的 PASS_B、或 L1／L2 第一個不同日早於 effective_signal_date → 結束碼 7，照 9.1 第二層程式錯誤程序報 MON；
+    同一包不得重記）。新結果為判定序列所用（D-196 ⑥）；逾時本身不結案。
   截止：評估日後第 8 個實際交易日台北 24:00（第八節 c）。

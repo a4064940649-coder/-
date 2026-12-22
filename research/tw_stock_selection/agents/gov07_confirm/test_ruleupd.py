@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """GOV07c 確認題　(A)(B) 規則表更新 ruleupd（GOV07C-RULEUPD-1；AMEND 規格 v0.3 第九節、D-250、D-251 M3、D-252）的合成測試。
 只用合成資料（synth_gen.py → synth_upstream.py 的合成上游）；不跑引擎（前綴檢查用手寫的合成輸出目錄）；不連網。
-  r1 沒有 ruleupd：新版 fwd_inputs 與 git HEAD 版對同一封存組出的目錄逐檔相同（ASSEMBLY.json 只差 assembler_sha256）；--final 與每日組裝逐位元相同
+  r1 沒有 ruleupd：新版 fwd_inputs 與 ruleupd 實作前的版本（commit ff0ad2c4，6892a570d8e7）對同一封存組出的目錄逐檔相同（ASSEMBLY.json 只差 assembler_sha256）；--final 與每日組裝逐位元相同
   r2 ruleupd A：預覽 → MON 收件 → 封存、RULEUPD_LOG、effective_signal_date 由程式導出；每日組裝不含止日那包之後封存者、--final 含；次日每日組裝含
   r3 封存拒絕：表不是 A／B、刪列、更正列沒有對到出處、與前一版相同、含雙引號、出處機關不是官方、MON 收件 pack 不符；更正列有出處 → 收（B 表）
   r4 組裝拒絕（第一層）：跳號、包內多出兩表以外的檔、收件所引雜湊不符、row_diff 不符、prev_table_sha256 不是前一版；合法的第二版 → 收
   r5 seal：每日組裝封 ok 後，期末組裝（多 ruleupd）追加 ok_amended；同一組裝再封 → 2
   r6 前綴檢查：生效訊號日 ≤ D′ 的 ruleupd 由 RULEUPD_LOG 導出 → PASS_B；第一個不同日早於生效訊號日 → FAIL；不給 --forward → FAIL；RULEUPD_LOG 被改 → 2
-  r7 D-252 ②：評估日後第 8 個交易日台北 24:00 之後 ruleupd 一律拒收（2）；之前可收
+  r7 D-253 ③：fwd_archive 與 fwd_judge 的 EVAL_ANCHOR 同值；D-252 ②：評估日後第 8 個交易日台北 24:00 之後 ruleupd 一律拒收（2）；之前可收
+  r9 ruleupd-replay（D-253 ①）：不在 RULEUPD_LOG、組裝不含本包、重記 → 2；PASS_B → old.json＋RULEUPD_REPLAY_LOG；前綴 FAIL → 7
   r8 rulecheck（D-252 ①）：每月兩個固定日（當月第 1 個實際交易日、10 日（含）以前最後一個實際交易日）；未到固定日、跳序、重複、範圍缺機關 → 2
 用法：python3 -I -B test_ruleupd.py [--scratch <目錄>] [--keep]"""
 import sys, csv, json, shutil, hashlib, argparse, subprocess, time
@@ -136,10 +137,10 @@ def main():
     A1 = A0 + '2026-12,2027-01-11,2027-01-15,1,全體,合成：延長,合成資料\n'.encode()
 
     def r1_no_ruleupd_identical():
-        old = S / 'fwd_inputs_HEAD.py'
-        b = subprocess.run(['git', '-C', str(HERE), '--no-optional-locks', 'show', 'HEAD:./fwd_inputs.py'], capture_output=True, check=True,
+        old = S / 'fwd_inputs_pre_ruleupd.py'
+        b = subprocess.run(['git', '-C', str(HERE), '--no-optional-locks', 'show', 'ff0ad2c4:./fwd_inputs.py'], capture_output=True, check=True,
                            env=dict(fwd_inputs.GIT_ENV)).stdout
-        old.write_bytes(b)
+        old.write_bytes(b); assert hashlib.sha256(b).hexdigest()[:12] == '6892a570d8e7', '對照版＝ruleupd 實作前（D-248，commit ff0ad2c4）'
         wn, wo, wf = assemble(FW, E19, 'r1_new'), assemble(FW, E19, 'r1_old', prog=old), assemble(FW, E19, 'r1_final', final=True)
         fl = lambda w: sorted(p.relative_to(w).as_posix() for p in w.rglob('*') if p.is_file() and '/objects/' not in p.as_posix() and p.name != 'ASSEMBLY.json'
                               and '_blobs' not in p.as_posix())
@@ -150,7 +151,7 @@ def main():
         nf = len(fl(wn))
         for w in (wn, wo, wf):
             shutil.rmtree(w)
-        return f'止日 {E19}：新版與 HEAD 版組出 {nf} 檔逐位元相同、git tree {an["git_tree"][:12]} 相同，ASSEMBLY.json 只差 assembler_sha256、無 ruleupd 鍵；--final 逐位元相同'
+        return f'止日 {E19}：新版與實作前版（6892a570d8e7）組出 {nf} 檔逐位元相同、git tree {an["git_tree"][:12]} 相同，ASSEMBLY.json 只差 assembler_sha256、無 ruleupd 鍵；--final 逐位元相同'
 
     def r2_ruleupd_A():
         src = sources(FW, 'srcA.json', ['ann_R.pdf'])
@@ -259,6 +260,9 @@ def main():
     def r7_cutoff():
         import argparse as ap_
         tf = S / 'table_cut.csv'; tf.write_bytes(A1 + '2027-01,2027-02-10,2027-02-12,1,全體,合成三,合成資料\n'.encode())
+        import re as re_                                       # D-253 ③：fwd_archive 與 fwd_judge 的 EVAL_ANCHOR 同值（判定評估日與 ruleupd 截止同一來源）
+        ja = re_.findall(r"^EVAL_ANCHOR = '(\d{4}-\d{2}-\d{2})'", (HERE / 'fwd_judge.py').read_text(encoding='utf-8'), re_.M)
+        assert ja == [fwd_archive.EVAL_ANCHOR], (ja, fwd_archive.EVAL_ANCHOR)
         old = fwd_archive.EVAL_ANCHOR; fwd_archive.EVAL_ANCHOR = '2027-02-26'
         try:
             ch = fwd_archive.chain(FW); E, cut = fwd_archive.ruleupd_cutoff(ch)
@@ -271,7 +275,7 @@ def main():
                 assert e.code == 2 and '拒收 ruleupd' in str(e), e
         finally:
             fwd_archive.EVAL_ANCHOR = old
-        return f'（移錨點複本）評估日 {E}、第 8 個交易日 {cut}：台北 {cut} 23:59 → 收（預覽）；台北 {nxt(cut)} 00:00 → 2'
+        return f'EVAL_ANCHOR 兩支同值（{old}）；（移錨點）評估日 {E}、第 8 個交易日 {cut}：台北 {cut} 23:59 → 收（預覽）；台北 {nxt(cut)} 00:00 → 2'
 
     def r8_rulecheck():
         F8 = S / 'forward_rc'; shutil.copytree(FW, F8)
@@ -300,7 +304,29 @@ def main():
         shutil.rmtree(F8)
         return f'2027-02 固定日 slot 1＝{s1}、slot 2＝{s2}（10 日（含）以前最後一個交易日；合成日曆 2 月 2～10 日休市）、2027-03 兩固定日亦相符；未到固定日、範圍缺機關、重複、跳序 → 2；沒有變動也寫（none）、查到記 found'
 
-    for fn in (r1_no_ruleupd_identical, r2_ruleupd_A, r3_refusals, r4_forgery, r5_seal, r6_prefix, r7_cutoff, r8_rulecheck):
+    def r9_replay():
+        """D-253 ①：ruleupd-replay（比照 amend-replay）。"""
+        P = '_ruleupd_A_1'; base = FW / 'outputs_ruleupd' / P; base.mkdir(parents=True)
+        new = base / 'new'; shutil.copytree(S / 'p_good', new); w21 = st['w21']
+        env = jload(new / 'ENV.json'); env['assembly_sha256'] = sha(w21 / 'ASSEMBLY.json'); (new / 'ENV.json').write_text(json.dumps(env))
+        rp = lambda pack, nw, asm, det, ok: sh(*PY, AR, 'ruleupd-replay', '--forward', FW, '--pack', pack, '--old', S / 'p_prev', '--new', nw, '--new-assembly', asm,
+                                               '--prefix-detail', det, ok=ok)
+        rp('_ruleupd_A_7', new, w21 / 'ASSEMBLY.json', S / 'prefix_good.json', 2)                          # 不在 RULEUPD_LOG
+        rp(P, new, st['wd'] / 'ASSEMBLY.json', S / 'prefix_good.json', 2)                                   # 組裝不含本包
+        r = rp(P, new, w21 / 'ASSEMBLY.json', S / 'prefix_good.json', 0); assert 'PASS_B' in r.stdout
+        oj = jload(base / 'old.json'); assert oj['format'] == 'GOV07C-RULEUPD-OLD-1' and oj['files']['nav.csv'] == sha(S / 'p_prev' / 'nav.csv')
+        rp(P, new, w21 / 'ASSEMBLY.json', S / 'prefix_good.json', 2)                                        # 不得重記
+        P2 = '_ruleupd_B_1'; wfin = assemble(FW, days[20], 'r9_final', final=True)
+        assert [x[0] for x in jload(wfin / 'ASSEMBLY.json')['ruleupd']] == ['_ruleupd_A_1', P2]
+        b2 = FW / 'outputs_ruleupd' / P2; b2.mkdir(parents=True); new2 = b2 / 'new'; shutil.copytree(S / 'p_early', new2)
+        env = jload(new2 / 'ENV.json'); env['assembly_sha256'] = sha(wfin / 'ASSEMBLY.json'); (new2 / 'ENV.json').write_text(json.dumps(env))
+        r = rp(P2, new2, wfin / 'ASSEMBLY.json', S / 'prefix_early.json', 7); assert '停下' in r.stdout
+        lg = rows(FW / 'RULEUPD_REPLAY_LOG.csv')
+        assert [(x['pack'], x['prefix_status']) for x in lg] == [(P, 'PASS_B'), (P2, 'FAIL')] and lg[0]['effective_signal_date'] == EFF_A and lg[0]['replay_new_nav_sha256'] == sha(new / 'nav.csv')
+        assert lg[1]['prefix_first_diff_date'] == days[2]
+        return f'ruleupd-replay：不在 RULEUPD_LOG、組裝不含本包 → 2；PASS_B → old.json＋RULEUPD_REPLAY_LOG；重記 → 2；前綴 FAIL（第一個不同日 {days[2]}）→ 記一列並 7'
+
+    for fn in (r1_no_ruleupd_identical, r2_ruleupd_A, r3_refusals, r4_forgery, r5_seal, r6_prefix, r7_cutoff, r8_rulecheck, r9_replay):
         test(fn)
     nfail = sum(1 for r in RESULTS if r[1] == 'FAIL')
     print(f'\n彙總：{len(RESULTS) - nfail} PASS、{nfail} FAIL')
