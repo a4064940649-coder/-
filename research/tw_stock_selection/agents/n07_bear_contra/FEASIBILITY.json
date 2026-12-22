@@ -1,0 +1,125 @@
+{
+ "calendar": {
+  "file": "agents/data02_collect/trading_days_twse_2004_2026.txt",
+  "sha256": "6466220360b3422d64317547ab62c1663bd2701c9d16b291ac9bf9cf82c2a9f9",
+  "first": "2004-02-11",
+  "last": "2026-12-04",
+  "n_in_window": 2876
+ },
+ "daily_k": {
+  "clone": "raw/jb7k6295r7-bot_tw-stock-data",
+  "tree_path": "HEAD:data/universe/daily",
+  "n_files": 2904,
+  "first": "2015-01-05",
+  "last": "2026-12-03",
+  "n_in_window": 2876,
+  "cal_days_missing": 0,
+  "missing_list": [],
+  "non_cal_days": [],
+  "blobs_missing_locally": 0
+ },
+ "pool_month_end": {
+  "columns_required": [
+   "amount",
+   "change",
+   "close",
+   "date",
+   "high",
+   "low",
+   "market",
+   "open",
+   "stock_id",
+   "volume"
+  ],
+  "header_bad": [],
+  "n_month_ends": 142,
+  "liquid_proxy_min_train": 479,
+  "liquid_proxy_median_train": 652.5,
+  "liquid_proxy_min_valid": 619,
+  "liquid_proxy_median_valid": 925.0,
+  "common_min": 1544,
+  "common_max": 1980
+ },
+ "taiex_n04": {
+  "file": "/home/user/-/research/tw_stock_selection/agents/integrate_o6/data/taiex_twii.csv",
+  "sha256": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "first": "1999-01-05",
+  "last": "2026-10-22",
+  "cal_days_missing_2015_2026": 0,
+  "missing_list": [],
+  "close_nan": 0
+ },
+ "taiex_cslib": {
+  "file": "/home/user/jonatw/finlab-txd/data/raw/taiex_twii.csv",
+  "sha256": "648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20",
+  "first": "1999-01-05",
+  "last": "2026-10-22",
+  "cal_days_missing_2015_2026": 0,
+  "missing_list": [],
+  "close_nan": 0
+ },
+ "e50_official": {
+  "file": "raw/e50_tr_official/etf_0050_tr.csv",
+  "sha256": "ecfdd7538becb4c2cbcc80626dd4e9e8e7a8426e92c5c9c1a85ab3a942f21e7c",
+  "columns": [
+   "date",
+   "adj"
+  ],
+  "first": "2015-01-05",
+  "last": "2026-12-11",
+  "cal_days_missing": 5,
+  "missing_list": [
+   "2025-06-11",
+   "2025-06-12",
+   "2025-06-13",
+   "2025-06-16",
+   "2025-06-17"
+  ]
+ },
+ "a13rate": {
+  "file": "raw/ext_macro/cbc/10359_五大銀行存放款利率歷史月資料/A13Rate.csv.gz",
+  "sha256": "9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba",
+  "n_lines": 1509,
+  "header": "﻿銀行,年月,活期存款-固定,活期存款-機動,活儲存款-固定,活儲存款-機動,定存利率-一個月-固定,定存利率-一個月-機動,定存利率-三個月-固定,定存利率-三個月-機動,定存利率-六個月-固定,定存利率-六個月-機動,定存利率-九個月-固定,定存利率-九個月-機動,定存利率-一年期-固定,定存利率-一年期-機動,定存利率-二年期-固定,定存利率-二年期-機動,定存利率-三年期-固定,定存利率-",
+  "last_line_head": "華南銀行,11411,,0.705,,0.855,1.225,1.225,1.2"
+ },
+ "twt49u_dir": {
+  "path": "raw/twt49u/twse-exright",
+  "years": [
+   "2014",
+   "2026"
+  ],
+  "n_years": 13
+ },
+ "reduce_csv": {
+  "path": "raw/twse_reduce/twse_reduce_events.csv",
+  "exists": true,
+  "bytes": 13105
+ },
+ "rev_long": {
+  "path": "agents/o_pead_margin_surprise_low_attention/data/rev_long.parquet",
+  "exists": true,
+  "bytes": 3974721
+ },
+ "long_timing_results": {
+  "path": "agents/long_timing/results.json",
+  "exists": true,
+  "bytes": 628228,
+  "has_main_D_MA200B_events": true
+ },
+ "benchlib": {
+  "path": "benchmark/benchlib.py",
+  "exists": true,
+  "bytes": 63639
+ },
+ "n04lib": {
+  "path": "agents/n04_regime_base/n04lib.py",
+  "exists": true,
+  "bytes": 12355
+ },
+ "s140lib": {
+  "path": "agents/s140_sbl_signal/s140lib.py",
+  "exists": true,
+  "bytes": 12338
+ }
+}
