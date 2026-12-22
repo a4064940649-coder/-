@@ -1,0 +1,41 @@
+GOV07c_PARAMS_CALC　確認題 σ*、h₀、h_V 正式值計算紀錄（治理組，2026-12-22；登記文件草稿 v0.4f 4.2；D-234 ⑦）
+==========================================================================================================
+狀態：治理組算出、**待 MON 獨立重算**（4.2 (c)）。MON 重算三值逐位相同（float.hex）之前，不得把凍結檔雜湊寫入 fwd_bench／fwd_judge。
+      fwd_bench.SIGMA_STAR_SHA256 與 fwd_judge.PARAMS_SHA256 治理組**沒有改**（第一層改動，MON 重算相同後由資料組改、MON 核差異）。
+
+一、凍結檔
+  governance/GOV07c_PARAMS.json　sha256 0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4
+  內容（一行、結尾換行）：{"sigma_star": 0.2261807932679025, "h0": 1.0841173705851708, "h_V": 1.2287089599451704}
+  | 參數 | 值（repr） | float.hex() | 類比值（GOV07b R1） |
+  |---|---|---|---|
+  | sigma_star | 0.2261807932679025 | 0x1.cf37e0308d447p-3 | 22.62% |
+  | h0 | 1.0841173705851708 | 0x1.1588b74bb0569p+0 | 1.0841 |
+  | h_V | 1.2287089599451704 | 0x1.3a8cab9f44453p+0 | 1.2287 |
+  三值與 GOV07a_reachability_results.json 的 MASK 組（h_B0050、h_BVOL）及 MON_REVIEW_GOV07a 第一節的重算值相同（該兩處為同一算法的早先計算）。
+
+二、算法（照草稿 4.2 (a)；程式 governance/GOV07c_params_calc.py，sha256 5d8b62294e982a1fa3098e52b9670f7440db41b633f3080ebc07dce22b8f8ff4）
+  1. 讀 agents/s75_continuous_2008_2026/v3_2026-11-25_limit7/nav_2008_2026_v3.csv.gz 的 V_MASK 欄（首日 2008-01-02、末日 2026-10-22、4,618 日、無缺值）；
+     其日期與 benchlib 市場日曆在同段逐日相同（程式斷言）。
+  2. r＝V_MASK 日簡單報酬（去掉首日），4,617 日；σ*＝benchlib.sigma_star_from_returns(r, 2008-01-02, 2026-10-22)＝log(1＋r) 樣本標準差（ddof＝1）×√252。
+  3. 照 judge()：基期＝r 首日的前一個市場日＝2008-01-02；Db＝benchlib.Data(2008-01-02)；B-0050＝b_0050(Db)['ret'].iloc[1:]；B-VOL(σ*)＝b_vol(Db, σ*)['ret'].iloc[1:]。
+  4. h₀、h_V＝benchlib._h_value(σ*, 基準, 基期, 2008-01-02, 2026-10-22, Data(START))，兩者都走 same_benchmark 路徑（訓練段起點＝基期），即 σ*÷log_vol(基準於訓練段)。
+  5. 交叉核對（程式內斷言，皆逐位相同）：benchlib.vol_ratio_h（MULTIPLE_TESTING_SPEC 1.6 所列函式）；GOV07a_reachability.py build() 的寫法（Data(start=首日)、reindex）。
+  不取 realized_preoos、ex_post 變體；不算 BVOL_REF 的 h；不算任何策略績效或超額。
+
+三、輸入雜湊（計算時實測）
+  2191c8dd3a5f260abea444446b9468f03a846eb00b4548e0280b82cb53216bd3  agents/s75_continuous_2008_2026/v3_2026-11-25_limit7/nav_2008_2026_v3.csv.gz
+  063fab08d449c3b2c93905f7997e8a32e6512e9248cb2074f0e1cb42b2ed71e9  benchmark/benchlib.py（＝草稿 4.3 所列起草時實測值）
+  54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7  agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv（benchlib.E50_FILE）
+  eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738  raw/ext_ownership/trading_days.txt（benchlib.TD_FILE）
+  9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba  raw/ext_macro/cbc/…/A13Rate.csv.gz（benchlib.RATE_FILE；不影響 σ*、h）
+  環境：Python 3.13.18、numpy 2.5.3、pandas 3.0.5。
+
+四、執行紀錄
+  台北 2026-12-22 08:51 後執行一次（避開 08:00～08:50；早於 09:30），python3 -I -B GOV07c_params_calc.py --write，結束碼 0，數秒內完成。
+  讀過：V_MASK 歷史淨值檔與 benchlib 基準資料。**沒有讀**任何前推、實盤或網站淨值（agents/live_tracking、agents/o_forward_infra_live、agents/mix05/forward、
+  agents/c4a/forward、NEW-06*、MIX-07 forward、xq_scripts/site/state）。訓練段止於 2026-10-22，早於 2026-11-12（4.2 前段）。試驗數 +0。
+  同日 08:04 另以 python3 -I -B 只核對 V_MASK 日期與 benchlib 日曆是否一致（4,618 日相同），沒有算任何數值。
+
+五、MON 獨立重算建議做法（4.2 (c)）
+  不用本程式：以 benchlib.judge() 的訓練段算法自寫，或直接呼叫 benchlib._h_value；三值以 float.hex() 與上表比對；同時以 sha256 核凍結檔與 V_MASK 檔。
+  不同即停下報總監，不得擇一。
