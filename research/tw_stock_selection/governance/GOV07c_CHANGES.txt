@@ -898,3 +898,15 @@ v0.3 另讀：D-188、D-190；MON_REVIEW_GOV07c.txt；回測引擎鏈中與 E0 �
 待定處數：**11 處**（不變）。
 請 MON 核的治理組措辭：明講清單第 23 項白話（「期限後的換股日當晚」存營收、「官方事前公告的延後照常更新」）。
 留給總監：無新增。fwd_archive R1／W2～W4 改動與 RUNBOOK 重產排程由資料組辦，MON 審後鎖定，治理組再更新 1.4 (iv)。
+
+二十三、v0.4m→v0.4m-a（依 D-255 F1～F3；MON_REVIEW_RULEUPD2）
+==========================================================================================
+日期：2026-12-22。性質：純文書，試驗數 +0。未執行任何程式；未改程式、RUNBOOK、DECISIONS.md；沒有寫入「| OWNER-APPROVAL |」開頭的列。
+      **草稿第五節與 1.4 (iv) 逐位元組未動**（git show 切段比對）。AMEND 規格不升版號，改處標「v0.5a」。待定仍 11 處。
+改字本身已於 commit 08d951b1 提交；本節與草稿、OPEN_ITEMS 檔頭的版號紀錄於下一個 commit 補入。
+| 項 | 改處 | 檔案 | 舊（前 12 碼） | 08d951b1 後 |
+|---|---|---|---|---|
+| F1 | 9.8 (e) RULECHECK_LOG 欄位末尾補 late（與 fwd_archive RULECHECK_COLS 一致） | GOV07c_AMEND_SPEC.txt | fa912480867f | 3c97cdbff7b4 |
+| F2 | 規格 9.8 (h)：late 欄、第一列月份、(f)(g) 改為已實作（commit 7e81e4e4，MON 審過），fwd_archive 待 R2 修正審過後與九支一起鎖定；草稿 17.26 (o)：「資料組實作中」改為「已實作；fwd_archive 待 R2 修正後鎖定」 | GOV07c_AMEND_SPEC.txt、GOV07c_PREREG_DRAFT.txt | 草稿 2a4c5a8005eb | 草稿 c8d275b44075 |
+| F3 | 明講清單第 23 項補一句：官方撤回延後（期限改回較早日子）也一樣，新日子已過、當天資料沒有存、補不回來 | GOV07c_OWNER_DISCLOSURE_DRAFT.md | e1332b428154 | 50670748ab65 |
+本 commit 再改：草稿檔頭加 v0.4m-a 狀態一句 → 791c67378319…；OPEN_ITEMS 檔頭加一行 → 4224bb4381e3…；本檔加本節。AMEND 規格、明講清單本 commit 未再改（仍為 3c97cdbff7b4、50670748ab65）。
