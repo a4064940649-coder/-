@@ -1,0 +1,109 @@
+MON_REVIEW_AMEND　數據稽核部：補列包、官方原始檔轉日 K、利率包標籤與 fwd_judge 補列核對的差異核對與重鎖建議（D-246；D-241 規定）
+==========================================================================================================
+日期：2026-12-22（台北，09:30 後）　撰寫：數據稽核部（MON；替補稽核員）
+範圍：commit e82c677a、c1c6a146 在 agents/gov07_confirm/ 的改動——fwd_inputs 2c9e44deda68→ed22b04a6594（第一層）、fwd_archive 93f5a59ef9df→921a707c2732、
+      fwd_prefix 726f521eff39→140dbc542c7d、fwd_judge 4761c70b5b4f→ea6bbd042c0c（第一層）、fwd_official cbf66dcd66db（新）。工作目錄五檔雜湊與總監所給相同。
+依據：GOV07c_AMEND_SPEC.txt、D-237 ③、D-243、D-245、D-246；PROGRESS 第十六節。
+性質：讀 git diff 230f23ae..c1c6a146 全部改動與 fwd_official 全檔，加輕量合成測試（nice 19，全部只用 synth_gen／synth_upstream 的合成資料）：
+  - 資料組測試重跑：test_amend 8／8（21 秒）、test_judge 8／8（79 秒）；fwd_guard 對五支全部 PASS。
+  - 本部自寫 scratchpad/mon_amend/b1_test.py（合成上游＋fwd_archive day，約 1 分鐘）：見 B1。
+  - 舊版（2c9e44deda68，git show 取出）與新版 fwd_inputs 對同一合成封存目錄（14 個每日包、無補列包）組到 2027-01-21：
+    git tree 3f97357e7a43… 兩者相同；ASSEMBLY.json 只差新增 amends＝[] 與 assembler_sha256。
+  沒有執行引擎、進入點（forward_entry）、對照序列；沒有對真實或歷史淨值執行任何程式；沒有做 W1m 重組裝與 test_forward_entry（總監另排 12-23 08:00 前）。試驗數 +0。未改受審檔。
+
+一、結論：**有阻擋（B1～B3）。**改完後只審改動並重打 B1～B3，屆時可鎖定（仍待 W1m 重組裝與 test_forward_entry）。
+------------------------------------------------------------------------------------------
+  通過的部分：補列包只能 C／E 類、路徑白名單、old／new 雜湊、MON 收件、AMEND_LOG 導出、第二來源預設關閉、利率包 late_seal 與 BOM、沒有補列包時組裝結果不變，
+    都照規格與裁決實作，資料組測試與本部重打一致。
+  阻擋三項：
+    B1　上游只是改寫舊日事件檔的位元組（列內容不變），程式就會自動開 C 類待補列紀錄；若期限已過，**次日 day 自動寫 incomplete_close，本題以未完成結案、此後一律停 8**。
+        本部合成實測成立。
+    B2　E 類補列可以改到日 K 的 0050 那一列，但 0050 含息序列（e50_row）不跟著改，引擎與對照序列讀到的 0050 會不一致；程式沒有擋。
+    B3　評估日 E 的每日輸出封存之後、判定之前，若有所屬日 ≤ E 的補列包封存（期限 10 個交易日，最後幾天的補列必然落在 E 之後），
+        fwd_judge 要求「組裝含全部補列包」又要求「組裝雜湊＝SEALED_LOG 評估日那一列」，兩者不可能同時成立，SEALED_LOG 又不准同日第二列 → 判定永遠拒絕，到期記未完成。
+
+二、重點逐項核對
+------------------------------------------------------------------------------------------
+| 重點 | 判定 | 依據 |
+|---|---|---|
+| 只能 C／E 類 | 通過 | fwd_archive cmd_amend：class 不是 C、E → 2；fwd_inputs apply_amends：class 不在 (C, E) → 拒絕（test_amend a3、a5）。 |
+| 路徑白名單 | 通過 | 封存：C 只寫 twt49u_<D>、reduce_<D>，E 只寫 daily_<D>；組裝：C {twt49u_D, reduce_D}、E {daily_D}，別日檔、營收快照、其他路徑 → 拒絕；包內其他檔只准 evidence_*、mon_receipt_*（a5）。 |
+| old／new 雜湊 | 通過 | 組裝逐檔核 old_sha256＝套用前現行內容（原包或前一補列包；原本沒有＝null）、new_sha256＝包內檔；同日 n 從 1 連號；同路徑以鏈上最後一包為準（a5）。 |
+| MON 收件 | 通過 | 封存與組裝都核：恰一份、format、kind amend、date、pack、evidence_sha256＝amend 物件去掉 mon_receipt 後鍵排序緊湊 UTF-8 的 sha256（兩支 canon_sha 寫法相同）；收件檔帶 BOM → 拒（全部收件類別）。 |
+| 只能由 AMEND_LOG 導出 | 通過（附限制 S2） | fwd_prefix：手寫 --amend／--receipts → 2；清單只由 AMEND_LOG 導出且逐列核 MANIFEST 雜湊、所屬日、包內收件（不符 → 2）（a6）。 |
+| 偽造包能否繞過 | 部分（S2） | 不經 cmd_amend、直接寫上鏈的補列包＋偽造 MON 收件：**fwd_inputs 照樣套用、fwd_judge 照樣接受**（兩支都不讀 AMEND_LOG）；擋得住它的是 fwd_prefix（不在 AMEND_LOG → 不涵蓋 → FAIL）。要同時偽造 AMEND_LOG 才過每日前綴檢查——與 17.26 (d)「連 MON 收件檔一起重寫」屬同一類殘餘。 |
+| 期限自動判定 | 通過，但見 B1 | deadline_of：D 後第 10 個實際開市日（年度檔扣補記）；deadline_check 在 day 與 amend 開頭跑，台北日期晚於期限 → C incomplete_close（day 此後一律 8）、E window_closed；導不出期限（下一年度檔未封）→ 只印、不判（a4）。 |
+| fwd_judge amend_not_applied | 程式照 D-246 ① 寫對；與 SEALED_LOG 規則衝突，見 B3 | archive_chain 認得 <D>.amend<n>；ASSEMBLY.amends 的（名稱, MANIFEST sha256）依鏈序＝鏈上所屬日 ≤ E 的全部補列包，否則 3（讀入前、不消耗）。所屬日 > E 的包不要求（test_judge j6）。fwd_bench 不含 fwd_judge 雜湊、sealed_rates 本來接受補列包，不須同步（f21056cf18c6 不變）。 |
+| 利率包 late_seal、BOM | 通過（附 S1） | 最後年月早於 M−1 → 2；晚於 M−1 須收件 late_seal＝true 且 latest_data_month＝檔內最新月；非補封不得記 late_seal；利率檔帶 BOM 由「銀行,年月,」開頭檢查擋（4）；收件檔帶 BOM → 2（a8）。 |
+| fwd_official 轉檔規則 | 通過（附 S3） | 規則寫死在檔頭、只讀三個輸入、不連網、不 import 引擎；日期與 stat 必核；代號重複或跨市場 → 拒；沒有 0050 → 拒；不覆寫；紀錄記程式雜湊與三輸入雜湊。fwd_archive E 類核：轉檔程式雜湊＝現行檔、官方原始檔在出處清單、carry＝現行日 K。 |
+| 第二來源預設關閉 | 通過 | SECOND_SOURCE_APPROVED＝False；crosscheck 一律 2，核准後也仍 2（須改程式重審）。COMPARE_LOG 只寫上游改寫列。 |
+| 沒有補列包時組裝不變 | 通過（合成；真實 W1m 待 12-23） | 舊新兩版同一合成封存組出的 git tree 相同；程式路徑上 eff 為空時每一處都退回原讀法。 |
+| 0050 晚到事件停 7、C 只准多列 | 通過 | 照 D-246 ②③：e50 事件不同 → 7；新列含 0050 → 7；少列或改列 → 7。 |
+
+三、阻擋與建議改法
+------------------------------------------------------------------------------------------
+B1　事件檔只改位元組就自動結案（fwd_archive scan_late_events；第二層）。
+  事實：scan_late_events 以「路徑@blob」判斷是否已封存（含同名檔被改寫），不看列內容。期限以資料所屬日起算（規格 5.1）。
+  本部合成實測（b1_test.py）：封存 2027-01-04～01-21 後，上游把 exright/2027-01-11.csv 只改換行（\n→\r\n，列內容相同）：
+    01-22 day → 開 2027-01-11.C.1.json（期限 01-25）；01-26 day → DEADLINE_LOG incomplete_close、結束碼 8；01-27、01-28 day → 一律 8。
+  這時 cmd_amend 也補不了（重算後列相同 → 「沒有可補列的內容」），唯一出路是 MON 在期限前撤回；若改寫的是更早的檔，開紀錄當下就已逾期，次日即結案。
+  第三方上游整批重寫舊檔（換行、編碼、排序）就足以讓本題以未完成結案，這不是 9.2(c)「輸入未補齊」的情形。
+  建議改法：scan_late_events 對每個候選事件檔，先依所屬日以 fwd_events.exright_rows／reduce_rows（與 cmd_amend 同一算法）重算該日列，
+    與該日現行列（effective）相同 → 不開待補列紀錄，只在 COMPARE_LOG（或新紀錄）記一列 event_rewrite_same_rows；不同才開。
+    合成測試補：只改位元組 → 不開、不結案；改了列 → 照舊開。
+  另請總監確認（不屬本阻擋）：真正晚到的新事件在期限過後才被發現，現行設計次日即自動未完成（規格 5.1 以資料所屬日起算，嚴格讀法）。
+    這是一個由第三方上游事後補檔就觸發的結案事由，建議寫入已知限制並列入明講清單。
+
+B2　E 類補列改到 0050 列（fwd_archive cmd_amend E；fwd_inputs apply_amends）。
+  事實：E 類只核新日 K「有 0050 一列」，不核 0050 那一列與現行版是否相同。0050 含息當日列（e50_row）在每日封存時由當日日 K 的 0050 收盤算出並累積；
+    補列包只換 daily_<D>.csv，e50_row 不變，之後各日的累積狀態也不變。結果：日 K 的 0050 價格是更正版、0050 含息序列（引擎與對照序列都用）仍是首見版。
+  這與 D-246 ② 對 0050 晚到事件的處理（連動其後各日，一包一日補不到，停 7 報總監）是同一個問題，E 類沒有比照。
+  建議改法：cmd_amend E 類：新舊兩版的 0050 列（以 stock_id 欄找）不逐字相同 → 7 停下報總監；fwd_inputs apply_amends E 類同核（第一層防線，以 target_pack 原日 K 比）。
+    合成測試補一例。治理組同步規格 2.1 (E) 與已知限制。
+
+B3　評估日封存之後的補列包使判定無法執行（fwd_judge ＋ fwd_archive seal；第一層＋第二層）。
+  事實：fwd_archive seal 對同一止日只准一列 ok（重複 → 拒）；fwd_judge 要求 SEALED_LOG 評估日恰一列 ok、其 assembly_sha256＝所給 ASSEMBLY.json，
+    又（D-246 ①）要求 ASSEMBLY.amends＝鏈上所屬日 ≤ E 的全部補列包。評估日當晚封存的那一列，其組裝不可能含之後才封存的補列包。
+    所屬日在 E 前 10 個交易日內的補列，期限都晚於 E，正常程序就會落在這個空窗；E 本身的 E 類更正也是。
+    一旦發生：判定程式讀入前拒絕（不消耗）、又無法補正，到 11.6 期限記未完成。登記文件 3.6 v0.4h 段 (i)「期末重播須逐位重現 SEALED_LOG 評估日 nav」同樣做不到。
+  （判斷依據：讀 fwd_judge run() J1 段、D-246 ① 新句與 fwd_archive cmd_seal；未以引擎實測。）
+  建議改法（擇一，交總監裁；改後本部只審改動）：
+    (甲) fwd_archive seal 准許同一止日追加一列 status＝ok_amended，條件是新組裝的 amends 嚴格包含前一列組裝的 amends（列內記補列包名）、其餘鏈前段相同；
+         fwd_judge 改取評估日「最後一列」（ok 或 ok_amended），並仍要求其組裝 amends＝鏈上所屬日 ≤ E 的全部補列包。
+    (乙) 程序上規定判定前所屬日 ≤ E 的待補列紀錄全部結清，且以 (甲) 的追加列為判定序列；登記文件 3.6 (i) 改為「SEALED_LOG 評估日最後一列」。
+    本部建議 (甲)＋(乙) 的程序句；合成測試補：E 後封存補列包 → 追加列 → 判定照常；追加列漏掉某包 → amend_not_applied。
+
+四、建議（不擋）
+------------------------------------------------------------------------------------------
+S1　利率包「檔內最新年月」程式取全檔所有銀行的最大年月；登記文件 13.7 (b1) 寫的是「臺灣銀行列」。若其他銀行比臺灣銀行多一個月，檢查會過、所需月份卻缺（之後對照序列停 4）。
+    建議改成只取 銀行＝臺灣銀行 的列（與 benchlib.load_rate_monthly 同一過濾）。
+S2　偽造補列包的殘餘（第二節）寫入登記文件 17.26，並加 MON 評估時核對：AMEND_LOG 各列＝鏈上全部補列包＝ASSEMBLY.amends；MON 另存自己發出的 amend 收件檔清單（雜湊），
+    與鏈上包內收件逐一相符。
+S3　fwd_official 在真實官方檔上未演練。建議登記前做一次往返核對：取一個上游正確的日子，把證交所、櫃買原始檔轉檔，與首見日 K 在 CHECK_FIELDS（開高低收、成交量、成交值、市場）
+    逐欄比對須 0 不符（特別是成交量單位是股或張、漲跌方向欄的實際字樣）。另：若某回應沒有「漲跌(+/-)」欄，col 的第三組關鍵字「漲跌」會落到「漲跌價差」本身，
+    負值會被再乘一次 −1；建議方向欄只認含「+/-」或「+」的欄，找不到時不乘號。change 欄引擎不讀（LIMUP／LIMDN 由 REF 算），影響僅止於檔案內容。
+S4　fwd_inputs 檔頭「（別日的檔、營收快照、0050 列、其他路徑一律拒絕）」中的「0050 列」指的是 e50_row 路徑，不是日 K 內的 0050 列；建議改字以免誤讀（與 B2 一併）。
+S5　規格同步（治理組）：AMEND_SPEC 依 D-246 ②～⑦ 與本報告 B1～B3 改版後再鎖；1.4 (iv) 等重鎖後更新。
+
+五、雜湊（sha256 全碼；本部實測）
+------------------------------------------------------------------------------------------
+本輪受審版本（**因 B1～B3 暫不建議鎖定**；fwd_prefix、fwd_official 本身無阻擋，可隨下一輪一併鎖定）：
+  第一層
+    fwd_inputs.py     ed22b04a65942a62d11fbdb482a2bdd28cac9bb84fc94bf50bc5083be00d9c9e   （B2 須改）
+    fwd_judge.py      ea6bbd042c0c8bebde086ca90489621ad63de727e6a0e1b21344fad908f9cf91   （B3 須改）
+  第二層
+    fwd_archive.py    921a707c2732bf374bc3b3da48ae7da197cacbc4722a6d6e19966028125806e8   （B1、B2、B3 須改）
+    fwd_prefix.py     140dbc542c7d6135960c90e97f577f2f229feb01a74bbbff586fecf25713be76   （無須改）
+    fwd_official.py   cbf66dcd66db018456993774acbced9fe397b8ff903147e1916e1304ee5e3759   （無須改；S3 若採則會變）
+未變、維持 D-241 鎖定（本部重測相同）：
+    forward_entry.py  7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2
+    fwd_revenue.py    9be8bbb83b5039e89e4e8b7ec6d4ee4f9d5497a15e6f35be537691af9f899df4
+    fwd_bench.py      f21056cf18c6ad5c698fd353c0648546ae04c3bff95a3d5c50cc7f0b620ad7a3
+    fwd_events.py     a76a1bf25d85519c92724568f1dac38058ffafbd6af050af5a6c15407af9e789
+    fwd_guard.py      0a9badb015ac067e139d457f30a904818622d73086e10bff57f8ad42153d7a4f
+互相引用：fwd_judge 的 ENTRY_SHA256、BENCH_SHA256、PARAMS_SHA256 未變，仍等於上列與 GOV07c_PARAMS 0536222b76e3…。fwd_judge 改了，但 fwd_bench 不含其雜湊，不須連動。
+
+六、沒有做的
+------------------------------------------------------------------------------------------
+沒有執行引擎、進入點、對照序列；沒有對真實或歷史淨值執行判定或引擎；沒有做 W1m 重組裝（tree d2bbe7aa…）與 test_forward_entry（總監另排）。
+B2、B3 由讀程式判斷，未以合成引擎實測（需跑進入點，屬重運算）。fwd_official 未在真實官方檔上試轉。
