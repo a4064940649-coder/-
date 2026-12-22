@@ -484,3 +484,5 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
      涵蓋訊號日當晚之後、當日包封存前（及暫收期間）的空窗。test_ruleupd r13（併 MON 探針）：sJ 包未封存、台北 sJ 次日 08:30 撤回延後 → 預覽與封存都 7；
      sJ 當天台北 21:00 → 照收。r7 改用 B 表測截止（合成鏈沒有快照，A 表在移錨點的時點會被 R3 正確擋下）。
      test_ruleupd 13／13、test_amend 11／11、test_judge 8／8、test_phase2 7／7；fwd_guard 通過。
+  D-257（台北 12:12；不改 fwd_archive 等鎖定程式）：T1——test_ruleupd r7 保留 B 表兩例，另加 A 表（_ruleupd_A_1 加 2027-06 列）--now 期限日 16:00Z → 2、訊息含「拒收 ruleupd」；
+     S1——RUNBOOK 第十節寫明 A 表更新避開台北 22:00 至當晚快照完成，誤停 7 待快照完成後重送。test_ruleupd 13／13。

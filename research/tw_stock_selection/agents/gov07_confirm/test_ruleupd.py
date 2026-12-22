@@ -287,9 +287,16 @@ def main():
                 fwd_archive.cmd_ruleupd(ns(f'{cut}T16:00:00Z')); raise AssertionError('期限後應拒收')
             except fwd_archive.ArchiveError as e:
                 assert e.code == 2 and '拒收 ruleupd' in str(e), e
+            tA = S / 'table_cut_A.csv'                         # T1（D-257）：A 表期限後亦 2（期限拒收先於快照核對；合成鏈無快照，期限前會被 R3 擋成 7，不作對照）
+            tA.write_bytes((FW / 'inputs' / '_ruleupd_A_1' / 'deadline_exceptions.csv').read_bytes() + '2027-06,2027-07-10,2027-07-14,1,全體,合成：未來月份,合成資料\n'.encode())
+            nsA = ap_.Namespace(forward=str(FW), table='A', file=str(tA), sources=str(st['srcA']), preview=True, receipt=None, now=f'{cut}T16:00:00Z')
+            try:
+                fwd_archive.cmd_ruleupd(nsA); raise AssertionError('A 表期限後應拒收')
+            except fwd_archive.ArchiveError as e:
+                assert e.code == 2 and '拒收 ruleupd' in str(e), e
         finally:
             fwd_archive.EVAL_ANCHOR = old
-        return f'EVAL_ANCHOR 兩支同值（{old}）、BASE_ANCHOR 同值（RULECHECK 起始月 2027-02）；（移錨點）評估日 {E}、第 8 個交易日 {cut}：台北 {cut} 23:59 → 收（預覽）；台北 {nxt(cut)} 00:00 → 2'
+        return f'EVAL_ANCHOR 兩支同值（{old}）、BASE_ANCHOR 同值（RULECHECK 起始月 2027-02）；（移錨點）評估日 {E}、第 8 個交易日 {cut}：台北 {cut} 23:59 → 收（預覽）；台北 {nxt(cut)} 00:00 → 2；A 表（_ruleupd_A_1 加 2027-06 列）台北 {nxt(cut)} 00:00 → 2（期限拒收先於快照核對）'
 
     def r8_rulecheck():
         F8 = S / 'forward_rc'; shutil.copytree(FW, F8)
