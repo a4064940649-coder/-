@@ -270,7 +270,8 @@ def main():
 
     def r7_cutoff():
         import argparse as ap_
-        tf = S / 'table_cut.csv'; tf.write_bytes(A1 + '2027-01,2027-02-10,2027-02-12,1,全體,合成三,合成資料\n'.encode())
+        Bc = (FW / 'inputs' / '_ruleupd_B_1' / 'ins15_list.csv').read_bytes(); lr = Bc.decode().split('\n')[-2].split(','); lr[0] = '9999'
+        tf = S / 'table_cut.csv'; tf.write_bytes(Bc + (','.join(lr) + '\n').encode())   # 用 B 表（A 表另受 R1～R3 快照核對；本例只測截止）
         import re as re_                                       # D-253 ③：fwd_archive 與 fwd_judge 的 EVAL_ANCHOR 同值（判定評估日與 ruleupd 截止同一來源）
         ja = re_.findall(r"^EVAL_ANCHOR = '(\d{4}-\d{2}-\d{2})'", (HERE / 'fwd_judge.py').read_text(encoding='utf-8'), re_.M)
         assert ja == [fwd_archive.EVAL_ANCHOR], (ja, fwd_archive.EVAL_ANCHOR)
@@ -280,8 +281,8 @@ def main():
         try:
             ch = fwd_archive.chain(FW); E, cut = fwd_archive.ruleupd_cutoff(ch)
             act = [d for d in cal if d > E]; assert E == max(d for d in cal if d <= '2027-02-26') and cut == act[7], (E, cut)
-            ns = lambda now: ap_.Namespace(forward=str(FW), table='A', file=str(tf), sources=str(st['srcA']), preview=True, receipt=None, now=now)
-            pv = json.loads(fwd_archive.cmd_ruleupd(ns(f'{cut}T15:59:00Z'))); assert pv['pack'] == '_ruleupd_A_2'     # 台北 cut 23:59 → 仍收
+            ns = lambda now: ap_.Namespace(forward=str(FW), table='B', file=str(tf), sources=str(st['srcA']), preview=True, receipt=None, now=now)
+            pv = json.loads(fwd_archive.cmd_ruleupd(ns(f'{cut}T15:59:00Z'))); assert pv['pack'] == '_ruleupd_B_2'     # 台北 cut 23:59 → 仍收
             try:
                 fwd_archive.cmd_ruleupd(ns(f'{cut}T16:00:00Z')); raise AssertionError('期限後應拒收')
             except fwd_archive.ArchiveError as e:
@@ -429,7 +430,37 @@ def main():
         return (f'2027-01 期限延到 {dl}（訊號日 {sD}）→ 收 _ruleupd_A_2；封存到法定訊號日 {sJ} 未取快照；撤回延後（apply→0）使訊號日回到 {sJ}'
                 f'（≤ 最新已封存每日包）→ 預覽與封存都 7、不寫包、RULEUPD_LOG 不加列')
 
-    for fn in (r1_no_ruleupd_identical, r2_ruleupd_A, r3_refusals, r4_forgery, r5_seal, r6_prefix, r7_cutoff, r8_rulecheck, r9_replay, r10_now_formal, r11_snapshot_signal, r12_withdraw_delay):
+    def r13_snapshot_window():
+        """R3（D-256；併 MON 探針 r13）：新訊號日當晚取快照時點已過、該日包未封存 → 7；新訊號日當天台北 22:00 前 → 照收。"""
+        out = []
+        for tag, hh, ok in (('after', None, 7), ('before', 'T13:00:00Z', 0)):
+            F14 = S / f'forward_win_{tag}'; shutil.copytree(FW, F14)
+            ch = fwd_archive.chain(F14); tc = fwd_archive.table_calendar(F14, ch); LD0 = fwd_archive.last_day(ch)
+            sJ = fwd_archive.engine_signal_day(tc, '2027-01', fwd_archive.a_table_ext(A1))
+            dl = [x for x in cal if x > sJ][2]
+            Ad = A1 + f'2027-01,2027-02-10,{dl},1,全體,合成：延長,合成資料\n'.encode()
+            pv, r = ruleupd(F14, 'A', Ad, st['srcA'], now=f'{nxt(LD0)}T05:00:00Z', tag=f'dl_{tag}'); assert r.returncode == 0
+            for d in [x for x in cal if LD0 < x < sJ]:                                    # 封存到 sJ 前一天；sJ 依新排程不取快照
+                day(F14, d)
+            assert fwd_archive.last_day(fwd_archive.chain(F14)) < sJ
+            L = Ad.decode().split('\n'); g = L[-2].split(','); g[3] = '0'; L[-2] = ','.join(g); Aw = '\n'.join(L).encode()
+            src = sources(F14, f'srcWin_{tag}.json', ['ann_R.pdf'], rows_=[len(L) - 2])
+            now = f'{nxt(sJ)}T00:30:00Z' if hh is None else f'{sJ}{hh}'               # 台北 sJ 次日 08:30／sJ 當天 21:00
+            n_log = len(rows(F14 / 'RULEUPD_LOG.csv'))
+            pv, r = ruleupd(F14, 'A', Aw, src, ok=ok, now=now, tag=f'wd_{tag}')
+            if ok == 7:
+                assert pv is None and '取快照時點已過' in r.stdout and sJ in r.stdout, r.stdout
+                tf = S / f'table_A_wd_{tag}.csv'
+                r = sh(*PY, AR, 'ruleupd', '--forward', F14, '--table', 'A', '--file', tf, '--sources', src, '--now', now, '--receipt', 'none.json', ok=7)
+                assert len(rows(F14 / 'RULEUPD_LOG.csv')) == n_log and not (F14 / 'inputs' / '_ruleupd_A_3').exists()
+                out.append(f'sJ {sJ} 包未封存（最新封存 {fwd_archive.last_day(fwd_archive.chain(F14))}）、台北 {nxt(sJ)} 08:30 撤回延後 → 預覽與封存都 7、不寫包')
+            else:
+                assert pv['pack'] == '_ruleupd_A_3' and len(rows(F14 / 'RULEUPD_LOG.csv')) == n_log + 1
+                out.append(f'台北 {sJ} 21:00（未過 22:00）撤回延後 → 照收 _ruleupd_A_3（排程重產後當晚仍可取快照）')
+            shutil.rmtree(F14)
+        return '；'.join(out)
+
+    for fn in (r1_no_ruleupd_identical, r2_ruleupd_A, r3_refusals, r4_forgery, r5_seal, r6_prefix, r7_cutoff, r8_rulecheck, r9_replay, r10_now_formal, r11_snapshot_signal, r12_withdraw_delay, r13_snapshot_window):
         test(fn)
     nfail = sum(1 for r in RESULTS if r[1] == 'FAIL')
     print(f'\n彙總：{len(RESULTS) - nfail} PASS、{nfail} FAIL')
