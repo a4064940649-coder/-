@@ -22,7 +22,7 @@
   拒絕＝不准執行或輸入來歷不符：評估日前、已有一次正式判定（J2：紀錄檔固定為 <封存目錄>/JUDGE_LOG.csv；D-239：已有 stage＝post_read 的正式列即拒絕；讀入淨值內容前的拒絕記 pre_read、不消耗）、
         封存鏈斷或分岔（D-238 ⑥：補記與年度檔由封存鏈導出，不讀 CLOSURE_LIST.csv；鏈上可有補列包 <D>.amend<n>，D-246 ①）、
         組裝紀錄 ASSEMBLY.json 的 amends 不等於鏈上所屬日 ≤ 評估日的全部補列包（依鏈序，名稱與 MANIFEST sha256；amend_not_applied）、
-        雜湊或登記值不符、進入點／對照序列的程式雜湊與起止日與營收模式不符（J1）、淨值檔雜湊不等於 SEALED_LOG 評估日那一列（J1）、
+        雜湊或登記值不符、進入點／對照序列的程式雜湊與起止日與營收模式不符（J1）、淨值檔雜湊不等於 SEALED_LOG 評估日最後一列（ok 或其後追加的 ok_amended；前列補列包須為其子集；D-247 B3）（J1）、
         日曆檔雜湊不等於組裝紀錄（J1）、日期不逐日等於日曆 [B, E]（第一列須是 B、最後一列須是 E）、欄名不符、尾端停牌紀錄不一致、--k-center ＜ 7（D-234 ⑨）。
   未完成＝准執行、但資料有缺：任一淨值不是數字、空白、非有限或 ≤ 0；判定序列基期淨值不是 1000000.0；評估窗任一日 rf 所需的月利率缺（不以 benchlib 的沿用補值）；
         逾期（評估日後第 10 個交易日之後才執行；有下一年度檔時才能判斷，沒有則記 deadline＝unchecked 並揭露；逾期時統計量照算並揭露，狀態仍記未完成）。
@@ -339,10 +339,14 @@ def run(a, now, ctx):
             raise Refuse(3, 'surge_run_params_mismatch', '進入點的起始日、止日或營收模式不是登記值')
         if not (benv.get('bench_sha256') == BENCH_SHA256 and benv.get('start') == B and benv.get('end') == E):
             raise Refuse(3, 'bench_run_params_mismatch', '對照序列的程式雜湊或起止日不是登記值')
-        sl = [r for r in read_dicts(Path(a.forward) / 'SEALED_LOG.csv') if r['end_date'] == E and r['status'] == 'ok'] if (Path(a.forward) / 'SEALED_LOG.csv').is_file() else []
-        if len(sl) != 1 or sl[0].get('inputs_head_manifest_sha256') not in chain_shas or sl[0]['entry_sha256'] != ENTRY_SHA256 or sl[0]['nav_sha256'] != sha256_file(files['surge']) or sl[0]['assembly_sha256'] != sha256_file(a.assembly):
-            raise Refuse(3, 'surge_not_sealed', '判定序列或組裝紀錄的雜湊不等於 SEALED_LOG 評估日那一列')
+        sl = [r for r in read_dicts(Path(a.forward) / 'SEALED_LOG.csv') if r['end_date'] == E and r['status'] in ('ok', 'ok_amended')] if (Path(a.forward) / 'SEALED_LOG.csv').is_file() else []
         asm = json.loads(Path(a.assembly).read_text(encoding='utf-8'))
+        am_of = lambda r: [x for x in (r.get('amends') or '').split(' ') if x]
+        sl_ok = bool(sl) and sl[0]['status'] == 'ok' and all(r['status'] == 'ok_amended' for r in sl[1:]) and all(set(am_of(p)) < set(am_of(q)) for p, q in zip(sl, sl[1:]))
+        last = sl[-1] if sl else {}                          # D-247 B3：取評估日最後一列（ok 或其後追加的 ok_amended），前列的補列包須為其子集
+        if not sl_ok or last.get('inputs_head_manifest_sha256') not in chain_shas or last['entry_sha256'] != ENTRY_SHA256 or last['nav_sha256'] != sha256_file(files['surge']) \
+                or last['assembly_sha256'] != sha256_file(a.assembly) or am_of(last) != [f'{x[0]}@{x[1]}' for x in asm.get('amends') or []]:
+            raise Refuse(3, 'surge_not_sealed', '判定序列或組裝紀錄的雜湊不等於 SEALED_LOG 評估日最後一列，或該日各列不是 ok 之後接 ok_amended、補列包逐列嚴格遞增')
         if asm.get('files', {}).get('calendar.csv') != sha256_file(a.calendar) or asm.get('end') != E:
             raise Refuse(3, 'calendar_not_from_assembly')
         if [list(x[:2]) for x in asm.get('amends') or []] != [x for x in amends if x[0][:10] <= E]:   # D-246 ①、AMEND 規格 6.4：期末重播須套用鏈上全部所屬日 ≤ E 的補列包

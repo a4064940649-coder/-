@@ -11,6 +11,7 @@ convert　--date D --twse <證交所每日收盤行情 JSON> --tpex <櫃買每�
     數字：去千分位、去「+」「%」與空白；空、X、N/A、全破折號 → 空字串（不填 0）；轉不成數字 → 空字串。
     無成交（收盤空）：price_basis＝「無成交」，開高低收照官方（空）。
     change：證交所＝方向欄（含「-」為負）×漲跌價差，寫成 Python float 字串（例 1.9、-0.05、5.0）；櫃買＝帶號單欄原字串。
+      方向欄只認欄名含「漲跌」且含「+」、而且不是「漲跌價差」欄本身（D-247 S3）；有價差欄但找不到方向欄 → 不乘號，照價差欄原值。
     limit：開＝高＝低＝收（且四者非空）時寫 up／down／flat（依 change 正負；change 轉不成數字＝flat），否則空（不是漲跌停旗標）。
     shares：官方有「發行股數」欄就用；證交所 MI_INDEX 沒有這一欄 → 沿用 carry 同代號同市場那一列的 shares（紀錄記 carried 筆數；引擎不讀此欄）。
     興櫃（market＝emerging）：官方兩檔都不含 → carry 的興櫃列逐字沿用（紀錄記筆數；引擎母體只用上市、上櫃）。
@@ -30,7 +31,7 @@ import sys, io, csv, json, hashlib, argparse, datetime as dt
 from pathlib import Path
 
 DAILY_COLS = 'key,date,stock_id,name,market,open,high,low,close,volume,amount,change,limit,shares,transactions,price_basis,last_price'
-RULES = 'GOV07C-CONVERT-RULES-1'
+RULES = 'GOV07C-CONVERT-RULES-2'                        # D-247 S3：方向欄辨識改版
 SECOND_SOURCE_APPROVED = False                               # D-237 ③：第二來源未獲產品擁有者核准；改值須重走 MON 核對
 CHECK_FIELDS = ('open', 'high', 'low', 'close', 'volume', 'amount', 'market')
 DASHES = set('-－—–‐‑‒―')
@@ -140,7 +141,9 @@ def parse_market(b, day, market):
     i_code, i_name = col(f, '證券代號', '股票代號', '代號'), col(f, '證券名稱', '股票名稱', '名稱')
     i_o, i_h, i_l, i_c = col(f, '開盤'), col(f, '最高'), col(f, '最低'), col(f, '收盤')
     i_v, i_a, i_chg = col(f, '成交股數'), col(f, '成交金額'), col(f, '漲跌價差')
-    i_sign, i_sh, i_tx = col(f, ('漲跌', '+'), '漲跌(+/-)', '漲跌'), col(f, '發行股數'), col(f, '成交筆數')
+    i_sh, i_tx = col(f, '發行股數'), col(f, '成交筆數')
+    i_sign = next((i for i, x in enumerate(f) if i != i_chg and '漲跌' in x and '+' in x), None)   # D-247 S3：方向欄只認含「+」（如「漲跌(+/-)」）、且不是價差欄本身
+    i_one = col(f, '漲跌') if i_chg is None else None                                              # 沒有價差欄時：帶號單欄（櫃買）
     if None in (i_code, i_o, i_h, i_l, i_c, i_v, i_a):
         raise ConvertError(f'{market} 官方原始檔欄位對不上：{f}')
     out = {}
@@ -153,10 +156,10 @@ def parse_market(b, day, market):
         if code in out:
             raise ConvertError(f'{market} 官方原始檔代號重複：{code}')
         o, h, l, c = num(r[i_o]), num(r[i_h]), num(r[i_l]), num(r[i_c])
-        if i_chg is not None:
+        if i_chg is not None:                                # 方向欄找不到時不乘號（價差照官方原值）
             ch = num(r[i_chg]); ch = str((-1 if i_sign is not None and '-' in str(r[i_sign]) else 1) * float(ch)) if ch else ''
         else:
-            ch = num(r[i_sign]) if i_sign is not None else ''
+            ch = num(r[i_one]) if i_one is not None else ''
         out[code] = [f'{day}_{code}', day, code, str(r[i_name]).strip() if i_name is not None else '', market, o, h, l, c, num(r[i_v]), num(r[i_a]), ch,
                      one_price(o, h, l, c, ch), num(r[i_sh]) if i_sh is not None else '', num(r[i_tx]) if i_tx is not None else '',
                      '無成交' if not c else '', '']

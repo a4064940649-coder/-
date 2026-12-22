@@ -9,7 +9,12 @@
   a5 組裝（第一層）：偽造補列包改到別日檔、類別 A、營收快照、多出資料檔、收件所引雜湊不符、old_sha256 不是現行 → 拒絕；合法的第二包以最後一包為準
   a6 前綴檢查：清單只由 AMEND_LOG 導出 → PASS_B；第一個不同日早於所屬日 → FAIL；手寫 --amend → 2；AMEND_LOG 被改 → 2；不給 --forward → FAIL
   a7 新舊並列 amend-replay：PASS_B → old.json＋AMEND_REPLAY_LOG；組裝不含本包 → 2；不得重記；FAIL 細節 → 7
-  a8 利率包月份標籤（D-243 M4、D-245）：於 M 月封存、內含截至 M−1 月 → 收；只到 M−2 月 → 拒；晚於 M−1（補封）須 MON 收件記 late_seal＋latest_data_month；收件檔帶 BOM → 拒
+  a8 利率包月份標籤（D-243 M4、D-245）：於 M 月封存、內含截至 M−1 月 → 收；只到 M−2 月 → 拒；晚於 M−1（補封）須 MON 收件記 late_seal＋latest_data_month；收件檔帶 BOM → 拒；
+     最新年月只看臺灣銀行列（D-247 S1）
+  （D-247）a2 另含 B2：E 類改到 0050 列 → 7；a5 另含 B2 組裝層同核
+  a9 B1：上游只改事件檔換行 → 不開待補列紀錄、不結案（COMPARE_LOG event_rewrite_same_rows 一列）；改了列 → 照舊開
+  a10 B3：seal 同一止日只准追加 ok_amended（新組裝補列包集合嚴格包含前一列）
+  a11 S3：fwd_official 方向欄辨識（缺「漲跌(+/-)」不乘號）
 用法：python3 -I -B test_amend.py [--scratch <目錄>] [--keep]"""
 import sys, csv, json, gzip, shutil, hashlib, argparse, subprocess, time
 from pathlib import Path
@@ -128,6 +133,7 @@ def main():
     for d in days[:14]:
         day(FW, d)
     W_OLD = assemble(FW, days[13], 'old13')                    # 補列前的組裝（舊）
+    FB = S / 'forward_base14'; shutil.copytree(FW, FB)        # D-247 B1 用：只封到 days[13] 的複本
     exr = set(x.split('/')[-1][:10] for x in subprocess.run(['git', '-C', str(UP), 'ls-tree', '--name-only', commit[days[20]], 'data/universe/exright/'],
                                                              capture_output=True, text=True, env=dict(fwd_inputs.GIT_ENV), check=True).stdout.split())
     D_C = next(d for d in reversed(days[8:12]) if d not in exr)   # 晚到事件的所屬日（該日原本沒有除權息檔）
@@ -225,6 +231,14 @@ def main():
         src = sources(FW, 'srcE.json', [f'twse_{D_E}.json', f'tpex_{D_E}.json'])
         (EV / 'conv_tam.json').write_text(json.dumps(dict(rec, program_sha256='0' * 64), ensure_ascii=False))
         _, r = amend(FW, D_E, 'E', src, '--convert-record', 'conv_tam.json', ok=2); assert '轉檔程式' in r.stdout, r.stdout
+        i50 = next(i for i, ln in enumerate(cur) if ln and ln.split(',')[2] == '0050')          # D-247 B2：官方檔改到 0050 列 → 7
+        (EV / f'twse50_{D_E}.json').write_text(json.dumps(official('twse', i50), ensure_ascii=False))
+        sh(*PY, OF, 'convert', '--date', D_E, '--twse', EV / f'twse50_{D_E}.json', '--tpex', EV / f'tpex_{D_E}.json', '--carry', EV / f'carry_{D_E}.csv',
+           '--out', EV / f'conv50_{D_E}.csv', '--record', EV / f'conv50_{D_E}.json', ok=0)
+        src50 = sources(FW, 'srcE50.json', [f'twse50_{D_E}.json', f'tpex_{D_E}.json'])
+        _, r = amend(FW, D_E, 'E', src50, '--convert-record', f'conv50_{D_E}.json', ok=7); assert '0050' in r.stdout, r.stdout
+        assert not (FW / 'inputs' / f'{D_E}.amend1').exists()
+        out.append('B2：更正後日 K 的 0050 列與現行版不同 → 7（不寫包）')
         pv, r = amend(FW, D_E, 'E', src, '--convert-record', f'conv_{D_E}.json')
         name = f'{D_E}.amend1'; am = jload(FW / 'inputs' / name / 'MANIFEST.json')['amend']
         assert am['class'] == 'E' and am['replaced_files'] == [dict(path=f'daily_{D_E}.csv', old_sha256=sha(FW / 'inputs' / D_E / f'daily_{D_E}.csv'),
@@ -333,6 +347,11 @@ def main():
         forge('營收快照', revsnap, '不准的路徑')
         forge('多出資料檔', lambda am, f, rk: f.update({'e50_row_x.csv': b'date,adj\n'}), '清單以外')
         forge('收件所引雜湊不符', lambda am, f, rk: rk.update(ev='0' * 64), '所引雜湊不符')
+        def e50(am, f, rk):                                   # D-247 B2：組裝層同核
+            ls = cur.decode().split('\n'); k = next(j for j, ln in enumerate(ls) if ln and ln.split(',')[2] == '0050')
+            y = ls[k].split(','); y[8] = f'{float(y[8]) + 0.05:.2f}'; ls[k] = ','.join(y); b = '\n'.join(ls).encode()
+            f[f'daily_{D_E}.csv'] = b; am['replaced_files'][0]['new_sha256'] = hashlib.sha256(b).hexdigest()
+        forge('E 類改到 0050 列', e50, '0050 列')
         forge('old_sha256 不是現行內容', lambda am, f, rk: am['replaced_files'][0].update(old_sha256=am1['replaced_files'][0]['old_sha256']), 'old_sha256')
         return '；'.join(out)
 
@@ -401,6 +420,11 @@ def main():
                 f.write_bytes(b'\xef\xbb\xbf' + f.read_bytes())
             return sh(*PY, AR, 'rate', '--forward', F, '--month', M, '--file', src, '--receipt', f'rate_{M}.json', '--now', '2027-03-01T00:00:00Z', ok=ok)
         r = seal('2027-03', '2027-01', 2); assert 'M−1' in r.stdout, r.stdout
+        src = S / 'rate_s1.csv.gz'                                                                     # D-247 S1：別家銀行多一個月不算
+        src.write_bytes(gzip.compress(gzip.decompress(gz('2027-01')) + '土地銀行,11602,1.600\n'.encode('utf-8'), mtime=0))
+        receipt(F7, 'rate_2027-03.json', kind='rate', date='2027-03', evidence_sha256=sha(src))
+        r = sh(*PY, AR, 'rate', '--forward', F7, '--month', '2027-03', '--file', src, '--receipt', 'rate_2027-03.json', '--now', '2027-03-01T00:00:00Z', ok=2)
+        assert 'M−1' in r.stdout and '2027-01' in r.stdout, r.stdout
         r = seal('2027-03', '2027-03', 2); assert 'late_seal' in r.stdout, r.stdout                      # 晚於 M−1 卻沒記補封
         seal('2027-03', '2027-03', 2, late_seal=True, latest_data_month='2027-02')                         # 所記最新月不符
         seal('2027-03', '2027-02', 2, late_seal=True, latest_data_month='2027-02')                         # 不是補封卻記 late_seal
@@ -413,9 +437,62 @@ def main():
         m = jload(F8 / 'inputs' / '_rate_2027-04' / 'MANIFEST.json'); assert m['late_seal'] is True and m['latest_data_month'] == '2027-05'
         shutil.rmtree(F8)
         shutil.rmtree(F7)
-        return '利率包 2027-03：只到 2027-01 → 2；含 2027-03 未記補封、所記最新月不符、非補封卻記 late_seal、收件檔帶 BOM → 2；截至 2027-02 → 收；補封（D-245）2027-03、2027-04 兩包皆含到 2027-05、收件記 late_seal＋latest_data_month → 收'
+        return '利率包 2027-03：只到 2027-01 → 2；臺灣銀行只到 2027-01、別家銀行到 2027-02 → 2（S1）；含 2027-03 未記補封、所記最新月不符、非補封卻記 late_seal、收件檔帶 BOM → 2；截至 2027-02 → 收；補封（D-245）2027-03、2027-04 兩包皆含到 2027-05、收件記 late_seal＋latest_data_month → 收'
 
-    for fn in (a1_late_event, a2_upstream_rewrite, a3_refusals, a4_deadlines, a5_assembly_forgery, a6_prefix, a7_replay, a8_rate_label):
+    def a9_event_rewrite_same_rows():
+        """D-247 B1：上游只改舊日事件檔的換行（列內容相同）→ 不開待補列紀錄、不結案；COMPARE_LOG 只記一列。"""
+        DX = next(d for d in days[1:6] if d in exr)          # 期限（DX 後第 10 個開市日）在 days[14] 之前就已過
+        ob = up_file(commit[days[13]], f'data/universe/exright/{DX}.csv'); nb = ob.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+        assert nb != ob
+        cX = commit_with(commit[days[14]], {f'data/universe/exright/{DX}.csv': nb})
+        r = day(FB, days[14], c=cX)
+        assert not list((FB / 'amend_pending').glob('*.json')) if (FB / 'amend_pending').is_dir() else True, r.stdout
+        cl = rows(FB / 'COMPARE_LOG.csv'); assert [(x['date'], x['status']) for x in cl] == [(DX, 'event_rewrite_same_rows')], cl
+        day(FB, days[15], c=commit_with(commit[days[15]], {f'data/universe/exright/{DX}.csv': nb}))
+        r = day(FB, days[16], c=commit_with(commit[days[16]], {f'data/universe/exright/{DX}.csv': nb}))
+        assert len(rows(FB / 'COMPARE_LOG.csv')) == 1 and not (FB / 'DEADLINE_LOG.csv').exists() and '未完成' not in r.stdout
+        ls_ = nb.decode().split('\r\n'); x = ls_[1].split(','); x[4] = f'{float(x[4] or 0) + 0.5:.6f}'; ls_[1] = ','.join(x)   # 對照：改了列內容 → 照舊開
+        F9 = S / 'forward_b1'; shutil.copytree(FB, F9)
+        day(F9, days[17], c=commit_with(commit[days[17]], {f'data/universe/exright/{DX}.csv': '\r\n'.join(ls_).encode()}))
+        assert (F9 / 'amend_pending' / f'{DX}.C.1.json').is_file()
+        shutil.rmtree(F9); shutil.rmtree(FB)
+        return f'{DX} 除權息檔只改換行（\\n→\\r\\n）：days[14]～[16] 三次 day 結束碼 0、不開待補列紀錄、沒有 DEADLINE_LOG、COMPARE_LOG 只一列 event_rewrite_same_rows；改了列內容 → 照舊開 {DX}.C.1'
+
+    def a10_seal_amended():
+        """D-247 B3：同一止日只准追加 ok_amended，且新組裝的補列包集合嚴格包含前一列。"""
+        F10 = S / 'forward_seal'; F10.mkdir(); E = days[17]
+        o = mkout(S / 'out_seal', E); env = jload(o / 'ENV.json'); env.update(panel_last=E, python='3.x'); (o / 'ENV.json').write_text(json.dumps(env))
+        def seal(tag, amends, ok):
+            p = S / f'asm_{tag}.json'; p.write_text(json.dumps(dict(end=E, manifest_chain_head='h' * 64, amends=[[n, h, 'E', n[:10]] for n, h in amends])))
+            return sh(*PY, AR, 'seal', '--forward', F10, '--date', E, '--outputs', o, '--assembly', p, '--now', f'{nxt(E)}T01:00:00Z', ok=ok)
+        A1, A2, A3 = (f'{days[10]}.amend1', '1' * 64), (f'{days[15]}.amend1', '2' * 64), (f'{days[16]}.amend1', '3' * 64)
+        seal('a', [A1], 0)
+        r = seal('b', [A1], 2); assert '嚴格包含' in r.stdout
+        seal('c', [A2], 2)                                   # 不包含前一列
+        seal('d', [A2, A3], 2)
+        r = seal('e', [A1, A2], 0); assert 'ok_amended' in r.stdout
+        seal('f', [A1, A3], 2)                               # 不嚴格包含前一列（少 A2）
+        seal('g', [A1, A2, A3], 0)
+        sl = rows(F10 / 'SEALED_LOG.csv')
+        assert [x['status'] for x in sl] == ['ok', 'ok_amended', 'ok_amended'] and sl[-1]['amends'] == ' '.join(f'{n}@{h}' for n, h in (A1, A2, A3)), sl
+        shutil.rmtree(F10)
+        return '同日再封：補列包相同、不包含、不嚴格包含 → 2；嚴格包含 → ok_amended（兩次）；amends 欄＝包名@MANIFEST sha256'
+
+    def a11_official_sign():
+        """D-247 S3：沒有「漲跌(+/-)」方向欄時不乘號；方向欄只認含「+」的欄。"""
+        D = days[3]; ymd = D.replace('-', '')
+        base = ['證券代號', '證券名稱', '成交股數', '成交筆數', '成交金額', '開盤價', '最高價', '最低價', '收盤價']
+        row = ['1101', 'X', '1,000', '3', '50,000', '50.00', '51.00', '49.00', '49.50']
+        p = lambda fields, data: fwd_official.parse_market(json.dumps(dict(stat='OK', date=ymd, tables=[dict(fields=fields, data=data)])).encode(), D, 'twse')['1101'][11]
+        assert p(base + ['漲跌價差'], [row + ['-0.50']]) == '-0.5', '缺方向欄：價差帶號照原值，不再反轉'
+        assert p(base + ['漲跌價差'], [row + ['0.50']]) == '0.5'
+        assert p(base + ['漲跌(+/-)', '漲跌價差'], [row + ['<p style= color:green>-</p>', '0.50']]) == '-0.5'
+        assert p(base + ['漲跌(+/-)', '漲跌價差'], [row + ['<p style= color:red>+</p>', '0.50']]) == '0.5'
+        assert fwd_official.RULES == 'GOV07C-CONVERT-RULES-2'
+        return '缺「漲跌(+/-)」欄：價差 -0.50 → -0.5、0.50 → 0.5（舊版會把 -0.50 反成 0.5）；有方向欄照乘號'
+
+    for fn in (a1_late_event, a2_upstream_rewrite, a3_refusals, a4_deadlines, a5_assembly_forgery, a6_prefix, a7_replay, a8_rate_label,
+               a9_event_rewrite_same_rows, a10_seal_amended, a11_official_sign):
         test(fn)
     nfail = sum(1 for r in RESULTS if r[1] == 'FAIL')
     print(f'\n彙總：{len(RESULTS) - nfail} PASS、{nfail} FAIL')

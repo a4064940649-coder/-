@@ -74,6 +74,7 @@ INPUT_LOG（S4）：寫包時先寫 INPUT_LOG.pending.csv，再把暫存目錄�
             （--commit 必填（S2）；D 有暫收紀錄時可省略，取暫收時的 commit。同時做營收版本帳的每日收件）
   revsnap   --forward F --upstream R --month M --signal-day D --commit C   訊號日台北 22:10：營收收件＋出該月快照（放 revenue/pending/，隨訊號日的每日包封存）
   seal      --forward F --date D --outputs <進入點輸出目錄> --assembly <ASSEMBLY.json>
+            （同一止日已有列時只准追加 status＝ok_amended：新組裝的補列包集合須嚴格包含前一列 amends 欄；D-247 B3）
   amend     --forward F --date D --class C|E --sources <官方出處 JSON list> (--preview | --receipt <receipts/ 下檔名>)
             C：--upstream R --commit C（重算 (前一實際開市日, D] 的事件檔；只准多列、不准少列或改列；0050 事件 → 7）；E：--convert-record <evidence/ 下 fwd_official.py 轉檔紀錄>
             須有未結的同類待補列紀錄、期限（D 後第 10 個實際開市日台北 24:00；D-237 ②）內、出處機關只限證交所、櫃買中心、公開資訊觀測站；
@@ -98,7 +99,7 @@ CLOSURE_KEYS = ('agency', 'notice_date', 'notice_ref', 'archive_file', 'archive_
 AGENCIES = ('臺灣證券交易所', '證券櫃檯買賣中心')
 DAILY_COLS = 'key,date,stock_id,name,market,open,high,low,close,volume,amount,change,limit,shares,transactions,price_basis,last_price'
 INPUT_COLS = 'date,path,sha256,bytes,acquired_utc,source,source_commit,manifest_sha256'
-SEALED_COLS = 'end_date,nav_sha256,trades_sha256,signals_sha256,l1_sha256,entry_sha256,inputs_head_manifest_sha256,assembly_sha256,python,written_utc,status'
+SEALED_COLS = 'end_date,nav_sha256,trades_sha256,signals_sha256,l1_sha256,entry_sha256,inputs_head_manifest_sha256,assembly_sha256,python,written_utc,status,amends'
 CLOSURE_COLS = 'closure_date,record_sha256,receipt_file,receipt_sha256,pack_manifest_sha256,written_utc'
 LEDGER_FILES = ('REV_VERSIONS.csv', 'REV_INGEST_LOG.csv', 'REV_BATCH_LOG.csv')
 EVENT_DIRS = ('exright', 'etfsplit', 'reduce', 'parvalue')
@@ -113,6 +114,7 @@ COMPARE_COLS = 'date,status,symbol_count,mismatch_count,mismatches_sha256,second
 REPLAY_COLS = 'pack,replay_old_dir,replay_new_dir,replay_old_nav_sha256,replay_new_nav_sha256,prefix_status,prefix_detail_sha256,written_utc'
 OFFICIAL_AGENCIES = AGENCIES + ('公開資訊觀測站',)                # 草稿 9.2(c)：只限證交所、櫃買中心、公開資訊觀測站原始公告
 AMEND_SOURCE_KEYS = SOURCE_KEYS + ('retrieved_utc', 'source_location')
+RATE_BANK = '臺灣銀行'                                         # 利率檔最新年月只看這家銀行的列（D-247 S1；benchlib.RATE_BANK）
 CONVERTER = 'fwd_official.py'                               # (E) 類官方原始檔→日 K 轉檔程式（登記時鎖雜湊；3.4）
 
 
@@ -590,7 +592,9 @@ def sealed_daily_blob(man, D):
 
 def scan_late_events(F, upstream, commit, ch, now):
     """4.1 (C)：上游事件目錄中所屬日 ≤ 最後已封存日、卻不在任何已封存包（每日包或補列包所記 event_files）內的事件檔（含同名檔被改寫）
-    → 依所屬交易日（事件日當天或其後第一個實際開市日；A5）開待補列紀錄。沒有 event_files 紀錄的包所屬的日子不判（舊格式）。"""
+    → 依所屬交易日（事件日當天或其後第一個實際開市日；A5）開待補列紀錄。沒有 event_files 紀錄的包所屬的日子不判（舊格式）。
+    D-247 B1：開紀錄前以 regen_c（cmd_amend 同一算法）重算該日事件列；與現行內容相同 → COMPARE_LOG 記一列 event_rewrite_same_rows
+    （upstream_blob 欄＝該日候選事件檔「路徑@blob」排序後以空白連接的 sha256；同一組只記一次），不開紀錄。"""
     init_end = ch[0][2]['init_end']; P = last_day(ch)
     if P == init_end:
         return []
@@ -613,7 +617,21 @@ def scan_late_events(F, upstream, commit, ch, now):
             own = next((d for d in days if d >= nm[:10]), None)
             if own and own not in unknown:
                 late.setdefault(own, []).append(key)
-    return [open_pending(F, D, 'C', 'late_event', commit, sorted(v), ch, now) for D, v in sorted(late.items())]
+    logged = {(r['date'], r['upstream_blob']) for r in read_rows(Path(F) / 'COMPARE_LOG.csv') if r['status'] == 'event_rewrite_same_rows'}
+    out = []
+    for D, v in sorted(late.items()):
+        ks = sha_b(' '.join(sorted(v)).encode('utf-8'))
+        if (D, ks) in logged:
+            continue
+        try:                                                 # D-247 B1：先以 cmd_amend 同一算法重算；列與現行內容相同（只改位元組）→ 只記一列、不開紀錄
+            same = not regen_c(F, ch, upstream, commit, D)[0]
+        except ArchiveError:
+            same = False                                     # 0050 事件、少列改列、解析失敗：照開，由 cmd_amend 停 7
+        if same:
+            append(Path(F) / 'COMPARE_LOG.csv', COMPARE_COLS, [D, 'event_rewrite_same_rows', '', '', '', '', sha_f(HERE / 'fwd_archive.py'), now, commit, '', ks])
+        else:
+            out.append(open_pending(F, D, 'C', 'late_event', commit, sorted(v), ch, now))
+    return out
 
 
 def scan_rewrites(F, upstream, commit, ch, now):
@@ -686,6 +704,64 @@ def amend_sources(F, path, today):
     return srcs, ev
 
 
+def rows_0050(b):
+    """日 K（DAILY_COLS）中 stock_id＝0050 的列；D-247 B2 新舊比對用。各欄逐字，只有 change 欄以數值比
+    （fwd_official 依規則把漲跌寫成 Python float 字串，例 -0.50 → -0.5；引擎與 0050 含息序列都不讀此欄）。"""
+    lines = b.decode('utf-8').split('\n'); h = lines[0].split(',')
+    i, j = (h.index('stock_id'), h.index('change')) if 'stock_id' in h and 'change' in h else (2, 11)
+    out = []
+    for x in lines[1:]:
+        f = x.split(',')
+        if len(f) > max(i, j) and f[i] == '0050':
+            try:
+                f[j] = repr(float(f[j])) if f[j] else ''
+            except ValueError:
+                pass
+            out.append(f)
+    return out
+
+
+def regen_c(F, ch, upstream, commit, D):
+    """(C) 類重算（cmd_amend 與 scan_late_events 共用同一算法；D-247 B1）：以上游 commit 中所屬日落在 (前一實際開市日, D] 的事件檔，
+    經 fwd_events 重算 D 的 twt49u／reduce 列，與現行內容（effective）比。回傳 (要取代的檔 [(path, old_sha, new_bytes, source)], event_files)；
+    列完全相同 → 回傳空清單。0050 事件或列改變、少列改列、事件檔解析失敗 → ArchiveError 7。"""
+    F = Path(F); rep = []
+    act = actual_days(calendar_state(ch), None); P = max([ch[0][2]['init_end']] + [d for d in act if d < D])
+    evb, seen = {}, []
+    for sub in EVENT_DIRS:
+        ls = git(upstream, 'ls-tree', commit, f'data/universe/{sub}/').stdout.decode().strip()
+        for l in (ls.split('\n') if ls else []):
+            nm = l.split('\t')[1].rsplit('/', 1)[1]
+            if nm.endswith('.csv') and DATE_RE.match(nm[:10]) and P < nm[:10] <= D:
+                bb, sb = blob(upstream, commit, f'data/universe/{sub}/{nm}')
+                evb.setdefault(nm[:10], {})[sub] = (bb, sb); seen.append(f'{sub}/{nm}@{sb}')
+    old_ev = {}
+    for it in json.loads((F / 'inputs' / D / 'MANIFEST.json').read_text(encoding='utf-8')).get('event_files', []):
+        pth, bs = it.rsplit('@', 1); sub, nm = pth.split('/')
+        old_ev.setdefault(nm[:10], {})[sub] = (git(upstream, 'cat-file', 'blob', bs).stdout, bs)
+    try:
+        e50 = lambda m: [x for e in sorted(m) for x in fwd_events.e50_events(m[e].get('exright', (None,))[0], m[e].get('etfsplit', (None,))[0], e)]
+        if e50(evb) != e50(old_ev):                      # 0050 事件連動其後各日含息列與狀態，一包一日補不到（規格 2.3）
+            raise ArchiveError('晚到的是 0050 除息或分割事件：補列會連動其後各日的 0050 含息列，本版不支援，停下報總監', 7)
+        new = {f'twt49u_{D}.csv': [x for e in sorted(evb) for x in fwd_events.exright_rows(evb[e].get('exright', (None,))[0], e)],
+               f'reduce_{D}.csv': [x for e in sorted(evb) for x in fwd_events.reduce_rows(evb[e].get('reduce', (None,))[0], evb[e].get('parvalue', (None,))[0], e)]}
+    except fwd_events.EventError as e:
+        raise ArchiveError(f'事件：{e}', 7)
+    hdr = {f'twt49u_{D}.csv': fwd_events.TW_HEADER, f'reduce_{D}.csv': fwd_events.RD_HEADER}
+    for pth, rows in sorted(new.items()):
+        ob = effective(F, ch, D, pth)
+        orows = [x for x in ob.decode('utf-8').split('\n')[1:] if x] if ob is not None else []
+        if rows == orows:
+            continue
+        if not set(orows) <= set(rows):
+            raise ArchiveError(f'{pth}：上游重算後少了已封存的事件列（改寫或刪除，不是晚到）：停下報 MON', 7)
+        if any(x.split(',')[1] == '0050' for x in set(rows) - set(orows)):
+            raise ArchiveError('晚到的事件列含 0050：本版不支援，停下報總監', 7)
+        nb = (hdr[pth] + '\n' + ''.join(x + '\n' for x in rows)).encode('utf-8')
+        rep.append((pth, sha_b(ob) if ob is not None else None, nb, f'upstream event files @{commit}'))
+    return rep, seen
+
+
 def cmd_amend(a):
     """補列包（GOV07C-AMEND-1）。只補已封存每日包 D 的 (C) 事件檔或 (E) 整個日 K；須有程式自動開的待補列紀錄、期限內、官方出處、MON 收件檔。
     --preview 只印 amend 物件雜湊（MON 收件檔的 evidence_sha256）。"""
@@ -719,39 +795,7 @@ def cmd_amend(a):
             pth, bs = it.rsplit('@', 1)
             if git(a.upstream, 'ls-tree', commit, f'data/universe/{pth}').stdout.decode().split()[2:3] != [bs]:
                 raise ArchiveError(f'--commit 不含待補列紀錄所列的事件檔 {it}')
-        act = actual_days(calendar_state(ch), None); P = max([ch[0][2]['init_end']] + [d for d in act if d < D])
-        evb, seen = {}, []
-        for sub in EVENT_DIRS:
-            ls = git(a.upstream, 'ls-tree', commit, f'data/universe/{sub}/').stdout.decode().strip()
-            for l in (ls.split('\n') if ls else []):
-                nm = l.split('\t')[1].rsplit('/', 1)[1]
-                if nm.endswith('.csv') and DATE_RE.match(nm[:10]) and P < nm[:10] <= D:
-                    bb, sb = blob(a.upstream, commit, f'data/universe/{sub}/{nm}')
-                    evb.setdefault(nm[:10], {})[sub] = (bb, sb); seen.append(f'{sub}/{nm}@{sb}')
-        old_ev = {}
-        for it in json.loads((F / 'inputs' / D / 'MANIFEST.json').read_text(encoding='utf-8')).get('event_files', []):
-            pth, bs = it.rsplit('@', 1); sub, nm = pth.split('/')
-            old_ev.setdefault(nm[:10], {})[sub] = (git(a.upstream, 'cat-file', 'blob', bs).stdout, bs)
-        try:
-            e50 = lambda m: [x for e in sorted(m) for x in fwd_events.e50_events(m[e].get('exright', (None,))[0], m[e].get('etfsplit', (None,))[0], e)]
-            if e50(evb) != e50(old_ev):                      # 0050 事件連動其後各日含息列與狀態，一包一日補不到（規格 2.3）
-                raise ArchiveError('晚到的是 0050 除息或分割事件：補列會連動其後各日的 0050 含息列，本版不支援，停下報總監', 7)
-            new = {f'twt49u_{D}.csv': [x for e in sorted(evb) for x in fwd_events.exright_rows(evb[e].get('exright', (None,))[0], e)],
-                   f'reduce_{D}.csv': [x for e in sorted(evb) for x in fwd_events.reduce_rows(evb[e].get('reduce', (None,))[0], evb[e].get('parvalue', (None,))[0], e)]}
-        except fwd_events.EventError as e:
-            raise ArchiveError(f'事件：{e}', 7)
-        hdr = {f'twt49u_{D}.csv': fwd_events.TW_HEADER, f'reduce_{D}.csv': fwd_events.RD_HEADER}
-        for pth, rows in sorted(new.items()):
-            ob = effective(F, ch, D, pth)
-            orows = [x for x in ob.decode('utf-8').split('\n')[1:] if x] if ob is not None else []
-            if rows == orows:
-                continue
-            if not set(orows) <= set(rows):
-                raise ArchiveError(f'{pth}：上游重算後少了已封存的事件列（改寫或刪除，不是晚到）：停下報 MON', 7)
-            if any(x.split(',')[1] == '0050' for x in set(rows) - set(orows)):
-                raise ArchiveError('晚到的事件列含 0050：本版不支援，停下報總監', 7)
-            nb = (hdr[pth] + '\n' + ''.join(x + '\n' for x in rows)).encode('utf-8')
-            rep.append((pth, sha_b(ob) if ob is not None else None, nb, f'upstream event files @{commit}'))
+        rep, seen = regen_c(F, ch, a.upstream, commit, D)
         extra['event_files'] = sorted(seen)
     else:
         if not a.convert_record:
@@ -779,6 +823,8 @@ def cmd_amend(a):
                 raise ArchiveError('沒有 0050 一列', 2)
         except ArchiveError as e:
             raise ArchiveError(f'更正後日 K 收件不符：{e}', 2)
+        if rows_0050(out[1]) != rows_0050(cur):            # D-247 B2：0050 含息列由首見日 K 算出並累積，一包一日補不到
+            raise ArchiveError('更正後日 K 的 0050 列與現行版不同：會使 0050 含息序列與日 K 不一致，本版不支援，停下報總監', 7)
         if out[1] == cur:
             raise ArchiveError('官方原始檔轉出的日 K 與現行版本相同：不寫補列包（規格 3.5；由 MON 以收件結束待補列紀錄）')
         rep.append((f'daily_{D}.csv', sha_b(cur), out[1], f'{CONVERTER} evidence/{rec["output_file"]}'))
@@ -939,10 +985,10 @@ def cmd_rate(a):
     if not head.startswith('銀行,年月,'):
         raise ArchiveError('利率檔欄名不是「銀行,年月,…」', 4)
     try:                                                     # D-243 M4：月份標籤＝於 M 月封存、內含截至 M−1 月資料（民國年月）
-        ym = [int(r.split(',')[1]) for r in txt.split('\n')[1:] if r.strip()]
+        ym = [int(r.split(',')[1]) for r in txt.split('\n')[1:] if r.split(',')[0] == RATE_BANK]   # D-247 S1：只看臺灣銀行列（13.7 (b1)；與 benchlib 同一過濾）
         last = f'{max(ym) // 100 + 1911:04d}-{max(ym) % 100:02d}'
     except (ValueError, IndexError):
-        raise ArchiveError('利率檔的年月欄不是民國年月數字', 4)
+        raise ArchiveError('利率檔的年月欄不是民國年月數字，或沒有臺灣銀行列', 4)
     y_, m_ = int(M[:4]), int(M[5:]); want = f'{y_ - (m_ == 1):04d}-{(m_ - 2) % 12 + 1:02d}'
     if last < want:
         raise ArchiveError(f'利率包 {M} 須含截至 M−1 月（{want}）的資料，最後一個月是 {last}（D-243 M4）')
@@ -1243,15 +1289,26 @@ def cmd_verify(a):
 
 
 def cmd_seal(a):
+    """SEALED_LOG 一列。amends 欄＝組裝紀錄 ASSEMBLY.amends 的「包名@MANIFEST sha256」依鏈序以空白連接。
+    同一止日已有列時（D-247 B3）：只准追加 status＝ok_amended，且新組裝的補列包集合須嚴格包含前一列的；否則拒絕（同一止日不得擇一）。"""
     F = Path(a.forward); O = Path(a.outputs); now = utcnow(a.now)
     asm = json.loads(Path(a.assembly).read_text(encoding='utf-8')); env = json.loads((O / 'ENV.json').read_text(encoding='utf-8'))
     if asm['end'] != a.date or env['panel_last'] != a.date:
         raise ArchiveError('輸出或組裝紀錄的止日與 --date 不符')
-    if any(r['end_date'] == a.date and r['status'] == 'ok' for r in read_rows(F / 'SEALED_LOG.csv')):
-        raise ArchiveError(f'{a.date} 已有成功封存的輸出紀錄（同一止日不得擇一；重跑結果不同屬故障，另依程序處理）')
-    append(F / 'SEALED_LOG.csv', SEALED_COLS, [a.date, sha_f(O / 'nav.csv'), sha_f(O / 'trades.csv'), sha_f(O / 'signals.json'), sha_f(O / 'l1.csv'),
-                                               env['entry_sha256'], asm['manifest_chain_head'], sha_f(a.assembly), env['python'], now, 'ok'])
-    return f'sealed {a.date}'
+    sf = F / 'SEALED_LOG.csv'
+    if sf.is_file() and sf.read_text(encoding='utf-8').split('\n', 1)[0] != SEALED_COLS:
+        raise ArchiveError('SEALED_LOG.csv 欄名不是本版（D-247 加 amends 欄）：停下報總監，不得改寫既有列')
+    ams = [f'{x[0]}@{x[1]}' for x in asm.get('amends') or []]
+    prev = [r for r in read_rows(sf) if r['end_date'] == a.date and r['status'] in ('ok', 'ok_amended')]
+    status = 'ok'
+    if prev:
+        old = set(x for x in prev[-1]['amends'].split(' ') if x)
+        if not old < set(ams):
+            raise ArchiveError(f'{a.date} 已有成功封存的輸出紀錄；同日追加 ok_amended 須新組裝的補列包集合嚴格包含前一列（同一止日不得擇一；D-247 B3）')
+        status = 'ok_amended'
+    append(sf, SEALED_COLS, [a.date, sha_f(O / 'nav.csv'), sha_f(O / 'trades.csv'), sha_f(O / 'signals.json'), sha_f(O / 'l1.csv'),
+                             env['entry_sha256'], asm['manifest_chain_head'], sha_f(a.assembly), env['python'], now, status, ' '.join(ams)])
+    return f'sealed {a.date} {status}'
 
 
 def cmd_sync(a):

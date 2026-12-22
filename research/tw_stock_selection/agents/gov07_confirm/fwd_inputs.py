@@ -9,10 +9,11 @@
   組裝時套用「鏈上、所屬日 D ≤ 止日」的全部補列包（不論封存在止日那一包之前或之後；期末整段重播套用全部已收件的補列包，6.4），依鏈的封存先後；
   同一路徑以鏈上最後一個補列包為準（沒有選擇權）。每包核對（任一不符即拒絕）：kind＝amend、amend.format＝GOV07C-AMEND-1、class 只能 C 或 E、
   pack＝包名、target_pack＝鏈上 D 那個每日包（名稱與 MANIFEST sha256）、earliest_data_date＝D、同一 D 的 n 從 1 起連號；
-  replaced_files 只准 (C) twt49u_<D>.csv、reduce_<D>.csv，(E) daily_<D>.csv（別日的檔、營收快照、0050 列、其他路徑一律拒絕），
+  replaced_files 只准 (C) twt49u_<D>.csv、reduce_<D>.csv，(E) daily_<D>.csv（別日的檔、營收快照、0050 含息序列 e50_row 路徑、其他路徑一律拒絕），
   每筆 new_sha256＝包內該檔、old_sha256＝套用前的現行內容（原包或前一個補列包；原本沒有＝null）；包內其他檔只准 evidence_*、mon_receipt_*；
   MON 收件檔恰一份、雜湊＝amend.mon_receipt、format GOV07C-RECEIPT-1、kind amend、date＝D、pack＝包名、evidence_sha256＝amend 物件（不含 mon_receipt 鍵）
   以鍵排序、緊湊分隔、UTF-8 寫出的 sha256。取代後的日 K 照每日包同樣核對（欄名、日期、0050 一列）。
+  (E) 類取代後日 K 中 stock_id＝0050 的列須與該日原每日包日 K 的 0050 列相同（各欄逐字，只有 change 欄以數值比），否則拒絕（D-247 B2：0050 含息序列由首見日 K 算出並累積，補列包改不到）。
 組出的目錄：
   daily_repo/                         本地 git 倉庫（bare）；HEAD 樹 data/universe/daily/<D>.csv（引擎只會用 git ls-tree HEAD／cat-file 讀日 K）
   twt49u/twse-exright/<年>/<年-月>.csv.gz   除權息參考價事件（gzip mtime＝0，重產逐位元相同）
@@ -103,6 +104,23 @@ def canon_sha(obj):
     return sha256_bytes(json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8'))
 
 
+def rows_0050(b):
+    """日 K 中 stock_id＝0050 的列（第 3 欄）；各欄逐字，只有 change 欄（第 12 欄）以數值比（轉檔寫法為 Python float 字串；引擎不讀此欄）。"""
+    try:
+        rows = [x.split(',') for x in b.decode('utf-8').split('\n')[1:] if x]
+    except UnicodeDecodeError:
+        return None
+    out = []
+    for f in rows:
+        if len(f) > 11 and f[2] == '0050':
+            try:
+                f[11] = repr(float(f[11])) if f[11] else ''
+            except ValueError:
+                pass
+            out.append(f)
+    return out
+
+
 def apply_amends(droot, use, mans, chain_sha):
     """依鏈序核對並套用補列包。回傳 ({(D, 檔名): bytes}, [[包名, MANIFEST sha256, class, D]…])。規則見檔頭。"""
     eff, out, seen = {}, [], {}
@@ -142,7 +160,10 @@ def apply_amends(droot, use, mans, chain_sha):
                 cur = (droot / D / x['path']).read_bytes()
             if x.get('old_sha256') != (sha256_bytes(cur) if cur is not None else None) or x.get('new_sha256') != listed.get(x['path']):
                 raise AssemblyError(f'補列包 {n} 的 {x["path"]}：old_sha256 不是套用前的現行內容或 new_sha256 不是包內檔')
-            eff[(D, x['path'])] = (droot / n / x['path']).read_bytes()
+            nb = (droot / n / x['path']).read_bytes()
+            if am['class'] == 'E' and (droot / D / x['path']).is_file() and rows_0050(nb) != rows_0050((droot / D / x['path']).read_bytes()):
+                raise AssemblyError(f'補列包 {n} 的日 K 改到 0050 列（與原每日包不同）：0050 含息序列補不到，拒絕（D-247 B2）')
+            eff[(D, x['path'])] = nb
         out.append([n, mans[n][0], am['class'], D])
     return eff, out
 

@@ -95,7 +95,7 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
 
 八、判定程式 fwd_judge.py（評估日後只執行一次；D-233、D-235）
 ------------------------------------------------------------------------------------------
-  前置（11.3）：評估日那一天已封存（SEALED_LOG 有該列）；對照序列以 --inputs <組裝目錄> --forward F 正式模式跑到評估日（現金腿用封存鏈上 _rate_ 包首版；缺月 → 4 停）；參數檔雜湊已寫入 PARAMS_SHA256；
+  前置（11.3）：評估日那一天已封存（SEALED_LOG 有該列；評估日後才封存補列包者，見第九節 ok_amended 追加列）；對照序列以 --inputs <組裝目錄> --forward F 正式模式跑到評估日（現金腿用封存鏈上 _rate_ 包首版；缺月 → 4 停）；參數檔雜湊已寫入 PARAMS_SHA256；
     鏈上逐月利率包齊全、MON 對照序列收件檔已放（見下）；評估日後 10 個交易日內、評估日次日台北 09:30 之後。
   指令：python3 -I -B fwd_judge.py --surge <進入點輸出> --bench <對照序列輸出> --params <凍結參數檔> --calendar <組裝目錄>/calendar.csv
           --forward F --assembly <組裝目錄>/ASSEMBLY.json --out <新目錄> [--k-center K（K≥7，只並列）]
@@ -116,7 +116,7 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
        當月 rate_sources〔鏈上各利率月與其利率檔 sha256〕），記在 **MON 自己的檔**（不放封存目錄 F 內，資料組不得寫）。
     7. **評估時核對**：MON 每月所記的每一個鏈頭 MANIFEST sha256 都仍在現在的鏈上（依 prev 指標走得到；鏈被重寫則對不上），
        且判定程式 JUDGE.json／對照序列 BENCH_ENV 所記的 rate_sources 等於 MON 在評估月所記的那一份；任一不符 → 不執行判定，報總監。
-  利率包月份標籤（D-243 M4、D-245）：_rate_<M> 於 M 月封存、內含截至 M−1 月資料；fwd_archive rate 拒收最後年月早於 M−1 的檔。
+  利率包月份標籤（D-243 M4、D-245）：_rate_<M> 於 M 月封存、內含截至 M−1 月資料；fwd_archive rate 拒收最後年月早於 M−1 的檔（最後年月只看臺灣銀行列，D-247 S1）。
     補封（月份漏封後補）：標籤照逐月連續取應封的 M，檔內最新年月可晚於 M−1，MON 收件檔另記 late_seal＝true、latest_data_month＝檔內最新月（兩欄須與檔相符，否則拒收）；
     不是補封時 late_seal 須缺或 false。收件檔一律 UTF-8 不含 BOM（帶 BOM 即拒收）。
 
@@ -126,6 +126,8 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
     (A)(B) 走 ruleupd（另案）、(D) 改程式常數、月營收、日曆、缺日 → 一律不得走補列包（amend --class 其他值 → 2）。
   觸發（程式自動，不由人）：day 與 sync（給 --forward）每次都自動
     - (C) 列出上游事件目錄中所屬日 ≤ 最後封存日、卻不在任何已封存包 event_files 內的事件檔（含同名檔被改寫）→ amend_pending/<所屬交易日>.C.<k>.json；
+      D-247 B1：開紀錄前先以 amend 同一算法重算該日事件列，與現行內容相同（只改換行、編碼等位元組）→ 不開紀錄、不起算期限，
+      只在 COMPARE_LOG.csv 記一列 event_rewrite_same_rows（upstream_blob 欄＝候選事件檔清單雜湊；同一組只記一次）；
     - (E) 列出已封存日的上游日 K blob 與首見版不同者 → COMPARE_LOG.csv 一列（upstream_rewrite）＋ amend_pending/<D>.E.<k>.json。上游新內容只是觸發，不作更正。
     當日包照常封存，MANIFEST notes 記 pending_amend；day 輸出每筆未結紀錄剩幾個交易日。
   補列步驟：
@@ -135,6 +137,7 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
        （程式依 (前一實際開市日, D] 的上游事件檔重算 twt49u_D／reduce_D；只准多列；少列、改列、0050 事件 → 7 停）。
        (E)：先 fwd_official.py convert --date D --twse <證交所原始 JSON> --tpex <櫃買原始 JSON> --carry <現行 daily_D.csv> --out evidence/<轉出檔> --record evidence/<紀錄>
             （原始檔與 carry 也放 evidence/），再 fwd_archive amend … --class E --convert-record <紀錄檔名> --preview。
+            D-247 B2：更正後日 K 的 0050 列與現行版不同（各欄逐字、change 欄以數值比）→ 結束碼 7，停下報總監（0050 含息序列補不到）；組裝工具同核（拒絕）。
     3. MON 核對後在 receipts/ 放收件檔：format GOV07C-RECEIPT-1、kind amend、date D、pack＝預覽印出的包名、evidence_sha256＝預覽印出的雜湊（UTF-8 無 BOM）。
     4. 同一指令去掉 --preview、加 --receipt <檔名> → 封存 inputs/<D>.amend<n>/、AMEND_LOG.csv 一列、待補列紀錄標 amended。
     5. 新舊並列：以「止日＝最後已封存日」重新組裝（自動套用全部所屬日 ≤ 止日的補列包）→ 進入點輸出到 F/outputs_amend/<包名>/new/
@@ -147,4 +150,12 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
   第二來源每日全檔比對（3.1 (b)）：未獲產品擁有者核准（D-237 ③）→ fwd_official.py crosscheck 一律 2；(E) 只靠上游改寫自動列出（揭露為限制）。
   限制：0050 晚到事件不支援（會連動其後各日 0050 含息列，一包一日補不到）→ 停 7 報總監；(E) 轉檔的上市 shares 欄與興櫃列沿用現行日 K（引擎不讀）；
     AMEND_LOG 的 replay_* 欄封存時留空（只增不改），新舊並列另記 AMEND_REPLAY_LOG。
+    真正晚到（列內容不同）的新事件若在期限過後才被上游補上，次日 day 即自動 incomplete_close（規格 5.1 以資料所屬日起算）——第三方上游事後補檔即可觸發結案，
+    列為已知限制（MON_REVIEW_AMEND B1 附帶，待總監確認）。SEALED_LOG 加 amends 欄（D-247）；舊欄名的 SEALED_LOG 一律拒寫（正式前推尚未開始，無既有檔）。
   判定（D-246 ①）：期末組裝須套用鏈上全部所屬日 ≤ 評估日的補列包；fwd_judge 核 ASSEMBLY.json 的 amends 與鏈一致，不一致即拒絕（不消耗）。
+  評估日之後才封存的補列包（D-247 B3）：所屬日 ≤ 評估日的待補列紀錄全部結清後，以止日＝評估日重新組裝（自動含全部補列包）→ 進入點跑到評估日
+    → fwd_archive seal --date <評估日> … 追加一列 status＝ok_amended（新組裝補列包集合須嚴格包含前一列 amends 欄，否則 2）。
+    fwd_judge 取 SEALED_LOG 評估日最後一列（ok 或其後的 ok_amended），並核該日各列補列包逐列嚴格遞增（前列為後列子集），不符 → 3 surge_not_sealed（不消耗）。
+  官方原始檔往返核對（D-247 S3；**登記前待辦**）：本機 raw/official/ 只有 D-227 取得的四類來源（無證交所 MI_INDEX、櫃買 otc 每日收盤行情原始檔），
+    本輪不新抓（D-247）；fwd_official 只在合成檔上測過。登記前須取一個上游正確的日子的真實官方兩檔，轉檔後與首見日 K 在 open／high／low／close／volume／amount／market
+    逐欄比對 0 不符（特別核成交量單位〔股或張〕與漲跌方向欄的實際字樣）。方向欄只認欄名含「漲跌」且含「+」、不是價差欄本身；找不到不乘號（規則版 GOV07C-CONVERT-RULES-2）。

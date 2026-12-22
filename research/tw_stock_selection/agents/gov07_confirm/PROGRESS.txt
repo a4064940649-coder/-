@@ -396,3 +396,34 @@ GOV07c　SURGE 確認題　每日前推進入點程式　進度（第一階段�
      fwd_bench 不含 fwd_judge 的雜湊、其 sealed_rates 本來就接受補列包 → 無須同步（fwd_bench 仍 f21056cf18c6）。
      test_judge j6 加：鏈上三個補列包（兩個 ≤ E、一個 > E）照常判定且結果與無補列相同；組裝紀錄少列、多列、雜湊不符 → 3。test_judge 8／8；fwd_guard 通過。
      ②～⑦照第十六節做法，接受（規格由治理組同步）。③test_forward_entry 本輪未跑（已過可跑時段）→ RUNBOOK 第七節記「待補跑」，請總監安排 12-23 08:00 前。
+
+十七、D-247：MON_REVIEW_AMEND（6dc8a7d4）B1～B3、S1、S3、S4（2026-12-22 台北 10:40～10:55；只用合成資料、只跑輕量測試 nice 19）
+------------------------------------------------------------------------------------------
+  各支改動範圍：
+   fwd_archive（921a707c2732 → 272be575451f）：
+     B1 抽出 regen_c（cmd_amend (C) 的重算，原碼搬移、算法不變）；scan_late_events 開待補列紀錄前先 regen_c，列與現行內容相同（只改位元組）→ 不開紀錄、
+        COMPARE_LOG 記一列 event_rewrite_same_rows（upstream_blob 欄＝候選事件檔「路徑@blob」排序後的 sha256；同一組只記一次）；regen_c 停 7 的情形（0050 事件、少列改列、
+        解析失敗）照舊開紀錄，由 amend 停 7。
+     B2 cmd_amend (E)：更正後日 K 的 0050 列與現行版不同（各欄逐字，只有 change 欄以數值比——轉檔規則把漲跌寫成 Python float 字串，-0.50 → -0.5，
+        引擎與 0050 含息序列都不讀此欄）→ 7。
+     B3 SEALED_COLS 加 amends 欄（「包名@MANIFEST sha256」依鏈序空白連接）；seal 同一止日已有列時只准追加 status＝ok_amended，條件新組裝補列包集合嚴格包含前一列；
+        既有 SEALED_LOG 欄名不是本版 → 2（正式前推尚未開始，沒有舊檔）。
+     S1 rate：檔內最新年月只看 銀行＝臺灣銀行 列（新常數 RATE_BANK；與 benchlib.RATE_BANK 同）；沒有臺灣銀行列 → 4。
+   fwd_inputs（ed22b04a6594 → 7c8ab58b1c0f；第一層）：B2 apply_amends (E) 類取代後日 K 的 0050 列須與該日原每日包相同（同上比法），否則拒絕；S4 檔頭「0050 列」改為
+     「0050 含息序列 e50_row 路徑」並補一句 B2 規則。沒有補列包時的路徑不變。
+   fwd_judge（ea6bbd042c0c → 3323fa4f360d；第一層）：B3 取 SEALED_LOG 評估日 status ∈ {ok, ok_amended} 各列，須第一列 ok、其後皆 ok_amended、補列包逐列嚴格遞增（前列為後列子集），
+     以最後一列核鏈頭、進入點雜湊、淨值雜湊、組裝雜湊，且最後一列 amends＝ASSEMBLY.amends；不符 → 3 surge_not_sealed（pre_read）。其後 amend_not_applied 檢查不變。
+   fwd_official（cbf66dcd66db → fe5faee2749a）：S3 方向欄只認欄名含「漲跌」且含「+」、而且不是「漲跌價差」欄本身；有價差欄但無方向欄 → 不乘號；
+     沒有價差欄時才用帶號單欄「漲跌」（櫃買）。RULES 改 GOV07C-CONVERT-RULES-2。
+   未動：fwd_prefix 140dbc542c7d、forward_entry 7daf56cf4005、fwd_bench f21056cf18c6、fwd_events a76a1bf25d85、fwd_revenue 9be8bbb83b50、fwd_guard 0a9badb015ac。
+     fwd_judge 的 ENTRY／BENCH／PARAMS 雜湊未變；沒有程式內嵌 fwd_archive、fwd_inputs、fwd_judge、fwd_official 的雜湊，不須連動。
+  S3 真實官方檔往返核對：本機 raw/official/（D-227 取得）只有 twse_openapi（TWT48U、t187ap38/41/45）、tpex_openapi（除權息、t187ap39/41）等，
+     **沒有證交所 MI_INDEX、櫃買 otc 每日收盤行情原始檔** → 依 D-247 不新抓，列為**登記前待辦**（RUNBOOK 第九節）：取一個上游正確日子的兩檔真實原始檔轉檔，
+     與首見日 K 在 open／high／low／close／volume／amount／market 逐欄 0 不符（含成交量單位、方向欄實際字樣）。
+  測試（nice 19；台北 10:45～10:55）：test_amend 11／11（新增 a9 B1 只改換行不開紀錄不結案＋改列照開、a10 B3 seal ok_amended 嚴格包含、a11 S3 方向欄；
+     a2 加 B2 E 類改到 0050 列 → 7、a5 加 B2 組裝層拒絕、a8 加 S1 別家銀行多一個月 → 2）；
+     test_judge 8／8（j6 加 B3：評估日先 ok 少一包、後追加 ok_amended → 照常判定；前列與末列相同、前列非子集 → 3；fixture SEALED_LOG 加 amends 欄）；
+     test_phase2 7／7；fwd_guard 對 fwd_archive、fwd_inputs、fwd_judge、fwd_official、fwd_prefix（及未動的 fwd_bench、fwd_events、fwd_revenue、forward_entry）全過。
+     **test_forward_entry 未跑**（總監排 12-23 06:30）。
+  限制（照列，未改）：D-232 R4／R6／R8／R9 照舊；S2、S5 由治理組辦。真正晚到的新事件在期限過後才被上游補上 → 次日自動 incomplete_close（規格 5.1 嚴格讀法），
+     列入已知限制待總監確認。B2、B3 只以合成資料與手寫輸出測（未跑引擎）。

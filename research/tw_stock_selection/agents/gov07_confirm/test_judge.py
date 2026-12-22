@@ -370,8 +370,9 @@ def main():
             C.head = shas[-1]
             (C.d / 'bench' / 'BENCH_ENV.json').write_text(json.dumps(C.env))
             bench_receipt(C, F)
-            (F / 'SEALED_LOG.csv').write_text('end_date,nav_sha256,entry_sha256,inputs_head_manifest_sha256,assembly_sha256,status\n'
-                                              f'{E},{H((C.d / "surge" / "nav.csv").read_bytes())},{fake_entry},{C.head},{H(asm.read_bytes())},ok\n')
+            (F / 'SEALED_LOG.csv').write_text('end_date,nav_sha256,entry_sha256,inputs_head_manifest_sha256,assembly_sha256,status,amends\n'
+                                              f'{E},{H((C.d / "surge" / "nav.csv").read_bytes())},{fake_entry},{C.head},{H(asm.read_bytes())},ok,'
+                                              + ' '.join(f'{x[0]}@{x[1]}' for x in am_list) + '\n')
             if mutate:
                 mutate(C, F, asm)
             src = (HERE / 'fwd_judge.py').read_text(encoding='utf-8')
@@ -434,6 +435,23 @@ def main():
             Ca, Fa, asma = fixture('amend_ref', amends=AMS, asm_amends=al(full))
             r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'amend_not_applied' in r.stdout, (tag, r.stdout)
             assert list(csv.DictReader(open(Fa / 'JUDGE_LOG.csv', encoding='utf-8')))[-1]['stage'] == 'pre_read'
+        def earlier_row(pick):                              # D-247 B3：評估日先封一列 ok（補列包較少、組裝不同），之後追加 ok_amended（現行組裝）
+            def m(C, F, asm):
+                hdr, row = (F / 'SEALED_LOG.csv').read_text().split('\n')[:2]; f = row.split(',')
+                first = f[:4] + ['0' * 64, 'ok', ' '.join(pick(f[6].split(' ')))]
+                (F / 'SEALED_LOG.csv').write_text(hdr + '\n' + ','.join(first) + '\n' + ','.join(f[:5] + ['ok_amended', f[6]]) + '\n')
+            return m
+        Ca, Fa, asma = fixture('amend_late', earlier_row(lambda L: L[:1]), amends=AMS)
+        Ja, _, _ = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 0)
+        assert Ja['window_A']['series'] == base_series, '評估日後才進鏈的補列包：追加 ok_amended 列後照常判定'
+        for tag, pick in (('same', lambda L: L), ('not_subset', lambda L: L[:1] + ['2025-12-01.amend9@' + '0' * 64])):
+            Ca, Fa, asma = fixture('amend_late_' + tag, earlier_row(pick), amends=AMS)
+            r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'surge_not_sealed' in r.stdout, (tag, r.stdout)
+        Ca, Fa, asma = fixture('amend_last_old', lambda C, F, asm: (F / 'SEALED_LOG.csv').write_text(
+            (F / 'SEALED_LOG.csv').read_text() + ','.join([E, '0' * 64, fake_entry, C.head, '0' * 64, 'ok_amended', 'x@' + '0' * 64]) + '\n'), amends=AMS)
+        r = go(Ca, Fa, asma, '2025-12-30T01:31:00+00:00', 3)[1]; assert 'surge_not_sealed' in r.stdout, r.stdout
+        out.append('D-247 B3：評估日先封 ok（少一包）再追加 ok_amended（現行組裝）→ 取最後一列照常判定；前列補列包與末列相同、不是子集 → 3 surge_not_sealed；'
+                   '組裝雜湊不是最後一列 → 3')
         out.append('D-246 ①：鏈上有補列包（含所屬日晚於 E 的一包）照常判定；組裝紀錄少列、多列或雜湊不符的補列包 → 3 amend_not_applied（pre_read，不消耗）')
         out.append(f'E＝{E}（封存鏈年度檔扣鏈上補記；CLOSURE_LIST.csv 誘餌不讀）、mode＝formal、統計量獨立重算相符（1e-12）、結論 {J["status"]}、期限 {J["deadline"]}')
         r = go(C, F, asm, '2025-12-30T02:00:00+00:00', 2)[1]; assert 'already_judged' in r.stdout, r.stdout
