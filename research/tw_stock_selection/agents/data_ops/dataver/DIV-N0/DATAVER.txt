@@ -36,7 +36,7 @@ DATAVER DIV-N0（草稿；D-313，資料組，2026-12-23）
 9. 相符與吻合（只算筆數）
    - 2015 年起對官方原檔（上游 universe/exright）：兩邊都有 11,957 鍵，前收、參考價、權值＋息值三欄全同 11,957/11,957 = 100.00%；只在新來源 0、只在 N0 0。
    - 這兩者很可能同源，不算獨立第二來源（MON_DATA_REFRESH 四）。
-   - 逐年涵蓋（引 agents/mon_gov07c/DATA_COMPLETENESS_REPORT_DRAFT.md 2.3〔sha256 7e1a7fac696d…，commit d25e08ad〕；程式 agents/mon_gov07c/cov_div_main.py、cov_div_bound.py；待獨立複核重算後定案）：
+   - 逐年涵蓋（引 agents/mon_gov07c/DATA_COMPLETENESS_REPORT_DRAFT.md 2.3〔sha256 7e1a7fac696d…，commit d25e08ad〕；程式 agents/mon_gov07c/cov_div_main.py、cov_div_bound.py；已經獨立複核重算確認：agents/indep_verify/COMPLETENESS_RECHECK_R2.md，commit 8731d371）：
      - 主要算法：日 K（2004～2014 官方早期日 K、2015 起 raw/tsd_extra/daily，到 2026-10-22）上市四碼、前一個市場交易日有成交、收盤 ≠ 前收、且漲跌價差 ≠ 收盤 − 前收的日子為「應有事件日」，扣除減資與面額變更日；涵蓋＝其中本表有同日同代號者的比例。
      - （最保守下界只對 2004～2014 另算，見 DIV-U1 第 9 條。）
      | 年 | 涵蓋 |
@@ -70,5 +70,5 @@ DATAVER DIV-N0（草稿；D-313，資料組，2026-12-23）
 
 12. 與前一版的差異：不適用（第一份登記的版本）。
 
-13. MON 核對：N0 豁免核對前提（丙.1 (b)）；DATAVER.txt 待 MON 看過。
+13. MON 核對：agents/mon_gov07c/MON_DATAVER_DIV.txt（commit d25e08ad）；獨立複核：agents/indep_verify/COMPLETENESS_RECHECK_R2.md（commit 8731d371）。基準版本，豁免准用決策（丙.1 (b)）。
 ----------------------------------------------------------------------------------------------------------

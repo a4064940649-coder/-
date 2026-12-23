@@ -77,7 +77,7 @@ DATAVER DIV-U1（草稿；D-313，資料組，2026-12-23）
      - 可驗證的兩項：前收對日 K 前一成交收盤，2004～2014 年逐年 100%；除權息日開盤落在參考價的漲跌幅內（2015-06 前 7%，加 0.5% 容差），每年 99.8% 以上。
      - 2003 年本機沒有官方日 K。
      - 「現行面板沒有該列」是 Asoul 沒有那一天那一檔，多為面板缺價格的公司（PX_GAP_2007_2014.csv）。這些事件即使用了本檔，引擎也用不到。
-   - 逐年涵蓋（引 agents/mon_gov07c/DATA_COMPLETENESS_REPORT_DRAFT.md 2.3〔sha256 7e1a7fac696d…，commit d25e08ad〕；程式 agents/mon_gov07c/cov_div_main.py、cov_div_bound.py；待獨立複核重算後定案）：
+   - 逐年涵蓋（引 agents/mon_gov07c/DATA_COMPLETENESS_REPORT_DRAFT.md 2.3〔sha256 7e1a7fac696d…，commit d25e08ad〕；程式 agents/mon_gov07c/cov_div_main.py、cov_div_bound.py；已經獨立複核重算確認：agents/indep_verify/COMPLETENESS_RECHECK_R2.md，commit 8731d371）：
      - 主要算法：日 K（2004～2014 官方早期日 K、2015 起 raw/tsd_extra/daily，到 2026-10-22）上市四碼、前一個市場交易日有成交、收盤 ≠ 前收、且漲跌價差 ≠ 收盤 − 前收的日子為「應有事件日」，扣除減資與面額變更日；涵蓋＝其中本表有同日同代號者的比例。
      - 最保守下界：再假設「前一日沒成交、今日價格有變動、當年表內沒有事件」的公司每家都漏一次。
      | 年 | 主要算法 | 休市日順延後 | 最保守下界 |
@@ -125,5 +125,5 @@ DATAVER DIV-U1（草稿；D-313，資料組，2026-12-23）
 
 12. 與前一版（DIV-N0）的差異：新增鍵 6,423；改值鍵 0；刪除鍵 0。新增鍵逐筆即 twse-exright 下 2003～2013 的月檔。
 
-13. MON 核對：〔待 MON 核〕。准用決策：〔待總監〕。
+13. MON 核對：agents/mon_gov07c/MON_DATAVER_DIV.txt（commit d25e08ad）；獨立複核：agents/indep_verify/COMPLETENESS_RECHECK_R2.md（commit 8731d371）。准用決策：D-314；用途限制：只准用於 R2008 主口徑（PREREG 3.2b (6)），現行規則、網站、確認題與其他題目仍用 DIV-N0。
 ----------------------------------------------------------------------------------------------------------
