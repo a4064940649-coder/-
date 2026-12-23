@@ -121,3 +121,5 @@ N04／N07／N07b／S-CORE 草稿沿用的窗。
 需總監裁定：第 1～3 點是否採用；若採用，是否寫入 MULTIPLE_TESTING_SPEC。
 
 〔2026-12-23 補：D-284 ⑥ 裁定由治理組起草寫入 MULTIPLE_TESTING_SPEC，MON 審後生效。草稿見 governance/MULTIPLE_TESTING_SPEC_AMEND_DRAFT.txt 第十一節；在 v1.4 定版前，本節仍是提議。〕
+
+〔2026-12-23 再補：D-287 ① 改為另立 governance/MT_SUPPLEMENT_v1.txt 甲節（不併入 MULTIPLE_TESTING_SPEC.txt），照 MON A1～A4 改得比本節更嚴：任何一日重疊即算、全期涵蓋算已用、起點 2006-01。生效以總監記入 DECISIONS 的列為準；生效後以 MT_SUPPLEMENT 為準，本節只供追溯。〕
