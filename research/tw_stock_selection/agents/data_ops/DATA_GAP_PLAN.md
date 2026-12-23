@@ -85,3 +85,28 @@
   1. 換日子、換時段各探測 1 次。過去 www.twse.com.tw 偶爾會回 200，例如 C4-D 12-22 08:15、12-23 08:35 都成功。
   2. 政府資料開放平台（data.gov.tw）是否有歷史檔，需查證。
 - 新資料在 MON 核對前不得用於回測。
+
+### 5.2 D-281 ②：政府資料開放平台與 OpenAPI 清單（2026-12-23 03:51～03:53 UTC）
+
+做法：
+- 先查本機已存的兩份 OpenAPI 目錄（證交所 2026-12-21、櫃買 2026-12-07 的 swagger.json），挑出名稱含「歷史／行情／營收／除權／終止」的端點。
+- 再查 data.gov.tw 的相關資料集。
+- 每個候選各送 1 發。全部 200，沒有被擋。
+
+| 候選 | 端點 | 結果 | 範圍 | 存放 |
+|---|---|---|---|---|
+| 櫃買 除權息計算結果 | openapi tpex_exright_daily | 200 | **只有當天**（1151223，7 列） | raw/official/tpex_openapi_probe/20261223/ |
+| 櫃買 每日收盤行情 | openapi tpex_mainboard_daily_close_quotes | 200（5.3 MB，gzip 存） | **只有當天** | 同上 |
+| 證交所 個股日收盤及月均價 | openapi STOCK_DAY_AVG_ALL | 200 | **只有當天**（1151222，32,236 列） | raw/official/twse_openapi_probe/20261223/ |
+| 證交所 加權指數歷史 | openapi MI_5MINS_HIST | 200 | **只有當月**（2026-12-01～12-22，16 日） | 同上 |
+| data.gov.tw 18420 上市月營收 | 下載點 mopsfin.twse.com.tw/opendata/t187ap05_L.csv | 200 | **只有最新一月**（資料年月 11511，1,090 家） | raw/official/datagovtw_meta/20261223/、raw/official/mopsfin_opendata/20261223/ |
+| data.gov.tw 56510 上櫃月營收、94026 公開發行月營收 | t187ap05_O.csv、t187ap05_P.csv（同一主機） | 只讀了資料集說明，沒有另外請求 | 說明寫每月更新，同一路徑格式，判斷也是只有最新一月 | datagovtw_meta |
+| data.gov.tw 11548 上市日收盤 | 下載點是 www.twse.com.tw/exchangeReport/STOCK_DAY_AVG_ALL | 沒有請求（證交所網站今天已停） | 和 OpenAPI 同一份當日資料 | datagovtw_meta |
+| data.gov.tw 11633 上櫃除權息 | 下載點是 www.tpex.org.tw/web/stock/exright/dailyquo/exDailyQ_result.php | 沒有請求（櫃買網站今天已停） | 說明是「次一營業日要除權息」的當日資料 | datagovtw_meta |
+| 終止上櫃清單 | OpenAPI 目錄沒有；data.gov.tw 搜尋沒有找到 | — | **確定沒有**開放資料版本 | — |
+
+結論：
+- **data.gov.tw 與兩個 OpenAPI 都只提供當日或最新一期的快照，沒有可下載的歷史檔。** 2015 年以前的日 K、2008 年前後的月營收、歷年除權息，在這兩個管道都**確定沒有**。
+- 終止上市清單（2001 起）是例外，已在第一批拿到。終止上櫃清單在這兩個管道都沒有。
+- 歷史資料只剩各站的查詢頁（www.twse.com.tw、mopsov、www.tpex.org.tw）。前兩個今天回 307 WAF，櫃買網站回過一次 403。
+- 只靠快照的話，唯一辦法是從今天起每天自己存，往後累積，不能回補過去。
