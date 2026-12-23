@@ -1,6 +1,6 @@
 S-SURV 事前登記草稿 v4（PREREG_DRAFT）：用併入已下市公司營收的資料，估計現行 SURGE 既有回測的部分倖存者偏誤（揭露題，不判通過）
 =====================================================================================================
-策略研究部（策略研究員），2026-12-23（台北；實際撰寫日，MON B7）。**狀態：草稿 v4（未定版、未入帳；MON 預審 v2 必改 B1～B7、核差異 v3 必改 C1～C5 與第四節 T1～T3 已併入；D-306 ③ S-a 適用對象與分類表附檔已併入；待 MON 核差異）。**
+策略研究部（策略研究員），2026-12-23（台北；實際撰寫日，MON B7）。**狀態：草稿 v4（未定版、未入帳；MON 預審 v2 必改 B1～B7、核差異 v3 必改 C1～C5 與第四節 T1～T3 已併入；D-306 ③ S-a 適用對象與分類表附檔已併入；併檔驗收後小改（SB2_RULE r2、V_U-DEL 按公司篩、L 說法更正、D-309 ④ 缺口、MON_PREREG_SSURV_R3 建議 R1～R3）；待 MON 核差異）。**
 v3 sha256 6cd1dc05554b…（commit 61f5e21d）經 agents/mon_gov07c/MON_PREREG_SSURV_R2.txt（commit cb1e4f41）核差異，v4 依其 C1～C5、T1～T3、第六節建議與 D-306 修改。
 v2 sha256 b55b4f9f3f8f…（commit f6ce9241；檔頭誤寫 12-24，實際為台北 12-23）。v3 依 D-303 與 agents/mon_gov07c/MON_PREREG_SSURV.txt（commit d2319245）B1～B7、建議 S1～S4 修改。
 v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會紀錄（agents/meetings/2026-12-24/MINUTES.md）修改，併入：
@@ -20,7 +20,7 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
   併檔定版（資料組，12-29 前）→ MON 核 → 總監准用、治理組記 DATAVER-REV-U1
   → **R2008 的 PERIODS.txt 先鎖定**（避免看過併檔報酬後回頭改 R2008 口徑）
   → 下市原因分類表：已交並可引用（D-306 ①；DELIST_REASON.csv 9da22eb7e407…、附檔 DELIST_REASON_ADDENDUM.csv b2a0a7314859…）
-  → Sb2 規則文字：已交（agents/indep_verify/SB2_RULE.txt，sha256 467473f592b1…，commit ad00d8cd），本稿保留 Sb2
+  → Sb2 規則文字：已交 agents/indep_verify/SB2_RULE.txt r2（sha256 54ed96b885ddae510a1ce817a4196058d19d2b18944f24f920bf051c24f4e244，commit 260ceb12；該檔檔頭日期誤寫 12-24，以 commit 為準；D-309 ① 可引用），本稿保留 Sb2
   → **本檔定版（必須在 R2008 dev.py 執行之前；D-302）**→ 治理組登記
   → 寫程式（CODE.sha256）→ 五層驗收與看報酬前的計數（第六節）→ 主體執行一次 → 獨立複核
   → 第四節 R2 兩列，只在 R2008 **全部**結果（dev、P 段、holdout、wf 滾動推進）commit 之後才執行（D-303 ①；避免在 R2008 判定前曝光凍結格在併檔下的報酬）。
@@ -72,8 +72,9 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
    V_U（併檔全集）＝資料組依 MON 必改另存的合併檔，資料版本登記列 DATAVER-REV-U1（家族 F17，計入 0）；檔名、全碼 sha256、DATAVER.txt 與 MON 核對檔記入登記列，本檔定版時引用其序號與 sha。
    **來源集合寫死**（獨立複核 1.1）：本稿主張 V_U＝{N, T, R, A, L, F}：
      N 現用檔；T 上游 MOPS 彙總；R 由 T 的「上月營收」「累計營收」欄推回的 2011-01、2011-02、2012-01 值（MON 必改 2，標為獨立來源、推算值）；
-     A taiwanan；L 當月抓取頁（2024-05～2026-05）；F FinMind（上游 curated）。
-     優先序 N＞T＞R＞A＞L＞F（A 較 F 接近當時公告，MON；L 為當月抓取，排在 F 前，獨立複核、MON 建議）。
+     A taiwanan；L leochen 的 MOPS 彙總頁（營收月 2024-05～2026-05；頁內出表日期全為 2026-07-02～07-04，**不是當月抓取**，DATAVER_REV_RECHECK.md 第 5 點）；F FinMind（上游 curated）。
+     優先序 N＞T＞R＞A＞L＞F（A 較 F 接近當時公告，MON；L 排在 F 前的理由更正為：L 是 MOPS 官方彙總頁的重產版本，F 是第三方整理，較接近官方原表；
+     優先序不變。v4「L 為當月抓取」的說法刪除。L 只補 72 列，影響小。）
      C、H 兩個本機來源對後來下市上市公司沒有增加任何一格（獨立複核 1.1 引 LOCAL_DATA_INVENTORY 第④節）；是否納入由資料組在 DATAVER.txt 寫死，本檔定版時照抄，之後不改。
    併檔規則（照 MON 必改 1～6；若 MON 核過的併檔規則文字不同，以核過的為準並在定版前改本檔）：
    - 只補 N 沒有的鍵（營收月, 代號），不改任何既有值。
@@ -83,7 +84,9 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
    - 排除：興櫃、KY（以代號清單排除）、存託憑證。
    - 每一列記來源代號、原始檔 sha256、是否推算值。
  3.3 主跑的補值範圍（MON 必改 3）：
-   - **V_U-DEL（主口徑）**：只補「後來下市的上市公司」（官方終止清單內、終止前為上市）的鍵；其他鍵一律用 V_N。
+   - **V_U-DEL（主口徑）＝按公司篩**：官方終止清單內、終止前為上市的公司（後來下市的上市公司），**其全部補進鍵**都補，含停牌月（該月沒有日 K）與上市前月份；其他公司的鍵一律用 V_N。
+     篩選以公司為單位，不以「該月日 K 市場別為上市」為條件（資料組現有旁檔欄 later_delisted_twse 是按月市場別，較窄，差 191 鍵、14 個代號，DATAVER_REV_RECHECK.md「對不上的地方」第 1 點；不採）。
+     篩選欄名以資料組重產後 DATAVER.txt 所記為準，定版時照抄並記篩選後鍵數。
    - V_U-ALL（對照 S-c）：V_U 全部補值，含上櫃、未下市公司的缺月（例如 2018-10 上櫃整月）。
    - 補進鍵分兩欄報（獨立複核 1.2）：「新代號」（N 完全沒有的公司）與「既有代號補月」（N 已有這家公司、只缺某些月份，會改變其 D 鏈）。
  3.4 公告日假設（寫死；MON 建議文字）：
@@ -112,13 +115,13 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
    | 類別 | 用於 | 路徑或版本 | sha256（撰寫時實測） | 資料截止 |
    |---|---|---|---|---|
    | 月營收 REV（V_N(A)） | A | DATAVER-REV-N0（待入帳）＝stlib.REV_CSV＝/home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv；倉庫內同檔 raw/revenue_strategy/tw_revenue_ae3126d.csv.gz（解壓後雜湊相同）；備份 raw/ext_vendor/niklavsd | 02657e7c415783020f16255d42f66b0d40d69823fa294113557be6f4584a3898（gz 檔 dd86378273c1…） | 營收月 2005-01～2026-09 |
-   | 月營收 REV（V_N(B)） | B | S154 延伸檔 scratchpad/s154/cache_ext/tw_revenue_ext.csv，由 build_ext.py（d09570c66002718594312b3147c55f899d8e6a036b83c4f30ad4899ef45a6281）以 N0＋raw/tsd_extra/revenue_raw/first/early/revenue/200[34]-* 48 檔重建 | **重建後 sha256 必須等於 7f6df7de1034c10e636f52c6d2182c210de22fa1f3581a68e8a368b13d6ebfb6**（MON 核過與 S154 ext_panel_check.json 相同）；48 檔清單合成雜湊 644b4c5cfe69… | 營收月 2003-01～2026-09 |
+   | 月營收 REV（V_N(B)） | B | S154 延伸檔 scratchpad/s154/cache_ext/tw_revenue_ext.csv，由 build_ext.py（d09570c66002718594312b3147c55f899d8e6a036b83c4f30ad4899ef45a6281）以 N0＋raw/tsd_extra/revenue_raw/first/early/revenue/200[34]-* 48 檔重建 | **重建後 sha256 必須等於 7f6df7de1034c10e636f52c6d2182c210de22fa1f3581a68e8a368b13d6ebfb6**（csv，逐位元組）（MON 核過與 S154 ext_panel_check.json 相同）；48 檔清單合成雜湊 644b4c5cfe69… | 營收月 2003-01～2026-09 |
    | 月營收 REV（V_U(A)、V_U(B)） | M1 等 | DATAVER-REV-U1、DATAVER-REV-U2（待入帳） | 入帳時記 DATAVER.sha256 | 待入帳 |
    | 日 K PX：上市 2007-01～2015-06 | A、B | raw/pre2015/asoul_twse_2007_2015H1.csv.gz | f41323f722f26b87069cc1871998f2f7e64134883b264c9f669eb4799d7c9534 | 2015-06-30 |
    | 日 K PX：2015-01-05 起官方面板 | A、B | 正式引擎樣本內快取 eng/cache/panel_cs.npz（來源 raw/jb7k6295r7-bot_tw-stock-data 封存，cslib.RAW；封存目前 HEAD 3223a615bf5856b66ba644fc6707369cd642e836，2026-12-03；快取當時所用 commit 以其建置紀錄為準） | panel_cs.npz e88c2642758d21dbd4c8d32cedaad73dd3d3947249627fd1d5315a50c06fe1f5 | 2026-10-22 |
    | 日 K PX：補格 | A（2007～2015 上半年缺格）、B（另含 2005～2006） | data_panel/panel/close_raw、open、high、value、ret.parquet（**只用於補缺格**，不是全期面板） | close_raw f3b158eba867…、open 9ff204fb1c52…、high 92d8d7bcf8ba…、value d7280bb511d2…、ret e32ffeba2c7a… | 2004-01-02～2026-10-22 |
    | 創新板旗標 | A、B | eng/cache/innov.npz（官方，2015 前全 False） | 162d44bf9d19d4a3d5ae5504f5418c929adde2d3eda8910aee6ee8bc9d4a9a83 | 2026-10-22 |
-   | 股池名單 UNIV | A、B | s4lib.STOCK_LIST＝/home/user/stevenhsiehsheng-ctrl/tw-stock-screener/data/stock_list.csv；備份 raw/ext_vendor/stevenhsiehsheng-ctrl | 6edf1116538ee9d811710fe9f46a01009e5c948fcc7b77b170481afdb8046489 | 抓取版本照備份 MANIFEST |
+   | 產業分類用股票清單（stock_list.csv；s4lib 用來查產業分類，MON R3 更名） | A、B | s4lib.STOCK_LIST＝/home/user/stevenhsiehsheng-ctrl/tw-stock-screener/data/stock_list.csv；備份 raw/ext_vendor/stevenhsiehsheng-ctrl | 6edf1116538ee9d811710fe9f46a01009e5c948fcc7b77b170481afdb8046489 | 抓取版本照備份 MANIFEST |
    | 除權息 DIV（EXRIGHT_FIX） | A、B | cslib.TWT49U_DIR＝raw/twt49u/twse-exright（156 檔） | 逐檔 sha256 清單之 sha256 b02f18a06f0e08eb9c39db1d37b3fed7f00c0664da458b0b9d49565d362e2dfa | 至 2026 年檔 |
    | 減資 DIV（REDUCE_FIX） | A、B | cslib.REDUCE_CSV＝raw/twse_reduce/twse_reduce_events.csv | 9044fa822fdcefa610232b08a79a1ed51a843f5e7d4e891af54f6b23ca2edd45 | 2026-11-23 |
    | 營收期限例外（DEADLINE_FIX、INS15_MASK） | A、B | cslib.REV_DEADLINE_DIR＝raw/rev_deadline_exceptions/deadline_exceptions.csv、ins15_list.csv | c537ad07524d1f0f26de82a6a4d90589081497d1f0653e33aeb9698257520e33；deca13fcfee6c5206c6c96cc2ff0d72034cc46e0e52213a0b89936edbae9dc16 | 照該目錄 README |
@@ -131,7 +134,8 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
    | 主跑 A 基底淨值（K1） | A | agents/long_base_v3/base_daily_v3.csv.gz | b35f48f5c823dad8f774e6a2d95f8260641e94f359d8eb1d47308f22ba18f4f8 | 2008-01-02～2026-10-22 |
    | 中間快取（不登記） | A、B | scratchpad/s75/cache_cont、scratchpad/s154/cache_ext，由 build_panel.py、build_ext.py 從上列各檔重建 | 執行時實測，記入執行紀錄 | — |
    | 現行規則文字 | A、B | 定版時現行規則文字檔路徑與 sha256 | 定版時填 | — |
-   eng/cache 三檔與 S154 延伸檔位於 scratchpad（可能被清掉）：定版前實際重建一次並核雜湊與上表相同（D-306 ④）。
+   eng/cache 三檔與 S154 延伸檔位於 scratchpad（可能被清掉）：定版前實際重建一次並核對（D-306 ④；資料組 D-309 已實測重建逐位元相同）。
+   核對寫法（MON_PREREG_SSURV_R3 R1、D-309 ①）：檔案雜湊相同；若只因壓縮格式不同（npz），則每個陣列的名稱、形狀、型別與內容逐位相同，並記錄新雜湊作日後核對值。資料內容仍須完全相同。
    程式啟動時核對上表各檔 sha256（有登記列者核 DATAVER.sha256 與其所列各檔）；不符或檔案不存在即拒跑（丙.5 (c)，列入 K6）。
  3.7 對照：0050 含息（CUR）、B-VOL（benchlib v1.5，σ* 取 V_N 主跑 A 全期波動，各版共用同一條，只報告）。
 
@@ -155,17 +159,18 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
  | Sa-N | V_N(A) | 財務困難＋大類不明 2 家記 0 | A | S-a 2×2 之一 |
  | Sa-U | V_U-DEL(A) | 財務困難＋大類不明 2 家記 0 | A | S-a 2×2 之一（另兩格是 B0、M1-A） |
  | Sb1 | V_U-DEL(A) | 最後價 | A | 只把「該公司最後交易日前 12 個月內」的補進鍵延後一個月可用（最後交易日定義見下，與 Sb2 相同） |
- | Sb2 | V_U-DEL(A) | 最後價 | A | 只把「同季季報逾期或不存在」的補進鍵延後一個月可用；判定規則**全文照 agents/indep_verify/SB2_RULE.txt（sha256 467473f592b1e985e0a0f2fdbebbc187dab731a2f6e4e406148bc3f2c323d3ff，commit ad00d8cd）第一～五節**（依 T1～T3 小改後的新版；定版時改引新雜湊），執行時核對該雜湊，不符即拒跑 |
+ | Sb2 | V_U-DEL(A) | 最後價 | A | 只把「同季季報逾期或不存在」的補進鍵延後一個月可用；判定規則**全文照 agents/indep_verify/SB2_RULE.txt r2（sha256 54ed96b885ddae510a1ce817a4196058d19d2b18944f24f920bf051c24f4e244，commit 260ceb12；該檔檔頭日期誤寫 12-24，以 commit 為準；D-309 ① 可引用） 第一～五節**，執行時核對該雜湊，不符即拒跑 |
  | Sc | V_U-ALL | 最後價 | A | 全部補值對照（3.3） |
  | W | V_U-DEL(A)＋極端情境 | 最後價 | A | **極端情境**（MON B3；不是「最壞界限」：排在最前不保證結果最差，被併購的公司可能讓它變好）：V_U-DEL 之上，股池內仍算不出 SURGE 的後來下市上市公司，SURGE 排名一律置於最前；其他條件（季線、20 日 > 10%、股池門檻）照舊；同為置前者依代號由小到大。每月置前家數與實際選入家數必報 |
  | R2-N | V_N(A) | 最後價 | A | R2008 FROZEN.txt 所記凍結格，全期連續重算（只報告；R2008 全部結果含 wf commit 後才執行） |
  | R2-U | V_U-DEL(A) | 最後價 | A | 同上，換 V_U-DEL(A) |
  S-a 的判定日（獨立複核 2.2）：該股最後一個有成交的交易日收盤時仍持有者，視為「下市時仍持有」；自下一交易日起該部位以 0 計，不等到終止日。
    只套在第三之二節所定對象（財務困難類，加大類不明的 2381、9922）；其他照引擎原樣（D-306 ③）。
+   揭露（MON R3 第 R2 點）：S-a 對終止上市後轉櫃檯買賣的公司記 0，比實際更壞，因為當時仍可在上櫃賣出；報告須加此句。
    2381 屬終止上市後仍有上櫃交易者：S-a 的判定日照上句「最後一個有成交的交易日」，以引擎實際看得到的日 K 為準（3.5），並揭露。
  最後交易日（MON T1、T2；Sb1、Sb2 共用一個定義）：同一代號在本機日 K 出現的最後一天（上市或上櫃都算），**只算到官方終止上市日為止**
    （終止後轉櫃檯買賣的公司、代號重用如 2432，不得算到之後）。營業日代理截止日寫死 2026-10-22（MON T3）。
-   SB2_RULE.txt 由獨立複核員依 T1～T3 小改並給新雜湊；定版時引用新雜湊。新版與本定義不一致 → 停，報總監。
+   SB2_RULE r2 已依 T1～T3 小改（54ed96b885dd…）；與本定義不一致之處若有 → 停，報總監。
  R2008 凍結格若為「無」（R2008 5.4 沒有格合格），R2-N、R2-U 不跑，記「不適用」。**凍結格就是現行格（A1-B1-C3-D1）時，R2-N＝B0、R2-U＝M1-A，不另跑，直接引用**（MON B6）。
  R2-N、R2-U 不得比較兩條規則在 V_U 下誰較好，也不得用來支持或否定 R2008 的判定。R2 兩格因「無」或「現行」而不跑時，登記數不回減，結案列註明未跑。
 
@@ -200,7 +205,7 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
   K5 程式不含禁讀路徑字串；不讀前推目錄、N04 結果檔。
   K6 執行一次：results 存在即拒跑；DATAVER、分類表、CODE 的 sha 不符即拒跑；R2-N、R2-U 在 R2008 全部結果（含 wf 滾動推進）commit 前拒跑；3.8 附表任一實測雜湊不符即拒跑。
  看報酬前的計數（只數筆數與月數，不算報酬；獨立複核 1.4）：
-  C1 L 當月頁比對：補進的鍵落在 L 期間內者，「L 有」的比例；F 與 L 數值是否相同。
+  C1 （改寫，L 不是當月抓取）L 與 F 重疊鍵的數值是否相同（檢查重編）。原「以 L 量偷看風險」刪除：L 頁是 2026-07 重產，不能證明某鍵當時已公告，無法量偷看；偷看風險只由 C2 的影響面計數與 Sb1、Sb2 處理。
   C2 影響面：M1 名單中用到「下市前 12 個月內」補進鍵的選入筆數；其中季報逾期或不存在的筆數；把這些鍵延後一個月後名單改變的月數。
   C1、C2 先報出並 commit，之後才執行報酬計算。C1、C2 的結果不改變第四節的格子（Sb1、Sb2 已事前列入）。
 
@@ -231,7 +236,7 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
 
 十、程序與限制
  python3 -I -B；nice 19；記憶體 ≤ 3GB；重運算台北 08:00 前；不連網；不寫 raw/；不動 governance/；不產生 > 5MB 檔。
- Sb2 的限制（照抄 agents/indep_verify/SB2_RULE.txt 第七節，D-303 後總監指示）：
+ Sb2 的限制（照抄 SB2_RULE r2 第七節，D-303 後總監指示）：
   1. 代理，不是營收申報時點：
      - 判定的是「同季季報 PDF 上傳到 t57sb01 的日期」，不是月營收的申報日，也不一定等於季報在 MOPS 的申報時點。PDF 可能晚於申報上傳。
      - 基準 1.28% 中有一部分是這類誤判。
@@ -240,16 +245,17 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
   2. 個案延長不認列：疫情期間（2019 年度年報、2020 年度年報）等依申請個別核准的延長，本機沒有名單，會被誤判為逾期。偏向多延後，接受。
   3. NA_NO_YEAR_PAGE（試算 172 鍵）不延後：因為缺上游抓取狀態檔，分不清「真的沒有」和「沒抓到」。若這些其實是不存在，Sb2 低估了延後鍵數。
   4. 從寬期限：一般公司 Q2 期限其實是 8-14、資本額 ≥100 億元公司 2022 年起年報期限是 75 日，本規則都用較晚的日期，逾期判得較少。
-  5. NA_DELISTED 不延後：公司在期限前已停止交易，季報不再要求申報。但它下市前最後幾個月的營收是否準時公告，本規則無法判斷。這類鍵正是偷看風險最高的地方，由 Sb1（只延後 last_seen 前 12 個月內的補進鍵）處理，Sb2 不重複處理。
+  5. NA_DELISTED 不延後：公司在期限前已停止交易，季報不再要求申報。但它下市前最後幾個月的營收是否準時公告，本規則無法判斷。這類鍵正是偷看風險最高的地方，由 Sb1（只延後最後交易日 L(c) 前 12 個月內的補進鍵，L 定義同 1.3）處理，Sb2 不重複處理。
   6. 對應方式固定為「同一曆年季」。不採用「營收公告時最近到期的季報」等其他對應，事後不換。
-  （第 5 點的「last_seen」，本稿 Sb1 改用「最後交易日」，定義同第四節，意義相同。）
+  （第 5 點的「最後交易日 L(c)」即本稿第四節的「最後交易日」。）
  限制：(1) 量到的是部分偏誤估計，不是下界也不是上界（第七節）；(2) 2006～2010 未量；2011～2012 只有推算補回部分；
  (3) 公告日假設的小偷看方向不明（1.4、1.5）；(4) 第三方來源，資料評等最高「有保留」；(5) 只量營收缺口；日 K 缺的 4 家下市公司（D-292）與 KY 排除的影響不在範圍；
  (6) 已用窗，不是樣本外；(7) 分類表含人工判讀，「不明」類照報。
+ (8) 現行面板 2007～2014 年有 49 家、19,024 個股日完全沒有價格（多為 2007～2009 年上櫃轉上市的公司；D-309 ④），本題不補；這個缺口的影響方向與幅度未量，不在本題估計之內。
 
 十一、待總監裁定
  1. （已結，D-303）V_U 來源集合 {N, T, R, A, L, F}，不含 C、H。
  2. N_upper +10（主跑 A、B 記 2），由治理組核定。
- 3. （已結）Sb2 規則已交（SB2_RULE.txt 467473f592b1…），保留 Sb2；依 T1～T3 小改後的新雜湊定版時引用。分類表已交（D-306 ①）。
+ 3. （已結）Sb2 規則採 agents/indep_verify/SB2_RULE.txt r2（sha256 54ed96b885ddae510a1ce817a4196058d19d2b18944f24f920bf051c24f4e244，commit 260ceb12；該檔檔頭日期誤寫 12-24，以 commit 為準；D-309 ① 可引用）。分類表已交（D-306 ①）。
  5. 終止上市後仍有上櫃交易的 10 家依引擎現行處理（3.5），S-a 對 2381 的判定日以引擎實際看得到的日 K 為準；若總監認為應以官方終止上市日判定，請在定版前裁。
  4. KY 是否另題處理（o18 建議另做事前登記；本題排除）。
