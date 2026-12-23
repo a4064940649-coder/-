@@ -416,3 +416,5 @@ tsd_extra/daily 自 2026-09-03 起每個交易日都有 emerging 列：
     - data_official/tools/build_tpex_holidays；
     - long_*：base_v3 m_navO、s10 m4_data、s137 m3_spot、s20 m5_data、s23 b2_prices、s30 m_b2、s45 b2_spot、s48 b_spot、s49 b_spot、s51 engine_check、s57 mon_trades、s67 engine_check、s8 m12_engine_check、s80 m2_breadth、long_tool（mon_tests、probe_prices）；
     - 其他：mix06/gate/gate_counts；n02_to_arb/inventory；new07/post_check；oddlot_openapi/oddlot_snap；s113 data_check；s118（build_events、prereg_write）；s125（data_check、prereg_write）；s128/prereg_write；s90/prereg_write；s97（prereg_write、spot_check）；surge_diag/monitor/m3_data。
+
+- 2026-12-24 06:30（每日探測第 1 天，D-281 ①）：證交所 MI_INDEX（2008-01-02）HTTP 307 被擋；mopsov t21sc03_97_1 HTTP 307 被擋。各 1 發即停，未重試。紀錄 raw/official/probe_daily/20261224/MANIFEST.csv。
