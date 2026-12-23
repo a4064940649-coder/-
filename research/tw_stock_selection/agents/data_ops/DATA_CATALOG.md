@@ -160,3 +160,28 @@
   - 每日回測（audit_daily/daily_check.py）與網站正式管線：不讀 tsd_extra（D-292 6.5），不受影響。
   - C4-D：讀自己的複本，不受影響。
 - 補完會在 commit 前用 `update_daily.py --verify` 驗 sha256。舊日期列逐位比對，必須相同。
+
+## ④ 執行結果（2026-12-23 台北 19:10～19:30）
+
+MON 提醒之後，做法從「直接更新 raw/tsd_extra」改為「**只追加到新路徑**」，既有檔一律不動。
+
+**前後雜湊比對**
+- 比對範圍：raw（不含 git clone 與新增的三個目錄）、data_panel、倉庫外 5 檔，共 18,669 檔，外加 scratchpad 上游 clone 的 HEAD 與 tree。
+- 補前雜湊在 BASELINE_HASHES_20261223.txt。批次 1、批次 2 完成後各重算一次，**兩次都逐檔相同**。
+- 每日回測（audit_daily/daily_check.py）：另存一份副本，只把暫存區與 log 改到 scratchpad，不寫正式 log。結果 **PASS**：48.86%、381 筆、淨值逐日差 0、中位數 46.42%。
+
+| 批次 | 內容 | 新路徑 | 到哪一天 | 體積 |
+|---|---|---|---|---|
+| 1 | 既有 34 類補到上游 7e6e6ed4 | raw/tsd_extra_inc/7e6e6ed4 | daily、inst 等到 2026-12-22；margin、sbl 從 12-11 補起；otcexright 到 12-23；tdcc 到 12-18；revenue_raw 新增 6 檔、改版 8 檔（存 rev/） | 3.4 MB |
+| 1 | 上游改了既有日期的檔（2026-12-11 的 daily、inst、otcinst、instamt、otcinstamt） | raw/tsd_extra_rev/7e6e6ed4（附 REVISIONS.tsv、DIFF.csv） | — | 0.26 MB |
+| 2a | pricelimit_twse／tpex、daytrade_twse／tpex、events_raw（上市除權息、減資、面額、ETF 分割）、revenue_filed、meta_lists（delisted.csv 等 7 項） | raw/tsd_extra_new/7e6e6ed4 | 2026-12-22（事件與名單截至 7e6e6ed4） | 80 MB |
+| 2b | daily_early（上市 2004-02-11 起；上櫃 2007-07-02 起） | 同上 | 2014-12-31 | 77 MB |
+
+- 合計新增約 161 MB，低於 300 MB 上限。
+- 2026-12-11 的上游改版內容：
+  - daily：1,379 列只是 shares 欄由空白補上值；
+  - inst_twse：22 列投信等數字更正，另多 3 檔；
+  - inst_tpex：8 列更正；
+  - instamt 兩類：全市場合計更正。
+  要不要改用新版，由 MON 核定。
+- 讀新資料時，要把 raw/tsd_extra 與 raw/tsd_extra_inc／tsd_extra_new 一起讀。依 D-278，MON 核對前不得用於回測。
