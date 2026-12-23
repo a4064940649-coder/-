@@ -167,6 +167,13 @@ N04／N07／N07b／S-CORE 草稿沿用的窗。
 | R2008 凍結格 × V_U（只報告，D-302 ③） | 期間依 R2008 PERIODS | V_U |
 
 - V_U：資料版本 DATAVER-REV-U1，尚未入帳。資料組 12-29 前交件，MON 核後另記准用（D-302 ①）。
+- 〔2026-12-23 補，D-310 ③〕資料版本已入帳（帳本，各計入 0）：
+  - **DATAVER-REV-N0＝序 390**：現用營收檔，主跑 A 的 V_N。
+  - **DATAVER-REV-U1＝序 391**：V_U(A)，主跑 A 與「R2008 凍結格 × V_U」用。
+  - **DATAVER-REV-U2＝序 392**：V_U(B)，主跑 B 用，基底是 S154 延伸檔。
+  - 依 D-310 ②，U1、U2 只准用於 S-SURV 及其併入的 R2008 凍結格重算（只報告）。
+  - 主跑 B 的 V_N（S154 延伸檔 tw_revenue_ext.csv，7f6df7de1034…）尚無登記列，依 v2 丙.5 (a) 以路徑＋sha256＋截止日識別。
+  - S-SURV 目前為草稿（agents/s_surv_bias/PREREG_DRAFT.txt，撰寫本補註時 sha256 前 12 碼 f489fce56972），定版後再補正式列。
 - R2008 凍結格那一格：
   - 須在 R2008 開發程式執行前，隨 S-SURV 定版；
   - 執行在 R2008 PERIODS 鎖定之後；
