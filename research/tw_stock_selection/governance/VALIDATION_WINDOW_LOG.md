@@ -119,3 +119,5 @@ N04／N07／N07b／S-CORE 草稿沿用的窗。
 3. 治理組入帳新題時同步補本檔；「已算未讀」列在結案時由 MON 核 git 紀錄後改記（POSITION_治理組 第四節 2）。
 
 需總監裁定：第 1～3 點是否採用；若採用，是否寫入 MULTIPLE_TESTING_SPEC。
+
+〔2026-12-23 補：D-284 ⑥ 裁定由治理組起草寫入 MULTIPLE_TESTING_SPEC，MON 審後生效。草稿見 governance/MULTIPLE_TESTING_SPEC_AMEND_DRAFT.txt 第十一節；在 v1.4 定版前，本節仍是提議。〕
