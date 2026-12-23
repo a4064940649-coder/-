@@ -15,7 +15,7 @@
 
 ### 可接受的部分
 
-- 優先序「現用檔＞上游 MOPS＞taiwanan＞FinMind」正確。我查了 taiwanan 與 FinMind 不符的 12 筆：能核對的 8 筆，FinMind 都是事後更正值，所以較早抓到的 taiwanan 應排在前面。
+- 優先序「現用檔＞上游 MOPS＞taiwanan＞FinMind」正確。我查了 taiwanan 與 FinMind 不符的 12 筆：能核對的 7 筆，FinMind 都是事後更正值，所以較早抓到的 taiwanan 應排在前面。
 - 只補現用檔沒有的鍵、另存新檔、不動已鎖程式，都正確。
 - 排除興櫃與 KY／DR 正確。資料組列為「原因未查」的 7 家全是 KY，1 家是 DR，排除後就不是問題。
 
