@@ -1,0 +1,12 @@
+ERRATA2：DATAVER-DIV-U1（帳本序 394）
+資料組，2026-12-24，D-318
+對象：agents/data_ops/dataver/DIV-U1/DATAVER.txt，sha256 86d33dc2a94416265129a81745dd388e06043a5092a311c2b99cedfa242d14e0。入帳後不修改；原 ERRATA.txt 也不動，本檔只記這一條。
+依據：DECISIONS D-318；agents/mon_gov07c/MON_SITE_LIMITATIONS_R2.txt（commit 7a3934e7）第 63～65 行。
+
+更正　第 98 行（第 9 條「休市日順延」，12 筆未還原事件）
+  原文：「這些日子該股報酬偏低。」
+  更正為：「這些日子該股當日報酬記 0，方向不定。」
+  理由：引擎把當日報酬記 0，漏掉的是當日真實漲跌，可能是漲也可能是跌，所以方向不定，不是「偏低」。
+  這 12 筆的名單與分類照 ERRATA.txt 更正 1，不變。
+
+聲明：本 ERRATA2 只更正文字。DATAVER.txt、ERRATA.txt 與資料檔都沒有修改；資料內容、准用與評等都不受影響。
