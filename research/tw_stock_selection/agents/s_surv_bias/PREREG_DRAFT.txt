@@ -1,6 +1,6 @@
 S-SURV 事前登記草稿 v4（PREREG_DRAFT）：用併入已下市公司營收的資料，估計現行 SURGE 既有回測的部分倖存者偏誤（揭露題，不判通過）
 =====================================================================================================
-策略研究部（策略研究員），2026-12-23（台北；實際撰寫日，MON B7）。**狀態：草稿 v4（未定版、未入帳；MON 預審 v2 必改 B1～B7、核差異 v3 必改 C1～C5 與第四節 T1～T3 已併入；D-306 ③ S-a 適用對象與分類表附檔已併入；併檔驗收後小改（SB2_RULE r2、V_U-DEL 按公司篩、L 說法更正、D-309 ④ 缺口、MON_PREREG_SSURV_R3 建議 R1～R3）；待 MON 核差異）。**
+策略研究部（策略研究員），2026-12-23（台北；實際撰寫日，MON B7）。**狀態：草稿 v4（未定版、未入帳；MON 預審 v2 必改 B1～B7、核差異 v3 必改 C1～C5 與第四節 T1～T3 已併入；D-306 ③ S-a 適用對象與分類表附檔已併入；併檔驗收後小改（SB2_RULE r2、V_U-DEL 按公司篩、L 說法更正、D-309 ④ 缺口、MON_PREREG_SSURV_R3 建議 R1～R3）；D-310、D-311 三個資料版本已入帳並填入序號與雜湊；仍為草稿，定版等 R2008 PERIODS 鎖定）。**
 v3 sha256 6cd1dc05554b…（commit 61f5e21d）經 agents/mon_gov07c/MON_PREREG_SSURV_R2.txt（commit cb1e4f41）核差異，v4 依其 C1～C5、T1～T3、第六節建議與 D-306 修改。
 v2 sha256 b55b4f9f3f8f…（commit f6ce9241；檔頭誤寫 12-24，實際為台北 12-23）。v3 依 D-303 與 agents/mon_gov07c/MON_PREREG_SSURV.txt（commit d2319245）B1～B7、建議 S1～S4 修改。
 v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會紀錄（agents/meetings/2026-12-24/MINUTES.md）修改，併入：
@@ -67,9 +67,10 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
    **資料版本（MON C1）**：V_U(A)＝DATAVER-REV-U1（在 N0 上補值）；V_U(B)＝DATAVER-REV-U2，結論欄寫「S154 延伸檔＋與 U1 相同的補值鍵」。
      兩份的補值鍵清單（2005-01 以後）必須逐鍵相同；V_U(B) 在 2003～2004 不補（基底已有全部公司）。
      兩份 DATAVER.txt 都寫明 V_U-DEL 的篩選規則（只留後來下市的上市公司的補進鍵，依官方終止清單與 DELIST_REASON.csv）與篩選後的鍵數；V_U-DEL 是同一版本的固定子集，不另立版本。
-     U1、U2 都須先入帳才可讀取並算報酬（丙.1 (a)）；入帳順序 N0 → U1 → U2（丙.9）。
+     U1、U2 都須先入帳才可讀取並算報酬（丙.1 (a)）；入帳順序 N0 → U1 → U2（丙.9）。**已入帳**（D-310、D-311）：N0 序 390、U1 序 391、U2 序 392（帳本 trial_registry.csv 實測）。
+     U2 的 DATAVER.txt 記「補值月份 2005-01 起；2003～2004 不補；2005-01 以後補的鍵與 U1 逐鍵相同（程式核對 True）」，與本節要求一致。
    各版本的路徑、全碼 sha256、最後一個營收月，定版時由程式實測寫入 DATAVER 附表（本檔不預填數字，D-301 正在更新本機副本）。
-   V_U（併檔全集）＝資料組依 MON 必改另存的合併檔，資料版本登記列 DATAVER-REV-U1（家族 F17，計入 0）；檔名、全碼 sha256、DATAVER.txt 與 MON 核對檔記入登記列，本檔定版時引用其序號與 sha。
+   V_U（併檔全集）＝資料組依 MON 必改另存的合併檔：V_U(A)＝DATAVER-REV-U1（序 391）、V_U(B)＝DATAVER-REV-U2（序 392），家族 F17，計入 0；檔名與全碼 sha256 見 3.8。
    **來源集合寫死**（獨立複核 1.1）：本稿主張 V_U＝{N, T, R, A, L, F}：
      N 現用檔；T 上游 MOPS 彙總；R 由 T 的「上月營收」「累計營收」欄推回的 2011-01、2011-02、2012-01 值（MON 必改 2，標為獨立來源、推算值）；
      A taiwanan；L leochen 的 MOPS 彙總頁（營收月 2024-05～2026-05；頁內出表日期全為 2026-07-02～07-04，**不是當月抓取**，DATAVER_REV_RECHECK.md 第 5 點）；F FinMind（上游 curated）。
@@ -86,7 +87,9 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
  3.3 主跑的補值範圍（MON 必改 3）：
    - **V_U-DEL（主口徑）＝按公司篩**：官方終止清單內、終止前為上市的公司（後來下市的上市公司），**其全部補進鍵**都補，含停牌月（該月沒有日 K）與上市前月份；其他公司的鍵一律用 V_N。
      篩選以公司為單位，不以「該月日 K 市場別為上市」為條件（資料組現有旁檔欄 later_delisted_twse 是按月市場別，較窄，差 191 鍵、14 個代號，DATAVER_REV_RECHECK.md「對不上的地方」第 1 點；不採）。
-     篩選欄名以資料組重產後 DATAVER.txt 所記為準，定版時照抄並記篩選後鍵數。
+     **篩選欄名 fill_del＝1**（U1、U2 的 DATAVER.txt 第 6 節 (9)）：按公司標，代號在官方終止上市清單內、且營收月不晚於終止當月；上市前月份、當月沒有日 K 的月份、終止當月都算在內。
+     篩選後 **3,872 列**（照 DATAVER 所記；本稿另以旁檔 provenance_U1 實數 fill_del＝1 也是 3,872，只數列數）。V_U-ALL 補值合計 8,470 列（A 4,144、F 3,431、T 634、R 189、L 72）。
+     舊旁檔欄 later_delisted_twse 仍在檔內，是按月市場別，不使用。
    - V_U-ALL（對照 S-c）：V_U 全部補值，含上櫃、未下市公司的缺月（例如 2018-10 上櫃整月）。
    - 補進鍵分兩欄報（獨立複核 1.2）：「新代號」（N 完全沒有的公司）與「既有代號補月」（N 已有這家公司、只缺某些月份，會改變其 D 鏈）。
  3.4 公告日假設（寫死；MON 建議文字）：
@@ -114,9 +117,10 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
    倉庫外的檔同時列 raw/ext_vendor 的備份位置（commit 9c412fa4；raw/ext_vendor/MANIFEST.csv、RESTORE.md）。
    | 類別 | 用於 | 路徑或版本 | sha256（撰寫時實測） | 資料截止 |
    |---|---|---|---|---|
-   | 月營收 REV（V_N(A)） | A | DATAVER-REV-N0（待入帳）＝stlib.REV_CSV＝/home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv；倉庫內同檔 raw/revenue_strategy/tw_revenue_ae3126d.csv.gz（解壓後雜湊相同）；備份 raw/ext_vendor/niklavsd | 02657e7c415783020f16255d42f66b0d40d69823fa294113557be6f4584a3898（gz 檔 dd86378273c1…） | 營收月 2005-01～2026-09 |
+   | 月營收 REV（V_N(A)） | A | DATAVER-REV-N0（序 390；DATAVER.txt sha256 4b0a524f5223b09b458db87fafe4b7cd159126e746c48a00bf5eab32a322e41a）＝stlib.REV_CSV＝/home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv；倉庫內同檔 raw/revenue_strategy/tw_revenue_ae3126d.csv.gz（解壓後雜湊相同）；備份 raw/ext_vendor/niklavsd | 02657e7c415783020f16255d42f66b0d40d69823fa294113557be6f4584a3898（gz 檔 dd86378273c1…） | 營收月 2005-01～2026-09 |
    | 月營收 REV（V_N(B)） | B | S154 延伸檔 scratchpad/s154/cache_ext/tw_revenue_ext.csv，由 build_ext.py（d09570c66002718594312b3147c55f899d8e6a036b83c4f30ad4899ef45a6281）以 N0＋raw/tsd_extra/revenue_raw/first/early/revenue/200[34]-* 48 檔重建 | **重建後 sha256 必須等於 7f6df7de1034c10e636f52c6d2182c210de22fa1f3581a68e8a368b13d6ebfb6**（csv，逐位元組）（MON 核過與 S154 ext_panel_check.json 相同）；48 檔清單合成雜湊 644b4c5cfe69… | 營收月 2003-01～2026-09 |
-   | 月營收 REV（V_U(A)、V_U(B)） | M1 等 | DATAVER-REV-U1、DATAVER-REV-U2（待入帳） | 入帳時記 DATAVER.sha256 | 待入帳 |
+   | 月營收 REV（V_U(A)） | M1-A 及敏感度 | DATAVER-REV-U1（序 391；DATAVER.txt sha256 4b51579f110bf9362365b213e93567edc2caab0fb7bf747e85b56c12f95b578c；資料組 commit ba053d72）：agents/data_ops/dataver/REV-U1/tw_revenue_U1.csv.gz、provenance_U1.csv.gz | gz f3d7d75ae731e32e850530069bb457d33d0c16265e7f7401571ef230a496ae2f；解壓後 CSV 6cdf0eaad0b0f7b5de800e1270bebd2477c86f85a8983e68715ba00329e472bf；旁檔解壓後 6f01d44e7e32a7754acbe225d27089acc1f19fd6bceb83e858a23b6ced64e8b6 | 營收月 2005-01～2026-09 |
+   | 月營收 REV（V_U(B)） | M1-B | DATAVER-REV-U2（序 392；DATAVER.txt sha256 ee32c33c4befa856a529e4f1dd64e5a291aac2b26c212739066a8dff1eba9686；資料組 commit c9c016d1）：agents/data_ops/dataver/REV-U2/tw_revenue_U2.csv.gz.part00＋part01（cat 串接）、provenance_U2.csv.gz | 串接後 gz a7f08c8d8a0262e802ccf7d3d65d89c94558ca68e037994952c54ba53a13c14d；解壓後 CSV aaf490140a3231654ac8bfdac12ac1a1db1e8c44fe70f7839c4a93b5a61b189e；旁檔解壓後同 U1 | 營收月 2003-01～2026-09 |
    | 日 K PX：上市 2007-01～2015-06 | A、B | raw/pre2015/asoul_twse_2007_2015H1.csv.gz | f41323f722f26b87069cc1871998f2f7e64134883b264c9f669eb4799d7c9534 | 2015-06-30 |
    | 日 K PX：2015-01-05 起官方面板 | A、B | 正式引擎樣本內快取 eng/cache/panel_cs.npz（來源 raw/jb7k6295r7-bot_tw-stock-data 封存，cslib.RAW；封存目前 HEAD 3223a615bf5856b66ba644fc6707369cd642e836，2026-12-03；快取當時所用 commit 以其建置紀錄為準） | panel_cs.npz e88c2642758d21dbd4c8d32cedaad73dd3d3947249627fd1d5315a50c06fe1f5 | 2026-10-22 |
    | 日 K PX：補格 | A（2007～2015 上半年缺格）、B（另含 2005～2006） | data_panel/panel/close_raw、open、high、value、ret.parquet（**只用於補缺格**，不是全期面板） | close_raw f3b158eba867…、open 9ff204fb1c52…、high 92d8d7bcf8ba…、value d7280bb511d2…、ret e32ffeba2c7a… | 2004-01-02～2026-10-22 |
@@ -223,7 +227,7 @@ v1 sha256 401ac6520dbf…（commit fc9b17a5）。v2 依 D-302 與 12-24 例會�
  - N_upper：**+10**（MON 第四節；最後由治理組核定）＝M1-A、M1-B（2；N_upper 不得少於正式 N）＋敏感度 Sa-N、Sa-U、Sb1、Sb2、Sc、W（6）＋R2-N、R2-U（2）。
    B0 屬驗收不計。Sb2 若在定版前刪除，減 1。R2 兩格因「無」或「現行」而不跑時，登記數不回減。
  - 家族：**F17_SURGE_DATA_ENGINE**（資料／引擎版本；與 S75、S154 一致；MON 必改 6、治理組）。
- - 登記列「來源檔」欄寫「資料版本 DATAVER-REV-U1（序 x）」與分類表 sha。
+ - 登記列「來源檔」欄寫「資料版本 DATAVER-REV-N0（序 390）、DATAVER-REV-U1（序 391）、DATAVER-REV-U2（序 392）」，以及 3.8 各檔與分類表的 sha（丙.5 (b)）。
  - 驗證窗帳本：治理組補兩列，用法「全期含此窗」，資料版本 V_U。
  - 若 V_U 結果被用來做任何選擇或採用，用到的那條序列改計正式 N +1，以更正列入帳（治理組一、1）。
 
