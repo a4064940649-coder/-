@@ -1,0 +1,13 @@
+更正註記（資料組，2026-12-23；依總監裁決 ⑤。MANIFEST.csv 只追加、不改寫，所以更正寫在這裡）
+
+1. MANIFEST.csv 第 6 列（utc 2026-12-23T03:56:53Z，name＝mops_rev_twse，valid＝waf）
+   - stored_file 欄寫的是「20261223T035647Z_mops_rev_twse.csv」。
+   - 實際存檔名是「20261223T035647Z_mops_rev_twse.csv.rejected」。
+   - 原因：v1 腳本遇到「200 但內容是 WAF 頁」時把檔留在原名。改名成 .rejected 的邏輯是驗證後才加的，這個檔是手動改名的。
+   - 檔案內容是 947 位元組的 WAF 頁，sha256 與該列 sha256_raw 相同：4d8ff90ac516…，不是資料。
+   - v2 起，腳本會自己改名，並把改名後的檔名寫進 stored_file。
+
+2. MANIFEST.csv 第 2 列（utc 2026-12-23T03:56:03Z，tpex_daily_close，http＝curl_28）
+   - 這列的 stored_file 有檔名，但檔案已經刪掉（非 200 一律刪）。
+   - 原因：curl 90 秒逾時，只收到部分內容。這是 v1 的寫法。
+   - v2 起，非 200 的列 stored_file 留空。

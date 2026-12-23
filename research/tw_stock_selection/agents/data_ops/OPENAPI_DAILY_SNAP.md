@@ -1,6 +1,8 @@
-# 每日 OpenAPI 快照：說明與第一次手動驗證（D-283 ②，資料組，2026-12-23）
+# 每日 OpenAPI 快照：說明與驗證（D-283 ②，資料組，2026-12-23；v2 依總監裁決 ①～⑤ 修改）
 
-> 腳本：agents/data_ops/openapi_daily_snap.sh。**還沒排程**，要等 MON 看過、總監決定時段後才併入每日程序。
+> 腳本：agents/data_ops/openapi_daily_snap.sh（現為 **v2**）；離線測試：agents/data_ops/test_openapi_daily_snap.sh。
+> **還沒排程**。MON 核可後才鎖定雜湊並排程；排程時段暫定台北 21:35（裁決 ④）。
+> 第一到四節是 v1 的說明與第一次驗證，保留原文；**v2 的改動與測試見第六節**，與前面不同處以第六節為準。
 > 新資料在 MON 核對前不得用於回測。
 
 ## 一、做什麼
@@ -83,3 +85,34 @@
 3. tpex_exright_daily 空陣列算不算正常。
 4. 月營收同內容要不要去重。
 5. 腳本雜湊在 MON 核可後鎖定。
+
+## 六、v2（依總監裁決 ①～⑤）
+
+### 6.1 改了什麼
+
+| 裁決 | v2 做法 |
+|---|---|
+| ① 失敗只停該主機 | 某端點失敗時，只停該主機本次剩下的請求，其他主機照抓；同一主機不重試。<br>被跳過的端點也記一列 MANIFEST：valid＝skipped_host_stopped，http 與存檔欄空白（沒有發請求）。<br>主機是網址的第三段：www.tpex.org.tw、openapi.twse.com.tw、mopsfin.twse.com.tw。<br>結束碼：全部 ok 或 dup 是 0；只要有一個失敗或被跳過就是 3 |
+| ② 櫃買除權息空陣列＝正常 | 只有 tpex_exright_daily 允許 []，記 valid＝ok、rows＝0。其他 JSON 端點回空陣列仍算 invalid |
+| ③ 月營收去重 | mops_rev_twse、mops_rev_tpex 取得 200 且合法後，比對該端點「前一次 ok 紀錄」的 sha256_raw（跨所有日期目錄，取最新）。<br>相同 → 刪掉剛下載的檔，MANIFEST 記 valid＝dup，stored_file 寫「=<日期>/<前次存檔名>」，stored_bytes、stored_sha256 空白。<br>不同 → 正常存檔 |
+| ④ 時段 | 腳本本身不排程。要先量三個交易日「資料日何時換成當天」（第五節第 1 點）再定案 |
+| ⑤ 更正註記 | raw/official/openapi_daily/2026-12-23/CORRECTIONS.txt：<br>第 6 列 stored_file 應為 .csv.rejected；<br>第 2 列 curl 逾時的檔已刪。<br>MANIFEST 只追加、不改寫 |
+
+另外修了三處（v1 的問題，離線測試時發現）：
+- 時間戳加到毫秒（例如 20261223T035923653Z）。v1 只到秒，同一秒內跑兩次會撞檔名。測試中，第二次的失敗請求刪掉了第一次的成功檔。
+- 下載前若同名檔已存在就拒跑（結束碼 2），絕不覆寫或刪除既有檔。
+- 200 但不合法時，stored_file 寫改名後的 .rejected 檔名；非 200 時 stored_file 留空。v1 會寫一個不存在的檔名。
+
+### 6.2 離線測試（不連網）
+
+`bash agents/data_ops/test_openapi_daily_snap.sh <暫存目錄>`：用假 curl 回本機假資料，間隔改成 0 秒。2026-12-23 結果 **18 PASS、0 FAIL**：
+- 第 1 次執行：上櫃營收回 WAF 頁 → 結束碼 3、該檔改名 .rejected；櫃買收盤 ok；櫃買除權息空陣列 ok、0 列；上市營收 ok。
+- 第 2 次執行：櫃買收盤回 525 → invalid；同主機的櫃買除權息記 skipped_host_stopped；證交所照抓 ok；上市營收內容相同 → dup，沒有多存檔。
+- 第 3 次：上市營收內容改變（資料年月 11512）→ ok 並存新檔。
+- 約 6 MB 的 JSON → 自動 gzip，存檔小於 5 MB。
+- 同名檔已存在 → 結束碼 2，既有檔沒有被刪。
+
+### 6.3 沒有做的
+
+- v2 **沒有連網實跑**。今天櫃買 OpenAPI 回過 525、mopsfin 回過 WAF，照「遇擋即停該站」，這兩站今天不再請求。下一次實跑等 MON 核可、總監排定時段。
+- 第五節第 1 點的「資料日何時換成當天」還沒量（裁決 ④，要三個交易日）。
