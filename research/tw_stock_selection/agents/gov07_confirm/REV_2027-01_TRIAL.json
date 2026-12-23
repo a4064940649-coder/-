@@ -1,0 +1,50 @@
+{
+ "T1_signal_day": {
+  "2027-01 無例外": "2027-02-12",
+  "2027-01 A表延到02-15": "2027-02-16",
+  "2027-01 A表延到02-19（若保險業亦延）": "2027-02-22",
+  "2027-02 無例外": "2027-03-11"
+ },
+ "T2_乙_無例外_訊號日": {
+  "result": "寫出快照",
+  "batch_status": "short",
+  "n_current_month": 70,
+  "n_after_cutoff": 30,
+  "arrival_ratio": 0.7,
+  "prev_ref": "base_file_rows",
+  "cutoff": "2027-02-12T14:00:00Z"
+ },
+ "T3_乙_A表02-15_訊號日": {
+  "result": "寫出快照",
+  "batch_status": "short",
+  "n_current_month": 90,
+  "n_after_cutoff": 10,
+  "arrival_ratio": 0.9,
+  "prev_ref": "base_file_rows",
+  "cutoff": "2027-02-16T14:00:00Z"
+ },
+ "T4_甲_基準檔含2027-01的家數": 90,
+ "T5_甲_再出2027-01快照": {
+  "result": "拒收",
+  "error": "快照月份必須晚於基準檔最後一個月",
+  "code": 2
+ },
+ "T6_甲_2027-02快照": {
+  "result": "寫出快照",
+  "batch_status": "complete",
+  "n_current_month": 100,
+  "n_after_cutoff": 0,
+  "arrival_ratio": 1.1111111111111112,
+  "prev_ref": "base_file_rows",
+  "cutoff": "2027-03-11T14:00:00Z"
+ },
+ "T7_乙_2027-02快照（接在1月快照之後）": {
+  "result": "寫出快照",
+  "batch_status": "complete",
+  "n_current_month": 100,
+  "n_after_cutoff": 0,
+  "arrival_ratio": 1.0,
+  "prev_ref": "ledger_prev_month_part0_at_this_cutoff",
+  "cutoff": "2027-03-11T14:00:00Z"
+ }
+}
