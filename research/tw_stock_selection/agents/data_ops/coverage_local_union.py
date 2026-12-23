@@ -8,6 +8,7 @@
   A  agents/o_rev_survivorship/src_taiwanan.csv（taiwanan 爬蟲，2015-01～2019-08）
   C  /home/user/chijiun/tuc-6274-financial-forecast/data/raw/mops_monthly（MOPS 上櫃彙總原始頁，274 頁）
   H  /home/user/stevenhsiehsheng-ctrl/tw-stock-screener/data/extras/rev_hist.csv.gz、rev_5y.csv.gz
+  F  raw/alt/upstream_revenue_delisted/20261223/revenue_delisted.csv（D-298；上游 curated，第三方 FinMind，已下市公司 2013-01～2026-07）
   L  /home/user/leochen0727/tdcc-weekly-report/data/monthly_revenue_history/raw/mops_html（MOPS 上市、上櫃國內彙總頁，當月抓取，2024-05～2026-05）
 """
 import sys, os, re, io, json, glob, gzip, collections
@@ -70,6 +71,12 @@ for f in sorted(glob.glob(os.path.join(ldir, 'monthly_revenue_html_*_0_*.html'))
     for c, _, _ in pat.findall(open(f, 'rb').read().decode('cp950', errors='replace')):
         lset.add((ym, c))
 S['L'] = lset
+F = pd.read_csv(R('alt', 'upstream_revenue_delisted', '20261223', 'revenue_delisted.csv'), dtype=str)
+F['period'] = F.period.str[:7]; F['stock_id'] = F.stock_id.str.strip()
+S['F'] = set(zip(F.period, F.stock_id))
+fval = dict(zip(zip(F.period, F.stock_id), F.revenue_k))
+res['F_info'] = dict(rows=len(F), codes=int(F.stock_id.nunique()), span=[F.period.min(), F.period.max()], market=F.drop_duplicates('stock_id').market.value_counts().to_dict(),
+                     last_seen=dict(zip(F.drop_duplicates('stock_id').stock_id, F.drop_duplicates('stock_id').last_seen)))
 res['source_units'] = {k: len(v) for k, v in S.items()}
 res['source_month_span'] = {k: [min(x[0] for x in v), max(x[0] for x in v)] for k, v in S.items()}
 
@@ -88,7 +95,7 @@ res['N_vs_T_match_by_year'] = {y: dict(match=v[0], both=v[1], rate=v[0] / v[1]) 
 
 # ---- 逐年涵蓋：後來下市（官方，上市）與全部
 KM['dl'] = [(mk == 'sii' and c in dmap and dmap[c] > m + '-31') for m, c, mk in zip(KM.month, KM.code, KM.market)]
-combos = {'N': ['N'], 'N+T': ['N', 'T'], 'N+T+A': ['N', 'T', 'A'], 'N+T+A+C+H': ['N', 'T', 'A', 'C', 'H'], 'N+T+A+C+H+L': ['N', 'T', 'A', 'C', 'H', 'L'], 'T': ['T']}
+combos = {'N': ['N'], 'N+T': ['N', 'T'], 'N+T+A': ['N', 'T', 'A'], 'N+T+A+C+H': ['N', 'T', 'A', 'C', 'H'], 'N+T+A+C+H+L': ['N', 'T', 'A', 'C', 'H', 'L'], 'ALL+F': ['N', 'T', 'A', 'C', 'H', 'L', 'F'], 'T': ['T']}
 U = {k: set().union(*[S[s] for s in v]) for k, v in combos.items()}
 out = {}
 keys = list(zip(KM.month, KM.code))
@@ -105,5 +112,34 @@ res['by_year'] = out
 # 2018-10 上櫃
 g = KM[(KM.month == '2018-10') & (KM.market == 'otc')]
 res['otc_2018_10'] = {name: [int(g['h_' + name].sum()), len(g)] for name in U}
+# ---- D-298：F 與 N、A、T 的數值相符（千元；容許 ±1 千元與完全相等兩種）
+def fnum(x):
+    try: return float(str(x).replace(',', ''))
+    except Exception: return None
+nvals = dict(zip(zip(nv.month.str[:7], nv.code), nv.revenue_k_twd))
+Av = pd.read_csv(os.path.join(ROOT, 'agents', 'o_rev_survivorship', 'src_taiwanan.csv'), usecols=['code', 'ym', 'rev'], dtype=str)
+avals = dict(zip(zip(Av.ym.str[:7], Av.code), Av.rev))
+def cmpv(other, unit_div=1.0):
+    out = collections.defaultdict(lambda: [0, 0, 0]); ex = []
+    for k, v in fval.items():
+        if k not in other: continue
+        a, b = fnum(v), fnum(other[k])
+        if a is None or b is None: continue
+        b = b / unit_div; e = out[k[0][:4]]; e[2] += 1; e[0] += round(a) == round(b); e[1] += abs(a - b) <= 1
+        if abs(a - b) > 1 and len(ex) < 8: ex.append([k[0], k[1], a, b])
+    tot = [sum(v[i] for v in out.values()) for i in range(3)]
+    return dict(by_year={y: v for y, v in sorted(out.items())}, total=dict(exact=tot[0], within1=tot[1], both=tot[2]), examples=ex)
+res['F_vs_N'] = cmpv(nvals); res['F_vs_T'] = cmpv(tval); res['F_vs_A'] = cmpv(avals)
+res['A_unit_check'] = cmpv(avals, 1000.0)['total']
+# ---- 仍缺的後來下市上市公司（ALL+F 之後）
+d = KM[KM.dl]
+miss = d[~d['h_ALL+F']]
+fl = res['F_info']['last_seen']
+rows = []
+for c, g in miss.groupby('code'):
+    allg = d[d.code == c]
+    rows.append(dict(code=c, delist=dmap[c], miss_months=len(g), first_miss=g.month.min(), last_miss=g.month.max(),
+                     have_months=int(allg['h_ALL+F'].sum()), in_F=c in fl, F_last_seen=fl.get(c)))
+res['still_missing_companies'] = rows
 json.dump(res, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print('ok')
