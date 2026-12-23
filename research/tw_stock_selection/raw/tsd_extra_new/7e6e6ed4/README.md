@@ -11,8 +11,8 @@
 | daily_early | data/early/daily | 2004-02-11～2014-12-31（上市 2,114,976 列；上櫃自 2007-07-02 起 1,483,076 列） | 3,598,052 列 | 77,267,356 |
 | pricelimit_twse | data/universe/pricelimit | 2015-01-05～2026-12-22 | 3,295,224 列 | 33,154,914 |
 | pricelimit_tpex | data/universe/otcpricelimit | 同上 | 2,492,948 列 | 14,057,905 |
-| daytrade_twse | data/universe/daytrade | 同上（上游 1,229 個日檔） | 944,634 列 | 10,131,867 |
-| daytrade_tpex | data/universe/otcdaytrade | 同上 | 1,646,776 列 | 17,935,976 |
+| daytrade_twse | data/universe/daytrade | **只有 2015-01-05～2019-12-31 與 2026-12-15～12-22**（上游 1,229 個日檔；2020-01～2026-12-14 上游沒有）——**暫不開放**（MON_DATA_REFRESH 四） | 944,634 列 | 10,131,867 |
+| daytrade_tpex | data/universe/otcdaytrade | 2015～2025 每年 239～247 日；**2026 年只有 26 日**——**暫不開放** | 1,646,776 列 | 17,935,976 |
 | events_raw | universe/exright、early/exright、universe/reduce、early/reduce、universe/parvalue、universe/etfsplit | 2003-05 起 | 3,520 個原檔 | 892,630 |
 | revenue_filed | data/meta/revenue_filed | 申報月 2013-01～2026-12 | 168 個原檔 | 3,720,535 |
 | meta_lists | delisted.csv、otc_to_twse.csv、longhalt.csv、halt_spans.csv、stocks.csv、otc_delist_reason/、industry_hist/ | 截至 7e6e6ed4 | 14 個原檔 | 94,980 |
