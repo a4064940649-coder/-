@@ -67,17 +67,17 @@ for (m1, c), v in Tprev.items():
     m = prevm(m1)
     if not ('2011-01' <= m <= '2012-12') or v is None:
         continue
-    Rv[(m, c)] = (v, 'R1', tsrc[(m1, c)])
+    Rv[(m, c)] = (v, 'R1', tsrc[(m1, c)], T[(m1, c)][1])
 for (m1, c), cum in Tcum.items():
     m = prevm(m1)
     if not ('2011-01' <= m <= '2012-12') or m[5:] != '01' or (m, c) in Rv or cum is None or Tcur.get((m1, c)) is None:
         continue
-    Rv[(m, c)] = (cum - Tcur[(m1, c)], 'R2', tsrc[(m1, c)])
+    Rv[(m, c)] = (cum - Tcur[(m1, c)], 'R2', tsrc[(m1, c)], T[(m1, c)][1])
 for (m2, c), cum in Tcum.items():           # 1 月：用 3 月檔「當月累計 − 當月 − 上月」（後兩個月才出現的公司，MON 第四節 4）
     m = prevm(prevm(m2))
     if not ('2011-01' <= m <= '2012-12') or m[5:] != '01' or (m, c) in Rv or cum is None or Tcur.get((m2, c)) is None or Tprev.get((m2, c)) is None:
         continue
-    Rv[(m, c)] = (cum - Tcur[(m2, c)] - Tprev[(m2, c)], 'R3', tsrc[(m2, c)])
+    Rv[(m, c)] = (cum - Tcur[(m2, c)] - Tprev[(m2, c)], 'R3', tsrc[(m2, c)], T[(m2, c)][1])
 src_files['R'] = [('由 T 推算：R1＝m＋1 月檔上月營收欄；R2＝1 月用 2 月檔累計 − 當月；R3＝1 月用 3 月檔累計 − 當月 − 上月', '同 T 各檔', len(Rv))]
 
 # ---------------- A（taiwanan）
@@ -129,8 +129,12 @@ klast = K.groupby('code').date.max().to_dict(); kfirst_after = None
 del K
 
 # ---------------- 排除名單與代號重用
-KY = {c for c, s in names.items() if any('KY' in x.upper() for x in s)}
-DR = {c for c, s in names.items() if c.startswith('91') or any(re.search(r'-?DR$|ＤＲ', x.upper()) for x in s)}
+xnames = collections.defaultdict(set, {c: set(v) for c, v in names.items()})     # 排除判定用的名稱（補值列的 name 欄仍只取來源名稱，不受影響）
+for x in json.load(open(R_('official', 'twse_openapi_delist', '20261223', 'suspendListing.json'), encoding='utf-8')):   # 官方終止清單的公司名也納入（例 5280 F-敦泰）
+    xnames[x['Code'].strip()].add(x['Company'].strip())
+KY = {c for c, s in xnames.items() if any(('KY' in x.upper()) or x.strip().upper().startswith('F-') or x.strip().upper().startswith('F*') for x in s)}   # D1：外國公司含改名前的「F-」
+DR = {c for c, s in xnames.items() if any(re.search(r'-?DR$|ＤＲ', x.upper()) for x in s)}
+is_dr = lambda c: c.startswith('91') or c in DR                                            # D3：代號 91 開頭一律視為存託憑證，不看名稱
 dl = json.load(open(R_('official', 'twse_openapi_delist', '20261223', 'suspendListing.json'), encoding='utf-8'))
 roc = lambda s: f'{int(s.split("/")[0]) + 1911}-{s.split("/")[1]}-{s.split("/")[2]}'
 dmap = {x['Code'].strip(): roc(x['DelistingDate']) for x in dl if four.match(x['Code'].strip())}
@@ -139,14 +143,22 @@ kby = collections.defaultdict(list)
 for (m, cc) in kmk: kby[cc].append(m)
 nby = collections.defaultdict(list)
 for (m, cc) in nkeys: nby[cc].append(m)
+# D4：上游官方終止上櫃清單（raw/tsd_extra_new/…/meta_lists 的 delisted.csv）有「上市終止後才終止上櫃」者＝轉上櫃的同一家
+_dlf = R_('tsd_extra_new', '7e6e6ed4', 'meta_lists', 'first', 'meta', 'delisted.csv.gz')
+_dl2 = pd.read_csv(io.BytesIO(gzip.decompress(open(_dlf, 'rb').read())), dtype=str)
+otc_delist = dict(zip(_dl2[_dl2.market == 'tpex'].stock_id.str.strip(), _dl2[_dl2.market == 'tpex'].delist_date))
+src_files['UNIV'] = [(os.path.relpath(_dlf, RS), fsha(_dlf), len(_dl2))]
+carry = {}
 for c, dd in dmap.items():
     after_k = [m for m in kby.get(c, []) if m > dd[:7]]
     after_n = [m for m in nby.get(c, []) if m > dd[:7]]
     if not after_k and not after_n:
         continue
     mks = {kmk[(m, c)] for m in after_k}
-    if after_k and mks == {'otc'} and min(after_k) <= nextm(dd[:7]):
-        transfer[c] = dict(delist=dd, after_first=min(after_k), market='otc')
+    if (c in otc_delist and otc_delist[c] > dd) or (after_k and mks == {'otc'} and min(after_k) <= nextm(dd[:7])):
+        transfer[c] = dict(delist=dd, after_first=min(after_k + after_n), otc_delist=otc_delist.get(c))
+    elif dd[:7] < FIRST:
+        carry[c] = dict(delist=dd, after_first=min(after_k + after_n), note='終止日早於資料範圍（2005-01）；之後是同一代號沿用（例 2301 合併後存續公司），不切')
     else:
         reuse[c] = dict(delist=dd, after_first=min(after_k + after_n), daily_after=bool(after_k), base_after=bool(after_n))
 
@@ -154,7 +166,7 @@ for c, dd in dmap.items():
 def candidates(k):
     out = []
     if k in T: out.append(('T', T[k][0], T[k][1], tsrc[k], 0))
-    if k in Rv: out.append(('R', Rv[k][0], None, Rv[k][2], 1))
+    if k in Rv: out.append(('R', Rv[k][0], Rv[k][3], Rv[k][2], 1))   # R 的市場標記取所用 T 檔的市場別
     if k in A: out.append(('A', A[k], None, (os.path.relpath(Af, RS), src_files['A'][0][1]), 0))
     if k in L: out.append(('L', L[k][0], L[k][1], lsrc[k], 0))
     if k in F: out.append(('F', F[k][0], F[k][1], (os.path.relpath(Ff, RS), src_files['F'][0][1]), 0))
@@ -188,7 +200,7 @@ for k in sorted(allkeys):
     if not four.match(c) or not (FIRST <= m <= LAST):
         skipped['範圍外（非四碼或不在基底月份內）'] += 1; continue
     if c in KY: skipped['KY'] += 1; continue
-    if c in DR: skipped['DR'] += 1; continue
+    if is_dr(c): skipped['DR'] += 1; continue
     if c in femerg: skipped['興櫃'] += 1; continue
     if c in reuse and m <= reuse[c]['delist'][:7]:
         skipped['代號重用：終止日前不補'] += 1; continue
@@ -206,9 +218,10 @@ for k in sorted(allkeys):
     kmkt = kmk.get(k)
     market = kmkt or mk or ''
     later_dl = int(kmkt == 'sii' and c in dmap and dmap[c] > m + '-31')
+    fill_del = int(c in dmap and m <= dmap[c][:7])                                    # D2：按公司標：官方終止上市清單內、營收月不晚於終止當月
     nm = sorted(x for x in names.get(c, {''}) if x)[0] if names.get(c) else ''
     fills.append(dict(month=m + '-01', market=market, code=c, name=nm, revenue_k_twd=float(round(v)), source=s, source_file=sf, source_sha256=ss,
-                      estimated=est, market_known=int(kmkt is not None), later_delisted_twse=later_dl, new_code=int(c not in ncodes)))
+                      estimated=est, market_known=int(kmkt is not None), later_delisted_twse=later_dl, fill_del=fill_del, new_code=int(c not in ncodes)))
 Fl = pd.DataFrame(fills)
 
 def write_version(base_path, tag, fill_from):
@@ -243,7 +256,7 @@ k1 = set(zip(Fl.month.str[:7], Fl.code)); info['U2_fill_keys_equal_U1'] = bool(k
 def coverage(keys):
     has = set(keys)
     res = {}
-    KMx = KM[~KM.code.isin(KY | DR)]
+    KMx = KM[~KM.code.isin(KY) & ~KM.code.map(is_dr)]
     KMx = KMx[(KMx.m >= '2007-01') & (KMx.m <= LAST)].reset_index(drop=True)
     for y, g in KMx.groupby(KMx.m.str[:4]):
         e = {}
@@ -259,20 +272,22 @@ def coverage(keys):
         res[y] = e
     return res
 nk_all = set(zip(N.m, N.code)); u1k = set(zip(U1.month.str[:7], U1.code))
-info['coverage_N'] = coverage(nk_all); info['coverage_U1'] = coverage(u1k)
+udel = nk_all | set(zip(Fl[Fl.fill_del == 1].month.str[:7], Fl[Fl.fill_del == 1].code))
+info['coverage_N'] = coverage(nk_all); info['coverage_U1'] = coverage(u1k); info['coverage_U1_DEL'] = coverage(udel)
 info['sources'] = src_files
 info['fill_by_source'] = Fl.source.value_counts().to_dict()
 info['fill_estimated'] = int(Fl.estimated.sum()); info['fill_market_unknown'] = int((Fl.market_known == 0).sum())
-info['fill_later_delisted_twse'] = int(Fl.later_delisted_twse.sum()); info['fill_new_code_rows'] = int(Fl.new_code.sum())
+info['fill_later_delisted_twse'] = int(Fl.later_delisted_twse.sum()); info['fill_del'] = int(Fl.fill_del.sum()); info['fill_new_code_rows'] = int(Fl.new_code.sum())
 info['fill_new_codes'] = int(Fl[Fl.new_code == 1].code.nunique()); info['fill_existing_code_rows'] = int((Fl.new_code == 0).sum())
 info['fill_by_year_source'] = {y: g.source.value_counts().to_dict() for y, g in Fl.groupby(Fl.month.str[:4])}
 info['skipped'] = dict(skipped); info['rejected_n'] = len(rejected)
-info['excluded_KY_codes'] = len(KY); info['excluded_DR_codes'] = len(DR); info['excluded_emerging_codes'] = sorted(femerg)
-info['code_reuse'] = reuse; info['code_transfer_to_otc'] = transfer
+info['excluded_KY_codes'] = len(KY); info['excluded_DR_codes'] = len({c for c in set(names) | set(KM.code) if is_dr(c)}); info['excluded_emerging_codes'] = sorted(femerg)
+info['code_reuse'] = reuse; info['code_transfer_to_otc'] = transfer; info['code_carry_pre_range'] = carry
 info['R_values'] = dict(collections.Counter(v[1] for v in Rv.values()))
+info['fill_R_kinds'] = dict(collections.Counter(Rv[(r['month'][:7], r['code'])][1] for r in fills if r['source'] == 'R'))
 # 推算值 R 對基底檔（同鍵都有時）的相符率；補值列與其他來源的不一致（> 1 千元）
 rv_cmp = collections.defaultdict(lambda: [0, 0])
-for k, (v, kind, _) in Rv.items():
+for k, (v, kind, _, _m) in Rv.items():
     b = nval.get(k)
     if b is None or v is None: continue
     e = rv_cmp[k[0][:4] + '_' + kind]; e[1] += 1; e[0] += abs(round(v) - round(b)) <= 1
