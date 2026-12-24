@@ -408,8 +408,10 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
                 continue                                       # 平日只處理順延的賣單
             trad = _tradable(HS, C, t, j)
             if not trad or S <= 0:
-                if j in val and (tl.get(j, 0) == 0 or j in pend_set):
-                    pend += 1                                  # (c) 無成交：全部不動，順延
+                if j in val and (tl.get(j, 0) == 0 or j in pend_set or is_build):
+                    pend += 1                                  # (c) 無成交：當日不動；
+                    if is_build:
+                        pend_set.add(j)                        # MON R4 R3：持有多於目標者順延到下一個可成交日賣整張（買單不順延）
                 continue
             c = float(C[t, j]); unit = c * LOT
             up, dn = c >= LU[t, j] - 1e-9, c <= LD[t, j] + 1e-9
@@ -441,14 +443,14 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
                 else:
                     q = q if abs(r) * unit >= 0.01 else float(h)
             tgt = tl.get(j, 0)
-            hq = int(np.floor(q + 0.5)) if is_build else q
+            hq = int(np.floor(q + 0.5)) if (is_build and tgt > 0) else q   # MON R4 R2：目標 0 的檔用未取整張數判斷要不要賣
             if is_build and tgt > hq:                          # (b) 買：整張、5% 上限、漲停不買；超過部分留 0050
                 n = 0 if up else min(tgt - hq, capn)
                 tl[j] = hq + n
                 if n > 0:
                     amt = n * unit
                     book('buy', amt, (amt * s + max(FEE * amt, MIN_FEE)) * cm, n)
-            elif tgt < (hq if is_build else q) - 1e-9:         # (b)(d) 賣：整張、5% 上限、跌停不賣；超過部分順延
+            elif tgt < hq - 1e-9:                              # (b)(d) 賣：整張、5% 上限、跌停不賣；超過部分順延
                 if dn or capn < 1:
                     pend += 1; pend_set.add(j)
                 else:
@@ -463,8 +465,10 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
                             book('sell', amt, (amt * s + max(FEE * amt, MIN_FEE) + amt * TAX_STOCK) * cm, whole)
                         if clear:
                             rr = max(have - whole, 0.0)
-                            if rr * unit >= 0.01:                  # 零頭結清記為換算調整（不算下單）
-                                book('adjust_clear', rr * unit, rr * unit * (s + FEE + TAX_STOCK) * cm, float(rr))
+                            if rr * unit >= 0.01:                  # 零頭結清（不算整張下單）
+                                a_ = rr * unit
+                                fee_ = FEE * a_ if whole > 0 else max(FEE * a_, MIN_FEE)   # MON R4 R1：單獨結清是一筆獨立賣單，收最低 20 元
+                                book('adjust_clear', a_, (a_ * s + fee_ + a_ * TAX_STOCK) * cm, float(rr))
                     if need > capn:
                         pend += 1; pend_set.add(j)
                     else:
@@ -486,6 +490,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
                         lots=lots_act, whole=sorted(lots_act), filled={j: (lots_act.get(j, -1) == info['want'][j]) if j in hold else info['want'][j] == 0 for j in listed},
                         weight=sum(hold.values()) / cell_amt[t] if cell_amt.get(t, 0) > 0 else 0.0,
                         other_held_ntd=float(sum(v * S for j, v in val.items() if j not in listed)),
+                        pending_list_ntd=float(sum(val.get(j, 0.0) * S for j in listed if j in pend_set)),
                         n_other_held=int(sum(1 for j in val if j not in listed)))
         # ---- 0050 這一側的移轉成本（n04lib 寫法）
         x50 = abs(v0 - v0_pre)

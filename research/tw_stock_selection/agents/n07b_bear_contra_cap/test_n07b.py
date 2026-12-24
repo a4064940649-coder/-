@@ -412,5 +412,40 @@ class TestCostsAndGates2(unittest.TestCase):
                 L.check_prereg(d)
 
 
+class TestR4(unittest.TestCase):
+    """MON R4：R1 單獨結清收最低 20 元；R2 重建日剩不到半張且目標 0 → 當天賣；R3 重建日無成交、該減碼 → 順延到下一個可成交日。"""
+    def flat(self):
+        A = toy(); T, N = A['C'].shape
+        A['C'] = np.tile(np.linspace(20, 90, N)[None, :], (T, 1)); A['R'] = np.zeros((T, N))
+        A['LIMUP'] = A['C'] * 1.1; A['LIMDN'] = A['C'] * 0.9; A['E50'] = np.ones(T); A['E50O'] = np.ones(T)
+        return A
+
+    def test_r2_sell_small_remainder_same_day(self):
+        A = self.flat(); sched = {10: ('build', 0), 20: ('build', 0)}
+        pick = lambda e: np.arange(8) if e == 10 else np.arange(3, 8)          # 第二次名單不含 0～2
+        m = L.build_basket_mix(A, sched, pick, {10: 1e6, 20: 1e6}, {10: 1e6, 20: 6e4})   # 本格金額縮到 6%，原持股剩不到半張
+        sold20 = {t['j'] for t in m['trades'] if t['t'] == 20 and t['side'] in ('sell', 'adjust_clear')}
+        held10 = set(m['builds'][0]['holding_ntd'])
+        self.assertTrue({j for j in held10 if j not in range(3, 8)} <= sold20)
+        self.assertFalse(any(t['t'] == 21 for t in m['trades']))
+
+    def test_r1_standalone_clear_min_fee(self):
+        A = self.flat(); sched = {10: ('build', 0), 20: ('exit', 0)}
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 1e6}, {10: 1e6, 20: 3e4})   # 出場時每檔不到一張
+        clr = [t for t in m['trades'] if t['side'] == 'adjust_clear' and t['t'] == 20]
+        self.assertTrue(clr)
+        for t in clr:
+            s_ = L.slip_rate(float(A['V60'][19, t['j']]), t['price'])
+            self.assertAlmostEqual(t['cost_ntd'], t['ntd'] * s_ + max(L.FEE * t['ntd'], L.MIN_FEE) + t['ntd'] * L.TAX_STOCK, places=6)
+
+    def test_r3_notrade_reduction_deferred(self):
+        A = self.flat(); A['HAS'][20, 0] = False
+        sched = {10: ('build', 0), 20: ('build', 0)}
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 2e5}, {10: 1e6, 20: 1e6})   # 每檔目標降到 2 萬 → 第 0 檔應由 5 張減到 1 張
+        self.assertFalse(any(t['t'] == 20 and t['j'] == 0 for t in m['trades']))
+        self.assertTrue(any(t['t'] == 21 and t['j'] == 0 and t['side'] == 'sell' for t in m['trades']))
+        self.assertFalse(any(t['t'] == 21 and t['j'] == 0 and t['side'] == 'buy' for t in m['trades']))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

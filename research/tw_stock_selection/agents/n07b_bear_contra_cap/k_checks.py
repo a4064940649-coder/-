@@ -45,7 +45,8 @@ def k2b(env, mix):
                     h.pop(tr['j'])
     bl = [b for b in mix['builds'] if not b['skipped'] and 'index_weight_precost' in b]
     # 50% 上限：只看新名單實際持有（MON R3 P2）
-    cap_ok = all(sum(b['holding_ntd'].values()) <= b['cap_amt'] + 1e-6 for b in bl)
+    cap_ok = all(sum(b['holding_ntd'].values()) - b.get('pending_list_ntd', 0.0) <= b['cap_amt'] + 1e-6 for b in bl)   # MON R4 S1：扣名單內等待順延賣出的金額
+    n_cap_pending = sum(1 for b in bl if b.get('pending_list_ntd', 0.0) > 0)
     # MON N2／R3 P2：新名單中持有整張的檔以「實際持有張數×收盤×1,000」計、其他新名單檔以現值計，
     #   加上不在名單但仍持有（跌停或無成交賣不掉而順延）的部位現值，合計÷本格 0050 部位，與指數內籃子權重（扣成本前）相差 < 0.1pp
     wdiff = 0.0; n_nonwhole = 0; n_other = 0; other_ntd = 0.0
@@ -63,7 +64,7 @@ def k2b(env, mix):
     return dict(max_abs_diff=float(worst), weight_vs_lots_max_pp=float(wdiff * 100), n_nonwhole_list_names=int(n_nonwhole),
                 n_other_held=int(n_other), other_held_ntd=float(other_ntd), n_nonint_orders=int(nonint),
                 n_adjust=len(adj), adjust_ntd=float(sum(t['ntd'] for t in adj)), max_adjust_lots=float(max((abs(t['lots']) for t in adj), default=0.0)),
-                n_clear=len(clr), clear_ntd=float(sum(t['ntd'] for t in clr)),
+                n_clear=len(clr), clear_ntd=float(sum(t['ntd'] for t in clr)), n_builds_with_pending_list=int(n_cap_pending),
                 ok=bool(worst < 1e-12 and cap_ok and wdiff < 0.001 and nonint == 0 and all(abs(t['lots']) <= 0.5 + 1e-9 for t in adj)), cap_ok=bool(cap_ok))
 
 
@@ -152,6 +153,12 @@ def smoke_validate(env, cstar):
                        ('cur', lambda c: env.cur(c, fresh=True)), ('e0', lambda c: env.e0(0, c, fresh=True))):
             o, e_ = VD.rescaled(fn, float(cstar), TB)
             errs.append(abs(e_)); fin &= bool(np.isfinite(o[0].to_numpy()).all())
+        rnd_errs = []                                          # MON R4 S2：主路徑 50 組 RND5 的縮放誤差（只記誤差）
+        for gi in range(L.N_RND):
+            o, e_ = VD.rescaled(lambda c: env.cell('RND5_HALF', 0, c, fresh=True, rnd_seed=L.RND_SEED(0, gi)), float(cstar), TB)
+            rnd_errs.append(abs(e_)); fin &= bool(np.isfinite(o[0].to_numpy()).all())
+        out['rnd50_rescale_max_abs_err'] = float(max(rnd_errs)); out['rnd50_n_over_5pct'] = int(sum(e > 0.05 for e in rnd_errs))
+        out['rnd50_n_over_1pct'] = int(sum(e > 0.01 for e in rnd_errs))
     except Exception as e:
         err = f'{type(e).__name__}: {e}'
     finally:
