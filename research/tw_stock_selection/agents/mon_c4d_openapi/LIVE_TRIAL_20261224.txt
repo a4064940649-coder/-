@@ -1,0 +1,11 @@
+C4-D 開放資料再補試窗 2（D-267）— 2026-12-24 台北 08:30:36
+工具 c4d_disp_openapi.py sha256 開頭 bde5caf67b93bcc1
+試跑目錄 agents/mon_c4d_openapi/live_trial_20261224（已列入 .git/info/exclude，不進版控）
+前置：IS_BD 0；試跑目錄與 agents/c4d/disp_openapi_pipeline 事前皆不存在；舊 08:15 首發已結束（證交所 37 筆、櫃買 90 筆，commit 3058c2bd）。
+執行：--init-mode forward_openapi 後於 08:30:36 前景跑一次 --slot 08:15，不重試、不補跑。
+結果：結束碼 2。
+  twse openapi：HTTP 200，3 列，新鍵 3，vanished 0。
+  tpex openapi（www.tpex.org.tw/openapi/v1/tpex_disposal_information）：HTTP 525（text/plain，16 位元組），未取得。
+判定：本窗不成立（與 12-23 試窗 1 同樣是櫃買 525），不比對、不上線，延後。
+觀察：櫃買 OpenAPI 在 08:30 前後連兩天回 525；同一端點在補充快照的 08:52、19:05、21:30 時段多為 200。
+後續：由資料組整理櫃買 OpenAPI 各時段成功率，提出改試窗時刻的建議；上線期限 2027-01-04 不變，舊抓取程序照常。
