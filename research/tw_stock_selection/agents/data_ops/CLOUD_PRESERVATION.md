@@ -103,3 +103,27 @@
 - 封存 clone 或 offfix 快取（批次 3，待裁定）。
 - c4e 資料（待確認）。
 - 期交所資料：不放進公開倉庫。
+
+## 六、D-388 執行紀錄與第三批計畫（2026-12-25 台北 02:00～02:10）
+
+**批次 2：已上傳**（commit 1fa0f6da，raw/ext_vendor/scratchpad_preserve_20261225/batch2/，8 個檔）
+- 上傳前對 430 個檔做內容掃描：在暫存區解開的副本上跑，只記檔名與命中類別。
+  - 掃描項目：電子郵件樣式；account、holdings、owner、持股、帳戶、成交價、手續費；路徑含 site/state、live_tracking、forward。
+  - 命中 177 檔，全部移出本批。命中類別筆數（一檔可多類）：帳戶 111、持股 109、owner 105、手續費 67、成交價 46、account 25、holdings 12、路徑 6、email 1。
+  - 清單只有檔名與類別：batch2/SCAN_HITS_EXCLUDED.tsv。
+- 上傳 253 檔：暫存區小檔 250、gitignore 結果序列 3。
+- 倉庫內 sha256sum -c 全部 OK；還原實測 250＋3 檔逐一相符。SHA256SUMS sha256 26b324c1d652…。
+
+**批次 2b：N07b 工作資料夾，已上傳**（commit 9d709fed，raw/ext_vendor/scratchpad_preserve_20261225/batch2b_n07b/，4 個檔）
+- F-CAP 01:58 跑完（commit 950690a7）後才打包。
+- 內容是自產 7 檔（dry/k_checks、dry/train/seed268），不含 fcap/cache 面板快取。內容掃描 0 命中，還原實測相符。
+
+**批次 3：只寫計畫，倉庫公開期間不上傳（D-353、D-359）**
+
+| 項目 | 大小 | 打包方式（倉庫改為私人後才做） | 核對 |
+|---|---|---|---|
+| 正式管線面板快取 S1/offfix/cache（panel_cs.npz、e50_ohlc.csv、innov.npz） | 101.8 MB | 每檔 gzip -n 後 split -b 4500000，附 MANIFEST.csv、SHA256SUMS、RESTORE.md（比照 raw/ext_vendor/scratchpad_eng_cache） | 還原後 panel 650079605913、e50_ohlc 2947eaebd94b、innov f8ab8d4c0d35 |
+| 封存 clone raw/jb7k6295r7-bot_tw-stock-data 的 .git | pack 228 MB | `git --no-optional-locks -C <clone> bundle` 不適用（淺複製、部分複製）。改用 tar --sort=name 打包整個 .git 資料夾，gzip -n 後分割 4.5 MB；附 HEAD、shallow、packs 清單 | 還原後 `git rev-parse HEAD`＝3223a615bf58；抽查 data/universe/daily 3 個日檔 blob 能 cat-file；再跑 rebuild_offfix_panel.py 得 650079605913 |
+| S2 的 s75／s154 快取 | 約 204 MB | 不上傳；可由 rebuild_s75_s154.py 重建 | 77a6aeee7c54、e631a6710c2b |
+
+- 兩項都衍生自第三方或上游資料。倉庫公開期間不上傳，等產品擁有者把倉庫改為私人後再議。
