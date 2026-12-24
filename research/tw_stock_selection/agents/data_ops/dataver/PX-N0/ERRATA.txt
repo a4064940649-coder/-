@@ -1,0 +1,24 @@
+ERRATA：DATAVER-PX-N0（帳本序 399）
+資料組，2026-12-24，D-345 ②
+對象：agents/data_ops/dataver/PX-N0/DATAVER.txt，sha256 69d40055b0a12cf5913676968eab9f89a1b340547ccbede70329c2771b4463c6。入帳後不修改，本檔只補記。
+依據：DECISIONS D-345；agents/data_ops/DATAVER_COVERAGE_GAPS.md 第 5 列。
+
+補記　第 3 條「檔案」：創新板標記（附屬陣列 INNOV）
+  本版沒有記創新板標記。它不是一個固定檔，是引擎由日 K 導出的。補記如下：
+  - 導出規則：
+    - 程式是 agents/s4_e3_purity/s4lib.py 的 innov_panel(P)（sha256 792c711e6dfc…；INNOV_PAT＝r'-(KY)?創$'）。
+    - 逐日讀日 K 的 name 欄，該日名稱以「-創」或「-KY創」結尾者，(日, 代號) 標為真，其餘為假。形狀和面板相同（IDX × COLS）。
+    - 讀的日 K 是封存 clone raw/jb7k6295r7-bot_tw-stock-data 的 data/universe/daily（cslib._git_blobs，不 lazy fetch）。
+    - 只標面板裡有的代號與日期。2007～2014 年的面板日期在 clone 裡沒有對應日檔，一律為假；創新板 2021 年才開板，所以不影響結果。
+  - 快取：
+    - 存成 <S4>/innov.npz（陣列 A、IDX、COLS、codes、names）。
+    - 下次只要 IDX 長度與 COLS 相同就直接沿用，不比內容。所以 clone 事後改了名稱欄，快取不會跟著變。要重產，請刪掉快取再跑。
+    - 正式管線把 S4 指到 scratchpad/offfix/cache/。現有 innov.npz 的 sha256 是 f8ab8d4c0d35…（2026-11-24 建）。
+  - 用途：股池排除創新板，寫法是 U＝stlib.universe(P,'twse') & ~INNOV。用到它的管線：
+    - 網站正式管線 agents/official_nav/run_official.py（第 53～54 行）；
+    - S75／R2008 agents/s75_continuous_2008_2026/s75lib.py（第 38 行）；
+    - S154 與 20 年嚴格版 agents/s154_long_horizon/run_ext.py（第 22 行）；
+    - GOV07c agents/gov07_confirm/forward_entry.py（第 381 行；fwd_guard.py 把 innov_panel 列為准許呼叫的 8 個函式之一）。
+  - 和 PX-U1 的關係：PX-U1 第 3 條 (e) 要求新增代號欄時，INNOV 一併擴充。新欄為假，因為那 8 家都不是創新板。
+
+聲明：本 ERRATA 只補記文字。DATAVER.txt 與所有資料檔都沒有修改；資料內容、准用與評等都不受影響。

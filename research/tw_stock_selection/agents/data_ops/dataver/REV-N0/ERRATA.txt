@@ -1,0 +1,46 @@
+ERRATA：DATAVER-REV-N0（帳本序 390）
+資料組，2026-12-24，D-345 ①
+對象：agents/data_ops/dataver/REV-N0/DATAVER.txt，sha256 4b0a524f5223b09b458db87fafe4b7cd159126e746c48a00bf5eab32a322e41a。入帳後不修改，本檔只補記。
+依據：DECISIONS D-345；agents/data_ops/DATAVER_COVERAGE_GAPS.md 第 2、3 列。
+
+補記　第 46 行（第 7 條「期限例外表照用；2026-01 期起，次月 15 日期限名單（INS15）照 DATA_GAP_PLAN 6.2 遮蔽」）
+  原文只寫規則，沒有記檔案。補記兩個檔。兩檔都在研究倉庫內、git 追蹤，最後一次修改是 commit 6c0c633f（2026-11-21）。說明檔是同資料夾的 README.md。
+
+  (1) 申報期限例外表：raw/rev_deadline_exceptions/deadline_exceptions.csv
+    - 實測 sha256（2026-12-24）：c537ad07524d1f0f26de82a6a4d90589081497d1f0653e33aeb9698257520e33（與 README 所記相同）。
+    - 欄位：rev_month, statutory_deadline, actual_deadline, apply, scope, note, source。
+    - 內容 3 列：
+      - 2019-01 → 2019-02-15（apply＝1，全體）；
+      - 2020-01 → 2020-02-15（apply＝0，只限經申請的公司，引擎不改）；
+      - 2023-03 → 2023-04-12（apply＝1，全體）。
+    - 截止：最後一筆是營收月 2023-03。2023-04 以後沒有任何例外列。
+      - 例如 2027-01 營收的期限延長（OPS_INVENTORY 第 5 項）還沒有官方原文，沒有列入。
+    - 來源：公開新聞（ETtoday 2019、中央社 2020-02-03、工商時報 2023-02-22）。金管會、證交所的原文本環境讀不到（README）。
+    - 誰讀：
+      - cslib.deadline_exceptions()，以及 DEADLINE_FIX＝True 且 pit 時的 cslib.rev_avail_days()；預設是 False＝不讀。
+      - 打開 DEADLINE_FIX 的程式：
+        - 網站正式管線 agents/official_nav/run_official.py；
+        - S75／R2008（agents/s75_continuous_2008_2026/s75lib.py 斷言要打開；long_base_v3 經它載入）；
+        - S154 與 20 年嚴格版 agents/s154_long_horizon/run_ext.py；
+        - GOV07c agents/gov07_confirm/forward_entry.py（複製到輸入資料夾的 rev_deadline/ 後再讀）。
+      - 實盤名單 agents/s18_live_list/live_surge/make_list.py 開啟期限修正時，也經 cslib.deadline_exceptions() 讀本檔（make_list.py 第 39、68～77 行，已打開核對）。
+
+  (2) 15 日期限名單：raw/rev_deadline_exceptions/ins15_list.csv
+    - 實測 sha256（2026-12-24）：deca13fcfee6c5206c6c96cc2ff0d72034cc46e0e52213a0b89936edbae9dc16（與 README 所記相同）。
+    - 欄位：code, name, category, start_month, end_month, deadline_day, source。
+    - 內容 19 列：
+      - 金控 10 家：2880、2881、2882、2883、2885、2886、2887、2891、2892、5880；
+      - 保險 6 家：2816、2832、2850、2851、2852、2867；
+      - 其他：2905、2207，以及 2884 玉山金。
+      - start_month 一律是 2026-01，end_month 全部空白，deadline_day 都是 15。
+    - 截止：名單狀態到 2026-11-21 建檔時為止。
+      - 2867 三商壽已在 2026-09-01 終止上市，但 end_month 還是空白。
+      - README 要求每年依金管會公告更新，這次沒有更新。
+    - 來源：S40 s40lib.INS15 的 18 檔，加上 2884。依據金管證審字第 1140346436 號，以新聞轉述，原始條文讀不到。
+    - 誰讀：
+      - INS15_MASK＝True 時的 cslib.ins15_list()、ins15_hidden_cols()、ins15_mask_row()；預設不讀。
+      - 實際只接在 agents/s10_exit_details/s10lib.make_signal_s10（E0 引擎），讀它的有：正式管線 E0、S75、S154、GOV07c。
+      - 正式管線的 XT（s19lib.make_signal_thr）不讀。
+      - 實盤 make_list.py 不讀（README；make_list.py 也找不到 ins15 字樣）。
+
+聲明：本 ERRATA 只補記文字。DATAVER.txt 與所有資料檔都沒有修改；資料內容、准用與評等都不受影響。

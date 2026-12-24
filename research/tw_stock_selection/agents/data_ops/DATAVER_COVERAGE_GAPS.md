@@ -46,3 +46,11 @@
    - 其中 stock_list.csv 和 taiex_twii.csv 的原檔在研究倉庫外，但 raw/ext_vendor 有保全副本，雜湊相同。
    - 要不要另立類別，由總監決定。
 4. 這次只對本機檔實測雜湊，沒有重建任何快取。#7 的快取雜湊沒有算。
+
+## 更正（D-345，2026-12-24）
+
+- **第 4 列（stock_list.csv）的「誰讀」寫錯了。** 原文是「s4lib.industry_map → s75lib（S75 系列）」。
+  - 打開核對後：現行 SURGE 管線都不讀，包括正式管線、S75、S154、GOV07c。GOV07c 的 forward_entry.py 第 351、355 行還刻意把 s4lib.STOCK_LIST 指到不存在的路徑。
+  - 讀它的是產業與其他研究題，例如 agents/industry/ilib.py、combo_search、o_tpex_pool_extension。
+  - 詳見 dataver/AUX-N0/DATAVER.txt 第 7 條 A1。
+- 第 2、3、5 列已分別以 REV-N0/ERRATA.txt、PX-N0/ERRATA.txt 補記。第 4、7、8、9 列另擬 AUX-N0（草稿）。
