@@ -1,0 +1,115 @@
+R2008 各程式的執行門禁與放行程序（照凍結版程式實際寫法整理）
+==========================================================================================================
+治理組（GOV），2026-12-24（台北）。依據：DECISIONS D-327 ②、D-336 M3、D-337 ①、D-338、D-362、D-363。
+讀的是凍結版程式（agents/r2008_redo/CODE.sha256 雜湊 9685ff718c2facb2eea3736656e2224ee44f742e1bfa1b3de665def0c9d36a28）：
+  - r2008lib.py：committed、release_text_ok、require_release、kcheck_gate、run_log_start、refuse_if_exists、ledger_N、ledger_N_upper；
+  - dev.py、capcheck.py、p_seg.py、holdout.py、wf.py、k_checks.py 的檔頭說明與門禁段。
+沒有改任何檔，沒有執行任何程式。
+
+**說明**
+- 本檔用「〈程式名〉」佔位，不寫出含真實程式名的完整放行句。D-337 ① 規定：完整放行句只能出現在真正放行的那一列決策，否則程式也會判為符合。
+- 程式名就是放行檔名中的那一段：p_seg、holdout、wf（大小寫照寫、全部半形）。
+
+==========================================================================================================
+一、總覽：哪一支要放行檔
+==========================================================================================================
+| 程式（指令） | 要不要放行檔 | 主要門禁 | 結果檔（只跑一次，已存在即拒跑） |
+|---|---|---|---|
+| capcheck.py | **不要** | K9 等共同門禁＋K1～K3 驗收檔 | CAPCHECK.json（CAPCHECK.sha256 由執行者另記） |
+| dev.py --part U1 | **不要** | 共同門禁＋K1～K3 驗收檔＋容量三檔（CAPCHECK.json、CAPCHECK.sha256、CAPCHECK_SIGNOFF.txt） | series/dev_part_U1.json、series/dev_U1_r.csv.gz、series/dev_U1_d.csv.gz |
+| dev.py --final | **不要** | 同上；並要求 U1 部分已完成（RUN_LOG 結束列與輸出雜湊相符） | FROZEN.txt、FROZEN.sha256、DEV_RESULTS.json |
+| dev.py --part N0、--part MASK | **不要** | 同上＋FROZEN.txt、FROZEN.sha256、DEV_RESULTS.json 都已 commit | series/dev_part_N0.json 等 |
+| dev.py --sens-final | **不要** | 同上＋兩份敏感度部分完成 | DEV_SENS.json |
+| p_seg.py | **要**：RELEASE_p_seg.txt | 共同門禁＋FROZEN.txt、DEV_RESULTS.json 已 commit | P_SEG_RESULTS.json |
+| holdout.py | **要**：RELEASE_holdout.txt（含 N_UPPER） | 共同門禁＋FROZEN.txt、DEV_RESULTS.json 已 commit；凍結格不是「無」時 P_SEG_RESULTS.json 已 commit；帳尾 N_upper 等於放行檔 N_UPPER | HOLDOUT_RESULTS.json、HOLDOUT_NAVS.csv.gz |
+| k_checks.py --k3wf | **不要** | HOLDOUT_RESULTS.json 已 commit | K_CHECKS_k3wf.json |
+| wf.py | **要**：RELEASE_wf.txt | 共同門禁＋FROZEN.txt、DEV_RESULTS.json、HOLDOUT_RESULTS.json 已 commit；K_CHECKS_k1k2、k3、k3wf 三檔都 ok | WF_RESULTS.json、WF_NAVS.csv.gz |
+
+**結論**：dev.py --part U1 **不需要放行檔**。它需要的是：
+- K_CHECKS_k1k2.json、K_CHECKS_k3.json：已 commit、ok＝true，且其中記的 CODE 雜湊等於現行 CODE.sha256 的雜湊（kcheck_gate）；
+- CAPCHECK.json、CAPCHECK.sha256、CAPCHECK_SIGNOFF.txt：都已 commit。另須：
+  - CAPCHECK.json 與 CAPCHECK.sha256 相符；
+  - 容量檔不是乾跑，PREREG／PERIODS 雜湊與現行相同；
+  - 剛好 36 格 × 20 條路徑；
+  - 容量檔裡記的程式雜湊與現行相同（容量檢核後改過程式即拒跑）；
+- 簽核檔含「簽核：通過」「職位：交易研究員」兩行，並引用容量檔的雜湊；
+- 36 格全部被標「容量不可執行」→ 本題停在 0 格，拒跑。
+
+==========================================================================================================
+二、每一支都要過的共同門禁（不需放行檔的也一樣）
+==========================================================================================================
+1. PERIODS.txt＋PERIODS.sha256 與核對檔（K9）；PREREG.txt 雜湊（check_prereg）。
+2. 資料版本雜湊（check_data；PERIODS 第四節所列各檔，含暫存區重建後的 S154 延伸檔與兩份面板）。不符即停。
+3. CODE.sha256 與各程式檔相符（check_code）；DEPS.sha256（check_deps）。
+4. RUN_LOG.jsonl：同一步驟已有「結束」列 → 拒跑（只跑一次）；有「開始」沒有「結束」 → 拒跑，要總監決定。
+5. 結果檔已存在 → 拒跑（refuse_if_exists）。
+
+「已 commit」的意思（r2008lib.committed）：檔案在 git 版本庫內，而且工作樹與 HEAD 相同。只 add 沒 commit 不算；commit 後又改動也不算。
+
+==========================================================================================================
+三、放行檔（p_seg、holdout、wf 三支）
+==========================================================================================================
+檔名：agents/r2008_redo/RELEASE_〈程式名〉.txt（例：RELEASE_holdout.txt）。
+由總監寫入並 commit；執行時檔案必須已 commit，且工作樹與 HEAD 相同。
+
+格式：每行 KEY=VALUE；程式只讀含「=」的行，KEY 與 VALUE 前後空白會去掉。必填欄位：
+
+| KEY | 內容 | 程式怎麼核 |
+|---|---|---|
+| DECISION | 放行決策編號，例 D-3xx（以「D-」開頭） | 在 governance/DECISIONS.md 找「| D-3xx |」的列，必須剛好一列；該列必須含固定句（見下） |
+| PROGRAM | 〈程式名〉，與檔名同一段 | 必須等於程式自己的名字 |
+| CODE_SHA256 | **CODE.sha256 這個檔本身**的 sha256（不是其中某支程式的雜湊）；現行為 9685ff718c2facb2eea3736656e2224ee44f742e1bfa1b3de665def0c9d36a28 | 與執行時 sha256(CODE.sha256) 相同 |
+| FROZEN_SHA256 | **FROZEN.txt** 的 sha256（dev.py --final 產生後才有） | 與執行時 sha256(FROZEN.txt) 相同 |
+| N_UPPER | （只有 holdout 要）整數，不帶千分位逗號 | 必須是純數字；並與程式自讀帳本的 N_upper（逐列串「N_upper：a→b」的鏈末）相同，不同即停 |
+
+其他行可以有（例如說明），程式不讀。建議另加 NOTE= 一行寫日期與依據；不得含「=」以外的必填 KEY 重複。
+
+**決策列的固定句**
+- 放行那一列決策的文字中必須逐字出現：
+    放行執行：R2008 〈程式名〉
+- 寫法規定：
+  - 「放行執行」後接**全形冒號**「：」；
+  - 「R2008」與程式名之間**剛好一個半形空格**；
+  - 句子前一字不可是「不」，「不放行執行：…」判不符；
+  - 程式名後面必須接字串結尾，或非英數字元（例：「。」「；」「，」或全形括號），不可接英文字母、數字或底線。
+- 一句只放行一支程式；放行句只能寫在真正放行的那一列（D-337 ①）。
+- 本檔、其他決策列、會議紀錄都不得寫出含真實程式名的完整句，連否定、撤銷的寫法也不行，因為程式只看字串。
+- 決策列與帳本文字不得使用直線符號（D-354），否則表格欄位會被切壞，程式可能找不到「| D-3xx |」。
+- 執行時 governance/DECISIONS.md 必須已 commit、沒有未提交的改動。**總監寫放行列後要先 commit DECISIONS.md，再執行。**
+
+==========================================================================================================
+四、先後與每一步放行前必須已 commit 的檔
+==========================================================================================================
+| 步 | 程式 | 放行前或執行前必須已 commit 的檔 | 由誰準備 |
+|---|---|---|---|
+| 0 | （已完成）k_checks.py --k1k2、--k3 | K_CHECKS_k1k2.json、K_CHECKS_k3.json（D-362，commit a2479bf0） | — |
+| 1 | capcheck.py | 共同門禁、K_CHECKS 兩檔 | 研究員執行；之後執行者寫 CAPCHECK.sha256，與 CAPCHECK.json 一起 commit |
+| 2 | 交易研究員簽核 | CAPCHECK.json、CAPCHECK.sha256 → CAPCHECK_SIGNOFF.txt（「簽核：通過」「職位：交易研究員」＋容量檔雜湊）commit | 交易研究員 |
+| 3 | dev.py --part U1 | 第 1、2 步三檔＋K_CHECKS 兩檔 | 研究員；結果與 RUN_LOG commit |
+| 4 | dev.py --final | 第 3 步輸出與 RUN_LOG | 研究員；FROZEN.txt、FROZEN.sha256、DEV_RESULTS.json、RUN_LOG commit |
+| 5 | dev.py --part N0、--part MASK、--sens-final | FROZEN 三檔已 commit（D-316：敏感度在主口徑結果 commit 之後） | 研究員 |
+| 6 | p_seg.py（**放行**） | FROZEN.txt、DEV_RESULTS.json；RELEASE_p_seg.txt（FROZEN_SHA256＝第 4 步 FROZEN.txt）；DECISIONS.md（含放行列） | 總監寫放行列與放行檔並 commit |
+| 7 | holdout.py（**放行**） | FROZEN.txt、DEV_RESULTS.json；凍結格不是「無」時 P_SEG_RESULTS.json；RELEASE_holdout.txt（含 N_UPPER）；DECISIONS.md | 總監；**寫 N_UPPER 前先確認帳尾，寫好到執行完之間不得入帳任何列**（帳本一動 N_upper 就對不上而拒跑） |
+| 8 | k_checks.py --k3wf | HOLDOUT_RESULTS.json | 研究員；K_CHECKS_k3wf.json commit |
+| 9 | wf.py（**放行**） | FROZEN.txt、DEV_RESULTS.json、HOLDOUT_RESULTS.json；K_CHECKS_k1k2、k3、k3wf 三檔；RELEASE_wf.txt；DECISIONS.md | 總監 |
+
+**注意**
+- 凍結格為「無」時，p_seg.py 照放行執行，只寫一個「凍結無、P 段不跑」的結果檔就結束；holdout.py 不要求 P 段結果，只跑 E0、CUR、B-VOL 描述。
+- 任何一步之後若改了程式（CODE.sha256 變），K_CHECKS 檔裡的 CODE 雜湊就對不上，capcheck、dev、wf 都會拒跑。放行檔的 CODE_SHA256 也會對不上，p_seg、holdout、wf 會拒跑。依 D-337，改一字須重鎖並重跑 K1～K3。
+- 敏感度（第 5 步）與 P 段、保留窗的先後：程式只要求 FROZEN 已 commit。治理組建議主線照 4 → 6 → 7 → 8 → 9 走；敏感度在第 4 步後、第 7 步前或後都可以，但都要在主口徑結果 commit 之後（D-316 ①）。
+- 帳本方面：holdout 用帳尾的 N 與 N_upper（全帳最新值）。今晚與明天的備註列入帳（LEDGER_NOTE_ROWS_DRAFT）若在 holdout 放行後才做，要等 holdout 跑完，或重寫放行檔的 N_UPPER 並重新放行。
+
+==========================================================================================================
+五、放行檔範本（只示範格式；〈〉內換成實值，DECISION 換成真正的放行列編號）
+==========================================================================================================
+  DECISION=D-〈編號〉
+  PROGRAM=〈程式名〉
+  CODE_SHA256=9685ff718c2facb2eea3736656e2224ee44f742e1bfa1b3de665def0c9d36a28
+  FROZEN_SHA256=〈sha256(agents/r2008_redo/FROZEN.txt)〉
+  N_UPPER=〈帳尾 N_upper，整數，不加逗號；只有 holdout 要〉
+  NOTE=〈日期、依據〉
+
+自查（寫完放行檔、commit 之後，執行之前）：
+  sha256sum agents/r2008_redo/CODE.sha256 agents/r2008_redo/FROZEN.txt
+  python3 -I -B -c "import sys;sys.path.insert(0,'governance');import gov03_registry as G;print(G.tail()['N_upper'])"
+  git -C <倉庫> status --short -- agents/r2008_redo/RELEASE_〈程式名〉.txt governance/DECISIONS.md   （應無輸出）

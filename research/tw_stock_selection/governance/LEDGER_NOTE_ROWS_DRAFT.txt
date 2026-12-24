@@ -1,4 +1,4 @@
-帳本備註列草稿：結論欄放錯內容的列與兩處矛盾（**未 append**；入帳時點由總監另定）
+帳本備註列草稿：結論欄放錯內容的列與兩處矛盾（**未 append**；入帳時點由總監另定；第五、六節為 12-24 晚間補的入帳時窗條件與入帳前檢查清單）
 ==========================================================================================================
 治理組（GOV），2026-12-24（台北）。依據：agents/docs_index/INDEX_ISSUES.md（f04748f8c3cc…，commit 03cce795）第一節、第三節 1、2；DECISIONS D-355 ①。
 做法：逐列打開原題 FINDINGS（只讀開頭結論；雜湊為治理組實測）與 BACKLOG.md 對應條目核對。沒有讀任何結果檔或價格檔；N04 只依帳本、DECISIONS 與會議紀錄判斷，沒有讀 agents/n04_regime_base 的任何檔。試驗數 +0。
@@ -83,3 +83,36 @@
   □ 12 列一次 append（序號由小到大：NOTE-123-S46 … NOTE-383-N04），freeze 一次，sha256sum -c，verify，跑 GOV03_OPS_NOTE 的檢查程式。
   □ 提交用 git commit --only -m … -- governance/trial_registry.csv governance/registry_chain.txt governance/FREEZE.sha256；提交後 git show --stat 核對。
   □ 決策列與帳本文字不使用直線符號。上表的直線只用於本草稿的表格，不進帳本。
+
+==========================================================================================================
+五、入帳時窗的條件（2026-12-24 晚間補；依總監 D-363 交辦：今晚不入帳）
+==========================================================================================================
+今晚台北 23:45 起排有重運算，所以今晚不入帳；最早 2026-12-25（台北）入帳。下列條件全部成立才可入帳，任一不成立就延到下一個時窗：
+  1. 沒有任何讀帳本或寫帳本的程式在跑。
+     - R2008：holdout.py 會讀帳尾 N 與 N_upper，並與放行檔 N_UPPER 核對（R2008_RELEASE_PROCEDURE.txt 第四節）。holdout 已放行、尚未跑完時一律不入帳；若已入帳，要重寫放行檔、重新放行。
+     - dev、capcheck、p_seg、wf 不讀帳本，但「不得在任何程式執行途中入帳」照舊。
+     - S-SURV（D-352 排 12-25，在 N07b F-CAP 之後）與 N07b F-CAP 執行中也不入帳。
+  2. 判斷方法：
+     - 看 agents/r2008_redo/RUN_LOG.jsonl、agents/n07b_bear_contra_cap/RUN_LOG.txt、agents/s_surv_bias 的執行紀錄，沒有「有開始、沒結束」的步驟；
+     - ps 也沒有相關的 python 程序（只看，不停別人的程序）。
+  3. 避開例行時段：
+     - 台北 08:00～08:50、09:30 以後的確認題重播時段（交易日）、18:15～19:10、21:30～21:35 前後；
+     - 入帳本身是輕運算，但 freeze 會掃全部凍結檔，仍以 nice -n 19 執行。
+  4. 帳尾仍是序 413（N 6,547、N_upper 12,401；FREEZE bae9e66db7ab…、帳本 dfc594162648…）。若有別人先入帳，先重讀帳尾，把各列對帳備註的〔〕重填後再入。
+  5. 總監已在 DECISIONS 指定入帳（或記下 D-363 授權範圍內由總監決定的入帳時點）。治理組不自行決定時點。
+
+==========================================================================================================
+六、入帳前檢查清單（每項打勾才 append）
+==========================================================================================================
+  □ 1. git -c gc.auto=0 fetch 並 fast-forward 到最新；git status 帳本三檔（trial_registry.csv、registry_chain.txt、FREEZE.sha256）無未提交改動。
+  □ 2. grep -v '^#' FREEZE.sha256 | sha256sum -c --quiet 通過；python3 -I -B gov03_registry.py verify 通過（入帳前的基準）。
+  □ 3. 讀帳尾（G.tail()）：記下序、累計N、N_upper 與帳本 sha256，寫入入帳紀錄。
+  □ 4. 第五節條件 1～3 逐項確認，記下確認時刻（台北）與所看的 RUN_LOG 行數。
+  □ 5. 12 列的序號由小到大排好，題目代號 NOTE-<原序>-<原代號> 不與帳上既有代號重複（grep 題目代號欄）。
+  □ 6. 每列計入試驗數 0、實跑格數 0、累計N 不變、家族與原列相同。
+  □ 7. 對帳備註各有一個全形「N_upper：a→b」，第一列的 a 等於帳尾，其後逐列相接，a＝b。
+  □ 8. 結論欄以「備註列（更正序 x 結論欄）：」或「備註列（補序 x 之後的執行狀態）：」開頭；全文無直線符號、無半形逗號斷欄問題（以 csv 模組寫入）。
+  □ 9. NOTE-383-N04 的文字只引用帳本、DECISIONS、會議紀錄與 S-CORE 草稿；沒有讀 agents/n04_regime_base 的任何檔。
+  □ 10. 一次 append_rows → nice -n 19 gov03_freeze.py --label → sha256sum -c → verify → GOV03_OPS_NOTE 檢查程式，五步都通過。
+  □ 11. git commit --only -m … -- governance/trial_registry.csv governance/registry_chain.txt governance/FREEZE.sha256；git show --stat HEAD 只有這三檔；merges count 0。
+  □ 12. 回報：新列號、帳本／FREEZE／鏈的 sha256 前 12 碼、N 與 N_upper（應不變）、commit 編號。
