@@ -1,6 +1,6 @@
 # 治理文件總索引（GOVERNANCE_INDEX）
 
-治理組（GOV），2026-12-24（台北）製表；同日依 MON_C4D_PREREG_V23 第九節、MON_C4D_PREREG_V24 更新（v3 生效列改引 D-342、補 N07b 附錄、C4-D v2.5、舊題核實 ERRATA）。
+治理組（GOV），2026-12-24（台北）製表；同日依 MON_C4D_PREREG_V23 第九節、MON_C4D_PREREG_V24、D-357 更新（v3 生效列改引 D-342、補 N07b 附錄、C4-D v2.5、舊題核實 ERRATA）。
 
 **用途**：一份看懂「該讀哪個檔」。
 - 每列寫用途、現行狀態、sha256 前 12 碼（製表時實測），以及取代或被取代的關係。
@@ -40,7 +40,7 @@
 | `governance/gov03_freeze.py` | 凍結程式：每次追加後執行 | **現行**（不改） | 33f363584911 | — |
 | `governance/GOV03_OPS_NOTE.txt` | 帳本操作附註：對帳備註每列必寫全形「N_upper：a→b」、入帳程序、檢查程式 | **現行**（D-337 ②） | 4e4176c43ada | — |
 | `governance/strategy_families.csv` | 家族代號表（F01～F17） | 參考（F10 列「272」為舊值，見 C4-D 9.1） | 5e747c287aca | — |
-| `governance/DECISIONS.md` | 總監裁決紀錄（D-xxx）；生效列、定版雜湊都在這裡 | **現行**（總監寫，治理組不改） | a8b4dcbb007b | — |
+| `governance/DECISIONS.md` | 總監裁決紀錄（D-xxx）；生效列、定版雜湊都在這裡 | **現行**（總監寫，治理組不改） | 0a79ee67da75 | — |
 | `governance/ORG.md` | 職位與分工 | 參考 | ec278a0d0a4c | — |
 | `governance/WORKFLOW.md` | 七關流程（D-279） | 參考 | 0e1896363a6f | — |
 
@@ -64,7 +64,8 @@
 | `governance/C4D_V22_FREEZE_TODO.txt` | C4-D 定版待辦 v1 | 只供追溯 | 89b97fd3dd14 | 由 v2 取代 |
 | `governance/C4D_PRIOR_TOPICS_CHECK.txt` | C4-D 舊處置題逐題核實（314 次） | 須連同 ERRATA 讀（「沒有一題被採用」不完整） | 238bdf2ec61b | 由 ERRATA 更正 |
 | `governance/C4D_PRIOR_TOPICS_CHECK_ERRATA.txt` | 上檔更正：曾列入建議配置（上限 20%）、11-02 降為 0、11-04 結案並寫明不做新制版；S14、LONG-S14 處置腿揭露；序 292 位置 | **現行** | 5f8df134e564 | 更正 C4D_PRIOR_TOPICS_CHECK |
-| `governance/SOP_DISPOSAL_NOTE_DRAFT.txt` | 選股SOP.md 第 84～87 行註記文字草稿（指到 D-074 與 F1 裁決） | 草稿（F1 記決策後才加） | 890447fd43de | — |
+| `governance/SOP_DISPOSAL_NOTE_DRAFT.txt` | 選股SOP.md 註記文字草稿 | 只供追溯（已依 D-357 改用 MON 建議句加入選股SOP.md） | 890447fd43de | — |
+| `governance/LEDGER_NOTE_ROWS_DRAFT.txt` | 帳本備註列草稿 12 列（序 123、132、141、146、149、159、163、209、211、216 結論欄放錯；序 372／380、383／405 矛盾） | 草稿，未入帳（入帳時點總監另定） | 2f9987453023 | — |
 
 ### 4.2 各題事前登記（PREREG）
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
@@ -78,7 +79,9 @@
 | `agents/n07_bear_contra/PREREG.txt` | N07 定版 PREREG（F-CAP 不過、0 格結案） | 結案（序 387、388、389） | bd96ad311217 |  |
 | `agents/mix05/PREREG.txt` | MIX-05 定版 PREREG | **現行**；更正列序 403、404 | 57ded5cacd56 |  |
 | `agents/c4b/PREREG_v1.2.txt` | C4-B 定版 PREREG | **現行**（D-059） | 34ecae74f0bb |  |
-| `agents/c4d/PREREG_v2.5_CANDIDATE.txt` | C4-D v2.5 定版候選稿（MON_C4D_PREREG_V24 G1～G4 已改；1.6 含 F1 個案例外擬稿，待總監記決策後生效；本文甲案、第十八節乙案替換條文） | 候選，未定版 | 494886068973 |  |
+| `agents/c4d/PREREG_v2.6_CANDIDATE.txt` | C4-D v2.6 定版候選稿（1.6 依 D-357 填入；本文甲案、第十八節乙案替換條文；仍待 1.5 描述性研究讀檔、12-30 後擇一管道、MON 整稿複核） | 候選，未定版 | cb7a0e454845 |  |
+| `agents/c4d/PREREG_v2.5_CANDIDATE.txt` | C4-D v2.5 定版候選稿（D-357 採其 1.6 條文） | 只供追溯（由 v2.6 取代） | 494886068973 |  |
+| `../../選股SOP.md` | 選股 SOP（研究倉庫根目錄）；處置股策略節第 88 行加〔2026-12 註記〕指到 D-357 | **現行**（註記依 D-357；原文未改） | 54d5bc5cffba |  |
 | `agents/c4d/PREREG_v2.4_CANDIDATE.txt` | C4-D v2.4 定版候選稿 | 只供追溯（由 v2.5 取代） | aca7764aff93 |  |
 | `agents/c4d/PREREG_v2.3_CANDIDATE.txt` | C4-D v2.3 定版候選稿 | 只供追溯（由 v2.4 取代） | be84ec475f6d |  |
 | `agents/c4d/PREREG_v2.2_DRAFT.txt` | C4-D v2.2 草稿 | 草稿（v2.3 候選稿的底稿） | 47eb40c9690c |  |
