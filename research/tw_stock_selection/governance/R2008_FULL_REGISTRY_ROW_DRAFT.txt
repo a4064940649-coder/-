@@ -1,4 +1,5 @@
 R2008-FULL（全期版，2008-01-02～2026-10-22 不切窗）登記列草稿（**未入帳**；等 MON 審完事前登記、總監通知）
+**雜湊填入（2026-12-25，D-391 定版後；治理組實測）：PREREG.txt 70b1846c0df0…、CODE.sha256 檔 43fd90ba14d1…；MON 差異審查檔待填。入帳前再實測一次，不同即停。**
 **定稿註記（2026-12-25 台北，D-380 ③、D-377 ⑥）：敏感度只跑 12 條判定路徑，N_upper 定為 +180；#9 只算 2020-10-26 以前；36 格全被標時 TOP 記無、各格照算照列。下文「+324」與「縮不縮」的寫法僅留作推導紀錄，入帳一律用 +180。**
 ==========================================================================================================
 治理組（GOV），2026-12-25 台北 01:20 起草。依據：
@@ -86,12 +87,12 @@ R2008-FULL（全期版，2008-01-02～2026-10-22 不切窗）登記列草稿（*
 題目代號：R2008-FULL
 日期：〔入帳日〕
 家族：F01_SURGE_SELECT；家族名稱：SURGE 主策略選股定義
-事前登記：是（agents/r2008_full/PREREG.txt 定版先於任何本題報酬，PREREG.sha256〔定版雜湊〕，commit〔…〕；MON 審查 MON_R2008_FULL_PREREG_CODE.txt（2b505944）及〔定版審查檔〕；母本 R2008 PREREG efcd68e60819…；D-375、D-376 ③④；狀態：已登記、未執行）
-PREREG_sha256：〔定版雜湊，全 64 碼〕
+事前登記：是（agents/r2008_full/PREREG.txt 定版先於任何本題報酬，PREREG.sha256 70b1846c0df0…，定版 commit 5fd1ed62（D-391）；MON 審查 MON_R2008_FULL_PREREG_CODE.txt（2b505944）及〔定版審查檔〕；母本 R2008 PREREG efcd68e60819…；D-375、D-376 ③④；狀態：已登記、未執行）
+PREREG_sha256：70b1846c0df01ce0453b7ca8b7b3278e31a737dc7db2234cd74968ce00115a27
 計入試驗數：36；實跑格數：0
 來源檔：
-- agents/r2008_full/PREREG.txt〔雜湊〕第三、六節；
-- agents/r2008_full/CODE.sha256〔定版後雜湊〕；
+- agents/r2008_full/PREREG.txt（sha256 70b1846c0df01ce0453b7ca8b7b3278e31a737dc7db2234cd74968ce00115a27，PREREG.sha256，定版 commit 5fd1ed62）第三、六節；
+- agents/r2008_full/CODE.sha256（檔案 sha256 43fd90ba14d1210556c30f17686799a5c5e449df9f484ddc2d0633b4db8370a7，commit 5fd1ed62）；
 - 沿用 agents/r2008_redo/CODE.sha256 9685ff718c2f…、DEPS.sha256 831daf6a33ea…；
 - agents/r2008_redo/DEV_RESULTS.json afb385d5d01c…（弱點 (a) 來源，MON C3）；
 - 資料版本同序 397：DATAVER-REV-N0（序 390）、DIV-U1（序 394）、DIV-N0（序 393）、ERRATA（序 395、396、411）、PX-N0（序 399）；
