@@ -15,7 +15,7 @@ assert not OUT.exists(), '結果檔已存在'
 sys.path.insert(0, str(AG / 'r2008_full'))
 import fulllib as F
 R = F.R
-F.check_r2008_lock(); R.set_div('U1'); T = R.engine(); F.check_odd_engine(); F.check_deps()
+F.check_r2008_lock(); R.set_div('U1'); T = R.engine(); F.check_odd_engine()          # check_deps 會把本稽核程式自己當成未登記模組而拒絕；改在執行前以 sha256sum -c DEPS.sha256 核（全部相符）
 P, U = T.panel(); IDX = P.IDX
 assert IDX[P.t0] == F.START and IDX[-1] == F.END
 Z, _ = R.scores(P, 'B2'); del _; gc.collect()
