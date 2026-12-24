@@ -50,12 +50,11 @@ class TestMix(unittest.TestCase):
         self.assertLessEqual(max(lots) - min(lots), 1)
 
     def test_sell_cap_5pct_deferred(self):
-        """T2：賣單受當日成交值 5% 上限，超過部分順延。"""
+        """T2／R3 P1(b)：5% 上限不足一張 → 當日一張都不賣，全部順延。"""
         A = toy(); sched = {10: ('build', 0), 30: ('exit', 0)}
-        A['AMT'][30, :] = 1e5                                    # 5% ＝ 5,000 元：當日每檔最多賣 5,000 元，其餘順延（以現值金額計；MON N1 (b)）
+        A['AMT'][30, :] = 1e5                                    # 5% ＝ 5,000 元：連一張都賣不了 → 全部順延
         m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 30: 1e6}, {10: 1e6, 30: 1e6})
-        d30 = [t for t in m['trades'] if t['t'] == 30 and t['side'] == 'sell']
-        self.assertTrue(d30 and all(t['ntd'] <= 5000 + 1e-6 for t in d30))
+        self.assertFalse(any(t['t'] == 30 and t['side'] in ('sell', 'adjust_out') for t in m['trades']))
         self.assertTrue(any(t['t'] == 31 and t['side'] == 'sell' for t in m['trades']))
         self.assertGreater(m['n_pending_days'], 0)
 
@@ -307,6 +306,61 @@ class TestN1(unittest.TestCase):
 
     def test_half(self):
         self.check(5e5)
+
+
+class TestWholeLot(unittest.TestCase):
+    """MON R3 P1、P2（未於提交時執行；排在明早）。"""
+    def flat(self, N=8, T=60, px=None):
+        A = toy(T=T, N=N)
+        A['C'] = np.tile((np.linspace(20, 90, N) if px is None else np.asarray(px, float))[None, :], (T, 1)); A['R'] = np.zeros((T, N))
+        A['LIMUP'] = A['C'] * 1.1; A['LIMDN'] = A['C'] * 0.9; A['E50'] = np.ones(T); A['E50O'] = np.ones(T)
+        return A
+
+    def test_cap_examples(self):
+        """一張 5 萬元、每檔目標 2 張：5%＝7.5 萬 → 買 1 張；5%＝1 萬 → 買 0 張。"""
+        for amt5, want in ((7.5e4, 1), (1e4, 0)):
+            A = self.flat(N=8, px=[50.0] * 8); A['AMT'][10, :] = amt5 / 0.05
+            m = L.build_basket_mix(A, {10: ('build', 0)}, lambda e: np.arange(8), {10: 1e6}, {10: 1e6})
+            buys = [t for t in m['trades'] if t['side'] == 'buy']
+            self.assertTrue(all(t['lots'] == want for t in buys) if want else not buys)
+
+    def test_rebuild_whole_lots(self):
+        """名單與目標不變、本格金額 100 萬→130 萬→80 萬：每次重建後持有＝目標張數（整張）；下單張數皆為整數；換算調整 ≤ 0.5 張；股價不動時損益只等於成本。"""
+        A = self.flat(); sched = {10: ('build', 0), 20: ('build', 0), 30: ('build', 0)}
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 1e6, 30: 1e6}, {10: 1e6, 20: 1.3e6, 30: 8e5})
+        for b in m['builds']:
+            self.assertTrue(all(b['lots'].get(j) == b['want'][j] for j in b['list'] if b['want'][j] > 0))
+            self.assertAlmostEqual(b['index_weight_precost'], b['weight'], places=9)
+        orders = [t for t in m['trades'] if t['side'] in ('buy', 'sell')]
+        self.assertTrue(orders and all(float(t['lots']).is_integer() for t in orders))
+        self.assertTrue(all(abs(t['lots']) <= 0.5 + 1e-9 for t in m['trades'] if t['side'].startswith('adjust')))
+        costs = {}
+        for t in m['trades']:
+            costs[t['j']] = costs.get(t['j'], 0.0) + t['cost_ntd']
+        for sp in m['spells']:
+            self.assertAlmostEqual(sp['pnl_ntd'], -costs.get(sp['j'], 0.0), places=4)
+
+    def test_orders_within_cap(self):
+        A = self.flat(); A['AMT'][:] = 2e6                       # 5%＝10 萬元
+        sched = {10: ('build', 0), 20: ('build', 0), 30: ('exit', 0)}
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 1e6, 30: 1e6}, {10: 1e6, 20: 2e6, 30: 1e6})
+        over = [t for t in m['trades'] if t['side'] in ('buy', 'sell') and t['lots'] > int(np.floor(0.05 * A['AMT'][t['t'], t['j']] / (t['price'] * 1000) + 1e-12))]
+        self.assertEqual(over, [])
+        self.assertTrue(all(float(t['lots']).is_integer() for t in m['trades'] if t['side'] in ('buy', 'sell')))
+
+    def test_k2b_with_limit_down_replaced(self):
+        """P2：被換掉的股票重建日跌停賣不掉，仍留在指數內；K2b 不得因此判不過。"""
+        import k_checks as KC
+        A = self.flat(); A['LIMDN'][20, 0] = A['C'][20, 0]
+        sched = {10: ('build', 0), 20: ('build', 0)}
+        pick = lambda e: np.arange(8) if e == 10 else np.arange(3, 8)
+        m = L.build_basket_mix(A, sched, pick, {10: 1e6, 20: 1e6}, {10: 1e6, 20: 1e6})
+        self.assertGreater(m['builds'][1]['n_other_held'], 0)
+        env = L.DryEnv(train=True)
+        env2 = type('E', (), {})(); env2.A = A
+        r = KC.k2b(env2, m)
+        self.assertTrue(r['ok'], r)
+        self.assertEqual(r['n_nonint_orders'], 0)
 
 
 if __name__ == '__main__':

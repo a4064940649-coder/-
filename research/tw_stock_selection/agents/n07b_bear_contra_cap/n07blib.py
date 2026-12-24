@@ -7,7 +7,8 @@
 0050 部位的混合指數（PREREG 4.1～4.4；n04lib 寫法的「0050＋輸家籃」版）：
   M＝0050 部位的指數；籃內各股以指數單位記，元＝指數單位×S（S＝本格 0050 部位金額÷指數值，每次建籃更新）。
   建籃：目標張數＝floor(該路徑 E0 的 0050 部位×0.5÷5÷(收盤×1,000))；合計超過本格 0050 部位×0.5 時依代號由大到小每檔輪流減一張；
-    買賣的是「目標金額－現值」的差額（MON N1）；收盤漲停不加碼、無成交不動、5% 成交值上限（買單留 0050、賣單順延）、跌停順延。
+    重建日先把現有持股取整到整張（零頭 ≤ 0.5 張與 0050 對轉，記「換算調整」），再以整張下單到目標（MON R3 P1）；
+    收盤漲停不買、跌停不賣、無成交不動；5% 成交值上限取整到張、不足一張不成交（買單留 0050、賣單順延）。
   本格 0050 部位金額要模擬後才知道 → 固定迭代 4 輪；最後一輪差距 > 1e-4 即拒跑回報（MON T5）。
   成本：籃子逐筆＝max(COST_RULES 4.2 分級, 0.3%)＋半跳動、手續費 0.1425%×0.28（最低 20 元）、賣出證交稅 0.3%；0050 側照 n04lib。
   引擎內部 0050 停泊流量：自寫 swapped_basket，滑價＝f×0050 半跳動率＋(1−f)×籃子加權個股滑價，稅＝f×0.1%＋(1−f)×0.3%（MON T1）。
@@ -319,12 +320,14 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
     sched：exec_schedule 輸出；picker(e)：依分數排序、已扣 E0 持股的合格清單（欄序；合格 <20 回傳 None）；
     ref_amt[e]：該路徑 E0 的 0050 部位金額；cell_amt[e]：本格 0050 部位金額估計；ban：{(j, 'YYYY-MM')}（V3；被禁者跳過、往後遞補）；
     drop_seg：K7 反事實（該 off 段不建籃）。
-    記帳（MON N1）：籃內各股以「指數單位」記；元＝指數單位×S，S＝本格 0050 部位金額÷0050 部位指數值，每次建籃以當次的 S 更新。
-      - 建籃日：名單內每檔目標金額＝目標張數×收盤×1,000（目標張數＝floor(每檔目標÷(收盤×1,000))；合計超過本格 0050 部位×0.5 時依代號由大到小每檔輪流減一張）；
-        與現值（指數單位×S）比，買賣「金額差額」。收盤漲停不加碼（可減碼）、無成交不動；差額受當日成交值 5% 上限，買單超過部分留 0050，賣單超過部分順延；
-        跌停賣不掉順延；不在名單的持股目標 0。
-      - 平日：順延的賣單以現值計算剩餘數量與 5% 上限。
-      - 每段損益＝逐日累加「前一日持有金額×當日報酬」再扣成本；S 改變不產生損益。
+    記帳：籃內各股以指數單位記；元＝指數單位×S，S＝本格 0050 部位金額÷0050 部位指數值；建籃日、off→on 日、合格不足 20 檔的建籃日都更新 S（MON R3 P1(e)）。
+    下單一律整張（PREREG 4.4；MON R3 P1）：q＝現值÷(收盤×1,000)，n＝目標張數（floor(每檔目標÷(收盤×1,000))，超過 50% 時依代號由大到小每檔輪流減一張）。
+      (a) 建籃日先取整：h＝round(q)，零頭 r＝q−h（|r| ≤ 0.5 張）與 0050 對轉，記為「換算調整」（adjust_out／adjust_in），
+          照滑價、手續費率與稅計成本、不計最低 20 元、不受 5% 上限；漲停不得補（r＜0）、跌停不得轉出（r＞0）。
+      (b) 再下單 n−h 張（整數）；每日張數 ≤ floor(當日成交值×5%÷(收盤×1,000))，不到一張不成交；買單超過部分留 0050、不順延；賣單超過部分順延。
+      (c) 當日無成交：全部不動。收盤漲停不買、跌停不賣。
+      (d) 順延賣單與 off→on 全部賣出：每日賣整數張；目標為 0 且賣到剩不足一張時，零頭一併結清。
+    每段損益＝逐日累加「前一日持有金額×當日報酬」再扣成本。
     回傳 dict(E50, E50O, f_open, sb_open, builds, trades, spells, bret, n_pending_days, identity)。"""
     E, EO, EC = A['E50'], A['E50O'], A['E50C_raw']
     R, AOR, C, LU, LD, HS, V6, AM = A['R'], A['AOR'], A['C'], A['LIMUP'], A['LIMDN'], A['HAS'], A['V60'], A['AMT']
@@ -333,10 +336,11 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
     etf_tick = A['etf_tick']
     M = np.array(E, float).copy(); MO = np.array(EO, float).copy()
     f_open = np.ones(T); sb_open = np.zeros(T); bret = np.full(T, np.nan)
-    val, tval = {}, {}                                         # val：持有（指數單位）；tval：目標金額（元；None＝不動）
+    val, tl = {}, {}                                           # val：持有（指數單位）；tl：目標張數（整數）
     S = 0.0
     spells, open_sp, builds, trades = [], {}, [], []
     pend, dev = 0, False
+    pend_set = set()                                           # 建籃日賣不完、要順延減碼的檔
     for t in range(t0 + 1, T):
         Mp = M[t - 1]
         hb = sum(val.values())
@@ -351,7 +355,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
         if hb > 0:
             nb = {j: v * (1.0 + R[t, j]) for j, v in val.items()}
             bret[t] = sum(nb.values()) / hb - 1.0
-            for j, v in val.items():                           # 損益：前一日持有金額×當日報酬（N1 (c)）
+            for j, v in val.items():
                 if j in open_sp:
                     open_sp[j]['pnl_ntd'] += v * S * R[t, j]
             val = nb
@@ -359,10 +363,9 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
         cost = 0.0
         # ---- 下市
         for j in [j for j in val if t > A['last_listed'][j]]:
-            x = val.pop(j); tval.pop(j, None)
+            x = val.pop(j); tl.pop(j, None)
             cdl = 0.0 if delist_zero else x * (FEE + TAX_STOCK) * cm
-            proceeds = 0.0 if delist_zero else x - cdl
-            v0 += proceeds
+            v0 += 0.0 if delist_zero else x - cdl
             sp = open_sp.pop(j, None)
             if sp:
                 sp['pnl_ntd'] -= (x if delist_zero else cdl) * S
@@ -372,89 +375,118 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
         act = sched.get(t) if t <= t_end else None
         if act is not None and drop_seg is not None and act[1] == drop_seg:
             act = ('exit', act[1]) if val else None
-        listed_today, info = set(), None
         is_build = act is not None and act[0] == 'build'
+        if act is not None and V > 0 and cell_amt.get(t, 0) > 0:
+            S = cell_amt[t] / V                                # P1(e)：建籃、off→on、合格不足 20 檔的日子都更新
+        listed, info = [], None
         if is_build:
             cand = picker(t)
             info = dict(t=t, seg=act[1], skipped=cand is None)
-            if cand is not None and V > 0 and cell_amt.get(t, 0) > 0:
-                S = cell_amt[t] / V
+            if cand is not None and S > 0:
                 ym = str(A['IDX'][t])[:7]
-                lst = [int(j) for j in cand if not (ban and (int(j), ym) in ban)][:K]
+                listed = [int(j) for j in cand if not (ban and (int(j), ym) in ban)][:K]
                 per = 0.5 * ref_amt[t] / K
                 px = lambda j: float(C[t, j]) if np.isfinite(C[t, j]) and C[t, j] > 0 else (float(C[t - 1, j]) if np.isfinite(C[t - 1, j]) else 0.0)
-                want = {j: (int(np.floor(per / (px(j) * LOT) + 1e-12)) if px(j) > 0 else 0) for j in lst}
+                want = {j: (int(np.floor(per / (px(j) * LOT) + 1e-12)) if px(j) > 0 else 0) for j in listed}
                 cap_amt = 0.5 * cell_amt[t]
                 tot = lambda: sum(n * px(j) * LOT for j, n in want.items())
                 while tot() > cap_amt + 1e-6 and any(n > 0 for n in want.values()):   # T4：依代號由大到小，每檔輪流減一張
                     for j in sorted(want, reverse=True):
                         if want[j] > 0 and tot() > cap_amt + 1e-6:
                             want[j] -= 1
-                tval = {j: n * px(j) * LOT for j, n in want.items()}
-                listed_today = set(lst)
-                info.update(list=lst, want=dict(want), target=0.5 * ref_amt[t], cap_amt=cap_amt, S=S)
+                tl = dict(want)
+                info.update(list=listed, want=dict(want), target=0.5 * ref_amt[t], cap_amt=cap_amt, S=S)
             else:
-                tval = {}
+                tl = {}
             builds.append(info)
         elif act is not None and act[0] == 'exit':
-            tval = {}
-        # ---- 執行（金額差額；N1 (a)(b)）
+            tl = {}
+        # ---- 執行（整張）
         v0_pre = v0
-        deferred = {}
-        for j in sorted(set(val) | set(tval)):
-            cur_ntd = val.get(j, 0.0) * S
-            tgt = tval.get(j, 0.0)
-            d = tgt - cur_ntd
-            if abs(d) < 1.0:                                   # 1 元以下不交易
-                continue
+        for j in sorted(set(val) | set(tl)):
+            if act is None and not ((j in val and tl.get(j, 0) == 0) or j in pend_set):
+                continue                                       # 平日只處理順延的賣單
             trad = _tradable(HS, C, t, j)
-            c = float(C[t, j]) if trad else float('nan')
-            cap_ntd = 0.05 * (float(AM[t, j]) if np.isfinite(AM[t, j]) else 0.0) if trad else 0.0
-            if d > 0:                                          # 買：只在建籃日；漲停不加碼、無成交不動；5% 上限只少買（不順延）
-                if not is_build or not trad or c >= LU[t, j] - 1e-9:
-                    tval[j] = cur_ntd; continue
-                x_ntd = min(d, cap_ntd)
-                tval[j] = cur_ntd + x_ntd
-                if x_ntd < 1.0:
-                    continue
-            else:                                              # 賣：名單內當日無成交不動；跌停或無成交順延；5% 上限，超過部分順延
-                if is_build and j in listed_today and not trad:
-                    tval[j] = cur_ntd; continue
-                if not trad or c <= LD[t, j] + 1e-9 or cap_ntd < 1.0:
-                    pend += 1; deferred[j] = -d; continue
-                x_ntd = -min(-d, cap_ntd)
-                if -d > cap_ntd:
-                    pend += 1; deferred[j] = -d - cap_ntd
-            amt = abs(x_ntd)
+            if not trad or S <= 0:
+                if j in val and (tl.get(j, 0) == 0 or j in pend_set):
+                    pend += 1                                  # (c) 無成交：全部不動，順延
+                continue
+            c = float(C[t, j]); unit = c * LOT
+            up, dn = c >= LU[t, j] - 1e-9, c <= LD[t, j] + 1e-9
+            capn = int(np.floor(0.05 * (float(AM[t, j]) if np.isfinite(AM[t, j]) else 0.0) / unit + 1e-12))
             s = slip_rate(float(V6[t - 1, j]) if np.isfinite(V6[t - 1, j]) else 0.0, c) + xslip
-            cf_ntd = (amt * s + max(FEE * amt, MIN_FEE) + (amt * TAX_STOCK if x_ntd < 0 else 0.0)) * cm
-            x = amt / S
-            cost += cf_ntd / S
+            q = val.get(j, 0.0) * S / unit
             sp = open_sp.get(j)
-            if x_ntd > 0:
-                v0 -= x; val[j] = val.get(j, 0.0) + x
-                if sp is None:
-                    sp = open_sp[j] = dict(j=int(j), ent_t=t, pnl_ntd=0.0)
-            else:
-                x = min(x, val.get(j, 0.0))
-                v0 += x; val[j] -= x
-                if val[j] * S < 1.0:
+
+            def book(kind, amt_ntd, cost_ntd, lots):
+                nonlocal v0, cost, sp
+                x = amt_ntd / S
+                if kind in ('buy', 'adjust_in'):
+                    v0 -= x; val[j] = val.get(j, 0.0) + x
+                    if sp is None:
+                        sp = open_sp[j] = dict(j=int(j), ent_t=t, pnl_ntd=0.0)
+                else:
+                    x = min(x, val.get(j, 0.0)); v0 += x; val[j] = val.get(j, 0.0) - x
+                cost += cost_ntd / S
+                if sp is not None:
+                    sp['pnl_ntd'] -= cost_ntd
+                trades.append(dict(j=int(j), t=t, side=kind, lots=lots, price=c, ntd=amt_ntd, cost_ntd=cost_ntd, idx_amt=x))
+            # (a) 建籃日先取整（換算調整）
+            if is_build and q > 0 and tl.get(j, 0) > 0:        # 要全數賣出的檔不做取整，直接整張賣、最後一張連零頭結清
+                h = int(np.floor(q + 0.5)); r = q - h
+                if abs(r) * unit >= 0.01 and not ((r > 0 and dn) or (r < 0 and up)):
+                    amt = abs(r) * unit
+                    book('adjust_out' if r > 0 else 'adjust_in', amt, amt * (s + FEE + (TAX_STOCK if r > 0 else 0.0)) * cm, float(r))
+                    q = float(h)
+                else:
+                    q = q if abs(r) * unit >= 0.01 else float(h)
+            tgt = tl.get(j, 0)
+            hq = int(np.floor(q + 0.5)) if is_build else q
+            if is_build and tgt > hq:                          # (b) 買：整張、5% 上限、漲停不買；超過部分留 0050
+                n = 0 if up else min(tgt - hq, capn)
+                tl[j] = hq + n
+                if n > 0:
+                    amt = n * unit
+                    book('buy', amt, (amt * s + max(FEE * amt, MIN_FEE)) * cm, n)
+            elif tgt < (hq if is_build else q) - 1e-9:         # (b)(d) 賣：整張、5% 上限、跌停不賣；超過部分順延
+                if dn or capn < 1:
+                    pend += 1; pend_set.add(j)
+                else:
+                    have = q
+                    need = (int(np.floor(have + 0.5)) - tgt) if tgt > 0 else int(np.ceil(have - 1e-9))
+                    n = min(max(need, 0), capn)
+                    if n > 0:
+                        clear = tgt == 0 and n >= int(np.ceil(have - 1e-9))     # 剩最後一張時零頭一併結清
+                        whole = int(np.floor(have + 1e-9)) if clear else n
+                        if whole > 0:
+                            amt = whole * unit
+                            book('sell', amt, (amt * s + max(FEE * amt, MIN_FEE) + amt * TAX_STOCK) * cm, whole)
+                        if clear:
+                            rr = max(have - whole, 0.0)
+                            if rr * unit >= 0.01:                  # 零頭結清記為換算調整（不算下單）
+                                book('adjust_out', rr * unit, rr * unit * (s + FEE + TAX_STOCK) * cm, float(rr))
+                    if need > capn:
+                        pend += 1; pend_set.add(j)
+                    else:
+                        pend_set.discard(j)
+            if val.get(j, 0.0) * S < 0.5:
+                if j in val:
                     v0 += val.pop(j)
-            if sp is not None:
-                sp['pnl_ntd'] -= cf_ntd
-                if j not in val:
-                    sp.update(exit_t=t, why='sell'); spells.append(open_sp.pop(j))
-            trades.append(dict(j=int(j), t=t, side='buy' if x_ntd > 0 else 'sell', lots=amt / (c * LOT), price=c, ntd=amt, cost_ntd=cf_ntd, idx_amt=x))
+                if j in open_sp and tl.get(j, 0) == 0:
+                    sp_ = open_sp.pop(j); sp_.update(exit_t=t, why='sell'); spells.append(sp_)
+                if tl.get(j, 0) == 0:
+                    tl.pop(j, None)
+                pend_set.discard(j)
         if is_build and info is not None and not info['skipped']:
-            lst = info.get('list', [])
-            held = {j: val.get(j, 0.0) * S for j in lst if val.get(j, 0.0) > 0}
             pxb = lambda j: float(C[t, j]) if np.isfinite(C[t, j]) and C[t, j] > 0 else (float(C[t - 1, j]) if np.isfinite(C[t - 1, j]) else 0.0)
-            info['filled'] = {j: bool(abs(val.get(j, 0.0) * S - info['want'][j] * pxb(j) * LOT) < 1.0) for j in lst}
-            info['px'] = {j: pxb(j) for j in lst}
-            info.update(holding_ntd=held, bought=sum(held.values()), n_bought=len(held),
-                        weight=sum(held.values()) / cell_amt[t] if cell_amt.get(t, 0) > 0 else 0.0,
-                        deferred_ntd=float(sum(deferred.values())),
-                        lots={j: int(round(held[j] / (float(C[t, j]) * LOT))) for j in held if np.isfinite(C[t, j]) and C[t, j] > 0})
+            hold = {j: val.get(j, 0.0) * S for j in listed if val.get(j, 0.0) > 0}
+            q_ = {j: hold[j] / (pxb(j) * LOT) for j in hold if pxb(j) > 0}
+            lots_act = {j: int(round(v)) for j, v in q_.items() if abs(v - round(v)) < 1e-6}
+            info.update(holding_ntd=hold, bought=sum(hold.values()), n_bought=len(hold), px={j: pxb(j) for j in listed},
+                        lots=lots_act, whole=sorted(lots_act), filled={j: lots_act.get(j, -1) == info['want'][j] for j in listed},
+                        weight=sum(hold.values()) / cell_amt[t] if cell_amt.get(t, 0) > 0 else 0.0,
+                        other_held_ntd=float(sum(v * S for j, v in val.items() if j not in listed)),
+                        n_other_held=int(sum(1 for j in val if j not in listed)))
         # ---- 0050 這一側的移轉成本（n04lib 寫法）
         x50 = abs(v0 - v0_pre)
         if x50 > 0:
@@ -462,7 +494,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
             cost += x50 * (FEE + 0.5 * etf_tick(pc) / pc + (0.001 if v0 < v0_pre else 0.0)) * cm
         if is_build and info is not None and not info['skipped']:
             tv = v0 + sum(val.values())
-            info['index_weight_precost'] = sum(val.values()) / tv if tv > 0 else 0.0   # N2：指數內籃子權重（成交後、扣成本前）
+            info['index_weight_precost'] = sum(val.values()) / tv if tv > 0 else 0.0
         if not dev and not val and cost == 0.0 and abs(v0 - V) <= 0.0:
             M[t] = E[t]; MO[t] = EO[t]
             continue

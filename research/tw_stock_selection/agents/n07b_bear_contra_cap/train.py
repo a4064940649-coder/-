@@ -49,7 +49,11 @@ def basket_extra(mix, env, nav, a, b):
     tb = [t for t in mix['trades'] if a <= env.idx[t['t']] <= b]
     bl = [x_ for x_ in mix['builds'] if not x_['skipped'] and a <= env.idx[x_['t']] <= b]
     short = sum(1 for x_ in bl for j in x_['list'] if x_['lots'].get(j, 0) < x_['want'].get(j, 0))
-    return dict(beta_vs_0050_off=beta, turnover_ntd=float(sum(t['ntd'] for t in tb)), cost_ntd=float(sum(t['cost_ntd'] for t in tb)),
+    adj = [t for t in tb if t['side'].startswith('adjust')]
+    ordv = float(sum(t['ntd'] for t in tb if t['side'] in ('buy', 'sell')))
+    return dict(n_adjust=len(adj), adjust_ntd=float(sum(t['ntd'] for t in adj)),
+                adjust_share_of_orders=(float(sum(t['ntd'] for t in adj)) / ordv) if ordv > 0 else None,   # MON R3：換算調整另列
+                beta_vs_0050_off=beta, turnover_ntd=float(sum(t['ntd'] for t in tb)), cost_ntd=float(sum(t['cost_ntd'] for t in tb)),
                 n_builds=len(bl), n_names_short_of_want=int(short), n_delist_spells=int(sum(1 for sp in mix['spells'] if sp['why'] == 'delist')),
                 n_pending=int(mix['n_pending_days']))
 

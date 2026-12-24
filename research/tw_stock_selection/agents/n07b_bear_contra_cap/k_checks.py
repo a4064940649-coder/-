@@ -37,24 +37,32 @@ def k2b(env, mix):
         for tr in by_t.get(t, []):
             if tr['side'] == 'delist':
                 continue                                        # 下市已由 last_listed 處理
-            if tr['side'] == 'buy':
+            if tr['side'] in ('buy', 'adjust_in'):
                 h[tr['j']] = h.get(tr['j'], 0.0) + tr['idx_amt']
             else:
                 h[tr['j']] = h.get(tr['j'], 0.0) - tr['idx_amt']
                 if h[tr['j']] <= 1e-12 * max(1.0, abs(tr['idx_amt'])):
                     h.pop(tr['j'])
     bl = [b for b in mix['builds'] if not b['skipped'] and 'index_weight_precost' in b]
-    # 50% 上限：順延（賣不掉）的部位分開列（MON R2 建議 4）
-    cap_ok = all(b['bought'] - b.get('deferred_ntd', 0.0) <= b['cap_amt'] + 1e-6 for b in bl)
-    # MON N2：已完全成交的檔以「目標張數×收盤×1,000」計、未完全成交的檔以現值計，合計÷本格 0050 部位，與指數內籃子權重（扣成本前）相差 < 0.1pp
-    wdiff = 0.0; n_unfilled = 0
+    # 50% 上限：只看新名單實際持有（MON R3 P2）
+    cap_ok = all(sum(b['holding_ntd'].values()) <= b['cap_amt'] + 1e-6 for b in bl)
+    # MON N2／R3 P2：新名單中持有整張的檔以「實際持有張數×收盤×1,000」計、其他新名單檔以現值計，
+    #   加上不在名單但仍持有（跌停或無成交賣不掉而順延）的部位現值，合計÷本格 0050 部位，與指數內籃子權重（扣成本前）相差 < 0.1pp
+    wdiff = 0.0; n_nonwhole = 0; n_other = 0; other_ntd = 0.0
     for b in bl:
         cell = 2.0 * b['cap_amt']
-        lhs = sum((b['want'][j] * b['px'][j] * 1000.0 if b['filled'][j] else b['holding_ntd'].get(j, 0.0)) for j in b['list']) / cell
-        n_unfilled += sum(1 for j in b['list'] if not b['filled'][j])
+        lhs = sum((b['lots'][j] * b['px'][j] * 1000.0 if j in b['lots'] else b['holding_ntd'].get(j, 0.0)) for j in b['list'])
+        lhs = (lhs + b.get('other_held_ntd', 0.0)) / cell
+        n_nonwhole += sum(1 for j in b['holding_ntd'] if j not in b['lots'])
+        n_other += b.get('n_other_held', 0); other_ntd += b.get('other_held_ntd', 0.0)
         wdiff = max(wdiff, abs(lhs - b['index_weight_precost']))
-    return dict(max_abs_diff=float(worst), weight_vs_lots_max_pp=float(wdiff * 100), n_unfilled_names=int(n_unfilled),
-                ok=bool(worst < 1e-12 and cap_ok and wdiff < 0.001), cap_ok=bool(cap_ok))
+    tr = [t for t in mix['trades'] if t['side'] in ('buy', 'sell')]
+    nonint = sum(1 for t in tr if abs(t['lots'] - round(t['lots'])) > 1e-9)
+    adj = [t for t in mix['trades'] if t['side'].startswith('adjust')]
+    return dict(max_abs_diff=float(worst), weight_vs_lots_max_pp=float(wdiff * 100), n_nonwhole_list_names=int(n_nonwhole),
+                n_other_held=int(n_other), other_held_ntd=float(other_ntd), n_nonint_orders=int(nonint),
+                n_adjust=len(adj), adjust_ntd=float(sum(t['ntd'] for t in adj)), max_adjust_lots=float(max((abs(t['lots']) for t in adj), default=0.0)),
+                ok=bool(worst < 1e-12 and cap_ok and wdiff < 0.001 and nonint == 0), cap_ok=bool(cap_ok))
 
 
 def lg_key(lg):
