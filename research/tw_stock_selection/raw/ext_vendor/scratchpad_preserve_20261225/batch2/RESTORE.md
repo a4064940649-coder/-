@@ -6,7 +6,7 @@
 
 上傳前做過內容掃描（D-388）：
 - 掃描項目：電子郵件樣式；account、holdings、owner、持股、帳戶、成交價、手續費等字樣；路徑含 site/state、live_tracking、forward。
-- 命中的 177 檔一律移出本批，只列檔名與命中類別，見 SCAN_HITS_EXCLUDED.tsv。
+- 命中的 177 檔一律移出本批，只列件數與類別統計，見 SCAN_HITS_EXCLUDED.tsv（逐檔明細不公開，D-394）。
 - 更早排除的官方、第三方、帳戶與快取檔，見倉庫 agents/data_ops/CLOUD_PRESERVATION.md 第五節。
 
 還原步驟：
