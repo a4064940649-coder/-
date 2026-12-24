@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """N07b 訓練段（PREREG 第六節；只跑一次）。訓練窗 (2016-01-29, 2021-12-30]；16 條路徑＝位移 0～3 × {C*, +10, +20, +30 萬}。
-  python3 -I -B train.py          正式（門禁全過才跑；輸出 results_train.json、FROZEN.txt、FROZEN.sha256）
-  python3 -I -B train.py --dry    合成資料（n07blib.DryEnv，seed 268），輸出到 scratchpad/n07b/dry/train；不讀任何真實資料、不算任何真實報酬
-每格須同時通過：T0-E0、T0-MECH（對 RND5_HALF）、T0-RB、T0-CUR、T0-K7、T0-OFF（條文見 PREREG 第六節；12/16 加「四個位移各自中位數差都 > 0」）。
+  python3 -I -B train.py          正式（門禁全過才跑）：輸出 results_train.json、FROZEN.txt、FROZEN.sha256、TRAIN_NAVS.csv.gz、BASKET_TRADES_TRAIN.csv
+  python3 -I -B train.py --dry    合成資料（n07blib.DryEnv，seed 268），輸出到 scratchpad/n07b/dry/train；不讀任何真實資料
+每格須同時通過：T0-E0、T0-MECH（對 RND5_HALF）、T0-RB、T0-CUR、T0-K7、T0-OFF（PREREG 第六節；12/16 另須四個位移各自中位數差都 > 0）。
 選格：全過者取 T0-E0 中位數最高；同分依 ≥ +0.25pp 路徑數，再依登記順序。沒有任何格全過 → FROZEN 寫「無」，validate.py 拒跑。
-門禁：PREREG、CODE_TRAIN.sha256、DEPS_TRAIN.sha256、程式與 CSTAR／FCAP 結果已 commit、資料雜湊、K8、帳本（N07b 序 405；N、N_upper 嚴格讀法）、
-  結果檔已存在即拒跑、RUN_LOG_TRAIN 未完成即拒跑、禁跑時段、固定文字代號掃描在正式開始前。"""
+門禁：PREREG、CODE_TRAIN、DEPS_TRAIN、程式與 CSTAR／FCAP 結果已 commit、資料雜湊、K8、K_CHECKS.json（K1～K8 全過且雜湊相符；MON T6）、
+  帳本（N07b 序 405；N、N_upper 嚴格讀法）、結果檔已存在即拒跑、RUN_LOG_TRAIN 未完成即拒跑、禁跑時段（執行中跨入則在路徑之間暫停）、
+  固定文字代號掃描在正式開始前。迭代固定 4 輪，最後差距 > 1e-4 即停（MON T5）。"""
 import sys, json, time, argparse, resource, gc
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -16,6 +17,8 @@ import n07blib as L                                          # noqa: E402
 import fcaplib as FL                                          # noqa: E402
 
 rss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
+OUTS = ('results_train.json', 'FROZEN.txt', 'FROZEN.sha256', 'TRAIN_NAVS.csv.gz', 'BASKET_TRADES_TRAIN.csv')
+DROPS_TRAIN = {'2018Q4': ('2018-10-01', '2018-12-28'), '2020H1': ('2020-01-02', '2020-06-30')}
 
 
 def gates():
@@ -23,17 +26,32 @@ def gates():
         raise L.Refuse('禁跑時段')
     L.check_prereg(); got = L.check_code()
     L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, 'PREREG.txt', 'PREREG.sha256'))
-    L.refuse_if_exists(H / 'results_train.json', H / 'FROZEN.txt', H / 'FROZEN.sha256')
+    L.refuse_if_exists(*(H / n for n in OUTS))
     if L.unfinished('train'):
         raise L.Refuse('RUN_LOG_TRAIN 有 train 正式開始而無正式完成：須總監決定是否重跑')
     L.k8(extra=(L.AG / 'n04_regime_base' / 'n04lib.py', H / 'fcaplib.py', H / 'fcap.py'))
     g = L.check_data()
     cstar, csha = L.read_cstar()
+    kc = L.read_k_checks(csha)
     lg = L.ledger()
     leak = FL.leaks_in_obj(L.FIXED_TEXTS, tuple(str(x) for x in range(1000, 10000)))
     if leak:
         raise L.Refuse('固定文字含疑似代號')
-    return dict(code=got, data=g, cstar=cstar, cstar_sha256=csha, ledger=lg, git_head=L.head_commit())
+    return dict(code=got, data=g, cstar=cstar, cstar_sha256=csha, k_checks_sha256=L.sha(H / L.K_CHECKS), ledger=lg, git_head=L.head_commit())
+
+
+def basket_extra(mix, env, nav, a, b):
+    """第八節 b、d（主跑；不判定）：籃子 β、周轉、成本合計、買不到次數、困境（下市）檔數。"""
+    br = pd.Series(mix['bret'], index=env.idx).loc[a:b]
+    e50 = pd.Series(env.A['E50'], index=env.idx).pct_change().loc[a:b]
+    x = pd.concat([br, e50], axis=1).dropna()
+    beta = float(np.cov(x.iloc[:, 0], x.iloc[:, 1])[0, 1] / np.var(x.iloc[:, 1], ddof=1)) if len(x) > 10 else None
+    tb = [t for t in mix['trades'] if a <= env.idx[t['t']] <= b]
+    bl = [x_ for x_ in mix['builds'] if not x_['skipped'] and a <= env.idx[x_['t']] <= b]
+    short = sum(1 for x_ in bl for j in x_['list'] if x_['lots'].get(j, 0) < x_['want'].get(j, 0))
+    return dict(beta_vs_0050_off=beta, turnover_ntd=float(sum(t['ntd'] for t in tb)), cost_ntd=float(sum(t['cost_ntd'] for t in tb)),
+                n_builds=len(bl), n_names_short_of_want=int(short), n_delist_spells=int(sum(1 for sp in mix['spells'] if sp['why'] == 'delist')),
+                n_pending=int(mix['n_pending_days']))
 
 
 def run(env, cstar, out_dir, dry):
@@ -43,88 +61,115 @@ def run(env, cstar, out_dir, dry):
     keys = [L.path_key(s, c) for _, s, c in PATHS]
     shift_of = {L.path_key(s, c): s for _, s, c in PATHS}
     M = {x: {} for x in ('E0', 'CUR', 'RB_HALF', 'RND5_HALF') + L.CELLS}
-    rnd_detail = {}
-    conv = {c: {} for c in L.CELLS}
+    rnd_detail, conv = {}, {c: {} for c in L.CELLS + ('RND5_HALF',)}
+    wdiff = {c: [] for c in L.CELLS}
+    main = L.path_key(0, float(cstar))
+    NAVS, TRADES, EXTRA = {}, [], {}
     for pi, s, cap in PATHS:
+        if not dry:
+            L.pause_if_blocked('train')
         k = L.path_key(s, cap)
-        M['E0'][k] = L.metrics(env.e0(s, cap)[0], a, b)
-        M['CUR'][k] = L.metrics(env.cur(cap)[0], a, b)
-        M['RB_HALF'][k] = L.metrics(env.rb_half(s, cap)[0], a, b)
+        ne = env.e0(s, cap)[0]; nc = env.cur(cap)[0]; nr = env.rb_half(s, cap)[0]
+        M['E0'][k], M['CUR'][k], M['RB_HALF'][k] = L.metrics(ne, a, b), L.metrics(nc, a, b), L.metrics(nr, a, b)
+        cw = {}
         for c in L.CELLS:
             nav, lg, st, mix, cv = env.cell(c, s, cap)
-            M[c][k] = L.metrics(nav, a, b); conv[c][k] = cv
+            M[c][k] = L.metrics(nav, a, b); conv[c][k] = cv[-1]
+            cw[c] = {x['t']: x['weight'] for x in mix['builds'] if not x['skipped'] and env.idx[x['t']] <= b}
+            if k == main:
+                NAVS[c] = nav.loc[a:b]
+                for t in mix['trades']:
+                    if env.idx[t['t']] <= b:
+                        TRADES.append(dict(cell=c, code=str(env.codes[t['j']]), date=str(env.idx[t['t']].date()), side=t['side'], lots=t['lots'],
+                                           price=t['price'], ntd=t['ntd'], cost_ntd=t['cost_ntd']))
+                EXTRA[c] = basket_extra(mix, env, nav, a, b)
+                EXTRA[c]['calmar'] = (M[c][k]['cagr'] / abs(M[c][k]['dd'])) if M[c][k]['dd'] < 0 else None
+                EXTRA[c]['drops'] = {d: L.maxdd(nav, *v) for d, v in DROPS_TRAIN.items()}
+                EXTRA[c]['yearly'] = {str(y.year): float(v) for y, v in nav.loc[a:b].resample('YE').last().pct_change().dropna().items()}
         rv = []
         for gi in range(L.N_RND):
-            nav = env.cell('RND5_HALF', s, cap, rnd_seed=L.RND_SEED(pi, gi))[0]
-            rv.append(L.metrics(nav, a, b))
+            nav, lg, st, mix, cv = env.cell('RND5_HALF', s, cap, rnd_seed=L.RND_SEED(pi, gi))
+            rv.append(L.metrics(nav, a, b)); conv['RND5_HALF'][f'{k}|{gi}'] = cv[-1]
+            rw = {x['t']: x['weight'] for x in mix['builds'] if not x['skipped'] and env.idx[x['t']] <= b}
+            for c in L.CELLS:                                     # MON Q21：依建籃日配對
+                wdiff[c] += [cw[c][t] - rw[t] for t in cw[c] if t in rw]
+            if k == main:
+                NAVS[f'RND5_g{gi:02d}'] = nav.loc[a:b]
         M['RND5_HALF'][k] = dict(cagr=float(np.median([x['cagr'] for x in rv])), sharpe=float(np.median([x['sharpe'] for x in rv])),
                                  dd=float(np.median([x['dd'] for x in rv])))
         rnd_detail[k] = dict(cagr_min=float(min(x['cagr'] for x in rv)), cagr_max=float(max(x['cagr'] for x in rv)), n=len(rv))
-        gc.collect()
+        if k == main:
+            NAVS['E0'], NAVS['CUR'], NAVS['RB_HALF'] = ne.loc[a:b], nc.loc[a:b], nr.loc[a:b]
+        env.clear_cache(); gc.collect()
         print('路徑', k, f'{time.time()-t0:.0f}s', rss(), 'MB', flush=True)
     col = lambda x, f: {k: M[x][k][f] for k in keys}
-    main = L.path_key(0, float(cstar))
-    # ---- T0-OFF
     segs = L.off_segments(env.ON, env.TA, env.TB)
     t0_off = bool(len(segs) >= 2 and sum(j - i + 1 for i, j in segs) >= 20)
+    allc = {k_: v for d in conv.values() for k_, v in d.items()}
     res = dict(PREREG_sha256=L.PREREG_SHA, dry=dry, window=[str(a.date()), str(b.date())], cstar=cstar, paths=keys, metrics=M, rnd_detail=rnd_detail,
-               convergence={c: {k: v[-1] for k, v in conv[c].items()} for c in L.CELLS}, n_off_segments_train=len(segs),
-               n_off_days_train=int(sum(j - i + 1 for i, j in segs)), cells={})
+               convergence=dict(n_pass=L.N_PASS, max_gap=float(max(allc.values())) if allc else None,
+                                between_1e6_1e4=sorted(k_ for k_, v in allc.items() if L.GAP_NOTE < v <= L.GAP_STOP)),
+               n_off_segments_train=len(segs), n_off_days_train=int(sum(j - i + 1 for i, j in segs)), cells={}, report_section8=EXTRA,
+               pbo=dict(value=None, note='2 格；是否可算由 MON 依 MT_SPEC 第三節判定（MON 建議 2）'))
     for c in L.CELLS:
         pe = L.pairs(col(c, 'cagr'), col('E0', 'cagr'), keys, shift_of)
         pm = L.pairs(col(c, 'cagr'), col('RND5_HALF', 'cagr'), keys, shift_of)
         pc = L.pairs(col(c, 'cagr'), col('CUR', 'cagr'), keys, shift_of)
         pr = L.pairs(col(c, 'sharpe'), col('RB_HALF', 'sharpe'), keys, shift_of)
         dd_ok = bool(M[c][main]['dd'] >= M['E0'][main]['dd'] - 0.02)
-        # ---- T0-K7（主跑：拿掉對 E0 貢獻最大的一段 off）
         nav_c = env.cell(c, 0, float(cstar))[0]; nav_e = env.e0(0, float(cstar))[0]
         contrib = L.seg_contrib(nav_c, nav_e, env, a, b)
         if contrib:
             top = max(contrib, key=lambda x: contrib[x])
-            nav_k7 = env.cell(c, 0, float(cstar), drop_seg=top)[0]
-            k7 = float(L.cagr(nav_k7, a, b) - L.cagr(nav_e, a, b))
+            k7 = float(L.cagr(env.cell(c, 0, float(cstar), drop_seg=top)[0], a, b) - L.cagr(nav_e, a, b))
         else:
             top, k7 = None, float('nan')
-        # 另報（不判定）：主跑成本 ×2、滑價壓力、下市 ×0；Memmel 標準誤
         rep = dict(costx2=L.cagr(env.cell(c, 0, float(cstar), cost='strict_x2')[0], a, b) - L.cagr(env.e0(0, float(cstar), cost='strict_x2')[0], a, b),
                    slip_stress=L.cagr(env.cell(c, 0, float(cstar), xslip=L.STRESS_XSLIP)[0], a, b) - L.cagr(nav_e, a, b),
                    delist_zero=L.cagr(env.cell(c, 0, float(cstar), delist_zero=True)[0], a, b) - L.cagr(nav_e, a, b),
                    sharpe_diff_se_vs_e0=L.jk_memmel_se(nav_c.loc[a:b].pct_change(), nav_e.loc[a:b].pct_change()))
+        env.clear_cache()
+        wd = np.array(wdiff[c])
+        b2 = dict(weight_diff_vs_rnd5_median_pp=float(np.median(wd) * 100) if len(wd) else None, n_pairs=int(len(wd)))
+        b2['note'] = '曝險未對齊' if len(wd) and abs(float(np.median(wd))) > 0.10 else None
         G = dict(T0_E0=L.gate_count(pe, 1.0, 'n_ge025') and dd_ok, T0_MECH=L.gate_count(pm, 1.0, 'n_ge025'), T0_RB=bool(pr['median'] >= 0),
                  T0_CUR=L.gate_count(pc, 1.0, 'n_ge025'), T0_K7=bool(np.isfinite(k7) and k7 > 0), T0_OFF=t0_off)
         res['cells'][c] = dict(vs_e0=pe, main_dd_ok=dd_ok, vs_rnd5=pm, vs_cur=pc, sharpe_vs_rb=pr, k7=dict(dropped_segment=top, diff_after=k7),
-                               reported=rep, gates={k: bool(v) for k, v in G.items()}, all_pass=bool(all(G.values())))
+                               reported=rep, b2_exposure=b2, gates={k_: bool(v) for k_, v in G.items()}, all_pass=bool(all(G.values())))
     passed = [c for c in L.CELLS if res['cells'][c]['all_pass']]
     order = sorted(passed, key=lambda c: (res['cells'][c]['vs_e0']['median'], res['cells'][c]['vs_e0']['n_ge025'], -L.CELLS.index(c)), reverse=True)
     fz = order[0] if order else None
     tvol = None
     if fz is not None:
-        nv = env.cell(fz, 0, float(cstar))[0]
-        r = np.log(nv.loc[a:b]).diff().dropna()
+        r = np.log(NAVS[fz]).diff().dropna()
         tvol = float(r.std(ddof=1) * np.sqrt(252))
-    res['selection'] = dict(passed=passed, order=order, frozen=fz, BENCH01_TARGET_VOL=tvol,
-                            note=L.FIXED_TEXTS['notes'][0])
+    res['selection'] = dict(passed=passed, order=order, frozen=fz, BENCH01_TARGET_VOL=tvol, note=L.FIXED_TEXTS['notes'][0])
     res['meta'] = dict(runtime_s=round(time.time() - t0, 1), maxrss_mb=rss())
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / 'results_train.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
-    rsha = L.sha(out_dir / 'results_train.json')
-    return res, rsha
+    pd.DataFrame(NAVS).to_csv(out_dir / 'TRAIN_NAVS.csv.gz')
+    pd.DataFrame(TRADES, columns=['cell', 'code', 'date', 'side', 'lots', 'price', 'ntd', 'cost_ntd']).to_csv(out_dir / 'BASKET_TRADES_TRAIN.csv', index=False)
+    for n in ('results_train.json', 'TRAIN_NAVS.csv.gz', 'BASKET_TRADES_TRAIN.csv'):
+        if (out_dir / n).stat().st_size > 5 * 1024 * 1024:
+            raise L.Refuse(f'{n} > 5MB')
+    return res, L.sha(out_dir / 'results_train.json')
 
 
-def write_frozen(res, rsha, meta, out_dir):
+def write_frozen(res, rsha, meta, out_dir, dry):
     fz = res['selection']['frozen']
     lines = ['N07b 凍結格（訓練段 2016-02～2021-12；之後不得換格；驗證期只跑一次）',
              f'PREREG_sha256 {L.PREREG_SHA}',
-             f'CODE_TRAIN_sha256 {L.sha(L.H / L.CODE_LOCK) if not res["dry"] else "DRY"}',
+             f'CODE_TRAIN_sha256 {"DRY" if dry else L.sha(L.H / L.CODE_LOCK)}',
+             f'DEPS_TRAIN_sha256 {"DRY" if dry else L.sha(L.H / L.DEPS_LOCK)}',
              f'CSTAR {res["cstar"]}',
              f'CSTAR_sha256 {meta.get("cstar_sha256", "DRY")}',
              f'results_train.json sha256 {rsha}',
+             f'TRAIN_NAVS.csv.gz sha256 {L.sha(out_dir / "TRAIN_NAVS.csv.gz")}',
              f'FROZEN_CELL {fz if fz else "無"}',
              f'BENCH01_TARGET_VOL {res["selection"]["BENCH01_TARGET_VOL"]!r}（凍結格主跑 C*、位移 0，訓練窗日對數報酬 std×√252）',
              'GATES ' + json.dumps({c: res['cells'][c]['gates'] for c in L.CELLS}, ensure_ascii=False),
              (L.FIXED_TEXTS['notes'][3] if not fz else '驗證期須有總監放行檔 RELEASE_validate.txt')]
-    txt = '\n'.join(lines) + '\n'
-    (out_dir / 'FROZEN.txt').write_text(txt, encoding='utf-8')
+    (out_dir / 'FROZEN.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     fsha = L.sha(out_dir / 'FROZEN.txt')
     (out_dir / 'FROZEN.sha256').write_text(f'{fsha}  FROZEN.txt\n', encoding='utf-8')
     return fsha
@@ -135,12 +180,12 @@ def main():
     a = ap.parse_args()
     if a.dry:
         out = L.SCR / 'dry' / 'train' / f'seed{a.seed}'
-        for n in ('results_train.json', 'FROZEN.txt', 'FROZEN.sha256'):
+        for n in OUTS:
             if (out / n).exists():
                 (out / n).unlink()
         env = L.DryEnv(train=True, seed=a.seed)
         res, rsha = run(env, 1_200_000, out, True)
-        fsha = write_frozen(res, rsha, {}, out)
+        fsha = write_frozen(res, rsha, {}, out, True)
         print('dry ok', out, rsha[:12], fsha[:12], json.dumps({c: res['cells'][c]['gates'] for c in L.CELLS}, ensure_ascii=False))
         return
     try:
@@ -149,11 +194,14 @@ def main():
         L.run_log(f'train 拒跑：{e}'); sys.exit(f'拒跑：{e}')
     env = L.RealEnv(train=True)
     L.check_deps()
+    L.start_watchdog('train')
     L.run_log(f'train 正式開始：CODE_TRAIN {L.sha(H / L.CODE_LOCK)[:12]}，C* {meta["cstar"]}')
-    res, rsha = run(env, meta['cstar'], H, False)
-    res_meta = dict(meta, k4=env.k4, rf_last=env.RF_LAST)
-    (H / 'results_train_meta.json').write_text(json.dumps(res_meta, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
-    fsha = write_frozen(res, rsha, meta, H)
+    try:
+        res, rsha = run(env, meta['cstar'], H, False)
+    except L.Refuse as e:
+        L.run_log(f'train 停止：{e}'); sys.exit(f'停止：{e}')
+    (H / 'results_train_meta.json').write_text(json.dumps(dict(meta, k4=env.k4, rf_last=env.RF_LAST), ensure_ascii=False, indent=1, default=str), encoding='utf-8')
+    fsha = write_frozen(res, rsha, meta, H, False)
     L.run_log(f'train 正式完成：results_train.json {rsha}，FROZEN {fsha}，凍結格 {res["selection"]["frozen"]}')
     print('done', rsha, fsha, res['selection'])
 

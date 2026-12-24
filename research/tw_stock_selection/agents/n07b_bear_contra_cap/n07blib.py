@@ -14,7 +14,7 @@
     0050 這一側的移轉照 n04lib（手續費＋半個 0050 跳動點＋賣出 0.1% 稅）。收盤跌停或無成交賣不掉 → 順延到下一個可賣的收盤。
   下市：最後一個上市日之後以最後收盤出場（扣賣出成本）；壓力情境「下市 ×0」把該部位歸零。
 引擎內部 0050 進出（衛星換股時的停泊／釋出）的成本，照 n04lib.swapped 依開盤 0050 占比 f0 縮放（籃子那一部分視為無額外成本：TRAIN_QUESTIONS Q4）。"""
-import sys, os, re, json, time, math, hashlib, subprocess, csv, gc, datetime as dt
+import sys, os, re, json, time, math, hashlib, subprocess, csv, gc, contextlib, threading, datetime as dt
 from pathlib import Path
 import numpy as np, pandas as pd
 
@@ -35,6 +35,9 @@ K = FL.K
 SHIFTS = (0, 1, 2, 3)
 CAP_STEPS = (0, 100_000, 200_000, 300_000)                     # 路徑資金＝C*＋0／10／20／30 萬（第六節）
 N_RND = 50
+N_PASS = 4                                                    # T5：本格與 RND5、訓練與驗證一律固定 4 輪
+GAP_STOP = 1e-4
+GAP_NOTE = 1e-6
 RND_SEED = lambda path_idx, grp: 268 * 1000 + path_idx * 50 + grp   # 第五節（MON M6）
 FEE = 0.001425 * 0.28
 MIN_FEE = 20.0
@@ -189,8 +192,9 @@ RELEASE_SENTENCE = '放行執行：N07b validate'
 
 
 def release_text_ok(row):
-    """決策列須含固定句「放行執行：N07b validate」（整句比對；前面不可是「不」，後面須是字串結尾或非英數字元）。"""
-    return re.search(r'(?<!不)' + re.escape(RELEASE_SENTENCE) + r'(?![A-Za-z0-9_])', row) is not None
+    """決策列須含固定句「放行執行：N07b validate」：句子前面只能是列首、句號、分號、直線或圈號（可有空白），
+    後面須是字串結尾或非英數字元；「不得放行…」「尚未放行…」等寫法一律不通過（MON 建議 1、D-358）。"""
+    return re.search(r'(?:^|[。；|①-⑳])\s*' + re.escape(RELEASE_SENTENCE) + r'(?![A-Za-z0-9_])', row) is not None
 
 
 def require_release(frozen_sha, here=H, rs=RS):
@@ -307,153 +311,211 @@ def slip_rate(v60, price):
 
 
 # ================================================================== 三、混合指數（0050＋輸家籃）
+def _tradable(HS, C, t, j):
+    c = C[t, j]
+    return bool(HS[t, j] and np.isfinite(c) and c > 0)
+
+
 def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, delist_zero=False, drop_seg=None, ban=None, t_end=None):
     """A：dict（E50、E50O、E50C_raw、R、AOR、C、LIMUP、LIMDN、HAS、V60、AMT、last_listed、t0、IDX、etf_tick）。
-    sched：exec_schedule 輸出；picker(e)：該日依分數排序、已扣 E0 持股的合格清單（欄序陣列；合格 <20 時回傳 None）；
-    ref_amt[e]：該路徑 E0 的 0050 部位金額；cell_amt[e]：本格 0050 部位金額估計；ban：{(j, 'YYYY-MM')} 禁買（V3），被禁者跳過、依同一排序往後遞補；
-    drop_seg：K7 反事實，該 off 段序號的建籃全部不做（該段不持籃子）。
-    回傳 dict(E50, E50O, f_open, builds, trades, spells, bret, n_pending_days, checks)。"""
+    sched：exec_schedule 輸出；picker(e)：依分數排序、已扣 E0 持股的合格清單（欄序；合格 <20 回傳 None）；
+    ref_amt[e]：該路徑 E0 的 0050 部位金額；cell_amt[e]：本格 0050 部位金額估計；ban：{(j, 'YYYY-MM')}（V3；被禁者跳過、往後遞補）；
+    drop_seg：K7 反事實（該 off 段不建籃）。張數逐檔記帳（lots）；指數單位與元的換算 S＝本格 0050 部位金額÷指數值（每次建籃更新）。
+    規則（MON_N07B_TRAIN_CODE T2～T4）：
+      - 建籃：名單內每檔目標張數＝floor(每檔目標÷(收盤×1000))；合計超過本格 0050 部位×0.5 時，依代號由大到小每檔輪流減一張，直到不超過。
+      - 執行：買進只在建籃日；收盤漲停不加碼（可減碼）；收盤無成交不動；買賣差額都受「當日成交值 5%」上限，買單超過部分留 0050（不順延），
+        賣單超過部分順延；跌停或無成交賣不掉也順延。因上限少買時，不賣現有部位。
+    回傳 dict(E50, E50O, f_open, sb_open, builds, trades, spells, bret, n_pending_days, identity)。"""
     E, EO, EC = A['E50'], A['E50O'], A['E50C_raw']
     R, AOR, C, LU, LD, HS, V6, AM = A['R'], A['AOR'], A['C'], A['LIMUP'], A['LIMDN'], A['HAS'], A['V60'], A['AMT']
     T, t0 = len(E), int(A['t0'])
     t_end = T - 1 if t_end is None else t_end
-    M = np.array(E, float).copy(); MO = np.array(EO, float).copy(); f_open = np.ones(T); bret = np.full(T, np.nan)
-    f0, h, tgt, keep_set, S_last = 1.0, {}, {}, set(), 0.0
-    dev = False                                                # 第一次交易前 M、MO 逐位等於 0050 原陣列（K1、E0 與本格在第一次 off 前逐位相同）
-    scale = {}                                                 # j → 指數單位換算成元的比例（建倉時）
-    spells, open_sp, builds, trades = [], {}, [], []
-    pend = 0
     etf_tick = A['etf_tick']
+    M = np.array(E, float).copy(); MO = np.array(EO, float).copy()
+    f_open = np.ones(T); sb_open = np.zeros(T); bret = np.full(T, np.nan)
+    v0f, val, lots, tlots = 1.0, {}, {}, {}                  # v0f：0050 占比；val：各股指數單位價值（占 M 的比例×M）
+    S = 0.0
+    spells, open_sp, builds, trades = [], {}, [], []
+    pend, dev = 0, False
     for t in range(t0 + 1, T):
-        # ---- 開盤與收盤（交易前）
         Mp = M[t - 1]
+        hb = sum(val.values())
+        f0 = (Mp - hb) / Mp if Mp > 0 else 1.0
         f_open[t] = f0
-        MO[t] = Mp * (f0 * EO[t] / E[t - 1] + sum(v * AOR[t, j] for j, v in h.items()))
+        if hb > 0:                                             # 引擎停泊流量的籃子滑價（前一日 V60 與收盤；含壓力加碼）
+            sb_open[t] = sum(v * (slip_rate(float(V6[t - 1, j]) if np.isfinite(V6[t - 1, j]) else 0.0, float(C[t - 1, j]) if np.isfinite(C[t - 1, j]) and C[t - 1, j] > 0 else 1.0) + xslip)
+                             for j, v in val.items()) / hb
+        MO[t] = (Mp - hb) * EO[t] / E[t - 1] + sum(v * AOR[t, j] for j, v in val.items())
         g0 = E[t] / E[t - 1]
-        gs = {j: 1.0 + R[t, j] for j in h}
-        hb = sum(h.values())
+        v0 = (Mp - hb) * g0
         if hb > 0:
-            bret[t] = sum(v * gs[j] for j, v in h.items()) / hb - 1.0
-        V = Mp * (f0 * g0 + sum(v * gs[j] for j, v in h.items()))
-        v0 = Mp * f0 * g0
-        vb = {j: Mp * v * gs[j] for j, v in h.items()}
-        for j in vb:
-            if j in open_sp:
-                open_sp[j]['val'] *= gs[j]
+            nb = {j: v * (1.0 + R[t, j]) for j, v in val.items()}
+            bret[t] = sum(nb.values()) / hb - 1.0
+            val = nb
+            for j in val:
+                if j in open_sp:
+                    open_sp[j]['val_idx'] = val[j]
+        V = v0 + sum(val.values())
         cost = 0.0
         # ---- 下市
-        for j in [j for j in vb if t > A['last_listed'][j]]:
-            x = vb.pop(j)
-            if delist_zero:
-                proceeds = 0.0
-            else:
-                proceeds = x * (1 - (FEE + TAX_STOCK) * cm)
-            v0 += proceeds; cost += x - proceeds
+        for j in [j for j in val if t > A['last_listed'][j]]:
+            x = val.pop(j); lots.pop(j, None); tlots.pop(j, None)
+            proceeds = 0.0 if delist_zero else x * (1 - (FEE + TAX_STOCK) * cm)
+            v0 += proceeds; cost += 0.0
             sp = open_sp.pop(j, None)
             if sp:
-                sp['proceeds_idx'] += proceeds; sp.update(exit_t=t, why='delist', val=0.0); spells.append(sp)
-            tgt.pop(j, None); keep_set.discard(j)
+                sp['flows_ntd'] += proceeds * S; sp.update(exit_t=t, why='delist', val_idx=0.0); spells.append(sp)
         # ---- 當日動作
         act = sched.get(t) if t <= t_end else None
         if act is not None and drop_seg is not None and act[1] == drop_seg:
-            act = ('exit', act[1]) if vb else None             # K7：該段不持籃子（若有前一段殘留，照 exit 處理）
+            act = ('exit', act[1]) if val else None
+        listed_today = set()
         if act is not None and act[0] == 'build':
             cand = picker(t)
-            tgt = {}
             info = dict(t=t, seg=act[1], skipped=cand is None)
-            if cand is not None:
+            if cand is not None and V > 0 and cell_amt.get(t, 0) > 0:
+                S = cell_amt[t] / V
                 ym = str(A['IDX'][t])[:7]
-                lst = [j for j in cand if not (ban and (int(j), ym) in ban)][:K]
+                lst = [int(j) for j in cand if not (ban and (int(j), ym) in ban)][:K]
                 per = 0.5 * ref_amt[t] / K
-                lots = {}
+                want = {}
                 for j in lst:
-                    c = float(C[t, j])
-                    if not (HS[t, j] and np.isfinite(c) and c > 0 and c < LU[t, j] - 1e-9):
-                        continue
-                    amt = float(AM[t, j]) if np.isfinite(AM[t, j]) else 0.0
-                    n = min(int(np.floor(per / (c * LOT) + 1e-12)), int(np.floor(0.05 * amt / (c * LOT) + 1e-12)))
-                    if n > 0:
-                        lots[int(j)] = n
+                    c = float(C[t, j]) if np.isfinite(C[t, j]) and C[t, j] > 0 else float('nan')
+                    want[j] = int(np.floor(per / (c * LOT) + 1e-12)) if np.isfinite(c) else lots.get(j, 0)
                 cap_amt = 0.5 * cell_amt[t]
-                tot = lambda: sum(n * float(C[t, j]) * LOT for j, n in lots.items())
-                for j in sorted(lots, key=lambda x: -x):           # 超過 0050 部位 50%：依代號由大到小逐檔減一張（欄序＝代號排序）
-                    while lots.get(j, 0) > 0 and tot() > cap_amt + 1e-6:
-                        lots[j] -= 1
-                lots = {j: n for j, n in lots.items() if n > 0}
-                bought = tot()
-                for j, n in lots.items():
-                    tgt[j] = n * float(C[t, j]) * LOT / cell_amt[t] * V   # 目標金額換成指數單位（權重＝實買金額÷本格 0050 部位金額）
-                info.update(list=[int(j) for j in lst], lots=dict(lots), target=0.5 * ref_amt[t], bought=bought, cap_amt=cap_amt,
-                            weight=bought / cell_amt[t] if cell_amt[t] > 0 else 0.0, n_bought=len(lots))
+                px = lambda j: float(C[t, j]) if np.isfinite(C[t, j]) and C[t, j] > 0 else float(C[t - 1, j]) if np.isfinite(C[t - 1, j]) else 0.0
+                tot = lambda: sum(n * px(j) * LOT for j, n in want.items())
+                while tot() > cap_amt + 1e-6 and any(n > 0 for n in want.values()):   # T4：依代號由大到小，每檔輪流減一張
+                    for j in sorted(want, reverse=True):
+                        if want[j] > 0 and tot() > cap_amt + 1e-6:
+                            want[j] -= 1
+                tlots = {j: n for j, n in want.items()}
+                listed_today = set(lst)
+                info.update(list=lst, want=dict(want), target=0.5 * ref_amt[t], cap_amt=cap_amt)
+            else:
+                tlots = {}
             builds.append(info)
         elif act is not None and act[0] == 'exit':
-            tgt = {}
-        # ---- 依目標交易：動作日照新目標買賣；其他日子只賣「不在目前持有名單」的殘留（賣不掉的順延）
-        if act is not None and act[0] in ('build', 'exit'):
-            keep_set = set(tgt)
-            if act[0] == 'build' and t in cell_amt and V > 0:
-                S_last = cell_amt[t] / V
-        desired = {}
-        for j in set(vb) | set(tgt if (act is not None and act[0] == 'build') else ()):
-            if act is not None and act[0] in ('build', 'exit'):
-                desired[j] = tgt.get(j, 0.0)
-            else:
-                desired[j] = vb[j] if j in keep_set else 0.0
+            tlots = {}
+        is_build = act is not None and act[0] == 'build'
+        # ---- 執行（逐檔、張數）
         v0_pre = v0
-        for j in sorted(desired):
-            cur = vb.get(j, 0.0); want = desired[j]
-            x = want - cur
-            if abs(x) <= 1e-12 * max(V, 1e-300):
+        for j in sorted(set(lots) | set(tlots)):
+            cur = lots.get(j, 0); tl = tlots.get(j, 0)
+            if tl == cur:
                 continue
-            c = float(C[t, j]) if np.isfinite(C[t, j]) else float('nan')
-            if x < 0 and not bool(HS[t, j] and np.isfinite(c) and c > LD[t, j] + 1e-9):
-                pend += 1
-                continue                                       # 跌停或無成交：賣不掉，留到下一個交易日（不在持有名單者繼續想賣）
+            trad = _tradable(HS, C, t, j)
+            c = float(C[t, j]) if trad else float('nan')
+            capn = int(np.floor(0.05 * (float(AM[t, j]) if np.isfinite(AM[t, j]) else 0.0) / (c * LOT) + 1e-12)) if trad else 0
+            if tl > cur:                                       # 買：只在建籃日；漲停不加碼、無成交不動；5% 上限只少買
+                if not is_build or not trad or c >= LU[t, j] - 1e-9:
+                    tlots[j] = cur; continue
+                n = min(tl - cur, capn)
+                tlots[j] = cur + n
+                if n <= 0:
+                    continue
+            else:                                              # 賣：跌停或無成交順延；5% 上限，超過部分順延
+                if is_build and j in listed_today and not trad:
+                    tlots[j] = cur; continue                   # 名單內當日無成交：不動
+                if not trad or c <= LD[t, j] + 1e-9 or capn <= 0:
+                    pend += 1; continue
+                n = -min(cur - tl, capn)
+                if cur - tl > capn:
+                    pend += 1
+            amt = abs(n) * c * LOT
             s = slip_rate(float(V6[t - 1, j]) if np.isfinite(V6[t - 1, j]) else 0.0, c) + xslip
-            amt_ntd = abs(x) * S_last
-            cf = abs(x) * s * cm + (max(FEE * amt_ntd, MIN_FEE) * cm / S_last if S_last > 0 else abs(x) * FEE * cm) \
-                + (abs(x) * TAX_STOCK * cm if x < 0 else 0.0)
-            cost += cf
-            v0 -= x                                            # 買籃子用 0050 部位的錢；賣籃子的錢回到 0050
-            sp = open_sp.get(j)
-            if x > 0:
-                vb[j] = cur + x
+            cf_ntd = (amt * s + max(FEE * amt, MIN_FEE) + (amt * TAX_STOCK if n < 0 else 0.0)) * cm
+            cf = cf_ntd / S if S > 0 else 0.0
+            if n > 0:
+                x = amt / S
+                v0 -= x; val[j] = val.get(j, 0.0) + x; lots[j] = cur + n
+                sp = open_sp.get(j)
                 if sp is None:
-                    open_sp[j] = dict(j=int(j), ent_t=t, val=x, cost_idx=x + cf, proceeds_idx=0.0, scale=S_last)
+                    open_sp[j] = dict(j=int(j), ent_t=t, flows_ntd=-(amt + cf_ntd), val_idx=val[j], scale=S)
                 else:
-                    sp['val'] += x; sp['cost_idx'] += x + cf
+                    sp['flows_ntd'] -= amt + cf_ntd; sp['val_idx'] = val[j]
             else:
-                nv = cur + x
+                x = val[j] * (-n) / cur
+                v0 += x; val[j] -= x; lots[j] = cur + n
+                sp = open_sp.get(j)
                 if sp is not None:
-                    sp['proceeds_idx'] += (-x) - cf; sp['val'] = nv
-                if nv <= 1e-12 * max(V, 1e-300):
-                    vb.pop(j, None)
+                    sp['flows_ntd'] += x * S - cf_ntd; sp['val_idx'] = val[j]
+                if lots[j] == 0:
+                    val.pop(j, None); lots.pop(j, None)
                     if sp is not None:
-                        sp.update(exit_t=t, why='sell'); spells.append(open_sp.pop(j))
-                else:
-                    vb[j] = nv
-            trades.append(dict(j=int(j), t=t, side='buy' if x > 0 else 'sell', idx_amt=abs(x), cost_idx=cf, ntd=amt_ntd))
+                        sp.update(exit_t=t, why='sell', val_idx=0.0); spells.append(open_sp.pop(j))
+            cost += cf
+            trades.append(dict(j=int(j), t=t, side='buy' if n > 0 else 'sell', lots=abs(n), price=c, ntd=amt, cost_ntd=cf_ntd, idx_amt=x))
+        if is_build and builds and not builds[-1]['skipped']:
+            b = builds[-1]
+            held = sum(lots.get(j, 0) * float(C[t, j]) * LOT for j in b['list'] if np.isfinite(C[t, j]))
+            b.update(lots={j: lots.get(j, 0) for j in b['list'] if lots.get(j, 0) > 0}, bought=held, n_bought=sum(1 for j in b['list'] if lots.get(j, 0) > 0),
+                     weight=held / cell_amt[t] if cell_amt.get(t, 0) > 0 else 0.0)
         # ---- 0050 這一側的移轉成本（n04lib 寫法）
         x50 = abs(v0 - v0_pre)
         if x50 > 0:
             pc = EC[t] if np.isfinite(EC[t]) and EC[t] > 0 else 100.0
             cost += x50 * (FEE + 0.5 * etf_tick(pc) / pc + (0.001 if v0 < v0_pre else 0.0)) * cm
-        tot_v = v0 + sum(vb.values()) - cost
-        v0 -= cost
-        if not dev and not vb and cost == 0.0:
-            M[t] = E[t]; MO[t] = EO[t]; f0 = 1.0; h = {}
+        if not dev and not val and cost == 0.0 and abs(v0 - V) <= 0.0:
+            M[t] = E[t]; MO[t] = EO[t]
             continue
         dev = True
-        M[t] = tot_v
-        f0 = v0 / tot_v if tot_v > 0 else 1.0
-        h = {j: v / tot_v for j, v in vb.items()}
+        v0 -= cost
+        M[t] = v0 + sum(val.values())
     for j, sp in open_sp.items():
         sp.update(exit_t=T - 1, why='open_end'); spells.append(sp)
-    if not dev:
-        return dict(identity=True, E50=A['E50'], E50O=A['E50O'], f_open=np.ones(T), builds=builds, trades=[], spells=[], bret=bret, n_pending_days=0)
     for sp in spells:
-        sp['pnl_ntd'] = (sp['proceeds_idx'] + (sp['val'] if sp['why'] == 'open_end' else 0.0) - sp['cost_idx']) * sp['scale']
-    return dict(identity=False, E50=M, E50O=MO, f_open=f_open, builds=builds, trades=trades, spells=spells, bret=bret, n_pending_days=pend)
+        sp['pnl_ntd'] = sp['flows_ntd'] + (sp['val_idx'] * sp['scale'] if sp['why'] == 'open_end' else 0.0)
+    if not dev:
+        return dict(identity=True, E50=A['E50'], E50O=A['E50O'], f_open=np.ones(T), sb_open=np.zeros(T), builds=builds, trades=[], spells=[], bret=bret, n_pending_days=0)
+    return dict(identity=False, E50=M, E50O=MO, f_open=f_open, sb_open=sb_open, builds=builds, trades=trades, spells=spells, bret=bret, n_pending_days=pend)
+
+
+class _BCur:
+    w = 1.0
+    n_enc = 0
+
+
+class _BTax:
+    """TAX_ETF 的替身：0050 流量的賣出稅＝0.1%×(f＋3×(1−f))＝f×0.1%＋(1−f)×0.3%（T1）；f＝1（未編碼）時與原值逐位相同。"""
+    def __mul__(self, o):
+        return (TAX0 * _BCur.w) * o
+    __rmul__ = __mul__
+
+
+TAX0 = 0.001
+ENC = 1e6
+
+
+@contextlib.contextmanager
+def swapped_basket(P, mix, stlib, s10lib, orig_tick, scale_costs=True):
+    """MON T1：run 期間把 0050 陣列換成混合指數；f＜1 的日子，0050 原始開收盤換成編碼值 ENC＋t，etf_tick 依 t 解出
+    單邊滑價率＝f×0050 半跳動率＋(1−f)×籃子加權個股滑價（sb_open[t]），稅率＝f×0.1%＋(1−f)×0.3%。結束（含例外）一律還原。
+    scale_costs=False 只換陣列（K2 驗收）。不改 n04lib。"""
+    keep = (P.E50, P.E50O, P.E50O_raw, P.E50C_raw, stlib.etf_tick, s10lib.TAX_ETF)
+    raw_o, raw_c = np.asarray(keep[2], float), np.asarray(keep[3], float)
+    fo, sb = np.asarray(mix['f_open'], float), np.asarray(mix.get('sb_open', np.zeros(len(mix['f_open']))), float)
+
+    def tick(p):
+        if p >= ENC:
+            t = int(round(p - ENC)); f = fo[t]
+            r = raw_o[t] if np.isfinite(raw_o[t]) and raw_o[t] > 0 else (raw_c[t] if np.isfinite(raw_c[t]) and raw_c[t] > 0 else 100.0)
+            rate = f * 0.5 * orig_tick(r) / r + (1.0 - f) * sb[t]
+            _BCur.w = f + 3.0 * (1.0 - f); _BCur.n_enc += 1
+            return 2.0 * rate * p
+        _BCur.w = 1.0
+        return orig_tick(p)
+    try:
+        P.E50 = mix['E50']; P.E50O = mix['E50O']
+        if scale_costs:
+            idx = np.arange(len(fo), dtype=float)
+            enc = np.where(fo < 1.0, ENC + idx, np.nan)
+            P.E50O_raw = np.where(np.isfinite(enc), enc, raw_o); P.E50C_raw = np.where(np.isfinite(enc), enc, raw_c)
+            stlib.etf_tick = tick; s10lib.TAX_ETF = _BTax()
+        yield
+    finally:
+        P.E50, P.E50O, P.E50O_raw, P.E50C_raw = keep[:4]
+        stlib.etf_tick = keep[4]; s10lib.TAX_ETF = keep[5]; _BCur.w = 1.0
 
 
 # ================================================================== 四、統計
@@ -563,6 +625,7 @@ class RealEnv:
                       last_listed=last, t0=P.t0, IDX=[str(d.date()) for d in idx], etf_tick=N4.ORIG_TICK)
         self.nbar = np.cumsum(P.MK > 0, axis=0)
         self.order = np.argsort(np.array([str(c) for c in P.COLS]), kind='stable')
+        self.codes = [str(c) for c in P.COLS]
         self.SIG = {}
         self._e0 = {}
         self.t_end = self.TB if train else P.T - 1
@@ -612,36 +675,67 @@ class RealEnv:
         amt = {e: float(navf[e] * (1 - sf[e])) for e in self.sched}
         return amt, held
 
-    def cell(self, cell, s, cap, *, fresh=False, cost='strict', block=None, ban=None, drop_seg=None, rnd_seed=None, xslip=0.0,
-             delist_zero=False, max_pass=4, tol=1e-6):
-        """本格（CT12_HALF／CT1_HALF）或 RND5（rnd_seed 不為 None）的一次模擬；回傳 (nav, lg, st, mix, conv)。"""
+    def sim_mix(self, s, cap, mix, cost='strict', block=None, fresh=False, scale_costs=True):
+        """引擎一次模擬（T1：自寫替換 swapped_basket；identity 時不替換）。"""
+        B = self.N4.B
+        if mix is None or mix.get('identity'):
+            return B.sim(self.P, self.signal(s), self.UT, cap=cap, cost=cost, block=block, fresh=fresh)
+        keep = (id(self.P.E50), id(self.P.E50O), id(self.P.E50O_raw), id(self.P.E50C_raw))
+        with swapped_basket(self.P, mix, self.stlib, self.s10lib, self.N4.ORIG_TICK, scale_costs=scale_costs):
+            out = B.sim(self.P, self.signal(s), self.UT, cap=cap, cost=cost, block=block, fresh=fresh)
+        if not ((id(self.P.E50), id(self.P.E50O), id(self.P.E50O_raw), id(self.P.E50C_raw)) == keep and self.stlib.etf_tick is self.N4.ORIG_TICK):
+            raise Refuse('替換後未還原')
+        return out
+
+    def clear_cache(self):
+        """V5：每條路徑結束清掉 E0 快取（含禁買版本）。"""
+        self._e0.clear(); gc.collect()
+
+    def set_fake(self, ON_fake, seed=268):
+        """T8 煙霧測試：假的轉弱日期＋亂數分數（不得用真實 D_MA200B）。"""
+        self.ON = np.asarray(ON_fake, bool)
+        self.sched = exec_schedule(self.ON, self.month_end, self.P.t0, self.P.T - 1)
+        self._fake_rng = np.random.default_rng(seed)
+        self._fake = True
+
+    def lists_for(self, s, cap, fresh, kind, rnd_seed, ban_refill=None):
         ref_amt, held = self.ref_info(s, cap, fresh)
-        kind = 'RND' if rnd_seed is not None else ('CT12_HALF' if cell == 'CT12_HALF' else 'CT1_HALF')
         lists = {}
         rng = np.random.default_rng(rnd_seed) if rnd_seed is not None else None
+        reseeded = False
         for e in sorted(e for e, a in self.sched.items() if a[0] == 'build'):
+            if rng is not None and fresh and not reseeded and e > self.TB:
+                rng = np.random.default_rng(rnd_seed); reseeded = True   # V1：驗證窗第一次建籃前以同一種子重建
             c = self.eligible_sorted(e, held[e], kind)
+            if c is not None and getattr(self, '_fake', False) and kind != 'RND':
+                c = c[self._fake_rng.permutation(len(c))]         # T8：亂數分數
             if c is not None and rng is not None:
                 c = c[rng.permutation(len(c))]                    # 依建籃先後連續使用同一個 rng（MON M6）
             lists[e] = c
+        return ref_amt, lists
+
+    def cell(self, cell, s, cap, *, fresh=False, cost='strict', block=None, ban=None, drop_seg=None, rnd_seed=None, xslip=0.0,
+             delist_zero=False, scale_costs=True):
+        """本格（CT12_HALF／CT1_HALF）或 RND5（rnd_seed 不為 None）的一次模擬；固定 N_PASS 輪（T5），最後差距 > GAP_STOP 即拒跑回報。
+        回傳 (nav, lg, st, mix, conv)。"""
+        kind = 'RND' if rnd_seed is not None else ('CT12_HALF' if cell == 'CT12_HALF' else 'CT1_HALF')
+        ref_amt, lists = self.lists_for(s, cap, fresh, kind, rnd_seed)
         picker = lambda e: lists.get(e)
+        builds = [e for e, a in self.sched.items() if a[0] == 'build']
         cell_amt = dict(ref_amt)
         cm = self.N4.cost_mult(cost)
         conv = []
-        for it in range(max_pass):
+        for it in range(N_PASS):
             mix = build_basket_mix(self.A, self.sched, picker, ref_amt, cell_amt, cm=cm, xslip=xslip, delist_zero=delist_zero,
                                    drop_seg=drop_seg, ban=ban, t_end=self.t_end)
-            keep = (id(self.P.E50), id(self.P.E50O), id(self.P.E50O_raw), id(self.P.E50C_raw))
-            nav, lg, st = self.N4.sim(self.P, self.signal(s), self.UT, None if mix.get('identity') else mix, cap=cap, cost=cost, block=block, fresh=fresh)
-            if not self.N4.restored_ok(self.P, keep):
-                raise Refuse('替換後未還原')
+            nav, lg, st = self.sim_mix(s, cap, mix, cost=cost, block=block, fresh=fresh, scale_costs=scale_costs)
             navf = nav.reindex(self.idx).to_numpy(); sf = st['stockfrac'].reindex(self.idx).to_numpy()
             new = {e: float(navf[e] * (1 - sf[e])) for e in self.sched}
-            gap = max((abs(new[e] / cell_amt[e] - 1) for e in new if cell_amt[e] > 0), default=0.0)
+            gap = max((abs(new[e] / cell_amt[e] - 1) for e in builds if e <= self.t_end and cell_amt.get(e, 0) > 0), default=0.0)
             conv.append(gap)
             cell_amt = new
-            if gap < tol:
-                break
+        if conv[-1] > GAP_STOP:
+            raise Refuse(f'迭代 {N_PASS} 輪後差距 {conv[-1]:.2e} > {GAP_STOP:g}：停下回報總監（T5）')
         return nav, lg, st, mix, conv
 
 
@@ -678,6 +772,7 @@ class DryEnv:
         self.G, self.N, self.T = G, N, T
         self.UA = np.ones((T, N), bool); self.nbar = np.tile(np.arange(1, T + 1)[:, None], (1, N))
         self.order = np.arange(N)
+        self.codes = [f'S{j:03d}' for j in range(N)]
         self.sched = exec_schedule(ON, self.month_end, 5, T - 1)
         self.t_end = self.TB if train else T - 1
         self.stock_ret = rng.normal(0.0006, 0.015, T)
@@ -738,29 +833,39 @@ class DryEnv:
         held = {e: set(int(x) for x in lg['j'][(lg['ent_t'] <= e - 1) & (lg['exit_t'] > e - 1)]) for e, a in self.sched.items() if a[0] == 'build'}
         return {e: float(navf[e] * (1 - sf[e])) for e in self.sched}, held
 
-    def cell(self, cell, s, cap, *, fresh=False, cost='strict', block=None, ban=None, drop_seg=None, rnd_seed=None, xslip=0.0,
-             delist_zero=False, max_pass=4, tol=1e-6):
+    def clear_cache(self):
+        pass
+
+    def lists_for(self, s, cap, fresh, kind, rnd_seed):
         ref_amt, held = self.ref_info(s, cap, fresh)
-        kind = 'RND' if rnd_seed is not None else cell
         rng = np.random.default_rng(rnd_seed) if rnd_seed is not None else None
-        lists = {}
+        lists, reseeded = {}, False
         for e in sorted(e for e, a in self.sched.items() if a[0] == 'build'):
+            if rng is not None and fresh and not reseeded and e > self.TB:
+                rng = np.random.default_rng(rnd_seed); reseeded = True    # V1
             c = self.eligible_sorted(e, held[e], kind)
             if c is not None and rng is not None:
                 c = c[rng.permutation(len(c))]
             lists[e] = c
+        return ref_amt, lists
+
+    def cell(self, cell, s, cap, *, fresh=False, cost='strict', block=None, ban=None, drop_seg=None, rnd_seed=None, xslip=0.0,
+             delist_zero=False, scale_costs=True):
+        kind = 'RND' if rnd_seed is not None else cell
+        ref_amt, lists = self.lists_for(s, cap, fresh, kind, rnd_seed)
+        builds = [e for e, a in self.sched.items() if a[0] == 'build']
         cm = 2.0 if cost == 'strict_x2' else 1.0
         cell_amt, conv = dict(ref_amt), []
         sf = self._st(s)
-        for it in range(max_pass):
+        for it in range(N_PASS):
             mix = build_basket_mix(self.A, self.sched, lambda e: lists.get(e), ref_amt, cell_amt, cm=cm, xslip=xslip, delist_zero=delist_zero,
                                    drop_seg=drop_seg, ban=ban, t_end=self.t_end)
             nav = self._nav(mix['E50'], sf, cap, s)
             new = {e: float(nav.iloc[e] * (1 - sf[e])) for e in self.sched}
-            gap = max((abs(new[e] / cell_amt[e] - 1) for e in new if cell_amt[e] > 0), default=0.0)
+            gap = max((abs(new[e] / cell_amt[e] - 1) for e in builds if e <= self.t_end and cell_amt.get(e, 0) > 0), default=0.0)
             conv.append(gap); cell_amt = new
-            if gap < tol:
-                break
+        if conv[-1] > GAP_STOP:
+            raise Refuse(f'迭代 {N_PASS} 輪後差距 {conv[-1]:.2e} > {GAP_STOP:g}')
         lg = self._lg(s, cap)
         return nav, lg, dict(stockfrac=pd.Series(sf, index=self.idx)), mix, conv
 
@@ -775,7 +880,7 @@ def metrics(nav, a, b):
 
 
 def seg_contrib(nav_c, nav_e0, env, a, b):
-    """K7：每段 off（以籃子實際持有期：該段第一次建籃日～該段 exit 日）對 E0 的對數報酬差合計；只在 (a, b] 內。回傳 {段序號: 貢獻}。"""
+    """K7：每段 off（該段第一次建籃日〔含〕～該段 exit 日）對 E0 的對數報酬差合計；只在 (a, b] 內。回傳 {段序號: 貢獻}。"""
     rc = np.log(nav_c / nav_c.shift(1)).fillna(0.0).to_numpy(); re_ = np.log(nav_e0 / nav_e0.shift(1)).fillna(0.0).to_numpy()
     first, last = {}, {}
     for e, (act, sg) in sorted(env.sched.items()):
@@ -787,7 +892,7 @@ def seg_contrib(nav_c, nav_e0, env, a, b):
     ia, ib = int(np.searchsorted(env.idx.values, np.datetime64(a), side='right')), int(np.searchsorted(env.idx.values, np.datetime64(b), side='right')) - 1
     for sg, e1 in first.items():
         e2 = last.get(sg, len(rc) - 1)
-        lo, hi = max(e1 + 1, ia), min(e2, ib)
+        lo, hi = max(e1, ia), min(e2, ib)              # 含建籃日（建倉成本算進該段；MON Q7 建議）
         if lo <= hi:
             out[int(sg)] = float(np.sum(rc[lo:hi + 1] - re_[lo:hi + 1]))
     return out
@@ -798,3 +903,52 @@ FIXED_TEXTS = dict(
     notes=['16 條路徑共用同一段市場路徑，條數只當穩健性描述，不當統計證據', '判定待 p_adj 定版：定版前一律暫定',
            '成績只適用於帳戶資金不低於 C*（以建籃當時帳戶大小計）', '凍結格：無（沒有任何格全過訓練關卡；驗證期不跑）'],
     cells=list(CELLS) + ['RND5_HALF', 'RB_HALF', 'E0', 'CUR'])
+
+
+# ================================================================== 八、執行期保護（V5）與 K 門禁（T6）
+RSS_MAX_KB = 3_000_000
+K_CHECKS = 'K_CHECKS.json'
+
+
+def start_watchdog(prog):
+    """實體記憶體 > 3GB 即中止（PREREG 第十二節）。禁跑時段不中止：由 pause_if_blocked() 在路徑之間暫停。"""
+    def run():
+        while True:
+            try:
+                rss = int([l for l in open('/proc/self/status') if l.startswith('VmRSS')][0].split()[1])
+            except Exception:
+                rss = 0
+            if rss > RSS_MAX_KB:
+                run_log(f'{prog} 中止：RSS {rss} KB > 3GB')
+                os._exit(3)
+            time.sleep(2)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def pause_if_blocked(prog=None, sleep=60):
+    """V5：跨入禁跑時段時，在路徑之間暫停到時段結束（不中止、不重跑）。回傳暫停秒數。"""
+    n = 0
+    while blocked_time():
+        if n == 0 and prog:
+            run_log(f'{prog} 進入禁跑時段，暫停')
+        time.sleep(sleep); n += sleep
+    if n and prog:
+        run_log(f'{prog} 恢復（暫停 {n} 秒）')
+    return n
+
+
+def read_k_checks(cstar_sha, here=H):
+    """T6：K_CHECKS.json 須存在、已 commit、記錄的 CODE_TRAIN／DEPS_TRAIN／CSTAR 雜湊與現檔相符、K1～K8 全部為真，否則拒跑。"""
+    f = here / K_CHECKS
+    if not f.exists() or not committed(f):
+        raise Refuse('K_CHECKS.json 不存在或未 commit（PREREG 第九節：K1～K8 須先全過）')
+    k = json.loads(f.read_text(encoding='utf-8'))
+    if k.get('dry'):
+        raise Refuse('K_CHECKS.json 是乾跑結果')
+    if k.get('CODE_TRAIN_sha256') != sha(here / CODE_LOCK) or k.get('DEPS_TRAIN_sha256') != sha(here / DEPS_LOCK) or k.get('CSTAR_sha256') != cstar_sha:
+        raise Refuse('K_CHECKS.json 記錄的雜湊與現行 CODE_TRAIN／DEPS_TRAIN／CSTAR 不符')
+    need = ('K1', 'K1_trades_equal', 'K1_e0_five_stats', 'K1b', 'K2', 'K2_engine', 'K2c_engine_trades', 'K2b', 'K3', 'K4', 'K5', 'K6_ge_50', 'K8', 'T8_smoke')
+    bad = [n for n in need if k.get(n) is not True and not (isinstance(k.get(n), dict) and k[n].get('ok') is True)]
+    if bad:
+        raise Refuse(f'K 檢查未全過：{bad}')
+    return k

@@ -41,16 +41,43 @@ class TestMix(unittest.TestCase):
         self.assertGreater(m['E50'][30] / m['E50'][10], A['E50'][30] / A['E50'][10])
         r = m['E50'][40] / m['E50'][31]; self.assertAlmostEqual(r, A['E50'][40] / A['E50'][31], places=12)
 
-    def test_cap_reduction_by_code_desc(self):
-        A = toy(); sched = {10: ('build', 0)}
-        cand = np.arange(5)
-        m = L.build_basket_mix(A, sched, lambda e: cand, {10: 1e6}, {10: 2e5})    # 本格 0050 部位只有 20 萬 → 上限 10 萬
-        b = m['builds'][0]
-        self.assertLessEqual(b['bought'], 1e5 + 1e-6)
-        lots_full = {j: int(np.floor(1e5 / (A['C'][10, j] * 1000))) for j in cand}
-        reduced = [j for j in cand if b['lots'].get(int(j), 0) < lots_full[j]]
-        self.assertTrue(reduced)
-        self.assertEqual(max(reduced), max(int(j) for j in cand if lots_full[j] > 0))   # 先從代號最大者減
+    def test_cap_reduction_round_robin(self):
+        """T4：五檔同價、超過 50% → 依代號由大到小每檔輪流減一張（不得把一檔減到 0 才換下一檔）。"""
+        A = toy(); A['C'][10, :5] = 10.0; sched = {10: ('build', 0)}
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(5), {10: 1e6}, {10: 7.4e5})    # 每檔目標 10 萬＝10 張；上限 37 萬＝37 張
+        lots = [m['builds'][0]['lots'].get(j, 0) for j in range(5)]
+        self.assertEqual(sum(lots), 37); self.assertEqual(lots, [8, 8, 7, 7, 7])
+        self.assertLessEqual(max(lots) - min(lots), 1)
+
+    def test_sell_cap_5pct_deferred(self):
+        """T2：賣單受當日成交值 5% 上限，超過部分順延。"""
+        A = toy(); sched = {10: ('build', 0), 30: ('exit', 0)}
+        A['AMT'][30, :] = 1e5                                    # 5% ＝ 5,000 元：連一張都賣不了 → 全部順延
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 30: 1e6}, {10: 1e6, 30: 1e6})
+        self.assertFalse(any(t['t'] == 30 and t['side'] == 'sell' for t in m['trades']))
+        self.assertTrue(any(t['t'] == 31 and t['side'] == 'sell' for t in m['trades']))
+
+    def test_buy_cap_on_delta(self):
+        """T2：買單 5% 上限看買賣差額；少買時不賣現有部位。"""
+        A = toy(); sched = {10: ('build', 0), 20: ('build', 0)}
+        m0 = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 1e6}, {10: 1e6, 20: 1e6})
+        A['AMT'][20, :] = 1.0                                    # 重建日成交值極小：不能加碼，也不得因此賣掉
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 2e6}, {10: 1e6, 20: 2e6})
+        self.assertFalse(any(t['t'] == 20 and t['side'] == 'sell' for t in m['trades']))
+
+    def test_hold_limit_up_not_sold(self):
+        """T3：仍在名單的續抱股，重建日收盤漲停 → 不加碼、不被整檔賣掉。"""
+        A = toy(); sched = {10: ('build', 0), 20: ('build', 0)}
+        A['LIMUP'][20, 0] = A['C'][20, 0]
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 1e6}, {10: 1e6, 20: 1e6})
+        self.assertFalse(any(t['t'] == 20 and t['j'] == 0 for t in m['trades'] if t['side'] == 'sell' and t['lots'] >= m['builds'][0]['lots'].get(0, 0)))
+        self.assertGreater(m['builds'][1]['lots'].get(0, 0), 0)
+
+    def test_hold_notrade_unchanged(self):
+        A = toy(); sched = {10: ('build', 0), 20: ('build', 0)}
+        A['HAS'][20, 0] = False
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 1e6}, {10: 1e6, 20: 1e6})
+        self.assertFalse(any(t['t'] == 20 and t['j'] == 0 for t in m['trades']))
 
     def test_limit_up_not_bought_and_limit_down_deferred(self):
         A = toy(); A['LIMUP'][10, 0] = A['C'][10, 0]; A['LIMDN'][30, 1] = A['C'][30, 1]
@@ -136,6 +163,10 @@ class TestGates(unittest.TestCase):
         self.assertFalse(L.release_text_ok('| D-400 | 不放行執行：N07b validate |'))
         self.assertFalse(L.release_text_ok('| D-400 | 放行執行：N07b validate2 |'))
         self.assertFalse(L.release_text_ok('| D-400 | 放行執行：N07b train |'))
+        self.assertFalse(L.release_text_ok('| D-400 | 不得放行執行：N07b validate |'))
+        self.assertFalse(L.release_text_ok('| D-400 | 尚未放行執行：N07b validate |'))
+        self.assertTrue(L.release_text_ok('| D-400 | ① 放行執行：N07b validate。 |'))
+        self.assertTrue(L.release_text_ok('| D-400 | 前文。放行執行：N07b validate |'))
 
     def test_read_cstar_missing(self):
         with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
@@ -180,7 +211,7 @@ class TestDryEnd2End(unittest.TestCase):
     def test_dry_cell_converges_and_k2b(self):
         env = L.DryEnv(train=True)
         nav, lg, st, mix, conv = env.cell('CT12_HALF', 0, 1.2e6)
-        self.assertLess(conv[-1], 1e-3)
+        self.assertEqual(len(conv), L.N_PASS); self.assertLess(conv[-1], L.GAP_STOP)
         import k_checks as KC
         self.assertTrue(KC.k2b(env, mix)['ok'])
         self.assertTrue(all(b['bought'] <= b['cap_amt'] + 1e-6 for b in mix['builds'] if not b['skipped']))
@@ -197,6 +228,47 @@ class TestDryEnd2End(unittest.TestCase):
             self.assertEqual(set(res['cells'][c]['gates']), {'T0_E0', 'T0_MECH', 'T0_RB', 'T0_CUR', 'T0_K7', 'T0_OFF'})
         fz = (out / 'FROZEN.txt').read_text(encoding='utf-8')
         self.assertIn('FROZEN_CELL', fz)
+
+
+class TestMON(unittest.TestCase):
+    def test_swap_rates(self):
+        """T1：f＝0.5 時引擎 0050 流量的滑價率＝0.5×0050 半跳動率＋0.5×籃子滑價、稅率＝0.5×0.1%＋0.5×0.3%；f＝1 時逐位為原值。"""
+        import types
+        P = types.SimpleNamespace(E50=np.ones(3), E50O=np.ones(3), E50O_raw=np.array([100.0, 100.0, 100.0]), E50C_raw=np.array([100.0, 100.0, 100.0]))
+        orig = lambda p: 0.05
+        st = types.SimpleNamespace(etf_tick=orig); s10 = types.SimpleNamespace(TAX_ETF=0.001)
+        mix = dict(E50=np.ones(3), E50O=np.ones(3), f_open=np.array([1.0, 0.5, 1.0]), sb_open=np.array([0.0, 0.004, 0.0]))
+        with L.swapped_basket(P, mix, st, s10, orig):
+            po = P.E50O_raw[1]
+            rate = 0.5 * st.etf_tick(po) / po
+            self.assertAlmostEqual(rate, 0.5 * (0.5 * 0.05 / 100) + 0.5 * 0.004, places=15)
+            self.assertAlmostEqual(s10.TAX_ETF * 1.0, 0.5 * 0.001 + 0.5 * 0.003, places=15)
+            self.assertEqual(P.E50O_raw[0], 100.0)
+            self.assertEqual(st.etf_tick(P.E50O_raw[0]), 0.05)
+            self.assertEqual(s10.TAX_ETF * 1.0, 0.001)
+        self.assertIs(st.etf_tick, orig); self.assertEqual(s10.TAX_ETF, 0.001)
+
+    def test_rnd_reseed_valid(self):
+        """V1：fresh 時，驗證窗第一次建籃的排列＝以同一種子新建 rng 的第一個排列。"""
+        env = L.DryEnv(train=False)
+        sd = L.RND_SEED(0, 0)
+        ref, lists = env.lists_for(0, 1.2e6, True, 'RND', sd)
+        e1 = min(e for e in lists if e > env.TB and lists[e] is not None)
+        ref2, held = env.ref_info(0, 1.2e6, True)
+        base = env.eligible_sorted(e1, held[e1], 'RND')
+        self.assertTrue(np.array_equal(lists[e1], base[np.random.default_rng(sd).permutation(len(base))]))
+
+    def test_train_valid_same_in_window(self):
+        """T5：固定輪數下，訓練版與驗證版在訓練窗內的淨值逐位相同。"""
+        a = L.DryEnv(train=True).cell('CT12_HALF', 0, 1.2e6)[0]
+        bb = L.DryEnv(train=False).cell('CT12_HALF', 0, 1.2e6)[0]
+        tb = L.DryEnv(train=True).TB
+        self.assertTrue(np.array_equal(a.iloc[:tb + 1].to_numpy(), bb.iloc[:tb + 1].to_numpy()))
+
+    def test_read_k_checks_refuses(self):
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            with self.assertRaises(L.Refuse):
+                L.read_k_checks('x', Path(d))
 
 
 if __name__ == '__main__':
