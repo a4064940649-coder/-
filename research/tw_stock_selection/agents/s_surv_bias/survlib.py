@@ -113,7 +113,7 @@ DATA_FILES = {                                      # PREREG 3.8（撰寫時實�
     'K1 base_daily_v3.csv.gz': (AG / 'long_base_v3' / 'base_daily_v3.csv.gz', 'b35f48f5c823dad8f774e6a2d95f8260641e94f359d8eb1d47308f22ba18f4f8'),
     'K2 nav_strict_2006_10_20.csv.gz': (REP / 'nav_strict_2006_10_20.csv.gz', 'f072decfbf823e1b2ad8c679ffd2be774611dde84be07e8900938f52388829df'),
     'K2 trades_strict.csv.gz': (REP / 'trades_strict.csv.gz', '8642a19058ac8dcfa18e4f5ffa9ccd0205462e22582d16fc669f68c3c3b5c55b'),
-    'K2b S154 nav_ext_2006_2026.csv.gz': (AG / 's154_long_horizon' / 'nav_ext_2006_2026.csv.gz', None),       # 啟動時實測填入（見 _fill_missing）
+    'K2b S154 nav_ext_2006_2026.csv.gz': (AG / 's154_long_horizon' / 'nav_ext_2006_2026.csv.gz', 'c2cb86480475603165eb99d731bc5c621dec08d079eaffbb5294b99ebef7d342'),   # MON 建議 1：寫死
     'S75 SPEC.json': (AG / 's75_continuous_2008_2026' / 'SPEC.json', '4a99a81f2c2848043b1931424eb0b697bbeaf11594de76754ba670372f721556'),
     'S75 code.sha256': (AG / 's75_continuous_2008_2026' / 'code.sha256', '142f85709fd1b9b205fa2cabb12e1f49729684cb0898b1b198ae7ade6fb1e591'),
     'S154 SPEC.txt': (AG / 's154_long_horizon' / 'SPEC.txt', '99e1c84c9d759d53d8aec72a1a286e3b97b880f94a77d33cd5a30d405095d989'),
@@ -151,15 +151,6 @@ class Refuse(RuntimeError):
     """門禁不過：拒跑（PREREG 第六節：任何一項不符 → 停止、不報結果、回報總監）。"""
 
 
-def _fill_missing():
-    """S154 原淨值檔不在 3.8 附表（MON ② 第 4 道才加），雜湊在第一次核對時寫入記憶體並記入輸出；檔案必須已 commit 且未改動。"""
-    p, h = DATA_FILES['K2b S154 nav_ext_2006_2026.csv.gz']
-    if h is None:
-        if not committed(p):
-            raise Refuse('S154 nav_ext_2006_2026.csv.gz 未 commit 或有改動')
-        DATA_FILES['K2b S154 nav_ext_2006_2026.csv.gz'] = (p, sha(p))
-
-
 def check_prereg():
     if sha(H / 'PREREG.txt') != PREREG_SHA or (H / 'PREREG.sha256').read_text().split()[0] != PREREG_SHA:
         raise Refuse('PREREG.txt 與定版雜湊不符')
@@ -189,7 +180,6 @@ def check_eng_raw():
 def check_data(keys=None, decompressed=True):
     """3.8 附表（丙.5 (c)、K6）＋ MON ①② ：逐檔全碼 sha256；DATAVER.sha256 各檔所記與實測相同；DIV-N0 逐月檔對 SHA256SUMS；filing_dates 14 檔；
        U2 兩段串接後 gz 雜湊；decompressed＝True 時另核 U1／U2 與兩份旁檔解壓後雜湊；原料面板。不符或不存在 → Refuse。回傳實測 dict。"""
-    _fill_missing()
     out = {}
     for k, (p, want) in DATA_FILES.items():
         if keys is not None and k not in keys:
@@ -273,13 +263,81 @@ def committed(path):
 
 
 def step_gate(*files):
-    """前一步結果已 commit 才准下一步（PREREG 第六節：C1、C2 先報出並 commit，之後才執行報酬計算）。"""
+    """前一步結果已 commit 才准下一步（PREREG 第六節：C1、C2 先報出並 commit，之後才執行報酬計算）；ok＝false → 拒跑；
+       MON A13：前一步輸出所記的 CODE、DEPS 雜湊必須等於現行值（改過程式，舊結果不得沿用）。"""
+    pv = provenance()
     for f in files:
         if not Path(f).exists() or not committed(f):
             raise Refuse(f'前一步結果 {Path(f).name} 不存在或未 commit')
         x = json.loads(Path(f).read_text())
         if x.get('ok') is False:
             raise Refuse(f'前一步結果 {Path(f).name} 未通過')
+        xp = x.get('provenance') or {}
+        if xp.get('CODE_sha256') != pv['CODE_sha256'] or xp.get('DEPS_sha256') != pv['DEPS_sha256']:
+            raise Refuse(f'前一步結果 {Path(f).name} 由不同版本的程式產生（CODE／DEPS 雜湊不同；MON A13）')
+
+
+def verified_file(step, f):
+    """MON A14：彙整讀入的檔必須已 commit，且雜湊等於 RUN_LOG 中該步驟結束列所記。回傳路徑。"""
+    f = Path(f)
+    rec = run_log_end_of(step)
+    if not f.exists() or not committed(f) or rec.get(f.name) != sha(f):
+        raise Refuse(f'{f.name} 未 commit 或與 RUN_LOG（{step}）所記雜湊不同')
+    return f
+
+
+INDEP = AG / 'indep_verify' / 'SSURV_KEYS_CHECK.json'
+
+
+def indep_gate(pre_file):
+    """MON A6（SB2_RULE 5.3、PREREG L1）：獨立複核員另寫程式自算 L1 新增鍵與 Sb2 判定表，逐鍵比對結果寫 agents/indep_verify/SSURV_KEYS_CHECK.json 並 commit。
+       檔案格式（複核員照填）：PRECHECK_sha256＝所比對的 PRECHECK.json 雜湊；L1_added_keys_identical、Sb2_table_identical、Sb1_keys_identical 皆為 true。
+       accept、run 啟動時核對。"""
+    if not INDEP.exists() or not committed(INDEP):
+        raise Refuse('獨立複核比對檔 SSURV_KEYS_CHECK.json 不存在或未 commit（MON A6）')
+    x = json.loads(INDEP.read_text())
+    if x.get('PRECHECK_sha256') != sha(pre_file) or not all(x.get(k) is True for k in ('L1_added_keys_identical', 'Sb2_table_identical', 'Sb1_keys_identical')):
+        raise Refuse('獨立複核比對結果不是「逐鍵相同」或比的不是現行 PRECHECK.json（MON A6）')
+    return x
+
+
+DEPS = H / 'DEPS.sha256'
+
+
+def dep_modules():
+    """目前已載入、位於研究倉庫內的 Python 模組檔（agents、benchmark、governance；本目錄除外）。"""
+    out = set()
+    for m in list(sys.modules.values()):
+        f = getattr(m, '__file__', None)
+        if f and str(Path(f).resolve()).startswith(str(RS)):
+            r = str(Path(f).resolve().relative_to(RS))
+            if not r.startswith('agents/s_surv_bias/'):
+                out.add(r)
+    return sorted(out)
+
+
+def check_deps(strict_modules=True):
+    """MON A12：DEPS.sha256（surv.py --mkdeps 產生、送審後鎖定）每列 '<sha256>  <相對 RS 路徑>' 全部相符；strict_modules＝已載入的倉庫內模組都必須列在裡面。"""
+    if not DEPS.exists():
+        raise Refuse('DEPS.sha256 不存在')
+    listed = set()
+    for ln in DEPS.read_text(encoding='utf-8').splitlines():
+        if ln.strip():
+            h, p_ = ln.split(None, 1)
+            if not (RS / p_).exists() or sha(RS / p_) != h:
+                raise Refuse(f'DEPS 不符：{p_}')
+            listed.add(p_)
+    if strict_modules:
+        miss = [m for m in dep_modules() if m not in listed]
+        if miss:
+            raise Refuse(f'DEPS.sha256 沒有列到已載入的模組：{miss}')
+    return sha(DEPS)
+
+
+def k1_counts_ok(lg):
+    """MON A1：K1 交易筆數＝全部 627、已出場 619（agents/rep_s154/REPLICATION.txt 第 19 行）。回傳 (ok, 全部, 已出場)。"""
+    n_all = int(len(lg)); n_closed = int((lg['why'] != 'open_end').sum())
+    return bool(n_all == 627 and n_closed == 619), n_all, n_closed
 
 
 R2008 = AG / 'r2008_redo'
@@ -355,7 +413,8 @@ RUN_LOG = H / 'RUN_LOG.jsonl'
 
 
 def provenance():
-    return dict(CODE_sha256=sha(H / 'CODE.sha256') if (H / 'CODE.sha256').exists() else None, PREREG_sha256=PREREG_SHA,
+    return dict(CODE_sha256=sha(H / 'CODE.sha256') if (H / 'CODE.sha256').exists() else None,
+                DEPS_sha256=sha(H / 'DEPS.sha256') if (H / 'DEPS.sha256').exists() else None, PREREG_sha256=PREREG_SHA,
                 data={k: v[1] for k, v in DATA_FILES.items()})
 
 
@@ -644,13 +703,17 @@ def mask_delayed(S, keys):
     return pd.DataFrame(A, index=S.index, columns=S.columns), n
 
 
-def force_front(S, U_rows, later_delisted, big=1e6):
+def force_front(S, U_rows, later_delisted, big=1e6, start='2008-01'):
     """W 極端情境（第四節；MON B3）：V_U-DEL 之上，股池內仍算不出 SURGE 的後來下市上市公司，SURGE 排名一律置於最前；
        同為置前者依代號由小到大（代號小者分數高）；只在終止上市月以前。其他條件（季線、20 日 > 10%、股池門檻）由引擎照舊。
        U_rows：{月 Period: 該月訊號列的股池 bool 陣列（依 S.columns）}；later_delisted：{代號: 終止上市月 Period}。
+       MON A2：只處理營收月 ≥ start（主跑 A 的分數自 2008-01 起；更早月份不置前，否則會在 2008-01 產生只有置前公司的假名單）。
+       呼叫端須先排除 KY、F-、F*、91 開頭（MON A3）。
        回傳 (新 S, {月: 置前家數})。置前分數＝big − 名次（有限值，高於任何一般分數）。"""
     A = S.to_numpy(copy=True); cols = list(S.columns); ci = {c: j for j, c in enumerate(cols)}; cnt = {}
     for i, m in enumerate(S.index):
+        if m < pd.Period(start, 'M'):
+            continue
         u = U_rows.get(m)
         if u is None:
             continue
@@ -698,6 +761,137 @@ def sa_last_index(P, codes):
         ok = np.flatnonzero(np.isfinite(P.C[:, j]) & (P.C[:, j] > 0))
         if len(ok):
             out[int(j)] = int(ok[-1])
+    return out
+
+
+# ---------------------------------------------------------------- 5.3～5.5 的計數函式（不算報酬；5.3 只用交易明細的損益欄做拆解）
+FIVE = ('財務困難', '被併購或私有化', '股份轉換續掛', '其他', '不明')
+
+
+def reason_table():
+    """分類表（三之二）：{代號: dict(類別, 大類, 終止上市日, KY)}；附檔的「終止上市後仍有上櫃交易」10 家另回傳（5.3 另列一欄，MON S3）；
+       股份轉換續掛的繼受方代號（「繼受或收購方」欄括號內第一組四碼）回傳 {原代號: 繼受代號}。"""
+    import re
+    d = pd.read_csv(DELIST / 'DELIST_REASON.csv', dtype=str)
+    a = pd.read_csv(DELIST / 'DELIST_REASON_ADDENDUM.csv', dtype=str)
+    cls = {r['代號']: dict(cls=r['類別'], big=r['大類'], term=r['終止上市日'], ky=(r['KY或F股'] == '是')) for _, r in d.iterrows()}
+    otc_after = set(a.loc[a['列別'].str.startswith('終止上市後仍有上櫃交易'), '代號'])
+    succ = {}
+    for _, r in d[d['類別'] == '股份轉換續掛'].iterrows():
+        m = re.search(r'([1-9]\d{3})', str(r['繼受或收購方']))
+        if m:
+            succ[r['代號']] = m.group(1)
+    return cls, otc_after, succ
+
+
+def ky_f_codes(k_names=None):
+    """外國公司代號（KY、F-、F*）：官方終止清單名稱、分類表 KY 欄、本機日 K 名稱（2015 起 tsd_extra、上櫃 2007～2014）任一符合即算；另加代號 91 開頭（DR）。"""
+    out = set()
+    for e in json.loads(DELIST_JSON.read_text(encoding='utf-8')):
+        n = str(e['Company'])
+        if 'KY' in n or n.startswith(('F-', 'F*')):
+            out.add(str(e['Code']))
+    cls, _, _ = reason_table()
+    out |= {c for c, v in cls.items() if v['ky']}
+    if k_names is not None:
+        x = k_names[k_names['name'].fillna('').str.contains('KY') | k_names['name'].fillna('').str.match(r'^F[-*]')]
+        out |= set(x['code'].astype(str))
+    return out
+
+
+def daily_k_names():
+    """本機日 K 的（代號, 名稱）對照（tsd_extra/daily、ext_tpex_hist/tables/daily；Asoul 沒有名稱欄）。"""
+    parts = []
+    for pat in (RS / 'raw' / 'tsd_extra' / 'daily' / '*' / '*.parquet', RS / 'raw' / 'ext_tpex_hist' / 'tables' / 'daily' / '*' / '*.parquet'):
+        for f in sorted(glob.glob(str(pat))):
+            parts.append(pd.read_parquet(f, columns=['code', 'name']).drop_duplicates())
+    return pd.concat(parts, ignore_index=True).drop_duplicates()
+
+
+def later_delisted_listed_months(k, E, excl, start='2005-01'):
+    """5.4 的母體（照 DATAVER-REV-U1 第 10 條口徑）：當月日 K 有上市列的四碼普通股（排除 excl＝KY、F-、DR），且官方終止日晚於該月最後一天。
+       回傳 DataFrame[m（Period）, code]。"""
+    x = k[(k['mkt'] == 'sii') & k['code'].str.fullmatch(r'[1-9]\d{3}') & ~k['code'].isin(excl) & ~k['code'].str.startswith('91')].copy()
+    x['m'] = x['date'].dt.to_period('M')
+    km = x[['m', 'code']].drop_duplicates()
+    km = km[km['code'].isin(set(E)) & (km['m'] >= pd.Period(start, 'M'))]
+    ends = km['m'].dt.to_timestamp(how='end').dt.normalize()
+    return km[[E[c] > e for c, e in zip(km['code'], ends)]].reset_index(drop=True)
+
+
+def coverage_by_year(km, keys):
+    """5.4：逐年「後來下市上市公司月」數、營收涵蓋比例、37 個月齊全比例（營收月 m 與前 36 個月都有營收）。keys＝營收版本的鍵集合 ('YYYY-MM', code)。"""
+    m = km['m'].tolist(); c = km['code'].tolist()
+    have = np.array([(str(a), b) in keys for a, b in zip(m, c)])
+    full = np.array([all((str(a - i), b) in keys for i in range(37)) for a, b in zip(m, c)])
+    y = np.array([a.year for a in m])
+    return {int(v): dict(n=int((y == v).sum()), coverage=float(have[y == v].mean()), full37=float(full[y == v].mean())) for v in sorted(set(y))}
+
+
+def ifrs_k_missing(Rv, S71, codes):
+    """5.4 另一欄（MON S2）：2013 年 IFRS 校正係數 k（s71lib.scope_ratio，n＝1、2、3）算不出的公司家數（只數 codes 內、2013 年有營收的公司）。"""
+    yr13 = Rv.loc[pd.Period('2013-01', 'M'):pd.Period('2013-12', 'M')]
+    alive = [c for c in codes if c in Rv.columns and yr13[c].notna().any()]
+    out = {}
+    for n in (1, 2, 3):
+        kn = S71.scope_ratio(Rv, n)[0].reindex(alive)
+        out[f'k{n}_missing'] = int(kn.isna().sum())
+    out['n_alive_2013'] = len(alive)
+    return out
+
+
+def not_filled(km_all, keys_del, cls, rejected, code_reuse, excl):
+    """5.5 不補的公司清單：分類表 140 家（D-303 範圍）中，2005-01 至終止月之間「當月有上市日 K、V_U-DEL 仍無營收」的月份，逐家列出與原因：
+       KY／F（分類表 KY 欄或外國公司名單）、DR（91 開頭）、代號重用（union_info code_reuse）、異常值不採（rejected_values）、其餘＝所有來源皆無。
+       km_all：DataFrame[m, code]（當月有上市日 K，不排除 KY）。回傳 (逐家 list, 依五類的家數與月數)。"""
+    rows = []
+    rej = set(zip(rejected['month'].str[:7], rejected['code']))
+    for c, v in sorted(cls.items()):
+        ms = sorted(km_all.loc[km_all['code'] == c, 'm'])
+        ms = [m for m in ms if m <= pd.Period(v['term'][:7], 'M')]
+        miss = [str(m) for m in ms if (str(m), c) not in keys_del]
+        if not miss:
+            continue
+        why = 'KY 或 F 股' if (v['ky'] or c in excl) else 'DR' if c.startswith('91') else '代號重用' if c in code_reuse else None
+        reasons = {}
+        for m in miss:
+            r = why or ('異常值不採' if (m, c) in rej else '所有來源皆無')
+            reasons[r] = reasons.get(r, 0) + 1
+        rows.append(dict(code=c, term=v['term'], cls=v['cls'], n_listed_months=len(ms), n_missing=len(miss), first_missing=miss[0], last_missing=miss[-1], reasons=reasons))
+    by = {}
+    for r in rows:
+        b = by.setdefault(r['cls'], dict(companies=0, months=0)); b['companies'] += 1; b['months'] += r['n_missing']
+    return rows, by
+
+
+def mechanism(tr_x, tr_b, fill_codes, new_codes, cls, otc_after, total_pnl_x):
+    """5.3 機制拆解（主跑；只用兩版交易明細）：交易以（代號, 進場日）為鍵。
+       新選入＝只在 X（M1）出現的交易；被擠掉＝只在 B0 出現的交易。各自依「新代號／既有代號補月／非補值公司」與分類表五類（非下市公司另一類）拆：
+       筆數、平均持有期報酬（proceeds÷cost−1）、損益合計、占 X 總損益（終值−起始）的比例；「終止上市後仍有上櫃交易」的公司另列一欄、不混進五類。
+       下市時仍持有（why＝delist）的筆數依五類計數（兩版各一）。"""
+    def key(t):
+        return set(zip(t['code'].astype(str), t['ent_date'].astype(str)))
+    kx, kb = key(tr_x), key(tr_b)
+
+    def grp(t, sel, tot):
+        t = t[[(c, d) in sel for c, d in zip(t['code'].astype(str), t['ent_date'].astype(str))]].copy()
+        t['ret'] = t['proceeds'].astype(float) / t['cost'].astype(float) - 1; t['pnl'] = t['proceeds'].astype(float) - t['cost'].astype(float)
+        t['code'] = t['code'].astype(str)
+        t['kind'] = np.where(t['code'].isin(new_codes), '新代號', np.where(t['code'].isin(fill_codes), '既有代號補月', '非補值公司'))
+        t['cls'] = [('終止上市後仍有上櫃交易' if c in otc_after else cls[c]['cls']) if c in cls else '非下市公司' for c in t['code']]
+        f = lambda g: dict(n=int(len(g)), mean_ret=(float(g['ret'].mean()) if len(g) else None), pnl=float(g['pnl'].sum()), share_of_total_pnl=(float(g['pnl'].sum() / tot) if tot else None))
+        return dict(all=f(t), by_kind={k: f(g) for k, g in t.groupby('kind')}, by_class={k: f(g) for k, g in t.groupby('cls')},
+                    by_kind_class={f'{a}|{b}': f(g) for (a, b), g in t.groupby(['kind', 'cls'])})
+    return dict(new_in_X=grp(tr_x, kx - kb, total_pnl_x), dropped_from_B0=grp(tr_b, kb - kx, total_pnl_x), n_common=len(kx & kb))
+
+
+def delist_held(tr, cls):
+    """下市時仍持有（引擎 why＝delist）的筆數，依五類（非分類表公司另一類）。"""
+    t = tr[tr['why'] == 'delist']
+    out = {}
+    for c in t['code'].astype(str):
+        k = cls[c]['cls'] if c in cls else '非分類表公司'
+        out[k] = out.get(k, 0) + 1
     return out
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S-SURV 單元測試（不算任何報酬；只用合成資料、檔案雜湊、分數表與名單層級的比較）。nice -n 19 python3 -I -B test_surv.py
 合成引擎測試只驗 S-a 補丁的帳務（部位記 0），面板與價格全為亂數，不涉及任何真實報酬。"""
-import sys, tempfile, shutil
+import sys, tempfile, shutil, json
 from pathlib import Path
 from types import SimpleNamespace
 import numpy as np, pandas as pd
@@ -53,6 +53,23 @@ S.run_log_start('x', log=lg)
 check('RUN_LOG：有開始沒結束 → 拒跑', refuses(S.run_log_start, 'x', log=lg))
 S.run_log_end('x', [lg], log=lg)
 check('RUN_LOG：已完成 → 拒跑；結束列可讀', refuses(S.run_log_start, 'x', log=lg) and 'RUN_LOG.jsonl' in S.run_log_end_of('x', log=lg)); shutil.rmtree(lg.parent)
+
+# MON A6、A13、A14：獨立複核門禁、前後步驟同一版程式、彙整核輸出檔雜湊
+oldI = S.INDEP; S.INDEP = Path(tempfile.mkdtemp()) / 'X.json'
+check('MON A6：獨立複核比對檔不存在 → 拒跑', refuses(S.indep_gate, H / 'PREREG.txt')); shutil.rmtree(S.INDEP.parent); S.INDEP = oldI
+tmp = Path(tempfile.mkdtemp())
+(tmp / 'A.json').write_text(json.dumps(dict(ok=True, provenance=dict(CODE_sha256='x', DEPS_sha256='y'))))
+oldc = S.committed; S.committed = lambda p_: True
+check('MON A13：前一步由不同版程式產生（CODE／DEPS 雜湊不同）→ 拒跑', refuses(S.step_gate, tmp / 'A.json'))
+pv_ = S.provenance(); (tmp / 'B.json').write_text(json.dumps(dict(ok=True, provenance=dict(CODE_sha256=pv_['CODE_sha256'], DEPS_sha256=pv_['DEPS_sha256']))))
+S.step_gate(tmp / 'B.json'); check('MON A13：同一版程式 → 放行', True)
+oldlog = S.RUN_LOG; S.RUN_LOG = tmp / 'RUN_LOG.jsonl'
+(tmp / 'n.csv.gz').write_text('a'); S.run_log_end('st', [tmp / 'n.csv.gz'])
+ok1 = S.verified_file('st', tmp / 'n.csv.gz') == tmp / 'n.csv.gz'
+(tmp / 'n.csv.gz').write_text('b')
+check('MON A14：讀入檔雜湊等於 RUN_LOG 結束列才放行；被改過 → 拒跑', ok1 and refuses(S.verified_file, 'st', tmp / 'n.csv.gz'))
+S.RUN_LOG = oldlog; S.committed = oldc; shutil.rmtree(tmp)
+check('MON A12：DEPS.sha256 存在且全部相符', bool(S.check_deps(strict_modules=False)))
 
 # R2 門禁
 tmp = Path(tempfile.mkdtemp())
@@ -133,6 +150,12 @@ Zf, cnt = S.force_front(Zw, {pd.Period('2015-01', 'M'): np.array([True, True, Tr
                                                                                               '3001': pd.Period('2016-01', 'M'), '4001': pd.Period('2016-01', 'M')})
 check('W：股池內算不出的後來下市公司置前，代號小者在前；已有分數、不在股池不動',
       cnt == {'2015-01': 2} and Zf.loc[pd.Period('2015-01', 'M'), '1001'] > Zf.loc[pd.Period('2015-01', 'M'), '2001'] > 0.5 and Zf.iloc[0, 2] == 0.5 and np.isnan(Zf.iloc[0, 3]))
+Zw2 = pd.DataFrame([[np.nan, np.nan], [np.nan, np.nan]], index=pd.PeriodIndex(['2007-12', '2008-01'], freq='M'), columns=['2001', '1001'])
+Zf2, cnt2 = S.force_front(Zw2, {m: np.array([True, True]) for m in Zw2.index}, {'2001': pd.Period('2016-01', 'M'), '1001': pd.Period('2016-01', 'M')})
+check('MON A2：起始月（2008-01）以前不置前；2008-01 起照置前', np.isnan(Zf2.iloc[0]).all() and np.isfinite(Zf2.iloc[1]).all() and cnt2 == {'2008-01': 2})
+lg627 = pd.DataFrame(dict(why=['rule'] * 619 + ['open_end'] * 8))
+check('MON A1：K1 筆數＝全部 627 且已出場 619 才過；「已出場 627」不過',
+      S.k1_counts_ok(lg627)[0] and not S.k1_counts_ok(pd.DataFrame(dict(why=['rule'] * 627)))[0] and not S.k1_counts_ok(pd.DataFrame(dict(why=['rule'] * 619)))[0])
 E = S.delist_dates()
 check('官方終止上市清單 267 筆、代號不重複、民國換西元', len(E) == 267 and all(isinstance(v, pd.Timestamp) for v in E.values()))
 k_, bd_ = S.daily_k_dates(codes={'2432', '2381', '1101'})
@@ -144,6 +167,39 @@ check('filing_dates：只取 AI1／AI2 的最小上傳日；(代號, 年) 集合
 del k_, Uf, ay
 sa = S.sa_targets()
 check('S-a 對象：財務困難 42 家＋大類不明 2381、9922', len(sa) == 44 and {'2381', '9922'} <= sa)
+
+# ---------------------------------------------------------------- 5.3～5.5（不算報酬）
+cls, otc_after, succ = S.reason_table()
+check('分類表：140 家、附檔上櫃交易 10 家、股份轉換繼受代號可解析', len(cls) == 140 and len(otc_after) == 10 and len(succ) >= 40 and succ.get('2394') == '2317')
+kd_, _ = S.daily_k_dates()
+names_ = S.daily_k_names(); excl_ = S.ky_f_codes(names_)
+km_ = S.later_delisted_listed_months(kd_, E, excl_)
+covN = S.coverage_by_year(km_, kN); covD = S.coverage_by_year(km_, kD); covU = S.coverage_by_year(km_, S.read_keys(vers['UALL_A'].path))
+want = {2013: (672, 1.8, 48.7, 1.8, 44.6), 2018: (431, 2.8, 96.1, 2.8, 89.6), 2011: (714, 78.3, 89.5, 11.8, 82.5)}       # DATAVER-REV-U1 第 10 條表
+got = {y: (covN[y]['n'], round(covN[y]['coverage'] * 100, 1), round(covU[y]['coverage'] * 100, 1), round(covN[y]['full37'] * 100, 1), round(covD[y]['full37'] * 100, 1)) for y in want}
+print('   5.4 重算 vs DATAVER 第 10 條：', got)
+check('5.4 涵蓋與 37 個月齊全：2011、2013、2018 三年逐格等於 DATAVER-REV-U1 第 10 條核定表', got == want)
+Rv_ = K.S71.rev_table(sorted(set(km_['code'])))
+kk_ = S.ifrs_k_missing(Rv_, K.S71, sorted(set(km_['code'])))
+check('5.4 IFRS k 算不出家數：k1～k3 皆為 0～2013 年有營收家數之間的整數', all(0 <= kk_[f'k{n}_missing'] <= kk_['n_alive_2013'] for n in (1, 2, 3)))
+print('   IFRS k（V_N）', kk_)
+rej_ = pd.read_csv(S.DV / 'union_20261223' / 'rejected_values.csv', dtype=str)
+km_all = kd_[kd_['mkt'] == 'sii'].assign(m=lambda x: x['date'].dt.to_period('M'))[['m', 'code']].drop_duplicates()
+rows_, by_ = S.not_filled(km_all[km_all['m'] >= pd.Period('2005-01', 'M')], kD, cls, rej_, {'2432'}, excl_)
+check('5.5 不補清單：每家缺月數＝各原因月數合計、類別屬五類、依五類合計一致',
+      all(r['n_missing'] == sum(r['reasons'].values()) for r in rows_) and set(by_) <= set(S.FIVE) and sum(b['companies'] for b in by_.values()) == len(rows_))
+print('   5.5 不補公司', len(rows_), by_)
+del kd_, names_, km_, km_all, Rv_
+cl2 = {'2001': dict(cls='財務困難'), '2002': dict(cls='被併購或私有化'), '1107': dict(cls='其他')}
+tb = pd.DataFrame(dict(code=['1101', '2001', '1301'], ent_date=['2010-01-05', '2010-02-05', '2010-03-05'], cost=[100.0, 100.0, 100.0], proceeds=[110.0, 50.0, 120.0], why=['rule', 'delist', 'rule']))
+tx = pd.DataFrame(dict(code=['1101', '2001', '2002', '1107'], ent_date=['2010-01-05', '2010-02-05', '2010-03-05', '2010-04-05'], cost=[100.0] * 4, proceeds=[110.0, 50.0, 130.0, 90.0], why=['rule', 'delist', 'rule', 'rule']))
+mc = S.mechanism(tx, tb, fill_codes={'2001', '2002', '1107'}, new_codes={'2002'}, cls=cl2, otc_after={'1107'}, total_pnl_x=100.0)
+check('5.3 機制：新選入 2 筆（新代號 1、既有代號補月 1）、被擠掉 1 筆；上櫃交易公司另列一欄；損益占比＝損益÷總損益',
+      mc['new_in_X']['all']['n'] == 2 and mc['dropped_from_B0']['all']['n'] == 1 and mc['n_common'] == 2
+      and mc['new_in_X']['by_kind']['新代號']['pnl'] == 30.0 and mc['new_in_X']['by_kind']['既有代號補月']['pnl'] == -10.0
+      and '終止上市後仍有上櫃交易' in mc['new_in_X']['by_class'] and '其他' not in mc['new_in_X']['by_class']
+      and abs(mc['new_in_X']['all']['share_of_total_pnl'] - 0.2) < 1e-12 and mc['dropped_from_B0']['by_class']['非下市公司']['pnl'] == 20.0)
+check('5.3 下市時仍持有依五類計數', S.delist_held(tx, cl2) == {'財務困難': 1} and S.delist_held(tb, cl2) == {'財務困難': 1})
 
 # ---------------------------------------------------------------- S-a 補丁：合成面板＋同一份 longtool 引擎（不涉真實價格）
 sys.path.insert(0, str(S.AG / 'long_tool'))
