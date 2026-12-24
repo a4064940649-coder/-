@@ -63,3 +63,43 @@
 2. 期交所 356 MB 的私人儲存方式，需產品擁有者決定。
 3. 第 4 類與 rep156 是否請 MON 和各組指認要留的檔。
 4. 是否要連網一次，確認 3223a61 能否從 GitHub 取回，以及 extras 等第三方檔能否依 URL＋commit 取回。
+
+## 五、執行紀錄（2026-12-25 台北 01:55～02:00，D-383）
+
+**批次 1：已上傳**
+- commit 583649eb，路徑 raw/ext_vendor/scratchpad_preserve_20261225/batch1/，共 26 個檔：
+  - 22 個分割檔；
+  - FILES.sha256、MANIFEST.csv、RESTORE.md；
+  - SHA256SUMS（內列前面 25 個檔；先前回報的「25 個檔」指的是這 25 列，加上 SHA256SUMS 本身共 26 個）。
+- 倉庫內 `sha256sum -c SHA256SUMS` 全部 OK。上傳前已在暫存區做過還原實測：8 組壓縮檔雜湊全對、125 檔逐一相符。
+- 內容是研究中心自產結果 125 檔、86.6 MB，壓縮後約 70 MB。不含第三方或官方副本。
+- 其中「outs」組是確認題重播的 nav、trades、state 等，屬演練輸出，不是帳戶或實際前推淨值。
+
+**批次 2：已備妥，未上傳（等總監決定）**
+- 暫存區 /tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/preserve_batch2_staging/batch2/，共 9 個檔、6.4 MB。
+- 內容 430 檔、約 14.2 MB，分兩組：
+  - s2_small：暫存區 < 1 MB 的自產程式、紀錄、核對輸出、草稿備份，427 檔；
+  - repo_ignored：倉庫內被 gitignore 的結果序列 3 檔，agents/long_s119 兩檔、agents/s135_hedge_switch 一檔。
+- 不放的 468 項逐一列在 BATCH2_LIST.tsv，附理由：
+  - 官方或第三方原始回應與複本（C4-D 名單原始檔、OpenAPI 回應、日 K、終止清單、MOPS 頁、上游文件、FinMind 營收、tw50 異動、下載的 PDF）；
+  - 網站資料集與網頁複本；
+  - **帳戶資料與 site/state 複本**：MON 暫存的 mon_text/r/xq_scripts/site/state/owner/ 兩檔、owner.bak、owner 工具輸出。只看檔名就排除，沒有讀內容；清單也不記它們的雜湊與大小。
+  - 引擎快取；
+  - 已在批次 1 的檔；
+  - 正在執行中的 n07b 工作資料夾，另批處理。
+- 還原實測：兩組壓縮檔雜湊全對，427＋3 檔逐一相符，SHA256SUMS 全部 OK。
+
+| 檔 | sha256 前 12 碼 |
+|---|---|
+| SHA256SUMS | d3d9d2850ba8 |
+| MANIFEST.csv | 770a05f476f2 |
+| BATCH2_LIST.tsv | ff038d4f71be |
+| RESTORE.md | fd4bdb766c08 |
+
+**上傳方式（核准後）**：同批次 1，複製到 raw/ext_vendor/scratchpad_preserve_20261225/batch2/，倉庫內再核 SHA256SUMS，`git commit --only` 該路徑，git show --stat 核對 9 個檔。
+
+**還沒保全的**
+- n07b 工作資料夾：等 F-CAP 跑完。
+- 封存 clone 或 offfix 快取（批次 3，待裁定）。
+- c4e 資料（待確認）。
+- 期交所資料：不放進公開倉庫。

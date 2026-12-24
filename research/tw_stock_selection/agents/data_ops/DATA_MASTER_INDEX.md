@@ -198,3 +198,11 @@
 | raw/official | 2026-12-25 01:10（v2 程式重跑） | 通過：20 份清單 410 檔，雜湊與位元組全部相符；其餘子資料夾只有 MANIFEST，未核 |
 | raw/ext_ownership | 2026-12-25 01:02 | **部分核對**：1,085 相符；5 檔清單過期（現值＝git HEAD，非損壞）；2,709 檔不在清單內，未核 |
 | 其他（data_panel、raw/pre2015、raw/ext_vendor、raw/ext_cb、raw/ext_events、raw/ext_usmkt、raw/ext_macro 等） | 2026-12-24 20:10 | 只有整夾雜湊（DATA_MASTER_HASHES.json），沒有自帶 SHA256SUMS 可對 |
+
+## 補記（2026-12-25 台北 02:00，D-383）
+
+- raw/ext_ownership：新增 SHA256SUMS_20261225.txt（1ad913734722…，3,799 檔現值，全部 OK）與 SOURCE_ERRATA.txt（28cfe3e53536…）。舊清單 SHA256SUMS.txt 保留。最近一次核對改為「通過（依新清單）」。
+- raw/official：13 個只有 MANIFEST 的子資料夾補建 SHA256SUMS_20261225。補建前先對 MANIFEST 記的雜湊比，25／25 相符。說明檔 raw/official/SHA256SUMS_20261225_README.txt。
+- S144 讀取版本備註：agents/s144_otc_flows/DATA_VERSION_NOTE_20261225.txt（推定 d9f2d48d90d2）。
+- 雲端保全批次 1 已上傳（raw/ext_vendor/scratchpad_preserve_20261225/batch1/，commit 583649eb）。存放欄中，DATA_VOLATILE 第三節第 1 批的項目改為「R（保全分割檔）」。
+- 批次 2 已備妥未上傳（CLOUD_PRESERVATION 第五節）。
