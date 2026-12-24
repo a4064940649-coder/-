@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""R2008-FULL（2008～2026 全期版）容量檢核簽核用的核對程式。照同目錄 SIGNOFF_CRITERIA_r3.md；欄位對齊 capcheck_full.py（事前登記 v3）。
+"""R2008-FULL（2008～2026 全期版）容量檢核簽核用的核對程式。照同目錄 SIGNOFF_CRITERIA_r4.md；欄位對齊 capcheck_full.py（事前登記 v3）。
   python3 -I -B signoff_check_full.py [--ref-dir agents/r2008_full] [--out 草稿] [--no-git] [--date ...]
 只讀 CAPCHECK_FULL.json、CAPCHECK_FULL.sha256、RUN_LOG.jsonl 的 capcheck_full 結束列；另對 PREREG.txt、CODE.sha256 取雜湊，
 用 ast 取 capcheck_full.py 檔頭（不執行、不 import r2008 程式）。不讀任何報酬，不讀原始資料。
@@ -227,7 +227,7 @@ def draft(R, S, cap_sha, ref, crit_sha, date):
     ok = R.n('不過') == 0 and R.n('提問') == 0
     L = ['R2008-FULL（2008～2026 全期版）容量檢核簽核（草稿，由 signoff_check_full.py 產生；交易研究員看過後才另存成簽核檔）', '職位：交易研究員', f'日期：{date}',
          '容量檔：agents/r2008_full/CAPCHECK_FULL.json', f'容量檔 sha256：{cap_sha}', f"PREREG sha256：{(ref or {}).get('PREREG', '未取')}", f"CODE.sha256 檔的 sha256：{(ref or {}).get('CODE', '未取')}",
-         f'簽核準則：agents/trading/r2008_full_capcheck/SIGNOFF_CRITERIA_r3.md，sha256 {crit_sha or "未取"}',
+         f'簽核準則：agents/trading/r2008_full_capcheck/SIGNOFF_CRITERIA_r4.md，sha256 {crit_sha or "未取"}',
          '簽核：' + ('通過' if ok else '不通過') + ('' if ok else f"　※ 不過 {R.n('不過')} 項、提問 {R.n('提問')} 項；提問要先由稽核部或總監處理，處理完才可定稿"),
          '性質：全期版沒有未看過的資料，結果一律是樣本內描述（D-375 ③）；簽的是容量檔可用，不是驗證。',
          '事前已知：滾動推進 2025 折 36 格都未被標（由稽核部回應得知），這次簽核不是盲的。', '', '一、逐項'] + [f'{a} {b}：{c}' for a, b, c in R.rows] + ['',
@@ -248,16 +248,27 @@ def draft(R, S, cap_sha, ref, crit_sha, date):
     return '\n'.join(L) + '\n'
 
 
+LOCKED_BEFORE = ('capcheck_full.py', 'CODE.sha256', 'PREREG.txt')      # r4：定版的 CODE.sha256、PREREG.txt 也要早於容量結果（稽核部建議）
+
+
+def order_verdict(logs, capj):
+    """logs＝{檔名: git log 列（新到舊，每列 [commit, 時間]）}；capj＝容量檔的 git log 列。每個檔最後一次 commit 都要早於容量檔第一次 commit，且不是同一個 commit。"""
+    first = capj[-1]; bad = []; msg = []
+    for f, lg in logs.items():
+        if not lg: bad.append(f'{f} 沒有 commit 紀錄'); continue
+        msg.append(f'{f} {lg[0][0][:8]}')
+        if not (int(lg[0][1]) < int(first[1]) and lg[0][0] != first[0]): bad.append(f'{f} 最後一次 commit {lg[0][0][:8]} 不早於容量檔')
+    return (not bad, ('；'.join(bad) if bad else '最後一次 commit：' + '、'.join(msg) + f'；都早於容量檔第一次 commit {first[0][:8]}'))
+
+
 def git_order(ref_dir):
     try:
         def log(f):
             o = subprocess.run(['git', '-c', 'gc.auto=0', 'log', '--format=%H %ct', '--', f], cwd=ref_dir, capture_output=True, text=True, timeout=60).stdout.split('\n')
             return [x.split() for x in o if x.strip()]
-        code = log('capcheck_full.py'); capj = log('CAPCHECK_FULL.json')
+        capj = log('CAPCHECK_FULL.json')
         if not capj: return (False, 'CAPCHECK_FULL.json 還沒有 commit')
-        if not code: return (False, 'capcheck_full.py 沒有 commit 紀錄')
-        okk = int(code[0][1]) < int(capj[-1][1]) and code[0][0] != capj[-1][0]
-        return (okk, f'capcheck_full.py 最後一次 commit {code[0][0][:8]}，容量檔第一次 commit {capj[-1][0][:8]}' + ('' if okk else '（程式不早於結果）'))
+        return order_verdict({f: log(f) for f in LOCKED_BEFORE}, capj)
     except Exception:                                                # noqa: BLE001
         return None
 
@@ -285,7 +296,7 @@ def main(argv=None):
     sha_line = open(shaf, encoding='utf-8').read().split()[0] if os.path.exists(shaf) else ''
     ref = {k: (SC.sha_file(os.path.join(a.ref_dir, f)) if os.path.exists(os.path.join(a.ref_dir, f)) else None) for k, f in (('PREREG', 'PREREG.txt'), ('CODE', 'CODE.sha256'))}
     cpy = os.path.join(a.ref_dir, 'capcheck_full.py'); dsrc = SC.docstring_of(cpy) if os.path.exists(cpy) else None
-    crit = os.path.join(HERE, 'SIGNOFF_CRITERIA_r3.md')
+    crit = os.path.join(HERE, 'SIGNOFF_CRITERIA_r4.md')
     R, S = check(cap, SC.sha_file(capf), sha_line, ref=ref, definitions_src=dsrc, git_order=None if a.no_git else git_order(a.ref_dir),
                  runlog=read_runlog(os.path.join(a.ref_dir, 'RUN_LOG.jsonl')), sha_file_sha=SC.sha_file(shaf) if os.path.exists(shaf) else None)
     for it, stt, msg in R.rows: print(f'[{stt}] {it}：{msg}')

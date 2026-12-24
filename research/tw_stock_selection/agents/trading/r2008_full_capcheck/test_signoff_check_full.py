@@ -165,6 +165,15 @@ class T(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as buf: rc = F.main(['--ref-dir', d, '--out', out, '--no-git', '--date', '2026-12-25'])
             self.assertEqual(rc, 0); self.assertIn('[過] F8', buf.getvalue()); self.assertIn('[提問] F6', buf.getvalue()); self.assertNotIn('簽核：通過', open(out, encoding='utf-8').read())
 
+    def test_commit_order_rule(self):
+        cap = [['ccc', '300'], ['bbb', '200']]                                      # 容量檔第一次 commit＝bbb（時間 200）
+        ok = {'capcheck_full.py': [['a1', '100']], 'CODE.sha256': [['a2', '150']], 'PREREG.txt': [['a2', '150']]}
+        self.assertTrue(F.order_verdict(ok, cap)[0])
+        self.assertFalse(F.order_verdict(dict(ok, **{'CODE.sha256': [['z', '250']]}), cap)[0])        # 定版晚於容量結果
+        self.assertFalse(F.order_verdict(dict(ok, **{'PREREG.txt': [['bbb', '200']]}), cap)[0])       # 同一個 commit
+        self.assertFalse(F.order_verdict(dict(ok, **{'capcheck_full.py': []}), cap)[0])               # 沒有紀錄
+        self.assertEqual(set(F.LOCKED_BEFORE), {'capcheck_full.py', 'CODE.sha256', 'PREREG.txt'})
+
     def test_old_checker_untouched(self):
         p = os.path.join(HERE, '..', 'r2008_capcheck', 'signoff_check.py')
         self.assertEqual(hashlib.sha256(open(p, 'rb').read()).hexdigest(), 'c584622d540ca2dc4b08b31a1ae7a358386fa6f67649d813f0eb137587d1a931')
