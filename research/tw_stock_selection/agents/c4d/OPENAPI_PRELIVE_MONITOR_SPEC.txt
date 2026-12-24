@@ -2,7 +2,8 @@ OPENAPI_PRELIVE_MONITOR_SPEC　C4-D 開放資料工具：上線前（與上線�
 ==========================================================================================================
 資料組　2026-12-24（台北）。依 DECISIONS D-322 ④；MON_C4D_OPENAPI_TRIAL3.txt（commit 1141d51a）第四節 3。
 **只寫規格，不排程、不發任何請求、不改工具**（c4d_disp_openapi.py、c4d_disp_verify_openapi.py、c4d_disp_fetch.py 都不動）。
-誰來做、怎麼排，由總監決定。
+執行者與時間（W1，總監指定）：總監於每個交易日 08:15 例行結束後檢查；證交所未取得須在 09:00 前通知。M2 在 21:30 時段結束後立即判。
+排程沒觸發也算未取得，不能只靠該時段自己的回報。
 
 〇、為什麼要監看
   - 證交所 OpenAPI 約每日台北 05:27 才更新。當天的上市公告只有「隔天 08:15」這一次機會；這次失敗就會漏收，而涵蓋表仍顯示正常（晚間兩次成功）。
@@ -11,10 +12,10 @@ OPENAPI_PRELIVE_MONITOR_SPEC　C4-D 開放資料工具：上線前（與上線�
 
 一、事件與通知
   M1　證交所 08:15 時段未取得
-      - 判定：同一台北交易日，管道 runs.jsonl 中 market＝twse、slot＝08:15 沒有 status＝ok 的列（含 blocked、fail、未執行）。
+      - 判定：同一台北交易日，管道 runs.jsonl 中 market＝twse、slot＝08:15 沒有 status＝ok 的列（含 blocked、fail、未執行、排程沒觸發）。
       - 動作（當天）：
-        - RUN_LOG 記一行「上市當日公告可能漏收：<台北日> 08:15 twse <status／http>」；
-        - 當天通知資料組與 MON；
+        - RUN_LOG 記一行「上市公告可能漏收：<前一交易日> 的公告（<台北日> 08:15 twse <status／http>）」。可能漏收的是**前一交易日**的公告，不是當天的（W2）；
+        - 09:00 前通知資料組與 MON（當天起始的處置，過了 09:00 就來不及）；
         - 資料組查上游首見時間（官方日 K 倉庫 data/meta/disposal.csv 首見、或下一次成功快照的 max_announce_date），把可能漏收的公告日列出。
       - 不重試、不改時刻；是否補救由總監裁決。
   M2　櫃買同一晚兩次都失敗
@@ -25,7 +26,8 @@ OPENAPI_PRELIVE_MONITOR_SPEC　C4-D 開放資料工具：上線前（與上線�
       - 證交所每次有新公告幾乎都會出現 api_lag（隔天才更新）。逐筆列出，說明「上游隔天 05:27 才更新」或其他原因；不得當成異常，也不得直接略過（上線步驟第四節 (5)）。
 
 二、逐日成功率表（按市場、按時段）
-  - 檔名：agents/c4d/ops/SLOT_SUCCESS_openapi.csv（上線前試窗期間另存 agents/mon_c4d_openapi/SLOT_SUCCESS_trial.csv）。
+  - 檔名：agents/c4d/ops/SLOT_SUCCESS_openapi.csv（上線前試窗期間另存 agents/c4d/ops/SLOT_SUCCESS_trial.csv）。
+    - 由資料組另行提交（W3）：排程提示只准提交正式目錄與 RUN_LOG.csv，不為此放寬排程提示。
     不放在 agents/c4d/disp_openapi_pipeline/ 內：正式目錄只能由工具自己建立與寫入（上線步驟第〇節 4）。
   - 一列＝一個（台北交易日, 市場, 時段）；每天 6 列（2 市場 × 08:15／18:30／21:30）。只附加，不改舊列。
   - 欄位：
@@ -35,7 +37,7 @@ OPENAPI_PRELIVE_MONITOR_SPEC　C4-D 開放資料工具：上線前（與上線�
     | tpe_date | 台北交易日 YYYY-MM-DD |
     | market | twse／tpex |
     | slot | 08:15／18:30／21:30 |
-    | scheduled | 1＝該時段有排定（週五與連假前規則照工具） |
+    | scheduled | 1＝該時段有排定（新工具每個交易日都是三個時段） |
     | executed | 1＝工具有執行（runs.jsonl 有該時段列） |
     | start_tpe | 實際開始台北時刻 HH:MM:SS（未執行留空） |
     | status | ok／fail／blocked／refused_duplicate／not_run |

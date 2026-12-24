@@ -4,7 +4,7 @@
   - WIN 只留 08:15 一窗，時間 09:10～09:21（附錄 A1）；C1 應為 2 個請求（附錄 A2）；
   - C6 找不到同日 08:52 snap.sh 存檔時記「資料不足」，判定為「未完成」、rc 3，不得當通過（MON_C4D_OPENAPI_TRIAL3 三之 2 C6）；
   - C8 另印一行：前一交易日 pit_gap 屬預期結果（附錄 A4）。
-  - C5、C6 只核 status ok 的請求（失敗的請求已在 C1 判不通過，沒有本文可核；舊版遇到失敗請求會在 C5 中斷）。
+  - C5、C6 只核 status ok 的請求（失敗的請求已在 C1 判不通過，沒有本文可核；舊版遇到失敗請求會在 C5 中斷）；status ok 但沒有 raw_path 者在 C5 判不通過（MON P1）。
   其餘逐行同舊版。只讀試跑目錄、snap.sh 存檔、舊 disp_pipeline/runs.jsonl；不寫任何檔、不連網。受試工具三支不改、不加重試。
 用法：python3 -I -B agents/c4d/openapi_trial3_compare.py <試跑目錄> <台北日 YYYY-MM-DD> agents/c4d/disp_openapi
 結束碼：0 本窗通過；2 待說明（見 NOTE）；3 未完成（資料不足）；1 不通過。"""
@@ -52,8 +52,10 @@ omin = min((abs((a - b).total_seconds()) for a in tp for b in old), default=None
 chk(omin is None or omin >= 60, f'C4 與同日舊工具 www.tpex.org.tw 請求最小距離 {"無紀錄" if omin is None else f"{omin/60:.1f} 分"}（≥ 1 分；同主機相鄰請求 ≥ 3.2 秒）')
 if not day:
     insufficient.append(f'MANIFEST.csv 無 {DATE} 的 snap.sh 紀錄：C6 無法比對（資料不足）')
-okreq = [r for r in req if r.get('status') == 'ok' and r.get('raw_path')]   # 失敗的請求（已在 C1 判 FAIL）沒有本文可核，C5、C6 只核成功的
+okreq = [r for r in req if r.get('status') == 'ok']   # 失敗的請求已在 C1 判 FAIL，沒有本文可核；C5、C6 只核成功的（MON P1：成功但沒有原始檔不得略過）
 for r in okreq:
+    if not r.get('raw_path'):
+        chk(False, f"C5 {r['slot']} {r['market']} status ok 但沒有 raw_path"); continue
     p = os.path.join(T, r['raw_path'])
     body = gzip.decompress(open(p, 'rb').read())
     first = open(p + '.sha256', encoding='utf-8').readline().split()[0]
@@ -61,6 +63,8 @@ for r in okreq:
 chk(not os.path.exists(O.PIPELINE_DIR), 'C7 正式目錄 agents/c4d/disp_openapi_pipeline 不存在（未寫入）')
 y = int(DATE[:4]); hol, miss = F.load_holidays([y, y + 1])
 for r in okreq:
+    if not r.get('raw_path'):
+        continue   # 已在 C5 判不通過
     rt = ts(r['start_utc'])
     cand = [t for t in day if t <= rt + dt.timedelta(minutes=60)]
     if not cand:
