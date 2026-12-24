@@ -6,14 +6,14 @@
   python3 -I -B rev_persist.py --run           正式跑：需總監放行檔 RELEASE_rev_persist.txt（已 commit），只跑一次
 
 門禁（正式跑）
-  1. 本程式、計畫 v3、放行檔都已 commit 且工作樹內無改動；
-  2. 計畫 v3 與三個資料檔（另加 U1 來源旁檔）的 sha256 與下列常數相同，不符即停；
+  1. 本程式、計畫 v3、計畫補充檔（REV_PERSISTENCE_PLAN_v3_SUPPLEMENT.md）、放行檔都已 commit 且工作樹內無改動；
+  2. 計畫 v3、補充檔與資料檔（N0、U1 gzip 與解壓後、產業別、U1 來源旁檔）的 sha256 與下列常數相同，不符即停；
   3. 放行檔 KEY=VALUE：PROGRAM=rev_persist、DECISION=D-…（須在 governance/DECISIONS.md 有唯一一列，
-     且該列含固定句「放行執行：REV-PERSIST rev_persist」）、PLAN_SHA256、CODE_SHA256（本檔的 sha256）；
-  4. 輸出資料夾 out/ 已存在即拒跑（只跑一次）。
-輸出順序：逐月、逐年、必報統計先寫檔；判定（VERDICT.json）最後才產生。
+     且該列含固定句「放行執行：REV-PERSIST rev_persist」）、PLAN_SHA256、PLAN_SUPP_SHA256、CODE_SHA256（本檔的 sha256）；
+  4. 輸出資料夾 out/ 已存在即拒跑（只跑一次）。中途當掉留下半套輸出時報總監，不自行刪除重跑。
+輸出順序：逐月、逐年、必報統計先寫檔；判定（VERDICT.json）最後才產生。兩邊逐月比對相符之前不打開 VERDICT.json。
 
-實作時對計畫文字的解讀（計畫沒寫到、兩人可能不同的地方）列在 IMPLEMENTATION_NOTES.md，正式跑前須經稽核部確認。
+實作解讀已由稽核部同意（MON_REV_PERSIST_V3.txt）並列為正式規則，見計畫補充檔；IMPLEMENTATION_NOTES.md 保留為紀錄。
 """
 import sys, re, io, gzip, json, math, hashlib, subprocess
 from pathlib import Path
@@ -24,6 +24,8 @@ H = Path(__file__).resolve().parent
 RS = H.parents[3]                      # research/tw_stock_selection
 PLAN = H.parent / 'REV_PERSISTENCE_PLAN_v3.md'
 PLAN_SHA = 'bd2b9e2ddc183fe8d55fcbd7ae29292f58deb4467a6613618bbfcbd4ea8544d1'
+SUPP = H.parent / 'REV_PERSISTENCE_PLAN_v3_SUPPLEMENT.md'
+SUPP_SHA = 'df5486ef5ccf4cd9da3fa48d1b6ace4b7924d361537c83c271a987f90c65bf9e'
 N0_PATH = Path('/home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv')
 N0_SHA = '02657e7c415783020f16255d42f66b0d40d69823fa294113557be6f4584a3898'
 U1_PATH = RS / 'agents/data_ops/dataver/REV-U1/tw_revenue_U1.csv.gz'
@@ -347,7 +349,7 @@ def release_text_ok(row):
     return re.search(r'(?<!不)放行執行：REV-PERSIST rev_persist(?![A-Za-z0-9_])', row) is not None
 
 
-def require_release(home=H, decisions=None, code_sha=None, plan_sha=PLAN_SHA, check_commit=True):
+def require_release(home=H, decisions=None, code_sha=None, plan_sha=PLAN_SHA, check_commit=True, supp_sha=None):
     f = Path(home) / 'RELEASE_rev_persist.txt'
     if not f.exists() or (check_commit and not committed(f)):
         raise Refuse('放行檔 RELEASE_rev_persist.txt 不存在或未 commit：拒絕讀取真實資料')
@@ -362,6 +364,8 @@ def require_release(home=H, decisions=None, code_sha=None, plan_sha=PLAN_SHA, ch
         raise Refuse(f"{kv['DECISION']} 的決策列不存在、不唯一，或沒有固定句「放行執行：REV-PERSIST rev_persist」")
     if kv.get('PLAN_SHA256') != plan_sha:
         raise Refuse('放行檔的 PLAN_SHA256 與計畫 v3 不符')
+    if supp_sha is not None and kv.get('PLAN_SUPP_SHA256') != supp_sha:
+        raise Refuse('放行檔的 PLAN_SUPP_SHA256 與計畫補充檔不符')
     if kv.get('CODE_SHA256') != (code_sha or sha_file(Path(__file__))):
         raise Refuse('放行檔的 CODE_SHA256 與現行程式不符')
     return kv
@@ -373,10 +377,11 @@ def check_hash(label, got, want):
 
 
 def run():
-    if not committed(Path(__file__)) or not committed(PLAN):
-        raise Refuse('本程式或計畫 v3 未 commit，或有未 commit 的改動')
+    if not committed(Path(__file__)) or not committed(PLAN) or not committed(SUPP):
+        raise Refuse('本程式、計畫 v3 或計畫補充檔未 commit，或有未 commit 的改動')
     check_hash('計畫 v3', sha_file(PLAN), PLAN_SHA)
-    kv = require_release()
+    check_hash('計畫 v3 補充檔', sha_file(SUPP), SUPP_SHA)
+    kv = require_release(supp_sha=SUPP_SHA)
     out = H / 'out'
     if out.exists():
         raise Refuse('out/ 已存在：只跑一次，拒絕重跑')
@@ -401,7 +406,7 @@ def run():
         (out / f'stats_{tag}.json').write_text(json.dumps(r['stats'], ensure_ascii=False, indent=1), encoding='utf-8')
         res[tag] = r
     # ---- 判定最後才產生
-    V = dict(provenance=dict(plan_sha256=PLAN_SHA, code_sha256=sha_file(Path(__file__)), release=kv, n0=N0_SHA, u1_raw=U1_SHA_RAW, industry=IND_SHA),
+    V = dict(provenance=dict(plan_sha256=PLAN_SHA, plan_supp_sha256=SUPP_SHA, code_sha256=sha_file(Path(__file__)), release=kv, n0=N0_SHA, u1_raw=U1_SHA_RAW, industry=IND_SHA),
              judge={}, extra={}, segments={})
     four = []
     for tag in ('N0', 'U1'):
@@ -412,9 +417,10 @@ def run():
             for nm, yv in d.items():
                 j = judge(yv); j.pop('verdict', None)          # 只報告，不給判定
                 V['extra'][f'{tag}|{g}|{nm}'] = j
+                V['segments'][f'{tag}|{g}|{nm}'] = segments(yv)   # 產業兩組與固定公司版的段值（補充檔 S14）
     V['overall'] = overall(four)
     (out / 'VERDICT.json').write_text(json.dumps(V, ensure_ascii=False, indent=1), encoding='utf-8')
-    print('完成；輸出在 out/。總判定請讀 out/VERDICT.json。')
+    print('完成；輸出在 out/。依補充檔第四節：先交逐月檔給獨立複核比對，相符之後才打開 out/VERDICT.json。')
 
 
 if __name__ == '__main__':

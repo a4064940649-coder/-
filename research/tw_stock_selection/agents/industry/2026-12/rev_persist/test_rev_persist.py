@@ -166,6 +166,12 @@ def main():
           and rp.judge(yvf({**B, 2019: .7, 2020: .7, 2021: .71, 2022: .72, 2023: .7}))['need_above'] == 5)
     check('T12 年值不足 2 個 → 分不出來', rp.judge(yvf({2008: 1.0, 2019: 2.0}))['verdict'] == '分不出來')
     check('T12 中位數：偶數個取中間兩個平均', rp.median([4, 1, 3, 2]) == 2.5 and rp.median([3, 1, 2]) == 2)
+    # ---- T12b 段值：只用列入判定的年份；沒有年值的段回傳 None（產業分組與固定公司版也用這個函式）
+    sg = rp.segments(yvf({2008: 1.0, 2010: 3.0, 2016: 5.0, 2019: 7.0, 2020: 9.0}, months_={2020: 6}))
+    check('T12b 段值手算：2008～2012＝2、2013～2018＝5、2019～2026＝7（2020 只有 6 個月不計）',
+          sg == {'2008～2012': 2.0, '2013～2018': 5.0, '2019～2026': 7.0})
+    sg0 = rp.segments(yvf({2008: 1.0, 2009: 2.0}))
+    check('T12b 沒有年值的段回傳 None', sg0['2008～2012'] == 1.5 and sg0['2013～2018'] is None and sg0['2019～2026'] is None)
     # ---- T13 總判定四格邏輯
     S_, N_, X_ = '看到差異', '沒有看到差異', '分不出來'
     check('T13 四個都看到差異才算', rp.overall([S_] * 4) == S_ and rp.overall([S_, S_, S_, X_]) == X_ and rp.overall([S_, S_, S_, N_]) == X_)
@@ -189,8 +195,10 @@ def main():
         check('T15 沒有放行檔 → 拒絕', refused())
         dec = td / 'DEC.md'
         dec.write_text('| 2026-12-25 | D-999 | 放行執行：REV-PERSIST rev_persist。 | 總監 |\n', encoding='utf-8')
-        (td / 'RELEASE_rev_persist.txt').write_text('PROGRAM=rev_persist\nDECISION=D-999\nPLAN_SHA256=aaa\nCODE_SHA256=bbb\n', encoding='utf-8')
+        (td / 'RELEASE_rev_persist.txt').write_text('PROGRAM=rev_persist\nDECISION=D-999\nPLAN_SHA256=aaa\nPLAN_SUPP_SHA256=sss\nCODE_SHA256=bbb\n', encoding='utf-8')
         check('T15 放行檔齊全且雜湊相符 → 通過', not refused(decisions=dec, code_sha='bbb', plan_sha='aaa'))
+        check('T15 補充檔雜湊相符 → 通過', not refused(decisions=dec, code_sha='bbb', plan_sha='aaa', supp_sha='sss'))
+        check('T15 補充檔雜湊不符 → 拒絕', refused(decisions=dec, code_sha='bbb', plan_sha='aaa', supp_sha='ttt'))
         check('T15 計畫雜湊不符 → 拒絕', refused(decisions=dec, code_sha='bbb', plan_sha='zzz'))
         check('T15 程式雜湊不符 → 拒絕', refused(decisions=dec, code_sha='ccc', plan_sha='aaa'))
         dec.write_text('| 2026-12-25 | D-999 | 不放行執行：REV-PERSIST rev_persist | 總監 |\n', encoding='utf-8')
