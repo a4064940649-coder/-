@@ -321,14 +321,14 @@ def synth(outdir):
     yr = np.array([m.year for m in M])
     chk['mask2013'] = bool(np.all(np.isnan(D[yr == 2013])))
     chk['no_score_2013_to_2015'] = bool(np.all(np.isnan(S[(yr >= 2013) & (yr <= 2015)])))
-    hits = 0
+    hits = 0; tries = 0
     for t in (100, 200, 230):
         for j in range(5):
             W = D[t - 24:t, j]
             if np.all(np.isfinite(W)) and np.isfinite(D[t, j]):
                 mu = math.fsum(W) / 24; sd = math.sqrt(math.fsum((w - mu) ** 2 for w in W) / 23)
-                hits += abs(S[t, j] - (D[t, j] - mu) / sd) < 1e-9
-    chk['surge_direct_n'] = hits
+                tries += 1; hits += abs(S[t, j] - (D[t, j] - mu) / sd) < 1e-9
+    chk['surge_direct_n'] = int(hits); chk['surge_direct_tries'] = tries; chk['surge_direct_all'] = bool(tries > 0 and hits == tries)
     R2 = Rv.copy(); R2[:, 0] = 1000.0 + 12 * np.arange(len(M))                                    # D 恆為 144 → σ=0
     chk['sigma_zero_no_score'] = bool(np.all(np.isnan(surge(M, R2)[1][:, 0])))
     pop = (MK == 'sii') & np.isfinite(S)
@@ -356,7 +356,7 @@ def synth(outdir):
     chk['verdict_not_seen'] = verdict(dict(base, diff=0.4)) == '沒有看到差異'
     chk['verdict_unclear_noB2'] = verdict(dict(base, mean_B2=None)) == '分不出來'
     chk['verdict_insufficient'] = verdict({'insufficient': True}) == '分不出來'
-    chk = {k: (bool(v) if isinstance(v, (bool, np.bool_)) else v) for k, v in chk.items()}
+    chk = {k: (bool(v) if isinstance(v, (bool, np.bool_)) else (int(v) if isinstance(v, np.integer) else v)) for k, v in chk.items()}
     json.dump(chk, open(outdir / 'synth_checks.json', 'w'), ensure_ascii=False, indent=1)
     print(json.dumps(chk, ensure_ascii=False))
 
