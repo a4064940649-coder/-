@@ -462,9 +462,16 @@ def require_release(name, frozen_sha=None):
     kv = dict(ln.strip().split('=', 1) for ln in f.read_text(encoding='utf-8').splitlines() if '=' in ln)
     if kv.get('PROGRAM') != name or not kv.get('DECISION', '').startswith('D-'):
         raise Refuse(f'{name}：放行檔的 PROGRAM／DECISION 欄不符')
-    dec = (RS / 'governance' / 'DECISIONS.md').read_text(encoding='utf-8')
-    if f"| {kv['DECISION']} |" not in dec:
-        raise Refuse(f'{name}：DECISIONS.md 沒有 {kv["DECISION"]}')
+    decf = RS / 'governance' / 'DECISIONS.md'
+    if not committed(decf):
+        raise Refuse(f'{name}：governance/DECISIONS.md 有未 commit 的改動')
+    rows = [ln for ln in decf.read_text(encoding='utf-8').splitlines() if f"| {kv['DECISION']} |" in ln]
+    if len(rows) != 1:
+        raise Refuse(f'{name}：DECISIONS.md 沒有唯一的 {kv["DECISION"]} 列')
+    if not all(w in rows[0] for w in ('R2008', '放行', name)):
+        raise Refuse(f'{name}：{kv["DECISION"]} 的決策文字沒有同時含「R2008」「放行」「{name}」（MON R3）')
+    if name == 'holdout' and not str(kv.get('N_UPPER', '')).strip().isdigit():
+        raise Refuse('holdout：放行檔缺 N_UPPER 或不是整數（MON R3）')
     if kv.get('CODE_SHA256') != sha(H / 'CODE.sha256'):
         raise Refuse(f'{name}：放行檔的 CODE_SHA256 與現行 CODE.sha256 不符')
     if frozen_sha is not None and kv.get('FROZEN_SHA256') != frozen_sha:
@@ -493,21 +500,37 @@ def read_frozen():
     return dict(frozen=(None if fz in (None, '無') else fz), sigma_star=(float(kv['SIGMA_STAR']) if kv.get('SIGMA_STAR') else None), sha256=sha(f), raw=kv)
 
 
-def rescaled_holdout(T, P, U, Z, cell, cap, shift, h0, cost='strict', block=None, passes=2, max_passes=6, tol=0.01):
+def rescaled_holdout(T, P, U, Z, cell, cap, shift, h0, cost='strict', block=None, judge_path=True, run=None, version='v3'):
     """PREREG 3.2：保留窗重新起跑——起始資金縮放使 h0（2018-12-28）收盤淨值＝名目資金 cap；訊號與持股狀態沿用 h0 收盤後。
-       做法（寫死）：先以 cap 起跑得 nav(h0)，起始資金改為 cap×cap÷nav(h0) 再跑（共 passes 次），最後把淨值除以 nav(h0) 再乘 cap，
-       使 h0 當天恰為 cap（整股取整會讓第二次的 nav(h0) 與 cap 略有差，殘差記在回傳值）。回傳 (保留窗淨值 Series（h0 起）, 殘差比, 最後一次的 run)。"""
-    c0 = cap; r = None; n = 0
-    while True:
-        r = run_cell(T, P, U, Z, cell, c0, shift, cost=cost, block=block)
-        v = float(r.nav.loc[h0]); n += 1
-        if n >= passes and abs(v / cap - 1) <= tol:
+       事前寫死（MON R8、D-331）：最多縮放 6 次（c_{n+1}＝c_n×cap÷nav_n(h0)），取 |nav(h0)÷cap−1| 最小的一次；
+       誤差 > ±1% 的路徑照用、回傳旗標供報告逐條列出；**判定路徑**誤差 > ±5% 才停下報總監（Refuse）。
+       最後把淨值除以 nav(h0) 再乘 cap，h0 當天恰為 cap。run＝(cell, 起始資金, shift, cost, block, version) → 物件（.nav）；預設用 run_cell。
+       回傳 (保留窗淨值 Series（h0 起）, 誤差, 該次 run, 縮放次數, 誤差是否 > 1%)。"""
+    if run is None:
+        def run(cell_, c0_, s_, cost='strict', block=None, version='v3'):
+            if version != 'v3':
+                T._set_version(version)
+            try:
+                return run_cell(T, P, U, Z, cell_, c0_, s_, cost=cost, block=block)
+            finally:
+                if version != 'v3':
+                    T._set_version('v3')
+    c0 = cap; best = None
+    for n in range(1, 7):
+        r = run(cell, c0, shift, cost=cost, block=block, version=version)
+        v = float(r.nav.loc[h0]); err = v / cap - 1
+        if best is None or abs(err) < abs(best[1]):
+            best = (r, err, n)
+        else:
+            del r
+        if abs(err) <= 1e-9:
             break
-        if n >= max_passes:
-            raise Refuse(f'保留窗縮放 {max_passes} 次後誤差仍 {v / cap - 1:+.4f} 超過 ±{tol:.0%}（MON 六之 (2)）：停下報總監')
         c0 = c0 * cap / v
+    r, err, n = best
+    if judge_path and abs(err) > 0.05:
+        raise Refuse(f'判定路徑保留窗縮放 6 次後最小誤差 {err:+.4f} 超過 ±5%（MON R8）：停下報總監')
     hn = r.nav.loc[h0:] / float(r.nav.loc[h0]) * cap
-    return hn, float(r.nav.loc[h0]) / cap - 1, r
+    return hn, float(err), r, int(n), bool(abs(err) > 0.01)
 
 
 def bear_dd(nav, a, b):
@@ -604,3 +627,98 @@ def cap_category(P, t, j, free):
     if o >= P.LIMUP[t, j] - 1e-9:
         return 'limup'
     return None
+
+
+def kcheck_gate(modes=('k1k2', 'k3')):
+    """MON D7、R5、建議 3：K 驗收結果檔已 commit、ok＝true、CODE 雜湊與現行相同。"""
+    code = sha(H / 'CODE.sha256')
+    for m in modes:
+        f = H / f'K_CHECKS_{m}.json'
+        if not f.exists() or not committed(f):
+            raise Refuse(f'{f.name} 不存在或未 commit')
+        x = json.loads(f.read_text())
+        if x.get('ok') is not True or x.get('provenance', {}).get('CODE_sha256') != code:
+            raise Refuse(f'{f.name} 未通過或程式雜湊與現行 CODE.sha256 不同（改過程式要重跑 K 驗收）')
+
+
+def refuse_if_exists(*files):
+    """MON R2（K5）：結果檔已存在就拒跑（與 RUN_LOG 兩道都要有）。"""
+    for f in files:
+        if Path(f).exists():
+            raise Refuse(f'{Path(f).name} 已存在：只跑一次（K5）')
+
+
+def run_log_end_of(step):
+    """RUN_LOG 中某步驟「結束」列記錄的輸出雜湊（MON R4）；沒有則 Refuse。"""
+    rows = [json.loads(x) for x in RUN_LOG.read_text(encoding='utf-8').splitlines() if x.strip()] if RUN_LOG.exists() else []
+    e = [r for r in rows if r['step'] == step and r['event'] == 'end']
+    if len(e) != 1:
+        raise Refuse(f'RUN_LOG 沒有唯一的 {step} 結束列')
+    return e[0]['outputs']
+
+
+def log_event(step, **kw):
+    """不設限的紀錄（k_checks 每次執行，含失敗；MON 建議 2）。"""
+    import datetime
+    rec = dict(step=step, event='record', utc=datetime.datetime.utcnow().isoformat(timespec='seconds') + 'Z', **kw)
+    with open(RUN_LOG, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(rec, ensure_ascii=False, default=str) + '\n')
+
+
+def dry_dir(prog):
+    """MON 建議 1：每次乾跑用自己的子目錄（程式名＋程序號），結束時只刪自己的。"""
+    import os
+    d = WORK / 'dry' / f'{prog}_{os.getpid()}'
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+# ---------------------------------------------------------------- 9. 滾動推進的純函式（wf.py、k_checks 用；可單元測試，MON R7 b）
+def wf_dispatch(choice, year):
+    """年 y 的訊號用哪一格：choice[y]；None（CUR 年）→ 名單清空、續抱集合空（＝全部賣出、錢進 0050）。"""
+    c = choice.get(year)
+    return ('CUR', dict(targets=[], keep=[])) if c is None else ('CELL', c)
+
+
+def wf_satw_force(IDX, exec_ts, choice, first_year=2013, init=0.7):
+    """時變衛星比例 SW[t] 與強制拉底倉日 FORCE：每年（≥ first_year）第一個換股執行日起換成該年格的衛星比例（CUR 年＝0.0），那一天不看 ±10% 帶寬。"""
+    IDX = pd.DatetimeIndex(IDX)
+    SW = np.full(len(IDX), init); firsts = {}
+    for t in sorted(int(x) for x in exec_ts):
+        firsts.setdefault(IDX[t].year, t)
+    cur = init
+    for t in range(len(IDX)):
+        y = IDX[t].year
+        if y >= first_year and y in firsts and t >= firsts[y]:
+            c = choice.get(y)
+            cur = 0.0 if c is None else D_SATW[c.split('-')[3]]
+        SW[t] = cur
+    return SW, frozenset(t for y, t in firsts.items() if y >= first_year)
+
+
+# ---------------------------------------------------------------- 10. N_upper 與 DSR 判定（MON R9、D-333 ④）
+def ledger_N_upper():
+    """帳尾 N_upper：帳本沒有獨立欄位，各列在「對帳備註」寫「N_upper：舊→新」。由帳尾往前找第一個這種寫法，取箭頭後的數字。"""
+    import csv, re
+    with open(RS / 'governance' / 'trial_registry.csv', encoding='utf-8') as f:
+        rows = list(csv.DictReader(f))
+    pat = re.compile(r'N_upper[^0-9→]{0,8}([\d,]+)\s*→\s*([\d,]+)')
+    for r in reversed(rows):
+        m = pat.findall(r.get('對帳備註', '') or '')
+        if m:
+            return int(m[-1][1].replace(',', '')), r['序']
+    raise Refuse('帳本找不到 N_upper 的記錄')
+
+
+def dsr_pass(dsr_full, dsr_upper, th=0.95):
+    """PREREG 第 290 行、D-012、MT_SPEC 2.4：N 與 N_upper 兩種 DSR 都 ≥ 0.95 才算過。"""
+    return bool(dsr_full >= th and dsr_upper >= th)
+
+
+def verdict_status(*conds):
+    """MON H6：任一 False → 不通過；有 None（暫定）且其餘 True → 暫定；全 True → 通過。"""
+    if any(c is False for c in conds):
+        return '不通過'
+    if any(c is None for c in conds):
+        return '暫定'
+    return '通過'

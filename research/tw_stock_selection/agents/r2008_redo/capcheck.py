@@ -35,7 +35,7 @@ sys.path.insert(0, str(H))
 import r2008lib as R                                    # noqa: E402
 
 DRY = '--dry' in sys.argv
-OUTDIR = (R.WORK / 'dry') if DRY else H
+OUTDIR = R.dry_dir('capcheck') if DRY else H
 OUT = OUTDIR / ('CAPCHECK_dry.json' if DRY else 'CAPCHECK.json')
 rss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
 t_all = time.time()
@@ -45,8 +45,8 @@ R.check_prereg()
 R.check_data()
 if not DRY:
     R.check_code()
-    if OUT.exists():
-        raise R.Refuse('CAPCHECK.json 已存在：只跑一次')
+    R.refuse_if_exists(OUT)
+    R.kcheck_gate(('k1k2', 'k3'))                       # MON 建議 3：K1～K3 通過後才做容量檢核
 OUTDIR.mkdir(parents=True, exist_ok=True)
 
 R.set_div('U1')
@@ -75,7 +75,7 @@ for f in sorted((R.RS / 'raw' / 'tsd_extra_new' / '7e6e6ed4' / 'daily_early').gl
 e50_early = pd.concat(early).assign(date=lambda x: pd.to_datetime(x['date'])).set_index('date')['close'].astype(float).sort_index() if early else pd.Series(dtype=float)
 E50RAW = pd.concat([e50_early[e50_early.index < pd.Timestamp('2015-01-05')], e50[e50.index >= pd.Timestamp('2015-01-05')]]).sort_index()
 E50RAW = E50RAW[~E50RAW.index.duplicated(keep='last')].reindex(IDX).ffill()
-SER = (R.WORK / 'dry' / 'series') if DRY else (H / 'series')
+SER = (OUTDIR / 'series') if DRY else (H / 'series')
 SER.mkdir(parents=True, exist_ok=True)
 E50F = SER / 'capcheck_e50raw.csv'
 pd.DataFrame({'close': E50RAW}).to_csv(E50F, float_format='%.4f')
@@ -230,5 +230,5 @@ if DRY:
     assert set(x['cells']) == set(cells) and all(len(v['paths']) == len(paths) for v in x['cells'].values())
     txt = OUT.read_text()
     assert '"nav' not in txt
-    shutil.rmtree(R.WORK / 'dry', ignore_errors=True)
+    shutil.rmtree(OUTDIR, ignore_errors=True)
     print('dry ok (output removed)')

@@ -29,8 +29,7 @@ for f in ('FROZEN.txt', 'DEV_RESULTS.json'):
     if not R.committed(H / f):
         raise R.Refuse(f'K5：{f} 尚未 commit')
 REL = R.require_release('p_seg', frozen_sha=FZ['sha256'])['DECISION']
-if OUT.exists():
-    raise R.Refuse('P_SEG_RESULTS.json 已存在：只跑一次')
+R.refuse_if_exists(OUT)
 assert PER.CASE == 'B' and PER.P_UNIVERSE == '上市'
 if FZ['frozen'] is None:
     OUT.write_text(json.dumps(dict(frozen=None, note='凍結「無」：P 段不跑', release=REL), ensure_ascii=False, indent=1))

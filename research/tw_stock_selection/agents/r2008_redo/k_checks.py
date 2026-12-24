@@ -8,7 +8,11 @@
         另：wf.py 的時變底倉引擎在底倉固定時與 simulate_lt 逐位相同（現行格、100 萬、位移 0）。
   python3 -I -B k_checks.py --k3       除權息 DIV-U1：K3 開發窗不讀之後的資料——把 DEV_END 之後的面板價格與 DEV_END 所在月以後的營收換成亂數，
         (a) A1、A2、A3 三種分數在開發窗用得到的月份（訊號日 ≤ DEV_END）逐位不變；(b) 現行格與 A3-B2-C1-D1（MON D7）主跑（200 萬、位移 0）的開發窗每日淨值、σ*、s 逐位不變。
-  python3 -I -B k_checks.py --k3wf     MON H10：滾動推進每一折（Y＝2012～2025，2018 除外）——全期跑的主跑淨值切到 Y，與「面板截斷到 Y」跑的淨值逐位相同（現行格、A3-B2-C1-D1）。
+  python3 -I -B k_checks.py --k3wf     MON H10、R5：**保留窗結果 commit 之後才准跑**（含保留窗）；wf.py 以本檔為門禁。
+        (a) 滾動推進每一折（Y＝2012～2025，2018 除外）——全期跑的主跑淨值切到 Y，與「面板截斷到 Y」跑的淨值逐位相同（現行格、A3-B2-C1-D1）；
+        (b) MON R7 c：每年都選現行格、不強制拉底倉時，串接帳戶（simulate_wf）與同日開張的現行帳戶逐位相同；
+        (c) MON R7 b 的引擎層檢查：換格 D1→D2→CUR→D1（2013～2016），每年第一個換股日收盤後底倉簿記 B÷淨值＝新格水位、CUR 年第一個換股日後持股 0 檔；
+            FORCE 只含各年第一個換股執行日。只輸出布林值。
 輸出：agents/r2008_redo/K_CHECKS_<mode>.json（布林值、差異筆數、最大差；記 CODE、DEPS 雜湊；MON D7：dev.py 讀它當門禁，須 commit）。"""
 import sys, json, time, resource, gc, functools
 from pathlib import Path
@@ -129,6 +133,8 @@ elif MODE == '--k3':
     res['K3_perturbed_arrays'] = sorted(saved); res['K3_revenue_months_from'] = str(pd.Period(d1, 'M'))
     res['ok'] = bool(all(res['K3_scores'].values()) and all(all(v.values()) for v in res['K3_cells'].values()))
 else:
+    if not ((H / 'HOLDOUT_RESULTS.json').exists() and R.committed(H / 'HOLDOUT_RESULTS.json')):
+        raise R.Refuse('MON R5：--k3wf 要在保留窗結果 commit 之後才跑')
     R.set_div('U1')
     T = R.engine()
     R.check_deps()
@@ -145,8 +151,51 @@ else:
         Pt, Ut = R.truncate(P0, U0, end)
         res['K3wf'][str(Y)] = {c: bool(np.array_equal(full[c].loc[:end].to_numpy(), R.run_cell(T, Pt, Ut, Z, c, *R.MAIN).nav.to_numpy())) for c in CK}
         gc.collect()
-    res['ok'] = bool(all(all(v.values()) for v in res['K3wf'].values()))
+    src = (H / 'wf.py').read_text(encoding='utf-8')
+    PATCH = eval(src[src.index('PATCH = ['):src.index(']\n\n\ndef build_engine') + 1].split('=', 1)[1])
+    s_ = T._SRC
+    for a, b in PATCH:
+        assert s_.count(a) == 1; s_ = s_.replace(a, b)
+    G = dict(T._G); exec(compile(s_, '<wf>', 'exec'), G); SIMWF = G['simulate_wf']
+    from types import SimpleNamespace
+    t_start = int(np.searchsorted(IDX.values, np.datetime64(IDX[IDX.year == 2012][-1]), side='right')) - 1
+    Q = SimpleNamespace(**vars(P0)); Q.t0 = t_start
+    cur_nav = R.run_cell(T, Q, U0, Z, R.CURRENT, *R.MAIN).nav
+    ch = R.run_cell(T, Q, U0, Z, R.CURRENT, *R.MAIN, sim=functools.partial(SIMWF, SWv=np.full(P0.T, 0.7), FORCE=frozenset())).nav
+    res['R7c_all_current_no_force_equals_current'] = bool(np.array_equal(ch.to_numpy(), cur_nav.to_numpy()))
+    choice = {2013: 'A1-B1-C3-D1', 2014: 'A1-B1-C3-D2', 2015: None, 2016: 'A1-B1-C3-D1'}
+    choice.update({y: 'A1-B1-C3-D1' for y in range(2017, 2027)})
+
+    def disp():
+        sels = {}
+
+        def sel(ctx):
+            kind, v = R.wf_dispatch(choice, ctx.date.year)
+            if kind == 'CUR':
+                return v
+            if v not in sels:
+                a, b, cc, d = v.split('-'); sels[v] = R.make_selector(Z[a], Q, U0, b, cc)
+            return sels[v](ctx)
+        return sel
+    S2, _, _ = T._signal(Q, U0, T.surge_rt('B2'), 0, disp())
+    ex = [int(x['k']) + 1 for x in S2['info'] if int(x['k']) + 1 < P0.T]
+    SW, FORCE = R.wf_satw_force(IDX, ex, choice)
+    rr = R.run_cell(T, Q, U0, Z, R.CURRENT, *R.MAIN, selector=disp(), sim=functools.partial(SIMWF, SWv=SW, FORCE=FORCE))
+    Bs = rr.st['B'].reindex(IDX); nv = rr.nav.reindex(IDX)
+    npos = T.K.npos_series(Q, rr.lg).reindex(IDX)
+    firsts = {}
+    for t in sorted(ex):
+        firsts.setdefault(IDX[t].year, t)
+    lv = {}
+    for y in (2013, 2014, 2015, 2016):
+        t = firsts[y]
+        lv[str(y)] = bool(npos.iloc[t] == 0) if y == 2015 else bool(abs(float(Bs.iloc[t]) / float(nv.iloc[t]) - (1 - SW[t])) < 1e-6)
+    res['R7b_engine_level'] = lv
+    res['R7b_force_only_first_exec_days'] = bool(FORCE == frozenset(t for y, t in firsts.items() if y >= 2013))
+    res['ok'] = bool(all(all(v.values()) for v in res['K3wf'].values()) and res['R7c_all_current_no_force_equals_current'] and all(lv.values())
+                     and res['R7b_force_only_first_exec_days'])
 res['provenance'] = R.provenance()
 res['runtime_s'] = round(time.time() - t_all, 1); res['maxrss_mb'] = rss()
 OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1))
+R.log_event(f'k_checks_{MODE.strip("-")}', ok=res.get('ok'), out_sha256=R.sha(OUT))     # MON 建議 2：失敗也留紀錄
 print(json.dumps({k: v for k, v in res.items() if k in ('ok', 'runtime_s', 'maxrss_mb')}, ensure_ascii=False))

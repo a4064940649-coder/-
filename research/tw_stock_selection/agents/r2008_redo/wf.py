@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """R2008 逐年滾動推進（PREREG 第六節；只跑一次）。只描述，不作通過判定（6.4）。
   python3 -I -B wf.py                正式跑：需放行檔 RELEASE_wf.txt（MON H1）
-  python3 -I -B wf.py --dry          K4／MON H8：不載入面板，淨值與容量紀錄換成亂數（R.dry_seed，可重現）；輸出 scratchpad/r2008/dry，檢查後刪除
+  python3 -I -B wf.py --dry          K4／MON H8：不載入面板，淨值與容量紀錄換成亂數（R.dry_seed，可重現）；輸出 scratchpad/r2008/dry/wf_<程序號>，檢查後刪除
+  python3 -I -B wf.py --dry --trend  MON R7 a：有正向趨勢的合成資料（2013～2018 A1 各格、2019 起 A2 各格有正漂移），斷言有折選到格、有折為 CUR、相鄰折有換格
   python3 -I -B wf.py --selftest     不算任何報酬：只檢查補丁後引擎的原始碼替換點
 門禁（K5、K9）：PERIODS、PREREG、資料版本、CODE.sha256、DEPS.sha256；FROZEN、DEV_RESULTS、HOLDOUT_RESULTS 都已 commit（6.0：排在保留窗之後）；放行檔；RUN_LOG。
 除權息主口徑 DIV-U1；全期連續面板。每一折的「不讀之後資料」另由 k_checks.py --k3wf 驗（MON H10）。
@@ -55,7 +56,7 @@ if '--selftest' in sys.argv:
     sys.exit(0)
 
 DRY = '--dry' in sys.argv
-OD = (R.WORK / 'dry') if DRY else H
+OD = R.dry_dir('wf') if DRY else H
 OD.mkdir(parents=True, exist_ok=True)
 OUT = OD / 'WF_RESULTS.json'
 rss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
@@ -71,6 +72,8 @@ if not DRY:
     for f in ('FROZEN.txt', 'DEV_RESULTS.json', 'HOLDOUT_RESULTS.json'):
         if not (H / f).exists() or not R.committed(H / f):
             raise R.Refuse(f'K5：{f} 尚未 commit（wf.py 排在保留窗結果 commit 之後）')
+    R.refuse_if_exists(OUT, H / 'WF_NAVS.csv.gz')
+    R.kcheck_gate(('k1k2', 'k3', 'k3wf'))              # MON R5
     REL = R.require_release('wf', frozen_sha=FZ['sha256'])['DECISION']
     R.set_div('U1')
     T = R.engine()
@@ -122,24 +125,15 @@ if not DRY:
             sels = {}
 
             def sel(ctx):
-                c = choice.get(ctx.date.year)
-                if c is None:
-                    return dict(targets=[], keep=[])
-                if c not in sels:
-                    a, b, cc, d = c.split('-'); sels[c] = R.make_selector(Z[a], Q, U, b, cc)
-                return sels[c](ctx)
+                kind, v = R.wf_dispatch(choice, ctx.date.year)
+                if kind == 'CUR':
+                    return v
+                if v not in sels:
+                    a, b, cc, d = v.split('-'); sels[v] = R.make_selector(Z[a], Q, U, b, cc)
+                return sels[v](ctx)
             return sel
         S2, _, _ = T._signal(Q, U, T.surge_rt('B2'), s, dispatcher())
-        SW = np.full(P.T, 0.7); FORCE = set(); firsts = {}
-        for t in sorted(int(x['k']) + 1 for x in S2['info'] if int(x['k']) + 1 < P.T):
-            firsts.setdefault(IDX[t].year, t)
-        curw = 0.7
-        for t in range(P.T):
-            y = IDX[t].year
-            if y in firsts and t >= firsts[y]:
-                c = choice.get(y); curw = 0.0 if c is None else R.D_SATW[c.split('-')[3]]
-            SW[t] = curw
-        FORCE = frozenset(t for y, t in firsts.items() if y >= 2013)
+        SW, FORCE = R.wf_satw_force(IDX, [int(x['k']) + 1 for x in S2['info'] if int(x['k']) + 1 < P.T], choice)
         r = R.run_cell(T, Q, U, Z, R.CURRENT, cap, s, selector=dispatcher(), sim=functools.partial(SIMWF, SWv=SW, FORCE=FORCE))
         c_nav = r.nav.copy(); del r
         r = R.run_cell(T, Q, U, Z, R.CURRENT, cap, s)
@@ -153,8 +147,16 @@ else:
     FZ = dict(frozen='A2-B1-C3-D2', sha256='dry')
     SIMWF_SHA = 'dry'
 
+    TREND = '--trend' in sys.argv
+
     def cap_run(cell, cap, s):
         g = R.dry_seed(R.CELLS.index(cell) + 1, R.PATHS.index((cap, s)) + 1)
+        if TREND:
+            yr = IDX.year[1:]; a = cell.split('-')[0]
+            mu = np.where((a == 'A1') & (yr >= 2013) & (yr <= 2018), 0.002, 0.0) + np.where((a == 'A2') & (yr >= 2019), 0.004, 0.0)
+            nav = pd.Series(cap * np.exp(np.r_[0, np.cumsum(mu + g.normal(0.0, 0.006, len(IDX) - 1))]), index=IDX)
+            ex = list(range(30, len(IDX), 21))
+            return nav, {t: float(g.uniform(0.65, 1.0)) for t in ex}, {t: float(g.uniform(0.85, 1.0)) for t in ex}, {t: True for t in ex}
         nav = pd.Series(cap * np.exp(np.r_[0, np.cumsum(g.normal(0.0004, 0.013, len(IDX) - 1))]), index=IDX)
         ex = list(range(30, len(IDX), 21))
         return nav, {t: float(g.uniform(0.62, 1.0)) for t in ex}, {t: float(g.uniform(0.6, 1.0)) for t in ex}, {t: bool(g.uniform() > 0.1) for t in ex}
@@ -276,7 +278,12 @@ if not DRY:
 else:
     x = json.loads(OUT.read_text())
     assert len(x['folds']) == 14 and x['folds']['2018']['selected'] == FZ['frozen']
+    if '--trend' in sys.argv:
+        sel_ = [x['folds'][k]['selected'] for k in sorted(x['folds']) if k != '2018']
+        assert any(v is None for v in sel_) and any(v is not None for v in sel_), 'R7 a：沒有同時出現「選到格」與 CUR'
+        seq = [x['folds'][k]['selected'] for k in sorted(x['folds'])]
+        assert any(a_ and b_ and a_ != b_ for a_, b_ in zip(seq, seq[1:])), 'R7 a：相鄰折沒有換格'
     print('DRY SUMMARY', json.dumps(dict(folds={k: v['gid'] for k, v in x['folds'].items()}, WFE_all=x['WFE_all'].get('wfe_mean'),
                                          oos_start=x['WFE_all'].get('oos_start'), lagging=x['clearly_lagging'], content_sha256=R.hashlib.sha256(json.dumps({k: v for k, v in x.items() if k not in ('runtime_s', 'maxrss_mb')}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()), ensure_ascii=False))
-    OUT.unlink(); nf.unlink()
+    shutil.rmtree(OD, ignore_errors=True)
     print('dry ok (output removed)')

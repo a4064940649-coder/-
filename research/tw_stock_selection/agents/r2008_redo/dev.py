@@ -36,7 +36,7 @@ SENSF = '--sens-final' in ARGS
 assert DRY or FINAL or SENSF or PART in ('U1', 'N0', 'MASK'), __doc__
 rss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
 t_all = time.time()
-WD = R.WORK / ('dry' if DRY else 'dev')
+WD = R.dry_dir('dev') if DRY else (R.WORK / 'dev')
 WD.mkdir(parents=True, exist_ok=True)
 PER = R.read_periods()
 R.check_prereg()
@@ -83,20 +83,17 @@ def capacity_gate():
     txt = so.read_text(encoding='utf-8')
     if h not in txt or '簽核：通過' not in txt or '職位：交易研究員' not in txt:
         raise R.Refuse('MON D3：簽核檔沒有「簽核：通過」「職位：交易研究員」與容量檔雜湊')
+    pv = R.provenance()
+    for k in ('CODE_sha256', 'DEPS_sha256'):
+        if cap.get('provenance', {}).get(k) != pv[k]:
+            raise R.Refuse(f'MON R1：容量檔的 {k} 與現行不同（容量檢核後改過程式）')
     if sum(v['capacity_unexecutable'] for v in cap['cells'].values()) == 36:
         raise R.Refuse('36 格全部被標「容量不可執行」：本題停在 0 格（PREREG 四之二、第十節）')
     return capf, so, cap
 
 
 def kcheck_gate():
-    code = R.sha(H / 'CODE.sha256')
-    for m in ('k1k2', 'k3'):
-        f = H / f'K_CHECKS_{m}.json'
-        if not f.exists() or not R.committed(f):
-            raise R.Refuse(f'MON D7：{f.name} 不存在或未 commit')
-        x = json.loads(f.read_text())
-        if x.get('ok') is not True or x.get('provenance', {}).get('CODE_sha256') != code:
-            raise R.Refuse(f'MON D7：{f.name} 未通過或程式雜湊與現行 CODE.sha256 不同（改過程式要重跑 K 驗收）')
+    R.kcheck_gate(('k1k2', 'k3'))
 
 
 # ================================================================ 部分執行（--part）
@@ -105,6 +102,7 @@ def run_part(tag, fake=None):
     out = SERD / f'dev_part_{tag}.json'
     step = f'dev_part_{tag}'
     if fake is None:
+        R.refuse_if_exists(out, SERD / f'dev_{tag}_r.csv.gz', SERD / f'dev_{tag}_d.csv.gz')
         R.set_div('N0' if tag == 'N0' else 'U1')
         T = R.engine()
         R.check_deps()
@@ -158,7 +156,19 @@ def run_part(tag, fake=None):
 
 
 def load_part(tag):
+    if not DRY:                                          # MON R4：輸出檔雜湊＝RUN_LOG 結束列；除權息版本要對
+        rec = R.run_log_end_of(f'dev_part_{tag}')
+        for fn in (f'dev_part_{tag}.json', f'dev_{tag}_r.csv.gz', f'dev_{tag}_d.csv.gz'):
+            if rec.get(fn) != R.sha(SERD / fn):
+                raise R.Refuse(f'MON R4：{fn} 與 RUN_LOG 結束列記錄的雜湊不同')
     x = json.loads((SERD / f'dev_part_{tag}.json').read_text())
+    if not DRY:
+        if x['provenance']['div'] != ('N0' if tag == 'N0' else 'U1'):
+            raise R.Refuse(f'MON R4：{tag} 部分的除權息版本 {x["provenance"]["div"]} 不對')
+        pv = R.provenance()
+        for k in ('CODE_sha256', 'DEPS_sha256'):
+            if x['provenance'][k] != pv[k]:
+                raise R.Refuse(f'MON D6：{tag} 部分的 {k} 與現行不同（程式改過）')
     rr = pd.read_csv(SERD / f'dev_{tag}_r.csv.gz', index_col=0, parse_dates=True)
     dd = pd.read_csv(SERD / f'dev_{tag}_d.csv.gz', index_col=0, parse_dates=True)
     return x, rr, dd
@@ -273,6 +283,8 @@ else:
     if PART == 'U1':
         run_part('U1')
     elif FINAL:
+        R.refuse_if_exists(H / 'FROZEN.txt', H / 'FROZEN.sha256', H / 'DEV_RESULTS.json')
+        R.check_deps(strict_modules=False)
         R.run_log_start('dev_final')
         o = finalize(CAP, capf, so, H)
         R.run_log_end('dev_final', [H / 'FROZEN.txt', H / 'FROZEN.sha256', H / 'DEV_RESULTS.json'])
@@ -282,6 +294,8 @@ else:
             if not (H / f).exists() or not R.committed(H / f):
                 raise R.Refuse(f'MON D1：{f} 未 commit；敏感度要在主口徑結果 commit 之後才跑')
         if SENSF:
+            R.refuse_if_exists(H / 'DEV_SENS.json')
+            R.check_deps(strict_modules=False)
             R.run_log_start('dev_sens_final')
             sens_final(CAP, H)
             R.run_log_end('dev_sens_final', [H / 'DEV_SENS.json'])

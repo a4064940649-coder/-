@@ -141,8 +141,66 @@ check('合併欄 not_significant＝HAC 或拔靴任一不足 2 SE', a1['not_sign
 x = pd.Series([1.0, 1.2, 0.9, 1.0, 1.3], index=pd.bdate_range('2022-01-03', periods=5))
 check('bear_dd、mdd 合成', abs(R.bear_dd(x, '2022-01-01', '2022-12-31') - (0.9 / 1.2 - 1)) < 1e-12 and abs(R.mdd(x) - (0.9 / 1.2 - 1)) < 1e-12)
 
+# MON R7 b：換格純函式（D1 → D2 → CUR → D1）
+IDXw = pd.bdate_range('2012-12-03', '2016-12-30')
+ex = [i for i, d in enumerate(IDXw) if d.day <= 7 and d.weekday() == 2]          # 每月第一個週三當「執行日」
+choice = {2013: 'A1-B1-C3-D1', 2014: 'A1-B1-C3-D2', 2015: None, 2016: 'A1-B1-C3-D1'}
+SW, FORCE = R.wf_satw_force(IDXw, ex, choice)
+first = {}
+for t in ex:
+    first.setdefault(IDXw[t].year, t)
+okw = all(abs(SW[first[y]] - w) < 1e-12 for y, w in ((2013, 0.7), (2014, 1.0), (2015, 0.0), (2016, 0.7)))
+okw = okw and SW[first[2014] - 1] == 0.7 and SW[first[2015] - 1] == 1.0 and SW[first[2016] - 1] == 0.0
+check('R7 b wf_satw_force：每年第一個執行日換水位、之前不變', okw)
+check('R7 b FORCE＝2013 起各年第一個執行日', FORCE == frozenset(first[y] for y in (2013, 2014, 2015, 2016)))
+check('R7 b CUR 年名單清空、續抱集合空', R.wf_dispatch(choice, 2015) == ('CUR', dict(targets=[], keep=[])) and R.wf_dispatch(choice, 2014) == ('CELL', 'A1-B1-C3-D2'))
+
+# MON R8：重新起跑縮放（合成引擎：淨值(h0)＝起始資金 × 2 × 抖動）
+h0w = pd.Timestamp('2018-12-28'); ixw = pd.bdate_range('2018-12-20', '2019-01-10')
+def fake_run(jit):
+    def run(cell, c0, s, cost='strict', block=None, version='v3'):
+        k = jit[min(int(round(np.log2(c0 / 1e6 + 1e-12) * 100)) % len(jit), len(jit) - 1)]
+        return SimpleNamespace(nav=pd.Series(c0 * 2 * k, index=ixw))
+    return run
+hn, err, rr, n, flag = R.rescaled_holdout(None, None, None, None, 'x', 1e6, 0, h0w, run=fake_run([1.0]))
+check('R8 線性時一次縮放後誤差 0、淨值在 h0＝名目資金', abs(err) < 1e-9 and abs(hn.loc[h0w] - 1e6) < 1e-6 and not flag)
+calls = []
+def jumpy(cell, c0, s, cost='strict', block=None, version='v3'):
+    calls.append(c0); e = [1.08, 0.97, 1.03, 1.02, 1.04, 1.06][len(calls) - 1]
+    return SimpleNamespace(nav=pd.Series(1e6 * e, index=ixw))
+hn, err, rr, n, flag = R.rescaled_holdout(None, None, None, None, 'x', 1e6, 0, h0w, run=jumpy)
+check('R8 最多 6 次、取誤差最小（+2%）、> 1% 標記', len(calls) == 6 and abs(err - 0.02) < 1e-12 and flag)
+calls.clear()
+def bad(cell, c0, s, cost='strict', block=None, version='v3'):
+    calls.append(c0); return SimpleNamespace(nav=pd.Series(1e6 * 1.08, index=ixw))
+try:
+    R.rescaled_holdout(None, None, None, None, 'x', 1e6, 0, h0w, run=bad, judge_path=True); bad_ = False
+except R.Refuse:
+    bad_ = True
+check('R8 判定路徑誤差 > 5% → 停', bad_)
+calls.clear()
+hn, err, rr, n, flag = R.rescaled_holdout(None, None, None, None, 'x', 1e6, 0, h0w, run=bad, judge_path=False)
+check('R8 非判定路徑 > 5% 照用並標記', flag and abs(err - 0.08) < 1e-12)
+
+# MON R2：結果檔已存在就拒跑
+tmpf = Path(tempfile.mkdtemp()) / 'X.json'; tmpf.write_text('1')
+try:
+    R.refuse_if_exists(tmpf); bad_ = False
+except R.Refuse:
+    bad_ = True
+shutil.rmtree(tmpf.parent)
+check('R2 結果檔已存在 → 拒跑', bad_)
+
+# MON R9：DSR 兩種都要過；只有 DSR_upper 不過 → 不通過
+check('R9 dsr_pass：只有 dsr_upper 不過 → 不過', R.dsr_pass(0.97, 0.90) is False and R.dsr_pass(0.97, 0.96) is True)
+check('R9 只有 dsr_upper 不過時總判定＝不通過', R.verdict_status(True, True, True, True, True, True, R.dsr_pass(0.97, 0.90), True) == '不通過'
+      and R.verdict_status(None, True, True, R.dsr_pass(0.97, 0.96)) == '暫定')
+nu, seq = R.ledger_N_upper()
+check('R9 自讀帳尾 N_upper（對帳備註最新記錄）', isinstance(nu, int) and nu >= 12222)
+print('   帳尾 N_upper', nu, '序', seq)
+
 # K6
-progs = [H / f for f in ('r2008lib.py', 'capcheck.py', 'dev.py', 'p_seg.py', 'holdout.py', 'wf.py', 'k_checks.py', 'mkdeps.py', 'test_r2008.py')]
+progs = [H / f for f in ('r2008lib.py', 'capcheck.py', 'dev.py', 'p_seg.py', 'holdout.py', 'wf.py', 'k_checks.py', 'mkdeps.py', 'lists.py', 'test_r2008.py')]
 hits = R.grep_forbidden([p for p in progs if p.name != 'test_r2008.py'])
 check('K6 程式不含禁讀路徑字串', not hits)
 

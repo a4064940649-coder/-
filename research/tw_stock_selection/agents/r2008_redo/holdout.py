@@ -15,7 +15,8 @@
   V4 兩段空頭（2022-01-03～2022-12-30；2024-07-01～2025-04-30）段內最大回撤成對差（格 − CUR）的判定路徑中位數不深於 −2pp。
 成本 ×2：V2 中位數仍 > 0（必要）。壓力情境（PREREG 第七節「必報」；MON H7；**解讀**：PREREG 未定義壓力情境，只報告、不新增判定規則）：
   (a) 成本 ×2、(b) 全期漲跌幅 10%（v2 口徑）、(c) 晚 1～3 天下單（＝位移 1～3 的判定路徑）；採最保守的寫法＝各情境 V2 中位數取最差者並列。
-多重測試：DSR（longlib.dsr；凍結格主跑保留窗日報酬）用全帳最新累計 N（帳本最後一列；MON H2）與放行檔的 N_UPPER；DSR ≥ 0.95；PBO 取 DEV_RESULTS（K＝36）。
+多重測試：DSR（longlib.dsr；凍結格主跑保留窗日報酬）用全帳最新累計 N（帳本最後一列；MON H2）與帳尾 N_upper（程式自讀「對帳備註」的最新記錄，須與放行檔 N_UPPER 相同，不同即停；MON R9）；
+  **兩者都 ≥ 0.95 才算過**（PREREG 第 290 行、D-012）；PBO 取 DEV_RESULTS（K＝36）。
 判定三種狀態（MON H6）：任一已定的條件不過 →「不通過」；其餘都過但第一關暫定 →「暫定」；全部過 →「通過」。
 對現行 E0：只報告、不判定；並列保留窗年化、MDD、Sharpe、對 B-VOL 判定。底線 S1～S5（agents/mix07/SUCCESS_CRITERIA.md）照實報告。
 回撤報告（第八節）、「100 萬帳戶做不做得到」段一併輸出。保留窗淨值另存 HOLDOUT_NAVS.csv.gz（供 MON 重算）。
@@ -30,7 +31,7 @@ sys.path.insert(0, str(H))
 import r2008lib as R                                    # noqa: E402
 
 DRY = '--dry' in sys.argv
-OD = (R.WORK / 'dry') if DRY else H
+OD = R.dry_dir('holdout') if DRY else H
 OD.mkdir(parents=True, exist_ok=True)
 OUT = OD / 'HOLDOUT_RESULTS.json'
 rss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
@@ -50,9 +51,12 @@ if not DRY:
             raise R.Refuse(f'K5：{f} 尚未 commit')
     if FZ['frozen'] is not None and not ((H / 'P_SEG_RESULTS.json').exists() and R.committed(H / 'P_SEG_RESULTS.json')):
         raise R.Refuse('P 段結果尚未 commit（順序：dev → P 段 → 保留窗）')
+    R.refuse_if_exists(OUT, H / 'HOLDOUT_NAVS.csv.gz')
     REL = R.require_release('holdout', frozen_sha=FZ['sha256'])
-    N_UPPER = int(REL['N_UPPER'])
     N_FULL, SEQ_LAST, SEQ_MINE = R.ledger_N('R2008')
+    N_UPPER, SEQ_NU = R.ledger_N_upper()                 # MON R9：自讀帳尾，並與放行檔核對
+    if int(REL['N_UPPER']) != N_UPPER:
+        raise R.Refuse(f'MON R9：放行檔 N_UPPER {REL["N_UPPER"]} ≠ 帳尾 N_upper {N_UPPER}（序 {SEQ_NU}）')
     DEVR = json.loads((H / 'DEV_RESULTS.json').read_text())
     R.set_div('U1')
     T = R.engine()
@@ -72,7 +76,7 @@ if not DRY:
             if version != 'v3':
                 T._set_version('v3')
 else:
-    REL = dict(DECISION='D-dry', N_UPPER='12210'); N_UPPER = 12210; N_FULL, SEQ_LAST, SEQ_MINE = 6531, 'dry', 'dry'
+    REL = dict(DECISION='D-dry', N_UPPER='12370'); N_UPPER = 12370; N_FULL, SEQ_LAST, SEQ_MINE = 6531, 'dry', 'dry'
     IDX = pd.DatetimeIndex(pd.read_csv(R.AG / 'long_base_v3' / 'base_daily_v3.csv.gz', usecols=['date'], parse_dates=['date'])['date'])
     e = B.load_calendar_and_e50()[3]
     E50 = e.reindex(IDX.union(e.index)).ffill().reindex(IDX)
@@ -92,20 +96,16 @@ else:
 
 cur = E50.loc[h0:h1] / E50.loc[h0]
 fz = FZ['frozen']
+RESCALE_FLAGS = []
 
 
-def rescale(cell, cap, s, cost='strict', block=None, version='v3', passes=2, max_passes=6, tol=0.01):
-    """同 r2008lib.rescaled_holdout（以 RUN 為引擎，乾跑可替換）。"""
-    c0 = cap; n = 0
-    while True:
-        r = RUN(cell, c0, s, cost=cost, block=block, version=version)
-        v = float(r.nav.loc[h0]); n += 1
-        if n >= passes and abs(v / cap - 1) <= tol:
-            break
-        if n >= max_passes:
-            raise R.Refuse(f'保留窗縮放 {max_passes} 次後誤差仍 {v / cap - 1:+.4f}：停下報總監')
-        c0 = c0 * cap / v
-    return (r.nav.loc[h0:] / v * cap).loc[h0:h1], v / cap - 1, r
+def rescale(cell, cap, s, cost='strict', block=None, version='v3'):
+    """r2008lib.rescaled_holdout（唯一一份；MON R8、建議 4），引擎＝RUN（乾跑可替換）。判定路徑誤差 > ±5% 停；> ±1% 照用並列出。"""
+    hn, err, r, npass, flag = R.rescaled_holdout(None, None, None, None, cell, cap, s, h0, cost=cost, block=block,
+                                                judge_path=((cap, s) in R.JUDGE_PATHS), run=RUN, version=version)
+    if flag:
+        RESCALE_FLAGS.append(dict(cell=cell, path=R.pkey(cap, s), cost=cost, version=version, err=err, passes=npass))
+    return hn.loc[h0:h1], err, r
 
 
 def hstats(n):
@@ -141,13 +141,7 @@ def judge_main(cell, sigma):
     return dict(judge=jj, strategy_sha256=B.series_sha256(sr), oos_start=str(oos0.date()), sigma_used=used, sigma_frozen=sigma, sigma_rel_diff=rel), nav
 
 
-def status(*conds):
-    """MON H6：任一 False → 不通過；有 None（暫定）且其餘 True → 暫定；全 True → 通過。"""
-    if any(c is False for c in conds):
-        return '不通過'
-    if any(c is None for c in conds):
-        return '暫定'
-    return '通過'
+status = R.verdict_status
 
 
 res = dict(release=REL.get('DECISION'), PREREG_sha256=R.PREREG_SHA, PERIODS_sha256=PER.sha256, FROZEN_sha256=FZ['sha256'], frozen=fz, dry=DRY,
@@ -167,8 +161,10 @@ for cell in cells:
     sig = FZ['sigma_star'] if cell == fz else DEVR['report_cells'][R.CURRENT]['sigma_star']
     jm, fullnav = judge_main(cell, sig)
     FULL[cell] = fullnav
-    if cell == fz and jm['sigma_used'] and max(jm['sigma_rel_diff'].values()) > 0.005 and 'realized' in jm['sigma_used']:
-        if jm['sigma_rel_diff'].get('realized', 0) > 0.005:
+    if cell == fz:
+        if 'realized' not in jm['sigma_used']:
+            raise R.Refuse('MON R6：找不到 benchlib 實際用的 realized σ*：停下報總監')
+        if jm['sigma_rel_diff']['realized'] > 0.005:
             raise R.Refuse(f'MON H4：benchlib 實際用的 σ* 與 FROZEN 相對差 {jm["sigma_rel_diff"]["realized"]:.4%} > 0.5%：停下報總監')
     rmain = runs[m0]
     lg = rmain.lg
@@ -185,7 +181,7 @@ for cell in cells:
     dsr_full = LB.dsr(sr_ann, len(rmh), N_FULL, skew=skew, kurt=kurt); dsr_up = LB.dsr(sr_ann, len(rmh), N_UPPER, skew=skew, kurt=kurt)
     out = dict(paths=pt, rescale_residual=rs, V1_n_pos=int(sum(x > 0 for x in dif)), V1=bool(sum(x > 0 for x in dif) >= 9),
                V2_median=float(np.median(dif)), V2=bool(np.median(dif) >= 0.02), V3_diff=float(v3), V3=bool(v3 > 0), V3_blocked_n=int(len(lgh)),
-               V4_median=v4, V4=bool(all(x >= -0.02 for x in v4.values())), gate1=jm, DSR_full=dsr_full, DSR_upper=dsr_up, DSR_ok=bool(dsr_full >= 0.95))
+               V4_median=v4, V4=bool(all(x >= -0.02 for x in v4.values())), gate1=jm, DSR_full=dsr_full, DSR_upper=dsr_up, DSR_ok=R.dsr_pass(dsr_full, dsr_up))
     g1 = jm['judge']
     out['gate1_beat'] = g1.get('beat') if isinstance(g1, dict) else None
     if cell == fz:
@@ -242,6 +238,7 @@ for k, v in NAVS.items():
     dd[k] = dict(mdd=float(u.min()), peak=str(t_hi.date()), trough=str(t_lo.date()), recovered=(str(rec.index[0].date()) if len(rec) else None),
                  bears={b: R.bear_dd(x, *ab) for b, ab in R.BEARS.items() if pd.Timestamp(ab[1]) >= x.index[0]})
 res['drawdown_report'] = dd
+res['rescale_over_1pct'] = RESCALE_FLAGS
 full = {c: dict(mdd_full=R.mdd(x), mdd_dev=R.mdd(x.loc[d0:d1]), mdd_holdout=R.mdd(x.loc[h0:h1])) for c, x in FULL.items()}
 full['CUR'] = dict(mdd_full=R.mdd(E50.loc[d0:h1]), mdd_dev=R.mdd(E50.loc[d0:d1]), mdd_holdout=R.mdd(cur))
 res['drawdown_full'] = full
@@ -277,6 +274,5 @@ else:
     assert x['verdict']['status'] in ('通過', '不通過', '暫定') and len(x['frozen_result']['paths']) == 20
     print('DRY SUMMARY', json.dumps(dict(status=x['verdict']['status'], V2=x['frozen_result']['V2_median'], stress_worst=x['frozen_result']['stress_report']['worst'],
                                          sigma_rel=x['frozen_result']['gate1']['sigma_rel_diff'], content_sha256=R.hashlib.sha256(json.dumps({k: v for k, v in x.items() if k not in ('runtime_s', 'maxrss_mb')}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()), ensure_ascii=False))
-    for f in (OUT, nf):
-        f.unlink()
+    shutil.rmtree(OD, ignore_errors=True)
     print('dry ok (output removed)')
