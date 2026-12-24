@@ -1,0 +1,32 @@
+gov03 帳本操作附註（不改 gov03_registry.py、gov03_freeze.py 與任何已生效檔）
+==========================================================================================================
+治理組（GOV），2026-12-24（台北）。依據：DECISIONS D-336 M2、D-337 ②；MULTIPLE_TESTING_SPEC v1.3 6.0 (d)。
+
+一、對帳備註的 N_upper 寫法（必守）
+  1. 每一列（登記列、結案列、更正列、資料版本列、備註列，一律）的「對帳備註」欄都必須含一段
+       N_upper：a→b
+     - 冒號用全形「：」，箭頭用「→」，a、b 為整數，可含千分位逗號（例：12,370→12,370）。
+     - 數字不變也要寫（a＝b）。
+     - a 必須等於上一列的 b（前後相接）；b ≥ a（只增不減）。
+     - 一列只寫一段；若備註內另需提到其他列的 N_upper，改用文字（例「序 397 的增量 124→126」不得寫成「N_upper：…」形式），以免被讀成第一段。
+  2. 理由：
+     - gov03_registry.tail() 以第 275 列起各列的這一段串接出帳尾 N_upper，格式不符即拒絕；
+     - R2008 holdout.py（D-336 M2）逐列取第一個「N_upper：a→b」，核前後相接且只增不減，任何一列讀不到即拒跑，並與 tail() 的值核對。
+  3. 入帳前自查（每次 append 前後各跑一次）：
+       python3 -I -B -c "import sys;sys.path.insert(0,'.');import gov03_registry as G;print(G.tail())"
+     並以第三節的檢查程式確認序 276 起每列都有且只有一段、前後相接。
+
+二、入帳程序（照舊，列出供核）
+  append_rows → gov03_freeze.py --label … → grep -v '^#' FREEZE.sha256 | sha256sum -c --quiet → gov03_registry.py verify →
+  只 add trial_registry.csv、registry_chain.txt、FREEZE.sha256（與當次相關的文件）→ commit 前 git diff --cached --name-only，剔除非本人暫存的項目 → push（快轉）。
+
+三、檢查程式（2026-12-24 實跑結果）
+  序 276 起到帳尾（序 402）共 127 列：每列都讀得到「N_upper：a→b」、沒有任何一列含兩段、前後全部相接、無減少；鏈末＝12,370，與 tail() 相同。
+  程式（只讀，可重跑）：
+    import csv,re
+    rows=[r for r in csv.DictReader(open('trial_registry.csv',encoding='utf8')) if int(r['序'])>=276]
+    prev=None
+    for r in rows:
+        ms=re.findall(r'N_upper：([\d,]+)→([\d,]+)',r['對帳備註']); assert len(ms)==1,r['序']
+        a,b=[int(x.replace(',','')) for x in ms[0]]; assert prev is None or a==prev,r['序']; assert b>=a,r['序']; prev=b
+    print(len(rows),prev)
