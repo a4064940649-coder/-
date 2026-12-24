@@ -103,4 +103,9 @@ python3 -I -B s_surv_indep.py <research 目錄> <tw_revenue_ext.csv（V_N(B)）>
   - Sb2 判定與是否延後；
   - Sb1 是否延後；
   - 延後後的可用訊號日。
-- 結果另寫 COMPARE.md。相同才放行 accept。
+- 比對結果寫成門禁檔 **agents/indep_verify/SSURV_KEYS_CHECK.json** 並 commit。格式照 survlib.indep_gate 的說明：
+  - PRECHECK_sha256＝所比對的現行 PRECHECK.json 雜湊；
+  - L1_added_keys_identical、Sb2_table_identical、Sb1_keys_identical 三項的值。
+- COMPARE.md 同時保留，作為差異的文字說明。
+- 只有三項都逐鍵相同才填 true。不相同就照實填 false 並列出差異，不為了過門禁而調整任何一方。
+- 12-24 傍晚為了確認檔名與格式，只看了 survlib.py 的 indep_gate 說明。這是在本目錄判定表 commit 8fe4e26d 之後；判定表程式沒有因此改動。
