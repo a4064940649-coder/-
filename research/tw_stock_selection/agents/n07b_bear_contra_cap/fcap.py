@@ -5,10 +5,13 @@
   python3 -I -B fcap.py --dry [--seed 268]   合成資料、固定種子、獨立暫存目錄 scratchpad/n07b/dry/fcap；不讀任何真實資料。
   python3 -I -B fcap.py                      正式執行（須 CODE.sha256 相符、結果檔不存在、門禁全過）；結果寫本目錄
                                              FCAP_RESULT.json 與 CSTAR.txt；中間檔（面板快取）只放 scratchpad/n07b/fcap，結束後由執行者刪除。
-門禁（正式）：PREREG.txt sha256＝PREREG.sha256＝登記值；資料檔 sha256 照 DATA_SOURCES_CHECK.md（營收 REV-N0、除權息 DIV-N0 逐檔、其餘逐檔）；
-  封存 clone HEAD；CODE.sha256；FCAP_RESULT.json／CSTAR.txt 已存在即拒跑；K8；台北 08:00～08:50、18:15～19:10 拒跑；
+門禁（正式）：PREREG.txt sha256＝PREREG.sha256＝登記值；資料檔 sha256 照 DATA_SOURCES_CHECK.md（營收 REV-N0、除權息 DIV-N0 逐檔、其餘逐檔）
+  與 D-346 B1 的處置／全額交割名單；任何資料檔變動即拒跑（D-346）；封存 clone HEAD；CODE.sha256；
+  三支程式、CODE.sha256、PREREG.txt 須已 commit 且工作樹無改動（D-346 B3）；RUN_LOG 有「正式開始」而無對應「正式完成」即拒跑；
+  FCAP_RESULT.json／CSTAR.txt 已存在即拒跑；K8；台北 08:00～08:50、18:15～19:10 拒跑；
   執行中實體記憶體 > 3GB 或進入上述時段即中止。每次執行（含拒跑、乾跑）追加一行 RUN_LOG.txt。
-全帳 N、N_upper 讀 governance/trial_registry.csv 帳尾（只讀），寫進結果 meta，不寫死。"""
+全帳 N、N_upper 讀 governance/trial_registry.csv 帳尾（只讀；N_upper 自序 276 起逐列相接的嚴格讀法，讀不到即拒跑），寫進結果 meta，不寫死。
+E0@100 萬、位移 0 驗收＝五個統計量（2019 起年化、全期年化、最大回撤、已出場筆數、全部筆數）與正式數字相符，不是逐日淨值逐位比對。"""
 import sys, os, json, time, hashlib, argparse, threading, subprocess, csv, gc, datetime as dt
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -32,8 +35,20 @@ DATA_SHA = {                                                  # DATA_SOURCES_CHE
     '營收期限例外': (str(ROOT / 'raw/rev_deadline_exceptions/deadline_exceptions.csv'), 'c537ad07524d1f0f26de82a6a4d90589081497d1f0653e33aeb9698257520e33'),
     'INS15 名單': (str(ROOT / 'raw/rev_deadline_exceptions/ins15_list.csv'), 'deca13fcfee6c5206c6c96cc2ff0d72034cc46e0e52213a0b89936edbae9dc16'),
     '股票清單（產業、創新板）': ('/home/user/stevenhsiehsheng-ctrl/tw-stock-screener/data/stock_list.csv', '6edf1116538ee9d811710fe9f46a01009e5c948fcc7b77b170481afdb8046489'),
+    '處置名單（上市＋上櫃，2010-12 起）': (str(ROOT / 'raw/ext_ownership/upstream_tsd/data/meta/disposal.csv.gz'), '448dd1dda4b7992d25672ed6974138f2bc424240f058cf81bc25067411e93e8d'),
 }
-DISP_CSV = AG / 'o_disposal_list_pit_audit_pkl18' / 'data' / 'universe_announce.csv'   # (iv) 處置名單；全額交割名單本機無 →「未排除」
+FD_YEARS = (2016, 2017, 2018, 2019, 2020, 2021)               # 訓練窗所需年份（D-346 B1）
+FD_SHA = {                                                    # 上市全額交割（fulldelivery_twse）、上櫃變更交易方法／管理股票（chtm_tpex）
+    ('fulldelivery_twse', 2016): 'ba0d361fa8e32dc8ceb84c38f2bcc59b62fcd945c6d67670095b32b700bab02b', ('chtm_tpex', 2016): 'e61743ea1ed8cc986a5391e98977628a6bf95872e4aaf6918f935e5b53b33b32',
+    ('fulldelivery_twse', 2017): '024b906a7fc670824a47182a8757878536dc19609f5a44cdc915162251899486', ('chtm_tpex', 2017): '0d39ef667e480d07d1324caf931707917c9c960fb8780aa4ccd8c128fac7c3b4',
+    ('fulldelivery_twse', 2018): 'aeeed6edc7e7eee6efc80906aad6b975c64a03eb2964e10ab7f689013154f92a', ('chtm_tpex', 2018): '492b803e0dda43ac82af8d58330e72eed8c3bf8d5ea12ca86b0fa82c1dd9d2e0',
+    ('fulldelivery_twse', 2019): '8e99c641e248230e9544f03b4e80c8777391454bd5a4a307cf42bd4b82b37fa9', ('chtm_tpex', 2019): 'f6b6d64227439cc6a3d3080c773e93db1b9cb3382770635def10116a78ee797d',
+    ('fulldelivery_twse', 2020): '2a62d9b24505380c1fb8972d56a30e18ed43a344a257a65c7f61dd6e44c401be', ('chtm_tpex', 2020): '54828e58a8879dd4ff4ea40da1022f7561c3cec610f6d6ddc0944de081d2b56e',
+    ('fulldelivery_twse', 2021): '62e2ed9cb8abccd326731afa8e7472dcf10d16bc7a4b550394fab455551ed98c', ('chtm_tpex', 2021): 'b6c2d6e999dddba4da13d3ed38eb5ac50fc406d9828c2f4d7ca0659d810dbc44',
+}
+FD_DIR = ROOT / 'raw' / 'tsd_extra'
+DISP_FILE = ROOT / 'raw/ext_ownership/upstream_tsd/data/meta/disposal.csv.gz'
+MAX_BYTES = 5 * 1024 * 1024
 LT_RES = AG / 'long_timing' / 'results.json'                  # K4：只取 main.D_MA200B.events 的日期與方向
 LEDGER = ROOT / 'governance' / 'trial_registry.csv'
 CODE_FILES = ('fcaplib.py', 'fcap.py', 'test_fcap.py')
@@ -51,9 +66,10 @@ def now_tpe():
 
 
 def blocked_time(t=None):
-    """台北 08:00～08:50、18:15～19:10 不跑重程式（PREREG 第十二節；09:30 之後的解讀見 FCAP_QUESTIONS.md Q6）。"""
+    """不跑重程式的時段（台北）：PREREG 第十二節 08:00～08:50、18:15～19:10；D-346 另避開 06:25～06:55、21:25～21:45。
+    正式執行時段由總監排定（D-346：12-25 休市日白天已准）。"""
     t = t or now_tpe(); m = t.hour * 60 + t.minute
-    return (480 <= m < 530) or (1095 <= m < 1150)
+    return (385 <= m < 415) or (480 <= m < 530) or (1095 <= m < 1150) or (1285 <= m < 1305)
 
 
 def log_line(msg):
@@ -82,6 +98,34 @@ def k8():
     return True
 
 
+def committed(path):
+    """D-346 B3：檔案已在 git 版本庫內、且工作樹與 HEAD 相同（照 r2008lib.committed 寫法；只讀）。"""
+    env = dict(os.environ, GIT_NO_LAZY_FETCH='1')
+    p = str(Path(path).resolve()); d = str(Path(path).resolve().parent)
+    a = subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', d, 'ls-files', '--error-unmatch', p], capture_output=True, env=env)
+    b = subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', d, 'diff', '--quiet', 'HEAD', '--', p], capture_output=True, env=env)
+    return a.returncode == 0 and b.returncode == 0
+
+
+def head_commit():
+    env = dict(os.environ, GIT_NO_LAZY_FETCH='1')
+    return subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', str(HERE), 'rev-parse', 'HEAD'], capture_output=True, text=True, env=env).stdout.strip()
+
+
+def unfinished_formal_run():
+    """RUN_LOG 中最後一個「正式開始」之後沒有「正式完成」→ True（D-346 B3：下次拒跑，由總監決定是否重跑）。"""
+    f = HERE / RUN_LOG
+    if not f.exists():
+        return False
+    st = None
+    for l in f.read_text(encoding='utf-8').split('\n'):
+        if '｜正式開始' in l:
+            st = 'start'
+        elif '｜正式完成' in l:
+            st = 'done'
+    return st == 'start'
+
+
 def code_ok():
     want = {}
     for l in (HERE / 'CODE.sha256').read_text().split('\n'):
@@ -100,7 +144,8 @@ def scan(D):
         key = f'{c // 10000}萬|+{s}'
         res[key] = {}
         for cell in F.CELLS:
-            bm, bc, bs, n_small, dhit = [], [], [], 0, 0
+            bm, bc, bs, n_small = [], [], [], 0
+            hits = dict(disposal_in_list=0, disposal_bought=0, fulldelivery_in_list=0, fulldelivery_bought=0)
             for e in D['EX']:
                 ok = D['elig'][e].copy()
                 for j in E['held'][e]:
@@ -114,12 +159,15 @@ def scan(D):
                 b = F.fill_basket(*args, tgt_main); b['seg'] = D['seg'][e]; bm.append(b)
                 b2 = F.fill_basket(*args, tgt_cum); b2['seg'] = D['seg'][e]; bc.append(b2)
                 b3 = F.fill_basket(*args, tgt_main, strict=True); b3['seg'] = D['seg'][e]; bs.append(b3)
-                if D['disp'] is not None:
-                    dhit += sum(1 for j in b['bought_idx'] if j in D['disp'][e])
+                for nm, S_ in (('disposal', D['disp']), ('fulldelivery', D['fd'])):
+                    if S_ is not None:
+                        hits[f'{nm}_in_list'] += sum(1 for j in cand if int(j) in S_[e])
+                        hits[f'{nm}_bought'] += sum(1 for j in b['bought_idx'] if j in S_[e])
             sm = F.summarize(bm, seg_of=True)
             sm['n_skipped_pool_lt20'] = n_small
-            sm['disposal_hits_in_basket'] = dhit if D['disp'] is not None else '未排除'
+            sm['list_hits'] = {k: (v if D[('disp' if k.startswith('disposal') else 'fd')] is not None else '未排除') for k, v in hits.items()}
             res[key][cell] = dict(main=sm, cumulative_nav=F.summarize(bc), strict=F.summarize(bs, seg_of=True))
+            res[key][cell]['cumulative_nav']['note'] = 'N07 舊算法（累積淨值口徑），只供對照；D-277 ② 已取代，不進 C*'
             med[(c, s, cell)] = sm['median']; med_cum[(c, s, cell)] = res[key][cell]['cumulative_nav']['median']
             med_strict[(c, s, cell)] = res[key][cell]['strict']['median']
     cs = F.cstar(med)
@@ -128,7 +176,9 @@ def scan(D):
     cs_cum = F.cstar(med_cum)
     sens = (cs_strict is None) or (cs is not None and abs(cs_strict - cs) > 500_000) or (cs is None)
     summary = dict(
-        cstar=cs, cstar_per_cell=cs_cell, cstar_strict=cs_strict, cstar_cumulative_nav=cs_cum,
+        cstar=cs, cstar_per_cell=cs_cell, cstar_strict=cs_strict,
+        cstar_cumulative_nav_report_only=dict(value=cs_cum, note='N07 舊算法，只供對照，D-277 ② 已取代；不寫入 CSTAR.txt'),
+        median_ex_untradable_note='只供參考、不進 C*（D-346：漲停或無成交照 PREREG 算買不到）',
         sensitivity_flag=('容量對收盤成交量假設敏感' if (cs is not None and sens) else None),
         found=cs is not None,
         rule='最小 c 使 c、c+10、c+20、c+30 萬 × 位移 0～3 × 兩格的中位數都 ≥ 60%（32 個中位數）；c+30 萬 ≤ 500 萬',
@@ -186,6 +236,12 @@ def gates_real():
                           capture_output=True, text=True, env=env, check=True).stdout.split()[0]
     assert head == CLONE_HEAD, '封存 clone HEAD 不符'
     g['clone_head'] = head
+    for (nm, y), h in FD_SHA.items():
+        got = sha(FD_DIR / nm / str(y) / f'{y}.parquet'); assert got == h, f'資料雜湊不符：{nm} {y}'
+    g['全額交割／變更交易名單年檔逐檔相符'] = len(FD_SHA)
+    for n in CODE_FILES + ('CODE.sha256', 'PREREG.txt'):
+        assert committed(HERE / n), f'未 commit 或工作樹有改動：{n}（D-346 B3）'
+    g['git_head_at_run'] = head_commit()
     return g
 
 
@@ -206,7 +262,13 @@ def build_real():
     TA, TB = lastb('2016-02-01'), lastb('2022-01-01')
     tdates, tstate = taiex_state(DATA_SHA['加權指數'][0])
     meta['k4'] = k4(tdates, tstate); assert meta['k4']['identical'], 'K4 不符'
-    ON = target_on(P.IDX, tdates, tstate)
+    # D-346 B4：K4 比完後，轉弱狀態只保留到訓練窗結束日；之後的部分丟掉，ON 只算到 TB
+    keep = tdates <= idx[TB]
+    tdates, tstate = tdates[keep], tstate[keep].copy()
+    assert tdates.max() <= idx[TB] and len(tdates) == len(tstate)
+    ON = target_on(P.IDX[:TB + 1], tdates, tstate)
+    assert len(ON) == TB + 1, 'ON 長度須截到訓練窗結束日'
+    meta['b4_signal_truncated_to_train_end'] = True
     ym = idx.to_period('M'); month_end = np.r_[ym[1:] != ym[:-1], True]
     EX = F.exec_days(ON, month_end, TA, TB)
     seg = F.off_segment_ids(ON, EX)
@@ -222,20 +284,34 @@ def build_real():
         for x in F.CELLS:
             score[x][e] = sc[x]
     i2016 = lastb('2016-01-30') + 0
-    meta['k6_n_eligible_2016_01_29_ge_50'] = bool(int(F.eligible(UA[i2016], P.V60s[i2016], nbar[i2016], G[i2016], G[i2016 - 21], G[i2016 - 252]).sum()) >= 50)
+    k6 = bool(int(F.eligible(UA[i2016], P.V60s[i2016], nbar[i2016], G[i2016], G[i2016 - 21], G[i2016 - 252]).sum()) >= 50)
+    meta['k6_n_eligible_2016_01_29_ge_50'] = k6
+    assert k6, 'K6 不過：2016-01-29 合格股票 < 50（PREREG 第九節）'
     order = np.argsort(np.array([str(c) for c in P.COLS]), kind='stable')
-    # (iv) 處置名單：執行日 e 在處置期間內的欄序集合
-    disp = None
-    if DISP_CSV.exists():
-        d = pd.read_csv(DISP_CSV, dtype={'code': str}, parse_dates=['start', 'end'])
-        ci = {str(c): j for j, c in enumerate(P.COLS)}
-        disp = {}
-        for e in EX:
-            de = idx[e]
-            m = d[(d['start'] <= de) & (d['end'] >= de)]
-            disp[e] = set(ci[c] for c in m['code'] if c in ci)
-        meta['disposal_list'] = dict(file=str(DISP_CSV.relative_to(ROOT)), sha256=sha(DISP_CSV), start_min=str(d['start'].min().date()),
-                                     start_max=str(d['start'].max().date()), full_delivery='未排除（本機無全額交割歷史名單）')
+    # (iv) 處置（上市＋上櫃）與全額交割（上市）／變更交易方法或管理股票（上櫃）：執行日 e 當日在名單內的欄序集合（D-346 B1）
+    ci = {str(c): j for j, c in enumerate(P.COLS)}
+    d = pd.read_csv(DISP_FILE, dtype={'stock_id': str}, parse_dates=['start_date', 'end_date'])
+    disp = {}
+    for e in EX:
+        de = idx[e]
+        m = d[(d['start_date'] <= de) & (d['end_date'] >= de)]
+        disp[e] = set(ci[c] for c in m['stock_id'] if c in ci)
+    fdt = pd.concat([pd.read_parquet(FD_DIR / 'fulldelivery_twse' / str(y) / f'{y}.parquet', columns=['date', 'code']) for y in FD_YEARS])
+    chp = pd.concat([pd.read_parquet(FD_DIR / 'chtm_tpex' / str(y) / f'{y}.parquet', columns=['date', 'code', 'changed', 'managed']) for y in FD_YEARS])
+    chp = chp[(chp['changed'] == 1) | (chp['managed'] == 1)]
+    fd = {}
+    for e in EX:
+        ds = str(idx[e].date())
+        cs = set(fdt.loc[fdt['date'].astype(str) == ds, 'code'].astype(str)) | set(chp.loc[chp['date'].astype(str) == ds, 'code'].astype(str))
+        fd[e] = set(ci[c] for c in cs if c in ci)
+    meta['lists'] = dict(
+        disposal=dict(market='上市＋上櫃', announce_from='2010-12-01 起（MON 核）', note='執行日落在處置期間［起, 迄］內'),
+        full_delivery=dict(twse='上市全額交割名單（當日在名單內）', tpex='上櫃變更交易方法或管理股票（changed＝1 或 managed＝1）',
+                           years=list(FD_YEARS), before='2015-01-01 以前未排除（倉庫名單自 2015 年起；本題訓練窗自 2016 年起，不受影響）'),
+        counting='分四欄：5 檔名單中的命中數、實際買到 ≥1 張的命中數；只計數，不入規則、不影響 C*')
+    del d, fdt, chp
+    mods = dict(s140lib=B, s10lib=s10lib, s19lib=s19lib, s4lib=s4lib, stlib=stlib, cslib=cslib)
+    meta['shared_module_sha256'] = {k: sha(m.__file__) for k, m in mods.items()}            # MON 建議 3
     # E0：每個資金格 × 位移
     e0 = {}
     for s in F.SHIFTS:
@@ -257,7 +333,7 @@ def build_real():
             e0[(c, s)] = dict(w50=w50, nav=navd, held=held)
             del nav, lg, st
         del S0; gc.collect()
-    D = dict(EX=EX, seg=seg, C=C, LIMUP=P.LIMUP, AMT=P.AMT, HAS=HAS, elig=elig, score=score, order=order, e0=e0, disp=disp)
+    D = dict(EX=EX, seg=seg, C=C, LIMUP=P.LIMUP, AMT=P.AMT, HAS=HAS, elig=elig, score=score, order=order, e0=e0, disp=disp, fd=fd)
     return D, meta, [str(c) for c in P.COLS]
 
 
@@ -294,7 +370,8 @@ def build_dry(seed):
             held = {e: set(int(x) for x in rng.choice(N, 5, replace=False)) for e in EX}
             e0[(c, s)] = dict(w50=w50, nav=nav, held=held)
     disp = {e: set(int(x) for x in rng.choice(N, 3, replace=False)) for e in EX}
-    D = dict(EX=EX, seg=seg, C=C, LIMUP=LIMUP, AMT=AMT, HAS=HAS, elig=elig, score=score, order=order, e0=e0, disp=disp)
+    fd = {e: set(int(x) for x in rng.choice(N, 2, replace=False)) for e in EX}
+    D = dict(EX=EX, seg=seg, C=C, LIMUP=LIMUP, AMT=AMT, HAS=HAS, elig=elig, score=score, order=order, e0=e0, disp=disp, fd=fd)
     return D, dict(dry=True, seed=seed, T=T, N=N), codes
 
 
@@ -306,10 +383,10 @@ def ledger_meta():
 
 
 def write_outputs(outdir, out, codes):
-    body = json.dumps(out['result'], ensure_ascii=False, indent=1)
-    leak = F.leaks_codes(body, codes)
+    leak = F.leaks_in_obj(out, codes)                           # 掃 meta 與 result 的欄名、文字值（MON 建議 1）
     assert not leak, f'輸出含股票代號，拒寫（{len(leak)} 個）'
     txt = json.dumps(out, ensure_ascii=False, indent=1)
+    assert len(txt.encode('utf-8')) <= MAX_BYTES, '結果檔 > 5MB，拒寫'
     (outdir / OUT_JSON).write_text(txt, encoding='utf-8')
     js = sha(outdir / OUT_JSON)
     cs = out['result']['summary']['cstar']
@@ -340,6 +417,8 @@ def main():
     for n in (OUT_JSON, OUT_CSTAR):
         if (HERE / n).exists():
             log_line(f'拒跑：{n} 已存在'); sys.exit(f'拒跑：{n} 已存在')
+    if unfinished_formal_run():
+        log_line('拒跑：RUN_LOG 有正式開始而無正式完成'); sys.exit('拒跑：上次正式執行未完成，須總監決定是否重跑')
     if blocked_time():
         log_line('拒跑：禁跑時段'); sys.exit('拒跑：台北 08:00～08:50 或 18:15～19:10')
     ok, got = code_ok()
@@ -347,10 +426,11 @@ def main():
         log_line('拒跑：CODE.sha256 不符'); sys.exit('拒跑：CODE.sha256 不符')
     k8()
     g = gates_real()
+    lm = ledger_meta()                                         # 嚴格讀法讀不到即 ValueError → 拒跑
     watchdog()
     log_line(f'正式開始：CODE {sha(HERE / "CODE.sha256")[:12]}')
     D, meta, codes = build_real()
-    meta.update(gates=g, ledger=ledger_meta(), code=got, code_sha256_file=sha(HERE / 'CODE.sha256'))
+    meta.update(gates=g, ledger=lm, code=got, code_sha256_file=sha(HERE / 'CODE.sha256'))
     out = dict(meta=meta, result=scan(D))
     meta['seconds'] = round(time.time() - t0)
     js, cs = write_outputs(HERE, out, codes)

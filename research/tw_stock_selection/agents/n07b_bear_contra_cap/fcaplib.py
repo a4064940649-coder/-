@@ -120,6 +120,9 @@ def summarize(builds, seg_of=None):
     rex = np.array([b['ratio_ex_untradable'] for b in builds], float)
     out.update(median=float(np.median(r)), min=float(r.min()), share_ge_60=float((r >= GATE).mean()), n_ge_60=int((r >= GATE).sum()),
                ratios_in_order=[float(x) for x in r],
+               losses_in_order=[dict(lots=float(b['loss_lots'] / b['target']) if b['target'] > 0 else None,
+                                     limit_or_notrade=float(b['loss_limit_or_notrade'] / b['target']) if b['target'] > 0 else None,
+                                     cap=float(b['loss_cap'] / b['target']) if b['target'] > 0 else None) for b in builds],
                n_bought_dist={str(i): int(sum(1 for b in builds if b['n_bought'] == i)) for i in range(K + 1)},
                loss_share=dict(lots=float(sum(b['loss_lots'] for b in builds) / tgt) if tgt > 0 else None,
                                limit_or_notrade=float(sum(b['loss_limit_or_notrade'] for b in builds) / tgt) if tgt > 0 else None,
@@ -156,21 +159,57 @@ def k8_scan(texts):
 _ARROW = re.compile(r'N_upper：\s*([\d,]+)\s*→\s*([\d,]+)')
 
 
-def ledger_tail(rows):
-    """rows＝trial_registry.csv 的 DictReader 列。回傳 (帳尾序, 累計 N, N_upper)；N_upper 取最後一列含「N_upper：a→b」者的第一個箭頭 b。"""
+LEDGER_CHAIN_FROM = 276
+
+
+def ledger_tail(rows, chain_from=LEDGER_CHAIN_FROM):
+    """rows＝trial_registry.csv 的 DictReader 列。回傳 (帳尾序, 累計 N, N_upper)。
+    N_upper 用嚴格讀法（D-346、MON Q12）：自序 chain_from 起逐列取第一個「N_upper：a→b」，每列都必須有，且 a＝前一列的 b；
+    任一列讀不到或不相接即 ValueError（呼叫者拒跑）。N_upper＝帳尾列的 b。"""
     last = rows[-1]
-    nu = None
-    for r in reversed(rows):
+    prev = None
+    for r in rows:
+        if int(r['序']) < chain_from:
+            continue
         m = _ARROW.search(r.get('對帳備註', '') or '')
-        if m:
-            nu = int(m.group(2).replace(',', '')); break
-    return int(last['序']), int(str(last['累計N']).replace(',', '')), nu
+        if not m:
+            raise ValueError(f'帳本序 {r["序"]} 讀不到 N_upper 箭頭')
+        a, b = int(m.group(1).replace(',', '')), int(m.group(2).replace(',', ''))
+        if prev is not None and a != prev:
+            raise ValueError(f'帳本序 {r["序"]} N_upper 不相接（{a}≠{prev}）')
+        prev = b
+    if prev is None:
+        raise ValueError('帳本沒有可讀的 N_upper')
+    return int(last['序']), int(str(last['累計N']).replace(',', '')), prev
 
 
 _CODE4 = re.compile(r'(?<![0-9])[1-9][0-9]{3}(?![0-9])')
 
 
+_STRIP = (re.compile(r'\d{4}-\d{2}-\d{2}'), re.compile(r'[0-9a-f]{12,64}'))
+
+
 def leaks_codes(text, codes):
-    """輸出文字中是否出現任何股票代號（以實際面板代號集合比對，避免把資金數字誤判）。"""
+    """文字中是否出現任何股票代號（以實際面板代號集合比對）。"""
     cs = set(str(c) for c in codes)
+    for rx in _STRIP:
+        text = rx.sub(' ', text)
     return sorted(set(m for m in _CODE4.findall(text) if m in cs))
+
+
+def leaks_in_obj(obj, codes):
+    """MON 建議 1：只掃欄名與文字值（含 meta），數字不掃（數字欄只有比例、次數、金額格，由程式結構控管）。
+    含 '/' 的字串（程式內寫死的檔案路徑）與 ISO 日期、十六進位雜湊先剔除再比對。回傳命中的代號清單。"""
+    out = set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                out.update(leaks_codes(str(k), codes)); walk(v)
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                walk(v)
+        elif isinstance(x, str) and '/' not in x:
+            out.update(leaks_codes(x, codes))
+    walk(obj)
+    return sorted(out)

@@ -136,20 +136,39 @@ class TestGuards(unittest.TestCase):
         texts = {n: (HERE / n).read_text(encoding='utf-8') for n in X.CODE_FILES}
         self.assertEqual(F.k8_scan(texts), [])
 
-    def test_ledger_tail(self):
-        rows = [dict(序='1', 累計N='10', 對帳備註='N_upper：1,000→1,002（x）'), dict(序='2', 累計N='6,547', 對帳備註='N +2；N_upper：12,386→12,401（2 格）')]
-        self.assertEqual(F.ledger_tail(rows), (2, 6547, 12401))
-        rows.append(dict(序='3', 累計N='6547', 對帳備註='無'))
-        self.assertEqual(F.ledger_tail(rows), (3, 6547, 12401))
+    def test_ledger_tail_strict(self):
+        rows = [dict(序='275', 累計N='9', 對帳備註='無箭頭也可（序 276 之前不核）'),
+                dict(序='276', 累計N='10', 對帳備註='N_upper：1,000→1,002（x）'),
+                dict(序='277', 累計N='6,547', 對帳備註='N +2；N_upper：1,002→12,401（2 格）；另 N_upper：5→6')]
+        self.assertEqual(F.ledger_tail(rows), (277, 6547, 12401))           # 每列取第一個箭頭
+        with self.assertRaises(ValueError):                                  # 讀不到箭頭 → 拒跑（不得默默退回前一列）
+            F.ledger_tail(rows + [dict(序='278', 累計N='6547', 對帳備註='無')])
+        with self.assertRaises(ValueError):                                  # 不相接 → 拒跑
+            F.ledger_tail(rows + [dict(序='278', 累計N='6547', 對帳備註='N_upper：12,400→12,402')])
+
+    def test_ledger_real_file_reads(self):
+        import csv
+        rows = list(csv.DictReader(open(X.LEDGER, encoding='utf-8')))
+        seq, n, nu = F.ledger_tail(rows)                                     # 現行帳本須可用嚴格讀法讀出
+        self.assertGreater(nu, n)
 
     def test_leaks(self):
         self.assertEqual(F.leaks_codes('{"a": 2330, "b": 0.23301}', ['2330', '2317']), ['2330'])
         self.assertEqual(F.leaks_codes('{"1500000萬": 0.5}', ['1500']), [])
 
+    def test_leaks_in_obj(self):
+        codes = ['2015', '2330', '3125']
+        ok = dict(meta=dict(before='2015-01-01 以前未排除', path='raw/tsd_extra/2015/x', h='3125abcdef0123456789'), result=dict(r=0.3125, k={'100萬|+0': 1}))
+        self.assertEqual(F.leaks_in_obj(ok, codes), [])                     # 小數、日期、雜湊、路徑不誤判
+        self.assertEqual(F.leaks_in_obj(dict(a=['名單 2330']), codes), ['2330'])
+        self.assertEqual(F.leaks_in_obj({'2330': 1}, codes), ['2330'])
+
     def test_blocked_time(self):
         T = lambda h, m: dt.datetime(2026, 12, 24, h, m, tzinfo=X.TPE)
         self.assertTrue(X.blocked_time(T(8, 0))); self.assertTrue(X.blocked_time(T(8, 49))); self.assertFalse(X.blocked_time(T(8, 50)))
         self.assertTrue(X.blocked_time(T(18, 15))); self.assertFalse(X.blocked_time(T(19, 10))); self.assertFalse(X.blocked_time(T(7, 59)))
+        self.assertTrue(X.blocked_time(T(6, 25))); self.assertFalse(X.blocked_time(T(6, 55))); self.assertTrue(X.blocked_time(T(21, 30)))
+        self.assertFalse(X.blocked_time(T(21, 45))); self.assertFalse(X.blocked_time(T(13, 0)))
 
 
 class TestFormalRefusals(unittest.TestCase):
@@ -172,6 +191,19 @@ class TestFormalRefusals(unittest.TestCase):
         with self.assertRaises(SystemExit):
             X.main()
         self.assertIn('已存在', (self.tmp / X.RUN_LOG).read_text(encoding='utf-8'))
+
+    def test_unfinished_run_refuses(self):
+        (self.tmp / X.RUN_LOG).write_text('2026-12-25 10:00:00 台北｜正式開始：CODE x\n', encoding='utf-8')
+        self.assertTrue(X.unfinished_formal_run())
+        sys.argv = ['fcap.py']
+        with self.assertRaises(SystemExit):
+            X.main()
+        (self.tmp / X.RUN_LOG).write_text('a｜正式開始：x\nb｜正式完成：y\n', encoding='utf-8')
+        self.assertFalse(X.unfinished_formal_run())
+
+    def test_not_committed(self):
+        self.assertFalse(X.committed(self.tmp / 'fcap.py'))                 # 暫存目錄不在版本庫內 → 不算已 commit
+        self.assertTrue(X.committed(self.old / 'PREREG.txt'))
 
     def test_code_mismatch(self):
         (self.tmp / 'CODE.sha256').write_text('\n'.join(f'{"0" * 64}  {n}' for n in X.CODE_FILES) + '\n')
@@ -202,6 +234,26 @@ class TestScanDry(unittest.TestCase):
                     self.assertLessEqual(sum(m['loss_share'].values()), 1 + 1e-9)
                     self.assertTrue(all(0 <= r <= 1 + 1e-9 for r in m['ratios_in_order']))
                 self.assertEqual(m['n_builds'] + m['n_skipped_pool_lt20'], self.R['summary']['n_exec_days_train'])
+
+    def test_losses_per_build(self):
+        for v in self.R['grid'].values():
+            for c in F.CELLS:
+                m = v[c]['main']
+                if not m['n_builds']:
+                    continue
+                self.assertEqual(len(m['losses_in_order']), m['n_builds'])
+                for r, L in zip(m['ratios_in_order'], m['losses_in_order']):
+                    self.assertAlmostEqual(r + L['lots'] + L['limit_or_notrade'] + L['cap'], 1.0, places=9)
+
+    def test_list_hits(self):
+        m = self.R['grid']['100萬|+0']['CT12_HALF']['main']['list_hits']
+        self.assertEqual(set(m), {'disposal_in_list', 'disposal_bought', 'fulldelivery_in_list', 'fulldelivery_bought'})
+        self.assertLessEqual(m['disposal_bought'], m['disposal_in_list']); self.assertLessEqual(m['fulldelivery_bought'], m['fulldelivery_in_list'])
+
+    def test_cum_cstar_report_only(self):
+        s = self.R['summary']
+        self.assertNotIn('cstar_cumulative_nav', s)
+        self.assertIn('不寫入 CSTAR.txt', s['cstar_cumulative_nav_report_only']['note'])
 
     def test_no_codes_in_output(self):
         body = json.dumps(self.R, ensure_ascii=False)
