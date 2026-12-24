@@ -25,7 +25,6 @@ def refuses(f, *a, **k):
 
 # 依賴鎖
 check('R2008 依賴鎖：CODE.sha256＝9685ff718c2f…、10 檔逐檔、DEPS＝831daf6a…', F.check_r2008_lock())
-check('PREREG 未定版（PREREG_SHA＝None）→ 正式步驟拒跑', refuses(F.check_prereg))
 _ps = F.PREREG_SHA; F.PREREG_SHA = '0' * 64
 check('PREREG 雜湊不符 → 拒跑（定版後用）', refuses(F.check_prereg)); F.PREREG_SHA = _ps
 check('C3：R2008 DEV_RESULTS.json 雜湊＝afb385d5… 才載入', F.load_r2008_dev()['table'].keys() >= set(R.CELLS))

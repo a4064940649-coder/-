@@ -215,6 +215,7 @@ def finalize(cap, capf, signoff, outdir, plan):
              f'CAPCHECK_FULL_sha256={out["CAPCHECK_sha256"]}', f'CODE_sha256_file={out["provenance"]["CODE_sha256"]}', f'TOP={fz or "無"}', f'TOP_GID={out["top_gid"] or "無"}',
              f'PBO={out["PBO"].get("pbo")}', '', RANK_NOTE, NO_PASS if not fz else '', '',
              '一、整段 2008-01-02～2026-10-22（主跑 200 萬、位移 0；年化 245 日口徑；0050 含息、不含交易成本；B-VOL 依 G01 的 σ*；各格自己的 B-VOL 見 bvol_* 欄）',
+             *CALIBER_NOTES,
              '\t'.join(['row', 'gid', 'rank', 'cagr', 'cagr_cal', 'mdd', 'sharpe', 'ex_cagr_vs_0050', 'ex_cagr_vs_bvol', 'bvol_cagr', 'bvol_mdd', 's', 'n_pos', 's_tilde',
                         'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'ok', 'v_mask_s'])]
     def fmt(v, k=''):
@@ -241,6 +242,8 @@ NATURE = ('「全期版沒有任何未看過的資料——2019 年以後是現�
           '選出的格不得稱為『驗證通過』『樣本外』，不得作為加大資金的依據；DSR 以全帳試驗數計。這是如實告知，不是不照辦。」（D-375 ③）')
 RANK_NOTE = '在同一段資料上比較 36 種，第一名必然偏樂觀。現行格 G01 與 0050 同列（D-376 ④）。'
 NO_PASS = '2008～2026 在這些格子裡找不到依事前準則贏過 B-VOL 的規則'
+CALIBER_NOTES = ['年化、回撤、Sharpe、逐年報酬只看主跑（200 萬、位移 0）；s、s̃、Q1、Q2、Q4 看 12 條判定路徑，兩者不是同一組數字。', '現行格的數字與已對外的 23.50%、21.53% 口徑不同（資金、除權息版本、營收銜接、年化日數），不是更正。', '0050 不含交易成本；策略與 B-VOL 都已扣成本。', 'B-VOL 每格不同：比較某一格時看該列自己的 bvol 欄；最後一列的 B-VOL 只對應現行格。']
+ROW_NOTE = '樣本內描述，不是驗證；同一段資料比較 36 種，第一名必然偏樂觀'
 
 
 def full_table(X, main, order):
@@ -259,7 +262,9 @@ def full_table(X, main, order):
     g = X['cells'][R.CURRENT]['main']
     rw = dict(row='B-VOL（G01 的 σ*）', gid='—', rank=None, cagr=g['bvol_cagr'], cagr_cal=g['bvol_cagr_cal'], mdd=g['bvol_mdd'], sharpe=g['bvol_sharpe'])
     rw.update({f'y{k}': val for k, val in g['bvol_yearly'].items()}); rw.update(g['bvol_seg3_cagr']); rows.append(rw)
-    return pd.DataFrame(rows)
+    tab = pd.DataFrame(rows)
+    tab['註'] = ROW_NOTE                                 # MON V1：每列加註
+    return tab
 
 
 def weaknesses(cell, X, Xmask):
