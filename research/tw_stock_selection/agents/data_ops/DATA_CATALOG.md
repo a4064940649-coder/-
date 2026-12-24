@@ -1,3 +1,5 @@
+> 〔2026-12-24 註〕本檔保留作歷史紀錄；全專案資料以 agents/data_ops/DATA_MASTER_INDEX.md 為準，兩者不一致時以總表為準（不一致清單見 DATA_INCONSISTENCIES.md）。
+
 # 上市櫃股票全資料目錄（D-301，資料組，2026-12-23 台北晚上）
 
 **依據**

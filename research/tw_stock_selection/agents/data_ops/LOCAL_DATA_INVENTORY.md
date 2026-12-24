@@ -1,3 +1,5 @@
+> 〔2026-12-24 註〕本檔保留作歷史紀錄；全專案資料以 agents/data_ops/DATA_MASTER_INDEX.md 為準，兩者不一致時以總表為準（不一致清單見 DATA_INCONSISTENCIES.md）。
+
 # 本機已下載、但現行營收檔與日 K 沒用到的資料盤點（D-293，資料組，2026-12-23）
 
 全程不連網、nice 19。raw/ 下的 git clone 只用 `git --no-optional-locks cat-file`／`ls-tree` 讀。禁讀路徑沒有開，runs.jsonl 沒讀。所有數字都只是筆數，不涉報酬，**待 MON 核**。
