@@ -1,0 +1,16 @@
+SOURCE.txt 與 SHA256SUMS.txt 勘誤（資料組，2026-12-25，D-383 ②；原檔不改）
+==========================================================================
+1. SOURCE.txt 第 3 行寫「大檔不進 git（.gitignore：upstream_tsd/、tpex_qfii_daily/、finmind_shareholding/、derived/）」。
+   現行 .gitignore 只忽略 upstream_tsd/（commit c3192040，2026-12-05 台北 18:40 改）。
+   derived/、tpex_qfii_daily/、finmind_shareholding/ 都已進 git。以 .gitignore 實檔為準。
+2. SHA256SUMS.txt（sha256 c5315b822de0…，最後提交 c3192040）已過期：
+   - 4 列雜湊是舊版：.gitignore、derived/news_buyback.csv.gz、derived/news_seo.csv.gz、derived/tpex_qfii_daily.parquet。
+   - COVERAGE.txt 也是舊版。它在舊清單裡的路徑沒有 ./ 開頭，格式不同。
+   - 之後 commit 3fff61d1（12-06 台北 05:32）新增的 tpex_qfii_daily/ 逐日原檔都不在清單內。
+   - 原因與核對經過見 agents/data_ops/NIGHT_VERIFY_20261225.md 第三節。不是資料損壞：現值都等於 git HEAD。
+3. 新清單 SHA256SUMS_20261225.txt 取代 SHA256SUMS.txt 作為核對依據：
+   - sha256 1ad91373472236942b9043a5bf606183443380fc0f3cc9df4347d6fe1cd99c17；
+   - 2026-12-25 台北 01:55 用現值重算本資料夾全部 3,799 個檔（不含 SHA256SUMS.txt 本身）；
+   - 重算後立刻 sha256sum -c 全部 OK。
+   - 其中 255 列是 upstream_tsd/ 下的檔，仍被 .gitignore 排除、不在雲端，可用 fetch_upstream.sh 重建；其餘 3,544 列都在 git。
+   - 舊清單保留不改。

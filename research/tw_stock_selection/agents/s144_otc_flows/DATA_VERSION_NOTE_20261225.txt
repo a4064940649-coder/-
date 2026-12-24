@@ -1,0 +1,7 @@
+S144 讀取資料版本備註（資料組，2026-12-25，D-383 ②；本題 PREREG、FROZEN、結果檔都不改）
+- S144 讀 raw/ext_ownership/derived/tpex_qfii_daily.parquet（PREREG 第 38 行）。執行當時沒有記這個檔的雜湊。
+- 推定讀的是 sha256 d9f2d48d90d27954d173b680f10a77d6aa432320d6b63713dddabe8a6e4e2ed1（25,885,213 位元組）。這是推定，不是當時的紀錄。依據：
+  1. 這個檔最後一次改是 commit 3fff61d1（2026-12-06 台北 05:32），之後到 2026-12-25 都沒有再改；
+  2. S144 於 2026-12-17 執行（帳本序 351），晚於 3fff61d1；
+  3. data_check.json 記的載入列數是 1,728,314，和這一版（補到 2017-12-26 之後）相符。
+- raw/ext_ownership/SHA256SUMS.txt 記的這個檔是舊版 7762c54f6dc2…，已過期。核對依據改用 SHA256SUMS_20261225.txt（見 raw/ext_ownership/SOURCE_ERRATA.txt、agents/data_ops/NIGHT_VERIFY_20261225.md 第三節）。
