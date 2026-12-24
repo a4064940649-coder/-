@@ -186,7 +186,7 @@ def mode_navs(rs, navs_f, cap_f, out, start, end, q4=None, boot=0, table=None):
         if halves:
             h1, h2 = half_split(rb.index, q4)
             rep[cell]['q4_split'] = {'n_days': len(rb), 'first': [str(h1[0].date()), str(h1[-1].date()), len(h1)], 'second': [str(h2[0].date()), str(h2[-1].date()), len(h2)]}
-        for c, h in ALLP:
+        for c, h in [p for p in ALLP if (cell, p[0], p[1]) in ser]:
             nv = ser[(cell, c, h)]; r = np.log(nv / nv.shift(1)).dropna(); dd = (r - rb.reindex(r.index)).dropna()
             path_s[cell][pk(c, h)] = K8.info_ratio(dd)
             s0[cell][pk(c, h)] = K8.info_ratio((r - rb0.reindex(r.index)).dropna())
