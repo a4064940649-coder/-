@@ -21,3 +21,12 @@
 | 第五節「不相符」段的可能原因 | 隱含現行訊號與文獻不同 | 現行分數與文獻公式相同（營收金額年增額、前 24 個月平均與標準差）。差別在訊號以外 |
 
 檢索守則見同資料夾 PRIOR_WORK_SEARCH_CHECKLIST.md。
+
+## 再補記（2026-12-25；查五項中等價值項目時發現）
+
+| 原報告位置 | 原來寫的 | 實際情況 |
+|---|---|---|
+| 第二節第 22 項（檢定力） | 部分做過；回測端沒做 | 回測端也做過：agents/o_main_spa_breaks 在族群裡植入已知超額重跑 SPA（真有每月 1 個百分點時檢定力約 22%）；agents/s98_power_and_multiple_testing、s69_forward_validation_plan、o_g2_feasibility_stoprule 也都有。價值由「中」降為「低」 |
+| 第二節第 27 項（動能崩盤與波動縮放） | 部分 | 補充：波動縮放已由 s53_vol_managed_sizing、long_s53 測過（不採用）；空頭段表現見 long_s72 第六節 |
+
+詳見同資料夾 MID_VALUE_PRIOR_WORK_CHECK.md。
