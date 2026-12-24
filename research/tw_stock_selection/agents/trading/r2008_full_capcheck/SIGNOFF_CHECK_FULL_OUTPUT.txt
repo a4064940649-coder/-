@@ -1,0 +1,20 @@
+[過] F1：不是乾跑
+[過] F2：容量檔雜湊與 CAPCHECK_FULL.sha256 相同
+[過] F3：PREREG、CODE 雜湊都與現行相同（PERIODS 不適用於全期版）
+[過] F4：36 格 × 20 條，期間 2008-01-02～2026-10-22
+[過] F5：沒有報酬、淨值、代號類的欄位
+[過] F6：最後一次 commit：capcheck_full.py 610305db、CODE.sha256 5fd1ed62、PREREG.txt 5fd1ed62；都早於容量檔第一次 commit 4b836f7c
+[過] F7：definitions 與 capcheck_full.py 檔頭相同
+[過] F8：容量檔、.sha256 檔、0050 序列檔的雜湊都等於 RUN_LOG 結束列
+[過] F9：0050 早期價格的四個雜湊都有記；檔案清單與截到 2018-12-28 的序列都等於 R2008 記錄值
+[過] F10：整股時代邊界與引擎值都是 2020-10-26
+[過] 必報欄位：每條非空路徑的判定三項、五段分段、只報告項目（#1、#2、#5～#8、#11、0050 接近 0）與時代單獨看兩組都在
+[過] 過關旗標重算：逐路徑旗標、時代單獨看旗標、各格 failed_judge_paths／failed_by／capacity_unexecutable／100 萬加註／兩個時代加註都與重算相同
+[過] summary 重算：n_flagged、flagged、flagged_by、D1／D2、D2-2 (a)、兩個時代格數、all_36_flagged 都與重算相同
+[過] 數值範圍：比例都在 0～1（#4 的 (A) 口徑可大於 1），次數沒有負數
+[過] #3 分段日數：兩時代日數相加、三年代日數相加都等於全期
+[過] #8 全額交割：寫「未排除」
+[提問] #7 漲跌停幅度：全期版檔頭只寫「定義照 R2008 capcheck.py」，沒有直接寫 7%、3.5%；請稽核部確認引擎口徑與 R2008 相同（v3 口徑）
+[過] 執行日數：判定路徑最多 225 個執行日，全期約 226 個月
+合計：過 17、不過 0、提問 1
+草稿已寫： /home/user/-/research/tw_stock_selection/agents/trading/r2008_full_capcheck/CAPCHECK_FULL_SIGNOFF_DRAFT.txt
