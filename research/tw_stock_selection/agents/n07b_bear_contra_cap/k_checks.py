@@ -58,11 +58,13 @@ def k2b(env, mix):
         wdiff = max(wdiff, abs(lhs - b['index_weight_precost']))
     tr = [t for t in mix['trades'] if t['side'] in ('buy', 'sell')]
     nonint = sum(1 for t in tr if abs(t['lots'] - round(t['lots'])) > 1e-9)
-    adj = [t for t in mix['trades'] if t['side'].startswith('adjust')]
+    adj = [t for t in mix['trades'] if t['side'] in ('adjust_in', 'adjust_out')]
+    clr = [t for t in mix['trades'] if t['side'] == 'adjust_clear']
     return dict(max_abs_diff=float(worst), weight_vs_lots_max_pp=float(wdiff * 100), n_nonwhole_list_names=int(n_nonwhole),
                 n_other_held=int(n_other), other_held_ntd=float(other_ntd), n_nonint_orders=int(nonint),
                 n_adjust=len(adj), adjust_ntd=float(sum(t['ntd'] for t in adj)), max_adjust_lots=float(max((abs(t['lots']) for t in adj), default=0.0)),
-                ok=bool(worst < 1e-12 and cap_ok and wdiff < 0.001 and nonint == 0), cap_ok=bool(cap_ok))
+                n_clear=len(clr), clear_ntd=float(sum(t['ntd'] for t in clr)),
+                ok=bool(worst < 1e-12 and cap_ok and wdiff < 0.001 and nonint == 0 and all(abs(t['lots']) <= 0.5 + 1e-9 for t in adj)), cap_ok=bool(cap_ok))
 
 
 def lg_key(lg):

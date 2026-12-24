@@ -453,7 +453,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
                     pend += 1; pend_set.add(j)
                 else:
                     have = q
-                    need = (int(np.floor(have + 0.5)) - tgt) if tgt > 0 else int(np.ceil(have - 1e-9))
+                    need = int(np.floor(have - tgt + 1e-9)) if tgt > 0 else int(np.ceil(have - 1e-9))   # 減碼不得賣到低於目標
                     n = min(max(need, 0), capn)
                     if n > 0:
                         clear = tgt == 0 and n >= int(np.ceil(have - 1e-9))     # 剩最後一張時零頭一併結清
@@ -464,7 +464,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
                         if clear:
                             rr = max(have - whole, 0.0)
                             if rr * unit >= 0.01:                  # 零頭結清記為換算調整（不算下單）
-                                book('adjust_out', rr * unit, rr * unit * (s + FEE + TAX_STOCK) * cm, float(rr))
+                                book('adjust_clear', rr * unit, rr * unit * (s + FEE + TAX_STOCK) * cm, float(rr))
                     if need > capn:
                         pend += 1; pend_set.add(j)
                     else:
@@ -483,7 +483,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
             q_ = {j: hold[j] / (pxb(j) * LOT) for j in hold if pxb(j) > 0}
             lots_act = {j: int(round(v)) for j, v in q_.items() if abs(v - round(v)) < 1e-6}
             info.update(holding_ntd=hold, bought=sum(hold.values()), n_bought=len(hold), px={j: pxb(j) for j in listed},
-                        lots=lots_act, whole=sorted(lots_act), filled={j: lots_act.get(j, -1) == info['want'][j] for j in listed},
+                        lots=lots_act, whole=sorted(lots_act), filled={j: (lots_act.get(j, -1) == info['want'][j]) if j in hold else info['want'][j] == 0 for j in listed},
                         weight=sum(hold.values()) / cell_amt[t] if cell_amt.get(t, 0) > 0 else 0.0,
                         other_held_ntd=float(sum(v * S for j, v in val.items() if j not in listed)),
                         n_other_held=int(sum(1 for j in val if j not in listed)))

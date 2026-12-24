@@ -72,7 +72,8 @@ class TestMix(unittest.TestCase):
         A['LIMUP'][20, 0] = A['C'][20, 0]
         m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 1e6}, {10: 1e6, 20: 1e6})
         self.assertFalse(any(t['t'] == 20 and t['j'] == 0 for t in m['trades'] if t['side'] == 'sell' and t['lots'] >= m['builds'][0]['lots'].get(0, 0)))
-        self.assertGreater(m['builds'][1]['lots'].get(0, 0), 0)
+        self.assertGreater(m['builds'][1]['holding_ntd'].get(0, 0.0), 0.0)          # 減碼可、不得整檔賣掉
+        self.assertFalse(any(t['t'] == 20 and t['j'] == 0 and t['side'] in ('buy', 'adjust_in') for t in m['trades']))   # 漲停不加碼、不補零頭
 
     def test_hold_notrade_unchanged(self):
         A = toy(); sched = {10: ('build', 0), 20: ('build', 0)}
@@ -333,7 +334,8 @@ class TestWholeLot(unittest.TestCase):
             self.assertAlmostEqual(b['index_weight_precost'], b['weight'], places=9)
         orders = [t for t in m['trades'] if t['side'] in ('buy', 'sell')]
         self.assertTrue(orders and all(float(t['lots']).is_integer() for t in orders))
-        self.assertTrue(all(abs(t['lots']) <= 0.5 + 1e-9 for t in m['trades'] if t['side'].startswith('adjust')))
+        self.assertTrue(all(abs(t['lots']) <= 0.5 + 1e-9 for t in m['trades'] if t['side'] in ('adjust_in', 'adjust_out')))
+        self.assertTrue(all(0 <= t['lots'] < 1.0 for t in m['trades'] if t['side'] == 'adjust_clear'))
         costs = {}
         for t in m['trades']:
             costs[t['j']] = costs.get(t['j'], 0.0) + t['cost_ntd']
@@ -361,6 +363,53 @@ class TestWholeLot(unittest.TestCase):
         r = KC.k2b(env2, m)
         self.assertTrue(r['ok'], r)
         self.assertEqual(r['n_nonint_orders'], 0)
+
+
+class TestCostsAndGates2(unittest.TestCase):
+    def test_order_costs_formula(self):
+        """成本：買＝金額×滑價＋max(手續費, 20 元)；賣另加 0.3% 證交稅；換算調整不收最低 20 元。"""
+        A = toy(); sched = {10: ('build', 0), 30: ('exit', 0)}
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 30: 1e6}, {10: 1e6, 30: 1e6})
+        for t in m['trades']:
+            if t['side'] not in ('buy', 'sell'):
+                continue
+            s_ = L.slip_rate(float(A['V60'][t['t'] - 1, t['j']]), t['price'])
+            exp = t['ntd'] * s_ + max(L.FEE * t['ntd'], L.MIN_FEE) + (t['ntd'] * L.TAX_STOCK if t['side'] == 'sell' else 0.0)
+            self.assertAlmostEqual(t['cost_ntd'], exp, places=6)
+        x2 = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 30: 1e6}, {10: 1e6, 30: 1e6}, cm=2.0)
+        for t in x2['trades']:                                   # 成本 ×2：每筆成本＝2×一般成本公式（含最低手續費一起乘）
+            if t['side'] in ('buy', 'sell'):
+                s_ = L.slip_rate(float(A['V60'][t['t'] - 1, t['j']]), t['price'])
+                exp = 2 * (t['ntd'] * s_ + max(L.FEE * t['ntd'], L.MIN_FEE) + (t['ntd'] * L.TAX_STOCK if t['side'] == 'sell' else 0.0))
+                self.assertAlmostEqual(t['cost_ntd'], exp, places=6)
+
+    def test_rebalance_weight_equals_bought(self):
+        A = toy(); sched = {10: ('build', 0), 20: ('build', 0)}
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 1e6}, {10: 1e6, 20: 1.2e6})
+        for b in m['builds']:
+            self.assertAlmostEqual(b['weight'], b['bought'] / (2 * b['cap_amt']), places=12)
+            self.assertAlmostEqual(b['index_weight_precost'], b['weight'], places=6)
+            self.assertLessEqual(b['bought'], b['cap_amt'] + 1e-6)
+
+    def test_check_code_refuses_on_mismatch(self):
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            d = Path(d)
+            for n in L.CODE_FILES:
+                (d / n).write_text('x', encoding='utf-8')
+            (d / L.CODE_LOCK).write_text('\n'.join(f'{"0" * 64}  {n}' for n in L.CODE_FILES) + '\n')
+            with self.assertRaises(L.Refuse):
+                L.check_code(d)
+
+    def test_release_missing_refuses(self):
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            with self.assertRaises(L.Refuse):
+                L.require_release('x' * 64, here=Path(d))
+
+    def test_prereg_mismatch_refuses(self):
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            d = Path(d); (d / 'PREREG.txt').write_text('x'); (d / 'PREREG.sha256').write_text('y  PREREG.txt\n')
+            with self.assertRaises(L.Refuse):
+                L.check_prereg(d)
 
 
 if __name__ == '__main__':

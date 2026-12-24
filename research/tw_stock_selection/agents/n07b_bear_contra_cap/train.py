@@ -49,7 +49,7 @@ def basket_extra(mix, env, nav, a, b):
     tb = [t for t in mix['trades'] if a <= env.idx[t['t']] <= b]
     bl = [x_ for x_ in mix['builds'] if not x_['skipped'] and a <= env.idx[x_['t']] <= b]
     short = sum(1 for x_ in bl for j in x_['list'] if x_['lots'].get(j, 0) < x_['want'].get(j, 0))
-    adj = [t for t in tb if t['side'].startswith('adjust')]
+    adj = [t for t in tb if t['side'] in ('adjust_in', 'adjust_out', 'adjust_clear')]
     ordv = float(sum(t['ntd'] for t in tb if t['side'] in ('buy', 'sell')))
     return dict(n_adjust=len(adj), adjust_ntd=float(sum(t['ntd'] for t in adj)),
                 adjust_share_of_orders=(float(sum(t['ntd'] for t in adj)) / ordv) if ordv > 0 else None,   # MON R3：換算調整另列
