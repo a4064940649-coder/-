@@ -1,0 +1,56 @@
+OPENAPI_PRELIVE_MONITOR_SPEC　C4-D 開放資料工具：上線前（與上線初期）監看規格
+==========================================================================================================
+資料組　2026-12-24（台北）。依 DECISIONS D-322 ④；MON_C4D_OPENAPI_TRIAL3.txt（commit 1141d51a）第四節 3。
+**只寫規格，不排程、不發任何請求、不改工具**（c4d_disp_openapi.py、c4d_disp_verify_openapi.py、c4d_disp_fetch.py 都不動）。
+誰來做、怎麼排，由總監決定。
+
+〇、為什麼要監看
+  - 證交所 OpenAPI 約每日台北 05:27 才更新。當天的上市公告只有「隔天 08:15」這一次機會；這次失敗就會漏收，而涵蓋表仍顯示正常（晚間兩次成功）。
+  - 櫃買每個交易日有 18:30、21:30、隔天 08:15 三次機會，三次全失敗才是缺口；但 08:15 常遇 HTTP 525，同一晚兩次都失敗時隔天也可能救不回來。
+  - 監看只讀管道自己的 runs.jsonl、coverage.csv 與 RUN_LOG，不另發請求。
+
+一、事件與通知
+  M1　證交所 08:15 時段未取得
+      - 判定：同一台北交易日，管道 runs.jsonl 中 market＝twse、slot＝08:15 沒有 status＝ok 的列（含 blocked、fail、未執行）。
+      - 動作（當天）：
+        - RUN_LOG 記一行「上市當日公告可能漏收：<台北日> 08:15 twse <status／http>」；
+        - 當天通知資料組與 MON；
+        - 資料組查上游首見時間（官方日 K 倉庫 data/meta/disposal.csv 首見、或下一次成功快照的 max_announce_date），把可能漏收的公告日列出。
+      - 不重試、不改時刻；是否補救由總監裁決。
+  M2　櫃買同一晚兩次都失敗
+      - 判定：同一台北交易日，market＝tpex、slot＝18:30 與 21:30 都沒有 status＝ok。
+      - 動作（當晚 21:30 時段結束後即判）：當晚通知資料組與 MON，不等隔天 08:15；RUN_LOG 記一行「櫃買晚間兩次失敗：<台北日>」。
+      - 隔天 08:15 也失敗時，該日記「櫃買缺口」，照 PREREG 既有規則處理（記未及收到、不進場）。
+  M3　證交所 api_lag
+      - 證交所每次有新公告幾乎都會出現 api_lag（隔天才更新）。逐筆列出，說明「上游隔天 05:27 才更新」或其他原因；不得當成異常，也不得直接略過（上線步驟第四節 (5)）。
+
+二、逐日成功率表（按市場、按時段）
+  - 檔名：agents/c4d/ops/SLOT_SUCCESS_openapi.csv（上線前試窗期間另存 agents/mon_c4d_openapi/SLOT_SUCCESS_trial.csv）。
+    不放在 agents/c4d/disp_openapi_pipeline/ 內：正式目錄只能由工具自己建立與寫入（上線步驟第〇節 4）。
+  - 一列＝一個（台北交易日, 市場, 時段）；每天 6 列（2 市場 × 08:15／18:30／21:30）。只附加，不改舊列。
+  - 欄位：
+
+    | 欄 | 內容 |
+    |---|---|
+    | tpe_date | 台北交易日 YYYY-MM-DD |
+    | market | twse／tpex |
+    | slot | 08:15／18:30／21:30 |
+    | scheduled | 1＝該時段有排定（週五與連假前規則照工具） |
+    | executed | 1＝工具有執行（runs.jsonl 有該時段列） |
+    | start_tpe | 實際開始台北時刻 HH:MM:SS（未執行留空） |
+    | status | ok／fail／blocked／refused_duplicate／not_run |
+    | http | HTTP 碼（未請求留空） |
+    | curl_rc | curl 結束碼 |
+    | n_rows | 解析列數（status ok 才填） |
+    | new_keys | 本時段新鍵數 |
+    | max_announce_date | 名單最大公告日 |
+    | hdr_last_modified | 回應標頭的更新時刻 |
+    | event | M1／M2 觸發時填代號，否則空 |
+    | source | runs.jsonl 該列的 raw_sha256（status ok）或空 |
+
+  - 彙總（每 10 個交易日一次；只描述）：每市場、每時段的 ok 比例；M1、M2 次數；最長連續失敗時段數。
+  - 滿 10 個交易日後交 MON 評估 08:15 要不要在 PREREG 定版前調整（MON 第四節 3 c）。在那之前不改排程時刻。
+
+三、不做的事
+  - 不加重試、不改工具、不改排程時刻、不放寬上線步驟第四節 (1)（每市場 6 個時段至少 5 個 ok）。
+  - 監看結果不回補正式管道；留底（snap.sh）不得當正式資料。
