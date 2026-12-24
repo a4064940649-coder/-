@@ -18,7 +18,7 @@ import fcaplib as FL                                          # noqa: E402
 
 rss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
 VALID_FROM_MONTH = '2022-01'
-OUTS = ('results.json', 'bvol_judge.json', 'VALID_NAVS.csv.gz', 'BASKET_TRADES_VALID.csv')
+OUTS = ('results.json', 'bvol_judge.json', 'VALID_NAVS.csv.gz', 'VALID_NAVS_CONT.csv.gz', 'BASKET_TRADES_VALID.csv', 'VALID_BASKET_RET.csv.gz')
 
 
 def read_frozen(here=H):
@@ -89,6 +89,8 @@ class Scale:
     def __call__(self, name, fn, cap, tb):
         out, err = rescaled(fn, cap, tb)
         self.errs[name] = float(err)
+        if abs(err) > 0.05:                                       # MON N6：主跑、各路徑、RND5 每一組都在範圍內
+            raise L.Refuse(f'重新起跑資金縮放誤差超過 ±5%：{name}（{err:+.2%}）')
         return out
 
     def summary(self):
@@ -106,7 +108,7 @@ def pre_checks(env, FZ, out_dir, dry):
     out = dict(series_first=str(sr.index[0].date()), series_n=int(len(sr)))
     if dry:
         out.update(skipped_in_dry=True)
-        return out, None
+        return out, None, navc
     BL = env.BL
     sig_j = BL.sigma_star_from_returns(sr, idx[env.TA], TB)[0]
     if FZ['tvol'] is None or abs(sig_j / FZ['tvol'] - 1) >= 1e-9:
@@ -133,7 +135,7 @@ def pre_checks(env, FZ, out_dir, dry):
         bv['costx2_report'] = dict(error=f'{type(e).__name__}: {e}')
     out['bvol'] = bv
     env.clear_cache()
-    return out, beat
+    return out, beat, navc
 
 
 def run(env, FZ, out_dir, dry, N_full, N_upper):
@@ -141,7 +143,7 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
     out_dir.mkdir(parents=True, exist_ok=True)
     fz, cstar = FZ['frozen'], FZ['cstar']
     idx = env.idx; TB, DE = idx[env.TB], idx[-1]
-    pre, bvol_beat = pre_checks(env, FZ, out_dir, dry)
+    pre, bvol_beat, navc_cont = pre_checks(env, FZ, out_dir, dry)
     PATHS = L.paths_of(cstar)
     keys = [L.path_key(s, c) for _, s, c in PATHS]
     shift_of = {L.path_key(s, c): s for _, s, c in PATHS}
@@ -172,6 +174,9 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
     trades_v = [dict(code=str(env.codes[t['j']]), date=str(idx[t['t']].date()), side=t['side'], lots=t['lots'], price=t['price'], ntd=t['ntd'], cost_ntd=t['cost_ntd'])
                 for t in mixm['trades'] if idx[t['t']] > TB]
     # ---- 16 條路徑
+    SAVE, BRET, BW = {}, {}, {}
+    SAVE['main_fresh'] = navm.loc[TB:]; BRET[fz] = pd.Series(mixm['bret'], index=idx).loc[TB:]
+    BW[fz] = [[str(idx[x['t']].date()), x['weight']] for x in mixm['builds'] if not x['skipped'] and x['t'] > env.TB]
     names = ('CUR', 'E0', fz, 'RND5_HALF', f'{fz}|blk', 'RND5_HALF|blk', f'{fz}|x2', 'RND5_HALF|x2', 'E0|x2', 'CUR|x2')
     R = {x: {} for x in names}
     b2 = dict(fz_ratio=[], rnd_weight_diff=[])
@@ -179,7 +184,10 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
         if not dry:
             L.pause_if_blocked('validate')
         k = L.path_key(s, cap)
-        R['CUR'][k] = mtx(SC(f'CUR|{k}', lambda c: env.cur(c, fresh=True), cap, TB)[0])
+        o_cur = SC(f'CUR|{k}', lambda c: env.cur(c, fresh=True), cap, TB)
+        R['CUR'][k] = mtx(o_cur[0])
+        if k == L.path_key(0, float(cstar)):
+            SAVE['CUR_fresh'] = o_cur[0].loc[TB:]
         R['CUR|x2'][k] = mtx(SC(f'CUR|x2|{k}', lambda c: env.cur(c, fresh=True, cost='strict_x2'), cap, TB)[0])
         R['E0'][k] = mtx(SC(f'E0|{k}', lambda c: env.e0(s, c, fresh=True), cap, TB)[0])
         R['E0|x2'][k] = mtx(SC(f'E0|x2|{k}', lambda c: env.e0(s, c, fresh=True, cost='strict_x2'), cap, TB)[0])
@@ -190,9 +198,15 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
         R[f'{fz}|x2'][k] = mtx(SC(f'{fz}|x2|{k}', lambda c: env.cell(fz, s, c, fresh=True, cost='strict_x2'), cap, TB)[0])
         rv, rvb, rvx = [], [], []
         for gi in range(L.N_RND):
+            if not dry:
+                L.pause_if_blocked('validate')                    # MON N5
             sd = L.RND_SEED(pi, gi)
             o2 = SC(f'RND5|{k}|{gi}', lambda c: env.cell('RND5_HALF', s, c, fresh=True, rnd_seed=sd), cap, TB)
             rv.append(mtx(o2[0]))
+            if k == L.path_key(0, float(cstar)):                  # MON N3：主跑 RND5 50 組的重新起跑淨值與籃子日報酬
+                SAVE[f'RND5_g{gi:02d}'] = o2[0].loc[TB:]
+                BRET[f'RND5_g{gi:02d}'] = pd.Series(o2[3]['bret'], index=idx).loc[TB:]
+                BW[f'RND5_g{gi:02d}'] = [[str(idx[x['t']].date()), x['weight']] for x in o2[3]['builds'] if not x['skipped'] and x['t'] > env.TB]
             rb = {x['t']: x for x in o2[3]['builds'] if not x['skipped'] and x['t'] > env.TB}
             b2['rnd_weight_diff'] += [fzb[t]['weight'] - rb[t]['weight'] for t in fzb if t in rb]     # MON Q21：依建籃日配對
             rvb.append(mtx(SC(f'RND5|blk|{k}|{gi}', lambda c: env.cell('RND5_HALF', s, c, fresh=True, rnd_seed=sd, ban=ban, block=block), cap, TB)[0]))
@@ -201,9 +215,6 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
             R[nm][k] = dict(cagr=float(np.median([x['cagr'] for x in lst])), dd=float(np.median([x['dd'] for x in lst])),
                             sharpe=float(np.median([x['sharpe'] for x in lst])), seg={sg: float(np.median([x['seg'][sg] for x in lst])) for sg in segs})
         b2['fz_ratio'] += [x['bought'] / x['target'] if x['target'] > 0 else 0.0 for x in fzb.values()]
-        bad = [n for n, e in SC.errs.items() if n.endswith(k) and abs(e) > 0.05 and not n.startswith('RND5|')]
-        if bad:
-            raise L.Refuse(f'重新起跑資金縮放誤差超過 ±5%（判定路徑）：{bad}')
         env.clear_cache(); gc.collect()
         print('路徑', k, f'{time.time()-t0:.0f}s', rss(), 'MB', flush=True)
     col = lambda x, f, sub=None: {k: (R[x][k][f] if sub is None else R[x][k][f][sub]) for k in keys}
@@ -253,7 +264,7 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
                pairs=dict(vs_cur=p_cur, vs_rnd5=p_mech, vs_e0=pe, vs_e0_seg=pe_seg, costx2=dict(vs_rnd5=x2_mech, vs_e0=x2_e0, vs_cur_V2_report=x2_cur)),
                k7=dict(dropped_segment=top, diff_after=k7), stress_report=stress, floor_S1_S5=S,
                dsr=dict(sr_ann=sr_ann, T=len(ex), skew=sk, kurt=ku, N=N_full, N_upper=N_upper, dsr_N=d_full, dsr_N_upper=d_up, passed=dsr_ok),
-               pbo=dict(value=None, note='2 格；是否可算由 MON 依 MT_SPEC 第三節判定'),
+               pbo=dict(value=None, note='2 格；是否可算由 MON 依 MT_SPEC 第三節判定'), build_weights_main=BW,
                report_b2=dict(build_ratio_median=float(np.median(fr)) if len(fr) else None, n_builds=int(len(fr)),
                               note_cstar=('C* 在驗證期股價水位下不足以建滿籃子' if len(fr) and float(np.median(fr)) < 0.6 else None),
                               weight_diff_vs_rnd5_median_pp=float(np.median(wd) * 100) if len(wd) else None,
@@ -263,8 +274,14 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
                             note=L.FIXED_TEXTS['notes'][1] + '；' + L.FIXED_TEXTS['notes'][2]),
                meta=dict(runtime_s=round(time.time() - t0, 1), maxrss_mb=rss()))
     (out_dir / 'results.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
-    pd.DataFrame({'main_fresh': navm, 'e0_fresh': nav_e}).to_csv(out_dir / 'VALID_NAVS.csv.gz')
+    SAVE['e0_fresh'] = nav_e.loc[TB:]
+    pd.DataFrame(SAVE).to_csv(out_dir / 'VALID_NAVS.csv.gz')
+    navc_cont.to_frame('frozen_continuous').to_csv(out_dir / 'VALID_NAVS_CONT.csv.gz')     # MON N3：凍結格全期連續淨值（供重算 judge）
+    pd.DataFrame(BRET).to_csv(out_dir / 'VALID_BASKET_RET.csv.gz')
     pd.DataFrame(trades_v, columns=['code', 'date', 'side', 'lots', 'price', 'ntd', 'cost_ntd']).to_csv(out_dir / 'BASKET_TRADES_VALID.csv', index=False)
+    for n in ('results.json', 'VALID_NAVS.csv.gz', 'VALID_NAVS_CONT.csv.gz', 'VALID_BASKET_RET.csv.gz', 'BASKET_TRADES_VALID.csv'):
+        if (out_dir / n).stat().st_size > 5 * 1024 * 1024:
+            raise L.Refuse(f'{n} > 5MB')
     return res
 
 

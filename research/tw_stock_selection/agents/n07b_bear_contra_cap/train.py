@@ -17,7 +17,7 @@ import n07blib as L                                          # noqa: E402
 import fcaplib as FL                                          # noqa: E402
 
 rss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
-OUTS = ('results_train.json', 'FROZEN.txt', 'FROZEN.sha256', 'TRAIN_NAVS.csv.gz', 'BASKET_TRADES_TRAIN.csv')
+OUTS = ('results_train.json', 'FROZEN.txt', 'FROZEN.sha256', 'TRAIN_NAVS.csv.gz', 'BASKET_TRADES_TRAIN.csv', 'TRAIN_BASKET_RET.csv.gz')
 DROPS_TRAIN = {'2018Q4': ('2018-10-01', '2018-12-28'), '2020H1': ('2020-01-02', '2020-06-30')}
 
 
@@ -64,7 +64,7 @@ def run(env, cstar, out_dir, dry):
     rnd_detail, conv = {}, {c: {} for c in L.CELLS + ('RND5_HALF',)}
     wdiff = {c: [] for c in L.CELLS}
     main = L.path_key(0, float(cstar))
-    NAVS, TRADES, EXTRA = {}, [], {}
+    NAVS, TRADES, EXTRA, BRET, BW = {}, [], {}, {}, {}
     for pi, s, cap in PATHS:
         if not dry:
             L.pause_if_blocked('train')
@@ -78,6 +78,8 @@ def run(env, cstar, out_dir, dry):
             cw[c] = {x['t']: x['weight'] for x in mix['builds'] if not x['skipped'] and env.idx[x['t']] <= b}
             if k == main:
                 NAVS[c] = nav.loc[a:b]
+                BRET[c] = pd.Series(mix['bret'], index=env.idx).loc[a:b]
+                BW[c] = [[str(env.idx[x['t']].date()), x['weight']] for x in mix['builds'] if not x['skipped'] and env.idx[x['t']] <= b]
                 for t in mix['trades']:
                     if env.idx[t['t']] <= b:
                         TRADES.append(dict(cell=c, code=str(env.codes[t['j']]), date=str(env.idx[t['t']].date()), side=t['side'], lots=t['lots'],
@@ -85,9 +87,13 @@ def run(env, cstar, out_dir, dry):
                 EXTRA[c] = basket_extra(mix, env, nav, a, b)
                 EXTRA[c]['calmar'] = (M[c][k]['cagr'] / abs(M[c][k]['dd'])) if M[c][k]['dd'] < 0 else None
                 EXTRA[c]['drops'] = {d: L.maxdd(nav, *v) for d, v in DROPS_TRAIN.items()}
-                EXTRA[c]['yearly'] = {str(y.year): float(v) for y, v in nav.loc[a:b].resample('YE').last().pct_change().dropna().items()}
+                ny = nav.loc[a:b]
+                yv = pd.concat([ny.iloc[:1], ny.resample('YE').last()])          # 從訓練窗起點算起（MON R2 建議 2）
+                EXTRA[c]['yearly'] = {str(y.year): float(v) for y, v in yv.pct_change().dropna().items()}
         rv = []
         for gi in range(L.N_RND):
+            if not dry:
+                L.pause_if_blocked('train')                       # MON N5：RND5 每一組之間也檢查禁跑時段
             nav, lg, st, mix, cv = env.cell('RND5_HALF', s, cap, rnd_seed=L.RND_SEED(pi, gi))
             rv.append(L.metrics(nav, a, b)); conv['RND5_HALF'][f'{k}|{gi}'] = cv[-1]
             rw = {x['t']: x['weight'] for x in mix['builds'] if not x['skipped'] and env.idx[x['t']] <= b}
@@ -95,6 +101,8 @@ def run(env, cstar, out_dir, dry):
                 wdiff[c] += [cw[c][t] - rw[t] for t in cw[c] if t in rw]
             if k == main:
                 NAVS[f'RND5_g{gi:02d}'] = nav.loc[a:b]
+                BRET[f'RND5_g{gi:02d}'] = pd.Series(mix['bret'], index=env.idx).loc[a:b]
+                BW[f'RND5_g{gi:02d}'] = [[str(env.idx[x['t']].date()), x['weight']] for x in mix['builds'] if not x['skipped'] and env.idx[x['t']] <= b]
         M['RND5_HALF'][k] = dict(cagr=float(np.median([x['cagr'] for x in rv])), sharpe=float(np.median([x['sharpe'] for x in rv])),
                                  dd=float(np.median([x['dd'] for x in rv])))
         rnd_detail[k] = dict(cagr_min=float(min(x['cagr'] for x in rv)), cagr_max=float(max(x['cagr'] for x in rv)), n=len(rv))
@@ -110,7 +118,7 @@ def run(env, cstar, out_dir, dry):
                convergence=dict(n_pass=L.N_PASS, max_gap=float(max(allc.values())) if allc else None,
                                 between_1e6_1e4=sorted(k_ for k_, v in allc.items() if L.GAP_NOTE < v <= L.GAP_STOP)),
                n_off_segments_train=len(segs), n_off_days_train=int(sum(j - i + 1 for i, j in segs)), cells={}, report_section8=EXTRA,
-               pbo=dict(value=None, note='2 格；是否可算由 MON 依 MT_SPEC 第三節判定（MON 建議 2）'))
+               pbo=dict(value=None, note='2 格；是否可算由 MON 依 MT_SPEC 第三節判定（MON 建議 2）'), build_weights_main=BW)
     for c in L.CELLS:
         pe = L.pairs(col(c, 'cagr'), col('E0', 'cagr'), keys, shift_of)
         pm = L.pairs(col(c, 'cagr'), col('RND5_HALF', 'cagr'), keys, shift_of)
@@ -149,7 +157,8 @@ def run(env, cstar, out_dir, dry):
     (out_dir / 'results_train.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
     pd.DataFrame(NAVS).to_csv(out_dir / 'TRAIN_NAVS.csv.gz')
     pd.DataFrame(TRADES, columns=['cell', 'code', 'date', 'side', 'lots', 'price', 'ntd', 'cost_ntd']).to_csv(out_dir / 'BASKET_TRADES_TRAIN.csv', index=False)
-    for n in ('results_train.json', 'TRAIN_NAVS.csv.gz', 'BASKET_TRADES_TRAIN.csv'):
+    pd.DataFrame(BRET).to_csv(out_dir / 'TRAIN_BASKET_RET.csv.gz')             # MON N3：籃子日報酬（主跑兩格＋RND5 50 組）
+    for n in ('results_train.json', 'TRAIN_NAVS.csv.gz', 'BASKET_TRADES_TRAIN.csv', 'TRAIN_BASKET_RET.csv.gz'):
         if (out_dir / n).stat().st_size > 5 * 1024 * 1024:
             raise L.Refuse(f'{n} > 5MB')
     return res, L.sha(out_dir / 'results_train.json')
@@ -165,6 +174,7 @@ def write_frozen(res, rsha, meta, out_dir, dry):
              f'CSTAR_sha256 {meta.get("cstar_sha256", "DRY")}',
              f'results_train.json sha256 {rsha}',
              f'TRAIN_NAVS.csv.gz sha256 {L.sha(out_dir / "TRAIN_NAVS.csv.gz")}',
+             f'TRAIN_BASKET_RET.csv.gz sha256 {L.sha(out_dir / "TRAIN_BASKET_RET.csv.gz")}',
              f'FROZEN_CELL {fz if fz else "無"}',
              f'BENCH01_TARGET_VOL {res["selection"]["BENCH01_TARGET_VOL"]!r}（凍結格主跑 C*、位移 0，訓練窗日對數報酬 std×√252）',
              'GATES ' + json.dumps({c: res['cells'][c]['gates'] for c in L.CELLS}, ensure_ascii=False),

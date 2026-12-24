@@ -35,14 +35,26 @@ def k2b(env, mix):
         for j in [j for j in h if t > delist[j]]:
             h.pop(j)
         for tr in by_t.get(t, []):
+            if tr['side'] == 'delist':
+                continue                                        # 下市已由 last_listed 處理
             if tr['side'] == 'buy':
                 h[tr['j']] = h.get(tr['j'], 0.0) + tr['idx_amt']
             else:
                 h[tr['j']] = h.get(tr['j'], 0.0) - tr['idx_amt']
                 if h[tr['j']] <= 1e-12 * max(1.0, abs(tr['idx_amt'])):
                     h.pop(tr['j'])
-    cap_ok = all(b['bought'] <= b['cap_amt'] + 1e-6 for b in mix['builds'] if not b['skipped'])
-    return dict(max_abs_diff=float(worst), ok=bool(worst < 1e-12 and cap_ok), cap_ok=bool(cap_ok))
+    bl = [b for b in mix['builds'] if not b['skipped'] and 'index_weight_precost' in b]
+    # 50% 上限：順延（賣不掉）的部位分開列（MON R2 建議 4）
+    cap_ok = all(b['bought'] - b.get('deferred_ntd', 0.0) <= b['cap_amt'] + 1e-6 for b in bl)
+    # MON N2：已完全成交的檔以「目標張數×收盤×1,000」計、未完全成交的檔以現值計，合計÷本格 0050 部位，與指數內籃子權重（扣成本前）相差 < 0.1pp
+    wdiff = 0.0; n_unfilled = 0
+    for b in bl:
+        cell = 2.0 * b['cap_amt']
+        lhs = sum((b['want'][j] * b['px'][j] * 1000.0 if b['filled'][j] else b['holding_ntd'].get(j, 0.0)) for j in b['list']) / cell
+        n_unfilled += sum(1 for j in b['list'] if not b['filled'][j])
+        wdiff = max(wdiff, abs(lhs - b['index_weight_precost']))
+    return dict(max_abs_diff=float(worst), weight_vs_lots_max_pp=float(wdiff * 100), n_unfilled_names=int(n_unfilled),
+                ok=bool(worst < 1e-12 and cap_ok and wdiff < 0.001), cap_ok=bool(cap_ok))
 
 
 def lg_key(lg):
@@ -74,6 +86,69 @@ def smoke(env, cstar):
         env.ON, env.sched, env.t_end = keep_on, keep_sched, keep_te
         env._fake = False; env.clear_cache()
     return dict(ok=bool(ok), cases=out)
+
+
+def smoke_gaps(env, cstar):
+    """MON N2：假轉弱日期＋亂數分數，16 條路徑各跑本格與 RND5 兩組，只輸出迭代最大差距。"""
+    idx = env.idx
+    ON_fake = np.ones(len(idx), bool)
+    for a_, b_ in (('2016-06-01', '2016-07-15'), ('2018-03-01', '2018-04-30'), ('2020-09-01', '2020-10-30')):
+        ON_fake[(idx >= pd.Timestamp(a_)) & (idx <= pd.Timestamp(b_))] = False
+    keep = (env.ON, env.sched, env.t_end)
+    gaps, err = [], None
+    try:
+        env.set_fake(ON_fake, 268)
+        for pi, s_, cap in L.paths_of(cstar):
+            gaps.append(env.cell('CT12_HALF', s_, cap)[4][-1])
+            for gi in (0, 1):
+                gaps.append(env.cell('RND5_HALF', s_, cap, rnd_seed=L.RND_SEED(pi, gi))[4][-1])
+            env.clear_cache()
+    except Exception as e:
+        err = f'{type(e).__name__}: {e}'
+    finally:
+        env.ON, env.sched, env.t_end = keep; env._fake = False; env.clear_cache()
+    mx = float(max(gaps)) if gaps else None
+    return dict(ok=bool(err is None and mx is not None and mx <= L.GAP_STOP), n=len(gaps), max_gap=mx, error=err)
+
+
+def smoke_validate(env, cstar):
+    """MON N4：驗證段的真實路徑。(1) 合成亂數報酬配真實日期，跑 σ* 比對、日曆比對與 judge（只記有無錯誤）；
+    (2) 假轉弱日期（含驗證窗）＋亂數分數，走重新起跑、縮放、RND5 重新抽樣（只記有無錯誤、是否有限值、縮放誤差）。不印、不存報酬。"""
+    import validate as VD
+    out = {}
+    idx = env.idx; TB, DE = idx[env.TB], idx[-1]
+    try:
+        rng = np.random.default_rng(268)
+        sr = pd.Series(rng.normal(0.0004, 0.012, len(idx) - env.A['t0'] - 1), index=idx[env.A['t0'] + 1:])
+        BL = env.BL
+        sig = BL.sigma_star_from_returns(sr, idx[env.TA], TB)[0]
+        r = np.log1p(sr.loc[(sr.index > idx[env.TA]) & (sr.index <= TB)])
+        out['sigma_two_ways_reldiff'] = float(abs(sig / (r.std(ddof=1) * np.sqrt(252)) - 1)) if np.isfinite(sig) else None
+        cal = BL.load_calendar_and_e50()[0]; cal = cal[(cal >= sr.index[0]) & (cal <= DE)]
+        out['calendar_equal'] = bool(sr.index.equals(cal))
+        j = BL.judge(sr, idx[env.TA], TB, idx[idx > TB][0], DE, strategy_start=sr.index[0], strategy_sha256=BL.series_sha256(sr), p_adj=None)
+        jj = json.loads(BL.judge_json(j))
+        out['judge_error'] = None; out['judge_has_verdict'] = 'verdict' in jj
+    except Exception as e:
+        out['judge_error'] = f'{type(e).__name__}: {e}'
+    ON_fake = np.ones(len(idx), bool)
+    for a_, b_ in (('2019-03-01', '2019-04-30'), ('2022-05-02', '2022-07-29'), ('2025-02-03', '2025-03-31')):
+        ON_fake[(idx >= pd.Timestamp(a_)) & (idx <= pd.Timestamp(b_))] = False
+    keep = (env.ON, env.sched, env.t_end)
+    errs, fin, err = [], True, None
+    try:
+        env.set_fake(ON_fake, 268); env.t_end = len(idx) - 1
+        for nm, fn in (('fz', lambda c: env.cell('CT12_HALF', 0, c, fresh=True)), ('rnd', lambda c: env.cell('RND5_HALF', 0, c, fresh=True, rnd_seed=L.RND_SEED(0, 0))),
+                       ('cur', lambda c: env.cur(c, fresh=True)), ('e0', lambda c: env.e0(0, c, fresh=True))):
+            o, e_ = VD.rescaled(fn, float(cstar), TB)
+            errs.append(abs(e_)); fin &= bool(np.isfinite(o[0].to_numpy()).all())
+    except Exception as e:
+        err = f'{type(e).__name__}: {e}'
+    finally:
+        env.ON, env.sched, env.t_end = keep; env._fake = False; env.clear_cache()
+    out.update(rescale_error=err, rescale_finite=bool(fin), rescale_max_abs_err=float(max(errs)) if errs else None)
+    out['ok'] = bool(out.get('judge_error') is None and out.get('calendar_equal') and err is None and fin and errs and max(errs) <= 0.05)
+    return out
 
 
 def run(env, cstar, dry):
@@ -146,6 +221,8 @@ def run(env, cstar, dry):
     except L.Refuse:
         out['K8'] = False
     out['T8_smoke'] = smoke(env, cstar) if not dry else 'dry'
+    out['N2_smoke_gaps'] = smoke_gaps(env, cstar) if not dry else 'dry'
+    out['N4_smoke_validate'] = smoke_validate(env, cstar) if not dry else 'dry'
     return out
 
 

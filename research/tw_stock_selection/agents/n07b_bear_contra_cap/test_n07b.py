@@ -52,10 +52,12 @@ class TestMix(unittest.TestCase):
     def test_sell_cap_5pct_deferred(self):
         """T2：賣單受當日成交值 5% 上限，超過部分順延。"""
         A = toy(); sched = {10: ('build', 0), 30: ('exit', 0)}
-        A['AMT'][30, :] = 1e5                                    # 5% ＝ 5,000 元：連一張都賣不了 → 全部順延
+        A['AMT'][30, :] = 1e5                                    # 5% ＝ 5,000 元：當日每檔最多賣 5,000 元，其餘順延（以現值金額計；MON N1 (b)）
         m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 30: 1e6}, {10: 1e6, 30: 1e6})
-        self.assertFalse(any(t['t'] == 30 and t['side'] == 'sell' for t in m['trades']))
+        d30 = [t for t in m['trades'] if t['t'] == 30 and t['side'] == 'sell']
+        self.assertTrue(d30 and all(t['ntd'] <= 5000 + 1e-6 for t in d30))
         self.assertTrue(any(t['t'] == 31 and t['side'] == 'sell' for t in m['trades']))
+        self.assertGreater(m['n_pending_days'], 0)
 
     def test_buy_cap_on_delta(self):
         """T2：買單 5% 上限看買賣差額；少買時不賣現有部位。"""
@@ -269,6 +271,42 @@ class TestMON(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
             with self.assertRaises(L.Refuse):
                 L.read_k_checks('x', Path(d))
+
+
+class TestN1(unittest.TestCase):
+    """MON R2 N1：股價全程不動、第一次建籃後重建一次；本格 0050 部位金額改變時，重建後指數內權重＝回報權重，損益只等於成本。"""
+    def flat(self):
+        A = toy(); T, N = A['C'].shape
+        A['C'] = np.tile(np.linspace(20, 90, N)[None, :], (T, 1)); A['R'] = np.zeros((T, N))
+        A['LIMUP'] = A['C'] * 1.1; A['LIMDN'] = A['C'] * 0.9
+        A['E50'] = np.ones(T); A['E50O'] = np.ones(T)
+        return A
+
+    def check(self, second):
+        A = self.flat(); sched = {10: ('build', 0), 20: ('build', 0)}
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 20: 1e6}, {10: 1e6, 20: second})
+        b = m['builds'][1]
+        self.assertAlmostEqual(b['index_weight_precost'], b['weight'], places=9)
+        self.assertTrue(all(b['filled'].values()))
+        lhs = sum(b['want'][j] * b['px'][j] * 1000.0 for j in b['list']) / second
+        self.assertAlmostEqual(lhs, b['index_weight_precost'], places=6)
+        costs = {}
+        for t in m['trades']:
+            costs[t['j']] = costs.get(t['j'], 0.0) + t['cost_ntd']
+        for sp in m['spells']:
+            self.assertAlmostEqual(sp['pnl_ntd'], -costs.get(sp['j'], 0.0), places=4)    # 股價不動：損益只等於成本
+
+    def test_same(self):
+        self.check(1e6)
+
+    def test_double(self):
+        self.check(2e6)
+
+    def test_quadruple(self):
+        self.check(4e6)
+
+    def test_half(self):
+        self.check(5e5)
 
 
 if __name__ == '__main__':
