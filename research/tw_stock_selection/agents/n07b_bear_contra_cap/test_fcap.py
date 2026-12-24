@@ -163,6 +163,21 @@ class TestGuards(unittest.TestCase):
         self.assertEqual(F.leaks_in_obj(dict(a=['名單 2330']), codes), ['2330'])
         self.assertEqual(F.leaks_in_obj({'2330': 1}, codes), ['2330'])
 
+    def test_fixed_texts_no_code_like_years(self):
+        """D-348 R1：1000～9999 全部當代號，掃寫死的欄名、說明文字、門禁鍵名與帳本讀數，須為空。"""
+        self.assertEqual(len(X.ALL4), 9000)
+        self.assertEqual(F.leaks_in_obj(X.fixed_texts(), X.ALL4), [])
+        lm = X.ledger_meta()
+        self.assertEqual(F.leaks_in_obj(lm, X.ALL4), [])
+        g = {k: 'a' * 64 for k in X.GATE_KEYS}; g.update({k: 'b' * 64 for k in X.DATA_SHA})
+        self.assertEqual(F.leaks_in_obj(g, X.ALL4), [])
+        self.assertEqual(F.leaks_in_obj(dict(bad='名單自 2015 年起'), X.ALL4), ['2015'])   # 舊寫法會被抓到
+
+    def test_dry_output_with_all4(self):
+        D, meta, _ = X.build_dry(268)
+        out = dict(meta=dict(meta, lists=X.LISTS_TEXT, P0=dict(T=2876, N=2145, end='2026-10-22')), result=X.scan(D))
+        self.assertEqual(F.leaks_in_obj(out, X.ALL4), [])
+
     def test_blocked_time(self):
         T = lambda h, m: dt.datetime(2026, 12, 24, h, m, tzinfo=X.TPE)
         self.assertTrue(X.blocked_time(T(8, 0))); self.assertTrue(X.blocked_time(T(8, 49))); self.assertFalse(X.blocked_time(T(8, 50)))

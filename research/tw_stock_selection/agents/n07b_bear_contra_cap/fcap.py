@@ -35,7 +35,7 @@ DATA_SHA = {                                                  # DATA_SOURCES_CHE
     '營收期限例外': (str(ROOT / 'raw/rev_deadline_exceptions/deadline_exceptions.csv'), 'c537ad07524d1f0f26de82a6a4d90589081497d1f0653e33aeb9698257520e33'),
     'INS15 名單': (str(ROOT / 'raw/rev_deadline_exceptions/ins15_list.csv'), 'deca13fcfee6c5206c6c96cc2ff0d72034cc46e0e52213a0b89936edbae9dc16'),
     '股票清單（產業、創新板）': ('/home/user/stevenhsiehsheng-ctrl/tw-stock-screener/data/stock_list.csv', '6edf1116538ee9d811710fe9f46a01009e5c948fcc7b77b170481afdb8046489'),
-    '處置名單（上市＋上櫃，2010-12 起）': (str(ROOT / 'raw/ext_ownership/upstream_tsd/data/meta/disposal.csv.gz'), '448dd1dda4b7992d25672ed6974138f2bc424240f058cf81bc25067411e93e8d'),
+    '處置名單（上市＋上櫃，公告日 2010-12-13 起）': (str(ROOT / 'raw/ext_ownership/upstream_tsd/data/meta/disposal.csv.gz'), '448dd1dda4b7992d25672ed6974138f2bc424240f058cf81bc25067411e93e8d'),
 }
 FD_YEARS = (2016, 2017, 2018, 2019, 2020, 2021)               # 訓練窗所需年份（D-346 B1）
 FD_SHA = {                                                    # 上市全額交割（fulldelivery_twse）、上櫃變更交易方法／管理股票（chtm_tpex）
@@ -49,6 +49,30 @@ FD_SHA = {                                                    # 上市全額交�
 FD_DIR = ROOT / 'raw' / 'tsd_extra'
 DISP_FILE = ROOT / 'raw/ext_ownership/upstream_tsd/data/meta/disposal.csv.gz'
 MAX_BYTES = 5 * 1024 * 1024
+# ---- 輸出中所有寫死的說明文字與欄名（D-348 R1：集中為常數，正式開始前先以 1000～9999 全部當代號掃描；年份一律寫完整日期）
+NOTE_CUM_GRID = 'N07 舊算法（累積淨值口徑），只供對照；D-277 ② 已取代，不進 C*'
+NOTE_CUM_SUMMARY = 'N07 舊算法，只供對照，D-277 ② 已取代；不寫入 CSTAR.txt'
+NOTE_EX = '只供參考、不進 C*（D-346：漲停或無成交照 PREREG 算買不到）'
+TEXT_SENS = '容量對收盤成交量假設敏感'
+TEXT_RULE = '最小 c 使 c、c+10、c+20、c+30 萬 × 位移 0～3 × 兩格的中位數都 ≥ 60%（32 個中位數）；c+30 萬 ≤ 500 萬'
+TEXT_NOT_EXCLUDED = '未排除'
+LISTS_TEXT = dict(
+    disposal=dict(market='上市＋上櫃', announce_from='公告日 2010-12-13 起（MON 核）', note='執行日落在處置期間［起, 迄］內'),
+    full_delivery=dict(twse='上市全額交割名單（當日在名單內）', tpex='上櫃變更交易方法或管理股票（changed＝1 或 managed＝1）',
+                       years=list(FD_YEARS), before='2015-01-05 以前未排除（倉庫名單自 2015-01-05 起；本題訓練窗自 2016-01-29 起，不受影響）'),
+    counting='分四欄：5 檔名單中的命中數、實際買到 ≥1 張的命中數；只計數，不入規則、不影響 C*')
+GATE_KEYS = ('prereg_sha256', 'DIV-N0 月檔逐檔相符', 'clone_head', '全額交割／變更交易名單年檔逐檔相符', 'git_head_at_run')
+META_KEYS = ('P0', 'T', 'N', 'end', 'panel_cs_npz_sha256', 'k4', 'n_ours', 'n_long_timing', 'identical', 'b4_signal_truncated_to_train_end',
+             'k6_eligible_first_train_day_ge_50', 'lists', 'shared_module_sha256', 'e0_100w_shift0_matches_official', 'gates', 'ledger',
+             'ledger_tail_seq', 'N_upper', 'ledger_sha256', 'code', 'code_sha256_file', 'seconds', 'list_hits')
+ALL4 = tuple(str(x) for x in range(1000, 10000))             # 測試與正式開始前的掃描：1000～9999 全部當代號（比面板代號更嚴）
+
+
+def fixed_texts():
+    """所有寫死、會進結果檔的欄名與說明文字（D-348 R1）。"""
+    return dict(data_keys=list(DATA_SHA), gate_keys=list(GATE_KEYS), meta_keys=list(META_KEYS), lists=LISTS_TEXT,
+                notes=[NOTE_CUM_GRID, NOTE_CUM_SUMMARY, NOTE_EX, TEXT_SENS, TEXT_RULE, TEXT_NOT_EXCLUDED],
+                grid_keys=[f'{c // 10000}萬|+{s}' for c in F.GRID for s in F.SHIFTS], cells=list(F.CELLS))
 LT_RES = AG / 'long_timing' / 'results.json'                  # K4：只取 main.D_MA200B.events 的日期與方向
 LEDGER = ROOT / 'governance' / 'trial_registry.csv'
 CODE_FILES = ('fcaplib.py', 'fcap.py', 'test_fcap.py')
@@ -165,9 +189,9 @@ def scan(D):
                         hits[f'{nm}_bought'] += sum(1 for j in b['bought_idx'] if j in S_[e])
             sm = F.summarize(bm, seg_of=True)
             sm['n_skipped_pool_lt20'] = n_small
-            sm['list_hits'] = {k: (v if D[('disp' if k.startswith('disposal') else 'fd')] is not None else '未排除') for k, v in hits.items()}
+            sm['list_hits'] = {k: (v if D[('disp' if k.startswith('disposal') else 'fd')] is not None else TEXT_NOT_EXCLUDED) for k, v in hits.items()}
             res[key][cell] = dict(main=sm, cumulative_nav=F.summarize(bc), strict=F.summarize(bs, seg_of=True))
-            res[key][cell]['cumulative_nav']['note'] = 'N07 舊算法（累積淨值口徑），只供對照；D-277 ② 已取代，不進 C*'
+            res[key][cell]['cumulative_nav']['note'] = NOTE_CUM_GRID
             med[(c, s, cell)] = sm['median']; med_cum[(c, s, cell)] = res[key][cell]['cumulative_nav']['median']
             med_strict[(c, s, cell)] = res[key][cell]['strict']['median']
     cs = F.cstar(med)
@@ -177,11 +201,11 @@ def scan(D):
     sens = (cs_strict is None) or (cs is not None and abs(cs_strict - cs) > 500_000) or (cs is None)
     summary = dict(
         cstar=cs, cstar_per_cell=cs_cell, cstar_strict=cs_strict,
-        cstar_cumulative_nav_report_only=dict(value=cs_cum, note='N07 舊算法，只供對照，D-277 ② 已取代；不寫入 CSTAR.txt'),
-        median_ex_untradable_note='只供參考、不進 C*（D-346：漲停或無成交照 PREREG 算買不到）',
-        sensitivity_flag=('容量對收盤成交量假設敏感' if (cs is not None and sens) else None),
+        cstar_cumulative_nav_report_only=dict(value=cs_cum, note=NOTE_CUM_SUMMARY),
+        median_ex_untradable_note=NOTE_EX,
+        sensitivity_flag=(TEXT_SENS if (cs is not None and sens) else None),
         found=cs is not None,
-        rule='最小 c 使 c、c+10、c+20、c+30 萬 × 位移 0～3 × 兩格的中位數都 ≥ 60%（32 個中位數）；c+30 萬 ≤ 500 萬',
+        rule=TEXT_RULE,
         n_exec_days_train=len(D['EX']), n_off_segments_train=len(set(D['seg'].values())))
     return dict(summary=summary, grid=res)
 
@@ -256,7 +280,7 @@ def build_real():
     assert sha(stlib.REV_CSV) == DATA_SHA['REV-N0 營收（stlib.REV_CSV）'][1], 'stlib.REV_CSV 不是 REV-N0'
     assert Path(cslib.TWT49U_DIR) == ROOT / 'raw/twt49u/twse-exright'
     P, UA, UT, RT = B.load()                                   # 內含 P0 斷言
-    meta = dict(P0=f'T{P.T}|N{P.N}|{P.IDX[-1].date()}', panel_cs_npz_sha256=sha(tmp / 'panel_cs.npz'))
+    meta = dict(P0=dict(T=int(P.T), N=int(P.N), end=str(P.IDX[-1].date())), panel_cs_npz_sha256=sha(tmp / 'panel_cs.npz'))
     idx = pd.DatetimeIndex(P.IDX)
     lastb = lambda d: int(np.flatnonzero(idx < pd.Timestamp(d))[-1])
     TA, TB = lastb('2016-02-01'), lastb('2022-01-01')
@@ -285,7 +309,7 @@ def build_real():
             score[x][e] = sc[x]
     i2016 = lastb('2016-01-30') + 0
     k6 = bool(int(F.eligible(UA[i2016], P.V60s[i2016], nbar[i2016], G[i2016], G[i2016 - 21], G[i2016 - 252]).sum()) >= 50)
-    meta['k6_n_eligible_2016_01_29_ge_50'] = k6
+    meta['k6_eligible_first_train_day_ge_50'] = k6
     assert k6, 'K6 不過：2016-01-29 合格股票 < 50（PREREG 第九節）'
     order = np.argsort(np.array([str(c) for c in P.COLS]), kind='stable')
     # (iv) 處置（上市＋上櫃）與全額交割（上市）／變更交易方法或管理股票（上櫃）：執行日 e 當日在名單內的欄序集合（D-346 B1）
@@ -304,11 +328,7 @@ def build_real():
         ds = str(idx[e].date())
         cs = set(fdt.loc[fdt['date'].astype(str) == ds, 'code'].astype(str)) | set(chp.loc[chp['date'].astype(str) == ds, 'code'].astype(str))
         fd[e] = set(ci[c] for c in cs if c in ci)
-    meta['lists'] = dict(
-        disposal=dict(market='上市＋上櫃', announce_from='2010-12-01 起（MON 核）', note='執行日落在處置期間［起, 迄］內'),
-        full_delivery=dict(twse='上市全額交割名單（當日在名單內）', tpex='上櫃變更交易方法或管理股票（changed＝1 或 managed＝1）',
-                           years=list(FD_YEARS), before='2015-01-01 以前未排除（倉庫名單自 2015 年起；本題訓練窗自 2016 年起，不受影響）'),
-        counting='分四欄：5 檔名單中的命中數、實際買到 ≥1 張的命中數；只計數，不入規則、不影響 C*')
+    meta['lists'] = LISTS_TEXT
     del d, fdt, chp
     mods = dict(s140lib=B, s10lib=s10lib, s19lib=s19lib, s4lib=s4lib, stlib=stlib, cslib=cslib)
     meta['shared_module_sha256'] = {k: sha(m.__file__) for k, m in mods.items()}            # MON 建議 3
@@ -427,6 +447,9 @@ def main():
     k8()
     g = gates_real()
     lm = ledger_meta()                                         # 嚴格讀法讀不到即 ValueError → 拒跑
+    pre = F.leaks_in_obj(dict(fixed=fixed_texts(), gates=g, ledger=lm), ALL4)   # D-348 R1：正式開始前先掃固定文字
+    if pre:
+        log_line(f'拒跑：固定文字含疑似代號 {len(pre)} 個'); sys.exit('拒跑：固定文字含疑似代號（D-348 R1）')
     watchdog()
     log_line(f'正式開始：CODE {sha(HERE / "CODE.sha256")[:12]}')
     D, meta, codes = build_real()
