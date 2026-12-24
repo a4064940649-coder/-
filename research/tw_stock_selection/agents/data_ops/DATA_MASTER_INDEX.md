@@ -189,3 +189,12 @@
   - 本機副本還沒收；收不收、何時收，等 MON 與總監定。
 - **2018-10 上櫃營收已逐鍵核**：該月上櫃四碼普通股 763 家，U1 有 719 家。缺的 44 家中，34 家是 KY（依規則不補），10 家是 2596、3299、4103、5255、5864、6015、6020、6026、6547、6576（上游原值是負數或 0，或被異常值規則剔除）。先前說「約 760」是沒排除 KY 前的數字。
 - SHA256SUMS 逐檔核對：程式 verify_sha256sums.py、執行腳本 night_verify_20261225.sh 已備好，排夜間空檔。今晚只在 raw/twse_reduce 試跑，1／1 相符。
+
+## 最近一次核對（SHA256SUMS 逐檔，2026-12-25 台北 01:02；詳見 NIGHT_VERIFY_20261225.md）
+
+| 資料夾 | 最近一次核對 | 結果 |
+|---|---|---|
+| raw/twse_reduce、raw/twt49u、raw/e50_tr_official、raw/revenue_strategy、raw/oddlot_intraday_twse、raw/tsd_extra_rev、raw/tsd_extra_inc、agents/data_ops/dataver、agents/industry/delist_reason、agents/c4d/disp_pipeline、raw/ext_tpex_hist、raw/tsd_extra_new、raw/ext_macro_vintage、raw/tsd_extra、raw/ext_taifex | 2026-12-25 01:02 | 通過（清單內全部相符） |
+| raw/official | 2026-12-25 01:10（v2 程式重跑） | 通過：20 份清單 410 檔，雜湊與位元組全部相符；其餘子資料夾只有 MANIFEST，未核 |
+| raw/ext_ownership | 2026-12-25 01:02 | **部分核對**：1,085 相符；5 檔清單過期（現值＝git HEAD，非損壞）；2,709 檔不在清單內，未核 |
+| 其他（data_panel、raw/pre2015、raw/ext_vendor、raw/ext_cb、raw/ext_events、raw/ext_usmkt、raw/ext_macro 等） | 2026-12-24 20:10 | 只有整夾雜湊（DATA_MASTER_HASHES.json），沒有自帶 SHA256SUMS 可對 |
