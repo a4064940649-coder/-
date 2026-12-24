@@ -1,0 +1,70 @@
+MON 核對：輔助資料版本（第二輪，commit afae91b1）
+日期：台北 2026-12-24　稽核：MON 替補稽核員
+
+一、結論
+**全部通過，沒有必改，可以一次入帳**：五列資料版本＋三列 ERRATA 備註，都計入 0。
+AUX-N0 草稿不入帳，已註明被取代。
+下面的雜湊就是准予入帳的版本；檔案再改一字，要重新核。
+
+二、差異核對
+| 項 | 結果 |
+|---|---|
+| M1 類別與分列 | 通過。IND、E50、RATE、OTH 四列引用同一份說明檔，符合條文丙.2 (a)(c)；面板快取另立 PX-OFF-N0 |
+| M2 讀者 | 通過。補上 benchlib v1.5、v14、R2008、S-SURV、N04 等，並寫清楚 S75 引擎本身不讀利率、R2008 算比較基準時會讀 |
+| 定存起算月 | 通過，已改成 2026-01 起才是假設值 |
+| 補列的檔 | 通過。etf_0050.csv 5,737 列、2003-07-01～2026-10-22；另一份交易日檔 5,617 天、2004-02-11～2026-12-04；雜湊實測相符 |
+| PX-OFF-N0 | 通過。雜湊、2,897 日 × 2,143 代號、重建程式雜湊與 MON 上輪重建結果相符 |
+| DIV-N0 ERRATA4 | 通過。4 筆漏收、owner_events.py（c53a977641e0…）的讀法、引擎 10.5% 的處理都打開核對過。make_thermo 每日呼叫一節採用總監查證 |
+| REV-N0 ERRATA2 | 通過。補了 2023-04 以後沒有例外列，以及 2027-01 營收的待辦 |
+| 原檔有沒有動 | 沒有。各 DATAVER.txt、舊 ERRATA 與資料檔都沒改；各資料夾 .sha256 核對全過 |
+同一個 commit 另含 S-SURV 五個檔，已在 MON_SSURV_CODE_R3.txt 另核（D-349）。
+
+小地方（不擋，不必為它改檔）：IND-E50-RATE-OTH-N0 第 7 條寫「N07b（n07_bear_contra）」，N07b 的資料夾應是 n07b_bear_contra_cap。
+請治理組在 RATE、E50、OTH 列的結論欄順手寫正確名稱；直接改說明檔會換雜湊，要再核一次，沒有必要。
+
+三、入帳所需內容（給治理組）
+共同欄位：家族 F17_SURGE_DATA_ENGINE；事前登記「不適用（資料版本列，不是試驗）」；計入試驗數 0；實跑格數 0。
+累計 N 與 N_upper 照入帳當時的帳尾不變；目前帳尾是序 405、N 6,547、N_upper 12,401。
+對帳備註每列都要寫全形箭頭，例如「N +0（6,547 不變）；N_upper：12,401→12,401」，否則 R2008 與 F-CAP 的嚴格讀法會拒跑。
+
+(甲) 資料版本五列（「PREREG_sha256」欄填說明檔雜湊，照序 399 前例）
+| 代號 | 類別 | 說明檔 | 說明檔 sha256 |
+|---|---|---|---|
+| DATAVER-IND-N0 | IND | agents/data_ops/dataver/IND-E50-RATE-OTH-N0/DATAVER.txt | 104879870abf1b80543bfdb0c837b11230d0747979e4ea885d5ff61304e0d84d |
+| DATAVER-E50-N0 | E50 | 同上 | 同上 |
+| DATAVER-RATE-N0 | RATE | 同上 | 同上 |
+| DATAVER-OTH-N0 | OTH（結論欄寫明：加權指數、交易日清單） | 同上 | 同上 |
+| DATAVER-PX-OFF-N0 | PX（結論欄寫明：網站正式管線 2015 年起的面板快取，與序 399 的 PX-N0 不同份） | agents/data_ops/dataver/PX-OFF-N0/DATAVER.txt | 2fe332b3ad1fdb74172c9bc761dcd7edb3078455359d9a1fb058c04b7b48881d |
+前四列結論欄要互相引用（丙.2 (c)）。
+
+各列的資料檔雜湊（來源檔欄）
+| 代號 | 檔 | sha256 |
+|---|---|---|
+| IND | tw-stock-screener/data/stock_list.csv（保全副本在 raw/ext_vendor） | 6edf1116538ee9d811710fe9f46a01009e5c948fcc7b77b170481afdb8046489 |
+| E50 | raw/e50_tr_official/etf_0050_tr.csv | ecfdd7538becb4c2cbcc80626dd4e9e8e7a8426e92c5c9c1a85ab3a942f21e7c |
+| E50 | agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv | 54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7 |
+| E50（附記） | jonatw/finlab-txd/data/raw/etf_0050.csv（保全副本在 raw/ext_vendor） | 771fabfbe0a3165cd1729f8023992acff7bb61a16f078fa082f027ae422bcdab |
+| RATE | raw/ext_macro/cbc/10359_五大銀行存放款利率歷史月資料/A13Rate.csv.gz | 9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba |
+| OTH | jonatw/finlab-txd/data/raw/taiex_twii.csv（保全副本在 raw/ext_vendor） | 648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20 |
+| OTH | raw/ext_ownership/trading_days.txt | eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738 |
+| OTH（附記） | agents/data02_collect/trading_days_twse_2004_2026.txt | 6466220360b3422d64317547ab62c1663bd2701c9d16b291ac9bf9cf82c2a9f9 |
+| PX-OFF | scratchpad/offfix/cache/panel_cs.npz（不在 git） | 650079605913721901365396a1f1f33e51e55fdfb17d1e64adab72810bc97d57 |
+| PX-OFF | 同處 e50_ohlc.csv | 2947eaebd94b458d15b571ac82554aec3086c749c6e39a4140ae36edd41bbe0d |
+| PX-OFF | 同處 innov.npz | f8ab8d4c0d357dc2639ac155088b2d1419fb77ecd33e58b0a1f32731ba529fc5 |
+| PX-OFF | 重建程式 agents/data_ops/rebuild_offfix_panel.py | 83eb3326ffbd9656cac18a1e830dafd03b6181956340f3ac24adc14c9e11eedd |
+
+(乙) ERRATA 備註三列（照序 395、396 前例：「PREREG_sha256」欄留空；代號為 MON 建議，治理組可照慣例調整）
+| 建議代號 | 對象 | 檔 | sha256 |
+|---|---|---|---|
+| DATAVER-DIV-ERRATA3 | 序 393 | DIV-N0/ERRATA3.txt | 6a011ca224955bb0e4bc3b707bf588c9ed3dbc212c2709917a1aa453c83e9fda |
+| （同列） | 序 393 | DIV-N0/ERRATA4.txt | a5e297ee576cfd23a135ab585dad4f7516fae6b99728c31e33b0cdaf59ad11f8 |
+| DATAVER-REV-ERRATA | 序 390 | REV-N0/ERRATA.txt | 69b6149516328a29452667302b4a523d246d236f8e5c60ef4b3aa06c289c2c71 |
+| （同列） | 序 390 | REV-N0/ERRATA2.txt | acf102167f9320eccc7299d5cc4e9fc84612883798f942de6bf907cd99aa24c7 |
+| DATAVER-PX-ERRATA | 序 399 | PX-N0/ERRATA.txt | 8e6497e9a720515e7542cf6c6606bddce645c43320b699cc8e32758399560e71 |
+若治理組把五份 ERRATA 併成一列也可以，但五個雜湊都要寫。
+
+四、入帳時間
+請不要在 F-CAP 正式跑或今晚 R2008 驗收的執行途中改帳本；這些程式會讀帳尾。F-CAP 讀帳尾寫進結果說明，入帳前後都可以跑，只要箭頭相接。
+
+五、MON 核對依據
+MON_DATAVER_AUX.txt（commit 62e77e8f）與本檔。准用決策由總監記。沒有跑回測、沒有算報酬、沒有開禁讀路徑。
