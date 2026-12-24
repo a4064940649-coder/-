@@ -1,0 +1,99 @@
+{
+ "LISTS_UDEL_A_sha256": "0b951604a1070415b986eb506342dbfa42b6e5165cdc9ca2ba9774ae43dc45be",
+ "SB_table_A_sha256": "4e7a5135966dc0ec6ecda9093082beca0a9177b7d0a5218ab29578b407e1877f",
+ "checks": {
+  "Sb1": {
+   "1_fill_codes_equal_main_minus_delayed": {
+    "pass": true,
+    "n_months_mismatch": 0,
+    "mismatches": []
+   },
+   "2_n_equal_main_minus_removed": {
+    "pass": true,
+    "n_months_mismatch": 0,
+    "mismatches": []
+   },
+   "3_delayed_not_in_list": {
+    "pass": true,
+    "violations": []
+   },
+   "4_list_changed_only_in_removed_months": {
+    "pass": true,
+    "list_changed_months": [],
+    "changed_without_removal": []
+   },
+   "5_note_keys_and_masked_cells": {
+    "pass": true,
+    "note_keys": 441,
+    "expected_keys": 441,
+    "masked_cells": 373,
+    "removed_total_from_check1": 178,
+    "difference": 195,
+    "my_delayed_keys": 441
+   },
+   "months_with_removal": 83,
+   "all_pass": true
+  },
+  "Sb2": {
+   "1_fill_codes_equal_main_minus_delayed": {
+    "pass": true,
+    "n_months_mismatch": 0,
+    "mismatches": []
+   },
+   "2_n_equal_main_minus_removed": {
+    "pass": true,
+    "n_months_mismatch": 0,
+    "mismatches": []
+   },
+   "3_delayed_not_in_list": {
+    "pass": true,
+    "violations": []
+   },
+   "4_list_changed_only_in_removed_months": {
+    "pass": true,
+    "list_changed_months": [],
+    "changed_without_removal": []
+   },
+   "5_note_keys_and_masked_cells": {
+    "pass": true,
+    "note_keys": 170,
+    "expected_keys": 170,
+    "masked_cells": 132,
+    "removed_total_from_check1": 19,
+    "difference": 113,
+    "my_delayed_keys": 170
+   },
+   "months_with_removal": 19,
+   "all_pass": true
+  }
+ },
+ "C2": {
+  "n_selections_all": 833,
+  "Sb1": {
+   "selected_is_delayed_key": 0,
+   "selected_with_delayed_key_in_37m_window": 0,
+   "examples": []
+  },
+  "Sb2": {
+   "selected_is_delayed_key": 0,
+   "selected_with_delayed_key_in_37m_window": 0,
+   "examples": []
+  },
+  "selected_with_any_fill_key_in_37m_window": 16,
+  "selected_codes_in_V_U_DEL": 27
+ },
+ "all_pass": true,
+ "checked_at_taipei": "2026-12-25 00:35",
+ "inputs_note": "LISTS_UDEL_A.json 來自研究員 lists（commit 41545ad9）；SB_table_A 為獨立複核判定表（commit 8fe4e26d，未改）",
+ "refs": [
+  "agents/mon_gov07c/MON_SSURV_AVAIL_DATES.txt 第二節（可用日前半，MON 已核 0 不符）、第三節（本檔五項）"
+ ],
+ "C2_counts_json_reported": {
+  "n_selections": 833,
+  "n_use_sb1_keys": 0,
+  "n_use_sb2_keys": 0,
+  "months_changed_sb1": 0,
+  "months_changed_sb2": 0
+ },
+ "C2_agrees_with_counts": true
+}
