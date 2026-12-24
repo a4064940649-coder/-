@@ -7,8 +7,8 @@
 
 | 缺的 | 誰讀 | 怎麼補 | 狀態 |
 |---|---|---|---|
-| **研究倉庫外的 5 個必要檔**（/home/user/ 底下已經只剩 - 與 trend-radar）：niklavsd 的 tw_revenue.csv、jonatw 的 etf_0050.csv 與 taiex_twii.csv、tw-stock-screener 的 stock_list.csv、chijiun 的 t21sc03_107_10_0.html | stlib.REV_CSV（SURGE 所有引擎、正式管線、名單程式 make_list.py）、cslib.E50_CSV、TWII_CSV（cslib.Panel 一律讀）、s4lib.STOCK_LIST、s16lib | 照 raw/ext_vendor/RESTORE.md 與 MANIFEST.csv 放回原路徑（tw_revenue.csv 由 part00～03 串回）。sha256 依序是 02657e7c4157、771fabfbe0a3、648adb5c8c60、6edf1116538e、1fb55c7bf25c | **未還原**。放回原路徑是在研究倉庫外寫檔，等總監核准；核准後 1 分鐘內可做完並核雜湊 |
-| **封存 clone raw/jb7k6295r7-bot_tw-stock-data**（HEAD 3223a61） | cslib.RAW：引擎建面板快取時用 cslib._git_blobs 讀 data/universe/daily，包括正式管線的 offfix 快取、eng 快取、創新板標記；make_list.py 預設也讀它 | 重新 clone 上游 https://github.com/jb7k6295r7-bot/tw-stock-data（blob:none）放回同一路徑。新的 HEAD 會比 3223a61 新，因為上游是淺複製，3223a61 很可能取不回 | **未還原**。總監正在重建的是「上游日 K 暫存 clone」；cslib 寫死讀的是這個路徑，兩者可指向同一份，但路徑要對 |
+| **研究倉庫外的 5 個必要檔**（/home/user/ 底下已經只剩 - 與 trend-radar）：niklavsd 的 tw_revenue.csv、jonatw 的 etf_0050.csv 與 taiex_twii.csv、tw-stock-screener 的 stock_list.csv、chijiun 的 t21sc03_107_10_0.html | stlib.REV_CSV（SURGE 所有引擎、正式管線、名單程式 make_list.py）、cslib.E50_CSV、TWII_CSV（cslib.Panel 一律讀）、s4lib.STOCK_LIST、s16lib | 照 raw/ext_vendor/RESTORE.md 與 MANIFEST.csv 放回原路徑（tw_revenue.csv 由 part00～03 串回）。sha256 依序是 02657e7c4157、771fabfbe0a3、648adb5c8c60、6edf1116538e、1fb55c7bf25c | **已還原**：台北 12-25 約 07:00，總監照 RESTORE.md 執行，不覆蓋既有檔，5 檔 sha256sum -c 全 OK。資料組 07:15 再核一次，5 檔都相符。建議把這一步加進 restore_env.sh（修改稿：agents/data_ops/restore_env_proposal/） |
+| **封存 clone raw/jb7k6295r7-bot_tw-stock-data**（HEAD 3223a61） | cslib.RAW：引擎建面板快取時用 cslib._git_blobs 讀 data/universe/daily，包括正式管線的 offfix 快取、eng 快取、創新板標記；make_list.py 預設也讀它 | 重新 clone 上游 https://github.com/jb7k6295r7-bot/tw-stock-data（blob:none）放回同一路徑。新的 HEAD 會比 3223a61 新，因為上游是淺複製，3223a61 很可能取不回 | 值班人員正在跑 restore_env.sh 重新 clone 這個路徑，並取回 data/universe/daily。上游是淺複製，取到的是最新 HEAD，不是 3223a61。資料組不另外 clone，等通知後跑 rebuild_offfix_panel.py 核雜湊 |
 | 正式管線面板快取 S1/offfix/cache（序 410 PX-OFF-N0） | 網站正式管線 run_official.py；快取不存在時會自動重建 | 自動重建時讀上一列的封存 clone。若上游 2015-01-05～2026-11-24 的日檔內容沒改，重建後 panel 雜湊應等於 650079605913…；要用 rebuild_offfix_panel.py 實測 | 等上一列還原後實測 |
 
 ## 二、只存在暫存區的檔：救回或消失
@@ -44,7 +44,22 @@
 
 ## 四、建議順序（等總監核准；資料組目前只做盤點與程式測試）
 
-1. 照 raw/ext_vendor/RESTORE.md 把 5 個研究倉庫外的必要檔放回原路徑，核雜湊。這是每日例行、名單程式與所有引擎的前提。
+1. 〔已完成：12-25 約 07:00 總監執行〕照 raw/ext_vendor/RESTORE.md 把 5 個研究倉庫外的必要檔放回原路徑，核雜湊。
 2. 重新 clone 封存 clone 的路徑，或改指到總監正在重建的上游 clone。
 3. 照 scratchpad_eng_cache/RESTORE.md 還原 eng 快取；跑 rebuild_s75_s154.py；跑 rebuild_offfix_panel.py 核 650079605913。
 4. 需要時連網重抓期交所資料與 upstream_tsd，並重新登記取得的版本。
+
+## 五、還原後的核對（待做；等總監通知環境重建與每日例行完成，08:00～08:50 不跑）
+
+1. 跑 rebuild_offfix_panel.py，截止日 2026-11-24，比對面板雜湊是否仍是 650079605913…。
+2. 若雜湊改變，逐欄比對到 2026-10-22 為止的部分，分清楚是「只多了新日期的列」還是「歷史資料有變」。
+   - 歷史資料有任何不同，立刻停下回報，不重建、不覆蓋任何快取。
+3. 寫明對 R2008、S-SURV、S154、每日回測檢查的重現有沒有影響。
+
+## 六、要連網重抓的清單與請求數估計（只列清單，沒有抓）
+
+| 項目 | 怎麼抓 | 請求數估計 | 時間 | 核對依據 | 備註 |
+|---|---|---|---|---|---|
+| raw/ext_taifex（期交所，raw 218 MB、tables 129 MB） | `python3 -I -B fetch_taifex.py all`，再 `bash fetch_github_secondary.sh <暫存目錄>`、`build_tables.py`、`check_coverage.py`（SOURCE.txt 第四節） | 約 1,000～1,227 次（原紀錄 1,227 次，含逐月與年度檔）；外加 GitHub 第二來源 2 個公開倉庫各 1 次 clone | 約 1.5 小時（同站間隔 ≥ 3.2 秒） | 倉庫內 raw/ext_taifex/SHA256SUMS.txt（1,270 個檔）與 tables/manifest.json 已記雜湊：舊年度檔內容應相同，最近一段可能多出新日期 | 期交所條款不得重製散布：抓回後仍不進公開倉庫。當月與三大法人近三年會重抓，內容可能和 12-05 不同，要另記版本 |
+| raw/ext_ownership/upstream_tsd（186 MB，255 檔） | `bash fetch_upstream.sh <上游 clone>`：用 git show 從上游 clone 讀出 | 上游 blob:none clone 1 次，加上 255 個 blob 的取回（git 會分批，估計 1～10 次 fetch） | 數分鐘 | 倉庫內 raw/ext_ownership/SHA256SUMS_20261225.txt 有這 255 檔當時的雜湊 | 當時上游 HEAD 是 2ac1c432。上游已改成淺複製，舊版可能取不回；取到新版時，有變動的檔要逐檔列出。S144（序 351）讀過其中的 foreign_holding |
+| 封存 clone、上游暫存 clone | 由值班人員跑 restore_env.sh | — | — | — | 進行中 |
