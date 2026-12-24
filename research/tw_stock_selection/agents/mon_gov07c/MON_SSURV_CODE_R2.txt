@@ -1,0 +1,96 @@
+MON 核對：S-SURV 修改版（第二輪）
+受審：commit 96a039b4（對 c6dd6eb1 的差異），agents/s_surv_bias/
+  CODE.sha256 fd7ade100c16c8d7200b2d8b6d9339ff6f0591b96306c991e53145a6f508c6c0
+  DEPS.sha256 08b75c66af8a2e08cbbe6a117660d1f5f1385dca71291377ab97a89ef0401572（23 個模組）
+日期：台北 2026-12-24　稽核：MON 替補稽核員
+
+一、結論
+1. A1～A14：11 項到位；A2、A10、A12 還有缺，A14 差一小段。沒有夾帶。
+2. precheck、lists、counts **現在先不要跑**。改完下面 R1～R6、重鎖、MON 只核差異後，三步可以依序跑。
+   原因：
+   (a) counts 有一個檢查會把正常情形判成失敗（R1），失敗後整題會停；
+   (b) A13 規定前後步驟要用同一版程式。R4、R5 雖然只影響後段，但改了就要重鎖，先跑的結果全部作廢；
+       RUN_LOG 又規定每步只跑一次，重跑要總監另外決定。所以要一次改完再跑。
+3. precheck 本身沒有必改。
+
+二、測試（用已 commit 的版本；跑前跑後 git status 都乾淨，CODE、DEPS 雜湊不變）
+- test_surv.py：53/53 通過（46 秒）。
+- surv.py --selftest：通過。
+- surv.py --dry：通過，輸出已刪。
+- 這三項沒有實際走過 precheck、lists、counts 的主程式。MON 另外用讀檔計數核了 precheck 的條件，**沒有執行 precheck**：
+  - 拒收 128 筆；KY 17,624 鍵、150 代號；DR 178 鍵、30 代號；
+  - 興櫃 3659、6618 不在補值內；2432 沒有補值列；
+  - 逐年×來源與 union_info 相同；市場別為上櫃 4,516、上市 3,889、空白 65，補值檔與旁檔相同；
+  - 估計 189、市場不明 463、新代號 665 列；
+  - 旁檔 8,470 鍵與獨立複核 L1_added_A 逐鍵相同。
+  上列條件都會過。L3、L5、Sb1、Sb2 的結果要等 precheck 正式跑。
+
+三、A1～A14 逐項
+A1 通過　全部 627 且已出場 619。
+A2 缺　　起始月 2008-01 已加、有測試。新增的「B0 沒名單」檢查條件不對，見 R1。
+A3 通過　15 個 KY／F 代號都排除（MON 實算：不靠日 K 名稱也抓得到全部 15 個），另排除 91 開頭；排除清單有輸出。
+A4 通過　L3、L5 都做 A、B；K3 各項納入通過條件。
+A5 通過　(a)(b) 兩個數都有。
+A6 通過　門禁有做。檔名和複核員的規劃不一致，見四之 1。
+A7 通過　引擎層淨值與交易逐位比對，A、B 都做。
+A8 通過　先驗收，不過只寫驗收結果；B 主路徑與 K2 逐位相同。
+A9 通過　σ* 用 V_N 主跑 A 全期，各版共用，只報告；2×2 補了 Sa-U − M1-A。
+A10 缺　 見 R2、R3、R4。
+A11 通過　report_r2 獨立一步。
+A12 缺　 見 R5。
+A13 通過　每個輸出都記 CODE、DEPS，下一步核對。
+A14 大致到位　淨值、交易、0050 檔與 counts 讀的名單都核 RUN_LOG；其他 JSON 沒核，見 R6。
+MON 上輪的建議（S154 雜湊寫死、除權息 10,505 格、S-a 另列、W 未滿 37 個月另列、K1 取兩位小數、Sb2 表加 y、q、容許差 0.01＋1e-9）都已採用。
+夾帶：逐段看過差異，除了 A1～A14、上列建議與對應的測試，沒有改到別的規則或定義。
+
+四、必改
+R1　counts 的 W 檢查會誤判失敗（surv.py counts()，W_check_no_list_where_B0_has_none）
+  - 現在的條件是 `if v and not b0l.get(m)`，把「B0 那個月有訊號、但 0 檔符合」也算成「沒有名單」。
+  - B0 的 0 檔月份是正常情形。S75 已 commit 的 signals.csv 裡，2008-08、2010-01、2010-05、2011-05、2011-08、2011-11 等月份都是 0 檔。
+    W 在這些月份選到置前公司，正是 W 要量的事；現在的寫法會讓 counts ok＝false，後面全部拒跑。
+  - 這個條件來自 MON 上輪 A2 的文字「B0 沒有主跑名單的月份」，沒把「0 檔」和「不換股」分清楚，是 MON 寫得不精確。
+  - 改成：`[m for m, v in wl.items() if v and m not in b0l]`（B0 名單裡完全沒有這個月，也就是可算不到 50 檔、不換股）。
+    「B0 為 0 檔、W 有名單」的月份另列一欄，只報告、不影響通過。加單元測試：0 檔月不算失敗、缺月算失敗。
+R2　W「實際選入家數」多算（counts() 的 W_front.selected_front；run() 的 selected_front）
+  - 兩處都拿全部後來下市代號去比，連自己本來就算得出分數、正常選上的也算進去。PREREG 第四節 W 列要的是「置前家數與實際選入家數」。
+  - 改成：variant_rts 輸出實際置前的（月, 代號）清單（原分數不是有限值、W 分數是有限值的格）；兩處都只數「（月, 代號）在這份清單內」的選入。
+R3　股份轉換類的 12 個月欄算錯對象（counts() 的 5.3_share_conversion）
+  - PREREG 5.3 要的是「新代號掛牌後 12 個月內算不出的月數」。程式對 45 家的繼受方全部算，
+    但其中很多是早就上市的公司（2317、2353、2454、2885、2891 等），起點會落在面板開頭，算出來的月數和股份轉換無關。
+  - 改成：繼受代號在日 K 的第一天落在原代號終止上市月的前 1 個月到後 1 個月內，才算「新掛牌」並計月數；
+    其餘記「繼受方為既有上市公司，不適用」。彙總只加總前者。
+R4　5.3～5.5 還缺三樣（PREREG 明列必報）
+  (a) 5.3「依五類各列家數」：mechanism() 只有筆數。請在 grp() 的每格加 `companies＝不重複代號數`。
+  (b) 5.4「補進的公司月與仍缺的公司月，依五類列家數與月數」：目前只有仍缺（5.5 的 by_class），請補「補進」一欄。
+      核對用（MON 實算，V_U-DEL 3,872 鍵、64 家）：
+        財務困難 1,430 鍵 20 家；被併購或私有化 729 鍵 16 家；股份轉換續掛 1,600 鍵 24 家；不明 112 鍵 3 家；其他 1 鍵 1 家。
+  (c) 5.5「不補原因」要列「營收 ≤ 0」：程式把 128 筆拒收全寫成「異常值不採」，但其中 122 筆的原因是「≤0 或非數字」，只有 6 筆是明顯異常。
+      請改用 rejected_values.csv 的 reason 欄分成兩種。興櫃若 0 家，也寫明 0。
+R5　鎖定漏三個檔
+  - B-VOL 會讀 raw/ext_ownership/trading_days.txt（benchlib TD_FILE），不在 3.8 附表也不在 DATA_FILES。
+    請加進 DATA_FILES：eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738。這是程式多鎖一個檔，PREREG 不用改。
+  - s154lib 用讀文字再編譯的方式載入兩個檔，不會出現在模組清單，DEPS 抓不到：
+      agents/s153_oddlot_cost/simulate_o_patched.py.txt　b3de534d9fe1e3ab1df2c9845e033ecf6024a501c06b65ed561eaa353891d4f9
+      agents/o_cap2_impact_calib/cap2lib.py　　　　　　　bfc6ee2ea81bc484099f0ea0b94945e1f7cc707e8348ee87a11fa8f0e43a9fab
+    S-SURV 不用這兩段函式，不影響數字，但載入時會執行。請在 mkdeps 直接加入這兩列。
+R6　step_gate 補核 RUN_LOG（A14 剩下的部分）
+  - PRECHECK、COUNTS、ACCEPT、RUN、R2 等 JSON 目前只核「已 commit、程式版本相同」，沒核內容是否等於當時產出。
+  - 在 step_gate 迴圈內加：`if run_log_end_of(x['step']).get(Path(f).name) != sha(f): raise Refuse(...)`。
+    各 JSON 的 step 欄與 RUN_LOG 的步驟名相同，可以直接用。
+
+五、建議（不擋）
+1. 獨立複核的 README 寫「結果另寫 COMPARE.md」，程式認的是 agents/indep_verify/SSURV_KEYS_CHECK.json（四個欄位：PRECHECK_sha256、
+   L1_added_keys_identical、Sb2_table_identical、Sb1_keys_identical）。請總監轉告複核員：COMPARE.md 照寫，另外產出這個 JSON 並 commit，否則 accept 會拒跑。
+2. precheck 產出的四個鍵檔只放在暫存目錄，暫存一清後面就拒跑。跑完請把副本一起 commit（合計不大）；要用時放回去，雜湊仍由 PRECHECK.json 核對。
+3. 5.4 股池內可算率與可算家數請從 2008 年列起。2007 年的分數本來就不算，列出來會被看成沒補到。
+
+六、放行條件與跑法
+1. 研究員改 R1～R6 → 補測試 → 重鎖 CODE、DEPS → commit → MON 只核差異並重跑 test、--selftest、--dry。
+2. 通過後，precheck → commit → lists（五個版本，一次一個程序）→ commit → counts → commit。三步都不算報酬。
+3. precheck 一 commit 就可以交獨立複核逐鍵比對，不必等 lists。參考值：
+   V_U-DEL 3,872 鍵 64 家；Sb1 延後 441 鍵 38 家；Sb2 延後 170 鍵 12 家（遲交 158、缺件 12），其中 31 鍵同時在 Sb1 內。不一致就停。
+4. 今晚台北 22:00～23:10 留給 R2008 K1～K3，S-SURV 不得同時跑；也避開每日例行時段。
+5. accept 以後的步驟，等獨立複核比對檔 commit、counts 通過、MON 看過 counts 後再放行。
+
+七、MON 沒做的事
+沒有執行 precheck、lists、counts、accept、run；沒有載入面板、沒有算任何報酬；沒有開禁讀路徑。
