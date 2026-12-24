@@ -1,6 +1,6 @@
 # 治理文件總索引（GOVERNANCE_INDEX）
 
-治理組（GOV），2026-12-24（台北）製表。
+治理組（GOV），2026-12-24（台北）製表；同日依 MON_C4D_PREREG_V23 第九節更新（v3 生效列改引 D-342、補 N07b 附錄、C4-D v2.4）。
 
 **用途**：一份看懂「該讀哪個檔」。
 - 每列寫用途、現行狀態、sha256 前 12 碼（製表時實測），以及取代或被取代的關係。
@@ -18,9 +18,9 @@
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
 | `governance/MULTIPLE_TESTING_SPEC.txt` | 多重測試方法規格 v1.3：DSR、PBO、RC／SPA、N 與 N_upper 定義（2.7）、帳本格式（第六節） | **現行**（FREEZE 鎖定，不得改） | 9f89103e5531 | — |
-| `governance/MT_SUPPLEMENT_v3.txt` | 補充規則 v3＝v2 全文＋戊節「計數口徑統一」（成本×2、壓力情境、V3、時點變形、資料版本敏感度怎麼計） | **現行**（D-341 ① 定稿；以 DECISIONS 生效列所記雜湊為準） | 1bb6f8df0067 | 取代 v2（v2 全文逐字保留在 v3 內） |
+| `governance/MT_SUPPLEMENT_v3.txt` | 補充規則 v3＝v2 全文＋戊節「計數口徑統一」（成本×2、壓力情境、V3、時點變形、資料版本敏感度怎麼計） | **現行**（生效列 DECISIONS D-342，以定稿 commit 4c43ed9b 起算，D-354 S3；以生效列所記雜湊為準） | 1bb6f8df0067 | 取代 v2（v2 全文逐字保留在 v3 內） |
 | `governance/MT_SUPPLEMENT_v3.sha256` | v3 雜湊檔 | **現行** | 708a1d1b3f39 | — |
-| `governance/MT_SUPPLEMENT_v2.txt` | 補充規則 v2：甲 驗證窗、乙 同假說、丙 資料版本 DATAVER、丁 過渡 | 已生效（D-304），內容全文併入 v3；已引用 v2 的定版文件繼續有效 | d023b7c18835 | 取代 v1；由 v3 增補 |
+| `governance/MT_SUPPLEMENT_v2.txt` | 補充規則 v2：甲 驗證窗、乙 同假說、丙 資料版本 DATAVER、丁 過渡 | 已生效（D-304）；與 v3 並行（D-342），v2 全文逐字保留在 v3 內；已引用 v2 的定版文件繼續有效 | d023b7c18835 | 取代 v1；由 v3 增補 |
 | `governance/MT_SUPPLEMENT_v1.txt` | 補充規則 v1（甲、乙） | 只供追溯（全文併入 v2） | 1e83bdb64e72 | 由 v2 取代 |
 | `governance/MT_SUPPLEMENT_v3_DRAFT_ADD_r2.txt` | 戊節草稿 r2 | 只供追溯 | dce12757c470 | 由 v3 取代 |
 | `governance/MT_SUPPLEMENT_v3_DRAFT_ADD.txt` | 戊節草稿 r1 | 只供追溯 | a9e9fbecc0f8 | 由 r2、v3 取代 |
@@ -40,7 +40,7 @@
 | `governance/gov03_freeze.py` | 凍結程式：每次追加後執行 | **現行**（不改） | 33f363584911 | — |
 | `governance/GOV03_OPS_NOTE.txt` | 帳本操作附註：對帳備註每列必寫全形「N_upper：a→b」、入帳程序、檢查程式 | **現行**（D-337 ②） | 4e4176c43ada | — |
 | `governance/strategy_families.csv` | 家族代號表（F01～F17） | 參考（F10 列「272」為舊值，見 C4-D 9.1） | 5e747c287aca | — |
-| `governance/DECISIONS.md` | 總監裁決紀錄（D-xxx）；生效列、定版雜湊都在這裡 | **現行**（總監寫，治理組不改） | d34d12b8cbd8 | — |
+| `governance/DECISIONS.md` | 總監裁決紀錄（D-xxx）；生效列、定版雜湊都在這裡 | **現行**（總監寫，治理組不改） | 7dbb020bfb45 | — |
 | `governance/ORG.md` | 職位與分工 | 參考 | ec278a0d0a4c | — |
 | `governance/WORKFLOW.md` | 七關流程（D-279） | 參考 | 0e1896363a6f | — |
 
@@ -62,6 +62,7 @@
 | `governance/R2008_STRESS_TRIALS_ERRATA.txt` | 上檔補充（成本類前例原為不計；D-333 統一） | **現行** | a1375b2da6a6 | 補充 R2008_STRESS_TRIALS |
 | `governance/C4D_V22_FREEZE_TODO_v2.txt` | C4-D v2.2 定版待辦 12 項（含總監裁定） | **現行** | 68ac706bb690 | 取代 C4D_V22_FREEZE_TODO.txt |
 | `governance/C4D_V22_FREEZE_TODO.txt` | C4-D 定版待辦 v1 | 只供追溯 | 89b97fd3dd14 | 由 v2 取代 |
+| `governance/C4D_PRIOR_TOPICS_CHECK.txt` | C4-D 舊處置題逐題核實（314 次、沒有一題被採用） | **現行**（製表時點的核對紀錄） | 238bdf2ec61b | — |
 
 ### 4.2 各題事前登記（PREREG）
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
@@ -70,11 +71,13 @@
 | `agents/r2008_redo/PERIODS.txt` | R2008 期間鎖定 | **現行**（D-327） | 38e56b7985fb |  |
 | `agents/s_surv_bias/PREREG.txt` | S-SURV 定版 PREREG | **現行**（D-328）；帳本序 398 | d43036929f05 |  |
 | `agents/n07b_bear_contra_cap/PREREG.txt` | N07b 定版 PREREG | **現行**（D-282）；帳本序 405；資料來源以 DATA_SOURCES_CHECK.md 與帳本列為準（PREREG 3.1 營收檔名誤列） | 1550f2195ff1 |  |
-| `agents/n07b_bear_contra_cap/DATA_SOURCES_CHECK.md` | N07b 資料來源核對 | **現行** | c5c8271d414a |  |
+| `agents/n07b_bear_contra_cap/DATA_SOURCES_CHECK.md` | N07b 資料來源核對 | **現行**（須連同附錄 DATA_SOURCES_CHECK_ADD.md 讀） | c5c8271d414a |  |
+| `agents/n07b_bear_contra_cap/DATA_SOURCES_CHECK_ADD.md` | N07b 資料來源核對附錄（處置與全額交割檔等，D-348 ①） | **現行**（DATA_SOURCES_CHECK.md 的附錄） | 6a145bfb30af |  |
 | `agents/n07_bear_contra/PREREG.txt` | N07 定版 PREREG（F-CAP 不過、0 格結案） | 結案（序 387、388、389） | bd96ad311217 |  |
 | `agents/mix05/PREREG.txt` | MIX-05 定版 PREREG | **現行**；更正列序 403、404 | 57ded5cacd56 |  |
 | `agents/c4b/PREREG_v1.2.txt` | C4-B 定版 PREREG | **現行**（D-059） | 34ecae74f0bb |  |
-| `agents/c4d/PREREG_v2.3_CANDIDATE.txt` | C4-D v2.3 定版候選稿（治理組擬；14.1(1) 甲乙兩案待擇一） | 候選，未定版 | be84ec475f6d |  |
+| `agents/c4d/PREREG_v2.4_CANDIDATE.txt` | C4-D v2.4 定版候選稿（MON_C4D_PREREG_V23 F2～F8 已改；F1 待總監裁；本文甲案、第十八節乙案替換條文） | 候選，未定版 | aca7764aff93 |  |
+| `agents/c4d/PREREG_v2.3_CANDIDATE.txt` | C4-D v2.3 定版候選稿 | 只供追溯（由 v2.4 取代） | be84ec475f6d |  |
 | `agents/c4d/PREREG_v2.2_DRAFT.txt` | C4-D v2.2 草稿 | 草稿（v2.3 候選稿的底稿） | 47eb40c9690c |  |
 | `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 | 草稿，未登記 | 930651814507 |  |
 
