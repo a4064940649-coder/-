@@ -145,3 +145,4 @@
 v3 沒有連網實跑，排程仍等 MON 核可。
 
 - 2026-12-23（第 1 個交易日，21:35 排程）：twse_stock_day_all 200、資料日見檔內 Date 欄；tpex_daily_close 下載中斷（curl 92，約 88 萬位元組後中止），依規則停該主機、tpex_exright_daily 跳過；mopsfin 兩端點因當日中午已回 WAF 頁，照遇擋即停該站未請求。
+- 2026-12-24（第 2 個交易日，台北 21:35 執行，結束碼 3）：twse_stock_day_all 200、資料日 1151223（＝12-23，仍是前一交易日，不等於當天）；mops_rev_twse 200、資料月 11511；tpex_daily_close 下載中斷（curl 92，1,375,849 位元組、無效），依規則當日停止 www.tpex.org.tw，tpex_exright_daily 未請求；mops_rev_tpex 回 947 位元組的阻擋頁（存為 .rejected），依規則當日停止 mopsfin.twse.com.tw。連兩個交易日 21:35 取得的證交所資料日都是前一交易日、櫃買日收盤檔都下載中斷。
