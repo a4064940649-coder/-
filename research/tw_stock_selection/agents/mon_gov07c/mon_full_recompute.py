@@ -4,13 +4,16 @@
   s、分段 s、σ* 對應的 B-VOL 對數報酬、最大回撤與日期、年化兩口徑、Sharpe、逐年、三段、鄰格、s̃、Q1～Q5、選格、HAC 標準誤、PBO（CSCV）、DSR。
 標準誤 LW 拔靴（種子 275、10,000 次）呼叫 r2008lib.sharpe_diff：只對 G13、G14、G01 對 B-VOL，另加 G14 對 G01、G14 對 G18（事前登記 5.1 要求的「與第二名、與現行的差」）。
 比對：part 檔三份逐欄、FULL_TABLE、FULL_RESULTS、FULL_SENS；日報酬序列三份；截到 2018-12-28 的日報酬對 r2008_redo/series/dev_U1_r.csv.gz。
-輸出 mon_full_recompute_result.json（本資料夾）。用法：nice -n 19 python3 -I -B mon_full_recompute.py"""
-import sys, json, gc, math, time, csv, re
+輸出 mon_full_recompute_result.json（本資料夾）。用法：先 `mon_full_recompute.py N0`（另開程序；引擎不准同一程序換除權息版本），再 `mon_full_recompute.py main`（U1、MASK 與全部彙整）。
+第一次執行（v1，commit 651b3f64）U1 全部相符後，在切換 N0 時被引擎擋下、沒有寫出結果；v2 只改執行順序與分程序，計算式一字未改。"""
+import sys, json, gc, math, time, csv, re, pickle
 from itertools import combinations
 from statistics import NormalDist
 from pathlib import Path
 import numpy as np, pandas as pd
 H = Path(__file__).resolve().parent; AG = H.parent; FD = AG / 'r2008_full'; RD = AG / 'r2008_redo'
+MODE = sys.argv[1]; assert MODE in ('N0', 'main')
+TMP = Path('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/mon_score_table/n0.pkl')
 OUT = H / 'mon_full_recompute_result.json'
 assert not OUT.exists(), '結果檔已存在'
 sys.path.insert(0, str(FD))
@@ -107,8 +110,9 @@ def eq(tag, a, b, tol=1e-10):
 
 KEEP = {}; SEL = {}
 CAPQ = {c: not v['capacity_unexecutable'] for c, v in json.loads((FD / 'CAPCHECK_FULL.json').read_text())['cells'].items()}
-for tag, div, rule in (('U1', 'U1', 'B2'), ('N0', 'N0', 'B2'), ('MASK', 'U1', 'MASK')):
-    R.set_div(div); T = R.engine(); F.check_odd_engine(); P, U = T.panel(); assert P.IDX[P.t0] == S0 and P.IDX[-1] == S1
+R.set_div('N0' if MODE == 'N0' else 'U1'); T = R.engine(); F.check_odd_engine()
+for tag, rule in ((('N0', 'B2'),) if MODE == 'N0' else (('U1', 'B2'), ('MASK', 'MASK'))):
+    P, U = T.panel(); assert P.IDX[P.t0] == S0 and P.IDX[-1] == S1
     Z, _x = R.scores(P, rule); del _x; gc.collect()
     X = json.loads((FD / 'series' / f'full_part_{tag}.json').read_text())['cells']
     rr = pd.read_csv(FD / 'series' / f'full_{tag}_r.csv.gz', index_col=0, parse_dates=True); dd = pd.read_csv(FD / 'series' / f'full_{tag}_d.csv.gz', index_col=0, parse_dates=True)
@@ -150,7 +154,10 @@ for tag, div, rule in (('U1', 'U1', 'B2'), ('N0', 'N0', 'B2'), ('MASK', 'U1', 'M
     res['series'][tag] = dict(max_abs_r=mr, max_abs_d=md, n=len(rr)); t, rk = pick(Sd, Nd, q3, q4, CAPQ); SEL[tag] = (t, rk); KEEP[tag] = (MR, MD, nm, bn)
     if tag == 'U1':
         n50 = e50
-    print(tag, f'{time.time() - t00:.0f}s', rk[:1], len(res['mismatch']), flush=True); del T, P, U, Z; gc.collect()
+    print(tag, f'{time.time() - t00:.0f}s', rk[:1], len(res['mismatch']), flush=True); del Z; gc.collect()
+if MODE == 'N0':
+    pickle.dump(dict(SEL=SEL, res=res), open(TMP, 'wb')); print('N0 done', res['compared'], len(res['mismatch']), res['maxabs'], res['series']); sys.exit(0)
+_n = pickle.load(open(TMP, 'rb')); SEL['N0'] = _n['SEL']['N0']; res['series']['N0'] = _n['res']['series']['N0']; res['compared'] += _n['res']['compared']; res['mismatch'] += _n['res']['mismatch']; res['maxabs'].update(_n['res']['maxabs'])
 # ---- 選格、表、敏感度
 FR = json.loads((FD / 'FULL_RESULTS.json').read_text()); FS = json.loads((FD / 'FULL_SENS.json').read_text()); t, rk = SEL['U1']
 eq('sel|top', rk[0], FR['top']); eq('sel|ranking', ','.join(rk), ','.join(FR['ranking'])); order = sorted(CELLS, key=lambda c: (-t[c]['s_tilde'], -t[c]['s'], CELLS.index(c)))
