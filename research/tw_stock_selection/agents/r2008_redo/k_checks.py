@@ -4,7 +4,8 @@
   python3 -I -B k_checks.py --k1k2     除權息 DIV-N0（既有基底的口徑）：
         K1 現行 A1-B1-C3-D1（100 萬、位移 0）＝long_base_v3 基底 base_daily_v3.csv.gz 的 navC（逐日到分）、交易 627 筆、全期年化 23.50%、MDD −49.91%（日曆天口徑、四捨五入到 0.01）
         K2 A1-B1-C3-D2＝LONG-S47 navs_family「S100_D10|100萬|+0」；A2-B1-C3-D1、A3-B1-C3-D1＝LONG-S17 nav_main「NOMU|W10_70」「SM3|W10_70」；
-           A1-B1-C2-D1＝LONG-S46 nav_main「g0_L20_D10」（皆 100 萬、位移 0，逐日到分）；C1、C2 的進場均線以自算 60 日線與面板 F_MA60 比對（同 LONG-S49 A0b）
+           A1-B1-C2-D1＝LONG-S46 nav_main「g0_L20_D10」（皆 100 萬、位移 0）。D-361：照參考檔存檔精度逐字相同（S47 小數 2 位、S17／S46 小數 6 位，
+           寫死、不設容差；參考值以文字讀入；ref_prec_eq）；舊的「逐日到分」只作紀錄。第一次執行（2026-12-24 22:05）因捨入兩次不過，結果改名留存為 K_CHECKS_k1k2_FAIL_20261224.json；C1、C2 的進場均線以自算 60 日線與面板 F_MA60 比對（同 LONG-S49 A0b）
         另：wf.py 的時變底倉引擎在底倉固定時與 simulate_lt 逐位相同（現行格、100 萬、位移 0）。
   python3 -I -B k_checks.py --k3       除權息 DIV-U1：K3 開發窗不讀之後的資料——把 DEV_END 之後的面板價格與 DEV_END 所在月以後的營收換成亂數，
         (a) A1、A2、A3 三種分數在開發窗用得到的月份（訊號日 ≤ DEV_END）逐位不變；(b) 現行格與 A3-B2-C1-D1（MON D7）主跑（200 萬、位移 0）的開發窗每日淨值、σ*、s 逐位不變。
@@ -38,6 +39,19 @@ def cents_eq(a, b):
     return dict(equal=bool(d.max() == 0 and len(a) == len(b.dropna())), n_diff_cents=int((d > 0).sum()), max_abs=float((a - b).abs().max()), n=len(a))
 
 
+REF_DECIMALS = {'S47': 2, 'S17': 6, 'S46': 6}       # D-361、MON_R2008_K2_FAIL 五：原寫檔程式的小數位數（run_long_s47.py 第 561 行 '%.2f'；run_long_s17.py 第 515 行、run_long_s46.py 第 363 行 '%.6f'）
+
+
+def ref_prec_eq(nav, ref_str, p):
+    """D-361（K2 比對口徑）：照參考檔存檔精度逐字相同，不設容差。ref_str＝以文字讀入的參考欄（index＝日期）；p＝寫死的小數位數。
+       條件：參考檔每個值小數恰 p 位；日期完全相同；引擎值以 '%.*f' 印到 p 位後與參考檔逐字相同（0 日不符）。"""
+    nav = pd.Series(nav, dtype=float)
+    ok_fmt = bool(all(isinstance(x, str) and '.' in x and len(x.split('.')[1]) == p for x in ref_str))
+    same = bool(len(nav) == len(ref_str) and nav.index.equals(ref_str.index))
+    n = int(sum('%.*f' % (p, v) != x for v, x in zip(nav.to_numpy(), ref_str.to_numpy()))) if same else None
+    return dict(equal=bool(ok_fmt and same and n == 0), decimals=p, n_mismatch=n, n=len(nav), format_ok=ok_fmt, same_dates=same)
+
+
 if MODE == '--k1k2':
     R.set_div('N0')
     T = R.engine()
@@ -64,12 +78,15 @@ if MODE == '--k1k2':
     r3 = R.run_cell(T, P, U, Z, R.CURRENT, *R.K1_PATH, sim=functools.partial(G['simulate_wf'], SWv=SWc, FORCE=frozenset()))
     res['wf_engine_const_array_equals_simulate_lt'] = bool(np.array_equal(r3.nav.to_numpy(), n.to_numpy()))
     del r, r2, r3; gc.collect()
-    s47 = pd.read_csv(R.AG / 'long_s47' / 'navs_family.csv.gz', parse_dates=['date'], usecols=['date', 'S100_D10|100萬|+0']).set_index('date').iloc[:, 0]
-    s17 = pd.read_csv(R.AG / 'long_s17' / 'nav_main.csv.gz', parse_dates=['date'], usecols=['date', 'NOMU|W10_70', 'SM3|W10_70']).set_index('date')
-    s46 = pd.read_csv(R.AG / 'long_s46' / 'nav_main.csv.gz', parse_dates=['date'], usecols=['date', 'g0_L20_D10']).set_index('date').iloc[:, 0]
-    for cell, ref in (('A1-B1-C3-D2', s47), ('A2-B1-C3-D1', s17['NOMU|W10_70']), ('A3-B1-C3-D1', s17['SM3|W10_70']), ('A1-B1-C2-D1', s46)):
+    rd = lambda f, cols: (lambda d: d.set_index(pd.to_datetime(d.pop('date'))))(pd.read_csv(f, dtype=str, usecols=['date'] + cols))   # 參考值以文字讀入（D-361）
+    s47 = rd(R.AG / 'long_s47' / 'navs_family.csv.gz', ['S100_D10|100萬|+0']).iloc[:, 0]
+    s17 = rd(R.AG / 'long_s17' / 'nav_main.csv.gz', ['NOMU|W10_70', 'SM3|W10_70'])
+    s46 = rd(R.AG / 'long_s46' / 'nav_main.csv.gz', ['g0_L20_D10']).iloc[:, 0]
+    for cell, ref, src in (('A1-B1-C3-D2', s47, 'S47'), ('A2-B1-C3-D1', s17['NOMU|W10_70'], 'S17'), ('A3-B1-C3-D1', s17['SM3|W10_70'], 'S17'), ('A1-B1-C2-D1', s46, 'S46')):
         r = R.run_cell(T, P, U, Z, cell, *R.K1_PATH)
-        res[f'K2_{cell}'] = cents_eq(r.nav, ref); del r; gc.collect()
+        k2 = ref_prec_eq(r.nav, ref, REF_DECIMALS[src])                     # 判定（D-361）
+        k2['record_only_cents'] = cents_eq(r.nav, ref.astype(float))        # 舊口徑（到分）只作紀錄，不進判定
+        res[f'K2_{cell}'] = k2; del r; gc.collect()
     G60 = pd.DataFrame(P.G).rolling(60, min_periods=60).mean().to_numpy()
     with np.errstate(invalid='ignore'):
         mine = P.G > G60

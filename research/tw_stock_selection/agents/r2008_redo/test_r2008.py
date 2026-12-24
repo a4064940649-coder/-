@@ -374,6 +374,25 @@ check('M1 對照：舊收盤口徑（差 < 1e-6）在 D1 年確實不過（MON �
 check('M1 反例：水位不符、CUR 年有新買進、持股未降到 0 → 都判不過', not ck_bad['2013']['ok'] and not ck_bad2['2015']['ok'] and not ck_bad3['2015']['ok'])
 del navs_, lgs_, sts_, Ps, Ss, cl, prev, op
 
+# D-361：K2 改「照參考檔存檔精度逐字相同」（k_checks.ref_prec_eq；由原始碼取出執行，不 import 腳本）；MON_R2008_K2_FAIL 五個案例
+_ks = (H / 'k_checks.py').read_text(encoding='utf-8')
+_g = dict(pd=pd, np=np); exec(_ks[_ks.index('REF_DECIMALS = {'):_ks.index("\n\n\nif MODE == '--k1k2'")], _g)
+rpe = _g['ref_prec_eq']
+ix3 = pd.DatetimeIndex(['2024-09-26', '2024-09-27', '2024-09-30'])
+eng = pd.Series([21300000.123456, 21374347.79499951, 21400000.5], index=ix3)
+refs = lambda v: pd.Series(v, index=ix3[:len(v)])
+c1 = rpe(eng, refs(['21300000.123456', '21374347.795000', '21400000.500000']), 6)
+c2 = rpe(eng, refs(['21300000.123456', '21374347.795001', '21400000.500000']), 6)
+c3 = rpe(eng, refs(['21300000.123456', '21374347.805000', '21400000.500000']), 6)
+c4 = rpe(eng, refs(['21300000.123456', '21374347.795000']), 6)
+c5 = rpe(eng, refs(['21300000.12', '21374347.80', '21400000.50']), 6)
+check('D-361 K2：2024-09-27 邊界值（引擎 21374347.79499951 對參考 21374347.795000）判相同', c1['equal'] and c1['n_mismatch'] == 0)
+check('D-361 K2：差 1e-6 → 不同', not c2['equal'] and c2['n_mismatch'] == 1)
+check('D-361 K2：差 1 分 → 不同', not c3['equal'] and c3['n_mismatch'] == 1)
+check('D-361 K2：少一天 → 不同', not c4['equal'] and c4['same_dates'] is False)
+check('D-361 K2：參考檔小數位數不符 → 不同', not c5['equal'] and c5['format_ok'] is False)
+check('D-361 K2：小數位數寫死（S47＝2、S17＝6、S46＝6）', _g['REF_DECIMALS'] == {'S47': 2, 'S17': 6, 'S46': 6})
+
 # K6
 progs = [H / f for f in ('r2008lib.py', 'capcheck.py', 'dev.py', 'p_seg.py', 'holdout.py', 'wf.py', 'k_checks.py', 'mkdeps.py', 'lists.py', 'test_r2008.py')]
 hits = R.grep_forbidden([p for p in progs if p.name != 'test_r2008.py'])
