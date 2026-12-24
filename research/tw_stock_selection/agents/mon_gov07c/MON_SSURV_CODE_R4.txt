@@ -1,0 +1,42 @@
+MON 核對：S-SURV 修改版（第四輪，R7）
+受審：agents/s_surv_bias/，commit b9bf2364（對 afae91b1 的差異）
+日期：台北 2026-12-24　稽核：MON 替補稽核員
+
+一、結論
+**通過，沒有必改。precheck、lists、counts 三步 12-25 可以依序跑。**
+准用版本：
+  CODE.sha256 803319d2b37e7327ae07adcf6e1dcc4bcfd86c095192c41688732d7a7ae8b1c1
+  DEPS.sha256 33d36cde6d195c0f2a621c6bd5adcbddc67cf870d340bda7bd0c38367c3ef6d5（沒變，逐檔相符）
+  survlib.py  8ab2e7b23cfb8bd6950762e75ba6ea8adc2ad4aa26e76359e83cf0ab5b94fa16
+  surv.py     600b4f1ec791a72d5127802e8ec2b5998c34154c95d746fe7ff04055da86deb1
+  test_surv.py b34af373ef392a0833f0df030416c81614a648be171e33ec2198132b96dc9f8b
+**只放行這三步。** accept、run、r2、report、report_r2 不在本次放行內。
+程式再改一字，放行失效，已跑的結果也會因 A13 作廢。
+
+二、差異核對
+| 項 | 結果 |
+|---|---|
+| R7 (1)(2) 第一天等於資料起始日者不算新掛牌 | 通過，counts 傳入日 K 的實際起始日 2007-01-02 |
+| R7 (3) 合計依繼受代號去重 | 通過，富采（3714）只算一次；原代號家數與繼受代號家數分開列 |
+| R7 (4) 測試 | 通過，真實資料為 13 家原代號、12 個繼受代號，不含 2394；與 MON 上輪實算一致 |
+| 可算家數自 2008 年列起 | 通過 |
+| 夾帶 | 沒有。這個 commit 只有 S-SURV 四個檔 |
+
+三、測試（已 commit 的版本，跑前跑後工作樹乾淨）
+test_surv.py 61/61；--selftest 通過；--dry 通過，輸出已刪。
+沒有執行 precheck、lists、counts，沒有算報酬。
+
+四、跑法（12-25，在 F-CAP 正式跑完之後）
+1. precheck → 提交 PRECHECK.json、RUN_LOG.jsonl、series/keys/ 四檔。
+   ok 不是 true 就停。參考值：新增鍵 8,470；V_U-DEL 3,872 鍵 64 家；Sb1 延後 441 鍵 38 家；Sb2 延後 170 鍵 12 家（遲交 158、缺件 12）；兩者重疊 31 鍵。
+   與參考值不同也要停，回報總監。
+2. precheck 提交後即可交獨立複核逐鍵比對，產出 agents/indep_verify/SSURV_KEYS_CHECK.json 並提交。
+   這不擋 lists、counts；但比對若不同，後面的結果全部不得使用。
+3. lists 五個版本（N_A、N_B、UDEL_A、UDEL_B、UALL_A），一次一個程序，五個都提交後才跑 counts。
+4. counts → 提交。ok 不是 true 就停。
+5. 避開台北 06:25～06:55、08:00～08:50、18:15～19:10、21:25～21:45；nice 19；不要和其他重程式同時跑。S-SURV 程式本身沒有時段門禁，要靠執行的人遵守。
+6. 每步只能跑一次；中途中斷會留「有開始沒結束」，要總監裁定才能重跑。
+7. 提交用 git commit --only 加路徑（D-349）。
+
+五、accept 的放行條件
+獨立複核比對檔已提交且三項都相同；COUNTS.json 的 ok 為 true；MON 看過 counts 輸出。三項齊了再另外放行。
