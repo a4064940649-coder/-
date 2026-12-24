@@ -176,13 +176,16 @@ def precheck():
                       accept=dict(one_code_each=bool(len(t2) == len(del_keys)), late_has_U_gt_D=bool((late['U'].notna() & (late['U'] > late['D'])).all()),
                                   missing_same_year_rows=bool(all((c, int(m[:4])) in any_year for m, c in zip(miss['month'], miss['code'])))))
     res['key_files'] = {p.name: S.sha(p) for p in (f1, f2, f3, f4)}
+    kc = SER / 'keys'; kc.mkdir(parents=True, exist_ok=True)                                      # MON R2 建議 2：鍵檔副本隨 PRECHECK 一起 commit
+    for p_ in (f1, f2, f3, f4):
+        shutil.copy(p_, kc / p_.name)
     res['ok'] = bool(res['K4_keys_distinct'] and res['L1']['N_subset_U'] and res['L1']['n_added_equals_dataver'] and res['L1']['added_equals_provenance']
                      and res['L1']['B']['N_subset_U'] and res['L1']['B']['del_keys_same_as_A'] and res['L1']['by_year_source_equals_union_info']
                      and res['L1']['by_market_equals_file'] and res['L2']['base_rows_identical'] and all(v['equal_on_N_keys'] for v in res['L3'].values())
                      and all(v['equals_base'] for v in res['L5_file'].values()) and res['K3']['ok'] and all(res['Sb2']['accept'].values()))
     res['runtime_s'] = round(time.time() - t_all, 1); res['maxrss_mb'] = rss()
     jdump(out, res)
-    S.run_log_end('precheck', [out, f1, f2, f3, f4], ok=res['ok'])
+    S.run_log_end('precheck', [out] + [kc / p_.name for p_ in (f1, f2, f3, f4)], ok=res['ok'])
     print(json.dumps({k_: res[k_] for k_ in ('ok', 'L1', 'L3', 'K3', 'Sb1', 'runtime_s')}, ensure_ascii=False, default=str)[:3000])
 
 
@@ -269,6 +272,8 @@ def rt_for(ver, P):
 def key_file(name):
     pre = json.loads(OUT['precheck'].read_text())
     f = S.WORK / 'keys' / name
+    if not f.exists() and (SER / 'keys' / name).exists():                                          # 暫存被清：由已 commit 的副本放回，雜湊仍由 PRECHECK 核
+        f.parent.mkdir(parents=True, exist_ok=True); shutil.copy(SER / 'keys' / name, f)
     if not f.exists() or S.sha(f) != pre['key_files'][name]:
         raise S.Refuse(f'{name} 不存在或與 PRECHECK 所記雜湊不同（重跑 precheck 需總監同意）')
     return pd.read_csv(f, dtype=str)
@@ -288,17 +293,17 @@ def variant_rts(RT, P, U):
     U_rows = {m: U[RT['av'][m]] for m in RT['S'].index if RT['av'][m] < P.T}
     ZW, cnt = S.force_front(RT['S'], U_rows, ld, start=FM['A'])                                  # MON A2：營收月 ≥ 2008-01 才置前
     first = {c: (pd.Period(P.IDX[np.flatnonzero(np.isfinite(P.C[:, P.ci[c]]))[0]], 'M') if c in P.ci and np.isfinite(P.C[:, P.ci[c]]).any() else None) for c in ld}
-    young = 0; tot = 0
+    young = 0; tot = 0; cells = []
     A_ = ZW.to_numpy(); A0 = RT['S'].to_numpy(); ci_ = {c: j for j, c in enumerate(ZW.columns)}
     for i, m in enumerate(ZW.index):
         for c in ld:
             j = ci_.get(c)
             if j is not None and np.isfinite(A_[i, j]) and not np.isfinite(A0[i, j]):
-                tot += 1
+                tot += 1; cells.append([str(m), c])
                 if first[c] is not None and (m - first[c]).n + 1 < 37:
                     young += 1
     out['W'] = (dict(RT, S=ZW), dict(front_by_month=cnt, front_codes=sorted(ld), excluded_KY_F_DR=sorted(set(ld_all) - set(ld)),
-                                      front_cells=tot, front_cells_listed_lt_37m=young,
+                                      front_cells=tot, front_cells_listed_lt_37m=young, front_cell_list=cells,
                                       note_young='置前公司月中「上市（面板第一個有成交日）不滿 37 個月」而算不出者另列；其餘為缺營收（MON 建議 4）'))
     return out
 
@@ -392,9 +397,13 @@ def counts():
                      months_changed_sb2=len(diff_months(m1, X['UDEL_A']['variants']['Sb2']['lists'])),
                      definition='Sb1 鍵＝survlib.sb1_delay（營收月 ≥ L(c) 所在月往前 12 個月）；C2 與 Sb1 同一定義（MON ④ 3）')
     wl = X['UDEL_A']['variants']['W']['lists']; b0l = X['N_A']['main']['lists']
-    res['W_check_no_list_where_B0_has_none'] = [m for m, v in wl.items() if v and not b0l.get(m)]                     # MON A2：B0 沒名單的月份，W 不得有名單
+    bad, zero = S.w_bad_months(wl, b0l)                                                                             # MON A2、R1
+    res['W_check_no_list_where_B0_has_none'] = bad
+    res['W_months_B0_zero_but_W_has_list'] = zero
     res['W_front'] = dict(by_month=X['UDEL_A']['variants']['W']['note']['front_by_month'],
-                          selected_front=sum(1 for m, cs in X['UDEL_A']['variants']['W']['lists'].items() for c in cs if c in set(X['UDEL_A']['variants']['W']['note']['front_codes'])))
+                          selected_front=(lambda fr: sum(1 for m, cs in wl.items() for c in cs if (m, c) in fr))({tuple(v) for v in X['UDEL_A']['variants']['W']['note']['front_cell_list']}),
+                          front_cells=X['UDEL_A']['variants']['W']['note']['front_cells'], front_cells_listed_lt_37m=X['UDEL_A']['variants']['W']['note']['front_cells_listed_lt_37m'],
+                          excluded_KY_F_DR=X['UDEL_A']['variants']['W']['note']['excluded_KY_F_DR'])
     # 5.4 可算率（股池內 SURGE 可算家數，逐年平均）；5.6 2018-11 訊號受影響檔數
     res['5.4_computable_by_year'] = {v: {y: float(np.mean([d['n'] for m, d in X[v]['main']['computable'].items() if m[:4] == y]))
                                          for y in sorted({m[:4] for m in X[v]['main']['computable']})} for v in ('N_A', 'UDEL_A', 'UALL_A')}
@@ -410,7 +419,7 @@ def counts():
                       coverage={v: S.coverage_by_year(km, keys[v]) for v in keys},
                       univ_computable={v: {y: (lambda a, b: (a / b if b else None))(sum(d['ld_comp'] for m, d in X[v]['main']['computable'].items() if m[:4] == y),
                                                                                  sum(d['ld_univ'] for m, d in X[v]['main']['computable'].items() if m[:4] == y))
-                                           for y in sorted({m[:4] for m in X[v]['main']['computable']})} for v in ('N_A', 'UDEL_A', 'UALL_A')})
+                                           for y in sorted({m[:4] for m in X[v]['main']['computable'] if m[:4] >= '2008'})} for v in ('N_A', 'UDEL_A', 'UALL_A')})
     sys.path.insert(0, str(S.AG / 's75_continuous_2008_2026'))
     import s75lib as K
     cols = sorted(set(km['code']))
@@ -422,23 +431,34 @@ def counts():
         finally:
             K.stlib.REV_CSV = old
         kk[v] = S.ifrs_k_missing(Rv, K.S71, cols)
+    res['5.4']['filled_by_class'] = S.filled_by_class(S._prov('U1'), cls)                                             # MON R4 (b)
     res['5.4']['ifrs_k_missing'] = dict(note='2013 年 IFRS 校正係數 k 算不出的後來下市上市公司家數（避免誤讀為營收沒補到，MON S2）', **kk)
     # 5.5：不補的公司清單（分類表 140 家；逐家原因；依五類計數）
     km_all = kd[(kd['mkt'] == 'sii')].assign(m=lambda x: x['date'].dt.to_period('M'))[['m', 'code']].drop_duplicates()
     ui = json.loads(S.DATA_FILES['union_info.json'][0].read_text())
     rej = pd.read_csv(S.DV / 'union_20261223' / 'rejected_values.csv', dtype=str)
     rows, by = S.not_filled(km_all[km_all['m'] >= pd.Period('2005-01', 'M')], keys['UDEL_A'], cls, rej, set(ui.get('code_reuse', {})), excl)
-    res['5.5_not_filled'] = dict(companies=rows, by_class=by, note='逐月缺值以 V_U-DEL(A) 為準；2005-01 以前不在主跑 A 範圍')
+    rc = {}
+    for r in rows:
+        for k_, v_ in r['reasons'].items():
+            rc[k_] = rc.get(k_, 0) + v_
+    res['5.5_not_filled'] = dict(companies=rows, by_class=by, by_reason_months=rc, emerging_companies=int(sum(c in ('3659', '6618') for c in cls)),
+                                 note='逐月缺值以 V_U-DEL(A) 為準；2005-01 以前不在主跑 A 範圍；興櫃（3659、6618）不在分類表內時寫 0')
     # 5.3 股份轉換類：繼受代號掛牌（第一次進股池）後 12 個月內 SURGE 算不出的月數（V_U-DEL(A)）
     comp = X['UDEL_A']['main']['computable']; months = sorted(comp)
+    fd = kd.groupby('code')['date'].min().to_dict()
     sc = {}
     for old_c, new_c in succ.items():
+        if not S.new_listing_successor(fd.get(new_c), cls[old_c]['term']):                       # MON R3：只算新掛牌的繼受公司
+            sc[old_c] = dict(successor=new_c, first_daily_k=(str(fd[new_c].date()) if new_c in fd else None), note='繼受方為既有上市公司，不適用'); continue
         inu = [m for m in months if comp[m]['succ'].get(new_c, [False, False])[0]]
         if not inu:
-            sc[old_c] = dict(successor=new_c, note='繼受代號不在股池'); continue
+            sc[old_c] = dict(successor=new_c, first_daily_k=str(fd[new_c].date()), note='新掛牌但不在股池（主跑 A 期間）', months_not_computable_12m=None); continue
         first = pd.Period(inu[0], 'M'); w = [m for m in months if first <= pd.Period(m, 'M') < first + 12]
-        sc[old_c] = dict(successor=new_c, first_in_universe=inu[0], months_not_computable_12m=int(sum(not comp[m]['succ'].get(new_c, [False, False])[1] for m in w)))
-    res['5.3_share_conversion'] = sc
+        sc[old_c] = dict(successor=new_c, first_daily_k=str(fd[new_c].date()), first_in_universe=inu[0],
+                         months_not_computable_12m=int(sum(not comp[m]['succ'].get(new_c, [False, False])[1] for m in w)))
+    res['5.3_share_conversion'] = dict(by_company=sc, total_months_not_computable_12m=int(sum(v.get('months_not_computable_12m') or 0 for v in sc.values())),
+                                       n_new_listing=int(sum('months_not_computable_12m' in v and v['months_not_computable_12m'] is not None for v in sc.values())))
     res['5.3_months_list_differs'] = dict(A=res['L4_A']['months_list_differs'], B=res['L4_B']['months_list_differs'])
     res['ok'] = bool(res['L4_A']['ok'] and res['L4_B']['ok'] and not res['L6_A']['months_list_without_existing'] and not res['L6_B']['months_list_without_existing']
                      and not res['W_check_no_list_where_B0_has_none'])
@@ -625,9 +645,9 @@ def run():
                 if cell in var:
                     nt = dict(var[cell][1])
                     if cell == 'W':
-                        fr = set(nt['front_codes'])
-                        nt['selected_front'] = sum(1 for x in S2['info'] for c in x['targets'] if c in fr and nt['front_by_month'].get(str(x['month']), 0) > 0)
-                        nt.pop('front_codes')
+                        fr = {tuple(v) for v in nt['front_cell_list']}                                     # MON R2：只數真正置前的（月, 代號）
+                        nt['selected_front'] = sum(1 for x in S2['info'] for c in x['targets'] if (str(x['month']), c) in fr)
+                        nt.pop('front_codes'); nt.pop('front_cell_list')
                     res['cells'].setdefault(cell, {})['note'] = nt
             else:
                 navs, (lg, st, S2) = dry_paths(cell, main_only=True)
@@ -847,7 +867,7 @@ def mkdeps():
         sys.path.insert(0, str(S.AG / d))
     sys.path.insert(0, str(S.RS / 'benchmark'))
     import longtool, s154lib, s17long, s75lib, benchlib  # noqa: F401
-    mods = S.dep_modules()
+    mods = sorted(set(S.dep_modules()) | set(S.TEXT_LOADED))
     S.DEPS.write_text(''.join(f'{S.sha(S.RS / m)}  {m}\n' for m in mods), encoding='utf-8')
     print('DEPS.sha256', len(mods), 'modules', S.sha(S.DEPS))
 

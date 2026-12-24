@@ -1,0 +1,160 @@
+----------------------------------------------------------------------------------------------------------
+DATAVER IND-N0／E50-N0／RATE-N0／OTH-N0（一份說明檔，帳本分四列；D-348 ③，資料組，2026-12-24）
+----------------------------------------------------------------------------------------------------------
+1. 版本代號（MT_SUPPLEMENT v2 丙.2：題目代號 DATAVER-<類別>-<版本>；同條 (c) 一份資料包橫跨多個類別時，每個類別各立一列，結論欄互相引用）
+   - 帳本分四列，都計入 0，都引用本檔的 sha256（本資料夾 DATAVER.sha256）：
+
+     | 帳本列 | 本檔項目 |
+     |---|---|
+     | DATAVER-IND-N0 | (A1) 產業對照 |
+     | DATAVER-E50-N0 | (A2) 官方自建 0050 含息序列、(A3) 銜接版 0050 含息序列；(A2′) 舊來源 etf_0050.csv 附記 |
+     | DATAVER-RATE-N0 | (A5) 定存利率 |
+     | DATAVER-OTH-N0 | (A4) 加權指數、(A6) 交易日清單；(A6′) 另一份交易日檔附記 |
+
+   - 正式管線 2015 年起的面板快取屬日 K 類，另立 DATAVER-PX-OFF-N0（agents/data_ops/dataver/PX-OFF-N0/DATAVER.txt），不在本檔。
+   - 本檔取代 agents/data_ops/dataver/AUX-N0/DATAVER.txt 草稿（2f3d063b0017…）。該草稿保留不刪，已註明被取代（AUX-N0/SUPERSEDED.txt）。
+   - 依據：DECISIONS D-344、D-345、D-347、D-348 ③④；agents/mon_gov07c/MON_DATAVER_AUX.txt（commit 62e77e8f）M1、M2 與第三、五節。
+2. 類別：IND（產業別）、E50（0050 含息）、RATE（利率）、OTH（其他：加權指數、交易日曆）。
+
+3. 檔案（雜湊都是 2026-12-24 實測）
+   (A1) IND｜產業對照 stock_list.csv
+     - 原檔：/home/user/stevenhsiehsheng-ctrl/tw-stock-screener/data/stock_list.csv，在研究倉庫外，是 GitHub stevenhsiehsheng-ctrl/tw-stock-screener 的本機 clone。檔案最後一次修改是 commit f97d2cd（2026-10-26）。
+     - 保全副本：raw/ext_vendor/stevenhsiehsheng-ctrl/tw-stock-screener/data/stock_list.csv，雜湊相同。
+     - sha256：6edf1116538ee9d811710fe9f46a01009e5c948fcc7b77b170481afdb8046489
+   (A2) E50｜0050 含息序列（官方自建）
+     - 檔案：raw/e50_tr_official/etf_0050_tr.csv
+     - sha256：ecfdd7538becb4c2cbcc80626dd4e9e8e7a8426e92c5c9c1a85ab3a942f21e7c（與同資料夾 SHA256SUMS 相同）
+     - 附檔：etf_0050_events.csv，sha256 6bf27f1a7d3159f8b661517d081a887ca7ed9fe5adcf7ff66a926953c1c7e345。
+   (A3) E50｜0050 含息序列（銜接版）
+     - 檔案：agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv
+     - sha256：54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7
+   (A2′) E50 附記｜0050 舊來源 etf_0050.csv
+     - 原檔：/home/user/jonatw/finlab-txd/data/raw/etf_0050.csv，在研究倉庫外。
+     - 保全副本：raw/ext_vendor/jonatw/finlab-txd/data/raw/etf_0050.csv，雜湊相同。
+     - sha256：771fabfbe0a3165cd1729f8023992acff7bb61a16f078fa082f027ae422bcdab
+   (A4) OTH｜加權指數 taiex_twii.csv
+     - 原檔：/home/user/jonatw/finlab-txd/data/raw/taiex_twii.csv，在研究倉庫外，是 GitHub jonatw/finlab-txd 的本機 clone，HEAD 73bc1ca（2026-10-23）。
+     - 保全副本：raw/ext_vendor/jonatw/finlab-txd/data/raw/taiex_twii.csv，雜湊相同。
+     - sha256：648adb5c8c60cf20615403f38659d4d59d8cc6e51bfd3280a3d9199a15c10b20
+   (A5) RATE｜定存利率 A13Rate（中央銀行五大銀行存放款利率歷史月資料）
+     - 檔案：raw/ext_macro/cbc/10359_五大銀行存放款利率歷史月資料/A13Rate.csv.gz
+     - sha256：9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba（gzip 檔）
+     - 解壓後 sha256：7a0c1a37b14fcfb82b6e4aa3ee77f57e4b2d34f5723d16d3953c5ecac6b256f4，與 2026-12-23 官方快照 raw/official/cbc_a13rate/20261223/A13Rate.csv 相同。
+   (A6) OTH｜交易日清單 trading_days.txt
+     - 檔案：raw/ext_ownership/trading_days.txt
+     - sha256：eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738（與 raw/ext_ownership/SHA256SUMS.txt 相同）
+   (A6′) OTH 附記｜另一份交易日檔
+     - 檔案：agents/data02_collect/trading_days_twse_2004_2026.txt
+     - sha256：6466220360b3422d64317547ab62c1663bd2701c9d16b291ac9bf9cf82c2a9f9
+     - 與 A6 不是同一個檔。
+
+4. 期間與資料截止日
+   - A1：沒有日期欄，是一份「現在」的名單，共 1,993 列，狀態到原檔 commit（2026-10-26）。
+   - A2：2015-01-05～2026-12-11，2,905 個交易日。
+     - 同資料夾 README.md 還寫「～2026-11-20，2,890 個交易日」，那是前一版的描述，沒有更新。以本條實測值為準。
+   - A3：2003-07-01～2026-11-20，5,754 列。
+   - A2′：2003-07-01～2026-10-22，5,737 列。
+   - A4：1999-01-05～2026-10-22，6,866 列。
+   - A5：民國 90 年 1 月～115 年 11 月，1,508 列，6 家銀行。
+     - 臺灣銀行、第一、華南、合庫到 114 年 11 月；土地銀行到 115 年 11 月；彰化銀行到 97 年 11 月。
+     - 引擎用的臺灣銀行「定存利率-一年期-機動」到 2025-11，最後值 1.69%。
+   - A6：2015-01-05～2026-12-03，2,904 天。
+   - A6′：2004-02-11～2026-12-04，5,617 天。
+
+5. 列數、鍵與欄位
+   - A1：欄位 code, name, market, industry；鍵是 code。
+   - A2、A3、A2′：欄位 date, adj（含息還原收盤）；鍵是 date。
+   - A4：欄位 date, open, high, low, close；鍵是 date。
+   - A5：欄位是銀行、年月（民國）和 30 個利率欄；鍵是（銀行, 年月）。
+   - A6、A6′：每行一個日期。
+
+6. 來源與算法
+   - A1：第三方 GitHub 倉庫。產業別是倉庫作者整理的，不是官方逐期產業別。
+   - A2：
+     - 算法：官方日 K 原始收盤 × 事件日累乘倍數。除息倍數＝前收 ÷（前收 − 息值）；分割倍數取最接近的整數。
+     - 日 K 以封存 clone 為主，缺的日子用官方日 K 倉庫 tsd。
+     - 事件是 TWT49U 與 tsd exright 的聯集，加上 2025-06-18 的一拆四。
+     - 產生程式：agents/eng_v2_candidate_and_site/build_raw_archives.py。
+   - A3：
+     - 2015-01-05 起是 A2 當時的版本。與現行 A2 重疊 2,890 天，逐日相同（MON 核：最大差小於 1e-10）。
+     - 2015-01-05 以前取 A2′，在 2015-01-05 等比例銜接（A2′ × 官方 ÷ 舊）。
+     - 產生程式：agents/s75_continuous_2008_2026/v2_2026-11-21/run_v2.py。
+   - A2′：第三方 GitHub 倉庫的 0050 還原序列。
+   - A4：第三方 GitHub 倉庫。是價格指數，不含息。
+   - A5：官方開放資料 https://www.cbc.gov.tw/public/data/OpenData/A13Rate.csv，2026-12-05 抓取，HTTP 200（raw/ext_macro/SOURCE.txt 第 90～92 行）。
+   - A6：raw/ext_ownership/build_lists.py 由本機日 K 導出。
+   - A6′：agents/data02_collect 另外整理的上市交易日。
+
+7. 哪些引擎讀（打開程式核對；MON M2 補正）
+   共用比較基準 benchmark/benchlib.py（v1.5，sha256 063fab08d449…）和它的凍結舊版 benchmark/benchlib_v14.py（9a2ff4711210…）：
+   - 兩版都把 E50_FILE 設為 A3、TD_FILE 設為 A6、RATE_FILE 設為 A5（臺灣銀行「定存利率-一年期-機動」）。
+   - 凡是算 B-VOL、現金腿或比較基準的題，經它讀這三個檔。
+   - 經它讀的有：
+     - R2008：agents/r2008_redo/r2008lib.py，sha256 123cb3ac223c…。M2：第 52～68 行把 A2、A3、A5、A1、A4、A2′、A6 都列入核對清單（DEPS）。
+     - S-SURV（agents/s_surv_bias）、N04（n04_regime_base）、N07b（n07_bear_contra）。
+     - GOV07c：fwd_bench.py、fwd_judge.py。正式模式改讀封存鏈上的逐月利率包。
+     - 其他：c3、c4b、c4e、s140～s151、s154_long_horizon 等研究題。
+   - A1：
+     - 現行 SURGE 選股引擎不讀：正式管線、S75、S154、GOV07c 都不讀。GOV07c 的 forward_entry.py 第 351、355 行還刻意把 s4lib.STOCK_LIST 指到不存在的路徑。
+     - R2008 的 DEPS 有鎖這個檔，但只是多鎖，不代表會用（MON 四）。
+     - 讀它的研究題：agents/industry/ilib.py、combo_search、o_tpex_pool_extension、breadth_derisk、industry_revenue_long 等。
+     - 網站工具：xq_scripts/site/disposal_alert.py 第 286 行讀，只取名稱與市場。
+   - A2：
+     - cslib.E50_SOURCE＝cslib.E50_OFFICIAL_CSV 時讀：網站正式管線 agents/official_nav/run_official.py、GOV07c forward_entry.py（先複製到輸入資料夾）。
+     - 網站利潤圖 xq_scripts/site/make_profit.py 第 22 行預設讀。
+     - R2008 列入 DEPS。
+   - A3：
+     - cslib.E50_SOURCE 指到它的：S75／R2008 基準 agents/long_base_v3/build_base_v3.py、S154 與 20 年嚴格版 s154lib.py 和 run_ext.py。
+     - 另經上面的 benchlib 讀。
+   - A2′：
+     - cslib.E50_SOURCE 沒設定（None）時，Panel 讀它（cslib.E50_CSV）。
+     - A3 的 2015 年以前那一段也來自它。
+     - R2008 的 DEPS 鎖了這個檔。
+     - GOV07c forward_entry.py 把它指到不存在的路徑，不讀。
+   - A4：
+     - cslib.Panel 一律讀（TWII_CSV），所以凡是用 cslib.Panel 的管線都讀：正式管線、S75、S154、R2008、GOV07c（複製到輸入資料夾）。
+   - A5：
+     - 經上面的 benchlib 讀。
+     - S75 引擎本身不讀；R2008 算比較基準（B-VOL、#9）時會讀。
+     - 網站正式管線、網站選股與淨值不讀。
+   - A6：經上面的 benchlib 讀（R2008、GOV07c fwd_bench.py 等）。
+   - A6′：N07b 可行性檢查用（MON 三之 2）。
+
+8. 已知限制（照 D-347，D-348 ④ 更正）
+   - A1：
+     - 不是時點資料：只有現存公司、現在的產業別。下市公司沒有，產業異動也看不出來；用在回測會有前視與存活偏誤。
+     - 原檔在研究倉庫外，可能被上游改寫；以保全副本與本條雜湊為準。
+   - A2 與 A3 的差別與用途：
+     - 兩檔 2015-01-05～2026-11-20 逐日相同。A3 往前接到 2003-07-01，前段是第三方序列（A2′），而且停在 2026-11-20 不再更新。A2 隨官方日 K 封存更新。
+     - 2015 年起的正式管線、網站、GOV07c 前推用 A2；從 2008 年起連續算的 S75、S154、R2008，以及共用比較基準，用 A3。
+     - 引擎最後一天是 cslib.END＝2026-10-22，所以 10-22 以後的值在回測裡用不到。
+   - A2：分割換發停牌（2025-06-11～17）不列，引擎讀檔時沿用前一天。
+   - A2′：2025-07-21、2026-07-21 兩次除息各少算約 0.02%；2026-08～10 有 20 天與官方收盤有差（raw/e50_tr_official/README.md）。凡是 E50_SOURCE 有設定的管線，這一段都已由 A2 取代。
+   - A4：
+     - 第三方，只到 2026-10-22，這決定了引擎的截止日。網站回測與 R2008 都停在 10-22。
+     - 原檔在研究倉庫外；以保全副本與本條雜湊為準。
+   - A5（D-348 ④ 更正）：
+     - benchlib 第 t 日用的是「t−1 日所屬月份的前一個月」的牌告。所以 2025-12 的現金報酬用的是 2025-11 的實際值，**從 2026-01 起才是沿用最後值（1.69%）的假設值**。
+     - 官方 2026-12-23 的快照內容相同，表示官方檔本身還沒更新臺灣銀行的資料。
+     - 同一個檔裡土地銀行的同一種利率，2025-08～2026-11 都是 1.70%，所以沿用的值很可能接近實際，但仍不是臺銀官方數字。
+     - MON 估計：利率差 0.125 個百分點時，R2008 的比較基準年化差不到 0.02 個百分點，只影響比較基準，不影響策略本身。
+   - A6：只到 2026-12-03。
+   - A6′：起訖和 A6 不同，兩檔不可互換。
+
+9. 更正值或重編值：A2、A6 由官方日 K 導出；A5 是官方原檔；A1、A2′、A4 和 A3 前段是第三方資料，事後有沒有修訂不明。
+
+10. 資料評等：不評，屬輔助資料。准用範圍等 MON 核對與總監決定。
+
+11. 與前一版的差異：
+   - 第一份登記的版本。
+   - 相對於被取代的 AUX-N0 草稿，改了這些：
+     - 類別拆成四列；
+     - 面板快取移到 PX-OFF-N0；
+     - 補 A2′、A6′；
+     - 第 7 條補 benchlib v1.5、R2008 與網站工具；
+     - 第 8 條 A5 的起算月改成 2026-01。
+
+12. 本檔所列各檔都沒有修改；實測雜湊見第 3 條。
+
+13. MON 核對：agents/mon_gov07c/MON_DATAVER_AUX.txt（commit 62e77e8f，針對 AUX-N0 草稿；本版依其 M1、M2、三、五修改，待 MON 核差異）。准用決策：〔待總監〕。
+----------------------------------------------------------------------------------------------------------

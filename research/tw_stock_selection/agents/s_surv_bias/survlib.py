@@ -119,6 +119,7 @@ DATA_FILES = {                                      # PREREG 3.8（撰寫時實�
     'S154 SPEC.txt': (AG / 's154_long_horizon' / 'SPEC.txt', '99e1c84c9d759d53d8aec72a1a286e3b97b880f94a77d33cd5a30d405095d989'),
     'S154 code.sha256': (AG / 's154_long_horizon' / 'code.sha256', '4ae8548cd149cd3facd3ab8121c61852f991d3855ab71f8e587705fc55499265'),
     'SB2_RULE.txt': (AG / 'indep_verify' / 'SB2_RULE.txt', SB2_SHA),
+    'B-VOL trading_days.txt': (RS / 'raw' / 'ext_ownership' / 'trading_days.txt', 'eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738'),   # MON R5：benchlib TD_FILE
 }
 FILING = {y: h for y, h in zip(range(2013, 2027), (                     # SB2_RULE 1.1（文件記前 16 碼；全碼為 2026-12-24 實測，前 16 碼與文件相同）
     'ec361ae01f4dac9c20985b8f2de6f5fdd32b84551c193c5fb923133f9e72e81b', 'ee6e73f837797aefec317a39954909d9a1fc32b0063bcdfa4759ce426f725cc8',
@@ -275,6 +276,8 @@ def step_gate(*files):
         xp = x.get('provenance') or {}
         if xp.get('CODE_sha256') != pv['CODE_sha256'] or xp.get('DEPS_sha256') != pv['DEPS_sha256']:
             raise Refuse(f'前一步結果 {Path(f).name} 由不同版本的程式產生（CODE／DEPS 雜湊不同；MON A13）')
+        if run_log_end_of(x['step']).get(Path(f).name) != sha(f):                    # MON R6：JSON 內容須等於當時產出（RUN_LOG 結束列所記）
+            raise Refuse(f'前一步結果 {Path(f).name} 與 RUN_LOG（{x["step"]}）所記雜湊不同')
 
 
 def verified_file(step, f):
@@ -302,6 +305,7 @@ def indep_gate(pre_file):
 
 
 DEPS = H / 'DEPS.sha256'
+TEXT_LOADED = ('agents/s153_oddlot_cost/simulate_o_patched.py.txt', 'agents/o_cap2_impact_calib/cap2lib.py')   # MON R5：s154lib 以讀文字再編譯載入，模組清單抓不到
 
 
 def dep_modules():
@@ -845,7 +849,7 @@ def not_filled(km_all, keys_del, cls, rejected, code_reuse, excl):
        KY／F（分類表 KY 欄或外國公司名單）、DR（91 開頭）、代號重用（union_info code_reuse）、異常值不採（rejected_values）、其餘＝所有來源皆無。
        km_all：DataFrame[m, code]（當月有上市日 K，不排除 KY）。回傳 (逐家 list, 依五類的家數與月數)。"""
     rows = []
-    rej = set(zip(rejected['month'].str[:7], rejected['code']))
+    rej = {(m[:7], c): ('營收 ≤ 0 或非數字' if str(r).startswith('≤0') else '明顯異常值不採') for m, c, r in zip(rejected['month'], rejected['code'], rejected['reason'])}
     for c, v in sorted(cls.items()):
         ms = sorted(km_all.loc[km_all['code'] == c, 'm'])
         ms = [m for m in ms if m <= pd.Period(v['term'][:7], 'M')]
@@ -855,13 +859,38 @@ def not_filled(km_all, keys_del, cls, rejected, code_reuse, excl):
         why = 'KY 或 F 股' if (v['ky'] or c in excl) else 'DR' if c.startswith('91') else '代號重用' if c in code_reuse else None
         reasons = {}
         for m in miss:
-            r = why or ('異常值不採' if (m, c) in rej else '所有來源皆無')
+            r = why or rej.get((m, c), '所有來源皆無')
             reasons[r] = reasons.get(r, 0) + 1
         rows.append(dict(code=c, term=v['term'], cls=v['cls'], n_listed_months=len(ms), n_missing=len(miss), first_missing=miss[0], last_missing=miss[-1], reasons=reasons))
     by = {}
     for r in rows:
         b = by.setdefault(r['cls'], dict(companies=0, months=0)); b['companies'] += 1; b['months'] += r['n_missing']
     return rows, by
+
+
+def filled_by_class(prov, cls):
+    """MON R4 (b)：5.4「補進的公司月」依五類（V_U-DEL＝旁檔 fill_del＝1）的鍵數與家數；非分類表公司另一類。"""
+    d = prov[prov['fill_del'] == 1]
+    out = {}
+    for c, g in d.groupby('code'):
+        k = cls[c]['cls'] if c in cls else '非分類表公司'
+        b = out.setdefault(k, dict(keys=0, companies=0)); b['keys'] += len(g); b['companies'] += 1
+    return out
+
+
+def w_bad_months(wl, b0l):
+    """MON R1：W 有名單、但 B0 名單裡完全沒有這個月（可算不到 50 檔、不換股）→ 失敗月；B0 為 0 檔而 W 有名單者另列，只報告。"""
+    bad = [m for m, v in wl.items() if v and m not in b0l]
+    zero = [m for m, v in wl.items() if v and m in b0l and not b0l[m]]
+    return bad, zero
+
+
+def new_listing_successor(first_day, term):
+    """MON R3：繼受代號在日 K 的第一天落在原代號終止上市月的前 1 個月到後 1 個月內，才算「新掛牌」。"""
+    if first_day is None:
+        return False
+    tm = pd.Period(pd.Timestamp(term), 'M'); fm = pd.Period(pd.Timestamp(first_day), 'M')
+    return bool(tm - 1 <= fm <= tm + 1)
 
 
 def mechanism(tr_x, tr_b, fill_codes, new_codes, cls, otc_after, total_pnl_x):
@@ -879,7 +908,7 @@ def mechanism(tr_x, tr_b, fill_codes, new_codes, cls, otc_after, total_pnl_x):
         t['code'] = t['code'].astype(str)
         t['kind'] = np.where(t['code'].isin(new_codes), '新代號', np.where(t['code'].isin(fill_codes), '既有代號補月', '非補值公司'))
         t['cls'] = [('終止上市後仍有上櫃交易' if c in otc_after else cls[c]['cls']) if c in cls else '非下市公司' for c in t['code']]
-        f = lambda g: dict(n=int(len(g)), mean_ret=(float(g['ret'].mean()) if len(g) else None), pnl=float(g['pnl'].sum()), share_of_total_pnl=(float(g['pnl'].sum() / tot) if tot else None))
+        f = lambda g: dict(n=int(len(g)), companies=int(g['code'].nunique()), mean_ret=(float(g['ret'].mean()) if len(g) else None), pnl=float(g['pnl'].sum()), share_of_total_pnl=(float(g['pnl'].sum() / tot) if tot else None))
         return dict(all=f(t), by_kind={k: f(g) for k, g in t.groupby('kind')}, by_class={k: f(g) for k, g in t.groupby('cls')},
                     by_kind_class={f'{a}|{b}': f(g) for (a, b), g in t.groupby(['kind', 'cls'])})
     return dict(new_in_X=grp(tr_x, kx - kb, total_pnl_x), dropped_from_B0=grp(tr_b, kb - kx, total_pnl_x), n_common=len(kx & kb))

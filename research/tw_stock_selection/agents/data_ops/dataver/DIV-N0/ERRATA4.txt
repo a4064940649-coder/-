@@ -1,0 +1,22 @@
+ERRATA4：DATAVER-DIV-N0（帳本序 393）
+資料組，2026-12-24，D-348 ④
+對象：agents/data_ops/dataver/DIV-N0/DATAVER.txt，sha256 f7567af8a87b403a4b6c15d6198b6cae109269257c23db32a82805dc58108e0e。入帳後不修改。
+ERRATA.txt、ERRATA2.txt、ERRATA3.txt 都不動，本檔另外補記兩項。
+依據：DECISIONS D-348 ④；agents/mon_gov07c/MON_DATAVER_AUX.txt 第五節 ⑤、第三節 4。
+
+補記 1　減資檔 2015-08-24 以前沒有資料（已知限制，結果報告須一併列出）
+  - raw/twse_reduce/twse_reduce_events.csv（sha256 9044fa822fdc…，見 ERRATA3）第一筆是 2015-08-24，更早的減資、面額變更都沒有。
+  - 上游有 2015-01～04 的 4 筆（2015-01-23 3040、2015-03-20 3536、2015-04-10 9929、2015-04-16 2434），但沒有收進本檔。
+    - 原因：build_info.json 把這 4 筆列在 tail_only_dropped（見 raw/twse_reduce/README_ERRATA.md）。
+  - 從 2008 年起算的 S75、R2008、S154，2008-01～2015-08 的減資恢復買賣日，打開 REDUCE_FIX 也修正不到：
+    - 引擎把當日報酬記 0，或在差距不超過 10.5% 時把參考價調整當成一般漲跌。
+  - 這和本版第 10 條 (3)、(5) 已揭露的內容一致，本條只是寫明對各回測期間的影響。
+
+補記 2　減資檔的讀者再補兩支（補 ERRATA3「哪些引擎會讀」）
+  - xq_scripts/site/owner_events.py（sha256 c53a977641e0…）：第 122～124 行讀 raw_root/twse_reduce/twse_reduce_events.csv，用來查持股事件，檔案存在才讀。
+  - xq_scripts/site/make_thermo.py：只有帶 --reduce-fix 才讀。
+    - 每日例行呼叫只帶 --check、不帶 --reduce-fix（總監查證，xq_scripts/site/state/README.md 第 162 行，記在 D-347），所以環境溫度計不讀減資檔。
+    - ERRATA3 照 README 轉記的說法，以本條為準。
+  - make_list.py、monthly_rebalance.py 已打開核對，確實會讀（見 AUX-N0 草稿第 7 條；草稿已被取代，這兩支的核對結果經 MON 核對相符）。
+
+聲明：本 ERRATA4 只補記文字。DATAVER.txt、ERRATA.txt～ERRATA3.txt 與所有資料檔都沒有修改；資料內容、准用與評等都不受影響。

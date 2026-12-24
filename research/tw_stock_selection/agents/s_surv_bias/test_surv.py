@@ -58,18 +58,27 @@ check('RUN_LOG：已完成 → 拒跑；結束列可讀', refuses(S.run_log_star
 oldI = S.INDEP; S.INDEP = Path(tempfile.mkdtemp()) / 'X.json'
 check('MON A6：獨立複核比對檔不存在 → 拒跑', refuses(S.indep_gate, H / 'PREREG.txt')); shutil.rmtree(S.INDEP.parent); S.INDEP = oldI
 tmp = Path(tempfile.mkdtemp())
-(tmp / 'A.json').write_text(json.dumps(dict(ok=True, provenance=dict(CODE_sha256='x', DEPS_sha256='y'))))
+oldlog = S.RUN_LOG; S.RUN_LOG = tmp / 'RUN_LOG.jsonl'
+(tmp / 'A.json').write_text(json.dumps(dict(step='sa', ok=True, provenance=dict(CODE_sha256='x', DEPS_sha256='y')))); S.run_log_end('sa', [tmp / 'A.json'])
 oldc = S.committed; S.committed = lambda p_: True
 check('MON A13：前一步由不同版程式產生（CODE／DEPS 雜湊不同）→ 拒跑', refuses(S.step_gate, tmp / 'A.json'))
-pv_ = S.provenance(); (tmp / 'B.json').write_text(json.dumps(dict(ok=True, provenance=dict(CODE_sha256=pv_['CODE_sha256'], DEPS_sha256=pv_['DEPS_sha256']))))
-S.step_gate(tmp / 'B.json'); check('MON A13：同一版程式 → 放行', True)
-oldlog = S.RUN_LOG; S.RUN_LOG = tmp / 'RUN_LOG.jsonl'
+pv_ = S.provenance(); (tmp / 'B.json').write_text(json.dumps(dict(step='sb', ok=True, provenance=dict(CODE_sha256=pv_['CODE_sha256'], DEPS_sha256=pv_['DEPS_sha256']))))
+S.run_log_end('sb', [tmp / 'B.json'])
+S.step_gate(tmp / 'B.json'); check('MON A13：同一版程式、雜湊等於 RUN_LOG → 放行', True)
+(tmp / 'B.json').write_text(json.dumps(dict(step='sb', ok=True, x=1, provenance=dict(CODE_sha256=pv_['CODE_sha256'], DEPS_sha256=pv_['DEPS_sha256']))))
+check('MON R6：JSON 內容與 RUN_LOG 結束列所記雜湊不同 → 拒跑', refuses(S.step_gate, tmp / 'B.json'))
 (tmp / 'n.csv.gz').write_text('a'); S.run_log_end('st', [tmp / 'n.csv.gz'])
 ok1 = S.verified_file('st', tmp / 'n.csv.gz') == tmp / 'n.csv.gz'
 (tmp / 'n.csv.gz').write_text('b')
 check('MON A14：讀入檔雜湊等於 RUN_LOG 結束列才放行；被改過 → 拒跑', ok1 and refuses(S.verified_file, 'st', tmp / 'n.csv.gz'))
 S.RUN_LOG = oldlog; S.committed = oldc; shutil.rmtree(tmp)
 check('MON A12：DEPS.sha256 存在且全部相符', bool(S.check_deps(strict_modules=False)))
+_dl = S.DEPS.read_text(encoding='utf-8')
+check('MON R5：DEPS 含 s154lib 以文字載入的兩檔；DATA_FILES 含 trading_days.txt', all(t in _dl for t in S.TEXT_LOADED) and 'B-VOL trading_days.txt' in S.DATA_FILES)
+bad_, zero_ = S.w_bad_months({'2008-08': ['1101'], '2008-09': ['1102'], '2008-10': []}, {'2008-08': [], '2008-10': []})
+check('MON R1：B0 為 0 檔的月份不算失敗（另列）；B0 名單完全沒有該月才算失敗', bad_ == ['2008-09'] and zero_ == ['2008-08'])
+check('MON R3：繼受代號第一天在終止月前後 1 個月內才算新掛牌', S.new_listing_successor('2007-01-15', '2006-12-01') and not S.new_listing_successor('2003-01-02', '2006-12-01')
+      and not S.new_listing_successor(None, '2006-12-01'))
 
 # R2 門禁
 tmp = Path(tempfile.mkdtemp())
@@ -199,6 +208,16 @@ check('5.3 機制：新選入 2 筆（新代號 1、既有代號補月 1）、�
       and mc['new_in_X']['by_kind']['新代號']['pnl'] == 30.0 and mc['new_in_X']['by_kind']['既有代號補月']['pnl'] == -10.0
       and '終止上市後仍有上櫃交易' in mc['new_in_X']['by_class'] and '其他' not in mc['new_in_X']['by_class']
       and abs(mc['new_in_X']['all']['share_of_total_pnl'] - 0.2) < 1e-12 and mc['dropped_from_B0']['by_class']['非下市公司']['pnl'] == 20.0)
+check('MON R4 (a)：5.3 每格另列家數（不重複代號數）', mc['new_in_X']['all']['companies'] == 2 and mc['dropped_from_B0']['all']['companies'] == 1)
+fb = S.filled_by_class(S._prov('U1'), cls)
+check('MON R4 (b)：補進公司月依五類＝MON 實算（3,872 鍵、64 家）',
+      fb == {'財務困難': dict(keys=1430, companies=20), '被併購或私有化': dict(keys=729, companies=16), '股份轉換續掛': dict(keys=1600, companies=24),
+             '不明': dict(keys=112, companies=3), '其他': dict(keys=1, companies=1)})
+rq = pd.DataFrame(dict(month=['2015-01-01', '2015-02-01'], code=['9001', '9001'], reason=['≤0 或非數字', '明顯異常：＜同代號']))
+kmq = pd.DataFrame(dict(m=pd.PeriodIndex(['2015-01', '2015-02', '2015-03'], freq='M'), code=['9001'] * 3))
+rq_rows, _ = S.not_filled(kmq, set(), {'9001': dict(cls='財務困難', term='2016-01-01', ky=False)}, rq, set(), set())
+check('MON R4 (c)：不補原因分「營收 ≤ 0 或非數字」「明顯異常值不採」「所有來源皆無」',
+      rq_rows[0]['reasons'] == {'營收 ≤ 0 或非數字': 1, '明顯異常值不採': 1, '所有來源皆無': 1})
 check('5.3 下市時仍持有依五類計數', S.delist_held(tx, cl2) == {'財務困難': 1} and S.delist_held(tb, cl2) == {'財務困難': 1})
 
 # ---------------------------------------------------------------- S-a 補丁：合成面板＋同一份 longtool 引擎（不涉真實價格）
