@@ -2,7 +2,8 @@
 """營收驚奇持續性：獨立複核研究員的獨立計算程式。
 依據（只照文字，不看產業研究員 agents/industry/2026-12/rev_persist/ 的內部）：
   計畫 v3   agents/industry/2026-12/REV_PERSISTENCE_PLAN_v3.md            sha256 bd2b9e2ddc183fe8d55fcbd7ae29292f58deb4467a6613618bbfcbd4ea8544d1
-  補充檔    agents/industry/2026-12/REV_PERSISTENCE_PLAN_v3_SUPPLEMENT.md  sha256 df5486ef5ccf…（S1～S14、R1～R3 為正式規則；與 v3 有出入以補充檔為準）
+  補充檔    agents/industry/2026-12/REV_PERSISTENCE_PLAN_v3_SUPPLEMENT.md  sha256 df5486ef5ccf4cd9da3fa48d1b6ace4b7924d361537c83c271a987f90c65bf9e
+            （S1～S14、R1～R3 為正式規則；與 v3 有出入以補充檔為準；D-399 改鎖全碼）
 用法：
   python3 -I -B rev_persist_indep.py run <outdir>     真實資料（兩個營收檔各一次）；判定檔最後寫（VERDICT_indep.json），不印內容
   python3 -I -B rev_persist_indep.py synth <outdir>   只用合成資料自測（不讀任何真實營收檔）
@@ -21,7 +22,7 @@ N0 = Path('/home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv'
 U1 = AG / 'data_ops' / 'dataver' / 'REV-U1' / 'tw_revenue_U1.csv.gz'
 PROV = AG / 'data_ops' / 'dataver' / 'REV-U1' / 'provenance_U1.csv.gz'
 IND = AG / 'o_lc_sector_rotation_pit' / 'raw' / 'industry_pit.csv'
-SHA = {'plan': 'bd2b9e2ddc183fe8d55fcbd7ae29292f58deb4467a6613618bbfcbd4ea8544d1', 'supp_prefix': 'df5486ef5ccf',
+SHA = {'plan': 'bd2b9e2ddc183fe8d55fcbd7ae29292f58deb4467a6613618bbfcbd4ea8544d1', 'supp': 'df5486ef5ccf4cd9da3fa48d1b6ace4b7924d361537c83c271a987f90c65bf9e',
        'N0': '02657e7c415783020f16255d42f66b0d40d69823fa294113557be6f4584a3898',
        'U1_gz': 'f3d7d75ae731e32e850530069bb457d33d0c16265e7f7401571ef230a496ae2f',
        'U1_raw': '6cdf0eaad0b0f7b5de800e1270bebd2477c86f85a8983e68715ba00329e472bf',
@@ -40,7 +41,7 @@ def gate():
     """R2：啟動時核雜湊（計畫 v3、補充檔、N0、U1 gzip 與解壓後、產業別檔、U1 來源旁檔），不符即停。"""
     got = {'plan': sha(PLAN.read_bytes()), 'supp': sha(SUPP.read_bytes()), 'N0': sha(N0.read_bytes()), 'U1_gz': sha(U1.read_bytes()),
            'U1_raw': sha(gzip.decompress(U1.read_bytes())), 'IND': sha(IND.read_bytes()), 'PROV_raw': sha(gzip.decompress(PROV.read_bytes()))}
-    ok = (got['plan'] == SHA['plan'] and got['supp'].startswith(SHA['supp_prefix']) and all(got[k] == SHA[k] for k in ('N0', 'U1_gz', 'U1_raw', 'IND', 'PROV_raw')))
+    ok = all(got[k] == SHA[k] for k in ('plan', 'supp', 'N0', 'U1_gz', 'U1_raw', 'IND', 'PROV_raw'))
     if not ok:
         raise SystemExit(f'雜湊不符，停止：{got}')
     return got
