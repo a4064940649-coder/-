@@ -62,5 +62,8 @@ with tempfile.TemporaryDirectory() as T:
     chk('建議：上市有解析失敗 → 還沒更新並印出筆數', rc7 == 3 and r7['markets']['twse']['parse_fail'] == 1 and '解析失敗 1 筆' in txt7)
     rc8, _ = run(['--list-json', os.path.join(T, 'nope.json'), '--list', lc, '--snap-dir', B, '--out', out])
     chk('名單讀不到 → 輸入錯誤、結束碼 1', rc8 == 1)
+    E = os.path.join(T, 'E'); snap(E, '20270113T001500000Z', 'twse', [])
+    rc9, txt9 = run(['--list-json', lj, '--list', lc, '--snap-dir', E, '--out', out])
+    chk('Q1 上市名單抓到但是空的 → 還沒更新、結束碼 3、印請人工確認', rc9 == 3 and txt9.startswith('【還沒更新】') and '上市名單是空的，請人工確認' in txt9)
     chk('民國期間格式轉換', dc.parse_period('116/01/13～116/01/19') == ('2027-01-13', '2027-01-19') and dc.parse_period('1160113~1160119') == ('2027-01-13', '2027-01-19'))
 print('合計不通過', fails); sys.exit(1 if fails else 0)

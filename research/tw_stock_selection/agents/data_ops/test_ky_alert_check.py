@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as T:
         f.write('month,market,code,name,revenue_k_twd\n')
         for i, m in enumerate(months('2022-01', '2026-09')):
             f.write(f'{m}-01,sii,1111,一般,{1000 + i * 7 + (i % 5) * 3}\n')
-            f.write(f'{m}-01,sii,4444,丁-KY,{2000 + i * 11 + (i % 3) * 5}\n')            # 上市 KY，營收齊全
+            f.write(f'{m}-01,sii,4444,丁-KY,{2000 + i * 11 + (i * i) % 17 * 9}\n')            # 上市 KY，營收齊全
             f.write(f'{m}-01,otc,5555,戊-KY,{500 + i * 3 + (i % 4)}\n')                  # 上櫃 KY
             if m >= '2025-01': f.write(f'{m}-01,sii,6666,己-KY,{300 + i}\n')             # 上市 KY，月份不足
             f.write(f'{m}-01,sii,7777,F-庚,{0 if m == "2026-09" else 900 + i * 2 + (i % 2)}\n')   # 最新月營收 0 → 不算有值
@@ -55,7 +55,8 @@ with tempfile.TemporaryDirectory() as T:
     ky.REV_N0_SHA = '0' * 64
     ky.main(['2026-11-12', L, out, '--repo', repo, '--rev-csv', base, '--log', log]); r6 = json.load(open(out))
     chk('基底營收檔雜湊不同 → 示警請跑普查', any('ky_rev_census' in a for a in r6['alerts']))
-    chk('紀錄檔每次附加一列（含檢查失敗）', sum(1 for _ in open(log, encoding='utf-8')) == 7)
+    import csv as _csv
+    chk('紀錄檔每次附加一列（含檢查失敗）', len(list(_csv.reader(open(log, encoding='utf-8')))) == 7)
     oc = os.path.join(T, 'c.json'); rcc = kc.main([base, oc]); c = json.load(open(oc))
     chk('普查：KY 代號 4 家（4444、5555、6666、7777）', rcc == 0 and c['ky_codes'] == 4 and set(c['by_code']) == {'4444', '5555', '6666', '7777'})
     rcc2 = kc.main([os.path.join(T, 'nope.csv'), oc]); chk('普查：檔案讀不到 → 檢查失敗', rcc2 == 1 and json.load(open(oc))['result'] == '檢查失敗')

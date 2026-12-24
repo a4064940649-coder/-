@@ -8,6 +8,7 @@ v2（依稽核部 MON_REBALANCE_0113_R2_REVIEW.txt 必改 P1～P5 與建議）�
   P4 狀態與結束碼只看上市；上櫃缺資料或還沒更新另印一行，不蓋掉上市結果。
   P5 「下單日仍在處置期間」印出代號、名稱、在名單哪一塊，並標「昨晚應已提醒，請核對」。
   建議：只有買進、賣出兩塊有新增才算「新增」；續抱與前 20 名另列。公告日或期間解析失敗的筆數印出；上市有解析失敗時當「還沒更新」。
+  Q1（MON_REBALANCE_0113_R3_REVIEW.txt）：上市名單抓到但是 0 列 → 「還沒更新」（結束碼 3），並印「上市名單是空的，請人工確認」。
 
 讀哪些檔（總監 D-397 確認）：
   (1) C4-D 快照：--snap-dir 下 snapshots/<UTC 時戳>_<twse|tpex>.csv（c4d_disp_fetch.py 與 c4d_disp_openapi.py 同格式 12 欄）。可給多次。
@@ -148,7 +149,8 @@ def main(argv=None):
     new_rows.sort(key=key); other_new.sort(key=key); in_period.sort(key=key)
     tw = markets['twse']
     tw_new = [r for r in new_rows if r['market'] == 'twse']
-    if tw.get('status') != 'fresh' or tw.get('parse_fail'):
+    tw_empty = tw.get('status') in ('fresh', 'stale') and not tw.get('rows')          # Q1（MON R3）：抓到但上市名單是空的
+    if tw.get('status') != 'fresh' or tw.get('parse_fail') or tw_empty:
         status, rc = '還沒更新', 3
     elif tw_new:
         status, rc = '已更新，新增：' + '、'.join(f"{r['code']} {r['name']}" for r in tw_new), 10
@@ -169,6 +171,7 @@ def main(argv=None):
                new_buy_sell=new_rows, new_other_blocks=other_new, list_in_disposal_on_exec_date=in_period)
     json.dump(res, open(o.out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(head)
+    if tw_empty: print('上市名單是空的，請人工確認')
     if tp_note: print(tp_note)
     else: print(src_line('tpex', '上櫃'))
     print(f'新增處置股（公告日 ≥ {since}，名單買進或賣出）：{len(new_rows)} 筆')

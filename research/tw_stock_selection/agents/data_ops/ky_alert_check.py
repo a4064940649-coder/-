@@ -43,7 +43,7 @@ def is_ky_name(s):
 def git(repo, *a):
     r = subprocess.run(['git', '--no-optional-locks', '-C', repo, *a], capture_output=True, env=ENV)
     if r.returncode != 0:
-        raise CheckFailed(f'git {" ".join(a[:2])} 失敗（{repo}）：{r.stderr.decode("utf-8", "replace")[:200]}')
+        raise CheckFailed(f'git {" ".join(a[:2])} 失敗（{repo}）：' + r.stderr.decode('utf-8', 'replace')[:200].replace('\n', ' ').strip())
     return r.stdout
 
 def supplements(repos, base_max):
