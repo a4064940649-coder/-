@@ -98,46 +98,135 @@ def mode_devjson(rs, tag, out):
     json.dump(res, open(out, 'w'), ensure_ascii=False, indent=1, default=str)
     return res
 
-def mode_navs(rs, navs_f, cap_f, out, start, end, q4=None, boot=0):
+def cagr_cal(nav):
+    """日曆天年化：(期末÷期初)^(365.25÷日曆天數)−1（同 stlib.cagr 與 benchlib 的日曆天口徑）。"""
+    nav = nav.dropna(); days = (nav.index[-1] - nav.index[0]).days
+    return float((nav.iloc[-1] / nav.iloc[0]) ** (365.25 / days) - 1)
+
+
+def yearly(nav):
+    """逐年報酬：y 年＝y 年最後一個交易日淨值 ÷ 前一年最後一個交易日淨值 − 1；第一年以起點淨值（基期）為分母；最後一年到期末。"""
+    out = {}; prev = nav.iloc[0]
+    for y, g in nav.groupby(nav.index.year):
+        out[int(y)] = float(g.iloc[-1] / prev - 1); prev = g.iloc[-1]
+    return out
+
+
+SEG3 = (('2008～2012', None, '2012-12-31'), ('2013～2018', '2012-12-31', '2018-12-31'), ('2019～2026', '2018-12-31', None))
+
+
+def seg_cagr245(nav):
+    """三段年化（245 日口徑）：每段以前一段最後一個交易日淨值為起點（第一段以全期起點）。"""
+    out = {}
+    for name, a, b in SEG3:
+        x = nav.copy()
+        if a is not None:
+            a0 = x.index[x.index <= pd.Timestamp(a)][-1]; x = x.loc[a0:]
+        if b is not None:
+            x = x.loc[:pd.Timestamp(b)]
+        out[name] = cagr245(x.to_numpy())
+    return out
+
+
+def mstats(nav):
+    """主表欄：年化 245、日曆天、最大回撤、Sharpe（對數報酬、ddof＝1、√245）。"""
+    r = np.log(nav / nav.shift(1)).dropna()
+    return {'cagr245': cagr245(nav.to_numpy()), 'cagr_cal': cagr_cal(nav), 'mdd': K8.mdd(nav.to_numpy()), 'sharpe': K8.sharpe(r)}
+
+
+def half_split(idx, how):
+    """全期報酬日數的前一半與後一半（PREREG 第五節乙案）。how＝'half'：前半 n//2 日；'half_ceil'：前半 ceil(n/2) 日（文字未寫奇數時歸屬，兩版並列）。"""
+    n = len(idx); k = n // 2 if how == 'half' else (n + 1) // 2
+    return idx[:k], idx[k:]
+
+
+def mode_navs(rs, navs_f, cap_f, out, start, end, q4=None, boot=0, table=None):
     sys.path.insert(0, os.path.join(rs, 'benchmark')); import benchlib as BL
     navs = pd.read_csv(navs_f, dtype={'cell': str}); navs['date'] = pd.to_datetime(navs['date'])
     navs['cell'] = navs['cell'].map(lambda x: UNDEF.get(x, x))
     capflag = {UNDEF.get(k, k): bool(v) for k, v in json.load(open(cap_f)).items()}
     ser = {(c, int(a), int(s)): g.set_index('date')['nav'].sort_index().loc[start:end] for (c, a, s), g in navs.groupby(['cell', 'cap', 'shift'])}
     D = BL.Data(start=start)
+    D0 = BL.Data(start=start); D0.rf = np.zeros_like(D0.rf)                         # 利率＝0 情境（只改 B-VOL 現金端）
+    e50 = BL.b_0050(D, cost_mult=0.0)['nav']                                     # 0050 含息、不含交易成本（PREREG 3.8、3.8b）
+    halves = q4 in ('half', 'half_ceil')
     path_s, seg1, seg2, mm, mb, rep = {}, ({} if q4 else None), ({} if q4 else None), {}, {}, {}
+    s0 = {}
     for cell in CELLS:
         main = ser[(cell, 200, 0)]
         sig, nd = BL.sigma_star_from_returns(main.pct_change().dropna(), start, end)
         bv = BL.b_vol(D, sig); bn = bv['nav'].loc[start:end].reindex(main.index, method='ffill')
         rb = np.log(bn / bn.shift(1)).dropna()
-        path_s[cell] = {}; rep[cell] = {'sigma_star': sig, 'sigma_days': nd, 'paths': {}}
+        bn0 = BL.b_vol(D0, sig)['nav'].loc[start:end].reindex(main.index, method='ffill'); rb0 = np.log(bn0 / bn0.shift(1)).dropna()
+        path_s[cell] = {}; s0[cell] = {}; rep[cell] = {'sigma_star': sig, 'sigma_days': nd, 'paths': {}}
         if q4: seg1[cell] = {}; seg2[cell] = {}
+        if halves:
+            h1, h2 = half_split(rb.index, q4)
+            rep[cell]['q4_split'] = {'n_days': len(rb), 'first': [str(h1[0].date()), str(h1[-1].date()), len(h1)], 'second': [str(h2[0].date()), str(h2[-1].date()), len(h2)]}
         for c, h in ALLP:
             nv = ser[(cell, c, h)]; r = np.log(nv / nv.shift(1)).dropna(); dd = (r - rb.reindex(r.index)).dropna()
             path_s[cell][pk(c, h)] = K8.info_ratio(dd)
+            s0[cell][pk(c, h)] = K8.info_ratio((r - rb0.reindex(r.index)).dropna())
             if q4:
-                (a1, b1), (a2, b2) = q4
-                seg1[cell][pk(c, h)] = K8.info_ratio(dd.loc[a1:b1]); seg2[cell][pk(c, h)] = K8.info_ratio(dd.loc[a2:b2])
+                if halves:
+                    seg1[cell][pk(c, h)] = K8.info_ratio(dd.loc[h1]); seg2[cell][pk(c, h)] = K8.info_ratio(dd.loc[h2])
+                else:
+                    (a1, b1), (a2, b2) = q4
+                    seg1[cell][pk(c, h)] = K8.info_ratio(dd.loc[a1:b1]); seg2[cell][pk(c, h)] = K8.info_ratio(dd.loc[a2:b2])
             rep[cell]['paths'][pk(c, h)] = {'s': path_s[cell][pk(c, h)], 'cagr245': cagr245(nv.to_numpy()), 'mdd': K8.mdd(nv.to_numpy()), 'sharpe245': K8.sharpe(r)}
         mm[cell] = K8.mdd(main.to_numpy()); mb[cell] = K8.mdd(bn.to_numpy())
         rm = np.log(main / main.shift(1)).dropna()
+        e5 = e50.loc[start:end].reindex(main.index, method='ffill')
+        ms, bs, es = mstats(main), mstats(bn), mstats(e5)
+        js0 = [s0[cell][pk(c, h)] for c, h in JUDGE]
         rep[cell].update({'mdd_main': mm[cell], 'mdd_bvol': mb[cell], 'sharpe_diff_main': K8.sharpe(rm) - K8.sharpe(rb), 'se_lw_hac': K8.se_sharpe_diff_lw(rm.to_numpy(), rb.to_numpy()),
-                          'se_boot': K8.se_sharpe_diff_boot(rm.to_numpy(), rb.to_numpy(), B=boot) if boot else None, 'nw_se_s_main': K8.se_s_nw((rm - rb).to_numpy())})
+                          'se_boot': K8.se_sharpe_diff_boot(rm.to_numpy(), rb.to_numpy(), B=boot) if boot else None,
+                          'se_jk_memmel': K8.se_sharpe_diff_jk_memmel(rm.to_numpy(), rb.to_numpy()), 'nw_se_s_main': K8.se_s_nw((rm - rb).to_numpy()),
+                          'main': ms, 'bvol': bs, 'e50': es,
+                          'vs_0050': {'cagr245': ms['cagr245'] - es['cagr245'], 'cagr_cal': ms['cagr_cal'] - es['cagr_cal']},
+                          'vs_bvol': {'cagr245': ms['cagr245'] - bs['cagr245'], 'cagr_cal': ms['cagr_cal'] - bs['cagr_cal']},
+                          'yearly_main': yearly(main), 'seg3_cagr245_main': seg_cagr245(main),
+                          'rate0': {'s_median': float(np.median(js0)), 'n_pos': int(sum(x > 0 for x in js0))}})
+        rep[cell]['not_significant'] = bool(abs(rep[cell]['sharpe_diff_main']) < 2 * rep[cell]['se_lw_hac'] or (boot and abs(rep[cell]['sharpe_diff_main']) < 2 * rep[cell]['se_boot']))
     T, q, order = gate(None, path_s, seg1, seg2, mm, mb, capflag)
-    res = {'start': start, 'end': end, 'q4': q4, 'cells': T, 'report': rep, 'qualified': q, 'frozen': q[0] if q else '無', 'ranking_all36': order,
-           'counts': {k: sum(1 for t in T.values() if t[k]) for k in ('Q1', 'Q2', 'Q3', 'Q5', 'ok')}}
+    # 對照列：0050（含息、無成本）、B-VOL（以 G01 的 σ*）
+    idx = ser[('G01', 200, 0)].index
+    e5 = e50.loc[start:end].reindex(idx, method='ffill')
+    bG = BL.b_vol(D, rep['G01']['sigma_star'])['nav'].loc[start:end].reindex(idx, method='ffill')
+    ctrl = {'0050': dict(mstats(e5), yearly=yearly(e5), seg3=seg_cagr245(e5)), 'B-VOL(G01)': dict(mstats(bG), yearly=yearly(bG), seg3=seg_cagr245(bG))}
+    res = {'start': start, 'end': end, 'q4': q4, 'cells': T, 'report': rep, 'controls': ctrl, 'qualified': q, 'frozen': q[0] if q else '無', 'ranking_all36': order,
+           'counts': {k: sum(1 for t in T.values() if t[k]) for k in ('Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'ok') if all(t[k] is not None for t in T.values())}}
+    if table:
+        rows = []
+        for cell in order:
+            p = rep[cell]; t = T[cell]
+            row = {'cell': cell, 'def': DEF[cell], 'current': cell == 'G01', 'cagr245': p['main']['cagr245'], 'cagr_cal': p['main']['cagr_cal'], 'mdd': p['main']['mdd'],
+                   'sharpe': p['main']['sharpe'], 'vs_0050_cagr245': p['vs_0050']['cagr245'], 'vs_0050_cagr_cal': p['vs_0050']['cagr_cal'],
+                   'vs_bvol_cagr245': p['vs_bvol']['cagr245'], 'vs_bvol_cagr_cal': p['vs_bvol']['cagr_cal'], 'bvol_cagr245': p['bvol']['cagr245'], 'bvol_cagr_cal': p['bvol']['cagr_cal'],
+                   'bvol_mdd': p['bvol']['mdd'], 's': t['s'], 'n_pos': t['n_pos'], 's_tilde': t['s_tilde'], 'q4_first': t.get('q4a'), 'q4_second': t.get('q4b'),
+                   **{q_: t[q_] for q_ in ('Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'ok')}}
+            row.update({f'y{y}': v for y, v in p['yearly_main'].items()})
+            rows.append(row)
+        for name, cs in ctrl.items():
+            row = {'cell': name, 'cagr245': cs['cagr245'], 'cagr_cal': cs['cagr_cal'], 'mdd': cs['mdd'], 'sharpe': cs['sharpe']}
+            row.update({f'y{y}': v for y, v in cs['yearly'].items()})
+            rows.append(row)
+        pd.DataFrame(rows).to_csv(table, index=False)
     json.dump(res, open(out, 'w'), ensure_ascii=False, indent=1, default=str)
     return res
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('mode'); ap.add_argument('rs'); ap.add_argument('rest', nargs='*')
     ap.add_argument('--start'); ap.add_argument('--end'); ap.add_argument('--q4', default=None); ap.add_argument('--boot', type=int, default=0)
+    ap.add_argument('--table', default=None)
     a = ap.parse_args()
     if a.mode == 'devjson':
         r = mode_devjson(a.rs, a.rest[0], a.rest[1])
         print('ok', r['counts'], r['frozen'], r.get('vs_DEV_RESULTS', {}).get('mismatches', '')[:5] if r.get('vs_DEV_RESULTS') else '')
     else:
-        q4 = [tuple(x.split(':')) for x in a.q4.split(',')] if a.q4 else None
-        r = mode_navs(a.rs, a.rest[0], a.rest[1], a.rest[2], a.start, a.end, q4, a.boot)
+        if a.q4 in ('half', 'half_ceil'):
+            q4 = a.q4
+        else:
+            q4 = [tuple(x.split(':')) for x in a.q4.split(',')] if a.q4 else None
+        r = mode_navs(a.rs, a.rest[0], a.rest[1], a.rest[2], a.start, a.end, q4, a.boot, a.table)
         print('ok', r['counts'], r['frozen'])
