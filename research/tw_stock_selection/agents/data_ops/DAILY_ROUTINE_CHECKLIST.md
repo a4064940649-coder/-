@@ -1,0 +1,65 @@
+# 每日例行步驟清單（DAILY_ROUTINE_CHECKLIST，資料組，2026-12-25 台北 07:30）
+
+- 來源只用資料組可讀的檔：
+  - xq_scripts/site/state/README.md：指令以它為準；
+  - xq_scripts/README.md；
+  - 各程式的檔頭：update_daily.py、daily_source_check.py、make_thermo.py、build_site_data.py、preview_today.py、make_screener.py、make_guide.py、daily_check.py、ky_alert_check.py。
+- 每日例行第一步「官方日 K 倉庫更新」寫在 o_forward_infra_live/daily_step0.sh，屬禁讀，資料組沒有讀內容，只照 state/README.md 的寫法列出。
+- 佔位符：
+  - `<tsd>`＝官方日 K 暫存 clone，目前是 /tmp/claude-0/s/487935851133/scratchpad/tsd；
+  - `<raw>`＝research/tw_stock_selection/raw/jb7k6295r7-bot_tw-stock-data；
+  - `<今天>`＝YYYY-MM-DD；
+  - `<訊號月>`＝最新一期已到齊營收的下一個月。
+- 下表的路徑都相對於倉庫根目錄 /home/user/-（R＝research/tw_stock_selection、X＝xq_scripts/site）。
+
+## 一、步驟表
+
+| # | 步驟 | 指令 | 讀什麼 | 輸出（網站資料集） | 必做？ | 失敗時 | 連網 |
+|---|---|---|---|---|---|---|---|
+| 0 | 環境 | 容器被重置時先 `bash R/restore_env.sh`（state/README「容器被重置時」） | data_sources.txt、ext_vendor | — | 只在重置後 | 照 README；面板 N 不同屬已知 | github.com（clone 外部倉庫與上游） |
+| 1 | 官方日 K 倉庫更新 | daily_step0.sh（禁讀，內容未讀） | 上游 GitHub | `<tsd>` | 必做 | —（禁讀） | github.com（jb7k6295r7-bot/tw-stock-data） |
+| 2 | 自有資料快照 | `python3 -I -B R/raw/tsd_extra/update_daily.py <tsd>` | `<tsd>` 的 git 目錄表與新檔（git cat-file） | raw/tsd_extra/（進版控；不是網站資料集） | state/README 每日追加第 1 步 | 回 1＝有類別失敗，只記錄、不影響其他例行 | 不連網（只讀本機 clone） |
+| 3 | **兩來源比對** | `python3 -I -B R/agents/eng_official_second_source/daily_source_check.py --tsd <tsd>` | 官方月營收（上市、上櫃）、近 30 日 TWT49U；`<tsd>`；raw/twt49u | R/agents/audit_daily/source_check_log.csv（不是網站資料集） | **state/README 每日追加第 2 步** | 程式永遠回 0，任何被擋或失敗只寫紀錄。不要另外手動 curl 官方網站：證交所主站一天第 4 次請求就會被擋 | **連網，每次 3 個請求**：openapi.twse.com.tw（t187ap05_L 上市營收）、www.tpex.org.tw（mopsfin_t187ap05_O 上櫃營收）、www.twse.com.tw（TWT49U）。照 D-278，遇 403、429、3xx 就停該站、不重試 |
+| 4 | 環境溫度計 | `python3 -I -B X/make_thermo.py X/data/thermo.json <tsd> --check <暫存檔>` | `<tsd>`、`<raw>`、raw/twt49u、S83 研究存檔 | thermo | 必做（每日追加第 3 步；--reduce-fix 不帶） | rows 有變才上傳 | 不連網 |
+| 5 | 網站資料 | `python3 -I -B X/build_site_data.py <月份 csv> <策略持股 csv> <月份 json> X/profit.json <今天> <下次訊號日> <下次執行日> X/data <tsd> X/state/segments.csv -`（state/README「網站資料」） | 名單 R/agents/s18_live_list/lists/、profit.json、`<tsd>`、段落表 | status、actions、holdings、nav、yearly、top20、risk、live、trades 等 | 必做 | 合計列總資產對不上就報錯、不寫檔 | 不連網 |
+| 6 | 每日試算 | `python3 -I -B X/preview_today.py <訊號月> X/state/holdings_after_<月>.csv <現金> <底倉股數> X/data/preview.json --repo <raw> --repo <tsd>` | 同 make_list.py | preview（第 12 個資料集） | 必做（state/README，2026-11-24 起） | rows 有變才上傳；回報列試算買賣檔數與代號 | 不連網 |
+| 7 | **盤後選股表** | `python3 -I -B X/make_screener.py X/data/screener.json --repo <raw> --repo <tsd> --month <和第 6 步同一個訊號月>` | `<raw>`、`<tsd>`、raw/tsd_extra（法人、融資融券、本益比等） | **screener（第 13 個資料集）** | **state/README 寫「每天在 update_daily.py 之後跑」** | 回 1＝策略欄位與 make_list 不一致，當天不要上傳，回報第一行寫明；tsd_extra 某類沒更新到基準日時該組欄位整組空值、meta 有「警告」，回報要提 | 不連網 |
+| 8 | 換股操作指南 | `python3 -I -B X/make_guide.py X/data X/state/owner` | status、preview、state/owner 的帳戶與下單表 | guide、guide_orders | 必做（2026-12-11 起，接在 build_site_data、make_thermo 之後） | — | 不連網 |
+| 9 | 每日回測檢查 | `python3 -I -B R/agents/audit_daily/daily_check.py <今天>` | 正式管線（複製到暫存執行）、navs_official.csv.gz、status、live | R/agents/audit_daily/log.csv | 必做（每日追加第 4 步） | 四項數字與逐日淨值差 0 才是判準；N、reduce_info、exright_info 不同視為通過（產品擁有者 12-01、12-05 決定） | 不連網 |
+| 10 | 磁碟 | `df -h /home/user` | — | — | 必做（每日追加第 5 步） | 可用空間 < 1 GB 時，回報第一行提醒 | — |
+| 11 | **KY 示警（新，待加）** | `python3 -I -B R/agents/data_ops/ky_alert_check.py <今天> R/agents/s18_live_list/lists/<名單月>.json <輸出 json> --repo <raw> --repo <tsd>` | 名單 json、基底營收檔、`<tsd>` 的 data/mops/revenue_hist、官方終止上市清單 | R/agents/data_ops/ky_alert_log.csv（不是網站資料集） | D-385 ③ 要求每日做；**還沒加進排程** | 結束碼 10＝示警、1＝檢查失敗；都只回報，不影響選股與其他步驟 | 不連網 |
+
+- 上傳網站資料集的方式照 state/README 末段（網站資料庫文件，帶 if_version），本清單不涉及。
+- 換股日另照 eng_official_second_source/FINDINGS.md「換股日時程」，以及 1/13 的 REBALANCE_0113_CHECKLIST_r3a.md。
+
+## 二、兩項從 12-11 左右起沒有跑的
+
+**這兩項中斷，是總監排每日例行時漏掉的（總監 12-25 說明）。** 兩項在 state/README 裡都寫成每日步驟：
+- 兩來源比對：README「每日例行追加步驟」第 2 步。
+- 盤後選股表：README「盤後選股表」一節，「每天在 update_daily.py 之後跑」，是第 13 個資料集 screener。
+- xq_scripts/README.md 沒有提到 screener。網站資料夾 X/data 確有 screener.json。
+
+| 項目 | 最後一次 | 現況 |
+|---|---|---|
+| 兩來源比對 | source_check_log.csv 最後一列 2026-12-11（之前 12-08、12-10、12-11 都有） | 12-12 起沒有紀錄 |
+| 盤後選股表 | 網站 screener.json 的基準日 2026-12-10（1,161 檔：上市 742、上櫃 419；營收月 2026-10） | 網站上的資料停在 12-10 |
+
+**raw/tsd_extra 的現況（更正資料組先前的說法）**
+- 先前資料組寫「raw/tsd_extra 停在 12-10、12-11」，那是 12-23 的狀態。
+- 今天值班人員的每日例行（commit fab9d8e5，2026-12-24 23:07 UTC）改了 raw/tsd_extra 下 101 個檔。manifest.json 顯示每日類全部到 **2026-12-24**：
+  - daily、inst_twse、inst_tpex、margin_twse、margin_tpex、sbl_twse、sbl_tpex、per_twse、per_tpex、instamt 兩類、marginmkt、marginratio、breadth、chtm、fulldelivery、tib、otc_exright；
+  - tdcc 與 tdcc_summary 也到 2026-12-24；
+  - 上游 commit 7c1ae6d571。
+- 不是逐日類的：otc_reduce 到 2026-11-30、otc_parvalue 到 2026-08-31、stophalt 到 2026-11-17。都和上游一致，是有事件才有檔，不是漏。
+- **籌碼資料已補齊到 12-24。**
+- 注意：今天是直接更新 raw/tsd_extra。資料組 12-23 另存的增量資料夾 raw/tsd_extra_inc（12-14～12-22）與它重疊，以後讀 12-11 以後的資料以 raw/tsd_extra 為準，增量資料夾只作歷史。依 D-278，新資料經 MON 核對前不得用於回測。
+
+## 三、結論：明天（12-26）起該不該加回去
+
+| 項目 | 建議 | 加回前要先滿足 |
+|---|---|---|
+| 兩來源比對（第 3 步） | **加回**，照 README 原樣、每日一次 | (1) 總監確認連網許可仍適用：3 個官方請求，主機 openapi.twse.com.tw、www.tpex.org.tw、www.twse.com.tw。openapi_daily 12-23、12-24 的 STOPPED_HOSTS.txt 顯示有主機當天被停，加回後被擋照 D-278 只記錄、不重試。(2) 和 C4-D、開放資料每日存檔錯開時間，避免證交所主站同一天超過 3 次請求。(3) 第一次加回後核對 source_check_log.csv 多了一列 |
+| 盤後選股表（第 7 步） | **加回**，接在第 2、6 步之後 | (1) raw/tsd_extra 已到 12-24，已滿足。(2) `--month` 用和 preview_today.py 同一個訊號月（12-11 之後是 2026-12）。(3) 回 1 時當天不上傳。(4) 第一次跑完先核 meta 有沒有「警告」再上傳，網站資料集約 0.8 MB |
+| KY 示警（第 11 步） | **加入**，接在第 5、6 步之後 | (1) 程式測試 14／14 已過；稽核部兩項必改已納入，**需稽核部最後確認**。(2) 名單 json 用當月正式名單 R/agents/s18_live_list/lists/<月>.json，2026-12 這份存在。(3) 結束碼 1 一律回報「檢查失敗」，不可當成無示警。(4) 是否列入每日回報的固定欄位，由總監定 |
+
+- 三項都不影響選股與網站其他資料集；失敗時都只記錄，不中止其他步驟。
