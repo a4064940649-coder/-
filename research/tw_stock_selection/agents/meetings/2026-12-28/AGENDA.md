@@ -15,7 +15,7 @@
 | 4 | 產業研究員的新題候選四題（政府標案、主要客戶、上櫃轉上市 I04 重啟、公開收購外溢）：要不要開題、先後 | 產業研究員 | 數據稽核部；治理組（試驗數與家族歸屬、已污染揭露） | agents/industry/2026-12/NEXT_HYPOTHESES.md（d5efeec6bd75…） |
 | 5 | N04 帳本落後：策略研究員交 N04 執行紀錄（訓練判定、是否依 PREREG 准跑驗證、驗證輸出 commit 與雜湊）；治理組入狀態備註列 | 策略研究員 | 數據稽核部；治理組 | governance/LEDGER_NOTE_ROWS_DRAFT.txt 第三節（NOTE-383-N04）；VALIDATION_WINDOW_LOG 第一節第 8 列 |
 | 6 | INDEX_ISSUES 的數字口徑：同一件事不同數字（23.50%／22.64%、−49.91%／−49.21%、14.54%／14.51% 等），定對外引用口徑與並列寫法 | 資料整理員（agents/docs_index） | 數據稽核部；治理組 | agents/docs_index/INDEX_ISSUES.md（f04748f8c3cc…）第六節 |
-| 7 | C4-D 凍結待辦：PREREG v2.6 候選、D-357 同假說個案例外的寫法 | 交易研究員 | 數據稽核部；治理組 | agents/c4d/PREREG_v2.6_CANDIDATE.txt（cb7a0e454845…）；governance/C4D_V22_FREEZE_TODO_v2.txt |
+| 7 | C4-D 凍結待辦：PREREG v2.6 候選、D-357 同假說個案例外的寫法 | 治理組（D-387 改派） | 數據稽核部；交易研究員 | agents/c4d/PREREG_v2.6_CANDIDATE.txt（cb7a0e454845…）；governance/C4D_V22_FREEZE_TODO_v2.txt |
 | 8 | 官方每日快照時段移動（各時段成功率、改試窗時刻建議） | 資料組 | 數據稽核部；交易研究員 | D-283、D-321、D-322 |
 | 9 | 資料整理與雲端保全：分批計畫、新機器還原步驟、倉庫改私人之前的限制 | 資料組 | 數據稽核部；治理組 | D-353、D-359；agents/data_ops/CLOUD_PRESERVATION.md（第四節待裁事項）、DATA_MASTER_INDEX.md |
 | 10 | D-363 授權範圍：哪些事總監自行決定；哪些仍須向產品擁有者說明後才生效（真單、資金、SURGE 規則改動） | 總監 | 數據稽核部；治理組 | D-363 ①② |
