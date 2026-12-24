@@ -114,13 +114,35 @@ except R.Refuse:
     bad = True
 check('K5 開發窗未凍結 → holdout／p_seg／wf 拒跑（read_frozen）', bad == fz_missing)
 try:
-    R.require_release(['x'], 't'); bad = False
+    R.require_release('holdout'); bad = False
 except R.Refuse:
     bad = True
-check('未帶總監放行編號 → 拒跑', bad)
+check('MON H1：沒有放行檔 RELEASE_holdout.txt → 拒跑', bad)
+
+# MON C1：名額已滿、沒有開盤價、開盤漲停的候選不進 #3
+Pc = SimpleNamespace(O=np.array([[10.0, np.nan, 11.0, 0.0]]), LIMUP=np.array([[12.0, 12.0, 11.0, 12.0]]))
+cats = [R.cap_category(Pc, 0, j, f) for j, f in ((0, 3), (0, 0), (1, 3), (2, 3), (3, 3))]
+check('C1 cap_category：一般→進 #3；名額滿→noslot；無開盤→noopen；開盤漲停→limup；開盤價 0→noopen', cats == [None, 'noslot', 'noopen', 'limup', 'noopen'])
+# 合成「8 檔已持有、5 檔候選、只能買 2 檔」：只有 2 檔進分母
+rec = []
+for i, free in enumerate([2, 1, 0, 0, 0]):
+    if R.cap_category(SimpleNamespace(O=np.array([[10.0] * 5]), LIMUP=np.array([[20.0] * 5])), 0, i, free) is None:
+        rec.append(i)
+check('C1 合成：名額 2 個時只有 2 檔進 #3 分母', rec == [0, 1])
+
+# MON D8：乾跑種子可重現
+check('D8 dry_seed 可重現且不同格不同', np.array_equal(R.dry_seed(1, 2).normal(size=5), R.dry_seed(1, 2).normal(size=5))
+      and not np.array_equal(R.dry_seed(1, 2).normal(size=5), R.dry_seed(1, 3).normal(size=5)))
+# MON D5：事前記錄的除權息修正格數兩版不同
+check('D5 EXRIGHT_EXPECT 兩版都有值且不同', R.EXRIGHT_EXPECT['U1'] and R.EXRIGHT_EXPECT['N0'] and R.EXRIGHT_EXPECT['U1'] != R.EXRIGHT_EXPECT['N0'])
+# Sharpe 差合併欄（MON 六之 (3)）
+check('合併欄 not_significant＝HAC 或拔靴任一不足 2 SE', a1['not_significant'] == (a1['not_significant_lw'] or a1['not_significant_boot']))
+# V4／回撤小函式
+x = pd.Series([1.0, 1.2, 0.9, 1.0, 1.3], index=pd.bdate_range('2022-01-03', periods=5))
+check('bear_dd、mdd 合成', abs(R.bear_dd(x, '2022-01-01', '2022-12-31') - (0.9 / 1.2 - 1)) < 1e-12 and abs(R.mdd(x) - (0.9 / 1.2 - 1)) < 1e-12)
 
 # K6
-progs = [H / f for f in ('r2008lib.py', 'capcheck.py', 'dev.py', 'p_seg.py', 'holdout.py', 'wf.py', 'k_checks.py', 'test_r2008.py')]
+progs = [H / f for f in ('r2008lib.py', 'capcheck.py', 'dev.py', 'p_seg.py', 'holdout.py', 'wf.py', 'k_checks.py', 'mkdeps.py', 'test_r2008.py')]
 hits = R.grep_forbidden([p for p in progs if p.name != 'test_r2008.py'])
 check('K6 程式不含禁讀路徑字串', not hits)
 

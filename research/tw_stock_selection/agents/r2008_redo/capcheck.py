@@ -10,6 +10,7 @@
   #1 每檔目標金額＝引擎 u（(開盤估淨值−底倉)÷10），每個執行日取平均，報各路徑最小值與中位數；另報「每個執行日把帳戶當成剛好 c 元」口徑（c×衛星比例÷10）。
   #2 一張的金額＝每筆要買的股票在執行日的收盤 ×1,000：中位數、第 75、90 百分位。
   #3 整張可建比例＝每個執行日 Σ實買金額 ÷ Σ目標金額（買不起、不到一半不買者實買記 0）；報中位數、最小值、≥60% 的日數占比；2008～2012、2013～2018 分段。
+      MON C1：名額已滿（ctx.free ≤ 0）、沒有開盤價、開盤漲停的候選**不進 #3**（量的是整張建不建得起），這三類另報次數（excluded_from_3）。
       過關＝中位數 ≥ 60% 且 ≥60% 的日數占比 ≥ 2/3。
   #4 實際持有檔數＝執行日收盤持股檔數；名義檔數＝min(10, 當月名單檔數)；比值＝持有÷名義（名義 0 的月份不計）；過關＝中位數 ≥ 80%。
   #5 執行日成交值 < 1,000 萬的名額占比（分段報）。
@@ -50,6 +51,9 @@ OUTDIR.mkdir(parents=True, exist_ok=True)
 
 R.set_div('U1')
 T = R.engine()
+DEPS_SHA = R.check_deps()
+if not DRY:
+    R.run_log_start('capcheck')
 P0, U0 = T.panel()
 P, U = R.truncate(P0, U0, PER.DEV_END)
 assert str(P.IDX[P.t0].date()) == PER.DEV_START and str(P.IDX[-1].date()) == PER.DEV_END
@@ -71,6 +75,16 @@ for f in sorted((R.RS / 'raw' / 'tsd_extra_new' / '7e6e6ed4' / 'daily_early').gl
 e50_early = pd.concat(early).assign(date=lambda x: pd.to_datetime(x['date'])).set_index('date')['close'].astype(float).sort_index() if early else pd.Series(dtype=float)
 E50RAW = pd.concat([e50_early[e50_early.index < pd.Timestamp('2015-01-05')], e50[e50.index >= pd.Timestamp('2015-01-05')]]).sort_index()
 E50RAW = E50RAW[~E50RAW.index.duplicated(keep='last')].reindex(IDX).ffill()
+SER = (R.WORK / 'dry' / 'series') if DRY else (H / 'series')
+SER.mkdir(parents=True, exist_ok=True)
+E50F = SER / 'capcheck_e50raw.csv'
+pd.DataFrame({'close': E50RAW}).to_csv(E50F, float_format='%.4f')
+EARLY_FILES = sorted((R.RS / 'raw' / 'tsd_extra_new' / '7e6e6ed4' / 'daily_early').glob('*/*.parquet'))
+C2 = dict(e50raw_series_file=str(E50F.relative_to(H)) if not DRY else 'dry', e50raw_series_sha256=R.sha(E50F),
+          early_daily_files_sha256_of_list=R.hashlib.sha256('\n'.join(f'{R.sha(f)}  {f.relative_to(R.RS)}' for f in EARLY_FILES).encode()).hexdigest(),
+          n_early_files=len(EARLY_FILES), e50_ohlc_sha256=R.sha(R.SCR / 's75' / 'cache_cont' / 'e50_ohlc.csv'),
+          disposal_sha256=R.sha(R.AG / 'o_disposal_list_pit_audit_pkl18' / 'data' / 'DISP_OFFICIAL_v2.csv'),
+          CODE_sha256=R.sha(H / 'CODE.sha256') if (H / 'CODE.sha256').exists() else None, DEPS_sha256=DEPS_SHA)
 
 # 處置名單（#8）
 disp = pd.read_csv(R.AG / 'o_disposal_list_pit_audit_pkl18' / 'data' / 'DISP_OFFICIAL_v2.csv', dtype={'code': str}, parse_dates=['start', 'end'])
@@ -87,11 +101,16 @@ def one(cell, cap, shift):
     a, b, c, d = cell.split('-')
     sw = R.D_SATW[d]
     rec = []                                            # (t, j, u)
+    skip = dict(noslot=0, noopen=0, limup=0)
     flag_first = {}                                     # (j, e) → 第一次在開盤看到 flag 的 t
     flag_days = {}
 
     def size(ctx):
-        rec.append((int(ctx.t), int(ctx.j), float(ctx.u)))
+        t, j = int(ctx.t), int(ctx.j)
+        cat = R.cap_category(P, t, j, ctx.free)
+        if cat is not None:
+            skip[cat] += 1; return ctx.u
+        rec.append((t, j, float(ctx.u)))
         return ctx.u
 
     def account(ctx):
@@ -165,7 +184,7 @@ def one(cell, cap, shift):
             '#11_min_fee': dict(n_lt_50125=int((b_amt['bought'] < 50125).sum()), n_lt_23392=int((b_amt['bought'] < 23392).sum()),
                                 fee_share_28=float(20 * (b_amt['bought'] < 50125).sum() / rows['u'].sum()),
                                 fee_share_60=float(20 * (b_amt['bought'] < 23392).sum() / rows['u'].sum())),
-            'n_buy_attempts': int(len(rows)), 'n_exec_days': int(len(day)),
+            'n_buy_attempts': int(len(rows)), 'n_exec_days': int(len(day)), 'excluded_from_3': dict(skip),
         }
         if d == 'D1':
             ex = sorted(t for t in n_tgt if t <= P.T - 1)
@@ -176,7 +195,7 @@ def one(cell, cap, shift):
         else:
             out['#9_pass'] = True
     else:
-        out = {'#3_pass': False, '#4_pass': False, '#9_pass': d != 'D1', 'n_buy_attempts': 0}
+        out = {'#3_pass': False, '#4_pass': False, '#9_pass': d != 'D1', 'n_buy_attempts': 0, 'excluded_from_3': dict(skip)}
     del r, rows; gc.collect()
     return out
 
@@ -185,7 +204,8 @@ cells = R.CELLS if not DRY else ['A1-B1-C3-D1', 'A3-B2-C1-D2']
 paths = R.PATHS if not DRY else [(2e6, 0), (1e6, 1)]
 res = dict(PREREG_sha256=R.PREREG_SHA, PERIODS_sha256=PER.sha256, dry=DRY, div='DIV-U1', window=[PER.DEV_START, PER.DEV_END],
            definitions=__doc__, e50raw_pre2015_source='raw/tsd_extra_new/7e6e6ed4/daily_early（須總監核可）', n_e50raw_pre2015=int(len(e50_early)),
-           odd_lot='2020-10-26 前整股（開發窗全在整股時代）', cells={})
+           odd_lot='2020-10-26 前整股（開發窗全在整股時代）', hashes=C2, provenance={k: v for k, v in R.provenance().items()},
+           note_1='#1 隨帳戶大小變動，可粗看哪一格帳戶較大；容量檢核跑出後選格程式一字不能改，簽核意見不得評論 #1 的格間大小（MON 二之 4）', cells={})
 for cell in cells:
     res['cells'][cell] = dict(gid=R.GID[cell], paths={})
     for cap, s in paths:
@@ -202,6 +222,8 @@ res['summary'] = dict(n_flagged=len(flag), flagged=flag, flagged_D1=sum(c.endswi
                       all_36_flagged=(len(flag) == 36 and not DRY))
 res['runtime_s'] = round(time.time() - t_all, 1); res['maxrss_mb'] = rss()
 OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1))
+if not DRY:
+    R.run_log_end('capcheck', [OUT, E50F])
 print('wrote', OUT, res['summary'], flush=True)
 if DRY:
     x = json.loads(OUT.read_text())

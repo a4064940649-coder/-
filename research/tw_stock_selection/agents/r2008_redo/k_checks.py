@@ -7,8 +7,9 @@
            A1-B1-C2-D1＝LONG-S46 nav_main「g0_L20_D10」（皆 100 萬、位移 0，逐日到分）；C1、C2 的進場均線以自算 60 日線與面板 F_MA60 比對（同 LONG-S49 A0b）
         另：wf.py 的時變底倉引擎在底倉固定時與 simulate_lt 逐位相同（現行格、100 萬、位移 0）。
   python3 -I -B k_checks.py --k3       除權息 DIV-U1：K3 開發窗不讀之後的資料——把 DEV_END 之後的面板價格與 DEV_END 所在月以後的營收換成亂數，
-        開發窗現行格主跑（200 萬、位移 0）的 s 與每日淨值逐位不變。
-輸出：scratchpad/r2008/k_checks_<mode>.json（布林值、差異筆數、最大差）。"""
+        (a) A1、A2、A3 三種分數在開發窗用得到的月份（訊號日 ≤ DEV_END）逐位不變；(b) 現行格與 A3-B2-C1-D1（MON D7）主跑（200 萬、位移 0）的開發窗每日淨值、σ*、s 逐位不變。
+  python3 -I -B k_checks.py --k3wf     MON H10：滾動推進每一折（Y＝2012～2025，2018 除外）——全期跑的主跑淨值切到 Y，與「面板截斷到 Y」跑的淨值逐位相同（現行格、A3-B2-C1-D1）。
+輸出：agents/r2008_redo/K_CHECKS_<mode>.json（布林值、差異筆數、最大差；記 CODE、DEPS 雜湊；MON D7：dev.py 讀它當門禁，須 commit）。"""
 import sys, json, time, resource, gc, functools
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -18,12 +19,12 @@ sys.path.insert(0, str(H))
 import r2008lib as R                                    # noqa: E402
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else ''
-assert MODE in ('--k1k2', '--k3'), __doc__
+assert MODE in ('--k1k2', '--k3', '--k3wf'), __doc__
 rss = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
 t_all = time.time()
 PER = R.read_periods(); R.check_prereg(); R.check_data(); R.check_code()
 R.WORK.mkdir(parents=True, exist_ok=True)
-OUT = R.WORK / f'k_checks_{MODE.strip("-")}.json'
+OUT = H / f'K_CHECKS_{MODE.strip("-")}.json'
 res = dict(mode=MODE, PERIODS_sha256=PER.sha256)
 
 
@@ -36,6 +37,7 @@ def cents_eq(a, b):
 if MODE == '--k1k2':
     R.set_div('N0')
     T = R.engine()
+    R.check_deps()
     P, U = T.panel()
     Z, _F = R.scores(P, 'B2'); del _F; gc.collect()
     base = pd.read_csv(R.AG / 'long_base_v3' / 'base_daily_v3.csv.gz', parse_dates=['date']).set_index('date')['navC']
@@ -43,11 +45,8 @@ if MODE == '--k1k2':
     n = r.nav
     cal = (n.iloc[-1] / n.iloc[0]) ** (365.25 / (n.index[-1] - n.index[0]).days) - 1
     res['K1'] = dict(**cents_eq(n, base), n_trades=int(len(r.lg)), trades_627=bool(len(r.lg) == 627),
-                     cagr_cal_2335=bool(round(cal * 100, 2) == 23.50), mdd_4991=bool(round(R.mdd(n) * 100, 2) == -49.91))
+                     cagr_cal_2350=bool(round(cal * 100, 2) == 23.50), mdd_4991=bool(round(R.mdd(n) * 100, 2) == -49.91))
     # wf 引擎（底倉固定）
-    sys.argv = [sys.argv[0], '--selftest']
-    import importlib.util
-    spec = importlib.util.spec_from_file_location('wfmod_src', H / 'wf.py')
     src = (H / 'wf.py').read_text(encoding='utf-8')
     PATCH = eval(src[src.index('PATCH = ['):src.index(']\n\n\ndef build_engine') + 1].split('=', 1)[1])
     s_ = T._SRC
@@ -72,29 +71,37 @@ if MODE == '--k1k2':
         mine = P.G > G60
     res['K2_F_MA60_selfcalc_equals_panel'] = bool(np.array_equal(mine, P.F_MA60))
     res['K2_F_MA60_n_diff'] = int((mine != P.F_MA60).sum())
-    res['ok'] = bool(res['K1']['equal'] and res['K1']['trades_627'] and res['K1']['cagr_cal_2335'] and res['K1']['mdd_4991']
+    res['ok'] = bool(res['K1']['equal'] and res['K1']['trades_627'] and res['K1']['cagr_cal_2350'] and res['K1']['mdd_4991']
                      and all(res[f'K2_{c}']['equal'] for c in ('A1-B1-C3-D2', 'A2-B1-C3-D1', 'A3-B1-C3-D1', 'A1-B1-C2-D1'))
                      and res['wf_engine_fixed_satw_equals_simulate_lt'] and res['wf_engine_const_array_equals_simulate_lt'])
-else:
+elif MODE == '--k3':
     R.set_div('U1')
     T = R.engine()
+    R.check_deps()
     P0, U0 = T.panel()
     d0, d1 = pd.Timestamp(PER.DEV_START), pd.Timestamp(PER.DEV_END)
     Z, _F = R.scores(P0, 'B2'); del _F; gc.collect()
     B = R.benchlib()
     P, U = R.truncate(P0, U0, PER.DEV_END)
-    na = R.run_cell(T, P, U, Z, R.CURRENT, *R.MAIN).nav.loc[d0:d1]
-    bva = R.bvol_dev(B, na, d0, d1)
-    sa = R.s_stat(R.logret(na), bva['lr'].reindex(R.logret(na).index))
-    # 擾動：DEV_END 之後的價格陣列與 DEV_END 所在月以後的營收
+    CK = [R.CURRENT, 'A3-B2-C1-D1']
+    base = {}
+    for c in CK:
+        na = R.run_cell(T, P, U, Z, c, *R.MAIN).nav.loc[d0:d1]
+        bva = R.bvol_dev(B, na, d0, d1)
+        base[c] = (na, bva['sigma_star'], R.s_stat(R.logret(na), bva['lr'].reindex(R.logret(na).index)))
     n = int(np.searchsorted(P0.IDX.values, np.datetime64(d1), side='right'))
     rng = np.random.default_rng(275)
     saved = {}
-    for k in ('O', 'C', 'CF', 'R', 'REF', 'AMT', 'G', 'E50', 'E50O', 'LIMUP', 'LIMDN'):
+    for k in ('O', 'C', 'CF', 'R', 'REF', 'AMT', 'G', 'E50', 'E50O', 'LIMUP', 'LIMDN', 'F_MA60', 'RET20'):
         v = getattr(P0, k, None)
         if isinstance(v, np.ndarray) and v.shape[0] == P0.T:
             saved[k] = v
-            w = v.copy(); w[n:] = w[n:] * rng.uniform(0.5, 1.5, w[n:].shape); setattr(P0, k, w)
+            w = v.copy()
+            if w.dtype == bool:
+                w[n:] = rng.uniform(size=w[n:].shape) > 0.5
+            else:
+                w[n:] = w[n:] * rng.uniform(0.5, 1.5, w[n:].shape)
+            setattr(P0, k, w)
     S71 = T.K.S71
     orig_rt = S71.rev_table
 
@@ -106,15 +113,40 @@ else:
     S71.rev_table = rt_pert
     Zp, _F = R.scores(P0, 'B2'); del _F
     S71.rev_table = orig_rt
+    # (a) 開發窗用得到的月份：訊號日 ≤ DEV_END 的營收月（月份 < DEV_END 所在月）
+    used = {a: Z[a].index[Z[a].index < pd.Period(d1, 'M')] for a in R.A_LEVELS}
+    res['K3_scores'] = {a: bool(np.array_equal(Z[a].loc[used[a]].to_numpy(), Zp[a].loc[used[a]].to_numpy(), equal_nan=True)) for a in R.A_LEVELS}
     Pp, Up = R.truncate(P0, U0, PER.DEV_END)
-    nb = R.run_cell(T, Pp, Up, Zp, R.CURRENT, *R.MAIN).nav.loc[d0:d1]
-    bvb = R.bvol_dev(B, nb, d0, d1)
-    sb = R.s_stat(R.logret(nb), bvb['lr'].reindex(R.logret(nb).index))
+    res['K3_cells'] = {}
+    for c in CK:
+        nb = R.run_cell(T, Pp, Up, Zp, c, *R.MAIN).nav.loc[d0:d1]
+        bvb = R.bvol_dev(B, nb, d0, d1)
+        sb = R.s_stat(R.logret(nb), bvb['lr'].reindex(R.logret(nb).index))
+        na, sga, sa = base[c]
+        res['K3_cells'][c] = dict(nav_bitwise_equal=bool(np.array_equal(na.to_numpy(), nb.to_numpy())), s_equal=bool(sa == sb), sigma_equal=bool(sga == bvb['sigma_star']))
     for k, v in saved.items():
         setattr(P0, k, v)
-    res['K3'] = dict(nav_bitwise_equal=bool(np.array_equal(na.to_numpy(), nb.to_numpy())), s_equal=bool(sa == sb),
-                     sigma_equal=bool(bva['sigma_star'] == bvb['sigma_star']), perturbed_arrays=sorted(saved), revenue_months_from=str(pd.Period(d1, 'M')))
-    res['ok'] = bool(res['K3']['nav_bitwise_equal'] and res['K3']['s_equal'] and res['K3']['sigma_equal'])
+    res['K3_perturbed_arrays'] = sorted(saved); res['K3_revenue_months_from'] = str(pd.Period(d1, 'M'))
+    res['ok'] = bool(all(res['K3_scores'].values()) and all(all(v.values()) for v in res['K3_cells'].values()))
+else:
+    R.set_div('U1')
+    T = R.engine()
+    R.check_deps()
+    P0, U0 = T.panel()
+    Z, _F = R.scores(P0, 'B2'); del _F; gc.collect()
+    IDX = P0.IDX
+    CK = [R.CURRENT, 'A3-B2-C1-D1']
+    full = {c: R.run_cell(T, P0, U0, Z, c, *R.MAIN).nav for c in CK}
+    res['K3wf'] = {}
+    for Y in range(2012, 2026):
+        if Y == 2018:
+            continue
+        end = IDX[IDX.year == Y][-1]
+        Pt, Ut = R.truncate(P0, U0, end)
+        res['K3wf'][str(Y)] = {c: bool(np.array_equal(full[c].loc[:end].to_numpy(), R.run_cell(T, Pt, Ut, Z, c, *R.MAIN).nav.to_numpy())) for c in CK}
+        gc.collect()
+    res['ok'] = bool(all(all(v.values()) for v in res['K3wf'].values()))
+res['provenance'] = R.provenance()
 res['runtime_s'] = round(time.time() - t_all, 1); res['maxrss_mb'] = rss()
 OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1))
 print(json.dumps({k: v for k, v in res.items() if k in ('ok', 'runtime_s', 'maxrss_mb')}, ensure_ascii=False))

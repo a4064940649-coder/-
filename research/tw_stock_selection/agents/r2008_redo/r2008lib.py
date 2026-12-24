@@ -54,6 +54,23 @@ DATA_FILES = {                                      # PERIODS.txt 第四節（�
     'A13Rate.csv.gz': (RS / 'raw' / 'ext_macro' / 'cbc' / '10359_五大銀行存放款利率歷史月資料' / 'A13Rate.csv.gz', '9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba'),
     'long_base_v3 base_daily_v3.csv.gz': (AG / 'long_base_v3' / 'base_daily_v3.csv.gz', 'b35f48f5c823dad8f774e6a2d95f8260641e94f359d8eb1d47308f22ba18f4f8'),
 }
+DEP_DATA = {                                        # MON D4：引擎實際會讀、PERIODS 未列的檔（核可後鎖在 DEPS.sha256）
+    'twse_reduce_events.csv': RS / 'raw' / 'twse_reduce' / 'twse_reduce_events.csv',
+    'deadline_exceptions.csv': RS / 'raw' / 'rev_deadline_exceptions' / 'deadline_exceptions.csv',
+    'ins15_list.csv': RS / 'raw' / 'rev_deadline_exceptions' / 'ins15_list.csv',
+    'stock_list.csv': Path('/home/user/stevenhsiehsheng-ctrl/tw-stock-screener/data/stock_list.csv'),
+    'taiex_twii.csv': Path('/home/user/jonatw/finlab-txd/data/raw/taiex_twii.csv'),
+    'etf_0050.csv': Path('/home/user/jonatw/finlab-txd/data/raw/etf_0050.csv'),
+    'S75 innov.npz': SCR / 's75' / 'cache_cont' / 'innov.npz',
+    'S75 e50_ohlc.csv': SCR / 's75' / 'cache_cont' / 'e50_ohlc.csv',
+    'S154 innov.npz': SCR / 's154' / 'cache_ext' / 'innov.npz',
+    'S154 e50_ohlc.csv': SCR / 's154' / 'cache_ext' / 'e50_ohlc.csv',
+    'trading_days.txt': RS / 'raw' / 'ext_ownership' / 'trading_days.txt',
+    'DISP_OFFICIAL_v2.csv': AG / 'o_disposal_list_pit_audit_pkl18' / 'data' / 'DISP_OFFICIAL_v2.csv',
+}
+# MON D5：面板載入後除權息修正格數（cslib.exright_fix_chg 的 n_twt49u）。兩版事前各量一次寫在這裡（mkdeps.py --exright 量，不算報酬）；載入後必須相符。
+EXRIGHT_EXPECT = {'U1': 14555, 'N0': 10505}           # 2026-12-24 台北 12 時 mkdeps.py --exright 實測（S75 連續面板）
+
 FORBIDDEN = ('live_tracking', 'o_forward_infra_live', 'mix05/forward', 'c4a/forward', 'NEW-06', 'mix07/forward', 'xq_scripts/site/state',
              'n04_regime_base/results', 'main_navs', 'bvol_judge')
 
@@ -178,6 +195,13 @@ def engine():
     P, U = T.panel()
     assert P.exright_fix, '面板沒有套除權息修正'
     assert Path(cslib.TWT49U_DIR) == (DIV_U1_DIR if div == 'U1' else DIV_N0_DIR)
+    info = dict(P.exright_info or {})
+    _LOADED['exright_info'] = info
+    want = EXRIGHT_EXPECT.get(div)
+    if want is None:
+        raise Refuse(f'D5：EXRIGHT_EXPECT[{div!r}] 尚未事前記錄')
+    if int(info.get('n_twt49u', -1)) != int(want):
+        raise Refuse(f'D5：除權息版本 {div} 的修正格數 {info.get("n_twt49u")} ≠ 事前記錄 {want}（版本沒有生效）')
     T._set_version('v3')
     _LOADED['T'] = T
     return T
@@ -378,7 +402,8 @@ def sharpe_diff(r1, r2, seed=275, nboot=10000, block=5):
     return dict(diff=diff, se_lw_hac=float(lw['se'] * k) if np.isfinite(lw['se']) else float('nan'),
                 se_boot=float(bs.std(ddof=1)), jk_memmel_z=float(jk['z']),
                 not_significant_lw=bool(abs(diff) < 2 * lw['se'] * k) if np.isfinite(lw['se']) else True,
-                not_significant_boot=bool(abs(diff) < 2 * bs.std(ddof=1)))
+                not_significant_boot=bool(abs(diff) < 2 * bs.std(ddof=1)),
+                not_significant=bool((abs(diff) < 2 * lw['se'] * k if np.isfinite(lw['se']) else True) or abs(diff) < 2 * bs.std(ddof=1)))
 
 
 def s_nw_se(r, rb):
@@ -427,24 +452,35 @@ def committed(path):
     return a.returncode == 0 and b.returncode == 0
 
 
-def require_release(argv, name):
-    """總監放行（D-327 ②：P 段、保留窗、滾動推進在 dev 結果 commit 並經總監放行前一律不跑）：命令列須帶 --release <決策編號>。"""
-    if '--release' not in argv:
-        raise Refuse(f'{name}：未帶 --release <總監放行的決策編號>')
-    v = argv[argv.index('--release') + 1]
-    if not v.startswith('D-'):
-        raise Refuse(f'{name}：--release 必須是 DECISIONS 編號（D-…）')
-    return v
+def require_release(name, frozen_sha=None):
+    """總監放行（D-327 ②；MON H1）：agents/r2008_redo/RELEASE_<name>.txt 由總監寫入並已 commit，KEY=VALUE 含
+       DECISION=D-…、PROGRAM=<name>、FROZEN_SHA256=…、CODE_SHA256=…（CODE.sha256 檔的雜湊）、N_UPPER=…（holdout 用）；
+       DECISION 須出現在 governance/DECISIONS.md。不接受命令列編號。"""
+    f = H / f'RELEASE_{name}.txt'
+    if not f.exists() or not committed(f):
+        raise Refuse(f'{name}：放行檔 {f.name} 不存在或未 commit')
+    kv = dict(ln.strip().split('=', 1) for ln in f.read_text(encoding='utf-8').splitlines() if '=' in ln)
+    if kv.get('PROGRAM') != name or not kv.get('DECISION', '').startswith('D-'):
+        raise Refuse(f'{name}：放行檔的 PROGRAM／DECISION 欄不符')
+    dec = (RS / 'governance' / 'DECISIONS.md').read_text(encoding='utf-8')
+    if f"| {kv['DECISION']} |" not in dec:
+        raise Refuse(f'{name}：DECISIONS.md 沒有 {kv["DECISION"]}')
+    if kv.get('CODE_SHA256') != sha(H / 'CODE.sha256'):
+        raise Refuse(f'{name}：放行檔的 CODE_SHA256 與現行 CODE.sha256 不符')
+    if frozen_sha is not None and kv.get('FROZEN_SHA256') != frozen_sha:
+        raise Refuse(f'{name}：放行檔的 FROZEN_SHA256 與 FROZEN.txt 不符')
+    return kv
 
 
 def ledger_N(topic='R2008'):
-    """帳本 governance/trial_registry.csv 中本題那一列的累計 N（只讀）。"""
+    """MON H2：取執行當時帳本 governance/trial_registry.csv 最後一列的累計 N（全帳最新值；只讀）；另回傳本題列序號（確認本題已入帳）。"""
     import csv
     with open(RS / 'governance' / 'trial_registry.csv', encoding='utf-8') as f:
-        rows = [r for r in csv.DictReader(f) if r['題目代號'] == topic]
-    if len(rows) != 1:
+        rows = list(csv.DictReader(f))
+    mine = [r for r in rows if r['題目代號'] == topic]
+    if len(mine) != 1:
         raise Refuse(f'帳本找不到唯一的 {topic} 列')
-    return int(rows[0]['累計N']), rows[0]['序']
+    return int(rows[-1]['累計N']), rows[-1]['序'], mine[0]['序']
 
 
 def read_frozen():
@@ -457,17 +493,19 @@ def read_frozen():
     return dict(frozen=(None if fz in (None, '無') else fz), sigma_star=(float(kv['SIGMA_STAR']) if kv.get('SIGMA_STAR') else None), sha256=sha(f), raw=kv)
 
 
-def rescaled_holdout(T, P, U, Z, cell, cap, shift, h0, cost='strict', block=None, passes=2):
+def rescaled_holdout(T, P, U, Z, cell, cap, shift, h0, cost='strict', block=None, passes=2, max_passes=6, tol=0.01):
     """PREREG 3.2：保留窗重新起跑——起始資金縮放使 h0（2018-12-28）收盤淨值＝名目資金 cap；訊號與持股狀態沿用 h0 收盤後。
        做法（寫死）：先以 cap 起跑得 nav(h0)，起始資金改為 cap×cap÷nav(h0) 再跑（共 passes 次），最後把淨值除以 nav(h0) 再乘 cap，
        使 h0 當天恰為 cap（整股取整會讓第二次的 nav(h0) 與 cap 略有差，殘差記在回傳值）。回傳 (保留窗淨值 Series（h0 起）, 殘差比, 最後一次的 run)。"""
-    c0 = cap; r = None
-    for _ in range(passes):
+    c0 = cap; r = None; n = 0
+    while True:
         r = run_cell(T, P, U, Z, cell, c0, shift, cost=cost, block=block)
-        v = float(r.nav.loc[h0])
-        c_next = c0 * cap / v
-        if _ < passes - 1:
-            c0 = c_next
+        v = float(r.nav.loc[h0]); n += 1
+        if n >= passes and abs(v / cap - 1) <= tol:
+            break
+        if n >= max_passes:
+            raise Refuse(f'保留窗縮放 {max_passes} 次後誤差仍 {v / cap - 1:+.4f} 超過 ±{tol:.0%}（MON 六之 (2)）：停下報總監')
+        c0 = c0 * cap / v
     hn = r.nav.loc[h0:] / float(r.nav.loc[h0]) * cap
     return hn, float(r.nav.loc[h0]) / cap - 1, r
 
@@ -481,3 +519,88 @@ BEARS = {'2008': ('2008-01-01', '2008-12-31'), '2011': ('2011-01-01', '2011-12-3
          '2018Q4': ('2018-10-01', '2018-12-31'), '2020-03': ('2020-01-01', '2020-06-30'), '2022': ('2022-01-01', '2022-12-31'),
          '2024-07～2025-04': ('2024-07-01', '2025-04-30')}
 V4_BEARS = {'2022': ('2022-01-03', '2022-12-30'), '2024-07～2025-04': ('2024-07-01', '2025-04-30')}
+
+
+# ---------------------------------------------------------------- 8. DEPS、RUN_LOG（MON D4、D6）
+def dep_modules():
+    """目前已載入、位於研究倉庫內的 Python 模組檔（agents、benchmark、governance）。"""
+    out = set()
+    for m in list(sys.modules.values()):
+        f = getattr(m, '__file__', None)
+        if f and str(Path(f).resolve()).startswith(str(RS)):
+            out.add(str(Path(f).resolve().relative_to(RS)))
+    return sorted(out)
+
+
+def check_deps(strict_modules=True):
+    """DEPS.sha256（mkdeps.py 產生、核可後鎖定）：每列 '<sha256>  <路徑>'；路徑相對 RS 或絕對路徑。全部相符才過；
+       strict_modules：目前已載入的倉庫內模組都必須列在 DEPS 裡（agents/r2008_redo 本身另由 CODE.sha256 核）。"""
+    f = H / 'DEPS.sha256'
+    if not f.exists():
+        raise Refuse('DEPS.sha256 不存在')
+    listed = set()
+    for ln in f.read_text(encoding='utf-8').splitlines():
+        if not ln.strip():
+            continue
+        h, p = ln.split(None, 1)
+        q = Path(p) if p.startswith('/') else RS / p
+        if not q.exists() or sha(q) != h:
+            raise Refuse(f'DEPS 不符：{p}')
+        listed.add(p)
+    if strict_modules:
+        miss = [m for m in dep_modules() if m not in listed and not m.startswith('agents/r2008_redo/')]
+        if miss:
+            raise Refuse(f'DEPS.sha256 沒有列到已載入的模組：{miss}')
+    return sha(f)
+
+
+def provenance():
+    """每份輸出都記：CODE.sha256、DEPS.sha256、除權息版本與修正格數、資料雜湊（MON D6）。"""
+    return dict(CODE_sha256=sha(H / 'CODE.sha256') if (H / 'CODE.sha256').exists() else None,
+                DEPS_sha256=sha(H / 'DEPS.sha256') if (H / 'DEPS.sha256').exists() else None,
+                div=_LOADED.get('div'), exright_info=_LOADED.get('exright_info'),
+                data={k: v[1] for k, v in DATA_FILES.items()})
+
+
+RUN_LOG = H / 'RUN_LOG.jsonl'
+
+
+def run_log_start(step):
+    """MON D6：開始先寫一列；同一步驟已有「結束」→ 只跑一次，拒跑；有「開始」沒有「結束」→ 拒跑（要總監決定才可重跑）。"""
+    import datetime
+    rows = [json.loads(x) for x in RUN_LOG.read_text(encoding='utf-8').splitlines() if x.strip()] if RUN_LOG.exists() else []
+    st = [r for r in rows if r['step'] == step]
+    if any(r['event'] == 'end' for r in st):
+        raise Refuse(f'{step} 已執行完成（RUN_LOG）：只跑一次')
+    if any(r['event'] == 'start' for r in st):
+        raise Refuse(f'{step} 有開始沒有結束（RUN_LOG）：要總監決定才可重跑')
+    pv = provenance(); pv.pop('data')
+    rec = dict(step=step, event='start', utc=datetime.datetime.utcnow().isoformat(timespec='seconds') + 'Z', **pv)
+    with open(RUN_LOG, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+
+
+def run_log_end(step, out_files):
+    import datetime
+    rec = dict(step=step, event='end', utc=datetime.datetime.utcnow().isoformat(timespec='seconds') + 'Z',
+               outputs={str(Path(p).name): sha(p) for p in out_files})
+    with open(RUN_LOG, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+
+
+def dry_seed(*parts):
+    """MON D8：乾跑固定種子（不得用 Python 內建 hash）。parts 為整數。"""
+    return np.random.default_rng([275] + [int(x) for x in parts])
+
+
+def cap_category(P, t, j, free):
+    """MON C1：size 掛勾被呼叫的候選是否進 #3（整張可建比例）。引擎先問目標金額、之後才檢查名額、開盤價、漲停，
+       所以名額已滿、沒有開盤價、開盤漲停的候選要排除。回傳 None（進 #3）或 'noslot'／'noopen'／'limup'。"""
+    if free <= 0:
+        return 'noslot'
+    o = P.O[t, j]
+    if not (np.isfinite(o) and o > 0):
+        return 'noopen'
+    if o >= P.LIMUP[t, j] - 1e-9:
+        return 'limup'
+    return None
