@@ -63,3 +63,42 @@
 | raw/ext_taifex（期交所，raw 218 MB、tables 129 MB） | `python3 -I -B fetch_taifex.py all`，再 `bash fetch_github_secondary.sh <暫存目錄>`、`build_tables.py`、`check_coverage.py`（SOURCE.txt 第四節） | 約 1,000～1,227 次（原紀錄 1,227 次，含逐月與年度檔）；外加 GitHub 第二來源 2 個公開倉庫各 1 次 clone | 約 1.5 小時（同站間隔 ≥ 3.2 秒） | 倉庫內 raw/ext_taifex/SHA256SUMS.txt（1,270 個檔）與 tables/manifest.json 已記雜湊：舊年度檔內容應相同，最近一段可能多出新日期 | 期交所條款不得重製散布：抓回後仍不進公開倉庫。當月與三大法人近三年會重抓，內容可能和 12-05 不同，要另記版本 |
 | raw/ext_ownership/upstream_tsd（186 MB，255 檔） | `bash fetch_upstream.sh <上游 clone>`：用 git show 從上游 clone 讀出 | 上游 blob:none clone 1 次，加上 255 個 blob 的取回（git 會分批，估計 1～10 次 fetch） | 數分鐘 | 倉庫內 raw/ext_ownership/SHA256SUMS_20261225.txt 有這 255 檔當時的雜湊 | 當時上游 HEAD 是 2ac1c432。上游已改成淺複製，舊版可能取不回；取到新版時，有變動的檔要逐檔列出。S144（序 351）讀過其中的 foreign_holding |
 | 封存 clone、上游暫存 clone | 由值班人員跑 restore_env.sh | — | — | — | 進行中 |
+
+## 七、面板雜湊核對結果（2026-12-25 台北 07:09～07:10；判準 agents/mon_gov07c/MON_PANEL_RESET_PLAN.txt）
+
+**結論：相同（MON 情形甲：只多了新日期，歷史不變）。**
+
+- 封存 clone 重建後的 HEAD：7c1ae6d571cbf7b4d588ad1b0ac54fd2f15b8617（2026-12-24 21:17:48 UTC），和官方日 K 暫存 clone 相同。舊 HEAD 3223a61 已取不回。
+- 程式：agents/data_ops/verify_offfix_panel_hash.py（commit 455c00f4，先提交後執行）。截止日 2026-11-24，原樣呼叫 stlib.build_panel()，只比登記雜湊；不改 rebuild_offfix_panel.py，不寫正式快取，不覆蓋任何檔。
+- 結果：放行 2,897 個日檔，略過 22 個（2026-11-25 以後）；IDX 2015-01-05～2026-11-24，2,897 個交易日 × 2,143 個代號。
+
+  | 檔 | 重建後 sha256 | 登記值（序 410 PX-OFF-N0） | 相同 |
+  |---|---|---|---|
+  | panel_cs.npz | 650079605913721901365396a1f1f33e51e55fdfb17d1e64adab72810bc97d57 | 650079605913… | 是 |
+  | e50_ohlc.csv | 2947eaebd94b458d15b571ac82554aec3086c749c6e39a4140ae36edd41bbe0d | 2947eaebd94b… | 是 |
+
+- 合起來看：截止版雜湊與登記值逐位元相同；值班人員的每日回測檢查 PASS，四項數字相符、逐日淨值差 0（commit fab9d8e5）。MON 情形甲的三個條件全部成立。
+- PX-OFF-N0 不必改版。上游雖換了 HEAD，2015-01-05～2026-11-24 的日檔內容沒有變。
+- 重建出的截止版面板只是核對用，已從工作暫存區刪除，沒有進倉庫：它衍生自上游資料，倉庫公開期間不放（D-353、D-359）。
+  - 改把重建所用的 2,897 個上游日檔 blob 清單存進倉庫：agents/data_ops/offfix_daily_blobs_upto_20261124.tsv（sha256 46954516f1f1…）。這只是檔名與 git blob 雜湊，下次可以直接比對上游有沒有改舊檔。
+- 對重現的影響：
+  - 每日回測檢查：沒有影響，已 PASS。
+  - R2008、S-SURV、S154：用另一份連續面板（eng 快取加倉庫內檔），與本項無關；重跑前照 rebuild_s75_s154.py 重建並核雜湊即可。
+
+## 八、值班人員回報的兩項例行警告（只讀倉庫內檔，沒有連網）
+
+**① 上市除權息事件檔只到 12-23、12-24 沒有檔**
+- 倉庫內的 TWT49U 封存（raw/twt49u/twse-exright/2026/2026-12.csv.gz）只到 12-11，是 12-11 訊號日那次抓的。訊號日快照（raw/official_snapshots）最後一次是 12-11，都涵蓋不到 12-24。
+- 倉庫內有一份 12-21 抓的證交所除權除息預告表：raw/official/twse_openapi/20261221/TWT48U_ALL.json，抓取時間 2026-12-21 07:51 UTC，59 筆。
+  - 各日期筆數：12-16 28、12-17 7、12-18 2、12-21 3、12-22 3、12-23 4、12-30 4、12-31 1、1-04 3、1-05 3、1-06 1。
+  - **12-24 一筆都沒有。**
+- 判定：依 12-21 的預告表，12-24 上市沒有排定的除權息事件，所以 12-24 沒有事件檔是預期中的，不是漏抓。
+  - 但 12-21 以後才公告、排在 12-24 的事件，這份預告表看不到。12-24 本身的官方除權息結果檔，倉庫內沒有。
+  - 結論是「**大概率無事件；確定與否資料不足**」。要確定，需要下次訊號日（1 月）抓 TWT49U 時涵蓋 12-24。
+
+**② 沒跑的兩項例行**
+
+| 程式 | 用途 | 最後一次 | 是否每日必做 | 現況與建議 |
+|---|---|---|---|---|
+| agents/eng_official_second_source/daily_source_check.py | 官方第二來源快照，與 GitHub 倉庫比對月營收、除權息；結果寫 agents/audit_daily/source_check_log.csv | 紀錄最後一列 2026-12-11 | 檔頭寫「每日例行多加的一步」，每次 3 個官方請求。程式永遠回 0、不影響其他例行，屬核對用，不是網站必要步驟 | 12-11 之後沒有紀錄。停的原因在可讀的檔裡查不到，排程與 daily_step0 屬禁讀路徑。12-11 那列三個來源都是 200；之前 12-08 那列 TWT49U 是 307。建議由總監確認排程裡還有沒有這一步。要恢復的話，照 D-278 的請求規則，被擋就停、不重試 |
+| xq_scripts/site/make_screener.py | 網站盤後選股表（screener 資料集） | 網站 screener.json 的基準日 2026-12-10（1,161 檔：上市 742、上櫃 419；營收月 2026-10；外資持股資料日 2026-11-30） | 檔頭寫「每天收盤後跑一次」。但 OPS_INVENTORY 第 4 項列的每日網站更新步驟只有 build_site_data、make_thermo --check、make_guide，沒有它 | 這次新機器的 clone 是淺複製，git 歷史裡看不到它停的時點與原因。它用的 --extra（raw/tsd_extra）停在 12-10、12-11；這些資料集的最後一天不是基準日時，該組欄位會整組給 null。建議總監確認它是否在每日排程；要恢復，先決定 raw/tsd_extra 要不要恢復每日更新（OPS_INVENTORY 建議 4）。網站沒有上傳 |
