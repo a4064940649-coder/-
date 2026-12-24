@@ -18,6 +18,7 @@
   Q3：主跑開發窗最大回撤不深於 B-VOL 主跑開發窗最大回撤超過 5 個百分點。Q5：CAPCHECK.json 未標「容量不可執行」。
 另報（不影響選格）：各格開發窗年化（245 日）、MDD、對 0050 含息年化差與日超額 NW t（落後 5）；s 的 NW 標準誤；策略 Sharpe − B-VOL Sharpe 與標準誤（合併欄 not_significant：
   HAC 或拔靴任一不足 2 個標準誤即「統計上不顯著」，MON 六之 (3)）；凍結格對第二名、對現行；PBO（mtlib.pbo_cscv，矩陣＝36 格主跑 d，S＝16）；D2-2 (b)。
+  PREREG #9 利率＝0 情境（D-338）：每格以同一 σ*、B-VOL 現金端利率改 0 另建一條（r2008lib.bvol_rate0），20 條路徑各算 s_rate0，輸出 rate0（判定路徑中位數與 > 0 條數）；只報告，不進 Q1～Q5。
 序列入庫（MON D2）：每組 36 格主跑開發窗日對數報酬 r 與 d 存 agents/r2008_redo/series/dev_<組>_{r,d}.csv.gz，各組彙總存 series/dev_part_<組>.json，附 SERIES_MANIFEST.txt（單檔 ≤ 5MB）。"""
 import sys, json, time, resource, gc, shutil
 from pathlib import Path
@@ -125,16 +126,27 @@ def run_part(tag, fake=None):
         nm = nav_of(cell, *R.MAIN)
         bv = R.bvol_dev(B, nm, PER.DEV_START, PER.DEV_END)
         rm = R.logret(nm); rbm = bv['lr'].reindex(rm.index)
-        paths = {R.pkey(*R.MAIN): path_stats(nm, bv, e50_lr)}
+        rb0 = R.bvol_rate0(B, bv['sigma_star'], nm, PER.DEV_START, PER.DEV_END)      # #9 利率＝0 情境（D-338；只報告）
+        s0 = {}
+
+        def _s0(nav):
+            r_ = R.logret(nav)
+            return R.s_stat(r_, rb0.reindex(r_.index))
+        paths = {R.pkey(*R.MAIN): path_stats(nm, bv, e50_lr)}; s0[R.pkey(*R.MAIN)] = _s0(nm)
         for cap, s in R.PATHS:
             if (cap, s) != R.MAIN:
-                paths[R.pkey(cap, s)] = path_stats(nav_of(cell, cap, s), bv, e50_lr)
+                n_ = nav_of(cell, cap, s)
+                paths[R.pkey(cap, s)] = path_stats(n_, bv, e50_lr); s0[R.pkey(cap, s)] = _s0(n_); del n_
         med, npos = R.cell_summary({k: v['s'] for k, v in paths.items()})
+        m0_, n0_ = R.cell_summary(s0)
         q4 = [float(np.median([paths[R.pkey(c, s)][f] for (c, s) in R.JUDGE_PATHS])) for f in ('s_seg1', 's_seg2')]
         res['cells'][cell] = dict(gid=R.GID[cell], s_median=med, n_pos=npos, s_seg1_median=q4[0], s_seg2_median=q4[1],
                                   sigma_star=bv['sigma_star'], sigma_days=bv['ndays'], mdd_main=R.mdd(nm), mdd_bvol=R.mdd(bv['nav_panel']),
                                   Q3=bool(R.mdd(nm) >= R.mdd(bv['nav_panel']) - 0.05), Q4=bool(q4[0] > 0 and q4[1] > 0),
-                                  s_nw_se_main=R.s_nw_se(rm, rbm), sharpe_vs_bvol_main=R.sharpe_diff(rm.to_numpy(), rbm.to_numpy()), paths=paths)
+                                  s_nw_se_main=R.s_nw_se(rm, rbm), sharpe_vs_bvol_main=R.sharpe_diff(rm.to_numpy(), rbm.to_numpy()), paths=paths,
+                                  rate0=dict(s_median=m0_, n_pos=n0_, s_by_path=s0,
+                                             note='PREREG #9 利率＝0 情境：B-VOL 現金端利率改 0、σ* 同主口徑；只報告，不進 Q1～Q5，不改選格（D-338）。'
+                                                  '基準變弱、s 會變高，只能看差多少，不可據以說策略較好'))
         mats[cell] = (rm, rm - rbm)
         print(tag, cell, f'{time.time() - t_all:.0f}s', rss(), 'MB', flush=True)
     res['runtime_s'] = round(time.time() - t_all, 1); res['maxrss_mb'] = rss()
@@ -192,7 +204,9 @@ def finalize(cap, capf, signoff, outdir):
     fz = main['frozen']
     out = dict(PREREG_sha256=R.PREREG_SHA, PERIODS_sha256=PER.sha256, CAPCHECK_sha256=R.sha(capf), CAPCHECK_SIGNOFF_sha256=R.sha(signoff),
                provenance_U1=X['provenance'], frozen=fz, frozen_gid=(R.GID[fz] if fz else None), table=main['table'], ranking=main.get('ranking', []),
-               D2_2_b_frozen_without_Q5=sel_of(X, {c: True for c in R.CELLS})['frozen'], capcheck_summary=cap['summary'], part_runtime=X['runtime_s'])
+               D2_2_b_frozen_without_Q5=sel_of(X, {c: True for c in R.CELLS})['frozen'], capcheck_summary=cap['summary'], part_runtime=X['runtime_s'],
+               cash_rate_assumption='主口徑：B-VOL 現金端用 benchlib 的定存利率（benchlib.RATE_FILE，五大銀行存款利率）；'
+                                    '#9 利率＝0 情境見 report_cells 各格的 rate0 欄（只報告，不進選格；D-338）')
     out['D2_2_b_would_be_D1'] = bool(out['D2_2_b_frozen_without_Q5'] and out['D2_2_b_frozen_without_Q5'].endswith('D1'))
     sys.path.insert(0, str(R.RS / 'governance'))
     import mtlib

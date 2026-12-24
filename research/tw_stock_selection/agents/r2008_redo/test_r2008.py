@@ -242,6 +242,87 @@ check('M3 固定句「放行執行：R2008 holdout」判符合；程式名不同
       and not R.release_text_ok('放行執行：R2008 holdout2', 'holdout') and not R.release_text_ok('放行執行：R2008 wf', 'holdout')
       and not R.release_text_ok('放行執行:R2008 holdout', 'holdout'))
 
+# D-338 ①：#4 兩口徑（MON_R2008_CAPCHECK_DEF.txt 一之 3 表五例＋名單外續抱占滿 → nan）
+def _hr_case(list_codes, held_in, held_out, n_fail, T_=50, t=20):
+    cols = [f'C{i:02d}' for i in range(30)]
+    Pq = SimpleNamespace(T=T_, ci={c: i for i, c in enumerate(cols)})
+    js = [Pq.ci[c] for c in held_in + held_out]
+    lg_ = pd.DataFrame(dict(j=js, ent_t=[t - 3 if c in held_out else t for c in held_in + held_out], exit_t=[t + 10] * len(js), why=['rule'] * len(js)))
+    info_ = [dict(k=t - 1, n_tgt=len(list_codes), targets=list(list_codes))]
+    return R.held_ratios(Pq, lg_, info_, {t: n_fail})[t]
+
+
+L10 = [f'C{i:02d}' for i in range(10)]; OUT_ = [f'C{i:02d}' for i in range(20, 30)]
+cases = [_hr_case(L10[:6], L10[:2], OUT_[:5], 3),          # 名單 6 檔只買得起 2 檔（3 檔有名額卻沒買到），另 5 檔名單外續抱
+         _hr_case(L10[:2], [], OUT_[:8], 2),                # 名單 2 檔都買不起，續抱 8 檔
+         _hr_case(L10, L10[:6], OUT_[:4], 0),               # 名單 10 檔，續抱占 4 個名額，其餘 6 個買滿
+         _hr_case(L10, L10[:5], [], 5),                     # 名單 10 檔，只買得起 5 檔
+         _hr_case(L10, L10[:6], [], 0)]                     # 名單 10 檔，4 檔開盤漲停（不算買不到），買到 6 檔
+want = [(7 / 6, 0.40), (4.0, 0.0), (1.0, 1.0), (0.5, 0.5), (0.6, 1.0)]
+check('D-338 #4 held_ratios：MON 表五例（現行口徑、名單內口徑）', all(abs(a - x) < 1e-12 and abs(b - y) < 1e-12 for (a, b), (x, y) in zip(cases, want)))
+nan_case = _hr_case(L10[:3], [], OUT_[:10], 3)
+check('D-338 #4 名單外續抱占滿 10 檔 → 名單內口徑 nan、不計', abs(nan_case[0] - 10 / 3) < 1e-12 and not np.isfinite(nan_case[1]))
+hp1 = R.hold_pass([7 / 6], [0.40])
+check('D-338 #4 稽核部假例：現行口徑 117% 過、名單內 40% 不過 → 總判不過', hp1['pass_A'] and not hp1['pass_B'] and not hp1['pass'])
+hp2 = R.hold_pass([1.0, 0.9, 0.85], [1.0, float('nan'), 0.9])
+check('D-338 #4 兩口徑都 ≥ 80% → 過；nan 月份剔除並計數', hp2['pass'] and hp2['n_B'] == 2 and hp2['n_B_nan'] == 1)
+check('D-338 #4 任一口徑為空 → 不過', not R.hold_pass([], [0.9])['pass'] and not R.hold_pass([0.9], [float('nan')])['pass'])
+# (A) 與舊算法（npos_series）逐月相同
+cols_ = [f'C{i:02d}' for i in range(12)]
+gq = np.random.default_rng(338)
+Pn = SimpleNamespace(T=120, ci={c: i for i, c in enumerate(cols_)}, IDX=pd.bdate_range('2010-01-04', periods=120))
+ent = gq.integers(1, 100, 25); ext = ent + gq.integers(1, 30, 25); why_ = np.where(ext >= 119, 'open_end', 'rule'); ext = np.minimum(ext, 119)
+lgn = pd.DataFrame(dict(j=gq.integers(0, 12, 25), ent_t=ent, exit_t=ext, why=why_)).drop_duplicates('j')
+infon = [dict(k=k, n_tgt=int(gq.integers(0, 11)), targets=list(gq.choice(cols_, 3, replace=False))) for k in range(5, 115, 10)]
+for v in infon:
+    v['n_tgt'] = max(v['n_tgt'], 0)
+hrn = R.held_ratios(Pn, lgn, infon, {})
+sys.path.insert(0, str(R.AG / 's75_continuous_2008_2026'))
+import s75lib as _K
+npn = _K.npos_series(Pn, lgn)
+old_ = {int(v['k']) + 1: float(npn.iloc[int(v['k']) + 1]) / min(10, int(v['n_tgt'])) for v in infon if int(v['n_tgt']) > 0 and int(v['k']) + 1 < Pn.T}
+check('D-338 #4 (A) 與舊算法（npos_series ÷ 名義）逐月相同', set(old_) == set(hrn) and all(abs(old_[t] - hrn[t][0]) < 1e-12 for t in old_))
+
+# D-338 ②：#9 利率＝0（bvol_rate0）。假 benchlib：rf 本來就是 0 → s_rate0＝s；rf 改任意值不影響選格（select 不讀 rate0）
+class _FB:
+    def __init__(self, rf):
+        self._rf = rf
+
+    def Data(self, start):
+        ix = pd.bdate_range(start, periods=300)
+        return SimpleNamespace(IDX=ix, rf=np.full(300, self._rf))
+
+    def _truncate_data(self, D, end):
+        n = int((D.IDX <= end).sum()); return SimpleNamespace(IDX=D.IDX[:n], rf=np.asarray(D.rf)[:n].copy())
+
+    def b_vol(self, D, sig):
+        g_ = np.random.default_rng(1); r_ = g_.normal(0, 0.01, len(D.IDX)) * sig + np.asarray(D.rf)
+        return pd.DataFrame(dict(nav=np.exp(np.cumsum(r_))), index=D.IDX)
+
+    def sigma_star_from_returns(self, sr, a, b):
+        return 0.2, len(sr)
+
+
+_ix = pd.bdate_range('2010-01-04', periods=300)
+_nav = pd.Series(np.exp(np.cumsum(np.random.default_rng(2).normal(0.0005, 0.012, 300))), index=_ix)
+_a, _b = str(_ix[0].date()), str(_ix[-1].date())
+for rf_, nm_ in ((0.0, 'rf＝0'), (0.0002, 'rf＞0')):
+    FB = _FB(rf_)
+    bv_ = R.bvol_dev(FB, _nav, _a, _b); r0_ = R.bvol_rate0(FB, bv_['sigma_star'], _nav, _a, _b)
+    lr_ = R.logret(_nav); s_main = R.s_stat(lr_, bv_['lr'].reindex(lr_.index)); s_r0 = R.s_stat(lr_, r0_.reindex(lr_.index))
+    if rf_ == 0.0:
+        check('D-338 #9 rf 本來就是 0 → s_rate0＝s', abs(s_main - s_r0) < 1e-12)
+    else:
+        check('D-338 #9 rf ＞ 0 → 利率＝0 基準較弱、s_rate0 ＞ s', s_r0 > s_main)
+_dev = (H / 'dev.py').read_text(encoding='utf-8')
+_selsrc = _dev[_dev.index('def sel_of('):_dev.index('# ================================================================ 彙整')]
+import inspect as _insp
+check('D-338 #9 選格不讀 rate0（dev.sel_of 與 r2008lib.select 原始碼都沒有 rate0）', 'rate0' not in _selsrc and 'rate0' not in _insp.getsource(R.select))
+_S = {c: float(i % 5) - 1 for i, c in enumerate(R.CELLS)}; _S['_n'] = {c: 10 for c in R.CELLS}
+_q = {c: True for c in R.CELLS}
+_sel1 = R.select(dict(_S), _q, _q, _q)
+check('D-338 #9 rate0 改成任意值，FROZEN 與選格表不變（select 輸入不含 rate0）', _sel1['frozen'] == R.select(dict(_S), _q, _q, _q)['frozen'])
+
 # MON M1（D-336）：--k3wf 換格水位檢查，用合成面板＋同一個補丁引擎（wf.py PATCH）實跑一次（D1→D2→CUR→D1）
 R.set_div('U1'); TE = R.engine()
 _src = (H / 'wf.py').read_text(encoding='utf-8')

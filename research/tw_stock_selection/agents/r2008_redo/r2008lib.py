@@ -733,6 +733,43 @@ def wf_level_check(IDX, SW, firsts, B, E50, E50O, navO, npos, ent_t, levels, fla
     return out
 
 
+# ---------------------------------------------------------------- 9b. 容量 #4 兩口徑與 #9 利率＝0（D-338；MON_R2008_CAPCHECK_DEF.txt 一之 6 a、四 a；只加，不碰選股與統計函式）
+def held_ratios(P, lg, info, n_fail):
+    """#4 兩口徑（每個執行日 t＝訊號列 k＋1；名義 0 的月份不計）：
+       (A) 現行口徑＝執行日收盤持股檔數 ÷ min(10, 當月名單檔數)（含名單外續抱股，可 > 1；與 npos_series 同一持有定義：e ≤ t < x，期末未平倉算到最後一天）。
+       (B) 名單內口徑＝名單內持有檔數 ÷ min(10 − 名單外續抱檔數, 名單內持有檔數＋有名額、可成交卻沒買到的檔數 n_fail[t])；
+           分母 ≤ 0（名單外續抱占滿名額）→ nan，不計。名額已滿、無開盤價、開盤漲停的候選不算買不到（同 cap_category，D-330 ②）。
+       寫法照 MON 一之 6 a。回傳 {t: (A, B)}。"""
+    e = lg['ent_t'].to_numpy(int); j = lg['j'].to_numpy(int)
+    x = np.where(lg['why'].to_numpy() == 'open_end', P.T, lg['exit_t'].to_numpy(int))
+    out = {}
+    for v in info:
+        t, n = int(v['k']) + 1, int(v['n_tgt'])
+        if t > P.T - 1 or n <= 0:
+            continue
+        held = set(j[(e <= t) & (x > t)].tolist()); L = {int(P.ci[c]) for c in v['targets']}
+        hin = len(held & L); nom = min(10 - len(held - L), hin + int(n_fail.get(t, 0)))
+        out[t] = (len(held) / min(10, n), hin / nom if nom > 0 else float('nan'))
+    return out
+
+
+def hold_pass(hold_a, hold_b, th=0.8):
+    """#4 過關（D-338）：(A)、(B) 都非空，且兩個中位數都 ≥ 80%（B 的 nan 月份先剔除）。回傳 dict(pass_A, pass_B, pass, median_A, median_B, n_A, n_B, n_B_nan)。"""
+    a = np.asarray([v for v in hold_a], float); b0 = np.asarray([v for v in hold_b], float); b = b0[np.isfinite(b0)]
+    pa = bool(len(a) and np.median(a) >= th); pb = bool(len(b) and np.median(b) >= th)
+    return dict(pass_A=pa, pass_B=pb, **{'pass': bool(pa and pb)}, median_A=float(np.median(a)) if len(a) else None,
+                median_B=float(np.median(b)) if len(b) else None, min_A=float(a.min()) if len(a) else None, min_B=float(b.min()) if len(b) else None,
+                n_A=int(len(a)), n_B=int(len(b)), n_B_nan=int((~np.isfinite(b0)).sum()))
+
+
+def bvol_rate0(B, sigma, nav_main, start, end):
+    """#9 利率＝0 情境（只報告，不進 Q1～Q5、不改選格；MON 四 a 寫法）：同一 σ*，B-VOL 的現金端利率改為 0。回傳 B-VOL 對數報酬（策略面板日）。"""
+    nav = pd.Series(nav_main, dtype=float).loc[pd.Timestamp(start):pd.Timestamp(end)]
+    D = B._truncate_data(B.Data(start=pd.Timestamp(start)), pd.Timestamp(end)); D.rf = np.zeros_like(np.asarray(D.rf, float))
+    bn = B.b_vol(D, sigma)['nav']; bn = bn.reindex(bn.index.union(nav.index)).ffill().reindex(nav.index)
+    return logret(bn)
+
+
 # ---------------------------------------------------------------- 10. N_upper 與 DSR 判定（MON R9、D-333 ④）
 def ledger_N_upper(rows=None, start=276):
     """MON M2（D-336）：帳尾 N_upper。帳本沒有獨立欄位，各列在「對帳備註」寫「N_upper：a→b」（全形冒號）。

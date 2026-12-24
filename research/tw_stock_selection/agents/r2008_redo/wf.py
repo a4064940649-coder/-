@@ -6,10 +6,10 @@
   python3 -I -B wf.py --selftest     不算任何報酬：只檢查補丁後引擎的原始碼替換點
 門禁（K5、K9）：PERIODS、PREREG、資料版本、CODE.sha256、DEPS.sha256；FROZEN、DEV_RESULTS、HOLDOUT_RESULTS 都已 commit（6.0：排在保留窗之後）；放行檔；RUN_LOG。
 除權息主口徑 DIV-U1；全期連續面板。每一折的「不讀之後資料」另由 k_checks.py --k3wf 驗（MON H10）。
-第一步：36 格 × 20 條路徑全期各跑一次（自 DEV_START 起），保留淨值與每個執行日的容量紀錄（#3 整張可建比例、#4 持有÷名義、#9 D1 底倉夠一張 0050；
+第一步：36 格 × 20 條路徑全期各跑一次（自 DEV_START 起），保留淨值與每個執行日的容量紀錄（#3 整張可建比例、#4 兩口徑（D-338：(A) 持有÷名義、(B) 名單內持有÷名單內名義，r2008lib.held_ratios）、#9 D1 底倉夠一張 0050；
   定義同 capcheck.py，#3 也排除名額已滿、沒有開盤價、開盤漲停的候選＝r2008lib.cap_category，MON C1）。
 第二步：選格日 Y＝2012～2025 每年最後一個交易日（14 折）。第 k 折只用 DEV_START～Y：各格以主跑在該窗的 σ* 建 B-VOL（benchlib，截斷到 Y），
-  s、Q1～Q3 同第五節；Q4 改為「該窗報酬日數的前一半與後一半」各 > 0；Q5 只用 ≤ Y 的執行日（判定路徑逐條 #3、#4、D1 加 #9）。
+  s、Q1～Q3 同第五節；Q4 改為「該窗報酬日數的前一半與後一半」各 > 0；Q5 只用 ≤ Y 的執行日（判定路徑逐條 #3、#4（(A)、(B) 中位數都 ≥ 80%，D-338）、D1 加 #9；各項不過的格逐折列在 folds[Y]['cap_flagged']）。
   **Y＝2018 一折直接沿用 FROZEN 的凍結格，不重算**（D-284 ④）。某折無合格格 → 下一年用 CUR（全部 0050）。
 第三步：串接帳戶。2012 年最後一個交易日開張；年 y（2013～2026）的訊號用第 y−1 折選中的格；
   每年第一個換股執行日起換格，底倉一次拉到新格水位（不看 ±10% 帶寬，照實計成本）；CUR 年＝名單清空、底倉 100% 0050。
@@ -102,23 +102,25 @@ if not DRY:
 
         def size(ctx):
             if R.cap_category(P, int(ctx.t), int(ctx.j), ctx.free) is None:
-                rec.append((int(ctx.t), float(ctx.u)))
+                rec.append((int(ctx.t), int(ctx.j), float(ctx.u)))          # D-338：多記欄號 j，才能數出沒買到的檔數
             return ctx.u
         r = R.run_cell(T, P, U, Z, cell, cap, s, hooks=dict(size=size))
-        bought = {}
-        for et, cst in zip(r.lg['ent_t'], r.lg['cost']):
-            bought[int(et)] = bought.get(int(et), 0.0) + float(cst)
-        su = {}
-        for t, u in rec:
+        bought = {}; bought_tj = set()
+        for et, jj, cst in zip(r.lg['ent_t'], r.lg['j'], r.lg['cost']):
+            bought[int(et)] = bought.get(int(et), 0.0) + float(cst); bought_tj.add((int(et), int(jj)))
+        su = {}; n_fail = {}
+        for t, jj, u in rec:
             su[t] = su.get(t, 0.0) + u
+            if (t, jj) not in bought_tj:
+                n_fail[t] = n_fail.get(t, 0) + 1
         ratio = {t: bought.get(t, 0.0) / v for t, v in su.items() if v > 0}
-        npos = T.K.npos_series(P, r.lg).reindex(IDX) if len(r.lg) else pd.Series(0.0, index=IDX)
-        hold = {int(x['k']) + 1: float(npos.iloc[int(x['k']) + 1]) / min(10, int(x['n_tgt'])) for x in r.S2['info'] if int(x['n_tgt']) > 0 and int(x['k']) + 1 < P.T}
+        hr = R.held_ratios(P, r.lg, r.S2['info'], n_fail)                 # D-338：#4 兩口徑（同 capcheck.py）
+        hold = {t: a_ for t, (a_, _) in hr.items()}; hold_in = {t: b_ for t, (_, b_) in hr.items()}
         Bs = r.st['B'].reindex(IDX)
         e5 = {int(x['k']) + 1: bool(Bs.iloc[int(x['k']) + 1] >= E50RAW.iloc[int(x['k']) + 1] * 1000) for x in r.S2['info']
               if int(x['k']) + 1 < P.T and np.isfinite(E50RAW.iloc[int(x['k']) + 1])}
         nav = r.nav.copy(); del r; gc.collect()
-        return nav, ratio, hold, e5
+        return nav, ratio, hold, hold_in, e5
 
     def chain_run(choice, cap, s):
         t_start = int(np.searchsorted(IDX.values, np.datetime64(YEND[2012]), side='right')) - 1
@@ -159,10 +161,14 @@ else:
             mu = np.where((a == 'A1') & (yr >= 2013) & (yr <= 2018), 0.002, 0.0) + np.where((a == 'A2') & (yr >= 2019), 0.004, 0.0)
             nav = pd.Series(cap * np.exp(np.r_[0, np.cumsum(mu + g.normal(0.0, 0.006, len(IDX) - 1))]), index=IDX)
             ex = list(range(30, len(IDX), 21))
-            return nav, {t: float(g.uniform(0.65, 1.0)) for t in ex}, {t: float(g.uniform(0.85, 1.0)) for t in ex}, {t: True for t in ex}
+            r3, h4, e5 = {t: float(g.uniform(0.65, 1.0)) for t in ex}, {t: float(g.uniform(0.85, 1.0)) for t in ex}, {t: True for t in ex}
+            g2 = R.dry_seed(700, R.CELLS.index(cell) + 1, R.PATHS.index((cap, s)) + 1)                      # D-338：#4 (B) 假資料另用種子，不動原亂數序列
+            return nav, r3, h4, {t: float(g2.uniform(0.85, 1.0)) for t in ex}, e5
         nav = pd.Series(cap * np.exp(np.r_[0, np.cumsum(g.normal(0.0004, 0.013, len(IDX) - 1))]), index=IDX)
         ex = list(range(30, len(IDX), 21))
-        return nav, {t: float(g.uniform(0.62, 1.0)) for t in ex}, {t: float(g.uniform(0.6, 1.0)) for t in ex}, {t: bool(g.uniform() > 0.1) for t in ex}
+        r3, h4, e5 = {t: float(g.uniform(0.62, 1.0)) for t in ex}, {t: float(g.uniform(0.6, 1.0)) for t in ex}, {t: bool(g.uniform() > 0.1) for t in ex}
+        g2 = R.dry_seed(700, R.CELLS.index(cell) + 1, R.PATHS.index((cap, s)) + 1)
+        return nav, r3, h4, {t: (float('nan') if g2.uniform() < 0.05 else float(g2.uniform(0.6, 1.0))) for t in ex}, e5
 
     def chain_run(choice, cap, s):
         g = R.dry_seed(900, R.PATHS.index((cap, s)) + 1)
@@ -176,25 +182,32 @@ YEND = {y: IDX[IDX.year == y][-1] for y in range(2012, 2026)}
 NAV, CAPR = {}, {}
 for cell in R.CELLS:
     for cap, s in R.PATHS:
-        n, ra, ho, e5 = cap_run(cell, cap, s)
-        NAV[(cell, cap, s)] = n; CAPR[(cell, cap, s)] = (ra, ho, e5)
+        n, ra, ho, hb, e5 = cap_run(cell, cap, s)
+        NAV[(cell, cap, s)] = n; CAPR[(cell, cap, s)] = (ra, ho, hb, e5)
     print('step1', cell, f'{time.time() - t_all:.0f}s', rss(), 'MB', flush=True)
 
 
 def cap_ok(cell, end_t):
+    """Q5（判定路徑逐條，只用 ≤ end_t 的執行日）：#3；#4 兩口徑都過（D-338，r2008lib.hold_pass）；D1 加 #9。
+       回傳 (ok, 旗標)：旗標＝各項不過的判定路徑清單（#3、#4a、#4b、#9），供輸出。"""
     d = cell.split('-')[3]
+    fl = {'#3': [], '#4a': [], '#4b': [], '#9': []}
     for cap, s in R.JUDGE_PATHS:
-        ra, ho, e5 = CAPR[(cell, cap, s)]
-        r3 = np.array([v for t, v in ra.items() if t <= end_t]); h4 = np.array([v for t, v in ho.items() if t <= end_t])
+        ra, ho, hb, e5 = CAPR[(cell, cap, s)]
+        k = R.pkey(cap, s)
+        r3 = np.array([v for t, v in ra.items() if t <= end_t])
         if not (len(r3) and np.median(r3) >= 0.6 and (r3 >= 0.6).mean() >= 2 / 3):
-            return False
-        if not (len(h4) and np.median(h4) >= 0.8):
-            return False
+            fl['#3'].append(k)
+        hp = R.hold_pass([v for t, v in ho.items() if t <= end_t], [v for t, v in hb.items() if t <= end_t])
+        if not hp['pass_A']:
+            fl['#4a'].append(k)
+        if not hp['pass_B']:
+            fl['#4b'].append(k)
         if d == 'D1':
             gg = np.array([v for t, v in e5.items() if t <= end_t])
             if not (len(gg) and gg.mean() >= 2 / 3):
-                return False
-    return True
+                fl['#9'].append(k)
+    return (not any(fl.values())), fl
 
 
 folds = {}
@@ -203,7 +216,7 @@ for Y, end in YEND.items():
         folds[Y] = dict(selected=FZ['frozen'], note='沿用 FROZEN（D-284 ④）')
         continue
     end_t = int(np.searchsorted(IDX.values, np.datetime64(end), side='right')) - 1
-    S, n, Q3, Q4, Q5 = {}, {}, {}, {}, {}
+    S, n, Q3, Q4, Q5, CAPF = {}, {}, {}, {}, {}, {}
     for cell in R.CELLS:
         nm = NAV[(cell, *R.MAIN)].loc[d0:end]
         bv = R.bvol_dev(B, nm, d0, end)
@@ -217,12 +230,13 @@ for Y, end in YEND.items():
         S[cell], n[cell] = R.cell_summary(ss)
         Q3[cell] = R.mdd(nm) >= R.mdd(bv['nav_panel']) - 0.05
         Q4[cell] = bool(np.median(q4a) > 0 and np.median(q4b) > 0)
-        Q5[cell] = cap_ok(cell, end_t)
+        Q5[cell], CAPF[cell] = cap_ok(cell, end_t)
     S['_n'] = n
     sel = R.select(S, Q3, Q4, Q5)
     fz = sel['frozen']
     folds[Y] = dict(selected=fz, gid=(R.GID[fz] if fz else 'CUR'), insample_cagr=(R.cagr245(NAV[(fz, *R.MAIN)].loc[d0:end]) if fz else None),
-                    n_ok=len(sel.get('ranking', [])))
+                    n_ok=len(sel.get('ranking', [])),
+                    cap_flagged={k: [c for c in R.CELLS if CAPF[c][k]] for k in ('#3', '#4a', '#4b', '#9')})   # D-338：兩口徑各自的旗標
     print('fold', Y, fz, f'{time.time() - t_all:.0f}s', flush=True)
 fz18 = FZ['frozen']
 folds[2018]['gid'] = R.GID[fz18] if fz18 else 'CUR'

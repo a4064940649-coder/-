@@ -12,7 +12,10 @@
   #3 整張可建比例＝每個執行日 Σ實買金額 ÷ Σ目標金額（買不起、不到一半不買者實買記 0）；報中位數、最小值、≥60% 的日數占比；2008～2012、2013～2018 分段。
       MON C1：名額已滿（ctx.free ≤ 0）、沒有開盤價、開盤漲停的候選**不進 #3**（量的是整張建不建得起），這三類另報次數（excluded_from_3）。
       過關＝中位數 ≥ 60% 且 ≥60% 的日數占比 ≥ 2/3。
-  #4 實際持有檔數＝執行日收盤持股檔數；名義檔數＝min(10, 當月名單檔數)；比值＝持有÷名義（名義 0 的月份不計）；過關＝中位數 ≥ 80%。
+  #4 實際持有檔數（D-338；MON_R2008_CAPCHECK_DEF.txt 一）：兩口徑（r2008lib.held_ratios），名義 0 的月份不計：
+     (A) 現行口徑＝執行日收盤持股檔數 ÷ min(10, 當月名單檔數)（含名單外續抱股，可 > 1）；
+     (B) 名單內口徑＝名單內持有檔數 ÷ min(10 − 名單外續抱檔數, 名單內持有＋有名額、可成交卻沒買到的檔數)；名單外續抱占滿名額的月份為 nan、不計並另報月數。
+     過關＝(A)、(B) 中位數都 ≥ 80%（r2008lib.hold_pass）；兩口徑數字與各自旗標（#4a_pass、#4b_pass）都輸出。門檻 80% 不變。
   #5 執行日成交值 < 1,000 萬的名額占比（分段報）。
   #6 參與率：實買金額 ÷ 當日成交值；超過 1% 的金額占比；另報超過 0.34% 的金額占比（D2-4：以 2020-03-23 新制比例套用於舊制，僅供參考）。
   #7 開盤漲停不買次數、跌停順延賣出次數、單筆最長順延天數；2008 年第四季另列（D2-5）。幅度＝v3 口徑（2015-06-01 前 7%、2008-10-13～10-24 跌幅 3.5%）。
@@ -155,10 +158,10 @@ def one(cell, cap, shift):
         for k, s in seg(day['ratio']).items():
             r3[k] = dict(median=float(s.median()) if len(s) else None, min=float(s.min()) if len(s) else None,
                          share_ge60=float((s >= 0.6).mean()) if len(s) else None, n_days=int(len(s)))
-        hold = []
-        for t, n in n_tgt.items():
-            if t <= P.T - 1 and n > 0:
-                hold.append(float(npos.iloc[t]) / min(10, n))
+        n_fail = rows[rows['bought'] == 0].groupby('t').size().to_dict()          # D-338：有名額、可成交卻沒買到的名單檔數
+        hr = R.held_ratios(P, lg, r.S2['info'], n_fail)
+        hold = [a_ for a_, _ in hr.values()]; hold_in = [b_ for _, b_ in hr.values()]
+        hp = R.hold_pass(hold, hold_in)
         b_amt = rows.loc[rows['bought'] > 0]
         amt_tot = float(b_amt['bought'].sum())
         e5 = rows['AMT'] < 1e7
@@ -169,7 +172,9 @@ def one(cell, cap, shift):
             '#3_fill_ratio': r3,
             '#3_pass': bool(r3['all']['median'] is not None and r3['all']['median'] >= 0.6 and r3['all']['share_ge60'] >= 2 / 3),
             '#4_held_over_nominal': dict(median=float(np.median(hold)) if hold else None, min=float(np.min(hold)) if hold else None, n=len(hold)),
-            '#4_pass': bool(hold and np.median(hold) >= 0.8),
+            '#4b_in_list': dict(median=hp['median_B'], min=hp['min_B'], n=hp['n_B'], n_months_offlist_full_not_counted=hp['n_B_nan']),
+            '#4a_pass': hp['pass_A'], '#4b_pass': hp['pass_B'],
+            '#4_pass': hp['pass'],
             '#5_amt_lt_10m_share': dict(all=float(e5.mean()), seg1=float(e5[rows['date'] <= SEG1_END].mean()) if (rows['date'] <= SEG1_END).any() else None,
                                        seg2=float(e5[rows['date'] > SEG1_END].mean()) if (rows['date'] > SEG1_END).any() else None),
             '#6_participation': dict(share_amt_over_1pct=float(b_amt.loc[b_amt['bought'] > 0.01 * b_amt['AMT'], 'bought'].sum() / amt_tot) if amt_tot > 0 else None,
@@ -195,7 +200,7 @@ def one(cell, cap, shift):
         else:
             out['#9_pass'] = True
     else:
-        out = {'#3_pass': False, '#4_pass': False, '#9_pass': d != 'D1', 'n_buy_attempts': 0, 'excluded_from_3': dict(skip)}
+        out = {'#3_pass': False, '#4_pass': False, '#4a_pass': False, '#4b_pass': False, '#9_pass': d != 'D1', 'n_buy_attempts': 0, 'excluded_from_3': dict(skip)}
     del r, rows; gc.collect()
     return out
 
@@ -214,10 +219,13 @@ for cell in cells:
     jp = [R.pkey(c, s) for (c, s) in R.JUDGE_PATHS if R.pkey(c, s) in pv]
     fail = [k for k in jp if not (pv[k]['#3_pass'] and pv[k]['#4_pass'] and pv[k]['#9_pass'])]
     note100 = [k for k in pv if k.startswith('100萬') and not (pv[k]['#3_pass'] and pv[k]['#4_pass'] and pv[k]['#9_pass'])]
-    res['cells'][cell].update(capacity_unexecutable=bool(fail), failed_judge_paths=fail, note_100w_fail=note100)
+    res['cells'][cell].update(capacity_unexecutable=bool(fail), failed_judge_paths=fail, note_100w_fail=note100,
+                              failed_judge_paths_4a=[k for k in jp if not pv[k]['#4a_pass']], failed_judge_paths_4b=[k for k in jp if not pv[k]['#4b_pass']])
     print(cell, 'done', f'{time.time() - t_all:.0f}s', rss(), 'MB', 'flag' if fail else '', flush=True)
 flag = [c for c in res['cells'] if res['cells'][c]['capacity_unexecutable']]
-res['summary'] = dict(n_flagged=len(flag), flagged=flag, flagged_D1=sum(c.endswith('D1') for c in flag), flagged_D2=sum(c.endswith('D2') for c in flag),
+res['summary'] = dict(n_flagged=len(flag), flagged=flag,
+                      flagged_by_4a=[c for c in res['cells'] if res['cells'][c]['failed_judge_paths_4a']],
+                      flagged_by_4b=[c for c in res['cells'] if res['cells'][c]['failed_judge_paths_4b']], flagged_D1=sum(c.endswith('D1') for c in flag), flagged_D2=sum(c.endswith('D2') for c in flag),
                       D2_2_a_condition=(sum(c.endswith('D1') for c in flag) - sum(c.endswith('D2') for c in flag)) >= 3,
                       all_36_flagged=(len(flag) == 36 and not DRY))
 res['runtime_s'] = round(time.time() - t_all, 1); res['maxrss_mb'] = rss()
