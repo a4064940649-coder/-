@@ -406,7 +406,7 @@ def counts():
                           excluded_KY_F_DR=X['UDEL_A']['variants']['W']['note']['excluded_KY_F_DR'])
     # 5.4 可算率（股池內 SURGE 可算家數，逐年平均）；5.6 2018-11 訊號受影響檔數
     res['5.4_computable_by_year'] = {v: {y: float(np.mean([d['n'] for m, d in X[v]['main']['computable'].items() if m[:4] == y]))
-                                         for y in sorted({m[:4] for m in X[v]['main']['computable']})} for v in ('N_A', 'UDEL_A', 'UALL_A')}
+                                         for y in sorted({m[:4] for m in X[v]['main']['computable'] if m[:4] >= '2008'})} for v in ('N_A', 'UDEL_A', 'UALL_A')}
     l18 = {v: set(X[v]['main']['lists'].get('2018-11', [])) for v in ('N_A', 'UDEL_A', 'UALL_A')}
     res['5.6_2018_11'] = dict(lists={v: sorted(s_) for v, s_ in l18.items()}, n_diff_vs_N={v: len(l18[v] ^ l18['N_A']) for v in ('UDEL_A', 'UALL_A')})
     # 5.4：後來下市上市公司的營收涵蓋、37 個月齊全（DATAVER-REV-U1 第 10 條口徑）、股池內 SURGE 可算率、IFRS k 算不出的家數
@@ -446,10 +446,10 @@ def counts():
                                  note='逐月缺值以 V_U-DEL(A) 為準；2005-01 以前不在主跑 A 範圍；興櫃（3659、6618）不在分類表內時寫 0')
     # 5.3 股份轉換類：繼受代號掛牌（第一次進股池）後 12 個月內 SURGE 算不出的月數（V_U-DEL(A)）
     comp = X['UDEL_A']['main']['computable']; months = sorted(comp)
-    fd = kd.groupby('code')['date'].min().to_dict()
+    fd = kd.groupby('code')['date'].min().to_dict(); d0 = kd['date'].min()
     sc = {}
     for old_c, new_c in succ.items():
-        if not S.new_listing_successor(fd.get(new_c), cls[old_c]['term']):                       # MON R3：只算新掛牌的繼受公司
+        if not S.new_listing_successor(fd.get(new_c), cls[old_c]['term'], d0):                       # MON R3：只算新掛牌的繼受公司
             sc[old_c] = dict(successor=new_c, first_daily_k=(str(fd[new_c].date()) if new_c in fd else None), note='繼受方為既有上市公司，不適用'); continue
         inu = [m for m in months if comp[m]['succ'].get(new_c, [False, False])[0]]
         if not inu:
@@ -457,8 +457,14 @@ def counts():
         first = pd.Period(inu[0], 'M'); w = [m for m in months if first <= pd.Period(m, 'M') < first + 12]
         sc[old_c] = dict(successor=new_c, first_daily_k=str(fd[new_c].date()), first_in_universe=inu[0],
                          months_not_computable_12m=int(sum(not comp[m]['succ'].get(new_c, [False, False])[1] for m in w)))
-    res['5.3_share_conversion'] = dict(by_company=sc, total_months_not_computable_12m=int(sum(v.get('months_not_computable_12m') or 0 for v in sc.values())),
-                                       n_new_listing=int(sum('months_not_computable_12m' in v and v['months_not_computable_12m'] is not None for v in sc.values())))
+    per_succ = {}                                                                                   # MON R7 (3)：依繼受代號去重（例：2448、3698 → 富采 3714）
+    for v in sc.values():
+        if v.get('months_not_computable_12m') is not None:
+            per_succ[v['successor']] = v['months_not_computable_12m']
+    res['5.3_share_conversion'] = dict(by_company=sc, total_months_not_computable_12m=int(sum(per_succ.values())),
+                                       n_new_listing_original_codes=int(sum('first_in_universe' in v or v.get('note', '').startswith('新掛牌') for v in sc.values())),
+                                       n_new_listing_successors=len({v['successor'] for v in sc.values() if 'first_in_universe' in v or v.get('note', '').startswith('新掛牌')}),
+                                       data_start=str(pd.Timestamp(d0).date()))
     res['5.3_months_list_differs'] = dict(A=res['L4_A']['months_list_differs'], B=res['L4_B']['months_list_differs'])
     res['ok'] = bool(res['L4_A']['ok'] and res['L4_B']['ok'] and not res['L6_A']['months_list_without_existing'] and not res['L6_B']['months_list_without_existing']
                      and not res['W_check_no_list_where_B0_has_none'])

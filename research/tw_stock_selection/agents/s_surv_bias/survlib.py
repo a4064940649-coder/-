@@ -885,9 +885,10 @@ def w_bad_months(wl, b0l):
     return bad, zero
 
 
-def new_listing_successor(first_day, term):
-    """MON R3：繼受代號在日 K 的第一天落在原代號終止上市月的前 1 個月到後 1 個月內，才算「新掛牌」。"""
-    if first_day is None:
+def new_listing_successor(first_day, term, data_start):
+    """MON R3、R7：繼受代號在日 K 的第一天落在原代號終止上市月的前 1 個月到後 1 個月內，才算「新掛牌」；
+       第一天 ≤ 本機日 K 起始日（2007-01-02）者不算（資料起點不是掛牌日，例：2394 → 鴻海 2317）。"""
+    if first_day is None or pd.Timestamp(first_day) <= pd.Timestamp(data_start):
         return False
     tm = pd.Period(pd.Timestamp(term), 'M'); fm = pd.Period(pd.Timestamp(first_day), 'M')
     return bool(tm - 1 <= fm <= tm + 1)

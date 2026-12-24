@@ -77,8 +77,9 @@ _dl = S.DEPS.read_text(encoding='utf-8')
 check('MON R5：DEPS 含 s154lib 以文字載入的兩檔；DATA_FILES 含 trading_days.txt', all(t in _dl for t in S.TEXT_LOADED) and 'B-VOL trading_days.txt' in S.DATA_FILES)
 bad_, zero_ = S.w_bad_months({'2008-08': ['1101'], '2008-09': ['1102'], '2008-10': []}, {'2008-08': [], '2008-10': []})
 check('MON R1：B0 為 0 檔的月份不算失敗（另列）；B0 名單完全沒有該月才算失敗', bad_ == ['2008-09'] and zero_ == ['2008-08'])
-check('MON R3：繼受代號第一天在終止月前後 1 個月內才算新掛牌', S.new_listing_successor('2007-01-15', '2006-12-01') and not S.new_listing_successor('2003-01-02', '2006-12-01')
-      and not S.new_listing_successor(None, '2006-12-01'))
+check('MON R3、R7：繼受代號第一天在終止月前後 1 個月內才算新掛牌；第一天＝資料起始日不算',
+      S.new_listing_successor('2007-01-15', '2006-12-01', '2007-01-02') and not S.new_listing_successor('2007-01-02', '2006-12-01', '2007-01-02')
+      and not S.new_listing_successor('2003-01-02', '2006-12-01', '2007-01-02') and not S.new_listing_successor(None, '2006-12-01', '2007-01-02'))
 
 # R2 門禁
 tmp = Path(tempfile.mkdtemp())
@@ -198,6 +199,10 @@ rows_, by_ = S.not_filled(km_all[km_all['m'] >= pd.Period('2005-01', 'M')], kD, 
 check('5.5 不補清單：每家缺月數＝各原因月數合計、類別屬五類、依五類合計一致',
       all(r['n_missing'] == sum(r['reasons'].values()) for r in rows_) and set(by_) <= set(S.FIVE) and sum(b['companies'] for b in by_.values()) == len(rows_))
 print('   5.5 不補公司', len(rows_), by_)
+fd_ = kd_.groupby('code')['date'].min().to_dict(); d0_ = kd_['date'].min()
+nl_ = {o_: n_ for o_, n_ in succ.items() if S.new_listing_successor(fd_.get(n_), cls[o_]['term'], d0_)}
+print('   新掛牌繼受：', len(nl_), '家原代號、', len(set(nl_.values())), '個繼受代號；資料起始日', d0_.date())
+check('MON R7：真實資料恰為 13 家原代號、12 個繼受代號，且不含 2394（鴻海 2317）', len(nl_) == 13 and len(set(nl_.values())) == 12 and '2394' not in nl_)
 del kd_, names_, km_, km_all, Rv_
 cl2 = {'2001': dict(cls='財務困難'), '2002': dict(cls='被併購或私有化'), '1107': dict(cls='其他')}
 tb = pd.DataFrame(dict(code=['1101', '2001', '1301'], ent_date=['2010-01-05', '2010-02-05', '2010-03-05'], cost=[100.0, 100.0, 100.0], proceeds=[110.0, 50.0, 120.0], why=['rule', 'delist', 'rule']))
