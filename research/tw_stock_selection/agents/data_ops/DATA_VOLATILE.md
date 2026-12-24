@@ -100,3 +100,10 @@
 2. rep156、c4e fix_pool data、S1/panel、s_surv UALL 是否真能重建：要重算雜湊比對，需要載入大檔。
 3. 301 個小檔逐一判讀。
 4. 封存 clone 的 3223a61 能否從 GitHub 取回，要連網。
+
+## 八、2026-12-25 機器更換後（詳見 CONTAINER_RESET_20261225.md）
+
+- 兩個暫存根目錄 S1、S2 已經不在。
+- 第 3 類中，第一批 125 檔、第二批 253 檔、2b 的 7 檔已保全在 raw/ext_vendor/scratchpad_preserve_20261225/，**救回**。第二批掃描移出的 177 檔與其他暫存內容都已消失。
+- 第 1 類照第二節的重建程式重建。但前提是先還原研究倉庫外的 5 個檔（raw/ext_vendor/RESTORE.md），以及封存 clone raw/jb7k6295r7-bot_tw-stock-data；兩者目前都不在。
+- 第四節被 gitignore 排除的項目中，期交所原始檔、upstream_tsd、封存 clone、c4e 的大檔已經消失；ext_usmkt/raw_dl 可由倉庫內的 raw_dl.tar.gz 還原。
