@@ -168,6 +168,7 @@ def finalize(cap, capf, signoff, outdir, plan):
     out['current_G01'] = dict(table=main['table'][R.CURRENT], main=X['cells'][R.CURRENT]['main'], drawdown_main=X['cells'][R.CURRENT]['drawdown_main'])
     if fz:
         out['top_weaknesses'] = weaknesses(fz, X, None)
+    out['DSR'] = dsr_report([c for c in dict.fromkeys([fz, R.CURRENT]) if c], X, outdir)
     (outdir / 'FULL_RESULTS.json').write_text(json.dumps(out, ensure_ascii=False, indent=1))
     lines = ['R2008-FULL RANK（full.py --final；樣本內描述，不是驗證）', f'PREREG_sha256={F.PREREG_SHA}', f'Q4_PLAN={plan}', f'CAPCHECK_FULL_sha256={out["CAPCHECK_sha256"]}',
              f'CODE_sha256_file={out["provenance"]["CODE_sha256"]}', f'TOP={fz or "無"}', f'TOP_GID={out["top_gid"] or "無"}', '',
@@ -190,6 +191,23 @@ def weaknesses(cell, X, Xmask):
     return dict(cell=cell, r2008_dev=(dict(Q1=dev['Q1'], Q2=dev['Q2'], Q3=dev['Q3'], Q4=dev['Q4'], Q5=dev['Q5'], ok=dev['ok']) if dev else '（乾跑：無 R2008 DEV_RESULTS）'),
                 v_mask_s=(Xmask['cells'][cell]['s_median'] if Xmask else '見 FULL_SENS.json（敏感度跑完後填）'),
                 drawdown=c['drawdown_main'], vs_current=dict(cagr=c['main']['cagr'] - g['main']['cagr'], s=c['s_median'] - g['s_median'], mdd=c['main']['mdd'] - g['main']['mdd']))
+
+
+def dsr_report(cells, X, outdir):
+    """DSR（只報告）：主跑日對數報酬；N＝帳尾累計 N、N_upper＝R.ledger_N_upper()（執行時讀帳尾；乾跑同樣讀帳本，只讀）。"""
+    import csv
+    sys.path.insert(0, str(R.AG / 'long_base_v3'))
+    import longlib as LB
+    with open(R.RS / 'governance' / 'trial_registry.csv', encoding='utf-8') as f:
+        rows = list(csv.DictReader(f))
+    n_full = int(str(rows[-1]['累計N']).replace(',', '')); n_up, seq = R.ledger_N_upper()
+    rr = pd.read_csv(outdir / 'series' / 'full_U1_r.csv.gz', index_col=0, parse_dates=True)
+    out = dict(N_full=n_full, N_upper=n_up, ledger_last_seq=rows[-1]['序'], cells={})
+    for c in cells:
+        r = rr[c].dropna(); sr = R.sharpe245(r.to_numpy())
+        sk = float(r.skew()); ku = float(r.kurt() + 3)
+        out['cells'][c] = dict(sharpe=sr, n=int(len(r)), DSR_full=LB.dsr(sr, len(r), n_full, skew=sk, kurt=ku), DSR_upper=LB.dsr(sr, len(r), n_up, skew=sk, kurt=ku))
+    return out
 
 
 R2D_DEV = (json.loads((F.R2D / 'DEV_RESULTS.json').read_text()) if (F.R2D / 'DEV_RESULTS.json').exists() and not DRY else None)
@@ -239,6 +257,7 @@ def dry():
         c0 = o['report_cells'][R.CURRENT]
         assert len(c0['main']['yearly']) == 19 and len(c0['seg_s_median']) == 2 and 'peak' in c0['drawdown_main'] and 'e50' in o and 'current_G01' in o
         assert (not o['top']) or ('top_weaknesses' in o and 'top_weaknesses' in sens and isinstance(sens['top_weaknesses']['v_mask_s'], float))
+        assert 'DSR' in o and R.CURRENT in o['DSR']['cells']
         assert '第一名必然偏樂觀' in (wd / 'RANK.txt').read_text(encoding='utf-8') and '0050' in (wd / 'RANK.txt').read_text(encoding='utf-8')
         summ[plan] = dict(top=o['top'], n_ok=len(o['ranking']), PBO=o['PBO'].get('pbo'), sens_N0=sens['N0']['top'], sens_MASK=sens['MASK']['top'],
                           RANK_sha256=F.sha(wd / 'RANK.txt'))

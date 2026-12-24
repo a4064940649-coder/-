@@ -5,7 +5,8 @@
 判定項（R2008 四之二處置規則；判定路徑 12 條逐條）：
   #3 整張可建比例：每個執行日 Σ實買 ÷ Σ目標（只含有名額、有開盤價、非開盤漲停的候選；r2008lib.cap_category），中位數 ≥ 60% 且 ≥ 60% 的日子占比 ≥ 2/3；
   #4 兩口徑（D-338）：r2008lib.held_ratios＋hold_pass，(A)、(B) 中位數都 ≥ 80%；
-  #9（只 D1）：換股日底倉 B ≥ 一張 0050（原始收盤 × 1,000）的占比 ≥ 2/3。**只算 2020-10-26 以前（整股時代）的換股日**；之後可買零股，#9 不適用（R2008 四之二 #9、#10；待 MON 確認此讀法）。
+  #9（只 D1）：換股日底倉 B ≥ 一張 0050（原始收盤 × 1,000）的占比 ≥ 2/3。**只算 2020-10-26 以前（整股時代）的換股日**；之後可買零股，#9 不適用（PREREG 3.6）。
+  #3 另分 2020-10-26 前後兩段報（只報告）。
 寫法出處：agents/r2008_redo/capcheck.py（sha256 c148dd2af07f0f28deac3920e86fa56571866c00e01169659cdfe56207434ed0）的 one() 與 0050 原始收盤組法；
   本檔只保留判定三項與 #4b 的月數，不算 #1、#2、#5～#8、#11（R2008 已在開發窗報過；全期版只要 Q5 的判定比例）。"""
 import sys, json, time, resource, gc, shutil
@@ -69,10 +70,12 @@ def one(cell, cap, shift):
         if b == 0:
             n_fail[t] = n_fail.get(t, 0) + 1
     ratio = np.array([sb[t] / su[t] for t in su if su[t] > 0])
+    ratio_pre = np.array([sb[t] / su[t] for t in su if su[t] > 0 and IDX[t] < ODD]); ratio_post = np.array([sb[t] / su[t] for t in su if su[t] > 0 and IDX[t] >= ODD])
     hr = R.held_ratios(P, lg, r.S2['info'], n_fail)
     hp = R.hold_pass([a for a, _ in hr.values()], [b for _, b in hr.values()])
     out = {'#3_fill_ratio': dict(median=float(np.median(ratio)) if len(ratio) else None, share_ge60=float((ratio >= 0.6).mean()) if len(ratio) else None, n_days=int(len(ratio))),
            '#3_pass': bool(len(ratio) and np.median(ratio) >= 0.6 and (ratio >= 0.6).mean() >= 2 / 3),
+           '#3_by_oddlot_era': {k: dict(median=float(np.median(v)) if len(v) else None, n_days=int(len(v))) for k, v in (('pre_2020_10_26', ratio_pre), ('from_2020_10_26', ratio_post))},
            '#4_held_over_nominal': dict(median=hp['median_A'], min=hp['min_A'], n=hp['n_A']),
            '#4b_in_list': dict(median=hp['median_B'], min=hp['min_B'], n=hp['n_B'], n_months_offlist_full_not_counted=hp['n_B_nan']),
            '#4a_pass': hp['pass_A'], '#4b_pass': hp['pass_B'], '#4_pass': hp['pass']}
