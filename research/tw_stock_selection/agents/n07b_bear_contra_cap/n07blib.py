@@ -1,0 +1,800 @@
+#!/usr/bin/env python3
+"""N07b 訓練段與驗證段共用程式庫（PREREG.txt 1550f2195ff1…；第三～十二節）。
+
+不改 n04、n07、s10lib 或任何共用檔；可 import n04lib（PREREG 3.2）。快取一律 scratchpad/n07b/cache。
+有解讀空間處，照 TRAIN_QUESTIONS.md 列的「目前做法」寫，未自行定案。
+
+0050 部位的混合指數（PREREG 4.1～4.4；n04lib 寫法的「0050＋輸家籃」版）：
+  M＝0050 部位的指數；f0＝0050 占比，h_j＝籃內各股占比，f0＋Σh＝1。
+  收盤：M[t]＝M[t−1]×(f0×E50[t]/E50[t−1]＋Σ h_j×(1＋R[t,j]))；開盤：MO[t]＝M[t−1]×(f0×E50O[t]/E50[t−1]＋Σ h_j×AO[t,j]/G[t−1,j])。
+  建籃（執行日 e 收盤）：每檔目標＝該路徑 E0 在 e 收盤 0050 部位金額×0.5÷5；整張、≤ 當日成交值 5%、收盤漲停或無成交不買；
+    實買合計 ≤ 本格 e 收盤 0050 部位金額×0.5，超過時依代號由大到小逐檔減一張；籃內權重 h_j＝實買金額÷本格 0050 部位金額。
+    本格 0050 部位金額要模擬後才知道 → 迭代（第一輪用 E0 金額，之後用上一輪本格模擬結果；收斂或達上限輪數即停，記錄差距）。
+  成本（籃子逐筆）：單邊滑價＝max(COST_RULES 4.2 分級, 0.3%)＋半個跳動單位÷收盤；手續費 0.1425%×0.28（每筆最低 20 元）；賣出證交稅 0.3%；×成本倍數。
+    0050 這一側的移轉照 n04lib（手續費＋半個 0050 跳動點＋賣出 0.1% 稅）。收盤跌停或無成交賣不掉 → 順延到下一個可賣的收盤。
+  下市：最後一個上市日之後以最後收盤出場（扣賣出成本）；壓力情境「下市 ×0」把該部位歸零。
+引擎內部 0050 進出（衛星換股時的停泊／釋出）的成本，照 n04lib.swapped 依開盤 0050 占比 f0 縮放（籃子那一部分視為無額外成本：TRAIN_QUESTIONS Q4）。"""
+import sys, os, re, json, time, math, hashlib, subprocess, csv, gc, datetime as dt
+from pathlib import Path
+import numpy as np, pandas as pd
+
+H = Path(__file__).resolve().parent
+AG = H.parent
+RS = AG.parent
+sys.path.insert(0, str(H))
+import fcaplib as FL                                          # noqa: E402  （K＝5、合格條件、分數、pick、ledger_tail、k8_scan、leaks_in_obj）
+
+SCR = Path('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/n07b')
+PREREG_SHA = '1550f2195ff195846401d2e0d365e16163d9e7bb9c8c124afac6f8a6e357e3d4'
+TOPIC = 'N07b'
+LEDGER_SEQ = '405'
+CELLS = ('CT12_HALF', 'CT1_HALF')                             # 登記順序（第五節）
+MAIN_CANDIDATE = 'CT12_HALF'
+W_OFF = 0.5
+K = FL.K
+SHIFTS = (0, 1, 2, 3)
+CAP_STEPS = (0, 100_000, 200_000, 300_000)                     # 路徑資金＝C*＋0／10／20／30 萬（第六節）
+N_RND = 50
+RND_SEED = lambda path_idx, grp: 268 * 1000 + path_idx * 50 + grp   # 第五節（MON M6）
+FEE = 0.001425 * 0.28
+MIN_FEE = 20.0
+TAX_STOCK = 0.003
+STRESS_XSLIP = 0.002                                          # 壓力情境：單邊再 +0.2%（COST_RULES 4.3）
+LOT = 1000.0
+SEGV = {'2022': ('2022-01-03', '2022-12-30'), '2024-07~2025-04': ('2024-07-01', '2025-04-30')}
+TRAIN_A, TRAIN_B = '2016-02-01', '2022-01-01'                 # 訓練窗＝(2016-01-29, 2021-12-30]（取「之前最後一個交易日」）
+GATE_N = 12                                                   # 12/16
+CODE_FILES = ('n07blib.py', 'train.py', 'validate.py', 'k_checks.py', 'test_n07b.py')
+CODE_LOCK = 'CODE_TRAIN.sha256'                               # F-CAP 的 CODE.sha256 已鎖定，訓練／驗證另用一個（TRAIN_QUESTIONS Q1）
+DEPS_LOCK = 'DEPS_TRAIN.sha256'
+RUN_LOG = 'RUN_LOG_TRAIN.txt'
+A13 = RS / 'raw/ext_macro/cbc/10359_五大銀行存放款利率歷史月資料/A13Rate.csv.gz'
+A13_SHA = '9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba'
+TPE = dt.timezone(dt.timedelta(hours=8))
+
+
+class Refuse(RuntimeError):
+    """門禁不過：拒跑（不寫任何結果檔）。"""
+
+
+def sha(p):
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+
+def now_tpe():
+    return dt.datetime.now(TPE)
+
+
+# ================================================================== 一、門禁
+def blocked_time(t=None):
+    """不跑重程式的時段（台北）：06:25～06:55、08:00～08:50、18:15～19:10、21:25～21:45（PREREG 第十二節、D-346）。
+    PREREG「09:30 之後只做輕量」：正式執行時段由總監排定（TRAIN_QUESTIONS Q12）。"""
+    t = t or now_tpe(); m = t.hour * 60 + t.minute
+    return (385 <= m < 415) or (480 <= m < 530) or (1095 <= m < 1150) or (1285 <= m < 1305)
+
+
+def committed(path):
+    env = dict(os.environ, GIT_NO_LAZY_FETCH='1')
+    p = Path(path).resolve(); d = str(p.parent)
+    a = subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', d, 'ls-files', '--error-unmatch', str(p)], capture_output=True, env=env)
+    b = subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', d, 'diff', '--quiet', 'HEAD', '--', str(p)], capture_output=True, env=env)
+    return a.returncode == 0 and b.returncode == 0
+
+
+def head_commit():
+    env = dict(os.environ, GIT_NO_LAZY_FETCH='1')
+    return subprocess.run(['git', '--no-optional-locks', '-c', 'gc.auto=0', '-C', str(H), 'rev-parse', 'HEAD'], capture_output=True, text=True, env=env).stdout.strip()
+
+
+def check_prereg(here=H):
+    if sha(here / 'PREREG.txt') != PREREG_SHA or (here / 'PREREG.sha256').read_text().split()[0] != PREREG_SHA:
+        raise Refuse('PREREG sha256 不符')
+
+
+def check_code(here=H, lock=CODE_LOCK, files=CODE_FILES):
+    want = {}
+    for l in (here / lock).read_text().split('\n'):
+        if l.strip():
+            h_, n = l.split(None, 1); want[n.strip()] = h_
+    got = {n: sha(here / n) for n in files}
+    if want != got:
+        raise Refuse(f'{lock} 不符')
+    return got
+
+
+def check_committed(names, here=H):
+    for n in names:
+        if not committed(here / n):
+            raise Refuse(f'未 commit 或工作樹有改動：{n}')
+
+
+def refuse_if_exists(*paths):
+    for p in paths:
+        if Path(p).exists():
+            raise Refuse(f'{Path(p).name} 已存在：只跑一次，拒絕重跑')
+
+
+def run_log(msg, here=H):
+    with open(here / RUN_LOG, 'a', encoding='utf-8') as f:
+        f.write(f'{now_tpe().strftime("%Y-%m-%d %H:%M:%S")} 台北｜{msg}\n')
+
+
+def unfinished(prog, here=H):
+    """RUN_LOG_TRAIN.txt 中 prog 最後一個「開始」之後沒有「完成」→ True（下次拒跑，由總監決定）。"""
+    f = here / RUN_LOG
+    if not f.exists():
+        return False
+    st = None
+    for l in f.read_text(encoding='utf-8').split('\n'):
+        if f'｜{prog} 正式開始' in l:
+            st = 'start'
+        elif f'｜{prog} 正式完成' in l:
+            st = 'done'
+    return st == 'start'
+
+
+def read_cstar(here=H):
+    """C*：讀 CSTAR.txt（F-CAP 結果）；檔不存在、未 commit、或其中記的 FCAP_RESULT.json sha256 與實檔不符即拒跑；找不到 C* 即拒跑。"""
+    f, j = here / 'CSTAR.txt', here / 'FCAP_RESULT.json'
+    if not f.exists():
+        raise Refuse('CSTAR.txt 不存在（F-CAP 未完成）')
+    for p in (f, j):
+        if not committed(p):
+            raise Refuse(f'{p.name} 未 commit')
+    t = f.read_text(encoding='utf-8')
+    m = re.search(r'C\*＝(\d+)', t)
+    if not m:
+        raise Refuse('CSTAR.txt 沒有 C*（F-CAP 找不到 C* → 整題停在 0 格）')
+    m2 = re.search(r'FCAP_RESULT\.json sha256 ([0-9a-f]{64})', t)
+    if not m2 or m2.group(1) != sha(j):
+        raise Refuse('CSTAR.txt 記錄的 FCAP_RESULT.json sha256 與實檔不符')
+    cs = int(m.group(1))
+    jj = json.loads(j.read_text(encoding='utf-8'))
+    if jj['result']['summary']['cstar'] != cs:
+        raise Refuse('CSTAR.txt 與 FCAP_RESULT.json 的 C* 不一致')
+    return cs, sha(f)
+
+
+def caps_of(cstar):
+    return tuple(float(cstar + d) for d in CAP_STEPS)
+
+
+def paths_of(cstar):
+    """路徑序號 0～15＝位移外層、資金內層（第五節 MON M6）。回傳 [(idx, shift, cap)]。"""
+    out, i = [], 0
+    for s in SHIFTS:
+        for c in caps_of(cstar):
+            out.append((i, s, c)); i += 1
+    return out
+
+
+def path_key(s, cap):
+    return f'{int(cap) // 10000}萬|+{s}'
+
+
+def ledger(here=RS):
+    with open(here / 'governance' / 'trial_registry.csv', encoding='utf-8') as f:
+        rows = list(csv.DictReader(f))
+    mine = [r for r in rows if r['題目代號'] == TOPIC]
+    if len(mine) != 1 or mine[0]['序'] != LEDGER_SEQ:
+        raise Refuse(f'帳本找不到唯一的 {TOPIC} 列（應為序 {LEDGER_SEQ}）')
+    try:
+        seq, n, nu = FL.ledger_tail(rows)
+    except ValueError as e:
+        raise Refuse(f'N_upper 嚴格讀法：{e}')
+    return dict(ledger_tail_seq=seq, N=n, N_upper=nu, ledger_sha256=sha(here / 'governance' / 'trial_registry.csv'))
+
+
+RELEASE_SENTENCE = '放行執行：N07b validate'
+
+
+def release_text_ok(row):
+    """決策列須含固定句「放行執行：N07b validate」（整句比對；前面不可是「不」，後面須是字串結尾或非英數字元）。"""
+    return re.search(r'(?<!不)' + re.escape(RELEASE_SENTENCE) + r'(?![A-Za-z0-9_])', row) is not None
+
+
+def require_release(frozen_sha, here=H, rs=RS):
+    """驗證段放行檔 RELEASE_validate.txt（總監寫入並 commit；KEY=VALUE：DECISION、PROGRAM=validate、FROZEN_SHA256、CODE_SHA256、N_UPPER）。
+    DECISION 須是 DECISIONS.md 唯一一列，且該列含固定句。"""
+    f = here / 'RELEASE_validate.txt'
+    if not f.exists() or not committed(f):
+        raise Refuse('放行檔 RELEASE_validate.txt 不存在或未 commit')
+    kv = dict(ln.strip().split('=', 1) for ln in f.read_text(encoding='utf-8').splitlines() if '=' in ln)
+    if kv.get('PROGRAM') != 'validate' or not kv.get('DECISION', '').startswith('D-'):
+        raise Refuse('放行檔 PROGRAM／DECISION 欄不符')
+    decf = rs / 'governance' / 'DECISIONS.md'
+    if not committed(decf):
+        raise Refuse('DECISIONS.md 有未 commit 的改動')
+    rows = [ln for ln in decf.read_text(encoding='utf-8').splitlines() if f"| {kv['DECISION']} |" in ln]
+    if len(rows) != 1 or not release_text_ok(rows[0]):
+        raise Refuse(f'{kv["DECISION"]} 沒有唯一的決策列或缺固定句「{RELEASE_SENTENCE}」')
+    if kv.get('CODE_SHA256') != sha(here / CODE_LOCK):
+        raise Refuse('放行檔 CODE_SHA256 與現行 CODE_TRAIN.sha256 不符')
+    if kv.get('FROZEN_SHA256') != frozen_sha:
+        raise Refuse('放行檔 FROZEN_SHA256 與 FROZEN.txt 不符')
+    if not str(kv.get('N_UPPER', '')).strip().isdigit():
+        raise Refuse('放行檔缺 N_UPPER')
+    return kv
+
+
+def check_data():
+    """資料雜湊：沿用 fcap.py 的 DATA_SHA、DIV-N0 逐檔、FD_SHA、clone HEAD（fcap.gates_real 已含三支 F-CAP 程式與 PREREG 的 commit 檢查），另加 A13Rate（RB_HALF 用）。"""
+    import fcap as FC
+    g = FC.gates_real()
+    if sha(A13) != A13_SHA:
+        raise Refuse('A13Rate 雜湊不符')
+    g['A13Rate'] = A13_SHA
+    return g
+
+
+def dep_modules():
+    out = set()
+    for m in list(sys.modules.values()):
+        f = getattr(m, '__file__', None)
+        if f and str(Path(f).resolve()).startswith(str(RS)) and '/n07b_bear_contra_cap/' not in str(Path(f).resolve()):
+            out.add(str(Path(f).resolve().relative_to(RS)))
+    return sorted(out)
+
+
+def write_deps():
+    lines = [f'{sha(RS / m)}  {m}' for m in dep_modules()]
+    (H / DEPS_LOCK).write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    return len(lines)
+
+
+def check_deps():
+    f = H / DEPS_LOCK
+    if not f.exists():
+        raise Refuse(f'{DEPS_LOCK} 不存在')
+    want = {}
+    for l in f.read_text().split('\n'):
+        if l.strip():
+            h_, p = l.split(None, 1); want[p.strip()] = h_
+    for p, h_ in want.items():
+        if sha(RS / p) != h_:
+            raise Refuse(f'依賴模組變動：{p}')
+    miss = [m for m in dep_modules() if m not in want]
+    if miss:
+        raise Refuse(f'已載入但不在 {DEPS_LOCK} 的模組：{miss}')
+    return len(want)
+
+
+def k8(names=CODE_FILES, here=H, extra=()):
+    """K8：n07b 全部程式（含 import 的 n04lib、n07b F-CAP 檔）不含 N04 結果檔路徑字串。"""
+    texts = {n: (here / n).read_text(encoding='utf-8') for n in names}
+    for p in extra:
+        texts[str(p)] = Path(p).read_text(encoding='utf-8')
+    hit = FL.k8_scan(texts)
+    if hit:
+        raise Refuse(f'K8 不過：{hit}')
+    return True
+
+
+# ================================================================== 二、訊號與建籃日
+def exec_schedule(ON, month_end, t_from, t_to):
+    """(t_from, t_to] 內每個交易日的籃子動作：'build'（轉弱或 off 期間月底後一日）、'exit'（off→on）。回傳 {e: (動作, off 段序號)}。"""
+    sch, seg = {}, -1
+    for e in range(t_from + 1, t_to + 1):
+        if not ON[e] and (ON[e - 1] or e == t_from + 1):
+            seg += 1
+        if not ON[e] and (ON[e - 1] or month_end[e - 1]):
+            sch[e] = ('build', seg)
+        elif ON[e] and not ON[e - 1]:
+            sch[e] = ('exit', seg)
+    return sch
+
+
+def off_segments(ON, a, b):
+    """(a, b] 內的 off 段：[(起, 迄)] 列號；只給內部使用，不輸出日期。"""
+    out, i = [], a + 1
+    while i <= b:
+        if not ON[i]:
+            j = i
+            while j + 1 <= b and not ON[j + 1]:
+                j += 1
+            out.append((i, j)); i = j + 1
+        else:
+            i += 1
+    return out
+
+
+def slip_rate(v60, price):
+    """COST_RULES 4.2 分級與 0.3% 取大，再加半個跳動單位÷價格（PREREG 4.4）。V60 < 3,000 萬以 0.5% 計（已在形成日合格條件排除，賣出時才可能遇到）。"""
+    tier = 0.0015 if v60 >= 5e8 else (0.003 if v60 >= 1e8 else 0.005)
+    p = float(price)
+    t = 0.01 if p < 10 else 0.05 if p < 50 else 0.1 if p < 100 else 0.5 if p < 500 else 1.0 if p < 1000 else 5.0
+    return max(tier, 0.003) + 0.5 * t / p
+
+
+# ================================================================== 三、混合指數（0050＋輸家籃）
+def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, delist_zero=False, drop_seg=None, ban=None, t_end=None):
+    """A：dict（E50、E50O、E50C_raw、R、AOR、C、LIMUP、LIMDN、HAS、V60、AMT、last_listed、t0、IDX、etf_tick）。
+    sched：exec_schedule 輸出；picker(e)：該日依分數排序、已扣 E0 持股的合格清單（欄序陣列；合格 <20 時回傳 None）；
+    ref_amt[e]：該路徑 E0 的 0050 部位金額；cell_amt[e]：本格 0050 部位金額估計；ban：{(j, 'YYYY-MM')} 禁買（V3），被禁者跳過、依同一排序往後遞補；
+    drop_seg：K7 反事實，該 off 段序號的建籃全部不做（該段不持籃子）。
+    回傳 dict(E50, E50O, f_open, builds, trades, spells, bret, n_pending_days, checks)。"""
+    E, EO, EC = A['E50'], A['E50O'], A['E50C_raw']
+    R, AOR, C, LU, LD, HS, V6, AM = A['R'], A['AOR'], A['C'], A['LIMUP'], A['LIMDN'], A['HAS'], A['V60'], A['AMT']
+    T, t0 = len(E), int(A['t0'])
+    t_end = T - 1 if t_end is None else t_end
+    M = np.array(E, float).copy(); MO = np.array(EO, float).copy(); f_open = np.ones(T); bret = np.full(T, np.nan)
+    f0, h, tgt, keep_set, S_last = 1.0, {}, {}, set(), 0.0
+    dev = False                                                # 第一次交易前 M、MO 逐位等於 0050 原陣列（K1、E0 與本格在第一次 off 前逐位相同）
+    scale = {}                                                 # j → 指數單位換算成元的比例（建倉時）
+    spells, open_sp, builds, trades = [], {}, [], []
+    pend = 0
+    etf_tick = A['etf_tick']
+    for t in range(t0 + 1, T):
+        # ---- 開盤與收盤（交易前）
+        Mp = M[t - 1]
+        f_open[t] = f0
+        MO[t] = Mp * (f0 * EO[t] / E[t - 1] + sum(v * AOR[t, j] for j, v in h.items()))
+        g0 = E[t] / E[t - 1]
+        gs = {j: 1.0 + R[t, j] for j in h}
+        hb = sum(h.values())
+        if hb > 0:
+            bret[t] = sum(v * gs[j] for j, v in h.items()) / hb - 1.0
+        V = Mp * (f0 * g0 + sum(v * gs[j] for j, v in h.items()))
+        v0 = Mp * f0 * g0
+        vb = {j: Mp * v * gs[j] for j, v in h.items()}
+        for j in vb:
+            if j in open_sp:
+                open_sp[j]['val'] *= gs[j]
+        cost = 0.0
+        # ---- 下市
+        for j in [j for j in vb if t > A['last_listed'][j]]:
+            x = vb.pop(j)
+            if delist_zero:
+                proceeds = 0.0
+            else:
+                proceeds = x * (1 - (FEE + TAX_STOCK) * cm)
+            v0 += proceeds; cost += x - proceeds
+            sp = open_sp.pop(j, None)
+            if sp:
+                sp['proceeds_idx'] += proceeds; sp.update(exit_t=t, why='delist', val=0.0); spells.append(sp)
+            tgt.pop(j, None); keep_set.discard(j)
+        # ---- 當日動作
+        act = sched.get(t) if t <= t_end else None
+        if act is not None and drop_seg is not None and act[1] == drop_seg:
+            act = ('exit', act[1]) if vb else None             # K7：該段不持籃子（若有前一段殘留，照 exit 處理）
+        if act is not None and act[0] == 'build':
+            cand = picker(t)
+            tgt = {}
+            info = dict(t=t, seg=act[1], skipped=cand is None)
+            if cand is not None:
+                ym = str(A['IDX'][t])[:7]
+                lst = [j for j in cand if not (ban and (int(j), ym) in ban)][:K]
+                per = 0.5 * ref_amt[t] / K
+                lots = {}
+                for j in lst:
+                    c = float(C[t, j])
+                    if not (HS[t, j] and np.isfinite(c) and c > 0 and c < LU[t, j] - 1e-9):
+                        continue
+                    amt = float(AM[t, j]) if np.isfinite(AM[t, j]) else 0.0
+                    n = min(int(np.floor(per / (c * LOT) + 1e-12)), int(np.floor(0.05 * amt / (c * LOT) + 1e-12)))
+                    if n > 0:
+                        lots[int(j)] = n
+                cap_amt = 0.5 * cell_amt[t]
+                tot = lambda: sum(n * float(C[t, j]) * LOT for j, n in lots.items())
+                for j in sorted(lots, key=lambda x: -x):           # 超過 0050 部位 50%：依代號由大到小逐檔減一張（欄序＝代號排序）
+                    while lots.get(j, 0) > 0 and tot() > cap_amt + 1e-6:
+                        lots[j] -= 1
+                lots = {j: n for j, n in lots.items() if n > 0}
+                bought = tot()
+                for j, n in lots.items():
+                    tgt[j] = n * float(C[t, j]) * LOT / cell_amt[t] * V   # 目標金額換成指數單位（權重＝實買金額÷本格 0050 部位金額）
+                info.update(list=[int(j) for j in lst], lots=dict(lots), target=0.5 * ref_amt[t], bought=bought, cap_amt=cap_amt,
+                            weight=bought / cell_amt[t] if cell_amt[t] > 0 else 0.0, n_bought=len(lots))
+            builds.append(info)
+        elif act is not None and act[0] == 'exit':
+            tgt = {}
+        # ---- 依目標交易：動作日照新目標買賣；其他日子只賣「不在目前持有名單」的殘留（賣不掉的順延）
+        if act is not None and act[0] in ('build', 'exit'):
+            keep_set = set(tgt)
+            if act[0] == 'build' and t in cell_amt and V > 0:
+                S_last = cell_amt[t] / V
+        desired = {}
+        for j in set(vb) | set(tgt if (act is not None and act[0] == 'build') else ()):
+            if act is not None and act[0] in ('build', 'exit'):
+                desired[j] = tgt.get(j, 0.0)
+            else:
+                desired[j] = vb[j] if j in keep_set else 0.0
+        v0_pre = v0
+        for j in sorted(desired):
+            cur = vb.get(j, 0.0); want = desired[j]
+            x = want - cur
+            if abs(x) <= 1e-12 * max(V, 1e-300):
+                continue
+            c = float(C[t, j]) if np.isfinite(C[t, j]) else float('nan')
+            if x < 0 and not bool(HS[t, j] and np.isfinite(c) and c > LD[t, j] + 1e-9):
+                pend += 1
+                continue                                       # 跌停或無成交：賣不掉，留到下一個交易日（不在持有名單者繼續想賣）
+            s = slip_rate(float(V6[t - 1, j]) if np.isfinite(V6[t - 1, j]) else 0.0, c) + xslip
+            amt_ntd = abs(x) * S_last
+            cf = abs(x) * s * cm + (max(FEE * amt_ntd, MIN_FEE) * cm / S_last if S_last > 0 else abs(x) * FEE * cm) \
+                + (abs(x) * TAX_STOCK * cm if x < 0 else 0.0)
+            cost += cf
+            v0 -= x                                            # 買籃子用 0050 部位的錢；賣籃子的錢回到 0050
+            sp = open_sp.get(j)
+            if x > 0:
+                vb[j] = cur + x
+                if sp is None:
+                    open_sp[j] = dict(j=int(j), ent_t=t, val=x, cost_idx=x + cf, proceeds_idx=0.0, scale=S_last)
+                else:
+                    sp['val'] += x; sp['cost_idx'] += x + cf
+            else:
+                nv = cur + x
+                if sp is not None:
+                    sp['proceeds_idx'] += (-x) - cf; sp['val'] = nv
+                if nv <= 1e-12 * max(V, 1e-300):
+                    vb.pop(j, None)
+                    if sp is not None:
+                        sp.update(exit_t=t, why='sell'); spells.append(open_sp.pop(j))
+                else:
+                    vb[j] = nv
+            trades.append(dict(j=int(j), t=t, side='buy' if x > 0 else 'sell', idx_amt=abs(x), cost_idx=cf, ntd=amt_ntd))
+        # ---- 0050 這一側的移轉成本（n04lib 寫法）
+        x50 = abs(v0 - v0_pre)
+        if x50 > 0:
+            pc = EC[t] if np.isfinite(EC[t]) and EC[t] > 0 else 100.0
+            cost += x50 * (FEE + 0.5 * etf_tick(pc) / pc + (0.001 if v0 < v0_pre else 0.0)) * cm
+        tot_v = v0 + sum(vb.values()) - cost
+        v0 -= cost
+        if not dev and not vb and cost == 0.0:
+            M[t] = E[t]; MO[t] = EO[t]; f0 = 1.0; h = {}
+            continue
+        dev = True
+        M[t] = tot_v
+        f0 = v0 / tot_v if tot_v > 0 else 1.0
+        h = {j: v / tot_v for j, v in vb.items()}
+    for j, sp in open_sp.items():
+        sp.update(exit_t=T - 1, why='open_end'); spells.append(sp)
+    if not dev:
+        return dict(identity=True, E50=A['E50'], E50O=A['E50O'], f_open=np.ones(T), builds=builds, trades=[], spells=[], bret=bret, n_pending_days=0)
+    for sp in spells:
+        sp['pnl_ntd'] = (sp['proceeds_idx'] + (sp['val'] if sp['why'] == 'open_end' else 0.0) - sp['cost_idx']) * sp['scale']
+    return dict(identity=False, E50=M, E50O=MO, f_open=f_open, builds=builds, trades=trades, spells=spells, bret=bret, n_pending_days=pend)
+
+
+# ================================================================== 四、統計
+def cagr(nav, a, b):
+    s = nav.loc[a:b].dropna()
+    if len(s) < 2:
+        return float('nan')
+    yrs = (s.index[-1] - s.index[0]).days / 365.25
+    return float((s.iloc[-1] / s.iloc[0]) ** (1 / yrs) - 1)
+
+
+def maxdd(nav, a, b):
+    s = nav.loc[a:b].dropna()
+    return float((s / s.cummax() - 1).min())
+
+
+def sharpe(nav, a, b):
+    r = nav.loc[a:b].dropna().pct_change().dropna()
+    return float(r.mean() / r.std(ddof=1) * math.sqrt(252)) if len(r) > 2 and r.std(ddof=1) > 0 else float('nan')
+
+
+def pairs(xs, ys, keys, shifts_of):
+    """成對差（百分點）：中位數、>0 條數、≥+0.25pp 條數、四個位移各自（4 條資金）的中位數。"""
+    d = np.array([(xs[k] - ys[k]) * 100.0 for k in keys])
+    per = {}
+    for s in SHIFTS:
+        ks = [i for i, k in enumerate(keys) if shifts_of[k] == s]
+        per[str(s)] = float(np.median(d[ks]))
+    return dict(median=float(np.median(d)), npos=int((d > 0).sum()), n_ge025=int((d >= 0.25).sum()), min=float(d.min()), max=float(d.max()),
+                per_shift_median=per, all_shifts_positive=bool(all(v > 0 for v in per.values())))
+
+
+def gate_count(p, med_min, count_field, n_min=GATE_N, per_shift=True):
+    ok = p['median'] >= med_min and p[count_field] >= n_min
+    return bool(ok and (p['all_shifts_positive'] if per_shift else True))
+
+
+def jk_memmel_se(r1, r2):
+    """成對 Sharpe 差標準誤（Jobson–Korkie，Memmel 2003 修正；日報酬，年化）。只報告。"""
+    a, b = pd.Series(r1).dropna(), pd.Series(r2).dropna()
+    x = pd.concat([a, b], axis=1).dropna()
+    if len(x) < 30:
+        return float('nan')
+    m1, m2 = x.iloc[:, 0].mean(), x.iloc[:, 1].mean(); s1, s2 = x.iloc[:, 0].std(ddof=1), x.iloc[:, 1].std(ddof=1)
+    rho = x.corr().iloc[0, 1]; n = len(x)
+    sr1, sr2 = m1 / s1, m2 / s2
+    v = (2 - 2 * rho + 0.5 * (sr1 ** 2 + sr2 ** 2 - 2 * sr1 * sr2 * rho ** 2)) / n
+    return float(math.sqrt(max(v, 0.0)) * math.sqrt(252))
+
+
+def dsr(sr_ann, n_obs, n_trials, skew=0.0, kurt=3.0, sr_var_ann=None):
+    """Deflated Sharpe Ratio：呼叫 agents/long_base_v3/longlib.dsr（與 R2008 相同；本檔不自訂公式）。"""
+    sys.path.insert(0, str(AG / 'long_base_v3'))
+    import longlib as LB
+    if sr_var_ann is None:
+        return LB.dsr(sr_ann, n_obs, n_trials, skew=skew, kurt=kurt)
+    return LB.dsr(sr_ann, n_obs, n_trials, skew=skew, kurt=kurt, sr_var_ann=sr_var_ann)
+
+
+def verdict_status(*conds):
+    """任一 False → 不通過；有 None（暫定）且其餘 True → 暫定；全 True → 通過。"""
+    if any(c is False for c in conds):
+        return '不通過'
+    if any(c is None for c in conds):
+        return '暫定'
+    return '通過'
+
+
+# ================================================================== 五、真實資料環境（正式執行與 k_checks 用；今天不執行）
+class RealEnv:
+    """載入正式管線面板（五個開關全開；快取 scratchpad/n07b/cache），提供 E0、CUR、RB_HALF、本格與 RND5 的模擬。
+    train=True：K4 比完後，D_MA200B 狀態截到訓練窗結束日（D-346 B4 同精神），之後視為 on（不持籃子），訓練窗以後的淨值不使用。"""
+
+    def __init__(self, train):
+        sys.path.insert(0, str(AG / 'n04_regime_base'))
+        import n04lib as N4
+        from n04lib import s19lib, s10lib, s9lib, s8lib, s7lib, s6lib, s5lib, s4lib, s3lib, s2lib, stlib, cslib
+        tmp = SCR / 'cache'; tmp.mkdir(parents=True, exist_ok=True)
+        for mod, attr in ((s19lib, 'S19'), (s10lib, 'S10'), (s9lib, 'S9'), (s8lib, 'S8'), (s7lib, 'S7'), (s6lib, 'S6'), (s5lib, 'S5'),
+                          (s4lib, 'S4'), (s3lib, 'S3'), (s2lib, 'S2'), (stlib, 'S1'), (cslib, 'TMP')):
+            setattr(mod, attr, tmp)                              # 蓋掉 n04lib 設的 scratchpad/n04/cache
+        self.N4, self.s10lib, self.stlib, self.s2lib, self.BL = N4, s10lib, stlib, s2lib, N4.BL
+        P, UA, UT, RT = N4.load()
+        self.P, self.UA, self.UT, self.RT = P, UA, UT, RT
+        idx = pd.DatetimeIndex(P.IDX); self.idx = idx
+        lastb = lambda d: int(np.flatnonzero(idx < pd.Timestamp(d))[-1])
+        self.TA, self.TB = lastb(TRAIN_A), lastb(TRAIN_B)
+        tdates, tstate = N4.taiex_state()
+        self.k4 = N4.lt_events_check(tdates, tstate)
+        if not (self.k4['identical'] and self.k4['off_frac_reldiff'] < 1e-12):
+            raise Refuse('K4 不符')
+        ON = N4.target_on(P.IDX, tdates, tstate)
+        if train:
+            keep = tdates <= idx[self.TB]; tdates, tstate = tdates[keep], tstate[keep].copy()
+            ON = np.r_[N4.target_on(P.IDX[:self.TB + 1], tdates, tstate), np.ones(P.T - self.TB - 1, bool)]
+            assert len(ON) == P.T
+        self.ON = ON
+        self.month_end = N4.month_end_mask(P.IDX)
+        self.RF, self.RF_LAST = N4.rf_daily(P.IDX)
+        last = np.full(P.N, -1, int)
+        lst = P.MK > 0
+        anyl = lst.any(axis=0)
+        last[anyl] = P.T - 1 - np.argmax(lst[::-1, anyl], axis=0)
+        self.A = dict(E50=np.asarray(P.E50, float), E50O=np.asarray(P.E50O, float), E50C_raw=np.asarray(P.E50C_raw, float), R=P.R,
+                      AOR=np.where(np.isfinite(P.AO) & (np.r_[np.full((1, P.N), np.nan), P.G[:-1]] > 0), P.AO / np.r_[np.full((1, P.N), np.nan), P.G[:-1]], 1.0),
+                      C=P.C, LIMUP=P.LIMUP, LIMDN=P.LIMDN, HAS=np.isfinite(P.C) & (P.C > 0), V60=P.V60s, AMT=P.AMT,
+                      last_listed=last, t0=P.t0, IDX=[str(d.date()) for d in idx], etf_tick=N4.ORIG_TICK)
+        self.nbar = np.cumsum(P.MK > 0, axis=0)
+        self.order = np.argsort(np.array([str(c) for c in P.COLS]), kind='stable')
+        self.SIG = {}
+        self._e0 = {}
+        self.t_end = self.TB if train else P.T - 1
+        self.sched = exec_schedule(self.ON, self.month_end, P.t0, P.T - 1)
+
+    # ---- E0（參考）與 CUR
+    def signal(self, s):
+        if s not in self.SIG:
+            self.SIG[s] = self.s10lib.make_signal_s10(self.P, self.UT, self.RT, shift=s)
+        return self.SIG[s]
+
+    def e0(self, s, cap, fresh=False, cost='strict', block=None):
+        k = (s, cap, fresh, cost, None if block is None else id(block))
+        if k not in self._e0:
+            nav, lg, st = self.N4.sim(self.P, self.signal(s), self.UT, None, cap=cap, cost=cost, block=block, fresh=fresh)
+            self._e0[k] = (nav, lg, st)
+        return self._e0[k]
+
+    def cur(self, cap, fresh=False, cost='strict'):
+        return self.N4.sim(self.P, self.N4.empty_signal(self.P), self.UA, None, cap=cap, cost=cost, fresh=fresh)
+
+    def rb_half(self, s, cap, fresh=False, cost='strict', block=None):
+        w = np.where(self.ON, 1.0, W_OFF)
+        mix = self.N4.build_mix(self.P, w, self.RF, cm=self.N4.cost_mult(cost))
+        return self.N4.sim(self.P, self.signal(s), self.UT, mix, cap=cap, cost=cost, block=block, fresh=fresh)
+
+    # ---- 合格清單（扣同路徑 E0 於 t 收盤後的衛星持股）
+    def eligible_sorted(self, e, held, score_kind):
+        t = e - 1; P = self.P
+        ok = FL.eligible(self.UA[t], P.V60s[t], self.nbar[t], P.G[t], P.G[t - 21], P.G[t - 252])
+        for j in held:
+            ok[j] = False
+        if int(ok.sum()) < FL.POOL_MIN:
+            return None
+        if score_kind == 'RND':
+            return self.order[ok[self.order]]                    # 依代號排序的合格清單；隨機排列由呼叫者做
+        sc = FL.scores(P.G[t], P.G[t - 21], P.G[t - 252])[score_kind]
+        cand = self.order[ok[self.order]]
+        return cand[np.argsort(sc[cand], kind='stable')]
+
+    def ref_info(self, s, cap, fresh):
+        nav, lg, st = self.e0(s, cap, fresh)
+        navf = nav.reindex(self.idx).to_numpy(); sf = st['stockfrac'].reindex(self.idx).to_numpy()
+        ent, ext, jj, why = lg['ent_t'].to_numpy(), lg['exit_t'].to_numpy(), lg['j'].to_numpy(), lg['why'].to_numpy()
+        builds = [e for e, a in self.sched.items() if a[0] == 'build']
+        held = {e: set(int(x) for x in jj[(ent <= e - 1) & ((ext > e - 1) | (why == 'open_end'))]) for e in builds}
+        amt = {e: float(navf[e] * (1 - sf[e])) for e in self.sched}
+        return amt, held
+
+    def cell(self, cell, s, cap, *, fresh=False, cost='strict', block=None, ban=None, drop_seg=None, rnd_seed=None, xslip=0.0,
+             delist_zero=False, max_pass=4, tol=1e-6):
+        """本格（CT12_HALF／CT1_HALF）或 RND5（rnd_seed 不為 None）的一次模擬；回傳 (nav, lg, st, mix, conv)。"""
+        ref_amt, held = self.ref_info(s, cap, fresh)
+        kind = 'RND' if rnd_seed is not None else ('CT12_HALF' if cell == 'CT12_HALF' else 'CT1_HALF')
+        lists = {}
+        rng = np.random.default_rng(rnd_seed) if rnd_seed is not None else None
+        for e in sorted(e for e, a in self.sched.items() if a[0] == 'build'):
+            c = self.eligible_sorted(e, held[e], kind)
+            if c is not None and rng is not None:
+                c = c[rng.permutation(len(c))]                    # 依建籃先後連續使用同一個 rng（MON M6）
+            lists[e] = c
+        picker = lambda e: lists.get(e)
+        cell_amt = dict(ref_amt)
+        cm = self.N4.cost_mult(cost)
+        conv = []
+        for it in range(max_pass):
+            mix = build_basket_mix(self.A, self.sched, picker, ref_amt, cell_amt, cm=cm, xslip=xslip, delist_zero=delist_zero,
+                                   drop_seg=drop_seg, ban=ban, t_end=self.t_end)
+            keep = (id(self.P.E50), id(self.P.E50O), id(self.P.E50O_raw), id(self.P.E50C_raw))
+            nav, lg, st = self.N4.sim(self.P, self.signal(s), self.UT, None if mix.get('identity') else mix, cap=cap, cost=cost, block=block, fresh=fresh)
+            if not self.N4.restored_ok(self.P, keep):
+                raise Refuse('替換後未還原')
+            navf = nav.reindex(self.idx).to_numpy(); sf = st['stockfrac'].reindex(self.idx).to_numpy()
+            new = {e: float(navf[e] * (1 - sf[e])) for e in self.sched}
+            gap = max((abs(new[e] / cell_amt[e] - 1) for e in new if cell_amt[e] > 0), default=0.0)
+            conv.append(gap)
+            cell_amt = new
+            if gap < tol:
+                break
+        return nav, lg, st, mix, conv
+
+
+# ================================================================== 六、合成資料環境（--dry 與單元測試；不讀任何真實資料）
+class DryEnv:
+    """與 RealEnv 相同介面；面板、0050、E0 淨值全為合成（固定種子）。引擎以簡化模型代替：
+    nav[t]＝nav[t−1]×(sf×個股合成報酬＋(1−sf)×M[t]/M[t−1])，sf＝合成的個股占比。只用來測程式路徑、門禁與輸出結構。"""
+
+    def __init__(self, train, seed=268, T=900, N=120):
+        rng = np.random.default_rng(seed)
+        self.rng_seed = seed
+        idx = pd.bdate_range('2015-01-05', periods=T)
+        self.idx = idx
+        self.TA = int(np.flatnonzero(idx < pd.Timestamp('2015-12-01'))[-1])
+        self.TB = int(np.flatnonzero(idx < pd.Timestamp('2017-06-01'))[-1])
+        ON = np.ones(T, bool)
+        for a, b in ((300, 330), (380, 420), (520, 560), (700, 760)):
+            ON[a:b] = False
+        if train:
+            ON[self.TB + 1:] = True
+        self.ON = ON
+        ym = idx.to_period('M'); self.month_end = np.r_[ym[1:] != ym[:-1], True]
+        self.RF, self.RF_LAST = np.full(T, 0.01 / 252), 'dry'
+        C = np.exp(np.cumsum(rng.normal(0, 0.02, (T, N)), axis=0) + np.log(rng.uniform(15, 120, N)))
+        R = np.r_[np.zeros((1, N)), C[1:] / C[:-1] - 1]
+        G = np.cumprod(1 + R, axis=0)
+        E = np.cumprod(np.r_[1.0, 1 + rng.normal(0.0003, 0.01, T - 1)])
+        last = np.full(N, T - 1); last[:3] = [500, 650, 800]
+        HAS = rng.random((T, N)) > 0.02
+        LD = np.where(rng.random((T, N)) < 0.02, C, C * 0.9); LU = np.where(rng.random((T, N)) < 0.02, C, C * 1.1)
+        self.A = dict(E50=E, E50O=E * (1 + rng.normal(0, 0.002, T)), E50C_raw=E * 100, R=R, AOR=1 + rng.normal(0, 0.003, (T, N)), C=C, LIMUP=LU, LIMDN=LD,
+                      HAS=HAS, V60=np.full((T, N), 2e8), AMT=np.full((T, N), 1e9), last_listed=last, t0=5, IDX=[str(d.date()) for d in idx],
+                      etf_tick=lambda p: 0.05)
+        self.G, self.N, self.T = G, N, T
+        self.UA = np.ones((T, N), bool); self.nbar = np.tile(np.arange(1, T + 1)[:, None], (1, N))
+        self.order = np.arange(N)
+        self.sched = exec_schedule(ON, self.month_end, 5, T - 1)
+        self.t_end = self.TB if train else T - 1
+        self.stock_ret = rng.normal(0.0006, 0.015, T)
+        self.k4 = dict(identical=True, dry=True)
+        self._seed = seed
+
+    def _nav(self, M, sf, cap, s):
+        rs = np.roll(self.stock_ret, s)
+        nav = np.empty(self.T); nav[0] = cap
+        for t in range(1, self.T):
+            nav[t] = nav[t - 1] * (1 + sf[t] * rs[t] + (1 - sf[t]) * (M[t] / M[t - 1] - 1))
+        return pd.Series(nav, index=self.idx)
+
+    def _st(self, s):
+        r = np.random.default_rng(self._seed + 17 * s)
+        return np.clip(0.35 + 0.1 * np.sin(np.arange(self.T) / 50 + s) + r.normal(0, 0.02, self.T), 0.05, 0.9)
+
+    def _lg(self, s, cap):
+        r = np.random.default_rng(self._seed + 31 * s + int(cap) % 997)
+        n = 40
+        ent = np.sort(r.integers(10, self.T - 30, n)); ext = ent + r.integers(5, 25, n)
+        lg = pd.DataFrame(dict(j=r.integers(0, self.N, n), ent_t=ent, exit_t=np.minimum(ext, self.T - 1), why=['rule'] * n, pnl=r.normal(0, 1e4, n)))
+        lg['code'] = [f'S{x:03d}' for x in lg['j']]; lg['ent_date'] = self.idx[lg['ent_t'].to_numpy()]; lg['exit_date'] = self.idx[lg['exit_t'].to_numpy()]
+        return lg
+
+    def e0(self, s, cap, fresh=False, cost='strict', block=None):
+        sf = self._st(s)
+        return self._nav(self.A['E50'], sf, cap, s), self._lg(s, cap), dict(stockfrac=pd.Series(sf, index=self.idx))
+
+    def cur(self, cap, fresh=False, cost='strict'):
+        sf = np.zeros(self.T)
+        return self._nav(self.A['E50'], sf, cap, 0), self._lg(0, cap).iloc[:0], dict(stockfrac=pd.Series(sf, index=self.idx))
+
+    def rb_half(self, s, cap, fresh=False, cost='strict', block=None):
+        w = np.where(self.ON, 1.0, W_OFF)
+        E = self.A['E50']; M = np.empty(self.T); M[0] = E[0]
+        for t in range(1, self.T):
+            M[t] = M[t - 1] * (w[t - 1] * E[t] / E[t - 1] + (1 - w[t - 1]) * (1 + self.RF[t]))
+        sf = self._st(s)
+        return self._nav(M, sf, cap, s), self._lg(s, cap), dict(stockfrac=pd.Series(sf, index=self.idx))
+
+    def eligible_sorted(self, e, held, kind):
+        t = e - 1
+        ok = FL.eligible(self.UA[t], self.A['V60'][t], self.nbar[t], self.G[t], self.G[t - 21], self.G[t - 252]) if t >= 252 else np.zeros(self.N, bool)
+        for j in held:
+            ok[j] = False
+        if int(ok.sum()) < FL.POOL_MIN:
+            return None
+        if kind == 'RND':
+            return self.order[ok[self.order]]
+        sc = FL.scores(self.G[t], self.G[t - 21], self.G[t - 252])[kind]
+        cand = self.order[ok[self.order]]
+        return cand[np.argsort(sc[cand], kind='stable')]
+
+    def ref_info(self, s, cap, fresh):
+        nav, lg, st = self.e0(s, cap, fresh)
+        navf, sf = nav.to_numpy(), st['stockfrac'].to_numpy()
+        held = {e: set(int(x) for x in lg['j'][(lg['ent_t'] <= e - 1) & (lg['exit_t'] > e - 1)]) for e, a in self.sched.items() if a[0] == 'build'}
+        return {e: float(navf[e] * (1 - sf[e])) for e in self.sched}, held
+
+    def cell(self, cell, s, cap, *, fresh=False, cost='strict', block=None, ban=None, drop_seg=None, rnd_seed=None, xslip=0.0,
+             delist_zero=False, max_pass=4, tol=1e-6):
+        ref_amt, held = self.ref_info(s, cap, fresh)
+        kind = 'RND' if rnd_seed is not None else cell
+        rng = np.random.default_rng(rnd_seed) if rnd_seed is not None else None
+        lists = {}
+        for e in sorted(e for e, a in self.sched.items() if a[0] == 'build'):
+            c = self.eligible_sorted(e, held[e], kind)
+            if c is not None and rng is not None:
+                c = c[rng.permutation(len(c))]
+            lists[e] = c
+        cm = 2.0 if cost == 'strict_x2' else 1.0
+        cell_amt, conv = dict(ref_amt), []
+        sf = self._st(s)
+        for it in range(max_pass):
+            mix = build_basket_mix(self.A, self.sched, lambda e: lists.get(e), ref_amt, cell_amt, cm=cm, xslip=xslip, delist_zero=delist_zero,
+                                   drop_seg=drop_seg, ban=ban, t_end=self.t_end)
+            nav = self._nav(mix['E50'], sf, cap, s)
+            new = {e: float(nav.iloc[e] * (1 - sf[e])) for e in self.sched}
+            gap = max((abs(new[e] / cell_amt[e] - 1) for e in new if cell_amt[e] > 0), default=0.0)
+            conv.append(gap); cell_amt = new
+            if gap < tol:
+                break
+        lg = self._lg(s, cap)
+        return nav, lg, dict(stockfrac=pd.Series(sf, index=self.idx)), mix, conv
+
+
+# ================================================================== 七、共用：路徑跑法與指標
+def train_window(env):
+    return env.idx[env.TA], env.idx[env.TB]
+
+
+def metrics(nav, a, b):
+    return dict(cagr=cagr(nav, a, b), dd=maxdd(nav, a, b), sharpe=sharpe(nav, a, b))
+
+
+def seg_contrib(nav_c, nav_e0, env, a, b):
+    """K7：每段 off（以籃子實際持有期：該段第一次建籃日～該段 exit 日）對 E0 的對數報酬差合計；只在 (a, b] 內。回傳 {段序號: 貢獻}。"""
+    rc = np.log(nav_c / nav_c.shift(1)).fillna(0.0).to_numpy(); re_ = np.log(nav_e0 / nav_e0.shift(1)).fillna(0.0).to_numpy()
+    first, last = {}, {}
+    for e, (act, sg) in sorted(env.sched.items()):
+        if act == 'build':
+            first.setdefault(sg, e)
+        else:
+            last[sg] = e
+    out = {}
+    ia, ib = int(np.searchsorted(env.idx.values, np.datetime64(a), side='right')), int(np.searchsorted(env.idx.values, np.datetime64(b), side='right')) - 1
+    for sg, e1 in first.items():
+        e2 = last.get(sg, len(rc) - 1)
+        lo, hi = max(e1 + 1, ia), min(e2, ib)
+        if lo <= hi:
+            out[int(sg)] = float(np.sum(rc[lo:hi + 1] - re_[lo:hi + 1]))
+    return out
+
+
+FIXED_TEXTS = dict(
+    gates=['PREREG sha256 不符', '只跑一次，拒絕重跑', '未 commit 或工作樹有改動', '放行檔', RELEASE_SENTENCE],
+    notes=['16 條路徑共用同一段市場路徑，條數只當穩健性描述，不當統計證據', '判定待 p_adj 定版：定版前一律暫定',
+           '成績只適用於帳戶資金不低於 C*（以建籃當時帳戶大小計）', '凍結格：無（沒有任何格全過訓練關卡；驗證期不跑）'],
+    cells=list(CELLS) + ['RND5_HALF', 'RB_HALF', 'E0', 'CUR'])
