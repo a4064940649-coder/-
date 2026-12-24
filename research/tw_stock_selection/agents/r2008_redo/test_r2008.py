@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""R2008 單元測試（不載入面板、不算任何策略報酬；白天可跑）。python3 -I -B test_r2008.py → 印出逐項通過與否，全部通過才結束碼 0。
+涵蓋：格表與 PREREG 第四節逐字相同；鄰格（5.2）；選格規則（5.3、5.4，含 K7 容量不可執行不得凍結、同分順序）；
+K8 s 與 σ* 的算式（合成序列已知答案：對數報酬、ddof＝1、s 用 √245、σ* 用 benchlib √252；傳入 benchlib 的是簡單報酬、不得取兩次對數）；
+NW 標準誤；Sharpe 差拔靴可重現；截斷面板（K3 結構）；K9 門禁（雜湊不符、缺核對檔拒跑）；K6 禁讀字串；wf.py 補丁替換點唯一。"""
+import sys, math, tempfile, shutil, subprocess
+from pathlib import Path
+from types import SimpleNamespace
+import numpy as np, pandas as pd
+
+H = Path(__file__).resolve().parent
+sys.path.insert(0, str(H))
+import r2008lib as R                                    # noqa: E402
+
+OK = []
+
+
+def check(name, cond):
+    OK.append((name, bool(cond)))
+    print(('PASS ' if cond else 'FAIL ') + name, flush=True)
+
+
+# 格表
+txt = (H / 'PREREG.txt').read_text(encoding='utf-8')
+tab = {}
+for ln in txt.splitlines():
+    for tok in ln.split('  '):
+        tok = tok.strip()
+        if tok.startswith('G') and len(tok) > 4 and tok[1:3].isdigit() and ' A' in tok:
+            g, c = tok.split(' ', 1); tab[g] = c.strip()
+check('36 格與 PREREG 格表逐字相同', len(tab) == 36 and all(tab[R.GID[c]] == c for c in R.CELLS))
+check('G01＝現行 A1-B1-C3-D1', R.GID[R.CURRENT] == 'G01')
+
+# 鄰格
+nb = {c: R.neighbors(c) for c in R.CELLS}
+check('每格鄰格 5～6 個', all(5 <= len(v) <= 6 for v in nb.values()))
+check('鄰格對稱', all(c in nb[x] for c in R.CELLS for x in nb[c]))
+check('C2 有 6 個鄰格、C1／C3 有 5 個', all(len(nb[c]) == (6 if '-C2-' in c else 5) for c in R.CELLS))
+
+# 選格
+rng = np.random.default_rng(1)
+S = {c: float(rng.normal()) for c in R.CELLS}; S['_n'] = {c: 12 for c in R.CELLS}
+allT = {c: True for c in R.CELLS}
+sel = R.select(S, allT, allT, allT)
+best = max([c for c in R.CELLS if sel['table'][c]['ok']], key=lambda c: (sel['table'][c]['s_tilde'], sel['table'][c]['s']))
+check('選格＝合格格中 s̃ 最高', sel['frozen'] == best)
+q5 = dict(allT); q5[sel['frozen']] = False
+sel2 = R.select(S, allT, allT, q5)
+check('K7：容量不可執行的格不得凍結', sel2['frozen'] != sel['frozen'])
+S0 = {c: 1.0 for c in R.CELLS}; S0['_n'] = {c: 12 for c in R.CELLS}
+check('同分依格表編號（小者優先）', R.select(S0, allT, allT, allT)['frozen'] == 'A1-B1-C3-D1')
+Sn = {c: -1.0 for c in R.CELLS}; Sn['_n'] = {c: 0 for c in R.CELLS}
+check('沒有合格格 → 凍結「無」', R.select(Sn, allT, allT, allT)['frozen'] is None)
+S8 = {c: 1.0 for c in R.CELLS}; S8['_n'] = {c: 8 for c in R.CELLS}
+check('Q1：> 0 的判定路徑 < 9/12 不合格', R.select(S8, allT, allT, allT)['frozen'] is None)
+v = {R.pkey(c, s): float(i) for i, (c, s) in enumerate(R.PATHS)}
+med, npos = R.cell_summary(v)
+jv = [v[R.pkey(c, s)] for (c, s) in R.JUDGE_PATHS]
+check('cell_summary 只用 12 條判定路徑', med == float(np.median(jv)) and npos == sum(x > 0 for x in jv) and len(jv) == 12)
+
+# K8：s 與 σ*
+g = np.random.default_rng(275)
+r = pd.Series(g.normal(0.0004, 0.01, 600)); rb = pd.Series(g.normal(0.0002, 0.008, 600))
+d = (r - rb).to_numpy()
+check('K8 s＝mean÷std(ddof1)×√245', abs(R.s_stat(r, rb) - d.mean() / d.std(ddof=1) * math.sqrt(245)) < 1e-12)
+nav = pd.Series(np.exp(np.r_[0, np.cumsum(r.to_numpy())]))
+lr = R.logret(nav)
+check('K8 logret＝ln(NAV_t/NAV_t−1)', np.allclose(lr.to_numpy(), r.to_numpy(), atol=1e-12))
+B = R.benchlib()
+idx = pd.bdate_range('2010-01-04', periods=700)
+simple = pd.Series(np.exp(g.normal(0, 0.012, 700)) - 1, index=idx)
+sig, nd = B.sigma_star_from_returns(simple, idx[0], idx[-1])
+want = np.log1p(simple.iloc[1:].to_numpy()).std(ddof=1) * math.sqrt(252)
+check('K8 σ*＝benchlib：簡單報酬輸入、內部取一次對數、√252', abs(sig - want) < 1e-12 and nd == 699)
+twice = np.log1p(np.log1p(simple.iloc[1:].to_numpy())).std(ddof=1) * math.sqrt(252)
+check('K8 不得取兩次對數（兩者應不同）', abs(sig - twice) > 1e-9)
+se = R.s_nw_se(r, rb)
+m, se_m, _ = B.hac_mean_t(d, q=5)
+check('NW 標準誤（落後 5）', abs(se - se_m / d.std(ddof=1) * math.sqrt(245)) < 1e-12)
+a1 = R.sharpe_diff(r.to_numpy(), rb.to_numpy(), nboot=300); a2 = R.sharpe_diff(r.to_numpy(), rb.to_numpy(), nboot=300)
+check('Sharpe 差拔靴（種子 275）可重現', a1 == a2 and np.isfinite(a1['se_boot']) and np.isfinite(a1['se_lw_hac']))
+check('Sharpe 差＝√245 年化差', abs(a1['diff'] - (R.sharpe245(r) - R.sharpe245(rb))) < 1e-12)
+
+# 截斷（K3 結構）
+Tn, N = 10, 3
+P = SimpleNamespace(T=Tn, N=N, t0=1, IDX=pd.bdate_range('2018-12-17', periods=Tn), C=np.arange(Tn * N, dtype=float).reshape(Tn, N),
+                    COLS=np.array(['a', 'b', 'c']), ci={'a': 0}, E50=np.arange(Tn, dtype=float))
+U = np.ones((Tn, N), bool)
+Q, Uq = R.truncate(P, U, P.IDX[5])
+check('truncate：第一維＝T 的陣列都截斷、其他不動', Q.T == 6 and Q.C.shape == (6, N) and len(Q.IDX) == 6 and Q.E50.shape == (6,) and Q.COLS.shape == (3,) and Uq.shape == (6, N) and Q.t0 == 1)
+
+# K9 門禁
+check('K9 正式 PERIODS 通過', R.read_periods().CASE == 'B')
+tmp = Path(tempfile.mkdtemp())
+try:
+    (tmp / 'PERIODS.txt').write_text((H / 'PERIODS.txt').read_text(encoding='utf-8') + ' ', encoding='utf-8')
+    (tmp / 'PERIODS.sha256').write_text((H / 'PERIODS.sha256').read_text())
+    try:
+        R.read_periods(tmp / 'PERIODS.txt', tmp / 'PERIODS.sha256'); bad = False
+    except R.Refuse:
+        bad = True
+    check('K9 PERIODS 被改一個字元 → 拒跑', bad)
+    try:
+        R.read_periods(checks={tmp / 'nope.txt': '0' * 64}); bad = False
+    except R.Refuse:
+        bad = True
+    check('K9 缺核對檔 → 拒跑', bad)
+finally:
+    shutil.rmtree(tmp)
+fz_missing = not (H / 'FROZEN.txt').exists()
+try:
+    R.read_frozen(); bad = False
+except R.Refuse:
+    bad = True
+check('K5 開發窗未凍結 → holdout／p_seg／wf 拒跑（read_frozen）', bad == fz_missing)
+try:
+    R.require_release(['x'], 't'); bad = False
+except R.Refuse:
+    bad = True
+check('未帶總監放行編號 → 拒跑', bad)
+
+# K6
+progs = [H / f for f in ('r2008lib.py', 'capcheck.py', 'dev.py', 'p_seg.py', 'holdout.py', 'wf.py', 'k_checks.py', 'test_r2008.py')]
+hits = R.grep_forbidden([p for p in progs if p.name != 'test_r2008.py'])
+check('K6 程式不含禁讀路徑字串', not hits)
+
+# wf 補丁
+p = subprocess.run([sys.executable, '-I', '-B', str(H / 'wf.py'), '--selftest'], capture_output=True, text=True)
+check('wf.py 補丁替換點唯一（--selftest）', p.returncode == 0 and 'selftest ok' in p.stdout)
+
+n_fail = sum(not x for _, x in OK)
+print(f'{len(OK) - n_fail}/{len(OK)} passed')
+sys.exit(1 if n_fail else 0)
