@@ -140,6 +140,29 @@ def half_split(idx, how):
     return idx[:k], idx[k:]
 
 
+def pbo_cscv(M, S=16, drop='start'):
+    """Bailey 等 CSCV（自寫）：M＝T×N（各格主跑日 d）；切 S 等分（T 除不盡時捨去 drop 那一端的餘數列）；
+    每種 S/2 組合為樣本內，選樣本內 Sharpe（mean/std ddof=1）最高者，看其樣本外名次 ω＝rank÷(N＋1)（rank 1＝最差），λ＝ln(ω/(1−ω))；PBO＝λ ≤ 0 的比例。"""
+    from itertools import combinations
+    M = np.asarray(M, float); T, N = M.shape; Tu = (T // S) * S
+    M = M[T - Tu:] if drop == 'start' else M[:Tu]
+    B = np.split(M, S)
+    sums = np.array([b.sum(axis=0) for b in B]); sq = np.array([(b * b).sum(axis=0) for b in B]); n_b = Tu // S
+    lam = []
+    for comb in combinations(range(S), S // 2):
+        ins = np.zeros(S, bool); ins[list(comb)] = True
+        def sr(mask):
+            n = n_b * mask.sum(); s1 = sums[mask].sum(axis=0); s2 = sq[mask].sum(axis=0)
+            mu = s1 / n; var = (s2 - n * mu * mu) / (n - 1)
+            return mu / np.sqrt(var)
+        si, so = sr(ins), sr(~ins)
+        k = int(np.argmax(si))
+        rank = 1 + int((so < so[k]).sum()) + 0.5 * int(((so == so[k]).sum() - 1))
+        w = rank / (N + 1); lam.append(math.log(w / (1 - w)))
+    lam = np.array(lam)
+    return {'pbo': float((lam <= 0).mean()), 'n_combos': len(lam), 'S': S, 'T_used': Tu, 'N': N, 'drop': drop, 'logit_median': float(np.median(lam))}
+
+
 def mode_navs(rs, navs_f, cap_f, out, start, end, q4=None, boot=0, table=None):
     sys.path.insert(0, os.path.join(rs, 'benchmark')); import benchlib as BL
     navs = pd.read_csv(navs_f, dtype={'cell': str}); navs['date'] = pd.to_datetime(navs['date'])
@@ -151,7 +174,7 @@ def mode_navs(rs, navs_f, cap_f, out, start, end, q4=None, boot=0, table=None):
     e50 = BL.b_0050(D, cost_mult=0.0)['nav']                                     # 0050 含息、不含交易成本（PREREG 3.8、3.8b）
     halves = q4 in ('half', 'half_ceil')
     path_s, seg1, seg2, mm, mb, rep = {}, ({} if q4 else None), ({} if q4 else None), {}, {}, {}
-    s0 = {}
+    s0 = {}; dmain = {}
     for cell in CELLS:
         main = ser[(cell, 200, 0)]
         sig, nd = BL.sigma_star_from_returns(main.pct_change().dropna(), start, end)
@@ -175,7 +198,7 @@ def mode_navs(rs, navs_f, cap_f, out, start, end, q4=None, boot=0, table=None):
                     seg1[cell][pk(c, h)] = K8.info_ratio(dd.loc[a1:b1]); seg2[cell][pk(c, h)] = K8.info_ratio(dd.loc[a2:b2])
             rep[cell]['paths'][pk(c, h)] = {'s': path_s[cell][pk(c, h)], 'cagr245': cagr245(nv.to_numpy()), 'mdd': K8.mdd(nv.to_numpy()), 'sharpe245': K8.sharpe(r)}
         mm[cell] = K8.mdd(main.to_numpy()); mb[cell] = K8.mdd(bn.to_numpy())
-        rm = np.log(main / main.shift(1)).dropna()
+        rm = np.log(main / main.shift(1)).dropna(); dmain[cell] = (rm - rb.reindex(rm.index))
         e5 = e50.loc[start:end].reindex(main.index, method='ffill')
         ms, bs, es = mstats(main), mstats(bn), mstats(e5)
         js0 = [s0[cell][pk(c, h)] for c, h in JUDGE]
@@ -196,6 +219,8 @@ def mode_navs(rs, navs_f, cap_f, out, start, end, q4=None, boot=0, table=None):
     ctrl = {'0050': dict(mstats(e5), yearly=yearly(e5), seg3=seg_cagr245(e5)), 'B-VOL(G01)': dict(mstats(bG), yearly=yearly(bG), seg3=seg_cagr245(bG))}
     res = {'start': start, 'end': end, 'q4': q4, 'cells': T, 'report': rep, 'controls': ctrl, 'qualified': q, 'frozen': q[0] if q else '無', 'ranking_all36': order,
            'counts': {k: sum(1 for t in T.values() if t[k]) for k in ('Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'ok') if all(t[k] is not None for t in T.values())}}
+    Mx = pd.DataFrame(dmain)[list(CELLS)].dropna()
+    res['PBO'] = {d: pbo_cscv(Mx.to_numpy(), 16, d) for d in ('start', 'end')}
     if table:
         rows = []
         for cell in order:
