@@ -100,9 +100,12 @@ RESCALE_FLAGS = []
 
 
 def rescale(cell, cap, s, cost='strict', block=None, version='v3'):
-    """r2008lib.rescaled_holdout（唯一一份；MON R8、建議 4），引擎＝RUN（乾跑可替換）。判定路徑誤差 > ±5% 停；> ±1% 照用並列出。"""
+    """r2008lib.rescaled_holdout（唯一一份；MON R8、建議 4），引擎＝RUN（乾跑可替換）。> ±1% 照用並列出。
+       MON M4（D-336）：只有「凍結格、漲跌幅照現行 v3」的判定路徑（含成本 ×2 與 V3，這兩項進判定）誤差 > ±5% 才停；
+       E0（凍結格不是它時）與 v2 情境只供報告，照用並列入 rescale_over_1pct。"""
+    stop = bool(cell == fz and version == 'v3' and (cap, s) in R.JUDGE_PATHS)
     hn, err, r, npass, flag = R.rescaled_holdout(None, None, None, None, cell, cap, s, h0, cost=cost, block=block,
-                                                judge_path=((cap, s) in R.JUDGE_PATHS), run=RUN, version=version)
+                                                judge_path=stop, run=RUN, version=version)
     if flag:
         RESCALE_FLAGS.append(dict(cell=cell, path=R.pkey(cap, s), cost=cost, version=version, err=err, passes=npass))
     return hn.loc[h0:h1], err, r

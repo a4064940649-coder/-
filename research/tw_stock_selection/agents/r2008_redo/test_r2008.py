@@ -196,8 +196,102 @@ check('R9 dsr_pass：只有 dsr_upper 不過 → 不過', R.dsr_pass(0.97, 0.90)
 check('R9 只有 dsr_upper 不過時總判定＝不通過', R.verdict_status(True, True, True, True, True, True, R.dsr_pass(0.97, 0.90), True) == '不通過'
       and R.verdict_status(None, True, True, R.dsr_pass(0.97, 0.96)) == '暫定')
 nu, seq = R.ledger_N_upper()
-check('R9 自讀帳尾 N_upper（對帳備註最新記錄）', isinstance(nu, int) and nu >= 12222)
-print('   帳尾 N_upper', nu, '序', seq)
+nfull_, seq_last_, _ = R.ledger_N('R2008')
+check('R9／M2 自讀帳尾 N_upper：讀到最後一列、≥ 累計 N（值不寫死）', isinstance(nu, int) and seq == seq_last_ and nu >= nfull_)
+print('   帳尾 N_upper', nu, '序', seq, '累計N', nfull_)
+# MON M2：與官方讀法 gov03_registry.py tail 核對（子程序唯讀，不 import）
+pg = subprocess.run([sys.executable, '-I', '-B', str(R.RS / 'governance' / 'gov03_registry.py'), 'tail'], capture_output=True, text=True)
+import ast as _ast
+try:
+    tl = _ast.literal_eval(pg.stdout.strip().splitlines()[-1])
+except Exception:
+    tl = {}
+check('M2 與 gov03_registry.py tail 相同（N_upper、末序）', tl.get('N_upper') == nu and str(tl.get('last_seq')) == str(seq))
+print('   gov03_registry tail：', {k: tl.get(k) for k in ('N', 'N_upper', 'last_seq')})
+
+
+def _nu(rows):
+    try:
+        return R.ledger_N_upper(rows=rows, start=1)
+    except R.Refuse:
+        return 'Refuse'
+
+
+base = [dict(序='1', 累計N='100', 對帳備註='N_upper：12,000→12,370（D-1）'), dict(序='2', 累計N='100', 對帳備註='x；N_upper：12,370→12,370')]
+ex3 = ['N_upper：12,370→12,380（R2008 的 N_upper 增量 127→137）',
+       'N_upper：12,370→12,380（更正序 401 所記 N_upper：12,220→12,222）',
+       'N_upper 由 12,370 更正為 12,380']
+r3 = [_nu(base + [dict(序='3', 累計N='100', 對帳備註=e)]) for e in ex3]
+check('M2 MON 三例：同列兩個箭頭→12,380；更正寫法→12,380；「由…更正為…」→拒跑', r3 == [(12380, '3'), (12380, '3'), 'Refuse'])
+check('M2 不相接（a ≠ 上一列 b）→ 拒跑', _nu(base + [dict(序='3', 累計N='100', 對帳備註='N_upper：12,371→12,380')]) == 'Refuse')
+check('M2 變小（b ＜ a）→ 拒跑', _nu(base + [dict(序='3', 累計N='100', 對帳備註='N_upper：12,370→12,300')]) == 'Refuse')
+check('M2 小於累計 N → 拒跑', _nu(base + [dict(序='3', 累計N='12,371', 對帳備註='N_upper：12,370→12,370')]) == 'Refuse')
+check('M2 半形冒號不算（該列讀不到）→ 拒跑', _nu(base + [dict(序='3', 累計N='100', 對帳備註='N_upper:12,370→12,380')]) == 'Refuse')
+check('M2 起點列不存在 → 拒跑', _nu([dict(序='5', 累計N='1', 對帳備註='N_upper：1→2')]) == 'Refuse')
+
+# MON M3：放行文字整句比對（只測字串函式）
+_dec = (R.RS / 'governance' / 'DECISIONS.md').read_text(encoding='utf-8').splitlines()
+_rows = {d: [ln for ln in _dec if f'| {d} |' in ln] for d in ('D-330', 'D-331', 'D-333')}
+check('M3 D-330／D-331／D-333 各有唯一一列（供下一項）', all(len(v) == 1 for v in _rows.values()))
+check('M3 既有列 D-330、D-331、D-333 對 p_seg／holdout／wf／capcheck／dev 都判不符',
+      not any(R.release_text_ok(v[0], nm) for v in _rows.values() if v for nm in ('p_seg', 'holdout', 'wf', 'capcheck', 'dev')))
+check('M3「不放行」判不符', not R.release_text_ok('| D-9 | R2008 holdout 不放行 |', 'holdout') and not R.release_text_ok('不放行執行：R2008 holdout', 'holdout')
+      and not R.release_text_ok('R2008 放行 holdout', 'holdout'))
+check('M3 固定句「放行執行：R2008 holdout」判符合；程式名不同或多字元判不符',
+      R.release_text_ok('| D-9 | ① 放行執行：R2008 holdout（N_UPPER 見放行檔） |', 'holdout') and R.release_text_ok('放行執行：R2008 wf', 'wf')
+      and not R.release_text_ok('放行執行：R2008 holdout2', 'holdout') and not R.release_text_ok('放行執行：R2008 wf', 'holdout')
+      and not R.release_text_ok('放行執行:R2008 holdout', 'holdout'))
+
+# MON M1（D-336）：--k3wf 換格水位檢查，用合成面板＋同一個補丁引擎（wf.py PATCH）實跑一次（D1→D2→CUR→D1）
+R.set_div('U1'); TE = R.engine()
+_src = (H / 'wf.py').read_text(encoding='utf-8')
+_PATCH = eval(_src[_src.index('PATCH = ['):_src.index(']\n\n\ndef build_engine') + 1].split('=', 1)[1])
+_s = TE._SRC
+for _a, _b in _PATCH:
+    assert _s.count(_a) == 1; _s = _s.replace(_a, _b)
+_G = dict(TE._G); exec(compile(_s, '<wf-test>', 'exec'), _G)
+g = np.random.default_rng(20261224)
+IDXs = pd.bdate_range('2012-11-01', '2016-12-30'); Ts, Ns = len(IDXs), 14
+t0s = int(np.flatnonzero(IDXs.year == 2012)[-1])
+cl = 30 * np.exp(np.cumsum(g.normal(0.0003, 0.015, (Ts, Ns)), axis=0))
+prev = np.vstack([cl[:1], cl[:-1]])
+op = prev * (1 + g.normal(0, 0.004, (Ts, Ns)))
+e50 = 60 * np.exp(np.cumsum(g.normal(0.0002, 0.01, Ts)))
+e50o = np.r_[e50[0], e50[:-1] * (1 + g.normal(0, 0.003, Ts - 1))]
+Ps = SimpleNamespace(IDX=IDXs, T=Ts, t0=t0s, O=op, C=cl, CF=cl, R=cl / prev - 1, REF=prev, AMT=np.full((Ts, Ns), 5e9), G=np.ones((Ts, Ns)),
+                     LIMUP=prev * 1.1, LIMDN=prev * 0.9, MK=np.ones((Ts, Ns), int), COLS=np.array([f'S{j:02d}' for j in range(Ns)]),
+                     E50=e50, E50O=e50o, E50C_raw=e50, E50O_raw=e50o)
+sigk = [i - 1 for i, d in enumerate(IDXs) if d.day <= 7 and d.weekday() == 2 and i - 1 > t0s]     # 每月第一個週三＝執行日，前一天＝訊號列
+sig = np.zeros((Ts, Ns), bool); X = np.zeros((Ts, Ns), bool); sigrows = np.zeros(Ts, bool); sigrows[sigk] = True
+for k in sigk:
+    if IDXs[k + 1].year != 2015:
+        sig[k, g.choice(Ns, 4, replace=False)] = True
+k15 = [k for k in sigk if IDXs[k + 1].year == 2015]
+X[k15[0]:k15[-1] + 22] = True                                    # CUR 年：名單清空，持股一律出場
+Ss = dict(sig=sig, rank=g.random((Ts, Ns)), X=X, max_hold=None, sigrows=sigrows, info=[dict(k=k, n_tgt=4) for k in sigk])
+exs = [k + 1 for k in sigk]
+chs = {2013: 'A1-B1-C3-D1', 2014: 'A1-B1-C3-D2', 2015: None, 2016: 'A1-B1-C3-D1'}
+SWs, FORCEs = R.wf_satw_force(IDXs, exs, chs)
+navs_, lgs_, sts_ = _G['simulate_wf'](Ps, Ss, np.ones((Ts, Ns), bool), sat_w=0.7, capital=2e6, cost=TE.COSTS['strict'], SWv=SWs, FORCE=FORCEs)
+fs = {}
+for t in sorted(exs):
+    fs.setdefault(IDXs[t].year, t)
+npos_s = TE.K.npos_series(Ps, lgs_)
+ck = R.wf_level_check(IDXs, SWs, fs, sts_['B'].reindex(IDXs), e50, e50o, sts_['navO'].reindex(IDXs), npos_s, lgs_['ent_t'].to_numpy(),
+                      levels=(2013, 2014, 2016), flat_years=(2015,))
+old = {y: abs(float(sts_['B'].reindex(IDXs).iloc[fs[y]]) / float(navs_.reindex(IDXs).iloc[fs[y]]) - (1 - SWs[fs[y]])) for y in (2013, 2014, 2016)}
+print('   M1 合成面板：', {y: (v['kind'], v['ok'], None if v['value'] is None else round(v['value'], 8)) for y, v in ck.items()},
+      '舊收盤口徑差', {y: f'{v:.2e}' for y, v in old.items()}, '交易筆數', len(lgs_))
+check('M1 wf_level_check 合成面板（補丁引擎實跑）：2013 D1、2014 D2、2016 D1 開盤口徑 ≤ 0.01；2015 CUR 無新買進且 20 日內降到 0',
+      all(v['ok'] for v in ck.values()) and len(lgs_) >= 10 and set(ck) == {'2013', '2014', '2015', '2016'})
+SW_bad = SWs.copy(); SW_bad[fs[2013]] = 1.0
+ck_bad = R.wf_level_check(IDXs, SW_bad, fs, sts_['B'].reindex(IDXs), e50, e50o, sts_['navO'].reindex(IDXs), npos_s, lgs_['ent_t'].to_numpy(), levels=(2013,), flat_years=())
+ent_bad = np.r_[lgs_['ent_t'].to_numpy(), fs[2015] + 30]
+ck_bad2 = R.wf_level_check(IDXs, SWs, fs, sts_['B'].reindex(IDXs), e50, e50o, sts_['navO'].reindex(IDXs), npos_s, ent_bad, levels=(), flat_years=(2015,))
+ck_bad3 = R.wf_level_check(IDXs, SWs, fs, sts_['B'].reindex(IDXs), e50, e50o, sts_['navO'].reindex(IDXs), npos_s + 1, lgs_['ent_t'].to_numpy(), levels=(), flat_years=(2015,))
+check('M1 對照：舊收盤口徑（差 < 1e-6）在 D1 年確實不過（MON 實測同）', old[2013] > 1e-6 and old[2016] > 1e-6)
+check('M1 反例：水位不符、CUR 年有新買進、持股未降到 0 → 都判不過', not ck_bad['2013']['ok'] and not ck_bad2['2015']['ok'] and not ck_bad3['2015']['ok'])
+del navs_, lgs_, sts_, Ps, Ss, cl, prev, op
 
 # K6
 progs = [H / f for f in ('r2008lib.py', 'capcheck.py', 'dev.py', 'p_seg.py', 'holdout.py', 'wf.py', 'k_checks.py', 'mkdeps.py', 'lists.py', 'test_r2008.py')]

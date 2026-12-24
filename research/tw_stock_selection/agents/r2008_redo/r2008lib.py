@@ -452,6 +452,13 @@ def committed(path):
     return a.returncode == 0 and b.returncode == 0
 
 
+def release_text_ok(row, name):
+    """MON M3（D-336）：決策列須含固定句「放行執行：R2008 <程式名>」（全形冒號、一個半形空格），整句比對；
+       句子前面不可是「不」（「不放行執行：…」判不符），後面須是字串結尾或非英數字元（holdout2 之類不算）。只看字串，不讀檔。"""
+    import re
+    return re.search(r'(?<!不)放行執行：R2008 ' + re.escape(name) + r'(?![A-Za-z0-9_])', row) is not None
+
+
 def require_release(name, frozen_sha=None):
     """總監放行（D-327 ②；MON H1）：agents/r2008_redo/RELEASE_<name>.txt 由總監寫入並已 commit，KEY=VALUE 含
        DECISION=D-…、PROGRAM=<name>、FROZEN_SHA256=…、CODE_SHA256=…（CODE.sha256 檔的雜湊）、N_UPPER=…（holdout 用）；
@@ -468,8 +475,8 @@ def require_release(name, frozen_sha=None):
     rows = [ln for ln in decf.read_text(encoding='utf-8').splitlines() if f"| {kv['DECISION']} |" in ln]
     if len(rows) != 1:
         raise Refuse(f'{name}：DECISIONS.md 沒有唯一的 {kv["DECISION"]} 列')
-    if not all(w in rows[0] for w in ('R2008', '放行', name)):
-        raise Refuse(f'{name}：{kv["DECISION"]} 的決策文字沒有同時含「R2008」「放行」「{name}」（MON R3）')
+    if not release_text_ok(rows[0], name):
+        raise Refuse(f'{name}：{kv["DECISION"]} 的決策文字沒有固定句「放行執行：R2008 {name}」（MON R3、M3）')
     if name == 'holdout' and not str(kv.get('N_UPPER', '')).strip().isdigit():
         raise Refuse('holdout：放行檔缺 N_UPPER 或不是整數（MON R3）')
     if kv.get('CODE_SHA256') != sha(H / 'CODE.sha256'):
@@ -696,18 +703,68 @@ def wf_satw_force(IDX, exec_ts, choice, first_year=2013, init=0.7):
     return SW, frozenset(t for y, t in firsts.items() if y >= first_year)
 
 
+def wf_level_check(IDX, SW, firsts, B, E50, E50O, navO, npos, ent_t, levels, flat_years, tol=0.01, settle=20):
+    """MON M1（D-336）：滾動推進換格的引擎層檢查（k_checks --k3wf 與 test_r2008 共用；檢查函式，不是選股或統計）。
+       levels 年（D1、D2 等有底倉的格）：該年第一個換股日 t＝firsts[y]，用開盤口徑
+           B[t] × E50O[t] ÷ E50[t] ÷ navO[t] 與 1−SW[t] 的差 ≤ tol（0.01）。
+           （引擎在開盤把底倉拉到新水位；B 是收盤簿記，乘 E50O÷E50 換回開盤；navO 在賣出成本之前、整張取整可能略少，故容許 0.01。）
+       flat_years 年（CUR，空手）：該年第一個換股日 t 起到年底沒有新買進（ent_t 不落在 [t, 年底]），
+           而且 t 起 settle（20）個交易日內（t～t＋20）持股檔數降到 0（跌停、無成交、5% 成交值上限會讓賣出順延）。
+       B、navO、npos：與 IDX 對齊的 Series；E50、E50O：與 IDX 對齊的陣列；SW：逐日衛星比例；ent_t：交易紀錄的進場日索引。
+       回傳 {年: dict(kind, ok, t, value)}。"""
+    B = np.asarray(pd.Series(B).to_numpy(), dtype=float); navO = np.asarray(pd.Series(navO).to_numpy(), dtype=float)
+    npos = np.asarray(pd.Series(npos).to_numpy(), dtype=float); E50 = np.asarray(E50, dtype=float); E50O = np.asarray(E50O, dtype=float)
+    ent_t = np.asarray(ent_t, dtype=int); yrs = np.asarray(pd.DatetimeIndex(IDX).year)
+    out = {}
+    for y in levels:
+        if y not in firsts:
+            out[str(y)] = dict(kind='level', ok=False, t=None, value=None); continue
+        t = int(firsts[y])
+        v = float(B[t] * E50O[t] / E50[t] / navO[t]) if navO[t] > 0 and E50[t] > 0 else float('nan')
+        out[str(y)] = dict(kind='level', ok=bool(np.isfinite(v) and abs(v - (1.0 - float(SW[t]))) <= tol + 1e-12), t=t, value=v, target=1.0 - float(SW[t]))
+    for y in flat_years:
+        if y not in firsts:
+            out[str(y)] = dict(kind='flat', ok=False, t=None, value=None); continue
+        t = int(firsts[y]); yend = int(np.flatnonzero(yrs == y)[-1])
+        no_buy = not bool(((ent_t >= t) & (ent_t <= yend)).any())
+        w = npos[t:min(t + settle, len(npos) - 1) + 1]
+        hit = np.flatnonzero(w == 0)
+        out[str(y)] = dict(kind='flat', ok=bool(no_buy and len(hit) > 0), t=t, value=(int(hit[0]) if len(hit) else None), no_new_buys=no_buy)
+    return out
+
+
 # ---------------------------------------------------------------- 10. N_upper 與 DSR 判定（MON R9、D-333 ④）
-def ledger_N_upper():
-    """帳尾 N_upper：帳本沒有獨立欄位，各列在「對帳備註」寫「N_upper：舊→新」。由帳尾往前找第一個這種寫法，取箭頭後的數字。"""
+def ledger_N_upper(rows=None, start=276):
+    """MON M2（D-336）：帳尾 N_upper。帳本沒有獨立欄位，各列在「對帳備註」寫「N_upper：a→b」（全形冒號）。
+       自寫、不 import gov03_registry（免得 DEPS 重鎖）；規則與官方讀法相同：
+         1. 由序 start（276）起逐列讀，每列取**第一個**「N_upper：a→b」；
+         2. 任一列沒有 → 拒跑；a ≠ 上一列的 b → 拒跑；b ＜ a → 拒跑；
+         3. 回傳最後一列的 b；若小於該列累計 N → 拒跑。
+       rows 給 list[dict]（序、累計N、對帳備註）時只驗該清單（測試用）；預設讀 governance/trial_registry.csv。回傳 (b, 最後一列序)。"""
     import csv, re
-    with open(RS / 'governance' / 'trial_registry.csv', encoding='utf-8') as f:
-        rows = list(csv.DictReader(f))
-    pat = re.compile(r'N_upper[^0-9→]{0,8}([\d,]+)\s*→\s*([\d,]+)')
-    for r in reversed(rows):
-        m = pat.findall(r.get('對帳備註', '') or '')
-        if m:
-            return int(m[-1][1].replace(',', '')), r['序']
-    raise Refuse('帳本找不到 N_upper 的記錄')
+    if rows is None:
+        with open(RS / 'governance' / 'trial_registry.csv', encoding='utf-8') as f:
+            rows = list(csv.DictReader(f))
+    pat = re.compile(r'N_upper：\s*([\d,]+)\s*→\s*([\d,]+)')
+    seg = [r for r in rows if str(r.get('序', '')).strip().isdigit() and int(r['序']) >= start]
+    if not seg or int(seg[0]['序']) != start:
+        raise Refuse(f'MON M2：帳本找不到序 {start}')
+    prev = None
+    for r in seg:
+        m = pat.search(r.get('對帳備註', '') or '')
+        if m is None:
+            raise Refuse(f'MON M2：序 {r["序"]} 的對帳備註沒有「N_upper：a→b」')
+        a, b = int(m.group(1).replace(',', '')), int(m.group(2).replace(',', ''))
+        if prev is not None and a != prev:
+            raise Refuse(f'MON M2：序 {r["序"]} 的 N_upper 起點 {a:,} ≠ 上一列終點 {prev:,}')
+        if b < a:
+            raise Refuse(f'MON M2：序 {r["序"]} 的 N_upper {a:,}→{b:,} 變小')
+        prev = b
+    last = seg[-1]
+    nfull = int(str(last.get('累計N', '')).replace(',', ''))
+    if prev < nfull:
+        raise Refuse(f'MON M2：帳尾 N_upper {prev:,} ＜ 累計 N {nfull:,}')
+    return prev, last['序']
 
 
 def dsr_pass(dsr_full, dsr_upper, th=0.95):

@@ -11,7 +11,7 @@
   python3 -I -B k_checks.py --k3wf     MON H10、R5：**保留窗結果 commit 之後才准跑**（含保留窗）；wf.py 以本檔為門禁。
         (a) 滾動推進每一折（Y＝2012～2025，2018 除外）——全期跑的主跑淨值切到 Y，與「面板截斷到 Y」跑的淨值逐位相同（現行格、A3-B2-C1-D1）；
         (b) MON R7 c：每年都選現行格、不強制拉底倉時，串接帳戶（simulate_wf）與同日開張的現行帳戶逐位相同；
-        (c) MON R7 b 的引擎層檢查：換格 D1→D2→CUR→D1（2013～2016），每年第一個換股日收盤後底倉簿記 B÷淨值＝新格水位、CUR 年第一個換股日後持股 0 檔；
+        (c) MON R7 b 的引擎層檢查：換格 D1→D2→CUR→D1（2013～2016），每年第一個換股日用開盤口徑 B×E50O÷E50÷navO 與新格水位 1−SW 差 ≤ 0.01、CUR 年第一個換股日起到年底無新買進且 20 個交易日內持股降到 0（MON M1、D-336；r2008lib.wf_level_check）；
             FORCE 只含各年第一個換股執行日。只輸出布林值。
 輸出：agents/r2008_redo/K_CHECKS_<mode>.json（布林值、差異筆數、最大差；記 CODE、DEPS 雜湊；MON D7：dev.py 讀它當門禁，須 commit）。"""
 import sys, json, time, resource, gc, functools
@@ -181,16 +181,17 @@ else:
     ex = [int(x['k']) + 1 for x in S2['info'] if int(x['k']) + 1 < P0.T]
     SW, FORCE = R.wf_satw_force(IDX, ex, choice)
     rr = R.run_cell(T, Q, U0, Z, R.CURRENT, *R.MAIN, selector=disp(), sim=functools.partial(SIMWF, SWv=SW, FORCE=FORCE))
-    Bs = rr.st['B'].reindex(IDX); nv = rr.nav.reindex(IDX)
+    Bs = rr.st['B'].reindex(IDX); nO = rr.st['navO'].reindex(IDX)
     npos = T.K.npos_series(Q, rr.lg).reindex(IDX)
     firsts = {}
     for t in sorted(ex):
         firsts.setdefault(IDX[t].year, t)
-    lv = {}
-    for y in (2013, 2014, 2015, 2016):
-        t = firsts[y]
-        lv[str(y)] = bool(npos.iloc[t] == 0) if y == 2015 else bool(abs(float(Bs.iloc[t]) / float(nv.iloc[t]) - (1 - SW[t])) < 1e-6)
+    # MON M1（D-336）：D1、D2 年用開盤口徑 B×E50O÷E50÷navO 對 1−SW（差 ≤ 0.01）；CUR 年＝到年底無新買進、20 個交易日內持股降到 0
+    chk = R.wf_level_check(IDX, SW, firsts, Bs, Q.E50, Q.E50O, nO, npos, rr.lg['ent_t'].to_numpy() if len(rr.lg) else [],
+                           levels=(2013, 2014, 2016), flat_years=(2015,))
+    lv = {y: bool(v['ok']) for y, v in chk.items()}
     res['R7b_engine_level'] = lv
+    res['R7b_engine_level_detail'] = chk
     res['R7b_force_only_first_exec_days'] = bool(FORCE == frozenset(t for y, t in firsts.items() if y >= 2013))
     res['ok'] = bool(all(all(v.values()) for v in res['K3wf'].values()) and res['R7c_all_current_no_force_equals_current'] and all(lv.values())
                      and res['R7b_force_only_first_exec_days'])
