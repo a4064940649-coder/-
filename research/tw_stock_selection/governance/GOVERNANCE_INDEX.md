@@ -2,7 +2,7 @@
 
 治理組（GOV），2026-12-24（台北）製表；同日依 MON_C4D_PREREG_V23 第九節、MON_C4D_PREREG_V24、D-357 更新（v3 生效列改引 D-342、補 N07b 附錄、C4-D v2.5、舊題核實 ERRATA）。
 2026-12-25 夜再更新到 D-415、帳尾序 455：LONG 演化線七題更正列（序 449～455）入帳；新增登記前倒數表、LONG 更正列草稿；凍結草稿 r3、舊題清單 r2、試驗數說明稿 r3。
-2026-12-26 再更新到 D-422：新增 C4-B 訊號帳寫入時點查證、2027-12-31 休市對照表、V_MASK 歸類說明（D-417 已更正 D-415）、C4-B 揭露紀錄檔；確認題草稿 v0.4r、倒數表 r2、說明稿 r3-a。帳尾未變。
+2026-12-26 再更新到 D-423（C4-B R-12 揭露欄）：新增 C4-B 訊號帳寫入時點查證、2027-12-31 休市對照表、V_MASK 歸類說明（D-417 已更正 D-415）、C4-B 揭露紀錄檔；確認題草稿 v0.4r、倒數表 r2、說明稿 r3-a。帳尾未變。
 2026-12-25（台北）依 D-389 ⑤ 更新，同日依 D-403 再更新（路徑組條文生效、更正列序 435～443 入帳、新增待入帳總表與結案列草稿）：補 12-24 晚至 12-25 凌晨新增的治理文件（R2008 放行程序、全期版與補計草稿、路徑盤點、M 系列、結案列草稿、C4-D v2.7），並新增第八節 D-360～D-389 決策索引。
 
 **用途**：一份看懂「該讀哪個檔」。
@@ -153,17 +153,17 @@
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | 2552d5016216 |  |
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r2（負責職位、期限、現況、卡在哪、關鍵路徑） | 草稿或參考（以 DECISIONS 為準） | a14166622eeb | 接續 GOV07c_REMAINING 甲～戊節 |
-| `governance/C4B_LEDGER_TIMING_NOTE.txt` | C4-B 訊號帳寫入時點查證 r2（登記 4.3 允許第 1 天先寫；r2 更正「未完成」會寫一列） | 參考（裁定見 D-421、D-422） | c17610ffc06c | — |
+| `governance/C4B_LEDGER_TIMING_NOTE.txt` | C4-B 訊號帳寫入時點查證 r3（登記 4.3 允許第 1 天先寫；r2 更正「未完成」會寫一列；第六節 R-12 停牌揭露欄查證與 D-423 裁定） | 參考（裁定見 D-421～D-423） | 90a0d0a26ccf | — |
 | `governance/EVALDATE_20271231_HOLIDAY_TABLE.txt` | 2027-12-31 休市：各題評估日條款對照表 r2 | 參考（裁定見 D-421 ④、D-422 ③④） | a0d0ec47d5c5 | — |
 | `governance/VMASK_CLASSIFICATION_NOTE.txt` | V_MASK 計數歸類現況與 D-415 不一致的說明 | 已由 D-417 更正 D-415（V_MASK 屬資料版本）；本檔只供追溯 | 6036c2a4e044 | — |
-| `agents/c4b/ERRATA.txt` | C4-B 揭露紀錄（定版檔以外；2027-12-31 休市勘誤） | **現行**（只追加） | d0680cf9b0c8 | — |
+| `agents/c4b/ERRATA.txt` | C4-B 揭露紀錄（定版檔以外；2027-12-31 休市勘誤；R-12 事前欄偏離揭露 D-423） | **現行**（只追加） | a5b06347b01d | — |
 | `governance/GOV07c_AMEND_SPEC.txt` | 補列包規格 | 草稿或參考（以 DECISIONS 為準） | 04e1d5b0ee11 |  |
 | `governance/GOV07c_PARAMS.json` | σ*、h₀、h_V 凍結參數 | 草稿或參考（以 DECISIONS 為準） | 0536222b76e3 |  |
 | `governance/GOV07c_PENDING_RESOLUTION.txt` | 待定處的擬定案文字 | 草稿或參考（以 DECISIONS 為準） | bdb7d11e9bde |  |
 | `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（第 24 項：試驗次數補計、通過機率不變） | 草稿或參考（以 DECISIONS 為準） | 66538a26809a | — |
 | `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r3-a（帳尾序 455：6,860、16,056；剩餘估計只涵蓋 SURGE 類） | 草稿（供總監 1/8 前使用；稽核部已核，改完不必再送審） | dc8b71e088a1 | 取代 r2 |
 
-## 八、決策索引 D-360～D-422（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
+## 八、決策索引 D-360～D-423（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
 | 編號 | 日期 | 開頭摘句 |
 |---|---|---|
 | D-360 | 2026-12-24 | R2008 乾跑驗收結果（台北 22:05 執行；agents/r2008_redo/K_CHECKS_k1k2.json 23a90cbe2079…、RUN_LOG.jsonl，… |
@@ -229,6 +229,7 @@
 | D-420 | 2026-12-26 | 資料組逐條核對 DECISIONS 排定事項與排程（agents/data_ops/SCHEDULE_AUDIT_D416.md 80e4e… |
 | D-421 | 2026-12-26 | ① C4-B 訊號帳寫入時點：准予維持每日例行清單月度步驟 M2 的新寫法「每月第 1 或第 2 個市場交易日到期，第 1 天先寫、未成功則… |
 | D-422 | 2026-12-26 | 更正與補充 D-421（稽核部 agents/mon_gov07c/MON_C4B_HALT_AND_MIX05_WINDOW.txt 07… |
+| D-423 | 2026-12-26 | C4-B 的 R-12 停牌揭露做法（稽核部建議 agents/mon_gov07c/MON_C4B_HALT_SOURCE.txt a44… |
 
 ## 七、怎麼用這份索引
 - 要計試驗數：讀 MT_SPEC v1.3 第 2.7 節 → MT_SUPPLEMENT_v3 戊節 → 帳本前例（用 gov03_registry.tail() 讀帳尾）。
