@@ -8,7 +8,7 @@
 - 本檔只是索引，不是規則。規則以各檔原文與 governance/DECISIONS.md 的生效列為準。
 - 雜湊會隨檔案追加而變；引用時請重新實測。
 
-**製表時帳尾**：序 447（REV-PERSIST）、正式 N 6,818、N_upper 15,419（已知下界）；trial_registry.csv sha256 561f0608f956…。
+**製表時帳尾**：序 448（N04-CLOSE）、正式 N 6,818、N_upper 15,419（已知下界）；trial_registry.csv sha256 1ecd8972a444…。
 
 **讀法**：
 - 標「**現行**」的才是要遵守或引用的版本。
@@ -31,6 +31,7 @@
 | `governance/D333_SMALLN_REVIEW_ERRATA.txt` | 上檔更正（K4、D4、規則變體、C4-B 揭露、C4-D +8／+20、序 403 家族名稱筆誤） | **現行** | ffed402ed30e | 更正 D333_SMALLN_REVIEW |
 | `governance/MT_SUPPLEMENT_v3_PATHSET.txt` | 補充條文「資金 × 位移路徑組」計數界線（戊.1-單位 (f)）：判定組外的路徑每條計 1 入 N_upper；位移被拿來選擇或單獨成格者計正式 N；隨機擾動只報分布者不計 | **現行**（D-403 ① 生效；與 v2、v3 並行；與 _DRAFT 檔逐位相同，雜湊 f28c6e90696f…） | f28c6e90696f | 增補 v3 戊.1-單位 |
 | `governance/MT_SUPPLEMENT_v3_PATHSET_DRAFT.txt` | 上檔的草稿檔名（r4 即生效版） | 只供追溯（D-403 記錄的雜湊即本檔；內容與正式檔名逐位相同） | f28c6e90696f | 由 MT_SUPPLEMENT_v3_PATHSET.txt 取代檔名 |
+| `governance/FORWARD_LINES_HEALTH_SPEC.txt` | 前推監測線每週健康檢查表規格 r3（只看輸入與執行紀錄指定欄；四種燈號與未到期；RUN_LOG 與當天推送通則） | **現行**（D-410 ① 生效；sha256 9aa89bf652ae…） | 9aa89bf652ae | — |
 | `governance/D341_N_READ_CHECK.txt` | 正式 N 改變後各題怎麼讀帳尾 | **現行**（製表時點的核對紀錄） | eaf19e0dcfb9 | — |
 
 ## 二、帳本與帳本操作
@@ -80,7 +81,11 @@
 | `governance/NUPPER_PATHS_INVENTORY.md` | 各題路徑與資金級距漏計盤點 | 已入帳＝序 430～433；序 1～382 舊題仍待盤點（已知下界） | 1c4cd658a655 | — |
 | `governance/CORR_V3_R2008_PATHS_DRAFT.txt` | R2008 100、150 萬路徑補計（＋218）與 NOTE-366 擬稿 | 已入帳＝序 427、428；單位統一另見序 442 | bc37db528213 | — |
 | `governance/CLOSE_R2008_FULL_DRAFT.txt` | R2008-FULL 結案列草稿 r2 | 已入帳＝帳本序 446（以帳本為準） | 592523872338 | — |
-| `governance/N04_CLOSE_PREREQ.txt` | N04（序 383）結案前置清單：已知狀態與還缺的七項 | 現行（稽核部正在查執行紀錄） | a9bbb2dfb582 | — |
+| `governance/N04_CLOSE_PREREQ.txt` | N04 結案前置清單 r2 | 已結案＝帳本序 448（以帳本為準） | a0209b741da0 | — |
+| `governance/CLOSE_N04_DRAFT.txt` | N04 結案列與驗證窗補列草稿 | 已入帳＝帳本序 448；驗證窗補 8a 列 | 91d57b64a177 | — |
+| `governance/LEDGER_FREEZE_0115_DRAFT.txt` | 1/15 起帳本凍結決策列草稿 r2（稽核部必改 4 處已改） | 草稿（12-28 例會後由總監記） | 7308a9082df2 | — |
+| `governance/UNAUDITED_TRIALS_BACKLOG.txt` | 舊題（序 1～382）尚未盤點的試驗數清單與量級估計 | 現行（只列不入帳） | 2e1c5364f907 | — |
+| `governance/M_MCS_TRIALS_OPINION.txt` | M-MCS 試驗數核定意見 | 只供追溯（M-MCS 不立題，D-408 ②） | c2537c55009d | — |
 | `governance/N6547_OCCURRENCES_20261225.txt` | 「6,547」字樣出現位置清單（要改 9、草稿 6、不改 45） | 交資料整理員；更正列入帳完成後一次更新為最終帳尾 | 807e2797da04 | — |
 | `governance/MT_SUPPLEMENT_v3_PATHSET.txt` | （同第一節）路徑組計數界線 | **現行**（D-403 ①） | f28c6e90696f | — |
 
@@ -150,7 +155,7 @@
 | `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（第 24 項：試驗次數補計、通過機率不變） | 草稿或參考（以 DECISIONS 為準） | 66538a26809a | — |
 | `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 | 草稿（供總監 1/8 前使用） | 8b41926f5c48 | — |
 
-## 八、決策索引 D-360～D-405（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
+## 八、決策索引 D-360～D-411（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
 | 編號 | 日期 | 開頭摘句 |
 |---|---|---|
 | D-360 | 2026-12-24 | R2008 乾跑驗收結果（台北 22:05 執行；agents/r2008_redo/K_CHECKS_k1k2.json 23a90cbe2079…、RUN_LOG.jsonl，… |
@@ -199,6 +204,12 @@
 | D-403 | 2026-12-25 | ① 多重測試補充條文「路徑組計數界線」生效：governance/MT_SUPPLEMENT_v3_PATHSET_DRAFT.txt r4（f28c6e90696fd208c97… |
 | D-404 | 2026-12-25 | ① 營收驚奇持續性檢查結案（只用月營收、不算報酬、試驗數 +0）。執行：產業研究員依 D-402 正式跑一次（台北 06:57:36～07:00:30；逐月檔 commit f28… |
 | D-405 | 2026-12-25 | ① 三題結案列與一列紀錄列已入帳（commit 17ad9b73；帳尾序 447，N 6,818、N_upper 15,419，仍為已知下界；verify 通過；帳本 561f06… |
+| D-406 | 2026-12-25 | ① 總監疏失紀錄：台北 12-25 約 07:22 至 19:13 未派新工作，團隊空轉約 12 小時，違反產品擁有者「持續做、不要停」的指示；19:15 重新派工八個職位，並排定… |
+| D-407 | 2026-12-25 | ① N04 驗證補記（照稽核部 agents/mon_gov07c/MON_N04_EXEC_RECORD.txt，commit 43bc9d24 所擬文字）：依 PREREG 第… |
+| D-408 | 2026-12-25 | ① 更正 D-407 ⑥：1/13 檢核表第 3 項原意為「總監的聯絡方式，以及 1/13 早上由誰通知產品擁有者」，非產品擁有者的聯絡方式。② Model Confidence … |
+| D-409 | 2026-12-25 | ① N04 結案入帳：序 448 N04-CLOSE（計入 0；結論不通過；commit 663eb84f），帳尾 N 6,818、N_upper 15,419（已知下界）不變，帳… |
+| D-410 | 2026-12-25 | ① 前推監測線每週健康檢查表規格生效：governance/FORWARD_LINES_HEALTH_SPEC.txt r3（sha256 9aa89bf652ae05249ad0… |
+| D-411 | 2026-12-25 | 核准把 1/13 處置狀態確認提示換上正式程式 xq_scripts/site/make_guide.py 與 owner_orders.py（修改稿 agents/trading… |
 
 ## 七、怎麼用這份索引
 - 要計試驗數：讀 MT_SPEC v1.3 第 2.7 節 → MT_SUPPLEMENT_v3 戊節 → 帳本前例（用 gov03_registry.tail() 讀帳尾）。
