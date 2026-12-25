@@ -21,3 +21,4 @@
   - **真遇到時：列出受影響的公司月與兩邊的分數，不自行調整任何一邊。**
 - **σ 判零門檻：** 判定在 σ ≤ 1e-9 ×（|D| 平均＋1e-12）的邊界上，兩邊也可能因同樣原因不同。遇到時同樣列出。
 - **S12 不列入比對：** 兩種判零規則的差異家數，用 pandas 滾動寫法重現 s2lib。
+- **新機器（D-405 前後的換機經驗）：** 開跑前先確認 scipy、pandas、numpy 都在（`python3 -I -c "import scipy, pandas, numpy"`），倉庫外的營收檔在原路徑且 sha256 相符。本程式不用引擎；但同一目錄下其他獨立複核程式（agents/indep_verify/r2008_full/ 的 gen_navs.py、cap_spotcheck.py 等）需要引擎面板快取（scratchpad 的 s75 cache_cont／s140 cache）。新機器若缺快取，程式會因「快取缺 panel_cs.npz（不准呼叫 git）」中止，須先由負責人依既定程序重建並核雜湊，**不得自行用 git 補**。
