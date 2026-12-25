@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C4-B 寫帳前的 0050 停牌日版本檔產生器（資料組，2026-12-26；D-421 ③、D-422 ②、MON_C4B_HALT_AND_MIX05_WINDOW.txt 第一節）。
+"""C4-B 寫帳前的 0050 停牌日版本檔產生器（資料組，2026-12-26；D-421 ③、D-422 ②、D-423（不開新來源，固定加註「未查暫停交易公告」）、MON_C4B_HALT_AND_MIX05_WINDOW.txt 第一節）。
 不連網、不查任何來源；只把人工查好的結果寫成規定格式，並做格式檢查。
 用法（在 research/tw_stock_selection 下）：
   python3 -I -B agents/c4b/calendar/make_halt_days.py --date <寫帳日 YYYY-MM-DD> --source "<官方來源>" --queried "<查詢時間，台北>" \
@@ -42,7 +42,8 @@ def main(argv=None):
     if os.path.exists(out): print('拒跑：檔案已存在（不改舊檔）：' + out); return 1
     lines = ['# 0050 停牌日（C4-B R-12 揭露欄用；只列市場交易日的停牌日，自 %s 起累計）' % START,
              '# 寫帳日 %s；查詢 %s；來源 %s' % (a.date, a.queried, a.source),
-             '# 結果：%s' % a.result] + halts
+             '# 結果：%s' % a.result,
+             '# 未查暫停交易公告，不代表確認未停牌；若已從任何管道得知停牌，仍須列入（D-423；C4B_LEDGER_TIMING_NOTE r3 6.3）。執行日於次一交易日以日成交補記（M2b）'] + halts
     with open(out, 'w', encoding='utf-8', newline='\n') as fh: fh.write('\n'.join(lines) + '\n')
     h = hashlib.sha256(open(out, 'rb').read()).hexdigest()
     with open(out + '.sha256', 'w', encoding='utf-8', newline='\n') as fh: fh.write('%s  %s\n' % (h, os.path.basename(out)))
