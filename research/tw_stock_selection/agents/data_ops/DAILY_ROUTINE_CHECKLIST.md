@@ -1,4 +1,4 @@
-# 每日例行步驟清單（DAILY_ROUTINE_CHECKLIST，資料組，2026-12-25 台北 07:30；同日 19:50 依 MON 審查補 4 處並加第四、五節）
+# 每日例行步驟清單（DAILY_ROUTINE_CHECKLIST，資料組，2026-12-25 台北 07:30；同日 19:25 依 MON 審查補 4 處並加第四、五節）
 
 - 來源只用資料組可讀的檔：
   - xq_scripts/site/state/README.md：指令以它為準；

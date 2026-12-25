@@ -21,7 +21,7 @@
 1. 是否採用。採用時把修改稿覆蓋為 restore_env.sh，並記錄新 sha256。
 2. 「雜湊不同就停」是否合適。另一種做法是把 clone 來的檔改名保留、再放回登記版本，但這樣會改動外部 clone 的工作區。
 
-## 2026-12-25 台北 19:40 依稽核審查（agents/mon_gov07c/MON_RESTORE_ENV_REVIEW.txt，commit 00452f20）修改並換上
+## 2026-12-25 台北 19:20 依稽核審查（agents/mon_gov07c/MON_RESTORE_ENV_REVIEW.txt，commit 00452f20）修改並換上
 
 - 換上後 restore_env.sh＝restore_env_PROPOSED.sh，sha256 9895d38acaca…（舊版 1fdbe9225725…）；restore_env.diff 改為「舊現行檔 → 新版」的完整差異（bde6e89d8b1d…）。
 - 必改 1（2c 真的核雜湊）：三個快取檔逐一處理。不在就先寫 .tmp，雜湊對了才改名；已在就核雜湊，不符就不覆蓋、記 EXT_BAD＝1，最後以結束碼 2 停下。
