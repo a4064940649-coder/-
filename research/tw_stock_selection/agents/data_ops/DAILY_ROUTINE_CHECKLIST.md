@@ -88,7 +88,7 @@
 
 每天在回報裡逐步寫「0～11：做／沒做＋結束碼」，沒做的寫原因。例如「1 做 0；2 做 0；3 做 0；…；11 做 0（KY：無示警）」。這次兩步漏跑兩週沒人發現，有這一欄就看得出來。
 
-## 六、月度步驟（2026-12-26 補，D-416 ②；同日依 D-420 ② 補「怎麼判斷今天是否到期」、M2 改用 c4b_health.py）
+## 六、月度步驟（2026-12-26 補，D-416 ②；同日依 D-420 ② 補「怎麼判斷今天是否到期」、M2 改用 c4b_health.py；再依稽核部 MON_C4B_CALENDAR_CHECK 改 M1 判斷、M2 提早到第 1 個交易日）
 
 06:49 每日例行的排程提示已改成照本清單逐步做（D-420 ②③），所以月度步驟**不另建排程**，每天例行都先跑下面的「到期判斷」，到期才做。判斷指令只讀本機檔，不連網。
 
@@ -96,8 +96,8 @@
 
 | 步驟 | 什麼時候到期 | 判斷指令（印 DUE 才做） |
 |---|---|---|
-| M1 C4-B 央行初值 | 今天是 23 日（含）以後，而且 vintage 表最後一個資料月比上個月還舊（例：12-23 起要有 11 月）。沒拿到就每天再判斷、再跑，直到拿到，或過了下個月的 M2 到期日 | `python3 -I -B -c "import csv,datetime as D; t=D.date.fromisoformat('<今天>'); last=max(r['data_month'] for r in csv.DictReader(open('raw/ext_macro_vintage/cbc_m1b_m2_vintage.csv',encoding='utf-8'))); pm=(t.replace(day=1)-D.timedelta(days=1)).strftime('%Y-%m'); print('DUE' if t.day>=23 and last<pm else 'not due', last, pm)"` |
-| M2 C4-B 訊號帳 | 今天是本月第 2 個市場交易日（依 C4-B 日曆版本檔；2027 年用 agents/c4b/calendar/trading_days_2027_v20261226.txt），首次 2027-01-05 | `python3 -I -B -c "import sys; sys.path.insert(0,'agents/c4b/tools'); import c4b_signal as S; c=S.load_calendar('agents/c4b/calendar/trading_days_2027_v20261226.txt'); t='<今天>'; print('DUE' if t[:4]=='2027' and S.exec_date(c,t[:7])==t else 'not due')"` |
+| M1 C4-B 央行初值 | 23 日（含）以後要有上個月的初值；23 日以前要有上上個月的。缺就到期（月初也會繼續補抓，直到拿到；稽核部 MON_C4B_CALENDAR_CHECK 第二節必改） | `python3 -I -B -c "import csv,datetime as D; t=D.date.fromisoformat('<今天>'); k=1 if t.day>=23 else 2; m=t.year*12+t.month-1-k; need='%04d-%02d'%(m//12,m%12+1); last=max(r['data_month'] for r in csv.DictReader(open('raw/ext_macro_vintage/cbc_m1b_m2_vintage.csv',encoding='utf-8'))); print('DUE' if last<need else 'not due', last, need)"` |
+| M2 C4-B 訊號帳 | 今天是本月第 1 或第 2 個市場交易日（依 C4-B 日曆版本檔；2027 年用 agents/c4b/calendar/trading_days_2027_v20261226.txt）。第 1 天就寫；第 1 天沒寫成功，第 2 天（＝執行日 x）收盤前再跑。工具遇到已有、且與重算相同的終局列不會重寫（c4b_signal.py 第 722 行），兩天都跑也不會重複追加。首次：初值入庫且稽核部 --dry 核過後，2027-01-04 | `python3 -I -B -c "import sys; sys.path.insert(0,'agents/c4b/tools'); import c4b_signal as S; c=S.load_calendar('agents/c4b/calendar/trading_days_2027_v20261226.txt'); t='<今天>'; ds=[d for d in c if d[:7]==t[:7]]; print('DUE' if t[:4]=='2027' and t in ds[:2] else 'not due')"` |
 | M3 S158 營收版本 | 今天是換股**執行日**（訊號日的下一個交易日；訊號日照 A10 與期限例外表，和每月換股例行同一套判斷）。例：2027-01 訊號日 01-12、執行日 01-13 | 和第 5、6 步判斷訊號日的方法相同；status 的「本月執行日」等於今天就是到期 |
 
 - 2028 年起的 M2 日曆，要在 2027-12 證交所公告次年休市日後，用同樣的方法另存新版本檔，並送稽核部。
