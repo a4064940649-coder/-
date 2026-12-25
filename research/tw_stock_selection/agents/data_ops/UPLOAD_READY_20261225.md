@@ -142,6 +142,8 @@
 
 ## 五、資料夾結構整併建議（只建議，不搬動）
 
+〔2026-12-25 晚補記〕只改清單或說明的部分已經做完，見 DATA_MASTER_INDEX.md 文末補記：第 1、2、3、5 條已加說明檔或索引；第 4 條已列成 DUP_FILES_20261225.tsv；第 6 條寫進 raw/RAW_LAYOUT_INDEX.md。第 7、8 條其實在 12-24、12-25 就已經做過了（四份舊目錄文件第一行都有「以 DATA_MASTER_INDEX 為準」，raw/ext_ownership/SOURCE_ERRATA.txt 第 1 點就是這條勘誤），原文寫成待辦是資料組的疏漏。
+
 1. **raw/tsd_extra_inc/7e6e6ed4/ 和 raw/tsd_extra 重疊**
    - raw/tsd_extra 已由 commit fab9d8e5 補到 12-24，增量夾的 12-14～12-22 日 K 與籌碼現在和主夾重疊。
    - 建議：MON 逐列核對兩邊相同後，在增量夾的 README 加一句「已併入主夾、只作歷史留底」，不刪。

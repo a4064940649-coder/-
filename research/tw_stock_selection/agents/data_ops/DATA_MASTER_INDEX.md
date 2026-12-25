@@ -206,3 +206,14 @@
 - S144 讀取版本備註：agents/s144_otc_flows/DATA_VERSION_NOTE_20261225.txt（推定 d9f2d48d90d2）。
 - 雲端保全批次 1 已上傳（raw/ext_vendor/scratchpad_preserve_20261225/batch1/，commit 583649eb）。存放欄中，DATA_VOLATILE 第三節第 1 批的項目改為「R（保全分割檔）」。
 - 批次 2 已備妥未上傳（CLOUD_PRESERVATION 第五節）。
+
+## 補記（2026-12-25 台北晚上，整併建議中只改清單或說明的部分）
+
+- **兩份交易日檔不同**：
+  - raw/ext_ownership/trading_days.txt：2015-01-05～2026-12-03。benchlib、fwd_bench 讀這一份。
+  - agents/data02_collect/trading_days_twse_2004_2026.txt：2004-02-11～2026-12-04。N07b 可行性檢查讀這一份。
+  - 兩份都不合併，各題照自己 PREREG 寫的檔讀。要統一成一份須由總監定，統一時以官方休市表 raw/official/twse_holiday 導出的開市日核對。
+- **raw/ 配置索引**：raw/RAW_LAYOUT_INDEX.md，說明三個 7e6e6ed4 資料夾與三處官方資料夾的關係。
+- **tsd_extra_inc 重疊**：說明寫在 raw/tsd_extra_inc/7e6e6ed4/OVERLAP_NOTE_20261225.md。
+- **倉庫內 1 MB 以上的重複檔清單**：agents/data_ops/DUP_FILES_20261225.tsv。依 git 物件比對，共 36 組；禁讀路徑內的檔不列。這些檔不刪，git 本來就去重。
+- **rep156 dump.npz**：見 REP156_DUMP_CONCLUSION_20261225.md，歸第 1 類（可重建、不保全）。
