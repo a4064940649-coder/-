@@ -66,3 +66,24 @@ DSR 用稽核部照原頁公式重算的數字（agents/mon_gov07c/mon_report_ds
 1. `python3 -I -B make_n6818_full.py <新資料夾>`，核對上表的改後 sha。
 2. 照網站更新程序換上，改前改後的雜湊記入本檔。
 3. agents/eng_full_report_2026-11-27/ 的研究存檔不改（MON 第四節）。
+
+## 上線紀錄（2026-12-25 台北 19:40；總監核准，D-409 待記；稽核部審查 MON_N6818_PAGE_REVIEW.txt，commit 880ce534）
+
+- 用產生器重新產生，6 份逐檔核雜湊都和預期相同，才複製換上。換上後再核一次，6 份都 OK。
+
+  | 檔 | 換前 | 換後 |
+  |---|---|---|
+  | xq_scripts/SURGE月營收驚奇_完整報告.html | ca7f7ebee6fa | 9129edd2c08b |
+  | xq_scripts/site/draft_20y/limits_20261224/SURGE月營收驚奇_完整報告.html | ca7f7ebee6fa | 9129edd2c08b |
+  | xq_scripts/draft_report_20y/SURGE月營收驚奇_完整報告_draft.html | 00e8af948e8a | 70389d2b5657 |
+  | xq_scripts/SURGE月營收驚奇_完整報告_手機版.html | ad8e8b28617a | bdbacf6014a0 |
+  | xq_scripts/site/draft_20y/limits_20261224/SURGE月營收驚奇_完整報告_手機版.html | ad8e8b28617a | bdbacf6014a0 |
+  | xq_scripts/draft_report_20y/SURGE月營收驚奇_完整報告_手機版_draft.html | ebb23c279872 | 25f1c7ecafe2 |
+
+- 原檔備份在暫存區 /tmp/claude-0/s/487935851133/scratchpad/n6818_orig/，也可以從 git 歷史取回。
+- **畫面檢查**：用 google-chrome --headless 截圖，截圖存暫存區 /tmp/claude-0/s/487935851133/scratchpad/shots/，不進倉庫。
+  - 截圖用的是改動段落加頁首 CSS，沒有截整頁，因為整頁約 6.4 MB。
+  - 電腦版 1280 寬：14 項表、3.3 DSR 表（新兩列標色）、對照表（多一欄）都正常。
+  - 手機版 390 寬：三張表都在寬度內，沒有橫向溢出。對照表多一欄後，第一欄的「序列（日報酬）」「0050 含息（什麼都不做）」換行比原來多，屬於擠一點但沒有跑版。3.3 表的「判定」欄本來就窄，和改前同樣是直排換行。
+  - 判定：沒有跑版，不退回。
+- 對外副本：site/index.html、xq_scripts/README.md、根目錄 README.md、site/data/ 都沒有引用這 6 份頁面，所以只換倉庫內的檔。網站資料集與 artifact 不受影響。
