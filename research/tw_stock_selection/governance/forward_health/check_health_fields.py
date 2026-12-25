@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """前推監測線健康檔欄位檢查（資料組，2026-12-25；規格 governance/FORWARD_LINES_HEALTH_SPEC.txt r3 第四節 4，D-410）。
-草稿：稽核部看過才用。r2（2026-12-26）依 agents/mon_gov07c/MON_FWD_HEALTH_PREP_REVIEW.txt 第一節必改 3 處與建議 1 修改。
+已經稽核部核過、可用（agents/mon_gov07c/MON_FWD_HEALTH_R2_AND_C4B_TOOL.txt，commit e8859738）。r2（2026-12-26）依 agents/mon_gov07c/MON_FWD_HEALTH_PREP_REVIEW.txt 第一節必改 3 處與建議 1 修改。
 
 只核欄位名稱、型別與格式，拒絕多出的欄位；不讀任何淨值，不開健康檔以外的檔，也不連網。
 用法：python3 -I -B check_health_fields.py <HEALTH 資料夾或單一 json 檔> [...]
