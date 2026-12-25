@@ -88,7 +88,7 @@
 
 每天在回報裡逐步寫「0～11：做／沒做＋結束碼」，沒做的寫原因。例如「1 做 0；2 做 0；3 做 0；…；11 做 0（KY：無示警）」。這次兩步漏跑兩週沒人發現，有這一欄就看得出來。
 
-## 六、月度步驟（2026-12-26 補，D-416 ②；同日依 D-420 ② 補「怎麼判斷今天是否到期」、M2 改用 c4b_health.py；再依稽核部 MON_C4B_CALENDAR_CHECK 改 M1 判斷、M2 提早到第 1 個交易日）
+## 六、月度步驟（2026-12-26 補，D-416 ②；同日依 D-420 ② 補「怎麼判斷今天是否到期」、M2 改用 c4b_health.py；再依稽核部 MON_C4B_CALENDAR_CHECK 改 M1 判斷、M2 提早到第 1 個交易日；D-422 加 M2 前提與停牌日檔。**此後已定版前推線的例行步驟變更，一律等總監記決策列才改（D-421 ②）**）
 
 06:49 每日例行的排程提示已改成照本清單逐步做（D-420 ②③），所以月度步驟**不另建排程**，每天例行都先跑下面的「到期判斷」，到期才做。判斷指令只讀本機檔，不連網。
 
@@ -97,7 +97,7 @@
 | 步驟 | 什麼時候到期 | 判斷指令（印 DUE 才做） |
 |---|---|---|
 | M1 C4-B 央行初值 | 23 日（含）以後要有上個月的初值；23 日以前要有上上個月的。缺就到期（月初也會繼續補抓，直到拿到；稽核部 MON_C4B_CALENDAR_CHECK 第二節必改） | `python3 -I -B -c "import csv,datetime as D; t=D.date.fromisoformat('<今天>'); k=1 if t.day>=23 else 2; m=t.year*12+t.month-1-k; need='%04d-%02d'%(m//12,m%12+1); last=max(r['data_month'] for r in csv.DictReader(open('raw/ext_macro_vintage/cbc_m1b_m2_vintage.csv',encoding='utf-8'))); print('DUE' if last<need else 'not due', last, need)"` |
-| M2 C4-B 訊號帳 | 今天是本月第 1 或第 2 個市場交易日（依 C4-B 日曆版本檔；2027 年用 agents/c4b/calendar/trading_days_2027_v20261226.txt）。第 1 天就寫；第 1 天沒寫成功，第 2 天（＝執行日 x）收盤前再跑。工具遇到已有、且與重算相同的終局列不會重寫（c4b_signal.py 第 722 行），兩天都跑也不會重複追加。首次：初值入庫且稽核部 --dry 核過後，2027-01-04 | `python3 -I -B -c "import sys; sys.path.insert(0,'agents/c4b/tools'); import c4b_signal as S; c=S.load_calendar('agents/c4b/calendar/trading_days_2027_v20261226.txt'); t='<今天>'; ds=[d for d in c if d[:7]==t[:7]]; print('DUE' if t[:4]=='2027' and t in ds[:2] else 'not due')"` |
+| M2 C4-B 訊號帳 | 今天是本月第 1 或第 2 個市場交易日（依 C4-B 日曆版本檔；2027 年用 agents/c4b/calendar/trading_days_2027_v20261226.txt）。**D-422 ① 前提**：所需央行初值已入表（M1 判斷印 not due），第 1 個市場交易日才跑；還沒入表就等第 2 個市場交易日，第 2 天（＝執行日 x）收盤前一定要跑。原因：初值沒入表時，工具會寫一列「未完成」，而不是不寫帳。工具遇到已有、且與重算相同的終局列不會重寫（c4b_signal.py 第 722 行）。首次：初值入庫且稽核部 --dry 核過後，2027-01-04 | `python3 -I -B -c "import sys; sys.path.insert(0,'agents/c4b/tools'); import c4b_signal as S; c=S.load_calendar('agents/c4b/calendar/trading_days_2027_v20261226.txt'); t='<今天>'; ds=[d for d in c if d[:7]==t[:7]]; print('DAY1' if t[:4]=='2027' and t==ds[0] else 'DAY2' if t[:4]=='2027' and t==ds[1] else 'not due')"`；印 DAY1 時再看 M1 判斷：not due（已入表）才跑，DUE（未入表）就等明天；印 DAY2 一定跑 |
 | M3 S158 營收版本 | 今天是換股**執行日**（訊號日的下一個交易日；訊號日照 A10 與期限例外表，和每月換股例行同一套判斷）。例：2027-01 訊號日 01-12、執行日 01-13 | 和第 5、6 步判斷訊號日的方法相同；status 的「本月執行日」等於今天就是到期 |
 
 - 2028 年起的 M2 日曆，要在 2027-12 證交所公告次年休市日後，用同樣的方法另存新版本檔，並送稽核部。
@@ -108,7 +108,7 @@
 | 步驟 | 指令 | 輸出 | 誰做 | 失敗時 |
 |---|---|---|---|---|
 | M1 C4-B 央行初值 | `cd raw/ext_macro_vintage && python3 -I -B scripts/monthly_snapshot.py`（D-060 核准、雜湊 18efb373551f；會連央行 www.cbc.gov.tw 與國發會 ws.ndc.gov.tw，兩個都在程式的主機白名單上，D-420 ①；可先加 --dry 看會抓哪些網址） | 追加 cbc_m1b_m2_vintage.csv 一列（只追加）與 cbc/snapshots/<抓取日>/；程式會自動跑 build_cbc_table.py --verify。回報寫央行實際公布日與取得時間 | 資料組 | 結束碼 1：解析錯誤、不寫表，回報總監與稽核部。2：有項目沒拿到（多半是還沒公布），隔天例行再判斷、再跑。3：被擋，當天停，回報主機名。不換 UA、不重試、不繞過 |
-| M2 C4-B 訊號帳 | `python3 -I -B agents/c4b/tools/c4b_health.py -- --through <本月 YYYY-MM> --calendar agents/c4b/calendar/trading_days_2027_v20261226.txt --t3 fixed --as-of <今天>`（用 c4b_health.py r3 包起來跑，會同時寫健康檔；稽核部已核過 54096e65aa43） | 追加 agents/c4b/forward/SIGNAL_LEDGER.csv 與健康檔；收盤前提交推送 | 資料組 | 寫不出來就回報總監與稽核部；收盤前沒推送就記「未完成」（PREREG 12.3）。央行已公布但我們沒拿到初值，不得寫成「央行未公布」（R-06） |
+| M2 C4-B 訊號帳 | ① 先產生當天的 0050 停牌日檔（D-421 ③、D-422 ②）：`python3 -I -B agents/c4b/calendar/make_halt_days.py --date <今天> --source "<官方來源>" --queried "<查詢時間，台北>" --result "<結果>" [--halt YYYY-MM-DD ...]`，寫出 agents/c4b/calendar/halt_days_0050_v<今天 YYYYMMDD>.txt 與 .sha256（不改舊檔；沒有停牌也要產生，檔內只有註解行；只列 2027-01-04 起、市場交易日的停牌日，已公告的未來停牌日也列）。停牌資料須出自官方公告（證交所暫停交易公告或 0050 發行公司公告）；庫內 raw/tsd_extra/stophalt 是停止買賣名單，未查證是否涵蓋 ETF，**不得單獨為據**；要新增連外來源先報總監。② 寫帳：`python3 -I -B agents/c4b/tools/c4b_health.py -- --through <本月 YYYY-MM> --calendar agents/c4b/calendar/trading_days_2027_v20261226.txt --halt-days agents/c4b/calendar/halt_days_0050_v<今天 YYYYMMDD>.txt --t3 fixed --as-of <今天 YYYY-MM-DD>` | 追加 agents/c4b/forward/SIGNAL_LEDGER.csv 與健康檔；**停牌檔和訊號帳同一次提交**，收盤前推送 | 資料組 | 寫不出來就回報總監與稽核部；收盤前沒推送就記「未完成」（PREREG 12.3）。央行已公布但我們沒拿到初值，不得寫成「央行未公布」（R-06）。第 1 天寫成「已定」後才公告 x 停牌，再跑也不會補記，要照 4.3 另立揭露紀錄 |
 | M3 S158 營收版本 | 照 agents/s158_monitor 的 RUNBOOK 跑 build_revenue.py | revenue_versions.tsv 追加一列（只增不改、不准跳月） | 資料組 | 回報；該月記缺 |
 
 - 完成欄（第五節）每天加寫「M1／M2／M3：到期與否、做／沒做＋結束碼」。
