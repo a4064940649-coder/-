@@ -166,9 +166,18 @@ r1→r2 對照：
   - 兩來源比對（source_check_log.csv）只取 date、official_status；
   - 盤後選股表只看提交時間。
   - C4-B 的執行紀錄、GOV07c 的 fwd_archive 與 fwd_prefix 結果，在本節列出指令以前只看提交時間；
-  - C4-D 的欄名在資料組補上、稽核部看過以前，也照只看提交時間。
+  - C4-D 的欄名在資料組補上、稽核部看過以前，也照只看提交時間。（2026-12-26 已補上，見本節 C4-D 條。）
 - S158：`python3 -I -B -c "import csv,sys; w=csv.writer(sys.stdout); [w.writerow([r[k] for k in ('rev_month','sig_date','status','data_sha','code_sha')]) for r in csv.DictReader(open('agents/s158_monitor/monitor_log.csv',encoding='utf-8'))]"`
 - C4-D：runs.jsonl 每列只取 run_id、asof 與表示成功與否的欄位（欄名由資料組在第一張表前寫入本節，經稽核部看過）。
+  - （2026-12-26 資料組寫入；稽核部 MON_FWD_HEALTH_PREP_REVIEW.txt 第二節核定，commit 2a63737d；欄名查證見 governance/forward_health/C4D_STATUS_FIELD_PROPOSAL.md）
+    成功欄是 status：ok＝成功；fail、blocked、hard_blocked、parse_error＝失敗；refused_duplicate、skip＝沒送請求、不計次。指令寫死如下：
+    python3 -I -B -c "import json,csv,sys; w=csv.writer(sys.stdout); [w.writerow([j.get(k,'') for k in ('run_id','asof','market','slot','slot_key','mode','status')]) for j in map(json.loads, open('agents/c4d/disp_pipeline/runs.jsonl',encoding='utf-8'))]"
+  - 數法（寫死）：
+    - 每個該跑的「slot_key × 市場」算一次；同一格只要有一列 ok 就算成功，補試成功也算。
+    - 有列、沒有 ok＝失敗；refused_duplicate、skip 不計次。
+    - 只數 mode＝forward 的列。
+    - 完全沒有列也是缺：用交易日曆推出該有的時段再比對（工具遲到兩小時以上會自行拒絕且不寫列）。該有的時段：每個交易日 08:15、18:30；週五與連假前另加 23:30。
+    - 上市與上櫃分開列。
 - 其餘線：`git log --format=%ci --name-only -- <路徑>`（查到 c47b1732 者改用上列 GitHub 指令）；健康檔用 check_health_fields.py 核過後才讀。
 
 ==========================================================================================================
