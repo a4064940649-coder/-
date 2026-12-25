@@ -44,3 +44,21 @@
 - 稽核部看這份結果。
 - 總監核准後換上：照修改稿 r2 第一節改正式程式，換前換後記雜湊，再照常跑每日例行的 make_guide。
 - 時程：趕在 1/7 演練前。
+
+## 換上紀錄（2026-12-25 台北 20:05；總監核准 D-411，稽核部 MON_GUIDE_DISP_DRILL_CHECK.txt commit 2ccbb1ad）
+
+- 開始前 pgrep python 為 0。把演練用的新程式複本換上正式檔，原檔備份在暫存區。
+
+  | 檔 | 換前 | 換後 |
+  |---|---|---|
+  | xq_scripts/site/make_guide.py | bbe5bcfd2db2 | a4fcf3f4bfc9 |
+  | xq_scripts/site/owner_orders.py | 9c243d604b5e | a5893ef066f7 |
+
+  兩檔雜湊都和指定值相同，不必還原。commit b1083320。
+- 換後在完整環境跑測試：
+  - test_owner_tools：50 項通過、0 項失敗。只記件數，沒有看輸出內容，因為第三段會印出正式帳戶的數字。
+  - test_disposal_alert：OK。
+  - test_live_tr（帶日 K 倉庫參數）：全部通過，16 秒。演練時舊樹逾時，判斷是冷快取所致。
+- 沒有重產線上的 guide 資料集，也沒有動 index.html。
+  - 現在的 data/guide.json：sha256 81d87288d357，3 列，階段「等待」，今天 2026-12-25。
+  - 明早 06:49 每日例行會帶入新程式。今明兩天都不是訊號日或下單日，步驟列應該和現在逐字相同；只有 meta 的「今天」等日期欄會照常變。例行後要核對。
