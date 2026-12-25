@@ -124,3 +124,7 @@ D-416 指出 C4-B 的每月例行從未列入本清單；這是繼兩來源比�
 
 - 第 7、8 項也已寫進 DAILY_ROUTINE_CHECKLIST.md 的第六節「月度步驟」。
 - MANIFEST_D（C4-B 與 MIX-05 共用）：依 C4-B PREREG 6.2 與 MIX-05 增補 3.2，MANIFEST_D 是**每個評估日**各建一份，第一個評估日是 2027-12-31（中期）。目前 git 索引在 agents/mix05/forward 之下只有測試用的 inputs_manifest_*（測試資料夾），沒有正式的 MANIFEST_D。這是預期中的狀態，01-05 的訊號帳也不需要它。查法只看 git 檔名，沒有開檔。
+
+## 待辦（2026-12-26 記）
+
+- **2027-12**：證交所公告 2028 年休市日後，照 agents/c4b/calendar/build_calendar_2027.py 的方法另存 2028 年日曆版本檔，送稽核部核。C4-B 的 M2 與 M2b（halt_followup.py）目前固定讀 2027 年日曆，沒接上的話，2028-01 起不會提醒寫帳與補記（稽核部 MON_C4B_HALT_FOLLOWUP_REVIEW 末段）。改讀新日曆屬例行步驟變更，要等總監記決策列（D-421 ②）。
