@@ -1,6 +1,7 @@
 # 治理文件總索引（GOVERNANCE_INDEX）
 
 治理組（GOV），2026-12-24（台北）製表；同日依 MON_C4D_PREREG_V23 第九節、MON_C4D_PREREG_V24、D-357 更新（v3 生效列改引 D-342、補 N07b 附錄、C4-D v2.5、舊題核實 ERRATA）。
+2026-12-25 夜再更新到 D-415、帳尾序 455：LONG 演化線七題更正列（序 449～455）入帳；新增登記前倒數表、LONG 更正列草稿；凍結草稿 r3、舊題清單 r2、試驗數說明稿 r3。
 2026-12-25（台北）依 D-389 ⑤ 更新，同日依 D-403 再更新（路徑組條文生效、更正列序 435～443 入帳、新增待入帳總表與結案列草稿）：補 12-24 晚至 12-25 凌晨新增的治理文件（R2008 放行程序、全期版與補計草稿、路徑盤點、M 系列、結案列草稿、C4-D v2.7），並新增第八節 D-360～D-389 決策索引。
 
 **用途**：一份看懂「該讀哪個檔」。
@@ -8,7 +9,7 @@
 - 本檔只是索引，不是規則。規則以各檔原文與 governance/DECISIONS.md 的生效列為準。
 - 雜湊會隨檔案追加而變；引用時請重新實測。
 
-**製表時帳尾**：序 448（N04-CLOSE）、正式 N 6,818、N_upper 15,419（已知下界）；trial_registry.csv sha256 1ecd8972a444…。
+**製表時帳尾**：序 455（CORR-LONG-S20）、正式 N 6,860、N_upper 16,056（已知下界）；trial_registry.csv sha256 7a8bd5a03b0f…。
 
 **讀法**：
 - 標「**現行**」的才是要遵守或引用的版本。
@@ -37,7 +38,7 @@
 ## 二、帳本與帳本操作
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | eece17a0f0e6 | — |
+| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | 7a8bd5a03b0f | — |
 | `governance/registry_chain.txt` | 帳本逐列鏈式雜湊 | **現行** | bb15b585c528 | — |
 | `governance/FREEZE.sha256` | 帳本前綴與鏈的錨點（累加凍結） | **現行** | 59c2b09ae543 | — |
 | `governance/gov03_registry.py` | 帳本程式：append_rows、verify、tail() | **現行**（不改） | 2e87bd1600ea | — |
@@ -83,8 +84,9 @@
 | `governance/CLOSE_R2008_FULL_DRAFT.txt` | R2008-FULL 結案列草稿 r2 | 已入帳＝帳本序 446（以帳本為準） | 592523872338 | — |
 | `governance/N04_CLOSE_PREREQ.txt` | N04 結案前置清單 r2 | 已結案＝帳本序 448（以帳本為準） | a0209b741da0 | — |
 | `governance/CLOSE_N04_DRAFT.txt` | N04 結案列與驗證窗補列草稿 | 已入帳＝帳本序 448；驗證窗補 8a 列 | 91d57b64a177 | — |
-| `governance/LEDGER_FREEZE_0115_DRAFT.txt` | 1/15 起帳本凍結決策列草稿 r2（稽核部必改 4 處已改） | 草稿（12-28 例會後由總監記） | 7308a9082df2 | — |
-| `governance/UNAUDITED_TRIALS_BACKLOG.txt` | 舊題（序 1～382）尚未盤點的試驗數清單與量級估計 | 現行（只列不入帳） | 2e1c5364f907 | — |
+| `governance/LEDGER_FREEZE_0115_DRAFT.txt` | 1/15 起帳本凍結決策列草稿 r3（凍結止於登記期限、不延長；100 格門檻改甲乙兩案；凍結期不入備註列） | 草稿（12-28 例會後由總監記） | d80ccfeaca77 | 取代 r2 7308a9082df2 |
+| `governance/CORR_LONG_EVOLUTION_DRAFT.txt` | LONG 演化線七題未計試驗數更正列草稿 r3 | 已入帳＝帳本序 449～455（D-414、D-415） | 627e7502892f | 取代 r1 594bf5073398、r2 24a10e3bfe9d |
+| `governance/UNAUDITED_TRIALS_BACKLOG.txt` | 舊題（序 1～382）尚未盤點的試驗數清單與量級估計 r2（扣掉已入帳的 LONG 七題；剩餘 N_upper ＋900～＋2,900、正式 N ＋60～＋460，治理組估計） | 現行（只列不入帳） | 7961bec0182a | 取代 r1 2e1c5364f907 |
 | `governance/M_MCS_TRIALS_OPINION.txt` | M-MCS 試驗數核定意見 | 只供追溯（M-MCS 不立題，D-408 ②） | c2537c55009d | — |
 | `governance/N6547_OCCURRENCES_20261225.txt` | 「6,547」字樣出現位置清單（要改 9、草稿 6、不改 45） | 交資料整理員；更正列入帳完成後一次更新為最終帳尾 | 807e2797da04 | — |
 | `governance/MT_SUPPLEMENT_v3_PATHSET.txt` | （同第一節）路徑組計數界線 | **現行**（D-403 ①） | f28c6e90696f | — |
@@ -148,14 +150,15 @@
 | `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4q | 草稿或參考（以 DECISIONS 為準） | 9e69f4ed228f | — |
 | `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（第三十二節 v0.4q） | 草稿或參考（以 DECISIONS 為準） | b9a931ee5cea | — |
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | 2552d5016216 |  |
-| `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準） | 2bc85eab067d |  |
+| `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
+| `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r1（負責職位、期限、現況、卡在哪、關鍵路徑） | 草稿或參考（以 DECISIONS 為準） | a22f4bea0826 | 接續 GOV07c_REMAINING 甲～戊節 |
 | `governance/GOV07c_AMEND_SPEC.txt` | 補列包規格 | 草稿或參考（以 DECISIONS 為準） | 04e1d5b0ee11 |  |
 | `governance/GOV07c_PARAMS.json` | σ*、h₀、h_V 凍結參數 | 草稿或參考（以 DECISIONS 為準） | 0536222b76e3 |  |
 | `governance/GOV07c_PENDING_RESOLUTION.txt` | 待定處的擬定案文字 | 草稿或參考（以 DECISIONS 為準） | bdb7d11e9bde |  |
 | `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（第 24 項：試驗次數補計、通過機率不變） | 草稿或參考（以 DECISIONS 為準） | 66538a26809a | — |
-| `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 | 草稿（供總監 1/8 前使用） | 8b41926f5c48 | — |
+| `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r3（帳尾序 455：6,860、16,056） | 草稿（供總監 1/8 前使用；r3 待稽核部核差異） | e1ac44d78adc | 取代 r2 |
 
-## 八、決策索引 D-360～D-411（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
+## 八、決策索引 D-360～D-415（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
 | 編號 | 日期 | 開頭摘句 |
 |---|---|---|
 | D-360 | 2026-12-24 | R2008 乾跑驗收結果（台北 22:05 執行；agents/r2008_redo/K_CHECKS_k1k2.json 23a90cbe2079…、RUN_LOG.jsonl，… |
@@ -210,6 +213,10 @@
 | D-409 | 2026-12-25 | ① N04 結案入帳：序 448 N04-CLOSE（計入 0；結論不通過；commit 663eb84f），帳尾 N 6,818、N_upper 15,419（已知下界）不變，帳… |
 | D-410 | 2026-12-25 | ① 前推監測線每週健康檢查表規格生效：governance/FORWARD_LINES_HEALTH_SPEC.txt r3（sha256 9aa89bf652ae05249ad0… |
 | D-411 | 2026-12-25 | 核准把 1/13 處置狀態確認提示換上正式程式 xq_scripts/site/make_guide.py 與 owner_orders.py（修改稿 agents/trading… |
+| D-412 | 2026-12-25 | 補記與更正（文件整理員 agents/docs_index/INDEX_ISSUES.md 第 9.4 節，commit 3028dfd3 … |
+| D-413 | 2026-12-25 | ① 裁定稽核部與治理組的分歧（稽核部例會書面意見 agents/meetings/2026-12-28/opinions/mon.md，co… |
+| D-414 | 2026-12-25 | 現行規則演化線 LONG 七題（LONG-S17、S45、S46、S47、S48、S10、S20）未計試驗數的核定與裁定（稽核部 agent… |
+| D-415 | 2026-12-25 | 更正 D-414 ②（一）的明文（稽核部 agents/mon_gov07c/MON_LONG_EVOLUTION_R2_CHECK.txt… |
 
 ## 七、怎麼用這份索引
 - 要計試驗數：讀 MT_SPEC v1.3 第 2.7 節 → MT_SUPPLEMENT_v3 戊節 → 帳本前例（用 gov03_registry.tail() 讀帳尾）。
