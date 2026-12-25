@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """C4-B 健康檔小程式（D-416 ②；規格 governance/FORWARD_LINES_HEALTH_SPEC.txt r3 第四節 4、D-410）。
-r2：依稽核部 agents/mon_gov07c/MON_FWD_HEALTH_R2_AND_C4B_TOOL.txt 第三節必改 3 處與建議修改。草稿：稽核部看過才用。
+r2：依稽核部 agents/mon_gov07c/MON_FWD_HEALTH_R2_AND_C4B_TOOL.txt 第三節必改 3 處與建議修改；稽核部已核過（MON_C4B_HEALTH_R2_CHECK.txt，commit e14e2f78）。
+r3：加一道「--through 早於台北當月就拒跑」（MON_C4B_HEALTH_R2_CHECK 建議 1）。
 
 做什麼：每月寫 C4-B 訊號帳時，由本程式**自己組指令**、固定執行已核准的 agents/c4b/tools/c4b_signal.py（F 段），
   只記那一次「成功或失敗」，寫 governance/forward_health/HEALTH/C4-B.json（七個欄位，不多不少）。
@@ -14,7 +15,7 @@ r2：依稽核部 agents/mon_gov07c/MON_FWD_HEALTH_R2_AND_C4B_TOOL.txt 第三節
   例：python3 -I -B agents/c4b/tools/c4b_health.py -- --through 2027-01 --calendar <日曆版本檔> --t3 fixed --as-of 2027-01-05
   c4b_signal.py 的參數只准下列旗標，須**逐字相等**、一律以「旗標 值」兩個分開的字給（不接受縮寫、不接受「旗標=值」）：
     --through、--calendar、--t3、--as-of、--unfetched、--halt-days（各至多一次）；--attest、--disclosed（可重複）。
-    --through、--calendar、--t3 必給。值不得以「-」開頭。其餘任何字（含 --dry、--dr、--segment、--ledger、--vintage、--approval…）一律拒跑。
+    --through、--calendar、--t3 必給；--through 須為 YYYY-MM，且不得早於執行當時的台北年月（防止忘了改月份而只重算舊月、做出假綠燈）。值不得以「-」開頭。其餘任何字（含 --dry、--dr、--segment、--ledger、--vintage、--approval…）一律拒跑。
   --manifest 可不給（MANIFEST_D 是評估時才用的延伸資料；寫訊號帳用不到）：
     不給 → MANIFEST 鏈頭 null、檔名與 sha256 為空陣列，成功與否只看結束碼；
     有給 → 須在 research/tw_stock_selection 之內、檔名以 MANIFEST 開頭；讀不到則記失敗並回傳非 0（6）。
@@ -72,8 +73,8 @@ def approved_signal_sha(approval=APPROVAL):
     raise Refuse('CODE_C4B.sha256 沒有 c4b_signal.py 這一列')
 
 
-def validate_signal_args(args):
-    """逐字允許清單；回傳原樣的參數串列。"""
+def validate_signal_args(args, now=None):
+    """逐字允許清單；回傳原樣的參數串列。now（台北）給時另核 --through 不早於當月。"""
     if len(args) % 2:
         raise Refuse('參數須成對（旗標 值）')
     seen = {}
@@ -89,6 +90,15 @@ def validate_signal_args(args):
     miss = [f for f in REQUIRED if f not in seen]
     if miss:
         raise Refuse('缺必給旗標：' + '、'.join(miss))
+    thr = args[args.index('--through') + 1]
+    try:
+        ty, tm = (int(x) for x in thr.split('-'))
+        if len(thr) != 7 or not 1 <= tm <= 12:
+            raise ValueError
+    except ValueError:
+        raise Refuse('--through 須為 YYYY-MM')
+    if now is not None and (ty, tm) < (now.year, now.month):
+        raise Refuse('--through 早於台北當月（忘了改月份？只會重算舊月）')
     return list(args)
 
 
@@ -185,6 +195,7 @@ def parse_own(own):
 
 def main(argv=None, now=None, runner=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    now = now or datetime.datetime.now(TZ)
     try:
         if '--' in argv:
             k = argv.index('--'); own, sig = argv[:k], argv[k + 1:]
@@ -200,7 +211,7 @@ def main(argv=None, now=None, runner=None):
                 raise Refuse('正式執行不得給 --out（固定寫 HEALTH/C4-B.json）')
             if sig is None:
                 raise Refuse('缺「--」與 c4b_signal.py 的參數')
-            sig = validate_signal_args(sig)
+            sig = validate_signal_args(sig, now.astimezone(TZ))
             if sha256_file(SIGNAL) != approved_signal_sha():
                 raise Refuse('c4b_signal.py 的 sha256 與 CODE_C4B.sha256 不符')
             out = os.path.join(HEALTH_DIR, LINE + '.json')
@@ -218,7 +229,6 @@ def main(argv=None, now=None, runner=None):
             code = int(run(cmd))
         except OSError:
             code = 127
-    now = now or datetime.datetime.now(TZ)
     obj, unreadable = build(code, o['manifest'], previous_success(out), now)
     if not write_checked(obj, out, load_checker()):
         return 4

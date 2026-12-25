@@ -40,7 +40,7 @@ check('指令由程式自己組：python -I -B c4b_signal.py ＋ 原樣參數',
       calls[-1][1:4] == ['-I', '-B', CH.SIGNAL] and calls[-1][4:] == GOOD and os.path.basename(calls[-1][3]) == 'c4b_signal.py')
 
 # 2 子程序非 0 → 失敗、沿用最後成功時間、結束碼原樣
-rc = CH.main(['--'] + GOOD, now=now + datetime.timedelta(days=30), runner=runner(3))
+rc = CH.main(['--'] + GOOD, now=now + datetime.timedelta(days=20), runner=runner(3))
 o = json.load(open(formal(), encoding='utf-8'))
 check('結束碼 3 → 失敗、最後成功時間沿用、回傳 3', rc == 3 and o['成功或失敗'] == '失敗' and o['最後成功時間'] == '2027-01-05T14:00:00+08:00')
 
@@ -58,8 +58,15 @@ bad_cases = {
     '--ledger（不在清單）': ['--'] + GOOD + ['--ledger', 'x.csv'],
     '缺 --': GOOD,
 }
+bad_cases['--through 早於台北當月（2026-12 於 2027-01-05）'] = ['--', '--through', '2026-12', '--calendar', 'c', '--t3', 'fixed']
+bad_cases['--through 格式不符'] = ['--', '--through', '2027-1', '--calendar', 'c', '--t3', 'fixed']
 res = {k: CH.main(v, now=now, runner=runner(0)) for k, v in bad_cases.items()}
 check('拒跑（結束碼 5、不執行子程序）：' + '、'.join(bad_cases), all(v == 5 for v in res.values()) and len(calls) == n0)
+
+rc_feb = CH.main(['--', '--through', '2027-02', '--calendar', 'c', '--t3', 'fixed'], now=datetime.datetime(2027, 2, 3, 9, 0, tzinfo=CH.TZ), runner=runner(0))
+rc_jan_in_feb = CH.main(['--', '--through', '2027-01', '--calendar', 'c', '--t3', 'fixed'], now=datetime.datetime(2027, 2, 3, 9, 0, tzinfo=CH.TZ), runner=runner(0))
+check('--through＝當月可跑；2 月仍給 2027-01 → 拒跑', rc_feb == 0 and rc_jan_in_feb == 5)
+n0 = len(calls)
 
 # 4 程式雜湊不符 → 拒跑
 fake = os.path.join(tmp, 'c4b_signal.py'); open(fake, 'w').write('# 不是核准版\n')
