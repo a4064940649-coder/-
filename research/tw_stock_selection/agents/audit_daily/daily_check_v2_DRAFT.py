@@ -52,16 +52,30 @@ def judge(res, ref, nav_site, nav_new):
     import pandas as pd
     f = dict(official_2019_cagr='', trades='', nav_diff_max='', paths_median='', trades_all='', official_full_cagr='')
     note, ok = [], True
-    # 逐日淨值
+    # 逐日淨值（MON_DAILY_CHECK_V2_REVIEW 必改 2：空值位置、非數字欄、沒有數字欄都要核；v1 會跳過空值）
     same_shape = nav_site.shape == nav_new.shape and list(nav_site.columns) == list(nav_new.columns)
+    dmax = float('nan')
     if same_shape:
-        num = [c for c in nav_site.columns if pd.api.types.is_numeric_dtype(nav_site[c])]
-        dmax = float((nav_site[num] - nav_new[num]).abs().max().max()) if num else 0.0
+        num = [c for c in nav_site.columns if pd.api.types.is_numeric_dtype(nav_site[c]) and pd.api.types.is_numeric_dtype(nav_new[c])]
+        oth = [c for c in nav_site.columns if c not in num]
+        if not num:
+            note.append('淨值檔沒有數字欄'); ok = False
+        else:
+            na_a, na_b = nav_site[num].isna().to_numpy(), nav_new[num].isna().to_numpy()
+            if (na_a != na_b).any():
+                note.append('淨值空值位置不同（%d 格）' % int((na_a != na_b).sum())); ok = False
+            dmax = float((nav_site[num] - nav_new[num]).abs().max().max())
+            if dmax != dmax: dmax = 0.0 if na_a.all() else dmax      # 全部是空值時 max 為 NaN；已由上一條判 FAIL
+            if dmax != 0:
+                note.append('逐日淨值差 %s（期望 0）' % dmax); ok = False
+        for c in oth:
+            a_c, b_c = nav_site[c].astype(object).where(nav_site[c].notna(), None), nav_new[c].astype(object).where(nav_new[c].notna(), None)
+            bad = int((a_c.to_numpy() != b_c.to_numpy()).sum())
+            if bad:
+                note.append('非數字欄 %s 有 %d 列不同' % (c, bad)); ok = False
     else:
-        dmax = float('nan'); note.append('淨值檔形狀不同'); ok = False
+        note.append('淨值檔形狀不同'); ok = False
     f['nav_diff_max'] = dmax
-    if same_shape and dmax != 0:
-        note.append('逐日淨值差 %s（期望 0）' % dmax); ok = False
     # 四項數字＋總筆數：逐鍵讀，缺鍵判 FAIL
     missing = []
     base = ['strats', STRAT]
@@ -119,15 +133,18 @@ def site_checks(site_dir):
 
 
 def append_log(log, row):
-    """舊列不改寫；表頭是舊的就只改寫第一行表頭（新欄在最後），再附加。"""
+    """舊列不改寫（位元組原樣保留，含 CRLF）；表頭是舊的就只換第一行表頭（新欄在最後），再附加。"""
     if log.exists():
-        lines = log.read_text(encoding='utf-8').split('\n')
-        head = next(csv.reader([lines[0]]))
+        raw = log.read_bytes()
+        i = raw.find(b'\n')
+        first = raw if i < 0 else raw[:i]
+        eol = b'\r\n' if first.endswith(b'\r') else b'\n'
+        head = next(csv.reader([first.rstrip(b'\r').decode('utf-8')]))
         if head != FIELDS:
             if head != FIELDS[:len(head)]:
                 raise SystemExit('log.csv 表頭和預期不同，拒寫：%s' % head)
-            lines[0] = ','.join(FIELDS)
-            log.write_text('\n'.join(lines), encoding='utf-8')
+            rest = b'' if i < 0 else raw[i + 1:]
+            log.write_bytes(','.join(FIELDS).encode('utf-8') + eol + rest)
         new = False
     else:
         new = True
@@ -137,8 +154,10 @@ def append_log(log, row):
         w.writerow(row)
 
 
+TRIAL = True        # 草稿試跑：備註前加「v2 試跑」（MON 要求）；換上正式檔時改為 False
+
+
 def main():
-    import pandas as pd
     HERE = Path(__file__).resolve().parent
     AG = HERE.parent
     SITE = Path('/home/user/-/xq_scripts/site')
@@ -147,6 +166,7 @@ def main():
     row = {k: '' for k in FIELDS}; row.update(date=today, result='FAIL')
     note, ok, secs = [], False, 0
     try:
+        import pandas as pd                      # MON 必改 3：放進 try，套件不見時也會留下一列 FAIL
         TMP.mkdir(parents=True, exist_ok=True); (TMP / 'site').mkdir(exist_ok=True); (TMP / 'out').mkdir(exist_ok=True)
         src = (AG / 'official_nav' / 'run_official.py').read_text(encoding='utf-8')
         src = src.replace("HERE = Path(__file__).resolve().parent", f"HERE = Path({str(AG / 'official_nav')!r})")
@@ -174,7 +194,7 @@ def main():
     except Exception as e:                       # 任何例外都寫一列 FAIL，不讓紀錄消失
         ok = False; note.append('檢查程式例外：%s: %s' % (type(e).__name__, str(e)[:200].replace('\n', ' ')))
     row['result'] = 'PASS' if ok else 'FAIL'
-    row['note'] = ('%ds ' % secs) + '；'.join(note)
+    row['note'] = ('v2 試跑 ' if TRIAL else '') + ('%ds ' % secs) + '；'.join(note)
     append_log(HERE / 'log.csv', row)
     print(json.dumps(row, ensure_ascii=False))
     shutil.rmtree(TMP, ignore_errors=True)

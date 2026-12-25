@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""daily_check_v2_DRAFT.judge 與 append_log 的驗收（MON_DAILY_CHECK_SPEC.txt 的 6 個情形＋紀錄表頭）。只用假資料，不跑正式管線。
+"""daily_check_v2_DRAFT.judge 與 append_log 的驗收（MON_DAILY_CHECK_SPEC.txt 的 6 個情形＋紀錄表頭；MON_DAILY_CHECK_V2_REVIEW 必改 1、2 的測試）。只用假資料，不跑正式管線。
 用法：python3 -I -B test_daily_check_v2.py"""
 import sys, copy, csv, tempfile
 from pathlib import Path
@@ -54,16 +54,34 @@ res, ref, a, b = fake(); del res['strats']
 f, ok, note = D.judge(res, ref, a, b)
 check('8 整個 strats 不見 → FAIL、不當掉', not ok and any('缺鍵' in n for n in note))
 
+res, ref, a, b = fake(); b.loc[1, 'nav'] = float('nan')
+f, ok, note = D.judge(res, ref, a, b)
+check('10 新淨值有一天是空值 → FAIL（v1 會跳過而判 PASS）', (not ok) and any('空值位置不同' in n for n in note))
+
+res, ref, a, b = fake(); b.loc[2, 'date'] = '2026-12-04'
+f, ok, note = D.judge(res, ref, a, b)
+check('11 日期欄有一列不同 → FAIL', (not ok) and any('非數字欄 date' in n for n in note))
+
+res, ref, a, b = fake(); a = a[['date']]; b = b[['date']]
+f, ok, note = D.judge(res, ref, a, b)
+check('12 沒有數字欄 → FAIL', (not ok) and any('沒有數字欄' in n for n in note))
+
 with tempfile.TemporaryDirectory() as td:
     log = Path(td) / 'log.csv'
-    old = 'date,official_2019_cagr,trades,nav_diff_max,paths_median,site_total_ok,exright_ok,last_day,result,note\n2026-12-25,48.86,381,0.0,46.42,1,,2026-12-24,PASS,"69s 舊列"\n'
-    log.write_text(old, encoding='utf-8')
+    old = ('date,official_2019_cagr,trades,nav_diff_max,paths_median,site_total_ok,exright_ok,last_day,result,note\r\n'
+           '2026-12-24,48.86,381,0.0,46.42,1,,2026-12-23,PASS,"12s 舊列 CRLF"\r\n'
+           '2026-12-25,48.86,381,0.0,46.42,1,,2026-12-24,PASS,"69s 舊列"\r\n').encode('utf-8')
+    log.write_bytes(old)
     row = {k: '' for k in D.FIELDS}; row.update(date='2026-12-26', result='PASS', trades=381, trades_all=389, official_full_cagr=34.46)
     D.append_log(log, row)
-    rows = list(csv.DictReader(open(log, encoding='utf-8')))
-    check('9 舊表頭 → 只補表頭、舊列不變、新列欄位對齊', len(rows) == 2 and rows[0]['note'] == '69s 舊列' and rows[0]['trades_all'] in ('', None)
-          and rows[1]['trades_all'] == '389' and rows[1]['official_full_cagr'] == '34.46'
-          and log.read_text(encoding='utf-8').split('\n')[1] == old.split('\n')[1])
+    raw = log.read_bytes()
+    old_rest = old[old.index(b'\n') + 1:]
+    rows = list(csv.DictReader(open(log, encoding='utf-8', newline='')))
+    check('9 舊表頭 → 只換第一行；舊列位元組不變（含 CRLF）；新列欄位對齊',
+          raw.split(b'\r\n', 1)[0] == ','.join(D.FIELDS).encode() and raw[len(','.join(D.FIELDS)) + 2:].startswith(old_rest)
+          and len(rows) == 3 and rows[0]['note'] == '12s 舊列 CRLF' and rows[2]['trades_all'] == '389' and rows[2]['official_full_cagr'] == '34.46')
+    D.append_log(log, row)
+    check('9b 表頭已是新的 → 不再改寫，只附加', log.read_bytes().startswith(raw) and len(list(csv.DictReader(open(log, encoding='utf-8', newline='')))) == 4)
 
 n_ok = sum(ok for _, ok in R)
 print('%d／%d 通過' % (n_ok, len(R)))
