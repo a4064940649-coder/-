@@ -33,7 +33,11 @@
 - test_owner_tools.py：新舊樹都是 50 項通過、0 項失敗，輸出逐字相同。
   - 第三段「讀正式 state/owner」在暫存樹裡改讀放在暫存樹 state/owner 的**假帳戶檔**（case1 的那份）。正式帳戶資料夾沒有讀。
 - test_disposal_alert.py：新舊都 OK。
-- test_live_tr.py：新舊都在同一處失敗，因為暫存樹缺它要讀的網站狀態檔。它不 import make_guide.py 和 owner_orders.py，跟這次修改無關。要在完整環境跑的話，請工程在換上時照常跑一次。
+- test_live_tr.py：
+  - 第一次新舊都缺網站淨值檔 navs_official.csv.gz：暫存樹當時只複製了 *.py。
+  - 補上公開的網站淨值檔 navs_*.csv.gz、帶日 K 倉庫參數重跑：新樹「全部通過」；舊樹先跑，跑超過 600 秒被逾時中止，結束碼 124，沒有得出結果。
+  - 這支測試不 import make_guide.py 或 owner_orders.py，跟這次修改無關。舊樹逾時判斷是因為先跑時 git 讀取還沒有快取，讀日 K 很慢，不是失敗。
+  - 換上時請工程在完整環境照常跑一次。
 
 ## 下一步
 
