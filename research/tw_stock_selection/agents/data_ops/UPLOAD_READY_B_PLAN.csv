@@ -1,0 +1,7 @@
+批次,內容,來源路徑,原始大小（位元組）,原檔數,預估分割檔數（每檔4500000）,預估提交數,目的資料夾（倉庫改私人後）,核對依據,前提
+B1,正式管線面板快取（panel_cs.npz e50_ohlc.csv innov.npz）,/tmp/claude-0/-home-user--/4a4e211a-f98b-5aa5-8802-26f871eea688/scratchpad/offfix/cache,102768484,3,23,1,raw/private/engine_cache/offfix_20261124/,panel 650079605913 e50_ohlc 2947eaebd94b innov f8ab8d4c0d35（序410）,倉庫已改私人
+B2,封存clone的.git（HEAD 7c1ae6d5；舊3223a61已取不回）,raw/jb7k6295r7-bot_tw-stock-data/.git,227555484,pack＋refs,51,1,raw/private/clone_archive/tw-stock-data_7c1ae6d5/,git rev-parse HEAD＝7c1ae6d571cb；offfix_daily_blobs_upto_20261124.tsv 2897 個 blob 都能 cat-file；rebuild 後 panel 650079605913,倉庫已改私人
+B3,短期面板parquet＋screener附加檔＋官方快照derived,S1/panel S1/scr_extra raw/official_snapshots/derived,159052635,16,36,1,raw/private/engine_cache/short_panel/、raw/private/screener_extra/、raw/private/official_derived/,打包時產生 FILES.sha256；panel 對 DATA_MASTER_HASHES 37df2c338017,倉庫已改私人
+B6,期交所原檔與表（raw tables github_secondary）,重抓後 raw/ext_taifex/,約362000000,約1327,約81,2,raw/private/taifex/<抓取日>/,raw/ext_taifex/SHA256SUMS.txt（1270檔，舊年度檔應相同）與 tables/manifest.json,總監通知才重抓；產品擁有者另決定期交所資料可否放私人倉庫
+B7,外資持股上游 upstream_tsd（255檔）,重抓後 raw/ext_ownership/upstream_tsd/,約186000000,255,約42,1,raw/private/ownership_upstream/<上游HEAD>/,raw/ext_ownership/SHA256SUMS_20261225.txt 的 255 列；不同者逐檔列出,總監通知才重抓
+不做,s75/s154 面板快取,S2（已消失，可重建）,約204000000,7,—,0,—,rebuild_s75_s154.py 1分鐘逐位元重建 77a6aeee7c54 e631a6710c2b 7f6df7de1034,—
