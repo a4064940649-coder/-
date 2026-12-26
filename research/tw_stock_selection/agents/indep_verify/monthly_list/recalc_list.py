@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """每月換股名單獨立重算（不匯入、不參考 make_list.py；規則只取自 README 與 FINDINGS 文字）。
 
-用法：python3 -I -B recalc_list.py --month 2026-12 --holdings 3311,4938,2480,1802 [--rev-asof 2026-12-11T22:00] [--compare X.json]
+用法：python3 -I -B recalc_list.py --month 2026-12 --holdings 3311,4938,2480,1802 [--compare X.json]
+營收只用「訊號日台北 22:00」以前首見的（可用 --rev-asof 改）。首見紀錄的檔名是台北時間。
+保險／金控股的 15 日期限不另外遮蔽：raw/rev_deadline_exceptions/README.md 寫明實盤不讀 ins15_list.csv，
+截止前看得到就算、看不到就沒有分數。--ins15-mask 只供查差異。
 --month 是換股月份（2026-12 用 2026-11 營收）。結果印到螢幕；不寫任何檔、不下單、不主動 fetch。
 退出碼：0 完成；2 資料不足（不出名單）；3 有 --compare 而且不相符。
 """
@@ -27,6 +30,8 @@ class Repo:
     def __init__(self, path):
         self.path = path
         self.head = self.git("rev-parse", "HEAD").decode().strip()
+        t = int(self.git("log", "-1", "--format=%ct", self.head))
+        self.time = dt.datetime.fromtimestamp(t, dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%dT%H:%M")  # 台北
 
     def git(self, *a, inp=None):
         # 關掉自動整理，避免讀取時順手重整別人的 clone
@@ -84,7 +89,7 @@ def signal_date(days, month, rev_month):
     return after[1], (after[2] if len(after) > 2 else None)
 
 
-def load_revenue(repo, rev_month, asof):
+def load_revenue(repo, rev_month, asof, rev_file=None):
     """千元。基底檔（只到 2026-09）＋公開資訊觀測站彙總表補後面月份；同月上市優先；<=0 當缺值。"""
     rev, base_twse = {}, {}
     need = {add_month(rev_month, -k) for k in range(37)}
@@ -110,6 +115,10 @@ def load_revenue(repo, rev_month, asof):
                 txt = repo.read([p])[p]
             except RuntimeError as e:
                 short(str(e))
+            if rev_file and m == rev_month and mk == "twse":
+                op = gzip.open if rev_file.endswith(".gz") else open
+                with op(rev_file, "rt", encoding="utf-8-sig") as f:
+                    txt = f.read()
             for r in rows(txt):
                 v = num(r["當月營收"])
                 rev[(r["stock_id"], m)] = v
@@ -119,7 +128,11 @@ def load_revenue(repo, rev_month, asof):
         if cover[m] < 0.95:
             short(f"{m} 上市營收只涵蓋基底檔公司的 {cover[m]:.1%}（要 95%）")
         m = add_month(m, 1)
-    late, revised = [], []
+    late, revised, lag = [], [], []
+    if asof and not repo.git("ls-tree", repo.head, f"data/meta/revenue_seen/{rev_month}").strip():
+        if rev_month >= "2026-09":                       # 首見紀錄從 2026-09 營收開始有，之後沒有就是資料缺
+            short(f"倉庫沒有 {rev_month} 的營收首見紀錄，無法照截止時間判斷")
+        asof = None
     if asof:                                             # 當時看得到的營收（檔名是台北時間）
         d = f"data/meta/revenue_seen/{rev_month}"
         cut = asof.replace(":", "")
@@ -140,7 +153,19 @@ def load_revenue(repo, rev_month, asof):
                 if first[c][1] != rev[(c, mm)]:
                     revised.append(c)
                 rev[(c, mm)] = first[c][1]
-    return {k: v for k, v in rev.items() if v is not None and v > 0}, cover, late, revised
+        # 首見紀錄和彙總表由上游兩個不同排程更新，彙總表可能慢；截止前已首見、彙總表還沒有的照規則要算
+        lag = sorted(c for c in first if first[c][0] <= cut and (c, rev_month) not in rev) if rev_month in cover else []
+        if not rev_file:
+            for c in lag:
+                rev[(c, rev_month)] = first[c][1]
+    return {k: v for k, v in rev.items() if v is not None and v > 0}, cover, late, revised, lag, asof
+
+
+def ins15_codes(rev_month):
+    """適用次月 15 日營收期限的公司（raw/rev_deadline_exceptions/ins15_list.csv）。"""
+    with open(f"{TW}/raw/rev_deadline_exceptions/ins15_list.csv", encoding="utf-8-sig") as f:
+        return {r["code"] for r in csv.DictReader(f)
+                if r["start_month"] <= rev_month and (not r["end_month"] or rev_month <= r["end_month"])}
 
 
 def surge(rev, code, rev_month):
@@ -204,7 +229,11 @@ def main():
     ap.add_argument("--month", required=True, help="換股月份 YYYY-MM")
     ap.add_argument("--holdings", default="", help="目前持股代號，逗號分隔（不含 0050）")
     ap.add_argument("--repo", default="/tmp/claude-0/s/487935851133/scratchpad/tsd")
-    ap.add_argument("--rev-asof", help="只用這個台北時間以前看得到的營收，例 2026-12-11T22:00")
+    ap.add_argument("--rev-asof", default="signal",
+                    help="營收截止的台北時間；預設訊號日 22:00；可給 2027-01-12T20:00；latest＝不截止")
+    ap.add_argument("--rev-file", help="查差異用：最新月份的上市彙總表改讀這個檔（.csv 或 .csv.gz）")
+    ap.add_argument("--ins15-mask", action="store_true",
+                    help="查差異用：照正式回測引擎，把 15 日期限的保險／金控股當月分數一律遮掉（實盤名單沒有這條，預設關）")
     ap.add_argument("--compare", help="拿別人的名單 JSON 來比（s18_live_list/lists 的格式）")
     ap.add_argument("--json", action="store_true", help="改印 JSON")
     a = ap.parse_args()
@@ -216,7 +245,16 @@ def main():
     i = alldays.index(sig)
     days = alldays[i - LOOKBACK:i + 1]
     ex, red, ev_diff = load_events(repo, days[0], sig)
-    rev, cover, late, revised = load_revenue(repo, rev_month, a.rev_asof)
+    asof = {"signal": sig + "T22:00", "latest": None}.get(a.rev_asof, a.rev_asof)
+    if asof and not re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d$", asof):
+        ap.error("--rev-asof 要寫成 2027-01-12T22:00（台北時間）、signal 或 latest")
+    rev, cover, late, revised, lag, asof = load_revenue(repo, rev_month, asof, a.rev_file)
+
+    ins15 = ins15_codes(rev_month)
+    d15 = [d for d in alldays if d >= a.month + "-15"]
+    if a.ins15_mask and (not d15 or sig < d15[0]):
+        for c in ins15:
+            rev.pop((c, rev_month), None)
 
     S = {}
     extra = [exe] if exe else []
@@ -294,18 +332,36 @@ def main():
     keep = [z[0] for z in acts if z[2] == "續抱"]
     buys = [x for x in f1 if x["code"] not in keep][:BUY_TOP - len(keep)]
 
-    res = dict(commit=repo.head, month=a.month, rev_month=rev_month, sig_date=sig, exec_date=exe,
+    # 股池內沒有分數的，逐檔歸因：當月營收沒有（被截止遮蔽、還沒公布、<= 0）／過去 36 個月有缺月或 <= 0
+    no_now = sorted(x["code"] for x in pool if x["surge"] is None and (x["code"], rev_month) not in rev)
+    no_hist = sorted(x["code"] for x in pool if x["surge"] is None and (x["code"], rev_month) in rev)
+    lag = [c for c in lag if c in info]
+    late_tw = sorted(c for c in late if c in info)
+    late_pool = [c for c in late_tw if info[c]["pool"]]
+    res = dict(repo_time_taipei=repo.time, no_score_rev_missing=no_now, no_score_history=no_hist, rev_table_lag=lag,
+               rev_asof=asof, rev_masked_twse=late_tw, rev_masked_pool=late_pool, commit=repo.head, month=a.month, rev_month=rev_month, sig_date=sig, exec_date=exe,
                pool=len(pool), scored=len(scored), lma=len(lma), coverage=cover,
                top20=lma[:KEEP_TOP], f1=[x["code"] for x in f1], buys=[x["code"] for x in buys],
                sells=[z[0] for z in acts if z[2] == "賣出"], holds=keep, actions=acts)
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
-        print(f"資料 commit {repo.head[:12]}；換股月 {a.month}；營收 {rev_month}；訊號日 {sig}；執行日 {exe or '下一個交易日（日 K 還沒有）'}")
+        print(f"資料 commit {repo.head[:12]}（台北 {repo.time}）；換股月 {a.month}；營收 {rev_month}；訊號日 {sig}；執行日 {exe or '下一個交易日（日 K 還沒有）'}")
         print(f"股池 {len(pool)}、有 SURGE {len(scored)}、站上季線 {len(lma)}；營收涵蓋率 " +
               "、".join(f"{m} {v:.1%}" for m, v in cover.items()))
-        if a.rev_asof:
-            print(f"營收截到台北 {a.rev_asof}：當時還沒看到 {len(late)} 家 {sorted(late)[:15]}；事後更正 {len(revised)} 家 {sorted(revised)[:15]}")
+        print(f"沒有分數 {len(pool) - len(scored)} 檔＝當月營收沒有、≤ 0 或被遮蔽 {len(no_now)} 檔（15 日期限名單占 {len(ins15 & set(no_now))} 檔：{'、'.join(no_now) or '無'}）"
+              f"＋過去 36 個月營收不齊或 ≤ 0 的 {len(no_hist)} 檔")
+        if asof:
+            if repo.time < asof:
+                print(f"注意：倉庫快照（台北 {repo.time}）早於截止時間，實際只看得到快照以前的營收")
+            if lag:
+                print(f"首見紀錄已有、彙總表還沒有：{'、'.join(lag)}（" + ("本次照 --rev-file，不補" if a.rev_file else "已用首見數字補上；產生器只讀彙總表，會少這幾檔") + "）")
+            print(f"營收截止：台北 {asof}。截止前還沒看到而被遮蔽：上市 {len(late_tw)} 檔，其中在股池內 {len(late_pool)} 檔"
+                  f"（15 日期限名單占 {len(ins15 & set(late_pool))} 檔）：{'、'.join(late_pool) or '無'}")
+            print(f"事後更正、改用首見數字：{'、'.join(sorted(c for c in revised if c in info)) or '無'}")
+        else:
+            print("營收截止：不截止（用倉庫現在的完整營收，或該月沒有首見紀錄）")
+        print("15 日期限遮蔽（查差異用）：" + ("開" if a.ins15_mask else "關，同實盤產生器"))
         print("\n| 名次 | 代號 | 名稱 | SURGE | 站上季線 | 距季線 | 前 20 日漲幅 | 收盤 | 可買 |\n|---|---|---|---|---|---|---|---|---|")
         for x in lma[:KEEP_TOP + 5]:
             print(f"| {x['rank']} | {x['code']} | {x['name']} | {x['surge']:.3f} | 是 | {x['bias']:+.2%} | {x['ret20']:+.2%} | {x['close']} | {'是' if x in f1 else ''} |")
