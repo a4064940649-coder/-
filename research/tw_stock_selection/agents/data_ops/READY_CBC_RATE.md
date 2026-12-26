@@ -19,6 +19,7 @@ P
 
 抓到後先試轉檔（正式封包也用它；結束碼 4＝還沒有土地銀行 2026-12）：
 `python3 -I -B agents/data_ops/rate_convert.py $O/A13Rate.csv $O/A13Rate_2027-01.csv.gz --month 2027-01`
+從第二份利率包起，一律加 `--prev <上月的 A13Rate.csv.gz>`；不加時，少了舊月份程式不會說（稽核部 MON_PRE_AUDIT_FILL_CHECK.txt）。
 
 | 抓取日 | 網站回應 | sha256 前 12 碼 | 臺灣銀行 | 合庫、第一、華南 | 土地銀行 |
 |---|---|---|---|---|---|
