@@ -159,7 +159,7 @@
 | `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | ae0d4feea46b | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入） | e6aac9239067 | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
-| `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r5（第十一節營收檔名時區問題，待裁；第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | 1fde14c627d9 | 接續 GOV07c_REMAINING 甲～戊節 |
+| `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r5（第十一節營收檔名時區問題，待裁；第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | 581bd18d488a | 接續 GOV07c_REMAINING 甲～戊節 |
 | `governance/C4B_LEDGER_TIMING_NOTE.txt` | C4-B 訊號帳寫入時點查證 r3（登記 4.3 允許第 1 天先寫；r2 更正「未完成」會寫一列；第六節 R-12 停牌揭露欄查證與 D-423 裁定） | 參考（裁定見 D-421～D-423） | 90a0d0a26ccf | — |
 | `governance/EVALDATE_20271231_HOLIDAY_TABLE.txt` | 2027-12-31 休市：各題評估日條款對照表 r2 | 參考（裁定見 D-421 ④、D-422 ③④） | a0d0ec47d5c5 | — |
 | `governance/VMASK_CLASSIFICATION_NOTE.txt` | V_MASK 計數歸類現況與 D-415 不一致的說明 | 已由 D-417 更正 D-415（V_MASK 屬資料版本）；本檔只供追溯 | 6036c2a4e044 | — |
@@ -250,8 +250,8 @@
 | `agents/trading/2027-01/STEPS_2027-01-13.ERRATA_r2.md` | 上檔勘誤：處置提醒看兩次 | **現行** | 9b9d8c050f37 | 取代 ERRATA.md |
 | `agents/trading/2027-01/REBALANCE_0113_CHECKLIST_r3e.md` | 1/12～1/13 流程 | **現行**（D-419 ②） | 00cfc38feb08 | 取代 r3d |
 | `agents/trading/2027-01/FUNDING_PRIORITY_FOR_OWNER_r4.md` | 錢不夠時的兩題選項 | 已交產品擁有者，待回覆（1/8） | 25b9d0155825 | 取代 r3 |
-| `agents/trading/2027-01/OWNER_ONE_PAGE_0113.md` | 產品擁有者一頁 | 草稿（待稽核部核） | 0c8e56d7e4a2 | — |
-| `agents/trading/2027-01/REHEARSAL_0107.md` | 1/7 整體演練腳本與分工 | 草稿（待稽核部核） | 8fa3e3073c3a | — |
+| `agents/trading/2027-01/OWNER_ONE_PAGE_0113.md` | 產品擁有者一頁 | **現行**（稽核部已核；末次必改照文字改完） | 5fb34ec4c8fd | — |
+| `agents/trading/2027-01/REHEARSAL_0107.md` | 1/7 整體演練腳本與分工 | **現行**（稽核部已核；末次必改照文字改完） | a82ea0d09c56 | — |
 
 ## 七、怎麼用這份索引
 - 要計試驗數：讀 MT_SPEC v1.3 第 2.7 節 → MT_SUPPLEMENT_v3 戊節 → 帳本前例（用 gov03_registry.tail() 讀帳尾）。
