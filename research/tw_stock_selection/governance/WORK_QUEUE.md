@@ -98,8 +98,8 @@
 - [x] A 時區重鎖後的文字更新（D-438 ①）— 登記草稿 v0.4u、規則文字檔 v0.3h、RUNBOOK_FORWARD；已核
 - [x] B 規則文字檔其餘 D-246 以後條文（01-15 前）— 三批都已寫（v0.3k 1a4547158、v0.3l ae784fef7、v0.3m 篩查對照）；稽核部必改 1 處已改成 v0.3n，稽核部已核（909a7f5e0）
 - [x] A 封存原檔不進公開倉庫的乙案條文（D-449 ②，01-08 前）— governance/GOV07c_ARCHIVE_OPTION_B.txt r2 稽核部已核（9d0128778）、D-450 照准；r3 加備份紀錄、r4 填備份位置與甲案備份條款（D-452）；r5 稽核部已核（40638280a）、備份方案已核並生效（d686a79a7）；01-12 12:00 倉庫仍公開才寫入登記草稿與 20.17
-- [ ] A GOV07b 補件（OPEN_ITEMS 第 23 項）— governance/GOV07b_SUPPLEMENT.txt r1（c19892451），待稽核部核
-- [ ] A N_FWD 逐題重核 — governance/GOV07c_NFWD_RECHECK.txt r1，待稽核部核；對不上或沒規定的 9 項，4 件要總監裁
+- [ ] A GOV07b 補件（OPEN_ITEMS 第 23 項）— governance/GOV07b_SUPPLEMENT.txt r2，稽核部必改 2 處已改，差異待核
+- [ ] A N_FWD 逐題重核 — governance/GOV07c_NFWD_RECHECK.txt r2，必改 3 處已改、D-454 已裁（650 改 652）；登記草稿 v0.4z1 的 7.1 (d) 已同步；差異待核
 - [ ] C 舊題未計試驗數盤點（登記後入帳）
 - [ ] 每週把本檔已完成的項目歸檔
 
