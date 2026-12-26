@@ -192,7 +192,7 @@
 ## 產品擁有者實際帳戶流程（2026-12-04；`owner_orders.py`、`owner_fills.py`，只產生檔案、不下單）
 解決 eng_dryrun_2026-12 issues I06（零股掛價）與 I08（1 月起要用他自己的實際持股出名單）。和網站的策略模擬帳戶（`segments.csv`、`holdings_after_*.csv`）完全分開，互不影響；選股與配置沿用 `make_list.py` 的 `compute()`／`plan()`，沒有改任何既有程式。
 - **資料夾 `state/owner/`**（只記代號、股數、價格、日期、現金；不放姓名、帳號、券商）：
-  `account_init.json`（起始：空手、現金 1,000,000）、`account.json`＋`holdings.csv`（目前帳戶狀態，`owner_fills.py` 產生）、`fill_log_template.csv`（成交紀錄空白範本，複製成 `fill_log.csv` 再填）、
+  `account_init.json`（起始：空手、現金 ［已遮］）、`account.json`＋`holdings.csv`（目前帳戶狀態，`owner_fills.py` 產生）、`fill_log_template.csv`（成交紀錄空白範本，複製成 `fill_log.csv` 再填）、
   `cash_events_template.csv`（入金／出金／現金股利／股數調整，選用，複製成 `cash_events.csv`）、`orders/`（下單表）、`README.txt`（欄位怎麼填）。
 - **訊號日晚上（接在 `monthly_rebalance.py plan` 之後）產生他的下單表**：
   `python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <暫存>/tsd --rev-cutoff 2026-12-11T22:00:00Z`（備援營收時同樣加 `--extra-repo <資料夾>`）
