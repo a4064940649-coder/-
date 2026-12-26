@@ -98,6 +98,8 @@ GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿
       改字經 MON 核過（MON_RATE_OPTIONS_CHECK.txt 第八節）。三支程式改完、核完、重鎖以前不得登記；1.4 表雜湊屆時更換。見 GOV07c_CHANGES.txt 第四十節。
       **v0.4y（2026-12-26）依 D-446 ②、D-448 只換 1.4 (iv) 的程式雜湊**：利率來源改看土地銀行後，稽核部重鎖的三支。第五節一字未動；沒有改門檻、公式、日期。
       見 GOV07c_CHANGES.txt 第四十五節；差異送 MON 核。
+      **v0.4z（2026-12-26）只補兩處**：1.4 (iv) 利率段的依據補 D-451；11.10 (a) 補 RUNBOOK 現行雜湊。第五節一字未動；沒有改門檻、公式、日期。
+      見 GOV07c_CHANGES.txt 第四十六節；差異送 MON 核。
 日期：2026-12-20（v0.1、v0.2、v0.3、v0.3a、v0.4、v0.4a、v0.4b、v0.4c 同日；v0.4d、v0.4e 2026-12-21；v0.4f、v0.4g、v0.4h、v0.4i、v0.4j、v0.4k、v0.4l、v0.4m 2026-12-22；v0.4n、v0.4n-a、v0.4o、v0.4o-a、v0.4p 2026-12-23）　起草：治理組（GOV）；第一節與規則文字檔會同策略研究部
 依據：DECISIONS D-186（產品擁有者 2026-12-20 裁決，其訊息原文見 DECISIONS 中 D-186 的上一列）；D-187（總監 2026-12-20 對 v0.1 的裁決）；
       D-188（總監對 v0.2 的初裁 8 點；其中 ①、⑤ 已由 D-190 ⑦、⑥ 改裁）；D-190（總監對 MON 審查的再裁）；D-191（總監對 v0.3 的裁決）；
@@ -385,7 +387,7 @@ GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿
         上列 D-241 段末「尚未存在、登記前須寫好並鎖雜湊的」兩項（補列包實作、轉日 K 程式）已在本鎖定內完成；ruleupd 實作亦在內。
         【已裁定 D-438 ①；v0.4u；**取代上列 D-258 段的 fwd_revenue.py 一列**，其餘九支不變】首見檔名改當台北時間換算（D-429 ①；commit 87f59ad5；MON_TZ_FIX_CHECK.txt）：
         dca01ea649fd63596396206453361dc5ac16044ef7bc34bc69f35fd238ea1f0b  agents/gov07_confirm/fwd_revenue.py
-        【已裁定 D-446 ②、D-448；v0.4y；**取代上列 D-258 段的 fwd_bench.py、fwd_judge.py、fwd_archive.py 三列**，其餘不變】前推期利率改看土地銀行、缺月從嚴
+        【已裁定 D-446 ②、D-448、D-451（重鎖）；v0.4y；**取代上列 D-258 段的 fwd_bench.py、fwd_judge.py、fwd_archive.py 三列**，其餘不變】前推期利率改看土地銀行、缺月從嚴
         （套用 commit e2e82ddb0；MON 重鎖 commit 5cec515cb，MON_RATE_LAND_CHECK.txt 第十節；全部程式與測試的完整值見 agents/mon_gov07c/GOV07_LOCK_20261226.sha256）：
         第一層：
         b8d331f387f5e0917778586c814d2a3bd1dd4df4beaf1aad0eb97d82ffff93e4  agents/gov07_confirm/fwd_bench.py
@@ -1158,6 +1160,8 @@ GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿
          【已裁定 D-243（M5）；v0.4h；取代上句「評估時以此核對…」】JUDGE.json 沒有鏈頭欄位。評估時核對：MON 每月所記的每一個鏈頭仍在現行封存鏈上
          （fwd_archive verify --upto 逐一可走到），且 JUDGE.json 的 rate_sources 各月 sha256 等於 MON 當月所記的利率檔 sha256。
          RUNBOOK 對應：第八節步驟 6（每月記）、7（評估時核對）；已補（RUNBOOK sha256 08dccaba0c2dab24eb4076fb866c48da3160843d5ec58904fd0be92202e3b7ff，commit a342fd5f；D-260 W2-1）。
+         【v0.4z；取代上句的雜湊】RUNBOOK 現行版 sha256 ccb0e0760cfe7475361072707401a5e5e7b35f35ce294766f0390bc82f7de66c
+         （commit b0d220fca；MON 已核，MON_FWD_BACKUP_CHECK.txt 第八節；含每月封利率、利率三支重鎖、3c 推紀錄與備份原檔）。
      (b) **評估日前，MON 先核利率月份齊全**：鏈上 _rate_ 包自基期所需的第一個月起逐月連續到評估月，涵蓋評估窗每一日 rf 所需的月份。
          缺一個月，判定會記未完成並用掉唯一一次，所以必須在執行判定前補齊（補的只能是首次封存的官方值；13.7）。
          【已裁定 D-243（M2）；v0.4h；取代 (b) 全文；括號內於 v0.4i 依 D-244 ① 改字】評估日前，MON 先核鏈上 _rate_ 包涵蓋評估窗每一日 rf 所需月份
