@@ -1,5 +1,6 @@
 GOV07c_ARCHIVE_OPTION_B　確認題封存原檔不進公開倉庫：乙案條文（備用稿）
-治理組，2026-12-26，r2（照 MON_ARCHIVE_OPTION_B_CHECK.txt 改 B3 (丙)(丁)、B5、第四節第 2 點）。依 D-449 ②。待稽核部核差異。**還沒寫進登記草稿與規則文字檔。** 試驗數 +0。
+治理組，2026-12-26，r2（照 MON_ARCHIVE_OPTION_B_CHECK.txt 改 B3 (丙)(丁)、B5、第四節第 2 點）。r2 稽核部已核、D-450 照准。
+r3（同日）：依資料組 agents/data_ops/fwd_backup/PLAN.md，B3 (甲) 加兩份備份紀錄，新增第七節（三處夾帶內容的判斷）。依 D-449 ②。r3 待稽核部核差異。**還沒寫進登記草稿與規則文字檔。** 試驗數 +0。
 
 一、結論
 ------------------------------------------------------------------------------------------
@@ -27,7 +28,9 @@ GOV07c_ARCHIVE_OPTION_B　確認題封存原檔不進公開倉庫：乙案條文
         - receipts/ 的 MON 收件檔；
         - 紀錄檔：INPUT_LOG、SEALED_LOG、OPS_LOG、CLOSURE_LIST、AMEND_LOG、AMEND_PENDING_LOG、AMEND_REPLAY_LOG、COMPARE_LOG、DEADLINE_LOG、
           RULEUPD_LOG、RULEUPD_REPLAY_LOG、RULECHECK_LOG、REV_INGEST_LOG、REV_BATCH_LOG、PREFIX_LOG、JUDGE_LOG；
-        - held/ 與 amend_pending/ 的 json。
+        - held/ 與 amend_pending/ 的 json；
+        - 私人備份的紀錄 BACKUP_LOG.csv（日包）與 BACKUP_LOG_MONTH.csv（月包）：只有備份包的名稱、大小、雜湊與前後順序。
+          放在 agents/data_ops/fwd_backup/，不放進 forward/（forward/ 本身要備份，紀錄放進去會變成自己備份自己）。
      (乙) 不推的：每日股價、除權息與減資、0050 含息列與狀態檔、交易日曆官方原檔、利率檔、營收基準檔、
         **營收版本帳 REV_VERSIONS.csv**（名稱像紀錄，內容是各公司營收）、營收快照、evidence/ 的官方原文、組裝目錄、引擎與對照序列的輸出。
         這些檔的雜湊已記在 (甲) 的 MANIFEST 或紀錄檔裡；紀錄檔沒有涵蓋的，由 MON 收件檔記。
@@ -86,3 +89,13 @@ GOV07c_ARCHIVE_OPTION_B　確認題封存原檔不進公開倉庫：乙案條文
 - 9.1、13.4 照現行文字，不改；私人備份那一節不用寫。
 - 營收基準檔 15.1 MB 超過單檔 5 MB 上限，要分檔或另准（D-449 ③，資料組提出）。分檔不得改變封存包裡的檔與雜湊。
 - 改成私人以後，外人看不到推送時間；時間證明只剩 GitHub 上的紀錄，由稽核部核。
+
+七、資料組問的三處夾帶內容（PLAN.md 第六節）
+------------------------------------------------------------------------------------------
+| 內容 | 判斷 | 理由 |
+|---|---|---|
+| 年度包 MANIFEST 的全年排定開市日 | 可以推 | 是由官方公告導出的日期清單，不是公告原檔；MON 收件要核這份清單 |
+| (A)(B) 更新包 MANIFEST 的更動列 | 可以推 | 只有公司代號與期限日；兩張表現在就在公開倉庫（稽核部已同意，MON_ARCHIVE_OPTION_B_CHECK.txt 第三節 2） |
+| MANIFEST 的 source 欄有本機路徑 | 可以推，不改程式 | 路徑不是資料。條件：正式封存用的資料夾與檔名，不得含人名、帳號、信箱、金鑰；資料組第一次正式封存前看一次 |
+
+補列、臨時休市、逾期、判定的紀錄沒有樣本，只讀過程式：第一次產生時，**推送以前**由資料組看過內容，MON 核。
