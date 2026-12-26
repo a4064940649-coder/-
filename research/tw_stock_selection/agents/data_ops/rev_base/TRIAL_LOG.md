@@ -28,7 +28,7 @@
 - 央行官方檔 A13Rate.csv（資料組 12-23 抓的，sha256 7a0c1a37b14f）裡，**臺灣銀行最新是民國 114 年 11 月＝2025-11**，已經 13 個月沒有新值。合庫、第一、華南也停在 2025-11；只有土地銀行到 2026-11。
 - 用真實檔在合成的封存複本上試封一次，程式拒收（結束碼 2）：「須含截至 M−1 月的資料，最後一個月是 2025-11」。試的標籤是 2027-04；程式對每個月都是同一個判斷，2027-01 的包要有 2026-12，一樣會被拒。
 - 稽核部 MON_REVIEW_V04G.txt 第 139 行把 11411 當成 2026-11，所以當時認為每月封得進去；應是 2025-11，請稽核部更正。
-- 規則與利率來源都不是資料組能改的。可以走的路：(1) 1 月上旬再抓一次同一個央行檔，看臺灣銀行有沒有補上；(2) 沒補上，就在登記前改規則（例如明定缺月時怎麼處理），或另找官方來源（新來源要產品擁有者同意）。
+- **總監已裁定（D-444）**：解決並經稽核部核過以前不得登記。同一央行檔 12-29、01-11 各再抓一次（READY_CBC_RATE.md）；治理組 12-31 前擬條文選項，01-15 前定案。
 
 ## 每日作業連走（合成資料，2026-12-26）
 程式 rehearse_daily.py，照 RUNBOOK_FORWARD.txt 第一節的順序。重跑：`python3 -I -B agents/data_ops/rev_base/rehearse_daily.py <全新的暫存資料夾>`。
@@ -54,6 +54,8 @@
 ## 正式那次的指令（01-19～01-20）
 ```
 cd /home/user/-/research/tw_stock_selection; R=<上游倉庫>; O=/home/user/gov07_final
+# 先確認 $R 真的是上游倉庫（D-444：不得碰到本專案倉庫）；沒印「是上游」就停，後面都不跑
+[ "$(git -C "$R" rev-parse --show-toplevel)" = "$(realpath "$R")" ] && [ "$(git -C "$R" remote get-url origin)" = https://github.com/jb7k6295r7-bot/tw-stock-data ] && echo 是上游
 G="git -C $R -c gc.auto=0 -c fetch.negotiationAlgorithm=noop"                                     # 下一行 01-19 22:00 以後才跑；不可用 --depth=1，22:00 後若有新提交會找不到前一個
 $G fetch -q --no-tags --shallow-since=2027-01-10 origin main && $G update-ref refs/heads/main FETCH_HEAD; echo "更新結束碼 $?"   # 不是 0 就停
 python3 -I -B agents/data_ops/rev_base/build_rev_base.py --upstream $R --out $O/revbase          
