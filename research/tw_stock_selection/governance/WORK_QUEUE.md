@@ -43,10 +43,15 @@
 - [x] B SURGE 上線後的每月檢核：哪些數字連續幾個月偏離到什麼程度算異常（對照 S27、S158，不重複；不讀前推淨值，只寫規格）——agents/strategy_monthly_check/MONTHLY_CHECK_SPEC.md，commit 31b82930，已送稽核部
 - [x] C 「部分 0050 改放定存」給產品擁有者的決定材料：只用 LONG-S38 既有結果，不新增試驗——agents/docs_index/PARTIAL_0050_TO_DEPOSIT_PLAIN.md，commit 31b82930，已送稽核部
 - [x] C 新方向（2026 第 52 週）：沒有——agents/strategy_monthly_check/NEW_DIRECTION_2026W52.md，commit 31b82930
-- [ ] A 「一個月只選到一檔正常嗎」白話頁與每月檢核 X6 缺的數：agents/docs_index/FEW_PICKS_PLAIN.md（交件中，待稽核部）
+- [x] A 「一個月只選到一檔正常嗎」白話頁與每月檢核 X6 缺的數：agents/docs_index/FEW_PICKS_PLAIN.md — 82bf1594，稽核部已核（MON_FEW_PICKS_R3_CHECK.txt）
+- [x] A MIX-05 v6 登錄與驗收測試模式演練 — agents/data_ops/mix05_rev/REHEARSAL_V6.md，12e390ce，稽核部已核（MON_MIX05_REHEARSAL_V6.txt）
+- [x] B 12-28 例會說明：C4-A 結案、N07b 四件 — agents/meetings/2026-12-28/opinions/strategy_C4A_N07B_brief.md
 - [ ] B 每月檢核 X1～X8 第一次照表執行（1/12～1/13 換股時；X1 由獨立複核做）
 - [ ] C 新方向：每週最多一題，先檢索、先寫事前登記（下一次 2027 第 1 週）
-- [ ] C 審 RESEARCH_QUESTIONS_PLAIN.md（新代理交件後）
+- [x] C RESEARCH_QUESTIONS_PLAIN.md — b6a9d288，稽核部已核（D-426）
+- [ ] B 警戒線用 2008 年起資料重驗誤報率：先寫事前登記草稿，1/8 前送審；執行要總監記決策列，排 1/13 之後 — agents/strategy_monthly_check/QUEUE_TOPICS_202701.md 乙（理由：白話第 4 題，LONG-S27 寫明沒重算）
+- [ ] B 1/13 後第一次用真實成交算成本：只看紀錄完不完整、不下結論；要先指定誰換上 owner_fills.py 與 P5 新欄位（D-427 ⑤ 已准）— 同檔甲（理由：白話第 1 題）
+- [ ] C 白話第 5 題補一句「規則有效也約 27% 會被誤停」（S69 已有，不算新數字），送稽核部 — 同檔丙
 
 ### 產業研究員
 - [ ] A 名單股票說明卡：每月名單出來後，每檔三行（做什麼、營收為何驚奇、公開可查的風險），先用 2026-12 的 6614 做範本
