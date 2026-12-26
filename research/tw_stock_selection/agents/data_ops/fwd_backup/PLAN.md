@@ -75,11 +75,11 @@ python3 -I -B …/fwd_backup.py restore --bundles 日包資料夾 --log 日包�
 
 - forward.gitignore：先全部忽略、再逐項放行；採乙案時複製成 forward/.gitignore。`fwd_backup.py pushlist --forward F --path-ok <正式工作資料夾>` 用另一套寫法列出可推的檔，兩份須一致。
 - **本機路徑**：清單內的檔只要出現 --path-ok 以外的本機路徑、信箱或疑似金鑰，整批不推（結束碼 3；不印內容）。先去掉 http(s) 網址再找，路徑前面接中文字或冒號也抓得到。已封存的檔不得改寫，所以**每次封存前**就要讓輸入檔與輸出資料夾都在名稱中性的工作資料夾下；正式建基準包前，加權指數檔等先複製進去再建。
+  實際試過：現有試作基準包會被擋下（加權指數檔的來源路徑含帳號名），INPUT_LOG 也有同一路徑。
 - **登記後才發現某一檔有問題**：先有總監決策列，再加 --hold <檔名>（可多次）；只停那一檔，印出的 sha256 交稽核部記進收件檔。沒指名的檔仍整批停。
 - 推送前比對 git 暫存清單，下列指令不得有輸出（有就停）：
   `comm -23 <(git -C F -c core.quotepath=off diff --cached --name-only --relative | grep -vx .gitignore | LC_ALL=C sort) <(…pushlist 指令… | LC_ALL=C sort)`
   先確認 `git -C F status` 能正常執行；F 不在倉庫內時，這個指令也會沒有輸出，不代表通過。
-  實際試過：現有試作基準包會被擋下（加權指數檔的來源路徑含帳號名），INPUT_LOG 也有同一路徑。
 - 測試：REV_VERSIONS.csv、每日股價、A13Rate.csv.gz、evidence/、營收快照等 18 種都推不出去；名單內 22 種都推得出去。
 - 夾帶檢查（試作包與合成連走的各種 JSON、紀錄檔，加上讀程式）：沒有股價、公司營收、利率數值。治理組判斷 1、2 可以推；3 含帳號或人名的一律不推（乙案 r4，b2679fdf2），由上一點的檢查擋下：
   1. _year_<年>/MANIFEST.json 的 scheduled 欄列出全年排定開市日（由官方公告導出）。
