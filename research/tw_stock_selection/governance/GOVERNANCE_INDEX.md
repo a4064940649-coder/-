@@ -2,7 +2,7 @@
 
 治理組（GOV），2026-12-24（台北）製表；同日依 MON_C4D_PREREG_V23 第九節、MON_C4D_PREREG_V24、D-357 更新（v3 生效列改引 D-342、補 N07b 附錄、C4-D v2.5、舊題核實 ERRATA）。
 2026-12-25 夜再更新到 D-415、帳尾序 455：LONG 演化線七題更正列（序 449～455）入帳；新增登記前倒數表、LONG 更正列草稿；凍結草稿 r3、舊題清單 r2、試驗數說明稿 r3。
-2026-12-26 晚更新到 D-426：全部雜湊重測；補 AGENT_BRIEF.md、1/13 換股文件（第九節）、確認題草稿 v0.4r、健康表規格生效雜湊。
+2026-12-26 晚更新到 D-426：全部雜湊重測；帳尾序 459（D-427 ③）；補 AGENT_BRIEF.md、1/13 換股文件（第九節）、確認題草稿 v0.4r、健康表規格生效雜湊。
 2026-12-26 更新到 D-425（工作佇列；倒數表 r3）；先前更新到 D-423（C4-B R-12 揭露欄）：新增 C4-B 訊號帳寫入時點查證、2027-12-31 休市對照表、V_MASK 歸類說明（D-417 已更正 D-415）、C4-B 揭露紀錄檔；確認題草稿 v0.4r、倒數表 r2、說明稿 r3-a。帳尾未變。
 2026-12-25（台北）依 D-389 ⑤ 更新，同日依 D-403 再更新（路徑組條文生效、更正列序 435～443 入帳、新增待入帳總表與結案列草稿）：補 12-24 晚至 12-25 凌晨新增的治理文件（R2008 放行程序、全期版與補計草稿、路徑盤點、M 系列、結案列草稿、C4-D v2.7），並新增第八節 D-360～D-389 決策索引。
 
@@ -11,7 +11,7 @@
 - 本檔只是索引，不是規則。規則以各檔原文與 governance/DECISIONS.md 的生效列為準。
 - 雜湊會隨檔案追加而變；引用時請重新實測。
 
-**製表時帳尾**：序 455（CORR-LONG-S20）、正式 N 6,860、N_upper 16,056（已知下界）；trial_registry.csv sha256 7a8bd5a03b0f…。
+**製表時帳尾**：序 459（CORR-LONG-S57）、正式 N 6,860、N_upper 16,138（已知下界）；trial_registry.csv sha256 d111bc6ae0df…。
 
 **讀法**：
 - 標「**現行**」的才是要遵守或引用的版本。
@@ -40,14 +40,14 @@
 ## 二、帳本與帳本操作
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | 7a8bd5a03b0f | — |
-| `governance/registry_chain.txt` | 帳本逐列鏈式雜湊 | **現行** | 9b0c58b188e3 | — |
-| `governance/FREEZE.sha256` | 帳本前綴與鏈的錨點（累加凍結） | **現行** | 8ef0c261c357 | — |
+| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | d111bc6ae0df | — |
+| `governance/registry_chain.txt` | 帳本逐列鏈式雜湊 | **現行** | 2c1bc569b825 | — |
+| `governance/FREEZE.sha256` | 帳本前綴與鏈的錨點（累加凍結） | **現行** | 9be378a58d54 | — |
 | `governance/gov03_registry.py` | 帳本程式：append_rows、verify、tail() | **現行**（不改） | 2e87bd1600ea | — |
 | `governance/gov03_freeze.py` | 凍結程式：每次追加後執行 | **現行**（不改） | 33f363584911 | — |
 | `governance/GOV03_OPS_NOTE.txt` | 帳本操作附註：對帳備註每列必寫全形「N_upper：a→b」、入帳程序、檢查程式 | **現行**（D-337 ②） | 4e4176c43ada | — |
 | `governance/strategy_families.csv` | 家族代號表（F01～F17） | 參考（F10 列「272」為舊值，見 C4-D 9.1） | 5e747c287aca | — |
-| `governance/DECISIONS.md` | 總監裁決紀錄（D-xxx）；生效列、定版雜湊都在這裡 | **現行**（總監寫，治理組不改） | d44a7e2d3d71 | — |
+| `governance/DECISIONS.md` | 總監裁決紀錄（D-xxx）；生效列、定版雜湊都在這裡 | **現行**（總監寫，治理組不改） | d653459a8b97 | — |
 | `governance/ORG.md` | 職位與分工 | 參考 | ec278a0d0a4c | — |
 | `governance/WORKFLOW.md` | 七關流程（D-279） | 參考 | 0e1896363a6f | — |
 
@@ -88,6 +88,7 @@
 | `governance/CLOSE_N04_DRAFT.txt` | N04 結案列與驗證窗補列草稿 | 已入帳＝帳本序 448；驗證窗補 8a 列 | 91d57b64a177 | — |
 | `governance/LEDGER_FREEZE_0115_DRAFT.txt` | 1/15 起帳本凍結決策列草稿 r3（凍結止於登記期限、不延長；100 格門檻改甲乙兩案；凍結期不入備註列） | 草稿（12-28 例會後由總監記） | d80ccfeaca77 | 取代 r2 7308a9082df2 |
 | `governance/CORR_LONG_EVOLUTION_DRAFT.txt` | LONG 演化線七題未計試驗數更正列草稿 r3 | 已入帳＝帳本序 449～455（D-414、D-415） | 627e7502892f | 取代 r1 594bf5073398、r2 24a10e3bfe9d |
+| `governance/CORR_LONG_OTHERS_DRAFT.txt` | LONG-S38、S51、S8、S57 未計試驗數更正列草稿 r1（列文由 CORR_LONG_OTHERS_append.py 產生） | 已入帳＝帳本序 456～459（D-427 ③） | 1ae8f57c2898 | — |
 | `governance/UNAUDITED_TRIALS_BACKLOG.txt` | 舊題（序 1～382）尚未盤點的試驗數清單與量級估計 r2（扣掉已入帳的 LONG 七題；剩餘 N_upper ＋900～＋2,900、正式 N ＋60～＋460，治理組估計） | 現行（只列不入帳） | 7961bec0182a | 取代 r1 2e1c5364f907 |
 | `governance/M_MCS_TRIALS_OPINION.txt` | M-MCS 試驗數核定意見 | 只供追溯（M-MCS 不立題，D-408 ②） | c2537c55009d | — |
 | `governance/N6547_OCCURRENCES_20261225.txt` | 「6,547」字樣出現位置清單（要改 9、草稿 6、不改 45） | 交資料整理員；更正列入帳完成後一次更新為最終帳尾 | 6f0ffd33f460 | — |
@@ -155,10 +156,10 @@
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r1：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 草稿（待稽核部核、總監裁） | 7dc5a7e774e4 | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 7d0f8f627797 | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 300ee268de9f | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處建議改字見衝突檢查第四節） | 01f6f2292374 | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | d644bf433ed2 | — |
-| `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r4（第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | a62a5435db89 | 接續 GOV07c_REMAINING 甲～戊節 |
+| `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r4（第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | a0993b48a6e5 | 接續 GOV07c_REMAINING 甲～戊節 |
 | `governance/C4B_LEDGER_TIMING_NOTE.txt` | C4-B 訊號帳寫入時點查證 r3（登記 4.3 允許第 1 天先寫；r2 更正「未完成」會寫一列；第六節 R-12 停牌揭露欄查證與 D-423 裁定） | 參考（裁定見 D-421～D-423） | 90a0d0a26ccf | — |
 | `governance/EVALDATE_20271231_HOLIDAY_TABLE.txt` | 2027-12-31 休市：各題評估日條款對照表 r2 | 參考（裁定見 D-421 ④、D-422 ③④） | a0d0ec47d5c5 | — |
 | `governance/VMASK_CLASSIFICATION_NOTE.txt` | V_MASK 計數歸類現況與 D-415 不一致的說明 | 已由 D-417 更正 D-415（V_MASK 屬資料版本）；本檔只供追溯 | 6036c2a4e044 | — |
@@ -169,7 +170,7 @@
 | `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（第 24 項：試驗次數補計、通過機率不變） | 草稿或參考（以 DECISIONS 為準） | 169bceb4b2b0 | — |
 | `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r3-a（帳尾序 455：6,860、16,056；剩餘估計只涵蓋 SURGE 類） | 草稿（供總監 1/8 前使用；稽核部已核，改完不必再送審） | dc8b71e088a1 | 取代 r2 |
 
-## 八、決策索引 D-360～D-426（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
+## 八、決策索引 D-360～D-427（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
 | 編號 | 日期 | 開頭摘句 |
 |---|---|---|
 | D-360 | 2026-12-24 | R2008 乾跑驗收結果（台北 22:05 執行；agents/r2008_redo/K_CHECKS_k1k2.json 23a90cbe2079…、RUN_LOG.jsonl，… |
@@ -239,6 +240,7 @@
 | D-424 | 2026-12-26 | C4-B 次一交易日停牌補記（M2b，D-423）之稽核與補充（稽核部 agents/mon_gov07c/MON_C4B_HALT_FOL… |
 | D-425 | 2026-12-26 | ① 產品擁有者 12-26 下午指示（逐字節錄）：「你現在就是把我們現在該實際驗證的去做好……每一個月要換什麼股票……你都要在網站上說清楚、… |
 | D-426 | 2026-12-26 | ① 產品擁有者（12-26 下午）：「固定制度不用……變成一個自動化工作流程」……D-425 的 WORK_QUEUE.md 只作工作清單，不作制度… |
+| D-427 | 2026-12-26 | 依稽核部六件核對裁定：C4-B 工具可用；監控員驗算另跑從嚴計入 N_upper；LONG 四題 N_upper +82 准入帳… |
 
 ## 九、2027-01-13 換股文件（下單步驟的依據，不是治理規則；列在這裡方便找）
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
