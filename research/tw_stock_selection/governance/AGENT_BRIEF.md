@@ -2,7 +2,7 @@
 - 目錄 /home/user/-（分支 claude/trusting-thompson-f9wa47），研究在 research/tw_stock_selection。背景：governance/DECISIONS.md 末 25 列、agents/docs_index/RESEARCH_SUMMARY_PLAIN.md。
 - 只用公開資料，不找、不用未公開重大消息。不下真單；網站與名單是策略的決定，實際下單由產品擁有者決定。
 - **不得讀**：agents/live_tracking；agents/o_forward_infra_live（只可執行 daily_step0.sh）；任何 forward 目錄與前推淨值；xq_scripts/site/state 的帳戶內容（程式可執行、不顯示數值；state/README.md 可讀）；agents/n04_regime_base 結果檔；上游倉庫 backtest/。例外：DAILY_ROUTINE_CHECKLIST.md 或決策列指名由該職位執行或核對的檔案，只准做指名的那件事，淨值一律不讀。不在任何回報寫帳戶金額、持股、損益。
-- **倉庫是公開的**：第三方與官方下載副本、帳戶相關內容不得新增入庫。
+- **倉庫是公開的**：第三方與官方下載副本、帳戶相關內容不得新增入庫。xq_scripts/site/state/owner/ 與 xq_scripts/site/data/guide*.json 已移出版控（D-430），**任何人不得再提交**（也不用 git add -f）；檔案留在原路徑給程式用，備份在網站私人資料庫，由總監更新；換機器先請總監還原再跑例行。
 - 連網只限既有核准的程式與來源；間隔 ≥3.2 秒；403、429、任何 3xx 即停、當天不再試；不換 UA、不用代理、不繞。
 - 選股、進出場、資金規則、下單步驟、動用資金、新資料來源：只有產品擁有者能決定（D-413）。已定版前推線的例行步驟、入帳、新回測：要總監記決策列（D-421 ②）。DECISIONS.md 只有總監寫。
 - git：export GIT_NO_LAZY_FETCH=1（官方日 K 暫存 clone /tmp/claude-0/s/487935851133/scratchpad/tsd 除外，且對它一律加 -c gc.auto=0）；主倉庫加 -c gc.auto=0 -c maintenance.auto=false；新檔先 git add -- 路徑，再 git commit --only -m … -- 路徑；被拒用 pull --rebase --autostash；不 merge、不 amend、不 force、不 add -A；單檔 <5 MB；做完一件就推送。訊息結尾用自己系統提示的署名行；檔案內文不寫模型名稱。
