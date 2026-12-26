@@ -221,3 +221,9 @@
 - 階段：訊號日當天、正式名單已出、執行日但下單表未出、平常（倒數到下次訊號日）四種，各有對應步驟。掛單價算法與 monthly_rebalance.limit_prices() 相同。
 
 - **頁面怎麼上傳（2026-12-18 釐清）**：線上頁面內容存在網站資料庫 `files/index.html` 文件的 `text` 欄（不是 Artifact 的檔案）。更新頁面＝讀該文件版本 → 以 `{text, edit}` 整份 set 並帶 `if_version`。不要用 Artifact 發布 `xq_scripts/site/index.html`（那只會多出一個不會被顯示的檔案；2026-12-18 誤傳過一次，檔案仍留在 Artifact 內、不影響頁面）。2026-12-18 上線版：files/index.html 版本 14；新增資料集 `datasets/longrun`（data/longrun.json，回測更新或補件時才更新，不在每日流程內）。
+
+## 每個月換什麼股票（2026-12-26；`make_monthly.py`，資料集 `monthly`，頁面區塊 id="monthly"；D-425）
+- 每天在 make_guide.py 之後跑：`python3 -I -B xq_scripts/site/make_monthly.py xq_scripts/site/data xq_scripts/site/state/owner research/tw_stock_selection/agents/c4b/calendar/trading_days_2027_v20261226.txt`，rows 或 meta 有變就上傳 `data/monthly.json` 並更新 `datasets/monthly`。
+- 只整理既有紀錄：已換的月份取 trades.json（原因取 actions.json，過月後沿用舊的 monthly.json）；出名單日晚上取 actions.json（狀態「名單已出」）；未來月份只列日期。日期與 status 或成交紀錄不同就停。
+- 「你的帳戶」只取 owner_orders 的動作與名稱，不寫股數、價格、金額。2027-02 若確定延長申報期限，改 `PENDING` 與期限例外表。2028 年日曆於 2027-12 接上。
+- 頁面版本：files/index.html 版本 18（同日把下單詳細步驟收進可點開的一段，出名單日與下單日自動展開）。

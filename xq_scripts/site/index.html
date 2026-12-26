@@ -33,6 +33,8 @@
 .mx .legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
 .mx .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
 .mx ol.steps { margin: 0; padding-left: 1.3em; line-height: 1.8; max-width: 70ch; }
+.mx .mo-table td { vertical-align: top; line-height: 1.6; }
+.mx .mo-table td.mo-w { white-space: normal; min-width: 9.5em; }
 .mx h2.sub { margin-top: var(--cds-gap-lg); }
 .mx details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
 
@@ -160,6 +162,19 @@
     <p class="lede">今天的決定：<b data-draw="act-inline" data-source="status" data-field="動作" data-row="0">—</b>。這套做法每月只換股一次：每月 10 日（遇假日順延到下一個交易日）過後的下一個交易日收盤後出名單，再下一個交易日開盤先賣後買。日期不用自己算，看下面「換股操作指南」最上面那一行。</p>
   </header>
 
+  <section class="card hero" id="monthly">
+    <h2>每個月換什麼股票</h2>
+    <p class="act" style="font-size:clamp(1.2rem,4.5vw,1.6rem)" data-draw="mo-head" data-source="monthly">—</p>
+    <p class="note" style="margin-top:0" data-draw="mo-last" data-source="monthly">—</p>
+    <div class="tw">
+      <table class="mo-table" data-source="monthly" data-row-key="月份">
+        <thead><tr><th class="l" data-field="月份">月份</th><th class="l" data-field="出名單日">出名單<br>（晚上 10 點後）</th><th class="l" data-field="下單日">下單<br>（早上開盤）</th><th class="l" data-field="賣出">賣什麼、為什麼</th><th class="l" data-field="買進">買什麼</th><th class="l" data-field="換完的持股">換完手上有什麼</th><th class="l" data-field="你的帳戶">你的帳戶</th></tr></thead>
+        <tbody data-draw="monthly"></tbody>
+      </table>
+    </div>
+    <p class="note"><b>怎麼看：</b>一個月只換一次。出名單那天晚上 10 點後，那個月的「賣什麼、買什麼」就會填進來；幾股、掛什麼價，看下面「換股操作指南」的下單表。賣什麼、買什麼、換完手上有什麼，寫的是策略模擬帳戶；「你的帳戶」照你那個月的正式下單表寫。還沒到的月份，要等前一個月的營收公布才算得出來，現在沒有人能先知道。</p>
+  </section>
+
   <section class="card hero" id="guide">
     <h2>換股操作指南（每天更新）</h2>
     <p class="act" style="font-size:clamp(1.2rem,4.5vw,1.6rem)" data-draw="gd-head" data-source="guide">—</p>
@@ -180,11 +195,13 @@
     </div>
     <p class="note"><b>表名後面寫「已執行，只供對照」的，是上個月已經做完的單，不要再下；下次的做法以出名單日晚上換上來的新表為準。</b>整張數 08:30～08:59 送「整股、限價、ROD」（ROD＝當日有效，收盤沒成交自動失效）；零股數 09:00 起送「盤中零股、限價、ROD」，同一個掛單價。那一檔整張開盤漲停（買）或跌停（賣）的，零股不要送；整張市場還沒開盤的，等它開盤再決定零股送不送。收盤前沒成交的零股單要刪；處置股的零股 13:00 前沒成交就刪。掛單價：買＝漲停價往下一檔、賣＝跌停價往上一檔（一檔＝股價最小的跳動單位；以參考價＝前一交易日收盤計算；當天請以券商顯示的漲跌停價為準）。開盤就漲停（買）或跌停（賣）沒成交就刪單，不追價；處置股→等到 09:05（公告有寫撮合時間的，以公告為準）再判斷；買單沒鎖漲停只是還沒成交的留到 09:10 再刪；其他沒成交的賣單也刪，隔天再掛；有賣單沒成交而現金不夠時，當天賣 0050 補（算法見下面「賣不掉時要賣幾股 0050」）。<b>標「試算」的表不要照著下單</b>，出名單日晚上會換成正式下單表。</p>
     <p class="note"><b>先記住五件事：</b>① 一律用限價單、當日有效（ROD），不用市價單。② 買不到的不追、不改買別檔，錢留著。③ 賣不掉的隔天再掛，天天掛到賣掉為止。④ 每一筆委託都要記下來，沒成交的也記。⑤ 下單日 09:00～09:10 本人要在螢幕前；開盤不能設定自動取消，該刪的單只能自己刪。</p>
+    <details class="swap"><summary>下單的詳細步驟（出名單日晚上、下單日開盤、賣不掉、交割）— 點開看</summary>
     <p class="note"><b>出名單日晚上要做的事：</b>下面 ①～④ 要看的是研究中心傳給你的文字版下單表和處置股提醒，網頁上的表沒有這些字。① 等通知「正式名單與下單表已產生」。文字版下單表上方要寫「名單核對：相同」才能用；寫「不同」或有【演練】字樣就不要用，先回報。② 看「注意」那幾行，有「請人工處理／請人工檢查／請找工程」就先問清楚。③ 看處置股提醒。處置股＝被交易所列管的股票，不是隨時撮合，隔一段時間才撮合一次，有的要先把錢圈起來（預收）。名單上有處置股：到證交所「處置有價證券」公告查那一檔多久撮合一次、第一次撮合是幾點、要不要預收；要預收的，那一檔買進的全額現金當晚就要在交割帳戶裡；錢不夠預收就不送那一檔的買單，不要為了預收提前賣 0050；公告看不懂或找不到，就當成要預收來準備現金。處置股預收門檻還沒查清楚，不管幾張都先把現金備足。④ 記下文字版下單表上「可承受買進平均多貴」的百分比。⑤ 確認銀行交割帳戶餘額。</p>
     <p class="note"><b>下單日 09:00 看成交回報，沒成交的怎麼辦</b>（先看那一檔的開盤價和漲停價、跌停價）：開盤價就是漲停的買單、就是跌停的賣單→立刻刪單（買的不追、不改買別檔；賣的明天再掛）。那一檔還沒開盤（暫緩開盤）→等它開，大約 2 分鐘。處置股還沒成交→先不要刪：公告有寫第一次撮合時間的，等到那個時間再過一次撮合才判斷，即使晚於 09:10 也照等；公告沒寫或看不懂的，09:05 判斷。判斷時：停在漲停（買單）或跌停（賣單）→刪單，買的就不買了，賣的明天再掛；不是漲跌停、只是還沒輪到撮合→再等，最晚到 09:10，還沒成交就刪（公告寫明第一次撮合晚於 09:10 的，等那次撮合之後再判斷）。買單、賣單都一樣。不是處置股、已開盤、沒有鎖漲停的買單只是還沒成交→留著，09:10 還沒成交就刪；賣單沒成交→刪單，明天再掛。只成交一部分→買單剩下的留到 09:10 再刪，賣單剩下的刪掉、明天再掛。分不出來是哪一種→買單刪掉，賣單也刪掉、明天再掛。09:10 以後帳上不可以留沒成交的整張買單（公告寫明第一次撮合晚於 09:10 的處置股除外）。券商拒單不要重複送，記下來回報。</p>
     <p class="note"><b>賣不掉時要賣幾股 0050</b>（09:30 左右；只有「有賣單沒成交」才要算。賣單全部成交、只是買貴而錢不夠的，在交割日上午扣款前把錢補進交割帳戶，不賣 0050）：缺口＝今天買進的成交金額合計＋買進手續費 − 今天賣出實際拿到的錢（成交金額 − 手續費 − 交易稅）− 交割帳戶裡現在的現金。賣出只算已經成交的；現金包含原本保留的 3% 緩衝；還掛著沒成交的零股買單，照「委託價 × 股數」先算進買進金額，要刪的先刪再算；處置股已經預收扣走的錢，要加回現金再算。缺口 ≤ 0 不用做任何事；缺口 ＞ 0 當天賣 0050：股數＝（缺口＋40 元）÷（0050 現在的買進報價 × 0.997），無條件進位到整數股。滿 1,000 股的部分送整股單，不滿的送盤中零股單，都用限價、ROD；算股數用整股的買進報價，零股那一筆掛零股市場的買進報價。13:00 以前要成交，沒成交就把價格往下改一檔再掛。0050 賣完、零股也都有結果之後（最晚 13:00），用同一個公式再算一次，還有缺口就再賣，或交割日上午前補錢。算不出來，或缺口比手上的 0050 還多：當天聯絡研究中心。</p>
     <p class="note"><b>隔天重掛與交割：</b>賣不掉的股票，隔天 08:30 前看券商軟體那一檔當天的跌停價，掛單價＝跌停價上一檔；下單表上是前一天的價格，不能用。08:30～08:59 送整張賣單，09:00 的判斷和前一天的賣單一樣；零股等整張市場開盤、沒有跌停再送。交割：成交後第 2 個營業日上午扣款，交割帳戶的錢要夠付「實際成交金額＋手續費」。隔天才賣掉的股票，錢也晚一個營業日進來，趕不上前一天買進的扣款。例（只適用 2027 年 1 月這一次）：1/13 成交的單 1/15（五）上午扣款；1/14 才賣掉的，錢 1/18（一）才進來。</p>
     <p class="note"><b>錢不夠送出全部買單時先買哪一檔：</b>目前沒有規定，請先問研究中心。（平常的做法是賣單、買單全部照下單表送。）</p>
+    </details>
     <p class="note">名詞：鎖漲停／鎖跌停＝價格停在當天的最高／最低限制，掛單排隊買不到／賣不掉。暫緩開盤＝那一檔 09:00 沒有馬上開出價格，會晚約 2 分鐘。這是策略算出來的做法，不是投資建議；要不要下單、下多少由你自己決定。本頁不會替你下單。</p>
   </section>
 
@@ -1304,11 +1321,21 @@
   dash.draw('sc-all', (el) => { el.textContent = rowsOf('screener') ? String(scView().all) : '—'; });
   dash.draw('sc-shown', (el) => { el.textContent = rowsOf('screener') ? String(scView().rows.length) : '—'; });
   dash.draw('sc-asof', (el) => { const r = rowsOf('screener'); el.textContent = metaOf('screener', '基準日') || (r && r[0] ? txt(r[0]['基準日']) : '—'); });
+  const moDay = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v)); return m ? (+m[2]) + '/' + (+m[3]) + '（' + '日一二三四五六'[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + '）' : txt(v); };
   dash.draw('guide', (tb) => fillTable(tb, 'guide', { key: '順序', list: [['順序', ''], ['時間', 'l', txt], ['要做什麼', 'l', (v) => { const b = document.createElement('b'); b.textContent = txt(v); return b; }], ['怎麼做', 'l', txt]] }));
   dash.draw('guide_orders', (tb) => fillTable(tb, 'guide_orders', { key: '動作,代號', list: [
     ['動作', 'l', (v, r) => { const sp = pill(v); sp.textContent = txt(v) + (r['來源'] === '試算' ? '（試算）' : ''); return sp; }], ['代號', 'l'], ['名稱', 'l'],
     ['股數', '', (v) => cInt(v)], ['整張數', '', (v) => cInt(v)], ['零股數', '', (v) => cInt(v)], ['參考價', '', (v) => nv(v) === null ? '—' : fmt(v, 2)],
     ['掛單價', '', (v) => nv(v) === null ? '—' : fmt(v, 2)], ['約金額', '', (v) => cInt(v)], ['備註', 'l', txt]] }));
+  dash.draw('monthly', (tb) => fillTable(tb, 'monthly', { key: '月份', list: [
+    ['月份', 'l', (v, r) => { const w = document.createElement('span'); const b = document.createElement('b'); b.textContent = String(v).replace('-', ' 年 ').replace(/ 0?(\d+)$/, ' $1 月'); const p = document.createElement('span'); p.className = 'pill ' + (r['狀態'] === '下一次' ? 'sell' : 'hold'); p.textContent = r['狀態']; w.append(b, document.createElement('br'), p); return w; }],
+    ['出名單日', 'l', moDay], ['下單日', 'l', moDay],
+    ['賣出', 'l mo-w', (v) => String(v ?? '—').split('、').reduce((el, x, i) => { if (i) el.append(document.createElement('br')); el.append(x); return el; }, document.createElement('span'))],
+    ['買進', 'l mo-w', (v) => String(v ?? '—').split('、').reduce((el, x, i) => { if (i) el.append(document.createElement('br')); el.append(x); return el; }, document.createElement('span'))],
+    ['換完的持股', 'l mo-w', txt], ['你的帳戶', 'l mo-w', (v, r) => txt(v) + (r['說明'] ? '（' + r['說明'] + '）' : '')]] },
+    (tr, r) => { if (r['狀態'] === '下一次') tr.className = 'pick'; }));
+  dash.draw('mo-head', (el) => { el.textContent = metaOf('monthly', '重點') || '—'; });
+  dash.draw('mo-last', (el) => { el.textContent = metaOf('monthly', '上一次') || '—'; });
   dash.draw('gd-head', (el) => { el.textContent = metaOf('guide', '重點') || '—'; });
   dash.draw('gd-acct', (el) => { el.textContent = metaOf('guide', '你的帳戶') || '—'; });
   dash.draw('gd-src', (el) => { el.textContent = metaOf('guide_orders', '下單表來源') || '—'; });
