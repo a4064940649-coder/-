@@ -6,13 +6,14 @@
            [--from-dir 月包還原出的資料夾 --after 該月最後一個日包名]       先還原月包，再接月底之後的日包（少取很多檔）
   compare  --root 名=資料夾 [--root …] --restored 資料夾                 還原結果與原檔逐檔比對
   pushlist --forward F --path-ok 前綴 [--path-ok …]                      列出可推公開倉庫的檔；內容若有前綴以外的本機路徑、信箱或疑似金鑰就停
+           [--hold 檔名 …]                                              只跳過指名的檔並印出它的 sha256（須先有總監決策列）
 
 月包＝每月底緊接著當天日包，用同一組 --root、另一個 --store 再跑一次 pack。
 S（本機工作資料夾，放在倉庫外）：bundles/<名>.pNN.json、BACKUP_LOG.csv（每片一列：可公開，只有名稱、大小、雜湊）。
 包＝tar.xz 切片後轉 base64 的 JSON。每片 sha256 記在 BACKUP_LOG；每包記前一包的雜湊，缺一包就停。
 與已備份的同類檔（前一日紀錄檔、版本帳、每日輸出、營收快照）多數行相同時，只存不同的行，還原後仍核全檔 sha256。
 結束碼：0 成功；2 用法或資料不符；3 雜湊不符。"""
-import argparse, base64, csv, hashlib, io, json, lzma, re, sys, tarfile
+import argparse, base64, csv, hashlib, io, json, lzma, re, shutil, sys, tarfile
 from pathlib import Path
 
 FMT = 'GOV07C-BACKUP-1'
@@ -124,13 +125,13 @@ def extract(text, want):
 
 def load(bdir, log, after=None):
     """逐包讀出：yield (名, index, {成員: bytes})。檔名不必相同，認雜湊。"""
-    pool = {}
+    pool, want = {}, {r['sha256'] for r in log}              # 片的雜湊 → 檔（只記位置，不留內容）
     for p in sorted(Path(bdir).rglob('*')):
         if p.is_file():
             t = p.read_bytes().decode('utf-8', 'replace')
-            for w in {r['sha256'] for r in log} - set(pool):
+            for w in want - set(pool):
                 try:
-                    pool[w] = extract(t, w); break
+                    extract(t, w); pool[w] = p; break
                 except (Stop, ValueError):
                     pass
     bs = bundles(log)
@@ -144,7 +145,7 @@ def load(bdir, log, after=None):
         for r in rows:
             if r['sha256'] not in pool:
                 raise Stop(f'缺 {r["file"]}（或內容不符）', 3)
-            raw += base64.b64decode(pool[r['sha256']]['data'], validate=True)
+            raw += base64.b64decode(extract(pool[r['sha256']].read_bytes().decode('utf-8', 'replace'), r['sha256'])['data'], validate=True)
         if sha(raw) != rows[0]['tar_sha256']:
             raise Stop(f'{n} 整包 sha256 不符', 3)
         with tarfile.open(fileobj=io.BytesIO(lzma.decompress(raw))) as t:
@@ -224,38 +225,44 @@ def cmd_restore(a):
         raise Stop('BACKUP_LOG 是空的或不存在')
     if O.exists() and any(O.iterdir()):
         raise Stop('--out 必須是空資料夾')
-    cur, have, last, head = {}, {}, {}, ''
+    have, last, head = {}, {}, ''
     if bool(a.from_dir) != bool(a.after):
         raise Stop('--from-dir 與 --after 要一起給')
+    W = O / 'files.partial'; N = O / 'stage'                  # 一檔寫一檔；全部核過才改名為 files，中途停下不會留下看似完成的結果
+
+    def put(root, k, b):
+        q = root / k; q.parent.mkdir(parents=True, exist_ok=True); q.write_bytes(b)
+    W.mkdir(parents=True)
     if a.from_dir:
         st = json.loads((Path(a.from_dir) / 'STATE.json').read_text(encoding='utf-8')); have, last = st['files'], st['last']
-        cur = {k: (Path(a.from_dir) / 'files' / k).read_bytes() for k in have}
-        if any(sha(cur[k]) != v['sha256'] for k, v in have.items()):
-            raise Stop('--from-dir 的檔與它的 STATE.json 不符', 3)
+        for k, v in have.items():
+            b = (Path(a.from_dir) / 'files' / k).read_bytes()
+            if sha(b) != v['sha256']:
+                raise Stop('--from-dir 的檔與它的 STATE.json 不符', 3)
+            put(W, k, b)
         head = next((r['tar_sha256'] for r in log if r['bundle'] == a.after), '')
     for n, ix, mem in load(a.bundles, log, a.after):
         if ix['prev_tar_sha256'] != head or ix['bundle'] != n:
             raise Stop(f'{n} 沒有接在前一包後面', 3)
-        old = dict(cur)
-        for e in ix['files']:
-            parts = Path(e['path']).parts
-            if '..' in parts or e['path'].startswith('/'):
+        for e in ix['files']:                                 # 前段一律取自上一包為止的版本，所以本包先放 stage
+            if '..' in Path(e['path']).parts or e['path'].startswith('/'):
                 raise Stop(f'路徑不合法：{e["path"]}')
             b = mem[e['member']]
             if e['base']:
-                o = old.get(e['base'], b'')
+                q = W / e['base']; o = q.read_bytes() if e['base'] in have and q.is_file() else b''
                 if sha(o) != e['base_sha256']:
                     raise Stop(f'{e["path"]} 的前段版本不對', 3)
                 b = apply(o, e['ops'], b)
             if len(b) != e['bytes'] or sha(b) != e['sha256']:
                 raise Stop(f'{e["path"]} 還原後 sha256 不符', 3)
-            cur[e['path']] = b
+            put(N, e['path'], b)
+        for e in ix['files']:
+            q = W / e['path']; q.parent.mkdir(parents=True, exist_ok=True); (N / e['path']).replace(q)
             have[e['path']] = dict(sha256=e['sha256'], bytes=e['bytes']); last[norm(e['path'])] = e['path']
         head = next(r['tar_sha256'] for r in log if r['bundle'] == n)
-    for k, b in cur.items():
-        p = O / 'files' / k; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b)
+    shutil.rmtree(N, ignore_errors=True); W.rename(O / 'files')
     (O / 'STATE.json').write_text(json.dumps(dict(head=head, files=have, last=last), ensure_ascii=False, sort_keys=True), encoding='utf-8')
-    return f'還原 {len(cur)} 檔、{sum(map(len, cur.values())):,} 位元組，sha256 全部相符'
+    return f'還原 {len(have)} 檔、{sum(v["bytes"] for v in have.values()):,} 位元組，sha256 全部相符'
 
 
 def cmd_compare(a):
@@ -267,13 +274,19 @@ def cmd_compare(a):
     return f'{len(A)} 檔逐檔相同'
 
 
-ABS = re.compile(r'(?<![\w./:~-])(?:~|/(?:home|root|tmp|Users|mnt|media|opt|srv|var|data|workspace)(?=/))/?[^\s"\',;@]*')
-SECRET = re.compile(r'[\w.+-]+@[\w-]+\.[A-Za-z]{2,}|\b(?:gh[pousr]_|github_pat_|sk-|AKIA|xox[bp]-)[\w-]{8,}|-----BEGIN ')
+URL = re.compile(r'https?://[A-Za-z0-9._~:/?#@!$&()*+=%\[\]-]+')
+ROOTS = r'/(?:home|root|tmp|Users|mnt|media|opt|srv|var|data|workspaces?)/|~/'
+ABS = re.compile('(?:%s)[^\\s"\',;:，。；：、（）「」]*' % ROOTS)
+SECRET = re.compile(r'[\w.+-]+@[\w-]+\.[A-Za-z]{2,}|(?:gh[pousr]_|github_pat_|sk-|AKIA|xox[bp]-)[\w-]{8,}|-----BEGIN ')
 
 
 def leaks(text, ok):
-    """回傳內容中不該公開的字樣：不在 ok 前綴內（或含 ..）的本機路徑、信箱、疑似金鑰。"""
-    bad = [m.group(0) for m in ABS.finditer(text) if '/../' in m.group(0) + '/' or not any(m.group(0) == p or m.group(0).startswith(p + '/') for p in ok)]
+    """回傳內容中不該公開的字樣：不在 ok 前綴內（或含 ..）的本機路徑、信箱、疑似金鑰。先去掉 http(s) 網址；路徑不看前一個字是什麼。"""
+    bad = []
+    for m in ABS.finditer(URL.sub(' ', text)):
+        x = m.group(0); p = next((p for p in ok if re.match(re.escape(p) + r'(?![\w.-])', x)), None)
+        if p is None or '/../' in x + '/' or re.search(r'/(?:home|root|Users)/|~/', x[len(p):]):
+            bad.append(x)
     return bad + [m.group(0) for m in SECRET.finditer(text)]
 
 
@@ -283,6 +296,11 @@ def cmd_pushlist(a):
         raise Stop('--path-ok 須是至少兩層的絕對路徑')
     F = Path(a.forward); fs = [p.relative_to(F).as_posix() for p in sorted(F.rglob('*')) if p.is_file()]
     ok = [f for f in fs if any(r.match(f) for r in ALLOW)]
+    if set(a.hold) - set(ok):
+        raise Stop(f'--hold 的檔不在可推名單內：{sorted(set(a.hold) - set(ok))}')
+    for f in sorted(set(a.hold)):                             # 使用前要有總監決策列；雜湊交 MON 記進收件檔
+        print(f'停推 {f} sha256 {sha((F / f).read_bytes())}', file=sys.stderr)
+    ok = [f for f in ok if f not in a.hold]
     hit = [(f, x) for f in ok for x in leaks((F / f).read_text(encoding='utf-8'), pre)]
     if hit:                                                   # 只印檔名與筆數，不印內容（畫面紀錄也可能被轉貼）
         raise Stop(f'{len({f for f, _ in hit})} 個檔含不准公開的路徑或字樣，全部不推：{sorted({f for f, _ in hit})[:5]}', 3)
@@ -296,7 +314,7 @@ def main(argv=None):
     p.add_argument('--allow-rewrite', action='store_true'); p.add_argument('--allow-missing', action='store_true')
     p = s.add_parser('restore'); p.add_argument('--bundles', required=True); p.add_argument('--log', required=True); p.add_argument('--out', required=True); p.add_argument('--from-dir'); p.add_argument('--after')
     p = s.add_parser('compare'); p.add_argument('--root', action='append', required=True); p.add_argument('--restored', required=True)
-    p = s.add_parser('pushlist'); p.add_argument('--forward', required=True); p.add_argument('--path-ok', action='append', default=[])
+    p = s.add_parser('pushlist'); p.add_argument('--forward', required=True); p.add_argument('--path-ok', action='append', default=[]); p.add_argument('--hold', action='append', default=[])
     a = ap.parse_args(argv)
     try:
         print(globals()['cmd_' + a.c](a)); return 0
