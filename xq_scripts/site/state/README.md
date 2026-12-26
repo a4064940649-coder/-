@@ -226,4 +226,4 @@
 - 每天在 make_guide.py 之後跑：`python3 -I -B xq_scripts/site/make_monthly.py xq_scripts/site/data xq_scripts/site/state/owner <暫存>/monthly_full.json research/tw_stock_selection/agents/c4b/calendar/trading_days_2027_v20261226.txt`，rows 或 meta 有變就上傳**暫存的完整檔**並更新 `datasets/monthly`。倉庫公開，進版控的 `data/monthly.json` 不含「你的帳戶」一欄。
 - 只整理既有紀錄：已換的月份取 trades.json（原因取 actions.json，過月後沿用舊的 monthly.json）；出名單日晚上取 actions.json（狀態「名單已出」）；未來月份只列日期。日期與 status 或成交紀錄不同就停。
 - 「你的帳戶」只取 owner_orders 的動作與名稱，不寫股數、價格、金額。2027-02 若確定延長申報期限，改 `PENDING` 與期限例外表。2028 年日曆於 2027-12 接上。
-- 頁面版本：files/index.html 版本 19（同日把下單詳細步驟收進可點開的一段，出名單日與下單日自動展開；「環境溫度計」標題改為「飆股溫度計：現在暴漲的股票多不多（不是大盤漲跌）」，產品擁有者 12-26 詢問大盤大跌為何顯示熱）。
+- 頁面版本：files/index.html 版本 20（同日把下單詳細步驟收進可點開的一段，出名單日與下單日自動展開；「環境溫度計」標題改為「飆股溫度計：現在暴漲的股票多不多（不是大盤漲跌）」，產品擁有者 12-26 詢問大盤大跌為何顯示熱）。
