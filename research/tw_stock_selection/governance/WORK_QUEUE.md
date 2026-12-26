@@ -94,7 +94,7 @@
 - [x] A 正式更新交易日清單原檔，鎖舊雜湊的各題怎麼辦（D-440 ③、D-442 ⑦）— governance/TRADING_DAYS_UPDATE_IMPACT.txt r3：原檔不動已裁（D-445 ①）；第八節寫記缺後能照登記繼續、新版 9 項條件、判斷列留白已裁；換版條件 L1 已寫入 agents/mix05/ERRATA.txt（D-446 ④，稽核部已核）
 - [x] A 確認題利率檔缺口：登記前改條文的選項（D-444 ③，12-31 前）— governance/GOV07c_RATE_GAP_OPTIONS.txt r2：已裁土地銀行、缺月從嚴（D-446 ①）；條文已寫入登記草稿 v0.4x、規則文字檔 v0.3j（稽核部已核）；請示文件不用改；程式清單已交資料組（目標 01-08，最晚 01-15）
 - [x] A 三支利率程式重鎖後，更換登記草稿 1.4 表的雜湊並送稽核部（D-446 ②；最晚 01-15）— 登記草稿 v0.4y、AMEND 規格 v0.5e，稽核部已核（bb1c279a0）；RUNBOOK_FORWARD 的利率雜湊稽核部已核（7355de7df）；該檔定版 ccb0e0760cfe 已寫進登記草稿 v0.4z，稽核部已核（85ffcfc2b）
-- [ ] B MIX-05 新版規格（改讀另一個日曆檔）：協助策略研究員起草，9 項條件見 governance/TRADING_DAYS_UPDATE_IMPACT.txt 第八節（建議 02-05 前）；條件部分草稿 r1：governance/MIX05_NEWVER_CALENDAR_DRAFT.txt，待稽核部核
+- [ ] B MIX-05 新版規格（改讀另一個日曆檔）：協助策略研究員起草，9 項條件見 governance/TRADING_DAYS_UPDATE_IMPACT.txt 第八節（建議 02-05 前）；條件部分草稿 r2：governance/MIX05_NEWVER_CALENDAR_DRAFT.txt，待稽核部核差異
 - [x] A 01-07 早上能不能停跑每日例行第 2 步：核登記條文（D-444 ⑥）— governance/STEP2_PAUSE_0107_CHECK.txt 已裁不停、例行照常（D-446 ⑤）
 - [x] B 核警戒線重驗草稿的試驗數：+0，附 4 條件，已寫進草稿 r2（321d8347c）
 - [x] A 登記前清單加除權息表雙簽（D-441 ②）— 登記草稿 v0.4v 17.19 第 9 點；已核
