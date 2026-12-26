@@ -138,3 +138,12 @@ DATA-09 官方原始資料（資料組）FINDINGS
   python3 -I -B data_official/tools/compare_twse_tpex.py raw/official/twse_holiday/20261207 data_official/calendar/tpex_closed_weekdays_2008_2027.csv data_official/calendar/twse_vs_tpex_2024_2027.csv
   python3 -I -B data_official/tools/extract_law_text.py raw/official data_official/cb_stt/law_text_extract.txt
   （於 research/tw_stock_selection/ 下執行）
+
+更正（2026-12-27 附加；D-460 ③；原文不刪）
+  第 81、84 行所寫「官方年表漏列 2018-12-31」有誤：官方有列，是我們解析時漏掉一列。
+  - 證據：櫃買 2018 年表原檔 raw/official/tpex_holiday/20261207/tpex_tradingDate_2018.json（sha256 前 12 碼 7499b0a2d96c）最後一列為「中華民國開國紀念日」：
+    「108年1月1日依規定放假1日，107年12月31日調整放假，於107年12月22日（星期六）補行上班。」官方用字是「補行上班」。
+  - 漏掉的原因：這一列在網頁原始碼裡沒有收尾標記 </tr>（全檔 19 個 <tr>、18 個 </tr>），tools/build_tpex_holidays.py 只認有收尾標記的列。
+  - 影響：既有日曆（12-22 有交易、12-31 無交易）正確，不影響任何回測。
+  - 未改的檔：calendar/tpex_scheduled_calendar_2008_2027.csv 仍把 2018-12-31 標為 open、calendar/calendar_crosscheck_detail.csv 仍有 4 列相關差異，都是同一個解析漏列造成。
+    檔案雜湊已被其他文件引用，所以不改；使用者請把 2018-12-31 當休市。
