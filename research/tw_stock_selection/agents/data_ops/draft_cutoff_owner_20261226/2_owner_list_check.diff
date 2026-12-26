@@ -1,0 +1,30 @@
+--- a/xq_scripts/site/owner_orders.py
++++ b/xq_scripts/site/owner_orders.py
+@@ -16,7 +16,7 @@
+ #   2. 掛單價：買＝漲停價下一檔、賣＝跌停價上一檔（限價 ROD）。漲跌停與跳動單位直接呼叫 monthly_rebalance.py 的 limit_prices()／tick_of()，
+ #      不另寫一份（單元測試 test_owner_tools.py 用獨立算法比對）。參考價＝訊號日收盤；執行日若除權息，以券商軟體顯示的漲跌停為準。
+ #   3. 零股採 A（2026-12-01 產品擁有者決定）：整張 08:30～08:59 送整股單；零頭 09:00 起送盤中零股單，掛同一個價。
+-#   4. 若 <名單資料夾>/<月>.json（monthly_rebalance.py plan 產生的正式空倉版名單）存在，核對訊號日、前 20 名、買進名單要相同，不同就停。
++#   4. 若 <名單資料夾>/<月>.json（monthly_rebalance.py plan 產生的正式空倉版名單）要存在，且訊號日、前 20 名、買進名單要相同；不同或找不到就停（--force 才產生，表上標明不可發出）。
+ #
+ # 演練：--drill-signal-date latest（或 YYYY-MM-DD）把訊號日換成那一天（同 preview_today.py 的做法，只在本行程內替換、不改任何檔案），
+ #       輸出全部標「演練，不是正式名單」。演練一定要加 --state-dir／--out-dir 指到暫存資料夾。
+@@ -224,7 +224,7 @@
+     ap.add_argument("--extra-repo", action="append", default=[], help="額外的營收備援小倉庫，可多次（和 monthly_rebalance.py 相同）")
+     ap.add_argument("--make-list", default=MR.ML_DEFAULT); ap.add_argument("--twt49u-dir", default=MR.TWT49U_DEFAULT)
+     ap.add_argument("--lists-dir", default=MR.LISTS_DEFAULT, help="正式名單資料夾（只讀，用來核對）")
+-    ap.add_argument("--force", action="store_true", help="和正式名單不同時仍然產生（輸出會標明）")
++    ap.add_argument("--force", action="store_true", help="和正式名單不同、或找不到正式名單時仍然產生（輸出會標明不可發出）")
+     ap.add_argument("--drill-signal-date", help="演練：把訊號日換成這一天（YYYY-MM-DD 或 latest）；輸出標明是演練")
+     a = ap.parse_args(argv)
+     if not (0.5 <= a.buffer <= 1.0): raise SystemExit("--buffer 要在 0.5～1 之間")
+@@ -248,7 +248,9 @@
+     if drill: check, same = "演練，不核對正式名單", None
+     else:
+         check, same = list_check(a, res)
++        if same is None and not a.force: raise SystemExit(check + "。停止，沒有產生下單表：先跑完 monthly_rebalance.py plan；確定要產生請加 --force")
+         if same is False and not a.force: raise SystemExit(check + " 請確認官方日 K 倉庫與 --rev-cutoff 和 monthly_rebalance.py plan 用的相同；確定要產生請加 --force")
++        if not same: check += "【--force 產生，沒有通過名單核對，不可發出】"
+     pl, basis, notes = owner_plan(ml, res, acct, a.buffer)
+     basis["帳戶截至"] = acct["as_of"]
+     notes = notes + [n for n in pl["notes"] if "輸入的總資產比持股市值還少" not in n]

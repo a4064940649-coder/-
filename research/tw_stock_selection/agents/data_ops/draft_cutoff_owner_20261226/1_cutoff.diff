@@ -1,0 +1,80 @@
+--- a/research/tw_stock_selection/agents/eng_official_second_source/rebalance_readiness.py
++++ b/research/tw_stock_selection/agents/eng_official_second_source/rebalance_readiness.py
+@@ -3,7 +3,7 @@
+ 
+ 用法（python3 -I -B）：
+   rebalance_readiness.py --signal-date 2026-12-11 --tsd <GitHub 日 K 倉庫> [--no-fetch] [--holdings 持股.csv]
+-                         [--rev-cutoff 2026-12-11T14:00:00Z] [--today YYYY-MM-DD] [--json out.json] [--work 暫存資料夾]
++                         [--rev-cutoff 2026-12-11T22:00:00Z] [--today YYYY-MM-DD] [--json out.json] [--work 暫存資料夾]
+ 檢查項目：
+   (a) GitHub 倉庫最新日 K 日期 ≥ 訊號日。
+   (b) 當月營收（訊號月份的上一個月）：兩來源各幾家、互相差幾家；名單產生器口徑的涵蓋率（重用 check_revenue_ready.py）；
+@@ -87,7 +87,7 @@
+     sig = a.signal_date; dt.date.fromisoformat(sig)
+     month = sig[:7]; rev_m = prev_month(month)
+     today = a.today or dt.datetime.now(TPE).strftime('%Y-%m-%d')
+-    cutoff = a.rev_cutoff or f'{sig}T14:00:00Z'
++    cutoff = a.rev_cutoff or f'{sig}T22:00:00Z'        # ＝台北訊號日 22:00：首見紀錄檔名是台北時間、程式直接拿來比（產品擁有者 2026-12-05 決定）
+     work = Path(a.work) if a.work else Path(tempfile.mkdtemp(prefix='readiness_'))
+     work.mkdir(parents=True, exist_ok=True)
+     R = dict(signal_date=sig, signal_month=month, rev_month=rev_m, today=today, checked_at_utc=F.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+--- a/research/tw_stock_selection/agents/eng_audit_fixes_2026-11/check_revenue_ready.py
++++ b/research/tw_stock_selection/agents/eng_audit_fixes_2026-11/check_revenue_ready.py
+@@ -2,7 +2,7 @@
+ """月營收到齊檢查（12/11 出名單當天先跑；只讀、不連網、不改任何檔）。
+ 
+ 用法（python3 -I -B）：
+-  check_revenue_ready.py --month 2026-11 --tsd <官方日K倉庫> [--cutoff 2026-12-11T14:00:00Z]
++  check_revenue_ready.py --month 2026-11 --tsd <官方日K倉庫> [--cutoff 2026-12-11T22:00:00Z]
+                          [--holdings <持股 csv>] [--rev-csv <tw_revenue.csv>] [--manual-csv <人工下載轉好的彙總表>] [--json <輸出>]
+   --month＝「營收月份」（12 月名單用 2026-11 營收；注意和 make_list.py 的 --month＝訊號月份差一個月）。
+ 
+@@ -129,6 +129,8 @@
+         R['seen_snapshots'] = dict(n=len(snaps), first=f(snaps[0][0]), last=f(snaps[-1][0]))
+     elif not a.manual_csv:
+         P.append('倉庫沒有這個月的首見紀錄（data/meta/revenue_seen），無法做時點檢查')
++    if not a.cutoff and not a.manual_csv:
++        P.append('沒有給 --cutoff：這次沒有檢查截止時點；出名單日一定要給「訊號日T22:00:00Z」（＝台北 22:00）')
+     if a.cutoff and snaps:
+         cut = dt.datetime.fromisoformat(a.cutoff.replace('Z', '+00:00'))
+         cut = cut if cut.tzinfo else cut.replace(tzinfo=dt.timezone.utc)
+--- a/xq_scripts/site/monthly_rebalance.py
++++ b/xq_scripts/site/monthly_rebalance.py
+@@ -3,7 +3,7 @@
+ # 每月換股流程（策略模擬帳戶；只產生檔案，不連券商、不下單）。2026-11-19 加。規則見 state/README.md「跨月銜接」「每月換股流程」。
+ #
+ # 訊號日收盤後（建議 22 點後、官方日 K 倉庫已更新到訊號日）：
+-#   python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-12 --tsd <官方日K倉庫> [--rev-cutoff 2026-12-11T14:00:00Z]
++#   python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-12 --tsd <官方日K倉庫> [--rev-cutoff 2026-12-11T22:00:00Z]
+ #   1. 跑名單產生器 make_list.py 兩次：空倉 100 萬版（<名單資料夾>/<月>.csv/.json/.md）與策略帳戶版（<月>_strategy.*）。
+ #      策略帳戶版的 --holdings＝帳戶到訊號日的持股（上一份持股檔，期間除權／分割已調整）、--cash＝上一份現金檔＋期間領到的現金股利、
+ #      --base-shares＝段落表的底倉股數（0050 分割時跟著調整）。
+@@ -279,7 +279,7 @@
+         p.add_argument("--state", default=STATE_DEFAULT, help="段落表 segments.csv（持股檔、現金檔放在同一個資料夾）")
+         p.add_argument("--lists-dir", default=LISTS_DEFAULT, help="名單輸出資料夾")
+         p.add_argument("--orders-dir", help="預計下單清單輸出資料夾（預設＝段落表資料夾/orders）")
+-        p.add_argument("--rev-cutoff", help="補充營收的時點截止（UTC ISO，例如 2026-12-11T14:00:00Z＝台北 22:00）；settle 沒給時沿用訊號日晚上名單的截止")
++        p.add_argument("--rev-cutoff", help="補充營收的時點截止，一律寫「訊號日T22:00:00Z」（例如 2026-12-11T22:00:00Z＝台北 22:00；首見紀錄檔名是台北時間）；settle 沒給時沿用訊號日晚上名單的截止")
+         p.add_argument("--init-total", type=float, help="第一次、帳戶還沒有持股時：從多少現金開始")
+         p.add_argument("--raw", help="研究中心的官方日 K 封存倉庫（預設 make_list.py 的 RAW_DEFAULT）")
+         p.add_argument("--extra-repo", action="append", default=[], help="額外的營收備援小倉庫（官方快照或人工檔轉的；排在最後、同月份覆蓋前面的），可多次")
+--- a/xq_scripts/site/owner_orders.py
++++ b/xq_scripts/site/owner_orders.py
+@@ -3,7 +3,7 @@
+ # 產品擁有者「實際帳戶」的專屬下單表產生器（只產生檔案，不連券商、不下單、不改策略規則）。2026-12-04 加（EXEC-1204；eng_dryrun_2026-12 issues I06、I08）。
+ #
+ # 訊號日收盤後（先跑完 monthly_rebalance.py plan，正式名單已經出來）：
+-#   python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <官方日K倉庫> --rev-cutoff 2026-12-11T14:00:00Z
++#   python3 -I -B xq_scripts/site/owner_orders.py --month 2026-12 --tsd <官方日K倉庫> --rev-cutoff 2026-12-11T22:00:00Z
+ #   讀 state/owner/account.json（現金、底倉股數）與 state/owner/holdings.csv（代號,股數,…；空手＝只有表頭），
+ #   寫 state/owner/orders/owner_orders_<月>.csv／.txt／.json。
+ #
+@@ -219,7 +219,7 @@
+     ap.add_argument("--account", help="帳戶狀態檔（預設 <state-dir>/account.json）"); ap.add_argument("--holdings", help="持股檔（預設 <state-dir>/holdings.csv）")
+     ap.add_argument("--buffer", type=float, default=0.97, help="緩衝比例：用總資產 × 這個比例計算，其餘留現金（預設 0.97）")
+     ap.add_argument("--out-dir", help="輸出資料夾（預設 <state-dir>/orders）")
+-    ap.add_argument("--rev-cutoff", help="補充營收的時點截止（UTC ISO）；要和 monthly_rebalance.py plan 用同一個")
++    ap.add_argument("--rev-cutoff", help="補充營收的時點截止，寫「訊號日T22:00:00Z」（＝台北 22:00）；要和 monthly_rebalance.py plan 用同一個")
+     ap.add_argument("--raw", help="研究中心的官方日 K 封存倉庫（預設 make_list.py 的 RAW_DEFAULT）")
+     ap.add_argument("--extra-repo", action="append", default=[], help="額外的營收備援小倉庫，可多次（和 monthly_rebalance.py 相同）")
+     ap.add_argument("--make-list", default=MR.ML_DEFAULT); ap.add_argument("--twt49u-dir", default=MR.TWT49U_DEFAULT)
