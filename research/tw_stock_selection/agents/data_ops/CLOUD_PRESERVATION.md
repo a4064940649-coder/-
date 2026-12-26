@@ -30,7 +30,7 @@
 - 每批都在 300 MB 以內。合計約 204 MB；加上有條件的兩批，最多約 504 MB。
 - 提交與推送：
   - 每批只用 `git commit --only -m … -- raw/ext_vendor/scratchpad_preserve_20261225/<批次>`，提交後用 `git show --stat` 核對檔數與路徑。
-  - 推送用 `git push origin claude/trusting-thompson-f9wa47`。被拒時只做 `git pull --rebase`，不 merge、不 force；GIT_NO_LAZY_FETCH=1。
+  - 推送用 `git push origin claude/trusting-thompson-f9wa47`。被拒時只做 `git pull --rebase origin claude/trusting-thompson-f9wa47`（一定要指定分支，D-436），不 merge、不 force；GIT_NO_LAZY_FETCH=1。
 - 時段：避開 21:25～21:45、22:00～23:10、23:15 以後，以及 06:25～06:50、08:00～08:50、18:15～19:10。
 
 ## 三、在新機器上還原（照著做）
