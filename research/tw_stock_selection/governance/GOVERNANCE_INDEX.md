@@ -118,7 +118,7 @@
 | `agents/c4d/PREREG_v2.4_CANDIDATE.txt` | C4-D v2.4 定版候選稿 | 只供追溯（由 v2.5 取代） | aca7764aff93 |  |
 | `agents/c4d/PREREG_v2.3_CANDIDATE.txt` | C4-D v2.3 定版候選稿 | 只供追溯（由 v2.4 取代） | be84ec475f6d |  |
 | `agents/c4d/PREREG_v2.2_DRAFT.txt` | C4-D v2.2 草稿 | 草稿（v2.3 候選稿的底稿） | 47eb40c9690c |  |
-| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4r（7.1、7.3 示意值改為帳尾序 455；第五節未動） | 草稿，未登記（v0.4r 稽核部已核差異 MON_GOV07C_V04R_CHECK.txt） | 8aa78aff0975 | — |
+| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4s（示意值改為帳尾序 459；13.4 (g) 併入 D-428 ⑥；第五節未動） | 草稿，未登記（v0.4r 稽核部已核；v0.4s 差異待核） | 3c90658c6c72 | — |
 
 ## 五、資料版本（DATAVER）說明檔與帳本序號
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
@@ -150,13 +150,13 @@
 ## 六、確認題（GOV07c）相關（未登記）
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4r | 草稿或參考（以 DECISIONS 為準） | 8aa78aff0975 | — |
-| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第三十三節 v0.4r） | 草稿或參考（以 DECISIONS 為準） | a3195b0eafb7 | — |
+| `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4s | 草稿或參考（以 DECISIONS 為準） | 3c90658c6c72 | — |
+| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第三十四節 v0.4s） | 草稿或參考（以 DECISIONS 為準） | 71f7be867ac4 | — |
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | 2552d5016216 |  |
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r1：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 草稿（待稽核部核、總監裁） | 7dc5a7e774e4 | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | f267ac3aab74 | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | ae0d4feea46b | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入） | e6aac9239067 | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
 | `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r5（第十一節營收檔名時區問題，待裁；第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | 1fde14c627d9 | 接續 GOV07c_REMAINING 甲～戊節 |
@@ -167,8 +167,8 @@
 | `governance/GOV07c_AMEND_SPEC.txt` | 補列包規格 | 草稿或參考（以 DECISIONS 為準） | 04e1d5b0ee11 |  |
 | `governance/GOV07c_PARAMS.json` | σ*、h₀、h_V 凍結參數 | 草稿或參考（以 DECISIONS 為準） | 0536222b76e3 |  |
 | `governance/GOV07c_PENDING_RESOLUTION.txt` | 待定處的擬定案文字 | 草稿或參考（以 DECISIONS 為準） | bdb7d11e9bde |  |
-| `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（第 24 項：試驗次數補計、通過機率不變） | 草稿或參考（以 DECISIONS 為準） | 169bceb4b2b0 | — |
-| `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r3-a（帳尾序 455：6,860、16,056；剩餘估計只涵蓋 SURGE 類） | 草稿（供總監 1/8 前使用；稽核部已核，改完不必再送審） | dc8b71e088a1 | 取代 r2 |
+| `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（第 24 項：試驗次數補計、通過機率不變） | 草稿或參考（以 DECISIONS 為準） | b85b6a827d76 | — |
+| `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r4（帳尾序 459：6,860、16,138；剩餘估計只涵蓋 SURGE 類） | 草稿（供總監 1/8 前使用；r4 差異待稽核部核） | 9bc3aa50beb5 | 取代 r2 |
 
 ## 八、決策索引 D-360～D-428（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
 | 編號 | 日期 | 開頭摘句 |
