@@ -26,8 +26,8 @@
 - [x] B 6467 泰合一頁（確認題 H2 步驟 1）— agents/data_ops/H2_6467_20261226.md，待稽核部核
 - [ ] A MIX-05 四樣延伸檔（面板、處置名單、0050 含息、營收）— agents/data_ops/mix05_rev/；試作全過，正式版 12/31 收盤後做，1/5 前送稽核部
 - [x] A 確認題進入點候選版交件單（12-30 前）— agents/data_ops/GOV07_CANDIDATE_20261226.md
-- [x] A 確認題營收基準檔產生程式與測試 — agents/data_ops/rev_base/（待稽核部核）
-- [ ] A 確認題登記前演練（01-12 前）：建檔、組包已走通；T11 由稽核部跑（D-441）；每日封存三步等收件檔格式；登記前檢查清單 PRE_REG_CHECK.md — agents/data_ops/rev_base/TRIAL_LOG.md
+- [x] A 確認題營收基準檔產生程式與測試 — agents/data_ops/rev_base/；稽核部必改 1 處已改（72876cad89bf，20 過），待核差異
+- [ ] A 確認題登記前演練（01-12 前）：建檔、組包已走通；T11 由稽核部跑（D-441）；每日封存三步改用合成資料，待做；登記前檢查清單 PRE_REG_CHECK.md — agents/data_ops/rev_base/TRIAL_LOG.md
 - [ ] A 01-19 台北 22:00 後正式建營收基準檔（D-437 ②）
 - [ ] B 確認題稽核前缺件：逐行對照表現行行號（01-08）、基準輸入包試建與利率封包演練（01-12）
 - [x] B 確認題營收程式時區更正（D-429 ①）— agents/gov07_confirm/TZ_FIX_20261226.md，待稽核部核；重鎖雜湊等總監決策列

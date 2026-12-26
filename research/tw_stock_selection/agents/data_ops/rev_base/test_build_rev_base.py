@@ -69,6 +69,28 @@ def t16_program_lock():
     old = B.FR_SHA; B.FR_SHA = '0' * 64
     try: setbase(); u = std(); u.ci('2027-01-19T20:00:00+08:00'); stops(2, lambda: go(u), '鎖定值')
     finally: B.FR_SHA = old
+def formal(prep):
+    """正式模式：只把程式看到的現在時間換成 2027-01-19 14:05 UTC，抓取用真的 git。prep(本機, 上游) 決定抓取情形；回傳 (輸出, meta)。"""
+    setbase(); u = std(n12=N - 1); u.ci('2027-01-18T20:00:00+08:00'); L = W / f'local{n_[0]}'; n_[0] += 1; subprocess.run(['git', 'clone', '-q', str(u.d), str(L)], check=True, capture_output=True)
+    u.seen('2026-12', '2027-01-19T200000', [(1039, 'tpex', 0, 1)]); last = u.ci('2027-01-19T20:30:00+08:00'); g = lambda *a: subprocess.run(['git', '-C', str(L), *a], capture_output=True).returncode; prep(g, u)
+    f = L / '.git/FETCH_HEAD'; t = B.dt.datetime.fromisoformat('2027-01-19T14:03:00+00:00').timestamp(); f.exists() and os.utime(f, (t, t)); real = B.dt
+    class D(real.datetime):
+        @classmethod
+        def now(c, tz=None): return real.datetime(2027, 1, 19, 14, 5, tzinfo=tz)
+    B.dt = type('X', (), dict(datetime=D, timezone=real.timezone)); o = W / f'formal{n_[0]}'; n_[0] += 1
+    try: return o, B.build(L, o), last
+    finally: B.dt = real
+def t17_formal_pulled():
+    def p(g, u): assert g('pull', '-q', '--ff-only', 'origin', 'main') == 0
+    o, m, last = formal(p); assert m['trial'] is False and m['upstream_commit'] == last and m['n_by_month']['2026-12'] == N
+def t18_formal_fetch_failed():
+    def p(g, u): os.rename(u.d, str(u.d) + '_gone'); assert g('fetch', '-q', 'origin', 'main') != 0
+    stops(2, lambda: formal(p), '成功更新並併入')
+def t19_formal_fetched_not_merged():
+    def p(g, u): assert g('fetch', '-q', 'origin', 'main') == 0
+    stops(2, lambda: formal(p), '成功更新並併入')
+def t20_gone_from_base():
+    setbase(BASE_TXT + '2026-09-01,sii,1900,x,1.0\n'); u = std(); u.ci('2027-01-19T20:00:00+08:00'); _, m = go(u); assert m['present_last_month_but_missing'] == [dict(month='2026-10', code='1900')], m['present_last_month_but_missing']
 ok = bad = 0
 for k, f in sorted((k, f) for k, f in globals().items() if k.startswith('t') and k[1:3].isdigit()):
     try: f(); ok += 1; print('過', k)

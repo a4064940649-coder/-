@@ -41,7 +41,9 @@ def build(upstream, out, last=LAST, cutoff=CUTOFF, trial=False, now=None):
     if now < cut: raise Stop(f'還沒到收件時點 {cut}')
     if not trial:
         fh = Path(fr._git(upstream, 'rev-parse', '--absolute-git-dir').decode().strip()) / 'FETCH_HEAD'
-        if not fh.exists() or fh.stat().st_mtime < dt.datetime.fromisoformat(CUTOFF).timestamp(): raise Stop('上游倉庫在收件時點以後還沒有更新過，不能確定是最後一個提交')
+        head = fr._git(upstream, 'rev-parse', 'HEAD').decode().strip()
+        got = [l.split('\t')[0] for l in fh.read_text(encoding='utf-8').split('\n') if l] if fh.exists() else []
+        if not got or fh.stat().st_mtime < dt.datetime.fromisoformat(CUTOFF).timestamp() or head not in got: raise Stop('上游倉庫在收件時點以後沒有成功更新並併入，不能確定是最後一個提交')
     raw = BASE.read_bytes()
     if sha(raw) != BASE_SHA: raise Stop('現用營收檔雜湊不是登記值')
     rows0 = raw.decode('utf-8').split('\n')
@@ -79,8 +81,9 @@ def build(upstream, out, last=LAST, cutoff=CUTOFF, trial=False, now=None):
         key = lambda k: (k[0], 0 if k[1] == 'sii' else 1, k[2])
         text = raw + ''.join(f'{k[0]}-01,{k[1]},{k[2]},,{cells[k]}\n' for k in sorted(cells, key=key)).encode('utf-8')
         gone = []                                                                    # 前一月有、當月沒有
-        for a, b in zip(months, months[1:]):
-            A, B = {k[2] for k in cells if k[0] == a}, {k[2] for k in cells if k[0] == b}; gone += [dict(month=b, code=c) for c in sorted(A - B)]
+        codes = {m: {k[2] for k in cells if k[0] == m} for m in months}; codes[BASE_LAST] = {x.split(',')[2] for x in rows0[1:] if x[:7] == BASE_LAST}
+        for a, b in zip([BASE_LAST] + months, months):
+            A, B = codes[a], codes[b]; gone += [dict(month=b, code=c) for c in sorted(A - B)]
         f = tmp / 'REV_BASE.csv'; f.write_bytes(text)
         if f.read_bytes()[:len(raw)] != raw or sha(BASE.read_bytes()) != BASE_SHA: raise Stop('讀回核對不符')
         meta = dict(format='GOV07C-REVBASE-1', trial=bool(trial), base_source=str(BASE), base_source_sha256=BASE_SHA, base_prefix_bytes=len(raw), base_last_in_source=BASE_LAST, last_month=last,
