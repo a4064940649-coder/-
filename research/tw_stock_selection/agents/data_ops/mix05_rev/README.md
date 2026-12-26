@@ -47,7 +47,7 @@
 先更新上游倉庫與 raw/tsd_extra/daily 到 12-31 並提交，`mkdir -p $O`，再依序跑，任何一步不是 0 就停：
 ```
 cd /home/user/-/research/tw_stock_selection; T=<上游倉庫>; O=/home/user/mix05_ext/final_20261231; P="python3 -I -B agents/data_ops/mix05_rev"
-$P/extend_days.py --end 2026-12-31 --out $O/trading_days_ext.txt      # 交易日清單延伸檔；原檔不改
+$P/extend_days.py --end 2026-12-31 --out $O/trading_days_ext_2026-12-31.txt      # 交易日清單延伸檔；原檔不改
 $P/extend_inputs.py e50      --tsd $T --end 2026-12-31 --out $O     # 12/31 首判用
 $P/extend_inputs.py disposal --tsd $T --end 2026-12-31 --out $O
 $P/extend_inputs.py panel    --tsd $T --end 2026-12-31 --out $O/cache
@@ -56,21 +56,18 @@ $P/extend_rev.py --tsd $T --asof 2026-12-31T22:00 --out $O          # 22:00 以�
 - 首判只需要前兩行加日 K。結束碼 2＝日 K 還沒到，等到了再跑，不要改止日。
 - 處置名單：12/31 當晚公布的要隔天才進上游。所以處置名單等 1/1 以後上游更新了再做正式版，1/5 前交，交件後不再改。
 
-## 怎麼接上名單程式（稽核部已回覆，等總監裁定）
-依據：agents/mon_gov07c/MON_MIX05_INPUT_PATH.txt。
-- 面板與 0050 含息可以指定路徑。**營收、處置名單、交易日清單都寫死原路徑**，名單程式正式模式不收 `--cross-calendar`。
-- 稽核部建議執行時用掛載，只讓那一支程式看到延伸檔，原檔與程式都不動。總監裁定前不做。
-- 處置名單的登記版留在原位，不替換。
-- 沒接上時程式不會停，成長分數會全部當缺值；所以驗收前要由稽核部核登錄清單的雜湊。
-- 面板代號固定 1,222 檔，稽核部等正式檔一起核。
+## 怎麼接上程式：mount_run.sh
+依據：agents/mon_gov07c/MON_MIX05_INPUT_PATH.txt、governance/MIX05_MOUNT_OPINION.txt。**ERRATA 寫入前只准用在測試模式。**
+- `mount_run.sh days <交易日清單>@<雜湊全碼> -- <指令>`：只掛交易日清單，給 12-31 首判與 01-04 執行列。
+- `mount_run.sh list <營收>@<雜湊> <處置>@<雜湊> <交易日清單>@<雜湊> -- <指令>`：三個都掛，給名單的登錄、驗收、產生。
+- 沒寫模式、檔案數不符、雜湊不符、拿原檔當延伸檔、前段和原檔不同，都不會執行。跑完再核一次原檔。
+- 測試：test_mount_run.sh，20 過 0 不過。
+- 處置名單的登記版留在原位，不替換。面板代號固定 1,222 檔，稽核部等正式檔一起核。
 
 ## 交易日清單：原檔不能改
 - 12/31 首判的交叉日曆要到 12-31，原檔 raw/ext_ownership/trading_days.txt 只到 12-03。原檔不能加列：確認題的對照序列程式寫死它的雜湊（agents/gov07_confirm/fwd_bench.py 第 49 行），原檔一變，正式模式就拒跑。
 - 另存延伸檔（extend_days.py；試作到 12-24 加 15 日，過），用同一種掛載接上。
 
-## 12/30 以前要先做的（等總監裁定）
-1. 主倉庫只有淺層歷史，前推工具找不到定版提交 b3f82215 會拒跑。要補抓歷史；換機後要重做。
-2. 刪掉本機多出來的遠端分支參照（只刪本機，GitHub 不動）。
-指令都在稽核部報告第五節。
+主倉庫歷史與遠端分支已由總監處理（D-436、D-438 ③）；開跑前的檢查見 agents/data_ops/READY_MIX05_1231_0106.md。
 
 正式檔交件時附營收、處置名單、交易日清單三個延伸檔的雜湊，交件後不再改。
