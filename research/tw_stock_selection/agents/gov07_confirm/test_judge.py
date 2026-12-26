@@ -131,7 +131,7 @@ class Case:
         (self.d / 'params.json').write_text(json.dumps(self.par), encoding='utf-8')
         (self.d / 'calendar.csv').write_text('date\n' + ''.join(d + '\n' for d in days), encoding='utf-8')
         with gzip.open(self.d / 'rate.csv.gz', 'wt', encoding='utf-8') as fh:
-            fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},{rate * 100:.3f}\n' for y in range(2024, 2034) for m in range(1, 13)))
+            fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{y - 1911}{m:02d},{rate * 100:.3f}\n' for y in range(2024, 2034) for m in range(1, 13)))
         self.n = 0
 
     def run(self, ok=0, extra=(), synth_args=True):
@@ -327,7 +327,7 @@ def main():
             out.append(name)
         c = Case(S, 'j5_rf', days, d_, z0, z0, rate=0.01)    # 利率檔 2026-12～2027-06；評估窗到 2027-11 → rf 缺 2027-07 起
         with gzip.open(c.d / 'rate.csv.gz', 'wt', encoding='utf-8') as fh:
-            fh.write('銀行,年月,定存利率-一年期-機動\n' + '臺灣銀行,11512,1.000\n' + ''.join(f'臺灣銀行,{116}{m:02d},1.000\n' for m in range(1, 7)))
+            fh.write('銀行,年月,定存利率-一年期-機動\n' + '土地銀行,11512,1.000\n' + ''.join(f'土地銀行,{116}{m:02d},1.000\n' for m in range(1, 7)))
         J, _, _ = c.run()
         miss = [x for x in J['incomplete'] if x.startswith('rf_missing_months:')]
         assert J['status'] == '未完成' and miss and miss[0].split(':')[1].split(',')[0] == '2027-07', J['incomplete']
@@ -351,7 +351,7 @@ def main():
         def rate_gz(M, revise=None):                      # 該月份封存的利率檔：涵蓋到前一個月，年利率 1.5%（revise＝(月, 值) 改一個舊月份）
             hi = (int(M[:4]), int(M[5:]) - 1) if M[5:] != '01' else (int(M[:4]) - 1, 12)
             rows = [(y, m, 9.0 if revise and f'{y}-{m:02d}' == revise else 1.5) for y in range(2019, 2026) for m in range(1, 13) if (y, m) <= hi]
-            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},{v:.3f}\n' for y, m, v in rows)).encode('utf-8'), mtime=0)
+            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{y - 1911}{m:02d},{v:.3f}\n' for y, m, v in rows)).encode('utf-8'), mtime=0)
 
         def fixture(tag, mutate=None, yrs=(2025, 2026), rates=('2025-11', '2025-12'), revise=None, patch=(), amends=(), asm_amends=None, ruleupds=(), asm_ru=None):
             C = Case(W, tag, days6, rS, rB0, rBV, rate=0.015, h0=1.05, hV=1.2, synthetic=False)

@@ -123,7 +123,7 @@ COMPARE_COLS = 'date,status,symbol_count,mismatch_count,mismatches_sha256,second
 REPLAY_COLS = 'pack,replay_old_dir,replay_new_dir,replay_old_nav_sha256,replay_new_nav_sha256,prefix_status,prefix_detail_sha256,written_utc'
 OFFICIAL_AGENCIES = AGENCIES + ('公開資訊觀測站',)                # 草稿 9.2(c)：只限證交所、櫃買中心、公開資訊觀測站原始公告
 AMEND_SOURCE_KEYS = SOURCE_KEYS + ('retrieved_utc', 'source_location')
-RATE_BANK = '臺灣銀行'                                         # 利率檔最新年月只看這家銀行的列（D-247 S1；benchlib.RATE_BANK）
+RATE_BANK = '土地銀行'                                         # 無風險利率只看這家銀行的列（D-446 ①；登記起固定，不因臺灣銀行補值換回；benchlib 的預設是臺灣銀行，不改它、改傳 bank 參數）
 CONVERTER = 'fwd_official.py'                               # (E) 類官方原始檔→日 K 轉檔程式（登記時鎖雜湊；3.4）
 
 
@@ -1289,10 +1289,11 @@ def cmd_rate(a):
     if not head.startswith('銀行,年月,'):
         raise ArchiveError('利率檔欄名不是「銀行,年月,…」', 4)
     try:                                                     # D-243 M4：月份標籤＝於 M 月封存、內含截至 M−1 月資料（民國年月）
-        ym = [int(r.split(',')[1]) for r in txt.split('\n')[1:] if r.split(',')[0] == RATE_BANK]   # D-247 S1：只看臺灣銀行列（13.7 (b1)；與 benchlib 同一過濾）
+        vi = head.strip().split(',').index('定存利率-一年期-機動')
+        ym = [int(r[1]) for r in (x.split(',') for x in txt.split('\n')[1:]) if r[0] == RATE_BANK and r[vi].strip() and float(r[vi]) > 0]   # D-247 S1、D-446 ①：只看土地銀行列（13.7 (b1)；與 fwd_bench、fwd_judge 同一家）
         last = f'{max(ym) // 100 + 1911:04d}-{max(ym) % 100:02d}'
     except (ValueError, IndexError):
-        raise ArchiveError('利率檔的年月欄不是民國年月數字，或沒有臺灣銀行列', 4)
+        raise ArchiveError('利率檔的年月或利率不是數字、缺「定存利率-一年期-機動」欄，或沒有土地銀行列', 4)
     y_, m_ = int(M[:4]), int(M[5:]); want = f'{y_ - (m_ == 1):04d}-{(m_ - 2) % 12 + 1:02d}'
     if last < want:
         raise ArchiveError(f'利率包 {M} 須含截至 M−1 月（{want}）的資料，最後一個月是 {last}（D-243 M4）')

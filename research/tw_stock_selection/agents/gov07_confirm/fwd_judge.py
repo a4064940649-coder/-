@@ -30,7 +30,7 @@
         逾期（評估日後第 10 個交易日之後才執行；有下一年度檔時才能判斷，沒有則記 deadline＝unchecked 並揭露；逾期時統計量照算並揭露，狀態仍記未完成）。
         未完成也算用掉正式判定的一次（9.4），寫入紀錄檔。
 第五節：四條日超額序列 d₀＝r_S−r_B0、d_V＝r_S−r_BV、d̃₀＝(r_S−rf)−h₀(r_B0−rf)、d̃_V＝(r_S−rf)−h_V(r_BV−rf)；r＝淨值相除減 1；
-  rf＝benchlib.rf_daily(日曆 [B, E], load_rate_monthly(利率檔))。PSR：SR̂＝平均÷標準差（ddof＝1）、γ₃、γ₄＝mtlib.moments（有偏；D-234 ①）；
+  rf＝benchlib.rf_daily(日曆 [B, E], load_rate_monthly(利率檔, bank=RATE_BANK))，RATE_BANK＝土地銀行（D-446 ①）。PSR：SR̂＝平均÷標準差（ddof＝1）、γ₃、γ₄＝mtlib.moments（有偏；D-234 ①）；
   z₁＝SR̂·√(T−1)÷√(1−γ₃SR̂＋(γ₄−1)/4·SR̂²)。HAC t：benchlib.hac_mean_t（q＝nw_lag(T)）。門檻 z(1−0.05÷7)（公式值 2.4499977，5.3），含等號。
   5.8：標準差 0、PSR 根號內 ≤ 0、非有限 → 該項不成立。八項全成立＝該窗通過。
 甲乙（3.4 (d)）：評估日 0050 停牌（BENCH_ENV.tail_untraded_days＞0）時甲＝(B, E]、乙＝(B, window_B_end]，兩窗都過才通過；tail＝0 時乙不啟動。
@@ -49,7 +49,8 @@ MTLIB = RESEARCH / 'governance' / 'mtlib.py'
 BENCHLIB_SHA256 = '9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900'      # 登記文件 4.3；與 fwd_bench 相同
 MTLIB_SHA256 = '6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b'
 ENTRY_SHA256 = '7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2'        # forward_entry.py（D-233 鎖定值；登記時重測）
-BENCH_SHA256 = 'f21056cf18c6ad5c698fd353c0648546ae04c3bff95a3d5c50cc7f0b620ad7a3'        # fwd_bench.py（K3 D-240：利率由封存鏈導出後的版本；登記時重測）
+BENCH_SHA256 = 'b8d331f387f5e0917778586c814d2a3bd1dd4df4beaf1aad0eb97d82ffff93e4'        # fwd_bench.py（D-446：利率改看土地銀行後的版本；登記時重測）
+RATE_BANK = '土地銀行'                                         # 無風險利率只看這家銀行的列（D-446 ①；登記起固定，不因臺灣銀行補值換回；benchlib 的預設是臺灣銀行，不改它、改傳 bank 參數）
 PARAMS_SHA256 = '0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4'      # governance/GOV07c_PARAMS.json（D-237；與 fwd_bench.SIGMA_STAR_SHA256 同一檔）
 K_REGISTERED = 7
 ALPHA = 0.05
@@ -265,7 +266,7 @@ def sealed_rates(F, last_month, load):
             y, m = int(srcs[-1][0][:4]), int(srcs[-1][0][5:])
             if M != f'{y + m // 12:04d}-{m % 12 + 1:02d}':
                 raise Refuse(3, 'rate_month_gap', f'{srcs[-1][0]}→{M}')
-        for p, v in load(f).items():
+        for p, v in load(f, bank=RATE_BANK).items():
             k = str(p)
             if k not in first:
                 first[k] = float(v)
@@ -389,7 +390,7 @@ def run(a, now, ctx):
     IDX = pd.DatetimeIndex(days)
     need = sorted({str(p) for p in (pd.PeriodIndex(IDX[:-1], freq='M') - 1)})        # rf_daily 用到的月份：t−1 日所屬月的前一月
     if synthetic:
-        rm = bl.load_rate_monthly(rate_file)
+        rm = bl.load_rate_monthly(rate_file, bank=RATE_BANK)
     else:
         rm = pd.Series(list(rate_first.values()), index=pd.PeriodIndex(list(rate_first), freq='M'), dtype=float).sort_index()
         if not rate_first:

@@ -512,7 +512,7 @@ def main():
         bl = HERE.parents[1] / 'benchmark' / 'benchlib_v14.py'; assert sha(bl) == fwd_bench.BENCHLIB_SHA256
         (B / 'sigma.json').write_text(json.dumps(dict(sigma_star=0.2))); (B / 'sigma2.json').write_text(json.dumps(dict(sigma_star=0.25)))
         with gzip.open(B / 'rate.csv.gz', 'wt', encoding='utf-8') as fh:
-            fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},1.700\n' for y in (2024, 2025, 2026, 2027) for m in range(1, 13)))
+            fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{y - 1911}{m:02d},1.700\n' for y in (2024, 2025, 2026, 2027) for m in range(1, 13)))
         tr = [x for x in (w / 'etf_0050_tr.csv').read_text().split('\n') if x]
 
         def bench(end, name, ok=0, extra=(), prog=None, e50_end=None, sig='sigma.json'):
@@ -584,7 +584,7 @@ def main():
         # ---- D-238 ①②、K3（D-240）：現金腿讀封存鏈上的逐月利率包（首版）；缺月 → 4；修正版不進鏈；抽換首版 → 鏈斷
         mon = lambda a_, b_: [f'{y}-{m:02d}' for y in range(2014, 2028) for m in range(1, 13) if a_ <= f'{y}-{m:02d}' <= b_]
         def gz(rows):
-            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{int(k[:4]) - 1911}{k[5:]},{v:.3f}\n' for k, v in rows)).encode('utf-8'), mtime=0)
+            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{int(k[:4]) - 1911}{k[5:]},{v:.3f}\n' for k, v in rows)).encode('utf-8'), mtime=0)
         def seal_rate(Fr, M, rows, ok=0, bad_receipt=False):
             (Fr / 'rate_src').mkdir(exist_ok=True); src = Fr / 'rate_src' / f'{M}.csv.gz'; src.write_bytes(gz(rows))
             receipt(Fr, f'rate_{M}.json', kind='rate', date=M, evidence_sha256='0' * 64 if bad_receipt else sha(src))

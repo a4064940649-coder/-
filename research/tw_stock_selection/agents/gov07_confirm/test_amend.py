@@ -10,7 +10,7 @@
   a6 前綴檢查：清單只由 AMEND_LOG 導出 → PASS_B；第一個不同日早於所屬日 → FAIL；手寫 --amend → 2；AMEND_LOG 被改 → 2；不給 --forward → FAIL
   a7 新舊並列 amend-replay：PASS_B → old.json＋AMEND_REPLAY_LOG；組裝不含本包 → 2；不得重記；FAIL 細節 → 7
   a8 利率包月份標籤（D-243 M4、D-245）：於 M 月封存、內含截至 M−1 月 → 收；只到 M−2 月 → 拒；晚於 M−1（補封）須 MON 收件記 late_seal＋latest_data_month；收件檔帶 BOM → 拒；
-     最新年月只看臺灣銀行列（D-247 S1）
+     最新年月只看土地銀行列（D-247 S1）
   （D-247）a2 另含 B2：E 類改到 0050 列 → 7；a5 另含 B2 組裝層同核；（D-248 N2）a5 另含加引號的偽 0050 列 → 組裝拒絕、fwd_archive.count_rows 拒收（4）
   a9 B1：上游只改事件檔換行 → 不開待補列紀錄、不結案（COMPARE_LOG event_rewrite_same_rows 一列）；改了列 → 照舊開
   a10 B3：seal 同一止日只准追加 ok_amended（新組裝補列包集合嚴格包含前一列）
@@ -421,7 +421,7 @@ def main():
 
         def gz(upto):
             ms = [f'{y}-{m:02d}' for y in (2026, 2027) for m in range(1, 13) if f'{y}-{m:02d}' <= upto]
-            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{int(k[:4]) - 1911}{k[5:]},1.700\n' for k in ms)).encode('utf-8'), mtime=0)
+            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{int(k[:4]) - 1911}{k[5:]},1.700\n' for k in ms)).encode('utf-8'), mtime=0)
 
         def seal(M, upto, ok, bom=False, F=None, **kw):
             F = F or F7; src = S / f'rate_{M}_{upto}.csv.gz'; src.write_bytes(gz(upto))
@@ -431,7 +431,7 @@ def main():
             return sh(*PY, AR, 'rate', '--forward', F, '--month', M, '--file', src, '--receipt', f'rate_{M}.json', '--now', '2027-03-01T00:00:00Z', ok=ok)
         r = seal('2027-03', '2027-01', 2); assert 'M−1' in r.stdout, r.stdout
         src = S / 'rate_s1.csv.gz'                                                                     # D-247 S1：別家銀行多一個月不算
-        src.write_bytes(gzip.compress(gzip.decompress(gz('2027-01')) + '土地銀行,11602,1.600\n'.encode('utf-8'), mtime=0))
+        src.write_bytes(gzip.compress(gzip.decompress(gz('2027-01')) + '臺灣銀行,11602,1.600\n'.encode('utf-8'), mtime=0))
         receipt(F7, 'rate_2027-03.json', kind='rate', date='2027-03', evidence_sha256=sha(src))
         r = sh(*PY, AR, 'rate', '--forward', F7, '--month', '2027-03', '--file', src, '--receipt', 'rate_2027-03.json', '--now', '2027-03-01T00:00:00Z', ok=2)
         assert 'M−1' in r.stdout and '2027-01' in r.stdout, r.stdout
@@ -447,7 +447,7 @@ def main():
         m = jload(F8 / 'inputs' / '_rate_2027-04' / 'MANIFEST.json'); assert m['late_seal'] is True and m['latest_data_month'] == '2027-05'
         shutil.rmtree(F8)
         shutil.rmtree(F7)
-        return '利率包 2027-03：只到 2027-01 → 2；臺灣銀行只到 2027-01、別家銀行到 2027-02 → 2（S1）；含 2027-03 未記補封、所記最新月不符、非補封卻記 late_seal、收件檔帶 BOM → 2；截至 2027-02 → 收；補封（D-245）2027-03、2027-04 兩包皆含到 2027-05、收件記 late_seal＋latest_data_month → 收'
+        return '利率包 2027-03：只到 2027-01 → 2；土地銀行只到 2027-01、別家銀行到 2027-02 → 2（S1）；含 2027-03 未記補封、所記最新月不符、非補封卻記 late_seal、收件檔帶 BOM → 2；截至 2027-02 → 收；補封（D-245）2027-03、2027-04 兩包皆含到 2027-05、收件記 late_seal＋latest_data_month → 收'
 
     def a9_event_rewrite_same_rows():
         """D-247 B1：上游只改舊日事件檔的換行（列內容相同）→ 不開待補列紀錄、不結案；COMPARE_LOG 只記一列。"""

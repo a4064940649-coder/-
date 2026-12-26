@@ -32,7 +32,7 @@ ext = {r['rev_month']: r['actual_deadline'] for r in rows(SRC / 'deadline/deadli
 SIG = {fwd_revenue.signal_day(cal, m, ext): m for m in ('2027-01', '2027-02')}; prev = pb = None; sealed = []
 def rate(d, M):
     y, m = int(M[:4]), int(M[5:]); last = f'{y - (m == 1):04d}-{(m - 2) % 12 + 1:02d}'; ks = [f'{y:04d}-{m:02d}' for y in range(2014, 2028) for m in range(1, 13) if f'{y:04d}-{m:02d}' <= last]
-    f = S / f'A13Rate_{M}.csv.gz'; f.write_bytes(gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{int(k[:4]) - 1911}{k[5:]},1.700\n' for k in ks)).encode(), mtime=0))
+    f = S / f'A13Rate_{M}.csv.gz'; f.write_bytes(gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{int(k[:4]) - 1911}{k[5:]},1.700\n' for k in ks)).encode(), mtime=0))
     receipt(f'rate_{M}.json', kind='rate', date=M, evidence_sha256=sha(f)); run(d, f'利率封包 {M}', *PY, AR, 'rate', '--forward', F, '--month', M, '--file', f, '--receipt', f'rate_{M}.json', '--now', f'{d}T01:00:00Z'); sealed.append(M)
 for d in [x for x in cal if '2026-12-31' < x <= FULL[-1]]:
     n = cal[cal.index(d) + 1]; tip(d)

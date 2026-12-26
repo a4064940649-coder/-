@@ -48,6 +48,7 @@ BENCHLIB_SHA256 = '9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf
 DEFAULT_DATA_SHA256 = dict(E50_FILE='54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7',    # agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv
                            TD_FILE='eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738',     # raw/ext_ownership/trading_days.txt
                            RATE_FILE='9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba')   # raw/ext_macro/cbc/…/A13Rate.csv.gz
+RATE_BANK = '土地銀行'                                         # 無風險利率只看這家銀行的列（D-446 ①；登記起固定，不因臺灣銀行補值換回；benchlib 的預設是臺灣銀行，不改它、改傳 bank 參數）
 SIGMA_STAR_SHA256 = '0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4'   # governance/GOV07c_PARAMS.json（D-237：MON 獨立重算逐位相同）
 KEEP = ('file_sha256', 'series_sha256', '_read_lines', 'load_extension', '_fkey', 'load_calendar_and_e50', 'load_rate_monthly', 'rf_daily', 'realized_vol',
         'month_end_pos', 'vol_target_weights', 'etf_trade_cost', 'simulate', 'b_vol', 'b_0050', 'Data', 'BenchInputError')
@@ -206,7 +207,7 @@ def sealed_rates(F, last_month, load):
             y, m = int(srcs[-1][0][:4]), int(srcs[-1][0][5:])
             if M != f'{y + m // 12:04d}-{m % 12 + 1:02d}':
                 raise Refuse(3, 'rate_month_gap', f'{srcs[-1][0]}→{M}')
-        for p, v in load(f).items():
+        for p, v in load(f, bank=RATE_BANK).items():
             k = str(p)
             if k not in first:
                 first[k] = float(v)
@@ -300,11 +301,11 @@ def run(a):
     D.ext = str(TMP / 'ext' / 'EXT_MANIFEST.json') if a.inputs else None
     if a.inputs:
         D.IDX, D.C, D.TRADED, D.e50 = benchlib.load_calendar_and_e50(ext=D.ext)
-        D.rm = benchlib.load_rate_monthly() if rate is None else \
+        D.rm = benchlib.load_rate_monthly(bank=RATE_BANK) if rate is None else \
             pd.Series(list(rate[0].values()), index=pd.PeriodIndex(list(rate[0]), freq='M'), dtype=float).sort_index()
     else:
         D.IDX, D.C, D.TRADED, D.e50 = benchlib.load_calendar_and_e50(e50_file=a.e50_file, td_file=a.td_file)
-        D.rm = benchlib.load_rate_monthly(rate_file=a.rate_file)
+        D.rm = benchlib.load_rate_monthly(rate_file=a.rate_file, bank=RATE_BANK)
     e50_last = str(D.IDX[-1].date())
     tail = [d for d in cal_all if e50_last < d <= a.end]
     if tail:                                                 # 尾端停牌：補進日曆、含息值沿用、標未成交（benchlib 對中段停牌的同一處理）
