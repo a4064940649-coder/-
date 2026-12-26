@@ -227,3 +227,8 @@
 - 只整理既有紀錄：已換的月份取 trades.json（原因取 actions.json，過月後沿用舊的 monthly.json）；出名單日晚上取 actions.json（狀態「名單已出」）；未來月份只列日期。日期與 status 或成交紀錄不同就停。
 - 「你的帳戶」只取 owner_orders 的動作與名稱，不寫股數、價格、金額。2027-02 若確定延長申報期限，改 `PENDING` 與期限例外表。2028 年日曆於 2027-12 接上。
 - 頁面版本：files/index.html 版本 20（同日把下單詳細步驟收進可點開的一段，出名單日與下單日自動展開；「環境溫度計」標題改為「飆股溫度計：現在暴漲的股票多不多（不是大盤漲跌）」，產品擁有者 12-26 詢問大盤大跌為何顯示熱）。
+
+## 帳戶相關檔不進版控（2026-12-26，D-430）
+- GitHub 倉庫是公開的。`state/owner/` 全部與 `data/guide.json`、`data/guide_orders.json` 自本日起移出版控並列入 `.gitignore`，**不得再 git add（含 -f）**；`data/monthly.json` 進版控的版本不含「你的帳戶」。
+- 檔案照舊放在原路徑、程式照舊讀寫，只上傳網站（私人）。每次 `state/owner/` 有變動（下單表、成交紀錄、帳戶）後，由總監把整個資料夾加上兩個 guide 檔打包（path、sha256、base64）更新到網站資料庫文件 `private_backup/owner_state`。
+- **換機器時**：先由總監把 `private_backup/owner_state` 解回原路徑並核 sha256，再跑每日例行；沒有還原以前不要跑 owner_orders.py、owner_fills.py、make_guide.py、make_monthly.py。
