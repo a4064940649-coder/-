@@ -21,7 +21,11 @@
 - [x] A 1/12 晚上內部指令表與演練（含封存重產）——agents/data_ops/RUNBOOK_2027-01-12.md；稽核部必改 3 處已改
 - [x] A 1/6 前：換上營收截止與下單表名單核對兩份修改稿（agents/data_ops/draft_cutoff_owner_20261226/）——12-26 已換上，測試全過
 - [ ] A 1/4～1/8：把除權息封存補到當天（指令表「事前」一節）
-- [ ] B 前推健康表第一張（12-28 中午前）
+- [ ] B 前推健康表第一張 — governance/forward_health/FWD_HEALTH_2026-W52.md 已填，只剩 12-27（12-28 早上補）
+- [x] A 12-28 早上四件事的準備 — agents/data_ops/READY_20261228.md（提交規則要總監定）
+- [x] B 6467 泰合一頁（確認題 H2 步驟 1）— agents/data_ops/H2_6467_20261226.md，待稽核部核
+- [ ] A MIX-05 營收延伸檔 — agents/data_ops/mix05_rev/；試作好了，正式檔 12/31 22:00 後重做，1/5 前交
+- [ ] C make_list.py 說明文字的截止例子（1/13 後改）
 
 ### 交易研究員
 - [x] A 1/13 換股：1/7 整體演練的腳本與分工表 — agents/trading/2027-01/REHEARSAL_0107.md，已核
