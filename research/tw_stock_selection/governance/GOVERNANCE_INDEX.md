@@ -163,7 +163,7 @@
 | `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r7（第十三節營收基準檔 01-19 建檔與新日程，D-437 ②；第十二節基準營收檔取版範圍，已裁 D-434；第十一節營收檔名時區問題，已准改 D-429 ①；第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | 3532fee2f7d8 | 接續 GOV07c_REMAINING 甲～戊節 |
 | `governance/MIX05_MOUNT_OPINION.txt` | MIX-05 用掛載接延伸檔，登記容不容許：r3：交易日清單規格禁止；營收、處置名單補了 ERRATA 就可以（附擬稿） | 待稽核部核差異；ERRATA 待總監記列才寫入 | 835a3d016b28 | — |
 | `governance/TRADING_DAYS_UPDATE_IMPACT.txt` | 正式更新交易日清單原檔對各題的影響、鎖舊雜湊的題怎麼處理（D-440 ③、D-442 ⑦） | r3，已裁（D-445、D-446 ④）；ERRATA 已寫入 | 1c0e2e3b9418 | — |
-| `governance/MIX05_NEWVER_CALENDAR_DRAFT.txt` | MIX-05 前推工具新版（改讀另一個日曆檔）的條件部分，9 項逐項（D-445 ③） | r2 草稿，沒有效力；待稽核部核差異、總監另記決策列 | 4f66b480b6e4 | — |
+| `governance/MIX05_NEWVER_CALENDAR_DRAFT.txt` | MIX-05 前推工具新版（改讀另一個日曆檔）的條件部分，9 項逐項（D-445 ③） | r3 草稿，沒有效力；稽核部已核（9d3f257ef，r3 只填入其測試結果）；待總監另記決策列 | 9d4a6528f5fc | — |
 | `governance/GOV07c_RATE_GAP_OPTIONS.txt` | 確認題利率檔缺口：三個選項、影響大小與方向、擬稿（D-444 ③） | r2，已裁（D-446 ①）；條文已寫入草稿 | b17a34115ddf | — |
 | `governance/STEP2_PAUSE_0107_CHECK.txt` | 01-07 早上每日例行第 2 步能不能停一次：逐線核登記條文（D-444 ⑥） | 已裁不停（D-446 ⑤）；留紀錄 | 112dcc4aeeb6 | — |
 | `governance/GOV07c_ARCHIVE_OPTION_B.txt` | 確認題封存原檔不進公開倉庫：乙案條文（D-449 ②） | r5，備用稿，加甲案備份條款（D-452、D-453）；r5 稽核部已核（40638280a）；01-12 台北 12:00 倉庫仍公開才寫入 | 63490d7eacc0 | — |
@@ -180,7 +180,7 @@
 | `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r5（帳尾序 459：6,860、16,138；剩餘估計只涵蓋 SURGE 類） | 草稿（供總監 1/8 前使用；r5 稽核部已核） | fe8bb0e6d79a | 取代 r2 |
 | `governance/OWNER_CONFIRM_REPLY_20270106.md` | 交給產品擁有者的確認題回覆頁（甲必答、乙請回覆；附件一＝明講清單 24 項、附件二＝試驗數說明，去掉內部紀錄） | **最終版，稽核部已核；由總監於 01-06 前交**；取代 12-26 交出的 bf0236825c53（D-434 ⑤） | 87e0c70e0417 | 由上列兩檔整成 |
 
-## 八、決策索引 D-360～D-454（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
+## 八、決策索引 D-360～D-461（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
 | 編號 | 日期 | 開頭摘句 |
 |---|---|---|
 | D-360 | 2026-12-24 | R2008 乾跑驗收結果（台北 22:05 執行；agents/r2008_redo/K_CHECKS_k1k2.json 23a90cbe2079…、RUN_LOG.jsonl，… |
@@ -278,6 +278,13 @@
 | D-452 | 2026-12-26 | 確認題封存原檔之存放（資料組 agents/data_ops/fwd_backup/PLAN.md，commit c8ae2552b；以稽核… |
 | D-453 | 2026-12-26 | ① 准資料組於稽核部核完後，刪除月包補測另留的 3 個測試附件，連同 D-452 ③ 的 4 個，共 7 個，只刪自己上傳並列於 UPLOA… |
 | D-454 | 2026-12-26 | N_FWD 計數裁定（依治理組 GOV07c_NFWD_RECHECK.txt 與稽核部 MON_GOV07B_NFWD_CHECK.txt）：650 改 652… |
+| D-455 | 2026-12-26 | C4-D 候選稿 8.6(c) 准改一句：「截止日之後的第一個原定評估日」改為「截止日當日或之後的第一個原定評估日」… |
+| D-456 | 2026-12-26 | 回測成本揭露（依 agents/trading/fill_cost/COST_ASSUMPTION_REVIEW.m… |
+| D-457 | 2026-12-26 | ① rate_convert.py（f43b7599f81a）與其測試（5d1543ff5e9a）列入確認題第二層雜… |
+| D-458 | 2026-12-27 | MIX-05 新版（改讀另一個日曆檔；草稿 governance/MIX05_NEWVER_CALENDAR_DRA… |
+| D-459 | 2026-12-27 | 警戒線重驗登記草稿之三點（agents/long_s27b_alerts/OPEN_POINTS.txt，commi… |
+| D-460 | 2026-12-27 | 依稽核部 MON_MIX05_NEWVER_CALENDAR_CHECK.txt、MON_S27B_CODE_CHE… |
+| D-461 | 2026-12-27 | ① MIX-05：依黑箱測試（commit 9d3f257ef、ab8a20234），v7 遇前月留白會照寫當月、不… |
 
 ## 九、2027-01-13 換股文件（下單步驟的依據，不是治理規則；列在這裡方便找）
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
