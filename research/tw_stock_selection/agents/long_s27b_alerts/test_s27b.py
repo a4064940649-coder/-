@@ -79,6 +79,13 @@ class T(unittest.TestCase):
         a = p(20, 37); self.assertEqual(a['E']['1y']['p'], 0)          # 第 37 月底才檢查，已回來
         a = p(20, 38); self.assertEqual(a['E']['1y']['p'], 1)
 
+    def test_04b_two_or_more(self):
+        """第 13 月漲 20%、第 37 月跌 25%：第 37～48 月只有 E 響；第 49 月起 A 也響。"""
+        rs = np.zeros((1, 96)); rs[0, 12] = 0.20; rs[0, 36] = -0.25
+        a = S.alert_probs(rs, np.zeros((1, 96)))
+        self.assertEqual([a[k]['1y']['p'] for k in 'ABCDE'], [0, 0, 0, 0, 1])
+        self.assertEqual([a['TWO_OR_MORE'][y]['p'] for y in ('1y', '3y')], [0, 1])
+
     def test_05_strict_threshold(self):
         x = {k: np.array([[np.nan, S.TH[k], S.TH[k] - 1e-9]]) for k in 'ABCE'}; x['D'] = np.array([[49, 50, 51]])
         h = S.hits(x)
@@ -119,29 +126,36 @@ class T(unittest.TestCase):
     def test_09_reading(self):
         lo = self.grp(.1, .12, .18)
         lg = dict(B6_12=lo, B12=lo, B24=self.grp(.11, .09, .19), B60=self.grp(.3, .3, .1))
-        r = S.reading(lg, lo, 1); self.assertTrue(r['main_below_limit']); self.assertEqual((r['main'], r['A_max'], r['E_max']), (.19, .11, .12))
+        r = S.reading(lg, lo); self.assertTrue(r['main_below_limit']); self.assertEqual((r['main'], r['A_max'], r['E_max']), (.19, .11, .12))
         self.assertEqual(len(r['sentences']), 1); self.assertIn('19.0%', r['sentences'][0])
-        self.assertEqual(len(S.reading(dict(lg, B60=self.grp(0, 0, .2)), lo, 1)['sentences']), 2)
-        self.assertEqual(len(S.reading(lg, self.grp(0, 0, .2), 1)['sentences']), 2)
-        r = S.reading(dict(lg, B24=self.grp(.1, .1, .20)), lo, 1); self.assertFalse(r['main_below_limit'])     # 剛好 20% 算超過
-        r = S.reading(dict(lg, B24=self.grp(.1, .1, .1999999)), lo, 1); self.assertTrue(r['main_below_limit'])  # 不四捨五入
-        r = S.reading(dict(lg, B12=self.grp(.1, .1, .1, late=.4999)), lo, 1); self.assertTrue(any('【A 線】' in x for x in r['sentences']))
-        r = S.reading(dict(lg, B60=self.grp(.1, .1, .1, late=.1)), lo, 1); self.assertFalse(any('【A 線】' in x for x in r['sentences']))
+        self.assertEqual(len(S.reading(dict(lg, B60=self.grp(0, 0, .2)), lo)['sentences']), 2)
+        self.assertEqual(len(S.reading(lg, self.grp(0, 0, .2))['sentences']), 2)
+        r = S.reading(dict(lg, B24=self.grp(.1, .1, .20)), lo); self.assertFalse(r['main_below_limit'])     # 剛好 20% 算超過
+        r = S.reading(dict(lg, B24=self.grp(.1, .1, .1999999)), lo); self.assertTrue(r['main_below_limit'])  # 不四捨五入
+        r = S.reading(dict(lg, B12=self.grp(.1, .1, .1, late=.4999)), lo); self.assertTrue(any('【A 線】' in x for x in r['sentences']))
+        r = S.reading(dict(lg, B60=self.grp(.1, .1, .1, late=.1)), lo); self.assertFalse(any('【A 線】' in x for x in r['sentences']))
+
+    def test_09b_fmt_and_cause(self):
+        for q, s in ((.1234, '12.3%'), (.1996, '19.96%'), (.2, '20.0%'), (.2004, '20.04%'), (.2006, '20.1%'), (.19996, '19.996%'), (.4996, '49.96%'), (.5, '50.0%'), (.5003, '50.03%')):
+            self.assertEqual(S.fmt(q), s)
+        self.assertEqual([S.cause(*x) for x in ((.2, .1), (.1, .2), (.2, .2), (.1999, .1999))],
+                         ['是 A 線造成', '是 E 線造成', '是 A、E 兩條線造成', '兩條合起來才超過'])
+        x = self.grp(.15, .15, .25, late=.4996); r = S.reading({b: x for b in S.BLOCKS}, x)
+        self.assertIn('約 25.0%（A 線約 15.0%、E 線約 15.0%）；兩條合起來才超過', r['sentences'][1]); self.assertEqual(r['display']['zero_late_min']['A'], '49.96%')
 
     def test_10_compute_repeatable_and_no_returns(self):
-        a = S.compute(FULL, S27M, 'own', 1, N); b = S.compute(FULL, S27M, 'own', 1, N)
+        a = S.compute(FULL, S27M, N); b = S.compute(FULL, S27M, N)
         self.assertEqual(json.dumps(a, allow_nan=False), json.dumps(b))
-        c = S.compute(FULL, S27M, 'full', 1, N)
-        self.assertEqual(a['long'], c['long']); self.assertEqual(a['P1602']['EFF'], c['P1602']['EFF'])
+        b = S.run_group(S27M, (6, 12), 20261127, S.SCEN_S27, N)
+        self.assertEqual(a['S27_any'], {sc: b[sc]['A_or_E'] for sc in b}); self.assertNotEqual(a['S27_any']['ZERO'], b['ZERO']['A'])
         for grp in list(a['long'].values()) + [a['P1602'], a['P0815']]:
             for sc in grp.values():
                 for line in sc.values():
                     for y in line.values(): self.assertEqual(set(y), {'p', 'se'})
-        with self.assertRaises(S.Stop): S.compute(FULL, S27M, None, 1, N)
 
     def test_10b_groups(self):
         """分段、段長、種子照登記逐組重算，要和 compute 的結果相同。"""
-        a = S.compute(FULL, S27M, 'own', 1, N); p = FULL.index.to_period('M').astype(str)
+        a = S.compute(FULL, S27M, N); p = FULL.index.to_period('M').astype(str)
         self.assertEqual(a['P0815'], S.run_group(FULL.iloc[:91], (6, 12), 20270124, nsim=N)); self.assertEqual(p[90], '2015-06')
         i = list(p).index('2016-01'); self.assertEqual(a['P1602'], S.run_group(FULL.iloc[i:], (6, 12), 20270123, nsim=N))
         for b, r, s in (('B6_12', (6, 12), 20270113), ('B12', (12, 12), 20270114), ('B24', (24, 24), 20270115), ('B60', (60, 60), 20270116)):
@@ -166,19 +180,19 @@ class T(unittest.TestCase):
             root = Path(t); here = root / 'agents/x'; here.mkdir(parents=True); (root / 'governance').mkdir()
             self.assertEqual(code(here, root), 3)                                   # 沒有准許檔
             hs = lambda b: hashlib.sha256(b).hexdigest()
-            (here / 'PREREG.txt').write_bytes(b'p'); (here / 's27b.py').write_bytes(b'c'); inp = {}
-            old = S.INPUTS; S.INPUTS = {}
+            (here / 'PREREG.txt').write_bytes(b'p'); (here / 's27b.py').write_bytes(b'c')
+            old = S.INPUTS; S.INPUTS = {}; self.assertTrue(len(old) == 8 and all(len(v) == 64 for v in old.values()))
             try:
                 for i, rel in enumerate(old):
-                    f = root / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b'%d' % i); inp[rel] = hs(b'%d' % i); S.INPUTS[rel] = None
-                q = dict(decision='D-999', prereg_sha256=hs(b'p'), code_sha256=hs(b'c'), input_sha256=inp, sub_period_excess_basis='own', display_decimals=1)
+                    f = root / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b'%d' % i); S.INPUTS[rel] = hs(b'%d' % i)
+                q = dict(decision='D-999', prereg_sha256=hs(b'p'), code_sha256=hs(b'c'))
                 w = lambda **k: (here / 'PERMIT.json').write_text(json.dumps({**q, **k}))
                 D = root / 'governance/DECISIONS.md'; D.write_text('| 2027 | D-998 | LONG-S27B 准予執行 | 總監 |\n'); w(); self.assertEqual(code(here, root), 3)
                 D.write_text('| 2027 | D-999 | 別的題准予執行 | 總監 |\n'); self.assertEqual(code(here, root), 3)
                 D.write_text('| 2027 | D-999 | LONG-S27B 准予執行一次 | 總監 |\n'); self.assertEqual(S.load_permit(here, root)['decision'], 'D-999')
-                w(sub_period_excess_basis=None); self.assertEqual(code(here, root), 3)
+                w(prereg_sha256=None); self.assertEqual(code(here, root), 3)
                 w(code_sha256='0' * 64); self.assertEqual(code(here, root), 4)
-                w(input_sha256={}); self.assertEqual(code(here, root), 3)
+                w(prereg_sha256='0' * 64); self.assertEqual(code(here, root), 4)
                 w(); (root / next(iter(old))).write_bytes(b'changed'); self.assertEqual(code(here, root), 4)
             finally:
                 S.INPUTS = old
@@ -224,10 +238,13 @@ class T(unittest.TestCase):
             (root / 'agents/long_s38/results.json').write_text(json.dumps(dict(paths={S.PREF[:-1]: {c: dict(win={'全期': dict(CAGR=0.2344)}) for c in S.COLS}})))
             (here / 'PREREG.txt').write_text('p'); (here / 's27b.py').write_text('c')
             (root / 'governance/DECISIONS.md').write_text('| 2027 | D-999 | LONG-S27B 准予執行一次 | 總監 |\n')
-            permit = lambda: (here / 'PERMIT.json').write_text(json.dumps(dict(decision='D-999', prereg_sha256=sha(here / 'PREREG.txt'), code_sha256=sha(here / 's27b.py'),
-                input_sha256={r: sha(root / r) for r in S.INPUTS}, sub_period_excess_basis='own', display_decimals=1)))
+            def permit():
+                S.INPUTS = {r: sha(root / r) for r in S.INPUTS}
+                (here / 'PERMIT.json').write_text(json.dumps(dict(decision='D-999', prereg_sha256=sha(here / 'PREREG.txt'), code_sha256=sha(here / 's27b.py'))))
             old = S.INPUTS, S.quiet_hours, S.compute, S.check_k2, list(sys.path)
-            S.INPUTS = {r: None for r in S.INPUTS}; S.quiet_hours = lambda now=None: False
+            S.quiet_hours = lambda now=None: True
+            with self.assertRaises(S.Stop) as c: S.formal(here, root)
+            self.assertEqual(c.exception.code, 7); S.quiet_hours = lambda now=None: False
             c0, k0 = S.compute, S.check_k2; S.compute = lambda *a: c0(*a, N); S.check_k2 = lambda a, b: k0(a, b, N)
             try:
                 bad = copy.deepcopy(fa); bad['A']['prob']['EFF']['5y'] += 0.0001; put(bad); permit()
@@ -243,6 +260,29 @@ class T(unittest.TestCase):
                 self.assertEqual(c.exception.code, 6)
             finally:
                 S.INPUTS, S.quiet_hours, S.compute, S.check_k2 = old[:4]; sys.path[:] = old[4]; sys.modules.pop('longlib', None)
+
+    def test_18_acceptance_each_gate(self):
+        """每次只弄壞一項，對應的關卡要不過，其他關卡不變。"""
+        day = fake_daily(); day = day.iloc[np.linspace(0, len(day) - 1, 4618).round().astype(int)]
+        good = dict(CAGR=0.2344, maxDD=-0.4991, dd_peak='2008-05-19', dd_trough='2008-11-20')
+        def run(win=good, days=4618, nav=None, pp=None, b2=None, bx=None, ref=0.2344, full=FULL, k2=True):
+            d = day.iloc[:days]; PP = d[S.COLS] if pp is None else pp; nv = d[S.STD] if nav is None else nav
+            class LB: window = staticmethod(lambda n, a, b: win)
+            s38 = dict(paths={S.PREF[:-1]: {c: dict(win={'全期': dict(CAGR=ref if c == S.COLS[7] else win['CAGR'])}) for c in S.COLS}})
+            old = S.check_k2; S.check_k2 = lambda a, b: dict(ok=k2, bad=[])
+            try: a = S.acceptance(LB, PP, nv, d if b2 is None else b2, d if bx is None else bx, s38, full, S27M, None)
+            finally: S.check_k2 = old
+            fail = [k for k in ('L27_K1', 'L27_K2', 'L27_K3', 'L27_K5', 'K2', 'K3') if not a[k]]
+            self.assertEqual(a['ok'], not fail); return fail
+        self.assertEqual(run(), [])
+        for k, v in (('CAGR', .2346), ('CAGR', .2342), ('maxDD', -.4993), ('dd_peak', '2008-05-20'), ('dd_trough', '2008-11-21')):
+            self.assertEqual(run(win={**good, k: v}, ref={**good, k: v}['CAGR']), ['L27_K1'])
+        nv = day[S.STD].copy(); nv.iloc[2000] *= 1 + 1e-7; self.assertEqual(run(nav=nv), ['L27_K2'])
+        self.assertEqual(run(days=4617), ['L27_K3'])
+        self.assertEqual(run(b2=day.iloc[1:]), ['L27_K3']); self.assertEqual(run(bx=day.iloc[1:]), ['L27_K3'])
+        x = day[S.COLS].copy(); x.iloc[9, 0] = np.nan; self.assertEqual(run(pp=x), ['L27_K3'])
+        self.assertEqual(run(ref=0.2344 + 5e-6), ['L27_K5']); self.assertEqual(run(k2=False), ['K2'])
+        self.assertEqual(run(full=FULL.iloc[:-1]), ['K3']); x = FULL.copy(); x.iloc[9, 0] = np.nan; self.assertEqual(run(full=x), ['K3'])
 
     def test_17_fake_data_is_informative(self):
         """假資料要真的有響有不響，否則前面的比對沒有意義。"""

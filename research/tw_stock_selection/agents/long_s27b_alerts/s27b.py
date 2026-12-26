@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LONG-S27B：現行警戒線 A、E 的誤報率與抓到率，用 2008 年起的長期帳戶重驗。規格：PREREG（草稿 r2，205a78d1b56b）。
+"""LONG-S27B：現行警戒線 A、E 的誤報率與抓到率，用 2008 年起的長期帳戶重驗。規格：PREREG（草稿 r3，6dfa8ff85ed3）。
 
 現況：只供審查與合成資料測試。正式執行 `python3 -I -B s27b.py --formal` 會先檢查 PERMIT.json（見 load_permit），
 缺任何一項就結束碼 3，在讀任何帳戶檔之前停下。畫面與紀錄只寫狀態，不印任何機率或報酬。
@@ -29,21 +29,22 @@ SEEDS = {'B6_12': SEED0, 'B12': SEED0 + 1, 'B24': SEED0 + 2, 'B60': SEED0 + 3}
 READ_BLOCKS = ('B6_12', 'B12', 'B24')        # 進讀法的三種段長
 SEED_P1602, SEED_P0815 = SEED0 + 10, SEED0 + 11
 LIMIT, CATCH = 0.20, 0.50
+DIGITS = 1                                   # 對外小數位（D-459 ②）
 STD = '100萬|+0'
 COLS = [f'{c}萬|+{s}' for s in range(4) for c in (60, 80, 100, 150, 200)]   # 兩個輸入檔原本的欄位次序；次序影響抽樣結果
 PREF = '衛星70｜0050占100|'
 EPS = 1 - 1e-12                              # S27 run_under 的容差
 
-# 正式執行要核雜湊的輸入（相對 ROOT）。PREREG 第四節只給了其中三個的前 12 碼；完整值一律由 PERMIT.json 提供。
+# 正式執行要核雜湊的輸入（相對 ROOT；PREREG 第四節）
 INPUTS = {
-    'agents/long_s38/nav_paths_v3.csv.gz': '9d7bc7a16164',
-    'agents/s27_expectation_ranges/monthly_paths.csv.gz': 'e18bed7f0368',
-    'agents/s27_expectation_ranges/results.json': 'be23c5ef8976',
-    'agents/long_s38/results.json': None,
-    'agents/long_base_v3/longlib.py': None,
-    'agents/long_base_v3/base_daily_v3.csv.gz': None,
-    'agents/long_base_v3/base_daily_v3_x2.csv.gz': None,
-    'agents/long_base_v3/base_daily_v2.csv.gz': None,
+    'agents/long_s38/nav_paths_v3.csv.gz': '9d7bc7a16164f970c57909116fb5dc90fbd789fbcc33722a2b4291fd6aeefa91',
+    'agents/s27_expectation_ranges/monthly_paths.csv.gz': 'e18bed7f0368da4038d2d1d696233f43560ca31437dbc11b236de7517e1cef4f',
+    'agents/s27_expectation_ranges/results.json': 'be23c5ef8976e715be61c8cc2f04289fe04c9a3fa2d009af25af6f69ea1cbf18',
+    'agents/long_s38/results.json': '901ce61ec5892a6100323c82ce537cc00cc784b2d7627c2898f3caa9c5b7f01e',
+    'agents/long_base_v3/longlib.py': 'f58b2860e35f8c835df4c8b309a72ac074b8012f1807a6034fd74ba071093c8d',
+    'agents/long_base_v3/base_daily_v3.csv.gz': 'b35f48f5c823dad8f774e6a2d95f8260641e94f359d8eb1d47308f22ba18f4f8',
+    'agents/long_base_v3/base_daily_v3_x2.csv.gz': '7492672ddf5ef406dfd275c4dae213587be5c681b7f4b48f772d1a8107a2a458',
+    'agents/long_base_v3/base_daily_v2.csv.gz': '76109193f3bfdbd3a9726c1a650f12a26e42e798aca32618b8b985db590b2e32',
 }
 
 
@@ -74,11 +75,10 @@ def boot_idx(T, nsim, rng, bmin, bmax):
     return idx
 
 
-def draw(m, block, seed, nsim=NSIM, dbar=None):
-    """dbar：每條路徑的平均月超額；None＝用 m 這段期間自己算。"""
+def draw(m, block, seed, nsim=NSIM):
+    """平均月超額用 m 這段期間自己算（D-459 ①）。"""
     RS, RB = returns(m)
-    d = (RS - RB[None, :]).mean(axis=1) if dbar is None else np.asarray(dbar, float)
-    assert d.shape == (len(COLS),)
+    d = (RS - RB[None, :]).mean(axis=1)
     rng = np.random.default_rng(seed)
     pi = rng.integers(0, len(COLS), nsim)
     idx = boot_idx(RB.shape[0], nsim, rng, *block)
@@ -139,9 +139,9 @@ def alert_probs(rs, rb):
     return out
 
 
-def run_group(m, block, seed, scens=SCEN, nsim=NSIM, dbar=None):
+def run_group(m, block, seed, scens=SCEN, nsim=NSIM):
     """只回傳觸發機率（治理組條件 1：情境不輸出報酬統計）。"""
-    rs0, rb, d = draw(m, block, seed, nsim, dbar)
+    rs0, rb, d = draw(m, block, seed, nsim)
     return {sc: alert_probs(scenario(rs0, d, sc), rb) for sc in scens}
 
 
@@ -163,11 +163,6 @@ def sub_period(full, base, end):
     return out
 
 
-def mean_excess(m):
-    RS, RB = returns(m)
-    return (RS - RB[None, :]).mean(axis=1)
-
-
 # ---------------------------------------------------------------- 歷史實際
 def history(full):
     lab = [str(x) for x in full.index.to_period('M')]; lab[0] = str(full.index[0].date())
@@ -187,21 +182,38 @@ def history(full):
 
 
 # ---------------------------------------------------------------- 讀法（PREREG 第七節；只用 5 年）
-def reading(long, p0815, digits):
+def fmt(q):
+    """小數 1 位；四捨五入後剛好顯示成 20% 或 50%、但原值不是，就多寫一位，直到看得出在哪一邊。"""
+    for n in range(DIGITS, 13):
+        s = f'{100 * q:.{n}f}'
+        if not any(float(s) == round(100 * b, 6) and q != b for b in (LIMIT, CATCH)):
+            break
+    return s + '%'
+
+
+def cause(a, e):
+    """a、e：A、E 各自的最大值。只在主數字 ≥ 20% 時使用（D-459 ③、D-460 ②）。"""
+    who = [k for k, q in (('A', a), ('E', e)) if q >= LIMIT]
+    return {0: '兩條合起來才超過', 1: f'是 {"".join(who)} 線造成', 2: '是 A、E 兩條線造成'}[len(who)]
+
+
+def reading(long, p0815):
     g = lambda grp, sc, k: grp[sc][k]['5y']['p']
     mx = {k: max(g(long[b], 'EFF', k) for b in READ_BLOCKS) for k in ('A_or_E', 'A', 'E')}
     low = {k: min(g(long[b], 'ZERO_LATE', k) for b in READ_BLOCKS) for k in 'AE'}
     low0 = {k: min(g(long[b], 'ZERO', k) for b in READ_BLOCKS) for k in 'AE'}
-    f = lambda q: f'{100 * q:.{digits}f}%'
     out = dict(main=mx['A_or_E'], A_max=mx['A'], E_max=mx['E'], limit=LIMIT, main_below_limit=bool(mx['A_or_E'] < LIMIT),
                B60_any=g(long['B60'], 'EFF', 'A_or_E'), P0815_any=g(p0815, 'EFF', 'A_or_E'), zero_late_min=low, zero_min=low0)
+    f = fmt
+    out['display'] = {k: {i: f(q) for i, q in v.items()} if isinstance(v, dict) else f(v) for k, v in out.items()
+                      if k not in ('limit', 'main_below_limit')}
     if out['main_below_limit']:
         t = [f'警戒線維持；用較長的資料算，5 年內至少響一次的誤報約 {f(mx["A_or_E"])}（兩條分開約 {f(mx["A"])}、{f(mx["E"])}）']
         if out['B60_any'] >= LIMIT or out['P0815_any'] >= LIMIT:
             t.append('如果遇到像 2008～2015 年那樣連續多年沒有優勢，誤報會更高。')
     else:
         t = ['警戒線在規則沒壞時也常會響；響了先檢查資料與執行，不等於規則壞了',
-             f'【人工】並列數字：任一條 {f(mx["A_or_E"])}、A {f(mx["A"])}、E {f(mx["E"])}；「是哪一條造成」由人依數字寫，程式不判。']
+             f'5 年內至少響一次的誤報約 {f(mx["A_or_E"])}（A 線約 {f(mx["A"])}、E 線約 {f(mx["E"])}）；{cause(mx["A"], mx["E"])}']
     for k in 'AE':
         if low[k] < CATCH:
             t.append(f'【{k} 線】規則真的失效時，也有一半以上機會沒響')
@@ -210,18 +222,15 @@ def reading(long, p0815, digits):
 
 
 # ---------------------------------------------------------------- 全部計算（正式與合成測試共用）
-def compute(full, s27, basis, digits, nsim=NSIM):
-    """full：長期月底表；s27：S27 月底表（2016-01 起）；basis：分段組扣掉的平均月超額用 'own' 或 'full'（待裁）。"""
-    if basis not in ('own', 'full'):
-        raise Stop(3, '分段組的平均月超額口徑未指定')
-    dfull = None if basis == 'own' else mean_excess(full)
+def compute(full, s27, nsim=NSIM):
+    """full：長期月底表；s27：S27 月底表（2016-01 起）。"""
     long = {b: run_group(full, BLOCKS[b], SEEDS[b], nsim=nsim) for b in BLOCKS}
-    p1602 = run_group(sub_period(full, '2016-01', '2026-10'), BLOCKS['B6_12'], SEED_P1602, nsim=nsim, dbar=dfull)
-    p0815 = run_group(sub_period(full, None, '2015-06'), BLOCKS['B6_12'], SEED_P0815, nsim=nsim, dbar=dfull)
+    p1602 = run_group(sub_period(full, '2016-01', '2026-10'), BLOCKS['B6_12'], SEED_P1602, nsim=nsim)
+    p0815 = run_group(sub_period(full, None, '2015-06'), BLOCKS['B6_12'], SEED_P0815, nsim=nsim)
     base = run_group(s27, BLOCKS['B6_12'], SEED_S27, SCEN_S27, nsim)
     return dict(thresholds=TH, nsim=nsim, long=long, P1602=p1602, P0815=p0815,
                 S27_any={sc: base[sc]['A_or_E'] for sc in SCEN_S27},
-                history=history(full), reading=reading(long, p0815, digits))
+                history=history(full), reading=reading(long, p0815))
 
 
 # ---------------------------------------------------------------- 驗收
@@ -271,18 +280,16 @@ def sha(p):
 
 
 def load_permit(here=H, root=ROOT):
-    """PERMIT.json 必要欄位：decision（D-xxx）、prereg_sha256、code_sha256、input_sha256{路徑: 完整 sha256}、
-    sub_period_excess_basis（'own'／'full'）、display_decimals（整數）。對應決策列須在 DECISIONS.md，內文含 LONG-S27B 與「准予執行」。"""
+    """PERMIT.json 必要欄位：decision（D-xxx）、prereg_sha256、code_sha256。
+    對應決策列須在 DECISIONS.md，內文含 LONG-S27B 與「准予執行」。"""
     p = here / 'PERMIT.json'
     if not p.exists():
         raise Stop(3, '沒有 PERMIT.json：尚未准許執行')
     q = json.loads(p.read_text(encoding='utf-8'))
-    need = ('decision', 'prereg_sha256', 'code_sha256', 'input_sha256', 'sub_period_excess_basis', 'display_decimals')
+    need = ('decision', 'prereg_sha256', 'code_sha256')
     miss = [k for k in need if q.get(k) is None]
     if miss:
         raise Stop(3, 'PERMIT.json 缺欄位：' + '、'.join(miss))
-    if q['sub_period_excess_basis'] not in ('own', 'full') or type(q['display_decimals']) is not int or not 0 <= q['display_decimals'] <= 4:
-        raise Stop(3, 'PERMIT.json 的口徑欄位不合')
     rows = [x for x in (root / 'governance/DECISIONS.md').read_text(encoding='utf-8').splitlines()
             if len(x.split('|')) > 3 and x.split('|')[2].strip() == q['decision']]
     if len(rows) != 1 or 'LONG-S27B' not in rows[0] or '准予執行' not in rows[0]:
@@ -291,11 +298,8 @@ def load_permit(here=H, root=ROOT):
         raise Stop(4, '定版登記不存在或雜湊不符')
     if sha(here / 's27b.py') != q['code_sha256']:
         raise Stop(4, '程式雜湊不符')
-    for rel, pre in INPUTS.items():
-        want = q['input_sha256'].get(rel)
-        if not want or len(want) != 64:
-            raise Stop(3, f'PERMIT.json 缺完整雜湊：{rel}')
-        if (pre and not want.startswith(pre)) or sha(root / rel) != want:
+    for rel, want in INPUTS.items():
+        if sha(root / rel) != want:
             raise Stop(4, f'輸入雜湊不符：{rel}')
     return q
 
@@ -342,9 +346,9 @@ def formal(here=H, root=ROOT):
     dump_new(here / 'ACCEPTANCE.json', acc)
     if not acc['ok']:
         raise Stop(5, '驗收不過，沒有計算主結果；見 ACCEPTANCE.json')
-    res = compute(full, s, q['sub_period_excess_basis'], q['display_decimals'])
-    res['meta'] = dict(decision=q['decision'], prereg_sha256=q['prereg_sha256'], code_sha256=q['code_sha256'], input_sha256=q['input_sha256'],
-                       sub_period_excess_basis=q['sub_period_excess_basis'], numpy=np.__version__, pandas=pd.__version__, acceptance=acc,
+    res = compute(full, s)
+    res['meta'] = dict(decision=q['decision'], prereg_sha256=q['prereg_sha256'], code_sha256=q['code_sha256'], input_sha256=INPUTS,
+                       numpy=np.__version__, pandas=pd.__version__, acceptance=acc,
                        secs=round(time.time() - t0, 1), peak_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
     dump_new(here / 'results.json', res)
     return sha(here / 'results.json'), res['meta']
