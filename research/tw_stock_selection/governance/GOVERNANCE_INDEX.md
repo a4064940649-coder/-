@@ -118,7 +118,7 @@
 | `agents/c4d/PREREG_v2.4_CANDIDATE.txt` | C4-D v2.4 定版候選稿 | 只供追溯（由 v2.5 取代） | aca7764aff93 |  |
 | `agents/c4d/PREREG_v2.3_CANDIDATE.txt` | C4-D v2.3 定版候選稿 | 只供追溯（由 v2.4 取代） | be84ec475f6d |  |
 | `agents/c4d/PREREG_v2.2_DRAFT.txt` | C4-D v2.2 草稿 | 草稿（v2.3 候選稿的底稿） | 47eb40c9690c |  |
-| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4v（登記前加除權息表雙簽，D-441 ②；第五節未動） | 草稿，未登記（v0.4u 稽核部已核；v0.4v 待核差異） | b4fa82508263 | — |
+| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4w（交易日曆來源補寫；登記前除權息表雙簽，D-441 ②；第五節未動） | 草稿，未登記（v0.4v 稽核部已核；v0.4w 待核差異） | 4b40643ad6d4 | — |
 
 ## 五、資料版本（DATAVER）說明檔與帳本序號
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
@@ -150,8 +150,8 @@
 ## 六、確認題（GOV07c）相關（未登記）
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4v | 草稿或參考（以 DECISIONS 為準） | b4fa82508263 | — |
-| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第三十八節 v0.4v） | 草稿或參考（以 DECISIONS 為準） | d7a70db3c159 | — |
+| `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4w | 草稿或參考（以 DECISIONS 為準） | 4b40643ad6d4 | — |
+| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第三十九節 v0.4w） | 草稿或參考（以 DECISIONS 為準） | 1d08b346e417 | — |
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | 2552d5016216 |  |
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r1：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 草稿（待稽核部核、總監裁） | 7dc5a7e774e4 | — |
@@ -159,10 +159,10 @@
 | `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 11494d60cdbd | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | 4ee1427cca0f | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
-| `governance/GOV07c_RULES_TEXT_DRAFT.txt` | SURGE 現行正式規則逐條文字 v0.3h（第二十節營收條文配合登記草稿 v0.4u；D-246 以後其餘條文尚未併入） | 草稿（待稽核部核差異；尚未鎖定） | d3dedcbdd55a | — |
+| `governance/GOV07c_RULES_TEXT_DRAFT.txt` | SURGE 現行正式規則逐條文字 v0.3i（第二十節營收條文配合登記草稿 v0.4u；D-246 以後其餘條文尚未併入） | 草稿（待稽核部核差異；尚未鎖定） | 888ef0cb5551 | — |
 | `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r7（第十三節營收基準檔 01-19 建檔與新日程，D-437 ②；第十二節基準營收檔取版範圍，已裁 D-434；第十一節營收檔名時區問題，已准改 D-429 ①；第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | 3e402308ceb2 | 接續 GOV07c_REMAINING 甲～戊節 |
 | `governance/MIX05_MOUNT_OPINION.txt` | MIX-05 用掛載接延伸檔，登記容不容許：r3：交易日清單規格禁止；營收、處置名單補了 ERRATA 就可以（附擬稿） | 待稽核部核差異；ERRATA 待總監記列才寫入 | 835a3d016b28 | — |
-| `governance/TRADING_DAYS_UPDATE_IMPACT.txt` | 正式更新交易日清單原檔對各題的影響、鎖舊雜湊的題怎麼處理（D-440 ③、D-442 ⑦） | 待稽核部核；C4-B 6.2 的讀法待總監裁 | 3245a965cc62 | — |
+| `governance/TRADING_DAYS_UPDATE_IMPACT.txt` | 正式更新交易日清單原檔對各題的影響、鎖舊雜湊的題怎麼處理（D-440 ③、D-442 ⑦） | r2，稽核部必改 3 處已改、待核差異；原檔能不能改待總監裁（01-08 前） | 2ce7cd4b00e2 | — |
 | `governance/C4B_LEDGER_TIMING_NOTE.txt` | C4-B 訊號帳寫入時點查證 r3（登記 4.3 允許第 1 天先寫；r2 更正「未完成」會寫一列；第六節 R-12 停牌揭露欄查證與 D-423 裁定） | 參考（裁定見 D-421～D-423） | 90a0d0a26ccf | — |
 | `governance/EVALDATE_20271231_HOLIDAY_TABLE.txt` | 2027-12-31 休市：各題評估日條款對照表 r2 | 參考（裁定見 D-421 ④、D-422 ③④） | a0d0ec47d5c5 | — |
 | `governance/VMASK_CLASSIFICATION_NOTE.txt` | V_MASK 計數歸類現況與 D-415 不一致的說明 | 已由 D-417 更正 D-415（V_MASK 屬資料版本）；本檔只供追溯 | 6036c2a4e044 | — |
@@ -174,7 +174,7 @@
 | `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r5（帳尾序 459：6,860、16,138；剩餘估計只涵蓋 SURGE 類） | 草稿（供總監 1/8 前使用；r5 稽核部已核） | fe8bb0e6d79a | 取代 r2 |
 | `governance/OWNER_CONFIRM_REPLY_20270106.md` | 交給產品擁有者的確認題回覆頁（甲必答、乙請回覆；附件一＝明講清單 24 項、附件二＝試驗數說明，去掉內部紀錄） | **最終版，稽核部已核；由總監於 01-06 前交**；取代 12-26 交出的 bf0236825c53（D-434 ⑤） | 87e0c70e0417 | 由上列兩檔整成 |
 
-## 八、決策索引 D-360～D-442（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
+## 八、決策索引 D-360～D-444（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
 | 編號 | 日期 | 開頭摘句 |
 |---|---|---|
 | D-360 | 2026-12-24 | R2008 乾跑驗收結果（台北 22:05 執行；agents/r2008_redo/K_CHECKS_k1k2.json 23a90cbe2079…、RUN_LOG.jsonl，… |
@@ -260,6 +260,8 @@
 | D-440 | 2026-12-26 | ① MIX-05 交易日清單不得用掛載（稽核部 agents/mon_gov07c/MON_MIX05_SPEC_CHE… |
 | D-441 | 2026-12-26 | 確認題上線前演練（資料組 agents/data_ops/rev_base/TRIAL_LOG.md，commit bf… |
 | D-442 | 2026-12-26 | 修正 D-441 ①（稽核部依前提未成立而停下，處置正確；agents/mon_gov07c/MON_REV_BASE_… |
+| D-443 | 2026-12-26 | ① C4-A 期限：若例會與產品擁有者決定繼續，採較嚴之 D-155 ⑥（2027-01-29 缺項不齊即結案、不展延）… |
+| D-444 | 2026-12-26 | ① 確認題利率缺口（資料組 TRIAL_LOG.md；總監自行讀檔確認）：央行 A13Rate.csv 中臺灣銀行、合庫… |
 
 ## 九、2027-01-13 換股文件（下單步驟的依據，不是治理規則；列在這裡方便找）
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
