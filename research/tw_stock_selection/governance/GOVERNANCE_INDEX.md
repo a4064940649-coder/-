@@ -151,7 +151,7 @@
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
 | `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4t | 草稿或參考（以 DECISIONS 為準） | 6e63729262a2 | — |
-| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第三十五節 v0.4t） | 草稿或參考（以 DECISIONS 為準） | 87a16eb4b907 | — |
+| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第三十五節 v0.4t） | 草稿或參考（以 DECISIONS 為準） | c4e8c6029e6b | — |
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | 2552d5016216 |  |
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r1：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 草稿（待稽核部核、總監裁） | 7dc5a7e774e4 | — |
@@ -167,9 +167,9 @@
 | `governance/GOV07c_AMEND_SPEC.txt` | 補列包規格 | 草稿或參考（以 DECISIONS 為準） | 04e1d5b0ee11 |  |
 | `governance/GOV07c_PARAMS.json` | σ*、h₀、h_V 凍結參數 | 草稿或參考（以 DECISIONS 為準） | 0536222b76e3 |  |
 | `governance/GOV07c_PENDING_RESOLUTION.txt` | 待定處的擬定案文字 | 草稿或參考（以 DECISIONS 為準） | bdb7d11e9bde |  |
-| `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（24 項；第 12 項補 2026-12 以前營收固定，待稽核部核） | 草稿或參考（以 DECISIONS 為準） | aa01b04c51bd | — |
+| `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（24 項；第 12 項補 2026-12 以前營收固定，待稽核部核） | 草稿或參考（以 DECISIONS 為準） | c005cce7d4d3 | — |
 | `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r5（帳尾序 459：6,860、16,138；剩餘估計只涵蓋 SURGE 類） | 草稿（供總監 1/8 前使用；r5 待稽核部核） | fe8bb0e6d79a | 取代 r2 |
-| `governance/OWNER_CONFIRM_REPLY_20270106.md` | 交給產品擁有者的確認題回覆頁（甲必答、乙請回覆；附件一＝明講清單 24 項、附件二＝試驗數說明，去掉內部紀錄） | **更正版，待稽核部核全文**；取代 12-26 交出的 bf0236825c53（D-434 ⑤） | faeb7a169681 | 由上列兩檔整成 |
+| `governance/OWNER_CONFIRM_REPLY_20270106.md` | 交給產品擁有者的確認題回覆頁（甲必答、乙請回覆；附件一＝明講清單 24 項、附件二＝試驗數說明，去掉內部紀錄） | **更正版，待稽核部核全文**；取代 12-26 交出的 bf0236825c53（D-434 ⑤） | 5499c43290a1 | 由上列兩檔整成 |
 
 ## 八、決策索引 D-360～D-430（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
 | 編號 | 日期 | 開頭摘句 |
