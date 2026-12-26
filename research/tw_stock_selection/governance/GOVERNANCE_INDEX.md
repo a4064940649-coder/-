@@ -2,7 +2,8 @@
 
 治理組（GOV），2026-12-24（台北）製表；同日依 MON_C4D_PREREG_V23 第九節、MON_C4D_PREREG_V24、D-357 更新（v3 生效列改引 D-342、補 N07b 附錄、C4-D v2.5、舊題核實 ERRATA）。
 2026-12-25 夜再更新到 D-415、帳尾序 455：LONG 演化線七題更正列（序 449～455）入帳；新增登記前倒數表、LONG 更正列草稿；凍結草稿 r3、舊題清單 r2、試驗數說明稿 r3。
-2026-12-26 再更新到 D-425（工作佇列；倒數表 r3）；先前更新到 D-423（C4-B R-12 揭露欄）：新增 C4-B 訊號帳寫入時點查證、2027-12-31 休市對照表、V_MASK 歸類說明（D-417 已更正 D-415）、C4-B 揭露紀錄檔；確認題草稿 v0.4r、倒數表 r2、說明稿 r3-a。帳尾未變。
+2026-12-26 晚更新到 D-426：全部雜湊重測；補 AGENT_BRIEF.md、1/13 換股文件（第九節）、確認題草稿 v0.4r、健康表規格生效雜湊。
+2026-12-26 更新到 D-425（工作佇列；倒數表 r3）；先前更新到 D-423（C4-B R-12 揭露欄）：新增 C4-B 訊號帳寫入時點查證、2027-12-31 休市對照表、V_MASK 歸類說明（D-417 已更正 D-415）、C4-B 揭露紀錄檔；確認題草稿 v0.4r、倒數表 r2、說明稿 r3-a。帳尾未變。
 2026-12-25（台北）依 D-389 ⑤ 更新，同日依 D-403 再更新（路徑組條文生效、更正列序 435～443 入帳、新增待入帳總表與結案列草稿）：補 12-24 晚至 12-25 凌晨新增的治理文件（R2008 放行程序、全期版與補計草稿、路徑盤點、M 系列、結案列草稿、C4-D v2.7），並新增第八節 D-360～D-389 決策索引。
 
 **用途**：一份看懂「該讀哪個檔」。
@@ -33,27 +34,27 @@
 | `governance/D333_SMALLN_REVIEW_ERRATA.txt` | 上檔更正（K4、D4、規則變體、C4-B 揭露、C4-D +8／+20、序 403 家族名稱筆誤） | **現行** | ffed402ed30e | 更正 D333_SMALLN_REVIEW |
 | `governance/MT_SUPPLEMENT_v3_PATHSET.txt` | 補充條文「資金 × 位移路徑組」計數界線（戊.1-單位 (f)）：判定組外的路徑每條計 1 入 N_upper；位移被拿來選擇或單獨成格者計正式 N；隨機擾動只報分布者不計 | **現行**（D-403 ① 生效；與 v2、v3 並行；與 _DRAFT 檔逐位相同，雜湊 f28c6e90696f…） | f28c6e90696f | 增補 v3 戊.1-單位 |
 | `governance/MT_SUPPLEMENT_v3_PATHSET_DRAFT.txt` | 上檔的草稿檔名（r4 即生效版） | 只供追溯（D-403 記錄的雜湊即本檔；內容與正式檔名逐位相同） | f28c6e90696f | 由 MT_SUPPLEMENT_v3_PATHSET.txt 取代檔名 |
-| `governance/FORWARD_LINES_HEALTH_SPEC.txt` | 前推監測線每週健康檢查表規格 r3（只看輸入與執行紀錄指定欄；四種燈號與未到期；RUN_LOG 與當天推送通則） | **現行**（D-410 ① 生效；sha256 9aa89bf652ae…） | 9aa89bf652ae | — |
+| `governance/FORWARD_LINES_HEALTH_SPEC.txt` | 前推監測線每週健康檢查表規格 r3（只看輸入與執行紀錄指定欄；四種燈號與未到期；RUN_LOG 與當天推送通則） | **現行**（D-420 ⑥ 起以 437882a73317 為生效版，取代 D-410 ① 所記 9aa89bf652ae） | 437882a73317 | — |
 | `governance/D341_N_READ_CHECK.txt` | 正式 N 改變後各題怎麼讀帳尾 | **現行**（製表時點的核對紀錄） | eaf19e0dcfb9 | — |
 
 ## 二、帳本與帳本操作
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
 | `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | 7a8bd5a03b0f | — |
-| `governance/registry_chain.txt` | 帳本逐列鏈式雜湊 | **現行** | bb15b585c528 | — |
-| `governance/FREEZE.sha256` | 帳本前綴與鏈的錨點（累加凍結） | **現行** | 59c2b09ae543 | — |
+| `governance/registry_chain.txt` | 帳本逐列鏈式雜湊 | **現行** | 9b0c58b188e3 | — |
+| `governance/FREEZE.sha256` | 帳本前綴與鏈的錨點（累加凍結） | **現行** | 8ef0c261c357 | — |
 | `governance/gov03_registry.py` | 帳本程式：append_rows、verify、tail() | **現行**（不改） | 2e87bd1600ea | — |
 | `governance/gov03_freeze.py` | 凍結程式：每次追加後執行 | **現行**（不改） | 33f363584911 | — |
 | `governance/GOV03_OPS_NOTE.txt` | 帳本操作附註：對帳備註每列必寫全形「N_upper：a→b」、入帳程序、檢查程式 | **現行**（D-337 ②） | 4e4176c43ada | — |
 | `governance/strategy_families.csv` | 家族代號表（F01～F17） | 參考（F10 列「272」為舊值，見 C4-D 9.1） | 5e747c287aca | — |
-| `governance/DECISIONS.md` | 總監裁決紀錄（D-xxx）；生效列、定版雜湊都在這裡 | **現行**（總監寫，治理組不改） | f5eb8021d30d | — |
+| `governance/DECISIONS.md` | 總監裁決紀錄（D-xxx）；生效列、定版雜湊都在這裡 | **現行**（總監寫，治理組不改） | d44a7e2d3d71 | — |
 | `governance/ORG.md` | 職位與分工 | 參考 | ec278a0d0a4c | — |
 | `governance/WORKFLOW.md` | 七關流程（D-279） | 參考 | 0e1896363a6f | — |
 
 ## 三、驗證窗紀錄
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/VALIDATION_WINDOW_LOG.md` | 各期間被哪些題目、以何種用法用過（W1、W2、R2008、S-SURV、N07b…）；檔頭有資料版本說明段與兩個舊雜湊 | **現行**（只增不刪；新表格帶資料版本欄） | 92a92a81cccb | — |
+| `governance/VALIDATION_WINDOW_LOG.md` | 各期間被哪些題目、以何種用法用過（W1、W2、R2008、S-SURV、N07b…）；檔頭有資料版本說明段與兩個舊雜湊 | **現行**（只增不刪；新表格帶資料版本欄） | 7a20878f7368 | — |
 
 ## 四、各題的試驗數文件與入帳列
 
@@ -73,12 +74,12 @@
 | `governance/SOP_DISPOSAL_NOTE_DRAFT.txt` | 選股SOP.md 註記文字草稿 | 只供追溯（已依 D-357 改用 MON 建議句加入選股SOP.md） | 890447fd43de | — |
 | `governance/LEDGER_NOTE_ROWS_DRAFT.txt` | 帳本備註列草稿 12 列（序 123、132、141、146、149、159、163、209、211、216 結論欄放錯；序 372／380、383／405 矛盾）；第五、六節為入帳時窗條件與入帳前檢查清單 | 已入帳＝帳本序 414～425（另序 426 P 段未執行備註；以帳本為準）；檢查清單仍為現行入帳程序 | 8d40d264094a | — |
 | `governance/R2008_RELEASE_PROCEDURE.txt` | R2008 各程式的放行檔欄位、決策列固定句格式（只用佔位）、先後與門禁 | 參考（照凍結版程式整理；切窗版已全部執行完） | 44a028bc338c | — |
-| `governance/R2008_FULL_REGISTRY_ROW_DRAFT.txt` | R2008-FULL（全期版）登記列草稿：正式 N +36、N_upper +180、九條限制 | 定稿（D-380 ③）；未入帳，待事前登記 v3 審過 | c46293eb56ea | — |
+| `governance/R2008_FULL_REGISTRY_ROW_DRAFT.txt` | R2008-FULL（全期版）登記列草稿：正式 N +36、N_upper +180、九條限制 | 已入帳＝帳本序 434（以帳本為準） | 27819cf184fb | — |
 | `governance/CORR_V3_R2008_PATHS_DRAFT.txt` | R2008 切窗版 100、150 萬路徑補計（＋218）更正列與 NOTE-366-S154 擬稿 | 已入帳＝帳本序 427、428（D-384 ①、D-387 ③） | bc37db528213 | — |
 | `governance/NUPPER_PATHS_INVENTORY.md` | 各題路徑與資金級距漏計盤點（N04、N07、N07b、S-SURV、MIX-05、C4-B、C4-E、S154） | **現行**（D-389 ①：一律取較嚴讀法，S-SURV 取 +38；待稽核部逐題核後分批補計）；N_upper 為已知下界 | 1c4cd658a655 | — |
-| `governance/M_SERIES_REGISTRY_DRAFT.txt` | M 系列登記列草稿 r3：M-PLACEBO、M-SHRINK 不立題；M-LITFACTOR 正式 N +5、N_upper +6 | 草稿，未入帳（待 M-LITFACTOR 事前登記定版） | 724e198df147 | — |
+| `governance/M_SERIES_REGISTRY_DRAFT.txt` | M 系列登記列草稿 r3：M-PLACEBO、M-SHRINK 不立題；M-LITFACTOR 正式 N +5、N_upper +6 | 只供追溯（D-406：M-LITFACTOR 不立題，三項全不立題） | c46008d2e45a | — |
 | `governance/CLOSE_R2008_SSURV_DRAFT.txt` | R2008（切窗版）與 S-SURV 結案列草稿 | 已入帳＝帳本序 444、445（以帳本為準） | 76f82cd5b787 | — |
-| `governance/PENDING_CORRECTIONS_20261225.md` | 待入帳更正列總表（S1～S6、S71～S83、R2008 兩題路徑單位）與確認題時程 | 第 1～9 列已入帳＝帳本序 435～443；第 11、12 列（M-LITFACTOR、GOV07c-FWD）待登記 | 0341baef70ed | — |
+| `governance/PENDING_CORRECTIONS_20261225.md` | 待入帳更正列總表（S1～S6、S71～S83、R2008 兩題路徑單位）與確認題時程 | 第 1～9 列已入帳＝帳本序 435～443；第 11、12 列（M-LITFACTOR、GOV07c-FWD）待登記 | 19edaaf68ef4 | — |
 | `governance/NUPPER_ORIGIN_CORR_PLAN.txt` | N_upper 起點 9,654 與 S1～S6、S71～S83 實數更正方案 r3 | 已入帳（以帳本與 PENDING_CORRECTIONS 為準） | 7a1eb20f3571 | — |
 | `governance/NUPPER_PATHS_INVENTORY.md` | 各題路徑與資金級距漏計盤點 | 已入帳＝序 430～433；序 1～382 舊題仍待盤點（已知下界） | 1c4cd658a655 | — |
 | `governance/CORR_V3_R2008_PATHS_DRAFT.txt` | R2008 100、150 萬路徑補計（＋218）與 NOTE-366 擬稿 | 已入帳＝序 427、428；單位統一另見序 442 | bc37db528213 | — |
@@ -89,7 +90,7 @@
 | `governance/CORR_LONG_EVOLUTION_DRAFT.txt` | LONG 演化線七題未計試驗數更正列草稿 r3 | 已入帳＝帳本序 449～455（D-414、D-415） | 627e7502892f | 取代 r1 594bf5073398、r2 24a10e3bfe9d |
 | `governance/UNAUDITED_TRIALS_BACKLOG.txt` | 舊題（序 1～382）尚未盤點的試驗數清單與量級估計 r2（扣掉已入帳的 LONG 七題；剩餘 N_upper ＋900～＋2,900、正式 N ＋60～＋460，治理組估計） | 現行（只列不入帳） | 7961bec0182a | 取代 r1 2e1c5364f907 |
 | `governance/M_MCS_TRIALS_OPINION.txt` | M-MCS 試驗數核定意見 | 只供追溯（M-MCS 不立題，D-408 ②） | c2537c55009d | — |
-| `governance/N6547_OCCURRENCES_20261225.txt` | 「6,547」字樣出現位置清單（要改 9、草稿 6、不改 45） | 交資料整理員；更正列入帳完成後一次更新為最終帳尾 | 807e2797da04 | — |
+| `governance/N6547_OCCURRENCES_20261225.txt` | 「6,547」字樣出現位置清單（要改 9、草稿 6、不改 45） | 交資料整理員；更正列入帳完成後一次更新為最終帳尾 | 6f0ffd33f460 | — |
 | `governance/MT_SUPPLEMENT_v3_PATHSET.txt` | （同第一節）路徑組計數界線 | **現行**（D-403 ①） | f28c6e90696f | — |
 
 ### 4.2 各題事前登記（PREREG）
@@ -107,16 +108,16 @@
 | `agents/c4d/PREREG_v2.8_CANDIDATE.txt` | C4-D v2.8 定版候選稿（MON_C4D_V27_REVIEW T1～T3；14.1(1) 管道待 12-30 試跑後擇一） | 候選，未定版 | 5a276c66977f | — |
 | `agents/c4d/PREREG_v2.7_CANDIDATE.txt` | C4-D v2.7 定版候選稿（MON_C4D_V27_REVIEW 受審版） | 只供追溯（由 v2.8 取代） | 9b3848fa84ca | — |
 | `agents/c4d/PREREG_v2.6_CANDIDATE.txt` | C4-D v2.6 定版候選稿（MON_C4D_V26_REVIEW 受審版） | 只供追溯（由 v2.7 取代） | cb7a0e454845 |  |
-| `agents/r2008_full/PREREG.txt` | R2008-FULL 全期版事前登記（2008-01-02～2026-10-22 不切窗；D-375、D-376） | 草稿，待稽核部審，未定版 | f8e60b886ef2 |  |
-| `agents/methodology/m_placebo/PREREG_DRAFT.txt` | M-PLACEBO 事前登記草稿（D-386 甲） | 草稿 | b53521164e6b |  |
-| `agents/methodology/m_litfactor/PREREG_DRAFT.txt` | M-LITFACTOR 事前登記草稿（D-386 乙） | 草稿 | 408c7cd6fea0 |  |
+| `agents/r2008_full/PREREG.txt` | R2008-FULL 全期版事前登記（2008-01-02～2026-10-22 不切窗；D-375、D-376） | 已定版（D-393）；已執行並結案（帳本序 446） | 70b1846c0df0 |  |
+| `agents/methodology/m_placebo/PREREG_DRAFT.txt` | M-PLACEBO 事前登記草稿（D-386 甲） | 只供追溯（不立題，D-406） | b53521164e6b |  |
+| `agents/methodology/m_litfactor/PREREG_DRAFT.txt` | M-LITFACTOR 事前登記草稿（D-386 乙） | 只供追溯（不立題，D-406） | 408c7cd6fea0 |  |
 | `agents/methodology/LIT_REVIEW_OVERFITTING_20261225.md` | 方法論文獻回顧（28 項方法；須連同 ERRATA 讀） | 參考（D-386；「需查證」書目不得當已核實） | 21697a7f4723 |  |
 | `agents/c4d/PREREG_v2.5_CANDIDATE.txt` | C4-D v2.5 定版候選稿（D-357 採其 1.6 條文） | 只供追溯（由 v2.6 取代） | 494886068973 |  |
 | `../../選股SOP.md` | 選股 SOP（研究倉庫根目錄）；處置股策略節第 88 行加〔2026-12 註記〕指到 D-357 | **現行**（註記依 D-357；原文未改） | 54d5bc5cffba |  |
 | `agents/c4d/PREREG_v2.4_CANDIDATE.txt` | C4-D v2.4 定版候選稿 | 只供追溯（由 v2.5 取代） | aca7764aff93 |  |
 | `agents/c4d/PREREG_v2.3_CANDIDATE.txt` | C4-D v2.3 定版候選稿 | 只供追溯（由 v2.4 取代） | be84ec475f6d |  |
 | `agents/c4d/PREREG_v2.2_DRAFT.txt` | C4-D v2.2 草稿 | 草稿（v2.3 候選稿的底稿） | 47eb40c9690c |  |
-| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4q（7.1、7.3 補試驗數示意值與已知下界寫法；第五節未動） | 草稿，未登記（v0.4q 差異送稽核部，期限 01-05） | 9e69f4ed228f | — |
+| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4r（7.1、7.3 示意值改為帳尾序 455；第五節未動） | 草稿，未登記（v0.4r 稽核部已核差異 MON_GOV07C_V04R_CHECK.txt） | 8aa78aff0975 | — |
 
 ## 五、資料版本（DATAVER）說明檔與帳本序號
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
@@ -148,15 +149,16 @@
 ## 六、確認題（GOV07c）相關（未登記）
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4q | 草稿或參考（以 DECISIONS 為準） | 9e69f4ed228f | — |
-| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（第三十二節 v0.4q） | 草稿或參考（以 DECISIONS 為準） | b9a931ee5cea | — |
+| `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4r | 草稿或參考（以 DECISIONS 為準） | 8aa78aff0975 | — |
+| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第三十三節 v0.4r） | 草稿或參考（以 DECISIONS 為準） | a3195b0eafb7 | — |
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | 2552d5016216 |  |
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r1：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 草稿（待稽核部核、總監裁） | 7dc5a7e774e4 | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 公司工作佇列：運作規則九條與各職位佇列（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；總監的檔，各職位只勾自己的項） | e93ae11d0756 | — |
-| `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則與既有治理文件的衝突檢查 r1（7 處建議改字） | 草稿（待總監裁） | 2c5e830266ae | — |
-| `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r3（r3 第九節重查〔12-23〕各項；H2 查到為 6467 泰合 10-20 興櫃轉上市） | 草稿或參考（以 DECISIONS 為準） | b574b1bf3370 | 接續 GOV07c_REMAINING 甲～戊節 |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 7d0f8f627797 | — |
+| `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處建議改字見衝突檢查第四節） | 01f6f2292374 | — |
+| `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | d644bf433ed2 | — |
+| `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r4（第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | a62a5435db89 | 接續 GOV07c_REMAINING 甲～戊節 |
 | `governance/C4B_LEDGER_TIMING_NOTE.txt` | C4-B 訊號帳寫入時點查證 r3（登記 4.3 允許第 1 天先寫；r2 更正「未完成」會寫一列；第六節 R-12 停牌揭露欄查證與 D-423 裁定） | 參考（裁定見 D-421～D-423） | 90a0d0a26ccf | — |
 | `governance/EVALDATE_20271231_HOLIDAY_TABLE.txt` | 2027-12-31 休市：各題評估日條款對照表 r2 | 參考（裁定見 D-421 ④、D-422 ③④） | a0d0ec47d5c5 | — |
 | `governance/VMASK_CLASSIFICATION_NOTE.txt` | V_MASK 計數歸類現況與 D-415 不一致的說明 | 已由 D-417 更正 D-415（V_MASK 屬資料版本）；本檔只供追溯 | 6036c2a4e044 | — |
@@ -164,10 +166,10 @@
 | `governance/GOV07c_AMEND_SPEC.txt` | 補列包規格 | 草稿或參考（以 DECISIONS 為準） | 04e1d5b0ee11 |  |
 | `governance/GOV07c_PARAMS.json` | σ*、h₀、h_V 凍結參數 | 草稿或參考（以 DECISIONS 為準） | 0536222b76e3 |  |
 | `governance/GOV07c_PENDING_RESOLUTION.txt` | 待定處的擬定案文字 | 草稿或參考（以 DECISIONS 為準） | bdb7d11e9bde |  |
-| `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（第 24 項：試驗次數補計、通過機率不變） | 草稿或參考（以 DECISIONS 為準） | 66538a26809a | — |
+| `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（第 24 項：試驗次數補計、通過機率不變） | 草稿或參考（以 DECISIONS 為準） | 169bceb4b2b0 | — |
 | `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r3-a（帳尾序 455：6,860、16,056；剩餘估計只涵蓋 SURGE 類） | 草稿（供總監 1/8 前使用；稽核部已核，改完不必再送審） | dc8b71e088a1 | 取代 r2 |
 
-## 八、決策索引 D-360～D-425（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
+## 八、決策索引 D-360～D-426（只列開頭摘句；全文與裁定以 DECISIONS.md 為準）
 | 編號 | 日期 | 開頭摘句 |
 |---|---|---|
 | D-360 | 2026-12-24 | R2008 乾跑驗收結果（台北 22:05 執行；agents/r2008_redo/K_CHECKS_k1k2.json 23a90cbe2079…、RUN_LOG.jsonl，… |
@@ -236,6 +238,17 @@
 | D-423 | 2026-12-26 | C4-B 的 R-12 停牌揭露做法（稽核部建議 agents/mon_gov07c/MON_C4B_HALT_SOURCE.txt a44… |
 | D-424 | 2026-12-26 | C4-B 次一交易日停牌補記（M2b，D-423）之稽核與補充（稽核部 agents/mon_gov07c/MON_C4B_HALT_FOL… |
 | D-425 | 2026-12-26 | ① 產品擁有者 12-26 下午指示（逐字節錄）：「你現在就是把我們現在該實際驗證的去做好……每一個月要換什麼股票……你都要在網站上說清楚、… |
+| D-426 | 2026-12-26 | ① 產品擁有者（12-26 下午）：「固定制度不用……變成一個自動化工作流程」……D-425 的 WORK_QUEUE.md 只作工作清單，不作制度… |
+
+## 九、2027-01-13 換股文件（下單步驟的依據，不是治理規則；列在這裡方便找）
+| 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
+|---|---|---|---|---|
+| `agents/trading/2027-01/STEPS_2027-01-13.md` | 換股步驟定稿第二版 | **現行**（D-297；須連同 ERRATA_r2 讀） | 332480fb41ca | — |
+| `agents/trading/2027-01/STEPS_2027-01-13.ERRATA_r2.md` | 上檔勘誤：處置提醒看兩次 | **現行** | 9b9d8c050f37 | 取代 ERRATA.md |
+| `agents/trading/2027-01/REBALANCE_0113_CHECKLIST_r3e.md` | 1/12～1/13 流程 | **現行**（D-419 ②） | 00cfc38feb08 | 取代 r3d |
+| `agents/trading/2027-01/FUNDING_PRIORITY_FOR_OWNER_r4.md` | 錢不夠時的兩題選項 | 已交產品擁有者，待回覆（1/8） | 25b9d0155825 | 取代 r3 |
+| `agents/trading/2027-01/OWNER_ONE_PAGE_0113.md` | 產品擁有者一頁 | 草稿（待稽核部核） | 8fad451995a1 | — |
+| `agents/trading/2027-01/REHEARSAL_0107.md` | 1/7 整體演練腳本與分工 | 草稿（待稽核部核） | 4bc4200ca9cc | — |
 
 ## 七、怎麼用這份索引
 - 要計試驗數：讀 MT_SPEC v1.3 第 2.7 節 → MT_SUPPLEMENT_v3 戊節 → 帳本前例（用 gov03_registry.tail() 讀帳尾）。
