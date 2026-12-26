@@ -10,7 +10,7 @@
 |---|---|---|
 | 0050 含息延伸檔 | 原檔 e50_spliced.csv 到 11-20；可接的官方序列 raw/e50_tr_official 到 12-11 | 12/31 收盤後延伸，另存新檔（C1） |
 | 日 K raw/tsd_extra/daily | 12-24 | 例行更新到 12/31 |
-| 交易日清單 raw/ext_ownership/trading_days.txt | **12-03** | 另存延伸檔到 12/31；原檔不改，見末節 |
+| 交易日清單 raw/ext_ownership/trading_days.txt | **12-03** | 原檔不動；沒到就等待，見末節（D-440） |
 
 12/31 的提醒是 19:00；當天日 K 若還沒到，程式會說「等資料」，那就等到齊再跑。
 
@@ -47,27 +47,26 @@
 先更新上游倉庫與 raw/tsd_extra/daily 到 12-31 並提交，`mkdir -p $O`，再依序跑，任何一步不是 0 就停：
 ```
 cd /home/user/-/research/tw_stock_selection; T=<上游倉庫>; O=/home/user/mix05_ext/final_20261231; P="python3 -I -B agents/data_ops/mix05_rev"
-$P/extend_days.py --end 2026-12-31 --out $O/trading_days_ext_2026-12-31.txt      # 交易日清單延伸檔；原檔不改
 $P/extend_inputs.py e50      --tsd $T --end 2026-12-31 --out $O     # 12/31 首判用
 $P/extend_inputs.py disposal --tsd $T --end 2026-12-31 --out $O
 $P/extend_inputs.py panel    --tsd $T --end 2026-12-31 --out $O/cache
 $P/extend_rev.py --tsd $T --asof 2026-12-31T22:00 --out $O          # 22:00 以後
 ```
-- 首判只需要前兩行加日 K。結束碼 2＝日 K 還沒到，等到了再跑，不要改止日。
+- 首判只需要 e50 那一行加日 K，另要交易日清單到 12-31（見末節）。結束碼 2＝日 K 還沒到，等到了再跑，不要改止日。
 - 處置名單：12/31 當晚公布的要隔天才進上游。所以處置名單等 1/1 以後上游更新了再做正式版，1/5 前交，交件後不再改。
 
 ## 怎麼接上程式：mount_run.sh
-依據：agents/mon_gov07c/MON_MIX05_INPUT_PATH.txt、governance/MIX05_MOUNT_OPINION.txt。**ERRATA 寫入前只准用在測試模式。**
-- `mount_run.sh days <交易日清單>@<雜湊全碼> -- <指令>`：只掛交易日清單，給 12-31 首判與 01-04 執行列。
-- `mount_run.sh list <營收>@<雜湊> <處置>@<雜湊> <交易日清單>@<雜湊> -- <指令>`：三個都掛，給名單的登錄、驗收、產生。
-- 沒寫模式、檔案數不符、雜湊不符、拿原檔當延伸檔、前段和原檔不同，都不會執行。跑完再核一次原檔。
-- 測試：test_mount_run.sh，20 過 0 不過。
+**正式模式一律不用；營收與處置名單能不能掛載還在核（D-440 ④）。目前只供測試模式。**
+- 用法：`mount_run.sh list <營收>@<雜湊全碼> <處置>@<雜湊全碼> -- <指令>`。
+- 檔案數不符、雜湊不符、拿原檔當延伸檔、營收前段和原檔不同，都不會執行。跑完再核一次原檔。
+- 測試：test_mount_run.sh，15 過 0 不過。
 - 處置名單的登記版留在原位，不替換。面板代號固定 1,222 檔，稽核部等正式檔一起核。
 
-## 交易日清單：原檔不能改
-- 12/31 首判的交叉日曆要到 12-31，原檔 raw/ext_ownership/trading_days.txt 只到 12-03。原檔不能加列：確認題的對照序列程式寫死它的雜湊（agents/gov07_confirm/fwd_bench.py 第 49 行），原檔一變，正式模式就拒跑。
-- 另存延伸檔（extend_days.py；試作到 12-24 加 15 日，過），用同一種掛載接上。
+## 交易日清單：原檔不動，也不接延伸檔（D-440 ①②）
+- 原檔 raw/ext_ownership/trading_days.txt 只到 12-03，確認題寫死它的雜湊，不得動。
+- v6 規格明文不得改用其他日曆，所以掛載、另存延伸檔都不用。先前的 extend_days.py 已刪除；/home/user/mix05_ext/trial_20261224/trading_days_ext.txt 只是試作，不得使用。
+- 清單沒到的日子算「等待」，到期限仍沒到就記缺。原檔能不能正式更新由治理組查。
 
 主倉庫歷史與遠端分支已由總監處理（D-436、D-438 ③）；開跑前的檢查見 agents/data_ops/READY_MIX05_1231_0106.md。
 
-正式檔交件時附營收、處置名單、交易日清單三個延伸檔的雜湊，交件後不再改。
+正式檔交件時附營收、處置名單兩個延伸檔的雜湊，交件後不再改。

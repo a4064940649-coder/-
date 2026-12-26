@@ -1,10 +1,9 @@
 #!/bin/bash
-# 只在這支程式眼中把延伸檔掛到原路徑（做法：agents/mon_gov07c/MON_MIX05_INPUT_PATH.txt 第三節；條件：governance/MIX05_MOUNT_OPINION.txt 第三節）。
-# 原檔不動，其他程式看不到。ERRATA 寫入前只准用在測試模式。模式一定要寫明，檔案數與模式不符就停：
-#   mount_run.sh days <交易日延伸檔>@<sha256 全碼> -- <指令…>                         只掛交易日清單（12-31 首判、01-04 執行列）
-#   mount_run.sh list <營收>@<sha256> <處置>@<sha256> <交易日>@<sha256> -- <指令…>    三個都掛（名單的登錄、驗收、產生）
-# 執行前核：原檔是登記雜湊、延伸檔是所給雜湊、營收與交易日清單的前段和原檔逐位元組相同、不是把原檔當延伸檔。跑完再核原檔。
-# 結束碼＝指令的結束碼；90＝參數或模式錯、91＝掛載沒成功、92＝原檔不是登記值或跑完變了、93＝延伸檔雜湊或內容不符。後四種都沒有執行指令（92 在跑完才發現者除外，會寫明）。
+# 只在這支程式眼中把營收、處置名單兩個延伸檔掛到原路徑。原檔不動，其他程式看不到。
+# **正式模式一律不用**；這兩檔能不能掛載還在核（D-440 ④）。目前只准用在測試模式。交易日清單不得掛載（D-440 ①），所以沒有這一檔。
+#   mount_run.sh list <營收>@<sha256 全碼> <處置>@<sha256 全碼> -- <指令…>
+# 執行前核：三個原檔（含交易日清單）是登記雜湊、延伸檔是所給雜湊、營收前段和原檔逐位元組相同、不是把原檔當延伸檔。跑完再核原檔。
+# 結束碼＝指令的結束碼；90＝參數錯、91＝掛載沒成功、92＝原檔不是登記值或跑完變了、93＝延伸檔雜湊或內容不符。都沒有執行指令（92 在跑完才發現者除外，會寫明）。
 set -u
 R=/home/user/-/research/tw_stock_selection
 P_REV=/home/user/niklavsd/bottleneck-signals/data/processed/tw_revenue.csv; H_REV=02657e7c415783020f16255d42f66b0d40d69823fa294113557be6f4584a3898
@@ -15,9 +14,8 @@ h() { sha256sum < "$1" | cut -c1-64; }
 orig() { [ "$(h $P_REV)" = $H_REV ] && [ "$(h $P_DIS)" = $H_DIS ] && [ "$(h $P_DAY)" = $H_DAY ]; }
 mode=${1:-}; shift || true
 case "$mode" in
-  days) names=(交易日清單); dst=("$P_DAY"); reg=($H_DAY); pre=(1);;
-  list) names=(營收 處置名單 交易日清單); dst=("$P_REV" "$P_DIS" "$P_DAY"); reg=($H_REV $H_DIS $H_DAY); pre=(1 0 1);;
-  *) die 90 "第一個參數要寫模式：days（只掛交易日清單）或 list（三個都掛）";;
+  list) names=(營收 處置名單); dst=("$P_REV" "$P_DIS"); reg=($H_REV $H_DIS); pre=(1 0);;
+  *) die 90 "第一個參數要寫 list（掛營收與處置名單；交易日清單不得掛載，D-440）";;
 esac
 n=${#names[@]}; files=()
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do files+=("$1"); shift; done
@@ -35,7 +33,7 @@ for i in $(seq 0 $((n - 1))); do
   if [ "${pre[$i]}" = 1 ]; then cmp -s -n "$(stat -c %s "${dst[$i]}")" "$f" "${dst[$i]}" || die 93 "${names[$i]}：前段和原檔不同"; fi
   args+=("$(readlink -f "$f")" "${dst[$i]}" "$want" "${names[$i]}")
 done
-echo "[模式 $mode] 掛 $n 個檔：${names[*]}"; [ "$mode" = days ] && echo "[注意] 營收與處置名單沒有掛，程式讀到的是原檔"
+echo "[模式 $mode] 掛 $n 個檔：${names[*]}"; echo "[注意] 交易日清單沒有掛，程式讀到的是原檔"
 flag=$(mktemp); rm -f "$flag"
 unshare -m bash -c '
   n=$1; flag=$2; shift 2
