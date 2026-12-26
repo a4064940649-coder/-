@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """fill_ratio_export.py 的測試；全部用假資料。python3 -I -B test_fill_ratio_export.py"""
-import contextlib, csv, importlib.util, io, os, tempfile, unittest
+import contextlib, csv, importlib.util, io, json, os, random, tempfile, unittest
 H = os.path.dirname(os.path.abspath(__file__))
 sp = importlib.util.spec_from_file_location("x", os.path.join(H, "fill_ratio_export.py")); X = importlib.util.module_from_spec(sp); sp.loader.exec_module(X)
 OLD = ["日期", "代號", "買賣", "整股或零股", "委託價", "成交股數", "成交均價", "手續費", "交易稅", "當日整股開盤價", "備註"]
@@ -50,10 +50,41 @@ class T(unittest.TestCase):
         for s, b in {"09:00": "09:00-09:05", "9:04:59": "09:00-09:05", "09:05": "09:05-09:10", "09:10:00": "09:10-09:30", "09:30": "09:30-13:30", "13:30:00": "09:30-13:30",
                      "14:30": "盤後", "09:01:02～09:07:00": "09:00-09:05", "": "沒填", "九點": "看不懂", "08:59": "看不懂", "09:75": "看不懂"}.items(): self.assertEqual(X.time_bin(s), b, s)
     def test_progress(self):
-        p = X.progress([.3, .5] * 9 + [.4]); self.assertEqual((p["n"], p["need"], p["left"]), (19, 70, 51)); self.assertIn("不能拿來下結論", p["verdict"])
-        p = X.progress([.2, .4] * 10); self.assertEqual((p["need"], p["left"]), (20, 0)); self.assertIn("可以排除", p["verdict"])
-        p = X.progress([.5, .7] * 10); self.assertIn("不能排除", p["verdict"])
+        p = X.progress([.3, .5] * 9 + [.4]); self.assertEqual((p["n"], p["need"], p["left"]), (19, 70, 51))
+        p = X.progress([.2, .4] * 10); self.assertEqual((p["need"], p["left"]), (20, 0))
         p = X.progress([-1.7, 2.3] * 10); self.assertEqual(p["need"], X.n_required(X.statistics.stdev([-1.7, 2.3] * 10))); self.assertGreater(p["left"], 0)
+    def test_once_not_revised(self):                    # 先達標判「不能排除」，之後資料變好，結論不變；檔案內順序打亂也一樣
+        bad = [(f"2099-{m:02d}-13", v) for m in range(1, 6) for v in (.5, .7, .5, .7)]; good = [(f"2100-{m:02d}-13", 0.0) for m in range(1, 13) for _ in range(9)]
+        a = X.first_decision(bad); self.assertEqual((a["作成年月"], a["筆數"], a["結論"]), ("2099-05", 20, "不能排除「貴 0.6%」"))
+        mix = bad + good; self.assertLess(X.progress([v for _, v in mix])["mean"] + 1.645 * X.progress([v for _, v in mix])["sd"] / len(mix) ** .5, .6)      # 若重看就會翻案
+        random.Random(1).shuffle(mix); self.assertEqual(X.first_decision(mix), a)
+        ok = X.first_decision([(d, v - .4) for d, v in bad]); self.assertEqual(ok["結論"], "可以排除「貴 0.6%」")
+        self.assertIsNone(X.first_decision(bad[:-1])); self.assertIsNone(X.first_decision([]))
+    def test_same_day_not_split(self):                  # 第 20 筆落在同一天中間，要整天 24 筆一起算
+        dx = [(f"2099-{m:02d}-13", v) for m in (1, 2, 3) for v in (.2, .4) * 4]; self.assertEqual(X.first_decision(dx)["筆數"], 24)
+    def test_record_file(self):                         # 走完整程式：未達標不寫紀錄；達標寫一次；之後補資料也不改；壞檔會停
+        def rows(k, now): return [row(日期=f"2099-{i // 4 + 1:02d}-13", 成交均價=100.5 + .2 * (i % 2), 當日整股開盤價=100, 成交當下整股價=now) for i in range(k)]
+        with tempfile.TemporaryDirectory() as d:
+            p, o = os.path.join(d, "f.csv"), os.path.join(d, "o"); J = os.path.join(o, "fill_cost_decision.json")
+            def go(rs):
+                with open(p, "w", encoding="utf-8", newline="") as fh: w = csv.writer(fh); w.writerow(NEW); w.writerows(rs)
+                b = io.StringIO()
+                with contextlib.redirect_stdout(b): X.main(["--fills", p, "--out", o])
+                return b.getvalue()
+            self.assertIn("還沒有正式結論", go(rows(16, 100))); self.assertFalse(os.path.exists(J))
+            r1 = go(rows(20, 100)); raw = open(J, "rb").read(); self.assertIn("正式結論已於 2099-05 作成，不再改：不能排除", r1); self.assertNotIn("請核對", r1); self.assertEqual(tuple(json.loads(raw)), X.DECISION_KEYS)
+            r2 = go(rows(20, 100) + [row(日期="2100-01-13", 成交均價=100, 當日整股開盤價=100, 成交當下整股價=100)] * 60); self.assertIn("不能排除", r2); self.assertIn("目前 80 筆", r2); self.assertNotIn("可以排除", r2); self.assertNotIn("請核對", r2)
+            r3 = go(rows(20, 100.5)); self.assertIn("不能排除", r3); self.assertIn("正式結論照原紀錄，不改", r3); self.assertEqual(open(J, "rb").read(), raw)
+            open(J, "w").write("{}")
+            with self.assertRaises(SystemExit): go(rows(20, 100))
+    def test_false_alarm(self):                         # 模擬：真的貴 0.6% 時誤判約 5～6%；真的只貴 0.3% 時約八成看得出來
+        R = random.Random(20261226)
+        def rate(mu, sd, N=1500):
+            k = 0
+            for _ in range(N):
+                a = X.first_decision([(f"{2099 + m // 12}-{m % 12 + 1:02d}-13", R.gauss(mu, sd)) for m in range(40) for _ in range(4)]); k += bool(a) and a["結論"].startswith("可以")
+            return k / N
+        self.assertLess(rate(.6, .84), .08); self.assertGreater(rate(.3, .84), .74)
     def test_empty_missing(self):
         self.assertIn("還差 70 筆", run(NEW, [])[1])
         with self.assertRaises(SystemExit): run(NEW[1:], [])
