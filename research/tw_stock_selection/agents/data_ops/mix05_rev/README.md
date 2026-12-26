@@ -10,7 +10,7 @@
 |---|---|---|
 | 0050 含息延伸檔 | 原檔 e50_spliced.csv 到 11-20；可接的官方序列 raw/e50_tr_official 到 12-11 | 12/31 收盤後延伸，另存新檔（C1） |
 | 日 K raw/tsd_extra/daily | 12-24 | 例行更新到 12/31 |
-| 交易日清單 raw/ext_ownership/trading_days.txt | **12-03** | 補到 12/31 |
+| 交易日清單 raw/ext_ownership/trading_days.txt | **12-03** | 另存延伸檔到 12/31；原檔不改，見末節 |
 
 12/31 的提醒是 19:00；當天日 K 若還沒到，程式會說「等資料」，那就等到齊再跑。
 
@@ -47,7 +47,7 @@
 先更新上游倉庫與 raw/tsd_extra/daily 到 12-31 並提交，再依序跑，任何一步不是 0 就停：
 ```
 cd /home/user/-/research/tw_stock_selection; T=<上游倉庫>; O=/home/user/mix05_ext/final_20261231; P="python3 -I -B agents/data_ops/mix05_rev"
-$P/extend_days.py --end 2026-12-31 --write          # 交易日清單只往後加，加完提交
+$P/extend_days.py --end 2026-12-31 --out $O/trading_days_ext.txt      # 交易日清單延伸檔；原檔不改
 $P/extend_inputs.py e50      --tsd $T --end 2026-12-31 --out $O     # 12/31 首判用
 $P/extend_inputs.py disposal --tsd $T --end 2026-12-31 --out $O
 $P/extend_inputs.py panel    --tsd $T --end 2026-12-31 --out $O/cache
@@ -61,5 +61,7 @@ $P/extend_rev.py --tsd $T --asof 2026-12-31T22:00 --out $O          # 22:00 以�
 2. 處置名單現在放回的是登記版（到 12-03）。出名單要換成新版還是另給路徑，由稽核部定；資料組不自行替換。
 3. 面板代號固定 1,222 檔，和 MON-54～59 演練用的結構相同，是否就是 v6 要的。
 
-## 會牽動別題的一件事
-交易日清單加列後，整檔雜湊會變。確認題登記草稿 1.4 記的是到 12-03 的版本（eb1b083c4bcd）；前 2,904 行不變，取前 2,904 行就能還原同一雜湊。請治理組知悉。
+## 交易日清單：原檔不能改，要裁
+- 12/31 首判的交叉日曆要到 12-31，原檔 raw/ext_ownership/trading_days.txt 只到 12-03。**不能直接往原檔加**：確認題的對照序列程式寫死它的雜湊（agents/gov07_confirm/fwd_bench.py 第 49、274 行一帶），原檔一變，正式模式就拒跑。
+- 做法：另存延伸檔（extend_days.py；試作到 12-24 加 15 日，過），首判時用 `--cross-calendar <延伸檔>` 指定。這個參數稽核部演練時用過（agents/data_monitor/mon56/mon56_e2e_real.py 第 158～159 行）。
+- **要稽核部確認**：正式模式收不收 `--cross-calendar`，或一定要讀原路徑、已提交的檔。資料組不能讀 v5。若一定要原路徑，兩題就衝突，請總監裁。
