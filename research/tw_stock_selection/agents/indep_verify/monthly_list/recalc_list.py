@@ -6,7 +6,8 @@
 保險／金控股的 15 日期限不另外遮蔽：raw/rev_deadline_exceptions/README.md 寫明實盤不讀 ins15_list.csv，
 截止前看得到就算、看不到就沒有分數。--ins15-mask 只供查差異。
 --month 是換股月份（2026-12 用 2026-11 營收）。結果印到螢幕；不寫任何檔、不下單、不主動 fetch。
-退出碼：0 完成；2 資料不足（不出名單）；3 有 --compare 而且不相符。
+退出碼：0 完成（有 --compare 時＝全部相符，賣出也比過）；2 資料不足或比對檔讀不到（不出名單）；
+3 有 --compare 而且不相符；4 有 --compare、其他項相符，但沒給 --holdings，賣出未比對（不能當成相符）。
 """
 import argparse, csv, datetime as dt, gzip, io, json, math, os, re, subprocess, sys
 
@@ -227,7 +228,7 @@ def day_return(close, chg, prev, prev_day_traded, ex_ref, red_ref):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--month", required=True, help="換股月份 YYYY-MM")
-    ap.add_argument("--holdings", default="", help="目前持股代號，逗號分隔（不含 0050）")
+    ap.add_argument("--holdings", default="", help="目前持股代號，逗號分隔（不含 0050）；確定沒有任何個股時寫 none")
     ap.add_argument("--repo", default="/tmp/claude-0/s/487935851133/scratchpad/tsd")
     ap.add_argument("--rev-asof", default="signal",
                     help="營收截止的台北時間；預設訊號日 22:00；可給 2027-01-12T20:00；latest＝不截止")
@@ -237,7 +238,15 @@ def main():
     ap.add_argument("--compare", help="拿別人的名單 JSON 來比（s18_live_list/lists 的格式）")
     ap.add_argument("--json", action="store_true", help="改印 JSON")
     a = ap.parse_args()
-    held = [x.strip() for x in a.holdings.split(",") if x.strip()]
+    no_stock = a.holdings.strip().lower() == "none"          # 明講空手；和「忘了填」分開
+    held = [] if no_stock else [x.strip() for x in a.holdings.split(",") if x.strip()]
+    other = None
+    if a.compare:                                            # 一開始就讀，免得算完才發現檔不在
+        try:
+            with open(a.compare, encoding="utf-8") as f:
+                other = json.load(f)
+        except (OSError, ValueError) as e:
+            short(f"比對檔讀不到：{e}")
     rev_month = add_month(a.month, -1)
     repo = Repo(a.repo)
     alldays = sorted(x[:10] for x in repo.ls("data/universe/daily") if re.match(r"\d{4}-\d\d-\d\d\.csv$", x))
@@ -382,20 +391,19 @@ def main():
         print(f"除權息／減資兩來源參考價不同：{ev_diff or '無'}")
 
     if a.compare:
-        j = json.load(open(a.compare, encoding="utf-8"))
         res["_all"] = list(info.values())
-        sys.exit(0 if compare(res, j) else 3)
+        sys.exit(compare(res, other, bool(held) or no_stock))
 
 
-def compare(res, j):
-    """和產生器 JSON 逐項比；印出差異，全同回 True。"""
+def compare(res, j, held_given):
+    """和產生器 JSON 逐項比；印出差異。回傳退出碼：0 全部相符、3 不相符、4 其他相符但沒給持股、賣出未比對。"""
     bad = []
     plan = j.get("plan") or {}
     pick = lambda k: [x["code"] for x in plan.get(k) or []]
     pairs = [("訊號日", res["sig_date"], j.get("sig_date")), ("營收月份", res["rev_month"], j.get("rev_month")),
              ("前 20 名（含順序）", [x["code"] for x in res["top20"]], [x["code"] for x in j["top20"]]),
              ("可買名單", res["f1"], [x["code"] for x in j["f1"]])]
-    if res["actions"]:
+    if held_given:
         pairs += [("賣出", sorted(res["sells"]), sorted(pick("sells"))), ("續抱", sorted(res["holds"]), sorted(pick("keeps"))),
                   ("買進", res["buys"], pick("buys"))]
     print("\n比對：")
@@ -415,8 +423,15 @@ def compare(res, j):
             bad.append(lab)
     for n, x, y in (("股池檔數", res["pool"], j.get("n_univ")), ("有 SURGE 檔數", res["scored"], j.get("n_univ_surge")), ("站上季線檔數", res["lma"], j.get("n_ma"))):
         print(f"- {n}：{x} 對 {y}" + ("" if x == y else "（不同，僅供參考，不計入相符與否）"))
-    print("結論：" + ("全部相符" if not bad else "不相符：" + "、".join(bad)))
-    return not bad
+    miss = "" if held_given else "賣出未比對（續抱、買進也沒有比）：請加 --holdings 重跑；確定沒有個股時寫 --holdings none"
+    if bad:
+        print("結論：不相符：" + "、".join(bad) + ("；另外" + miss if miss else ""))
+        return 3
+    if miss:
+        print("結論：" + miss + "。不能當成相符")
+        return 4
+    print("結論：全部相符")
+    return 0
 
 
 if __name__ == "__main__":

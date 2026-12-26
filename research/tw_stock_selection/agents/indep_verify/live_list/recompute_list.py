@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """每月名單的獨立重算（獨立複核研究員）。不看、不 import make_list.py／make_list_v2.py；只照規則文字自己寫。
 
+**不用於 1/12 正式比對（D-428 ②）；正式比對用 ../monthly_list/recalc_list.py。本程式只當備用。**
+截止時刻一律是台北時間（首見紀錄的檔名是台北時間）；2026-12-26 更正，原先誤寫為 UTC，計算不變。
+
 規則（現行 SURGE、E0、W10_70；照 S10／s4lib 與 PREREG 文字）：
   股池 U[k]：上市（日 K market＝twse）、代號四碼 1～9 開頭且非 91 開頭、非創新板（名稱符合 -(KY)?創$）、當日有成交、
              收盤（原始）≥ 10、60 日均成交值（最近 60 個交易日成交金額平均，未交易日記 0，上市不滿 60 日不算）≥ 1,000 萬。
@@ -16,7 +19,7 @@
 用法：
   python3 -I -B recompute_list.py --signal-date 2026-12-11 --rev-month 2026-11 --cutoff 2026-12-11T22:00:00 \
       --holdings 3311,4938,2480,1802 --out <out.json> [--compare agents/s18_live_list/lists/2026-12_strategy.json]
-  （1/12：--signal-date 2027-01-12 --rev-month 2026-12 --cutoff <當晚截止 UTC> --holdings <當時持股>）
+  （1/12：--signal-date 2027-01-12 --rev-month 2026-12 --cutoff <當晚截止，台北時間> --holdings <當時持股>）
 日 K 只用 git cat-file 讀 raw/jb7k6295r7-bot_tw-stock-data 的 HEAD（GIT_NO_LAZY_FETCH＝1；讀不到就停，不補抓）。
 """
 import sys, os, re, io, gzip, json, glob, argparse, subprocess, hashlib
@@ -125,7 +128,7 @@ def surge(Rv, rm):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--signal-date', required=True); ap.add_argument('--rev-month', required=True)
-    ap.add_argument('--cutoff', required=True, help='UTC，例 2026-12-11T22:00:00')
+    ap.add_argument('--cutoff', required=True, help='台北時間，例 2026-12-11T22:00:00')
     ap.add_argument('--holdings', default=''); ap.add_argument('--out', required=True); ap.add_argument('--compare', default=None)
     a = ap.parse_args()
     days_all = trading_days(REPO)
