@@ -5,7 +5,9 @@
 - **倉庫是公開的**：第三方與官方下載副本、帳戶相關內容不得新增入庫。xq_scripts/site/state/owner/ 與 xq_scripts/site/data/guide*.json 已移出版控（D-430），**任何人不得再提交**（也不用 git add -f）；檔案留在原路徑給程式用，備份在網站私人資料庫，由總監更新；換機器先請總監還原再跑例行。
 - 連網只限既有核准的程式與來源；間隔 ≥3.2 秒；403、429、任何 3xx 即停、當天不再試；不換 UA、不用代理、不繞。
 - 選股、進出場、資金規則、下單步驟、動用資金、新資料來源：只有產品擁有者能決定（D-413）。已定版前推線的例行步驟、入帳、新回測：要總監記決策列（D-421 ②）。DECISIONS.md 只有總監寫。
-- git：export GIT_NO_LAZY_FETCH=1（官方日 K 暫存 clone /tmp/claude-0/s/487935851133/scratchpad/tsd 除外，且對它一律加 -c gc.auto=0）；主倉庫加 -c gc.auto=0 -c maintenance.auto=false；新檔先 git add -- 路徑，再 git commit --only -m … -- 路徑；被拒用 pull --rebase --autostash；不 merge、不 amend、不 force、不 add -A；單檔 <5 MB；做完一件就推送。訊息結尾用自己系統提示的署名行；檔案內文不寫模型名稱。
+- git：export GIT_NO_LAZY_FETCH=1（官方日 K 暫存 clone /tmp/claude-0/s/487935851133/scratchpad/tsd 除外，且對它一律加 -c gc.auto=0）；主倉庫加 -c gc.auto=0 -c maintenance.auto=false；新檔先 git add -- 路徑，再 git commit --only -m … -- 路徑；被拒用 pull --rebase --autostash origin claude/trusting-thompson-f9wa47；不 merge、不 amend、不 force、不 add -A；單檔 <5 MB；做完一件就推送。訊息結尾用自己系統提示的署名行；檔案內文不寫模型名稱。
+- **12-31 起，到 MIX-05 1 月名單完成為止（D-437 ⑤）**：不得修改 agents/swing02/swinglib.py、agents/o_ext_canslim_xs/cslib.py、agents/long_base_v3/longlib.py；也不得在這三個目錄新增與標準庫同名的 .py（例：calendar.py、signal.py、types.py、random.py）。名單完成由總監宣布。
+- **2027-01-06 前不得執行不指定分支的 git fetch（D-436 ②）**：會把別的分支參照抓回來，MIX-05 名單前的檢查就不過。git pull 不寫分支也一樣會抓，要寫成 git pull --rebase --autostash origin claude/trusting-thompson-f9wa47。
 - 重程式一次一支：開跑前 pgrep -af python3；台北 06:25～06:55、08:00～08:50、18:15～19:10、21:25～21:45 不跑；確認題有排重播的日子，09:30 以後先問總監；記憶體 ≤3 GB。
 - 數字要有出處；查不到寫「資料不足」；給產品擁有者看的用白話、結論先講。轉述「程式實際怎麼做」前要讀過程式。
 - 做完一件：提交推送 → 通知稽核部核 → 在 WORK_QUEUE.md 自己那一段打勾，寫 commit 與「待稽核部核」，通過後改寫「已核」；等核的時候接著做下一件；全部做完或卡住才回報總監，回報要短。
