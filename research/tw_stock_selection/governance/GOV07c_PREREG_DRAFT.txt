@@ -96,6 +96,8 @@ GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿
       **v0.4w（2026-12-26）依 MON_TRADING_DAYS_UPDATE 第七節只補 1.4 表交易日曆一列**：寫明 2026-12-04 至基準包止日的來源與核對。第五節未動。見 GOV07c_CHANGES.txt 第三十九節；差異送 MON 核。
       **v0.4x（2026-12-26）依 D-446 ①② 改利率來源**：前推期 rf 改看同一央行檔的土地銀行，缺月從嚴（13.7 (a)(b1)(f)、9.6 表、6.1 表 S5、新增 17.28）。第五節一字未動；沒有改門檻、公式、日期。
       改字經 MON 核過（MON_RATE_OPTIONS_CHECK.txt 第八節）。三支程式改完、核完、重鎖以前不得登記；1.4 表雜湊屆時更換。見 GOV07c_CHANGES.txt 第四十節。
+      **v0.4y（2026-12-26）依 D-446 ②、D-448 只換 1.4 (iv) 的程式雜湊**：利率來源改看土地銀行後，稽核部重鎖的三支。第五節一字未動；沒有改門檻、公式、日期。
+      見 GOV07c_CHANGES.txt 第四十五節；差異送 MON 核。
 日期：2026-12-20（v0.1、v0.2、v0.3、v0.3a、v0.4、v0.4a、v0.4b、v0.4c 同日；v0.4d、v0.4e 2026-12-21；v0.4f、v0.4g、v0.4h、v0.4i、v0.4j、v0.4k、v0.4l、v0.4m 2026-12-22；v0.4n、v0.4n-a、v0.4o、v0.4o-a、v0.4p 2026-12-23）　起草：治理組（GOV）；第一節與規則文字檔會同策略研究部
 依據：DECISIONS D-186（產品擁有者 2026-12-20 裁決，其訊息原文見 DECISIONS 中 D-186 的上一列）；D-187（總監 2026-12-20 對 v0.1 的裁決）；
       D-188（總監對 v0.2 的初裁 8 點；其中 ①、⑤ 已由 D-190 ⑦、⑥ 改裁）；D-190（總監對 MON 審查的再裁）；D-191（總監對 v0.3 的裁決）；
@@ -383,6 +385,14 @@ GOV07c　SURGE「只考一次」確認題　事前登記文件（PREREG）草稿
         上列 D-241 段末「尚未存在、登記前須寫好並鎖雜湊的」兩項（補列包實作、轉日 K 程式）已在本鎖定內完成；ruleupd 實作亦在內。
         【已裁定 D-438 ①；v0.4u；**取代上列 D-258 段的 fwd_revenue.py 一列**，其餘九支不變】首見檔名改當台北時間換算（D-429 ①；commit 87f59ad5；MON_TZ_FIX_CHECK.txt）：
         dca01ea649fd63596396206453361dc5ac16044ef7bc34bc69f35fd238ea1f0b  agents/gov07_confirm/fwd_revenue.py
+        【已裁定 D-446 ②、D-448；v0.4y；**取代上列 D-258 段的 fwd_bench.py、fwd_judge.py、fwd_archive.py 三列**，其餘不變】前推期利率改看土地銀行、缺月從嚴
+        （套用 commit e2e82ddb0；MON 重鎖 commit 5cec515cb，MON_RATE_LAND_CHECK.txt 第十節；全部程式與測試的完整值見 agents/mon_gov07c/GOV07_LOCK_20261226.sha256）：
+        第一層：
+        b8d331f387f5e0917778586c814d2a3bd1dd4df4beaf1aad0eb97d82ffff93e4  agents/gov07_confirm/fwd_bench.py
+        aa158aad84863f66138528938e594e85fd4c6acb7d46a3c57cfe3fa39b72ef2d  agents/gov07_confirm/fwd_judge.py
+        第二層：
+        bf7b76bf2dba3b7e363d670ddfef11988c2fad6a0a6708c15062f7fe7cba1761  agents/gov07_confirm/fwd_archive.py
+        v0.4y 改寫時以 sha256sum 重測十支：本段三支、D-438 段的 fwd_revenue.py、D-258 段其餘六支，全部相同；fwd_judge 內記的 fwd_bench 雜湊也等於上列值。
         仍未鎖雜湊的文字件（AMEND 規格、規則文字檔、明講清單、補記程序）照 17.19 清單第 6 點與本稿一起鎖。登記一律以登記時重測值為準（1.8）。
 1.5 待定（登記前；v0.2 的 1.5 (a)(c) 已由 D-190 ②③ 裁定，剩下列各點）：
     (a) 規則文字檔的定稿與鎖定：MON 逐條對程式、清完不一致清單後鎖雜湊（治理組起草、資料組核、MON 逐條對；見 GOV07c_OPEN_ITEMS 第 28 項）。

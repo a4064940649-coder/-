@@ -138,6 +138,7 @@ L1～L10 的落點：L1→第 27 項；L2→第 28 項（並改第 2 項）；L3
           【MON_REVIEW_V04G 十】工作目錄有資料組未提交的 fwd_archive／fwd_inputs／fwd_prefix 改動與新檔 fwd_official.py；提交後依 D-241 重走 MON 差異核對並重鎖，草稿 1.4 (iv) 隨之更新。
    v0.4i【D-244 ②】3.6 結案，上段「待總監核定後結案」已完成。
    v0.4n【D-258】上列 v0.4h 段「提交後依 D-241 重走 MON 差異核對並重鎖」**已完成**：十支正式鎖定（fwd_judge 7975eeb7d4bb 等），草稿 1.4 (iv) 已更新。
+   v0.4y【D-446 ②】利率改看土地銀行，三支重鎖：fwd_judge aa158aad8486、fwd_bench b8d331f387f5、fwd_archive bf7b76bf2dba；草稿 1.4 (iv) 已更新，待 MON 核差異。
 
 5. 起點全現金的實作
    內容：基期 2027-01-29 收盤淨值 1、全現金的狀態檔；第一個訊號日與第一個成交日如何由規則決定；基期到首次建倉之間現金與底倉的處理；
@@ -570,7 +571,7 @@ L1～L10 的落點：L1→第 27 項；L2→第 28 項（並改第 2 項）；L3
           fwd_archive 待改：R1（A 表更新改到已取快照月份的訊號日 → 7；revsnap 日期核對 → 2；兩例合成測試）、W2（正式目錄拒收 --now）、W3 (甲)（late 欄、第一列＝前推起始月）、
           W4（seal 擋誤加 --final）；RUNBOOK 加「A 表 ruleupd 封存後立即重產當年剩餘 revsnap 排程」。MON 審後與其餘九支一起鎖定；鎖定後治理組更新 1.4 (iv)。
     v0.4n【D-255～D-258】fwd_archive R1～R3 修正經 MON 審過（MON_REVIEW_RULEUPD4），T1 測試已補；D-258 與其餘九支一起正式鎖定（fwd_archive 0cbb027cd114），
-          草稿 1.4 (iv) 已更新。**已結**。
+          草稿 1.4 (iv) 已更新。**已結**。〔現行 fwd_archive、fwd_judge 見第 4 項 v0.4y（D-446 ②）〕
 
 51. 真實央行利率檔的收件與封利率包演練（草稿 13.7、11.10 (a)；MON_REVIEW_JUDGE3 第六節；v0.4g 新增）
     內容：程式只在合成資料上測過封利率包。登記前以真實央行檔走一次：下載 → evidence 存證 → 轉檔 → MON 收件檔 → fwd_archive rate（在演練用封存目錄，不是正式目錄），
