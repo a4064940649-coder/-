@@ -2,7 +2,7 @@
 
 > **2026-12-26 補（D-430），換機器時先做這一步**：帳戶檔已移出版控（倉庫是公開的），換機器後一定不見。跑完 restore_env.sh 之後，先請總監從網站私人備份 private_backup/owner_state 還原 xq_scripts/site/state/owner/ 全部與 data/guide.json、data/guide_orders.json，並逐檔核 sha256。**還原前不得跑 owner_orders.py、owner_fills.py、make_guide.py、make_monthly.py**（會用空帳戶算出錯的表）。還原後也不得提交。
 
-> **2026-12-26 補（D-436），換機器後還要做**：主倉庫會是淺層歷史，MIX-05 前推工具找不到定版提交 b3f82215 就拒跑。要指定分支補抓歷史，並確認本機只有本分支的遠端參照。
+> **2026-12-26 補（D-436），換機器後還要做**：主倉庫會是淺層歷史，MIX-05 前推工具找不到定版提交 b3f82215 就拒跑。要指定分支補抓歷史、把 remote.origin.fetch 設成只抓本分支（D-438 ③），並確認本機只有本分支的遠端參照。
 > 1/6 名單完成前，不得跑不指定分支的 git fetch 或 git pull。指令與檢查見 agents/data_ops/READY_MIX05_1231_0106.md。/home/user/mix05_ext/ 的延伸檔也會不見，照 agents/data_ops/mix05_rev/README.md 重做並核雜湊。
 
 - 背景：中斷期間工作機器換新。已推送的都在（倉庫 HEAD b8be1600）；未推送的修改、兩個工作階段暫存區、被 .gitignore 排除的檔，以及研究倉庫外的本機 clone 都不在了。
