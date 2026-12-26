@@ -95,4 +95,7 @@ if [ ${#INCOMPLETE[@]} -gt 0 ]; then
 fi
 [ "$EXT_BAD" = 0 ] || { echo "倉庫外必要檔或 eng 快取有與登記雜湊不同者，先停；請總監決定"; exit 2; }
 if [ ${#PARTIAL[@]} -gt 0 ]; then echo "還原部分完成；未完成：${PARTIAL[*]}"; else echo "還原完成"; fi
+# 8.（2026-12-26 加，D-430）帳戶檔不在版控裡，換機器後一定不見
+echo "必做：帳戶檔（xq_scripts/site/state/owner/ 全部、data/guide.json、data/guide_orders.json）不在版控裡，先請總監從網站私人備份 private_backup/owner_state 還原並逐檔核 sha256。"
+echo "  還原前不得跑 owner_orders.py、owner_fills.py、make_guide.py、make_monthly.py。這些檔不得提交（D-430）。"
 echo "接著照 xq_scripts/site/state/README.md 跑每日例行"

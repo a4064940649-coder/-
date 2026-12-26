@@ -13,6 +13,7 @@
   rebalance_night.py list <名單.json> <名單_strategy.json> --sig 2027-01-12 --rev 2026-12 --cutoff 2027-01-12T22:00:00Z --tsd <官方日K倉庫>
       逐項檢查名單 json 的 meta（plan 不會擋、螢幕也不印的那幾項）。結束碼 0＝通過；1＝有一項不過；2＝讀不到檔。
   rebalance_night.py upload <網站 data 資料夾> <開工前備份的 data> <monthly 完整檔> <待上傳資料夾>
+      guide、guide_orders 含帳戶內容：只上傳網站、不得提交（D-430）。
       比對每個資料集和開工前有沒有變，把有變的複製到待上傳資料夾（monthly 用完整檔），列出上傳清單。只印檔名、列數、雜湊，不印內容。
       結束碼 0＝清單好了；1＝不能上傳（原因印出來）。
 """
@@ -201,6 +202,7 @@ def cmd_upload(a):
         if n in MUST and not rows:
             bad.append(f'{n} 的內容和開工前一樣，出名單日晚上應該會變')
         print(f"| {n} | {'要（內容有變）' if rows else '要（只有說明欄變）' if meta else '不用'} | {len(d.get('rows') or [])} | {len(b):,} | {hashlib.sha256(b).hexdigest()[:12]} |")
+    print('guide、guide_orders、monthly 完整檔只上傳網站，不得提交（D-430）')
     print('【可以上傳】檔案在 ' + a.stage if not bad else '【先不要上傳】' + '；'.join(bad))
     return 1 if bad else 0
 

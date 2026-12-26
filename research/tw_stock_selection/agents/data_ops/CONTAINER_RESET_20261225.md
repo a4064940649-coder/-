@@ -1,5 +1,7 @@
 # 機器更換後的資料盤點（CONTAINER_RESET_20261225，資料組，2026-12-25 台北 07:00）
 
+> **2026-12-26 補（D-430），換機器時先做這一步**：帳戶檔已移出版控（倉庫是公開的），換機器後一定不見。跑完 restore_env.sh 之後，先請總監從網站私人備份 private_backup/owner_state 還原 xq_scripts/site/state/owner/ 全部與 data/guide.json、data/guide_orders.json，並逐檔核 sha256。**還原前不得跑 owner_orders.py、owner_fills.py、make_guide.py、make_monthly.py**（會用空帳戶算出錯的表）。還原後也不得提交。
+
 - 背景：中斷期間工作機器換新。已推送的都在（倉庫 HEAD b8be1600）；未推送的修改、兩個工作階段暫存區、被 .gitignore 排除的檔，以及研究倉庫外的本機 clone 都不在了。
 - 以下是實際檢查新機器的結果（ls／du，沒有連網）。
 
