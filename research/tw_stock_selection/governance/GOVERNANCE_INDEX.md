@@ -159,13 +159,13 @@
 | `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 11494d60cdbd | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | 4ee1427cca0f | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
-| `governance/GOV07c_RULES_TEXT_DRAFT.txt` | SURGE 現行正式規則逐條文字 v0.3n（第二十節配合登記草稿 v0.4x；D-246～D-448 三批都已併入，待稽核部核） | 草稿（v0.3j 稽核部已核；尚未鎖定） | ad268feb4369 | — |
+| `governance/GOV07c_RULES_TEXT_DRAFT.txt` | SURGE 現行正式規則逐條文字 v0.3n（第二十節配合登記草稿 v0.4x；D-246～D-448 三批都已併入） | 草稿（v0.3n 稽核部已核；尚未鎖定） | ad268feb4369 | — |
 | `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r7（第十三節營收基準檔 01-19 建檔與新日程，D-437 ②；第十二節基準營收檔取版範圍，已裁 D-434；第十一節營收檔名時區問題，已准改 D-429 ①；第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | 3e402308ceb2 | 接續 GOV07c_REMAINING 甲～戊節 |
 | `governance/MIX05_MOUNT_OPINION.txt` | MIX-05 用掛載接延伸檔，登記容不容許：r3：交易日清單規格禁止；營收、處置名單補了 ERRATA 就可以（附擬稿） | 待稽核部核差異；ERRATA 待總監記列才寫入 | 835a3d016b28 | — |
 | `governance/TRADING_DAYS_UPDATE_IMPACT.txt` | 正式更新交易日清單原檔對各題的影響、鎖舊雜湊的題怎麼處理（D-440 ③、D-442 ⑦） | r3，已裁（D-445、D-446 ④）；ERRATA 已寫入 | 1c0e2e3b9418 | — |
 | `governance/GOV07c_RATE_GAP_OPTIONS.txt` | 確認題利率檔缺口：三個選項、影響大小與方向、擬稿（D-444 ③） | r2，已裁（D-446 ①）；條文已寫入草稿 | b17a34115ddf | — |
 | `governance/STEP2_PAUSE_0107_CHECK.txt` | 01-07 早上每日例行第 2 步能不能停一次：逐線核登記條文（D-444 ⑥） | 已裁不停（D-446 ⑤）；留紀錄 | 112dcc4aeeb6 | — |
-| `governance/GOV07c_ARCHIVE_OPTION_B.txt` | 確認題封存原檔不進公開倉庫：乙案條文（D-449 ②） | r1，備用稿，待稽核部核；01-12 台北 12:00 倉庫仍公開才寫入 | ebefb48488a5 | — |
+| `governance/GOV07c_ARCHIVE_OPTION_B.txt` | 確認題封存原檔不進公開倉庫：乙案條文（D-449 ②） | r2，備用稿，待稽核部核差異；01-12 台北 12:00 倉庫仍公開才寫入 | 47eb62bd419f | — |
 | `governance/C4B_LEDGER_TIMING_NOTE.txt` | C4-B 訊號帳寫入時點查證 r3（登記 4.3 允許第 1 天先寫；r2 更正「未完成」會寫一列；第六節 R-12 停牌揭露欄查證與 D-423 裁定） | 參考（裁定見 D-421～D-423） | 90a0d0a26ccf | — |
 | `governance/EVALDATE_20271231_HOLIDAY_TABLE.txt` | 2027-12-31 休市：各題評估日條款對照表 r2 | 參考（裁定見 D-421 ④、D-422 ③④） | a0d0ec47d5c5 | — |
 | `governance/VMASK_CLASSIFICATION_NOTE.txt` | V_MASK 計數歸類現況與 D-415 不一致的說明 | 已由 D-417 更正 D-415（V_MASK 屬資料版本）；本檔只供追溯 | 6036c2a4e044 | — |
