@@ -1,13 +1,13 @@
 # 回測成本假設檢視：每邊 0.3% 加半個跳動點，過寬還是過嚴
 
-交易研究員，2026-12-26，r2，待稽核部核差異。佇列「回測成本假設」一題。
+交易研究員，2026-12-26，r2，稽核部已核、結案（024fb250a）。佇列「回測成本假設」一題。
 只整理庫內已有的研究與規格。沒有跑新回測、沒有連網、沒有讀帳戶內容與前推成績；試驗數 +0。**本檔不改任何成本規則。**
 r2 依稽核部必改 5 處（agents/mon_gov07c/MON_COST_ASSUMPTION_CHECK.txt）與獨立複核（agents/indep_verify/cost_review/NUMBERS_CHECK.md）改寫；結論第 1 點的理由換了。
 
 ## 一、結論
 
 1. **「不建議現在改」站得住，但理由不是 0.3% 夠用，而是沒有實測數字可以換上去。** 現在改只是用一個假設換另一個假設。
-   r1 寫「沒有證據顯示它過寬到會推翻結論」，這句說得太滿，收回。現有跡象比較像是：整張夠用，零股和冷門股可能不夠。所以回測成績可能偏高。
+   r1 寫「沒有證據顯示它過寬到會推翻結論」，這句說得太滿，收回。現有跡象比較像是：整張多半夠用，零股和冷門股可能不夠。所以回測成績可能偏高。
 2. **整張：多數情況偏嚴，但不是全部。** 100 萬帳戶，低、中兩組係數算出的成本多半低於 0.3%。最保守的一組約 0.39%，**高於** 0.3%，2019 起每年少約 2 個百分點。報告說這組明顯偏保守，但還不能排除。
 3. **零股：資料不足。** 唯一的實測是收盤後的零股：買方平均貴 0.28%、中位數 0.11%，和 0.3% 同一量級。盤中零股一筆實測也沒有。
 4. **尾端不夠。** 盤後零股有 5% 的股日貴超過 1.48%。冷門股更可能是買不到，0.3% 無法代表買不到。
@@ -133,6 +133,6 @@ r2 依稽核部必改 5 處（agents/mon_gov07c/MON_COST_ASSUMPTION_CHECK.txt）
 | agents/o_open_impact_calib/FINDINGS.md | 873c373028c0 |
 | agents/surge_diag/FINDINGS.md | 5a2c1402e788 |
 | benchmark/COST_RULES.txt | ad927a3bb9f4 |
-| agents/mon_gov07c/MON_COST_ASSUMPTION_CHECK.txt | 2d18ccd1a99a |
+| agents/mon_gov07c/MON_COST_ASSUMPTION_CHECK.txt | 1554f94e191d |
 | agents/indep_verify/cost_review/NUMBERS_CHECK.md | e57446d9a20d |
 | agents/o_exec_capacity_tiers/data/model_spec.json | 3f313582e11d |

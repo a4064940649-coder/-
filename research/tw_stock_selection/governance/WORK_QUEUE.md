@@ -42,7 +42,7 @@
 - [x] A 1/13 換股：1/7 整體演練的腳本與分工表 — agents/trading/2027-01/REHEARSAL_0107.md，已核
 - [ ] A 1/7 演練當天代替產品擁有者走一遍；1/6 前對一次資料組 RUNBOOK 與腳本
 - [x] B 每月實際驗證成績單：成交價對開盤價的差、零股對整股的差、滑價與回測假設的比較（欄位與算法；不讀帳戶內容）— 規格 agents/trading/fill_cost/SCORECARD_SPEC.md eebfc9609，已核（稽核部 468652ec3）；3 個缺口已排進資料組（D-447）
-- [x] C 回測成本假設（零股每邊 0.3% 加半檔）是否過寬或過嚴：用公開資料能查到什麼 — agents/trading/fill_cost/COST_ASSUMPTION_REVIEW.md r2，結論不改成本規則（沒有實測可換）；待稽核部核差異
+- [x] C 回測成本假設（零股每邊 0.3% 加半檔）是否過寬或過嚴：用公開資料能查到什麼 — agents/trading/fill_cost/COST_ASSUMPTION_REVIEW.md r2，結論不改成本規則（沒有實測可換）；已核（稽核部 024fb250a）
 
 ### 策略研究員
 - [x] B SURGE 上線後的每月檢核：哪些數字連續幾個月偏離到什麼程度算異常（對照 S27、S158，不重複；不讀前推淨值，只寫規格）——agents/strategy_monthly_check/MONTHLY_CHECK_SPEC.md，commit 31b82930，已送稽核部
