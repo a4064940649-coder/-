@@ -8,6 +8,7 @@
 import json, os, sys
 
 FIRST = {"2026-11": ("2026-11-11", "2026-11-12")}          # 上線第一個月：照規則的出名單日與下單日
+FIRST_BUYS = {"2026-11": "台玻（1802）：當月新選到的、閎暉（3311）：照規則該續抱的、和碩（4938）：照規則該續抱的、敦陽科（2480）：照規則該續抱的"}   # 上線第一天把策略當時該持有的一次買齊；當月名單只新選 1 檔
 PAST_DATES = {"2026-12": ("2026-12-11", "2026-12-14")}
 # 主管機關可能延長營收申報期限、日期會跟著改的月份（官方原文還沒取得，取得後改這裡）
 PENDING = {"2027-02": "1 月營收的申報期限可能因春節延長；若延長，改成 2/16 出名單、2/17 下單。確定後這裡會更新"}
@@ -70,8 +71,8 @@ def main(data_dir, owner_dir, full_path, cals):
             if m != cur and m in old: return old[m]["賣出" if act == "賣出" else "買進"]
             return "、".join(f"{x['名稱']}（{x['代號']}）" + (f"：{why[(act, x['代號'])]}" if act == "賣出" and why.get((act, x["代號"])) else "") for x in xs) or "沒有"
         mine = mine_of(owner_dir, m) or ("還沒開始" if m in FIRST else "沒有紀錄")
-        rows.append({"月份": m, "狀態": "已換", "出名單日": sig, "下單日": exe, "賣出": names(sells, "賣出"), "買進": names(buys, "買進"),
-                     "續抱": "、".join(kept) or "沒有", "換完的持股": "、".join(held.values()) + "，其餘放 0050", "你的帳戶": mine, "說明": "策略上線的第一個月" if m in FIRST else ""})
+        rows.append({"月份": m, "狀態": "已換", "出名單日": sig, "下單日": exe, "賣出": names(sells, "賣出"), "買進": FIRST_BUYS.get(m) or names(buys, "買進"),
+                     "續抱": "、".join(kept) or "沒有", "換完的持股": "、".join(held.values()) + "，其餘放 0050", "你的帳戶": mine, "說明": "策略上線第一天，把當時該持有的四檔一次買齊" if m in FIRST else ""})
     # 出名單日晚上（名單已出、還沒成交）：用本月換股清單 actions 先填，成交後改由成交紀錄填
     # 以前整個月沒有買賣的月份：沒有成交紀錄，沿用舊檔那一列，才不會從表上消失
     have = {r["月份"] for r in rows}
