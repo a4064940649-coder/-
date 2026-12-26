@@ -147,3 +147,5 @@ DATA-09 官方原始資料（資料組）FINDINGS
   - 影響：既有日曆（12-22 有交易、12-31 無交易）正確，不影響任何回測。
   - 未改的檔：calendar/tpex_scheduled_calendar_2008_2027.csv 仍把 2018-12-31 標為 open、calendar/calendar_crosscheck_detail.csv 仍有 4 列相關差異，都是同一個解析漏列造成。
     檔案雜湊已被其他文件引用，所以不改；使用者請把 2018-12-31 當休市。
+  - 另外三份整理檔也少了這一列：calendar/tpex_closed_weekdays_2008_2027.csv 缺 2018-12-31，calendar/tpex_makeup_saturdays_2008_2027.csv 缺 2018-12-22，
+    calendar/tpex_holiday_rows_2008_2027.csv 缺該列；同樣不改。
