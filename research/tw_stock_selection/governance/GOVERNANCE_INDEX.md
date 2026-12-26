@@ -152,6 +152,7 @@
 | `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（第三十二節 v0.4q） | 草稿或參考（以 DECISIONS 為準） | b9a931ee5cea | — |
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | 2552d5016216 |  |
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
+| `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r1：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 草稿（待稽核部核、總監裁） | 7dc5a7e774e4 | — |
 | `governance/WORK_QUEUE.md` | 公司工作佇列：運作規則九條與各職位佇列（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；總監的檔，各職位只勾自己的項） | e93ae11d0756 | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則與既有治理文件的衝突檢查 r1（7 處建議改字） | 草稿（待總監裁） | 2c5e830266ae | — |
 | `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r3（r3 第九節重查〔12-23〕各項；H2 查到為 6467 泰合 10-20 興櫃轉上市） | 草稿或參考（以 DECISIONS 為準） | b574b1bf3370 | 接續 GOV07c_REMAINING 甲～戊節 |
