@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # 產生網站「每個月換什麼股票」資料集 data/monthly.json（2026-12-26 加；產品擁有者要求：每一個月要換什麼股票，在網站上說清楚）。
-# 用法：python3 -I -B xq_scripts/site/make_monthly.py <網站資料夾 data> <state/owner 資料夾> <交易日曆檔> [更多交易日曆檔]
+# 用法：python3 -I -B xq_scripts/site/make_monthly.py <網站資料夾 data> <state/owner 資料夾> <上傳用完整檔（放暫存區，不進版控）> <交易日曆檔> [更多交易日曆檔]
+# 倉庫是公開的：data/monthly.json（進版控）不含「你的帳戶」一欄；含那一欄的完整檔只寫到第三個參數，供上傳網站用。
 # 讀：data/status.json、trades.json、actions.json、舊的 monthly.json（保留以前月份的賣出買進原因）、
 #     state/owner/orders/owner_orders_<月>.json（只取動作與名稱，不取股數、價格、金額）、交易日曆檔（一行一個交易日 YYYY-MM-DD）
 # 只整理已經有的紀錄與日期，不選股、不下單、不改帳戶檔。每天在 make_guide.py 之後跑。
@@ -35,7 +36,7 @@ def short(reason):
     return r
 
 
-def main(data_dir, owner_dir, cals):
+def main(data_dir, owner_dir, full_path, cals):
     st = load(os.path.join(data_dir, "status.json"))["rows"][0]
     trades = load(os.path.join(data_dir, "trades.json"))["rows"]
     actions = load(os.path.join(data_dir, "actions.json"))["rows"]
@@ -47,7 +48,7 @@ def main(data_dir, owner_dir, cals):
     for m in sorted({t["月份"] for t in trades}):
         ts = [t for t in trades if t["月份"] == m]
         stock = [t for t in ts if t["類別"] == "個股"]
-        sig, exe = FIRST.get(m) or PAST_DATES.get(m) or dates_of(cal, m)
+        sig, exe = FIRST.get(m) or PAST_DATES.get(m) or ((old[m]["出名單日"], old[m]["下單日"]) if m in old else dates_of(cal, m))
         done = next(t["成交日"] for t in ts if t["類別"] in ("個股", "0050"))
         if exe != done: raise SystemExit(f"{m} 下單日 {exe} 與成交紀錄 {done} 不同，停")
         sells = [t for t in stock if t["動作"] == "賣出"]; buys = [t for t in stock if t["動作"] in ("買進", "起始")]
@@ -66,18 +67,25 @@ def main(data_dir, owner_dir, cals):
         rows.append({"月份": m, "狀態": "已換", "出名單日": sig, "下單日": exe, "賣出": names(sells, "賣出"), "買進": names(buys, "買進"),
                      "續抱": "、".join(kept) or "沒有", "換完的持股": "、".join(held.values()) + "，其餘放 0050", "你的帳戶": mine, "說明": "策略上線的第一個月" if m in FIRST else ""})
     # 出名單日晚上（名單已出、還沒成交）：用本月換股清單 actions 先填，成交後改由成交紀錄填
-    planned = cur not in {r["月份"] for r in rows}
+    # 以前整個月沒有買賣的月份：沒有成交紀錄，沿用舊檔那一列，才不會從表上消失
+    have = {r["月份"] for r in rows}
+    rows += [{**r, "你的帳戶": r.get("你的帳戶", "沒有買賣")} for m, r in old.items() if m not in have and m != cur and r["狀態"] == "已換"]
+    rows.sort(key=lambda r: r["月份"])
+    planned = cur not in have
     if planned:
         sig, exe = st["本月訊號日"], st["本月執行日"]
         pick = lambda act: [r for r in actions if r["動作"] == act and r["代號"] != "0050"]
         sells, buys, keeps = pick("賣出"), pick("買進"), pick("續抱")
         od = load(os.path.join(owner_dir, "orders", f"owner_orders_{cur}.json")); g = {}
         for r in (od or {}).get("下單表", []) if od and not od.get("演練") else []: g.setdefault(r["動作"], []).append(str(r["名稱"]))
-        rows.append({"月份": cur, "狀態": "名單已出", "出名單日": sig, "下單日": exe,
+        none = not sells and not buys; over = today > exe
+        state = "已換" if over and none else "等成交紀錄" if over else "名單已出"
+        planned = state != "已換"
+        rows.append({"月份": cur, "狀態": state, "出名單日": sig, "下單日": exe,
                      "賣出": "、".join(f"{r['名稱']}（{r['代號']}）" + (f"：{short(r.get('原因'))}" if r.get("原因") else "") for r in sells) or "沒有",
                      "買進": "、".join(f"{r['名稱']}（{r['代號']}）" for r in buys) or "沒有", "續抱": "、".join(r["名稱"] for r in keeps) or "沒有",
                      "換完的持股": "、".join(r["名稱"] for r in keeps + buys) + ("，" if keeps + buys else "") + "其餘放 0050",
-                     "你的帳戶": "；".join(f"{a}{'、'.join(v)}" for a, v in g.items()) or "看下面的正式下單表", "說明": ""})
+                     "你的帳戶": "；".join(f"{a}{'、'.join(v)}" for a, v in g.items()) or ("沒有買賣" if none else "看下面的正式下單表"), "說明": "這個月不用買賣個股" if none else ""})
     last = rows[-1]["月份"]; nxt = st["下次執行日"][:7]
     y, k = int(last[:4]), int(last[5:7])
     while True:
@@ -85,20 +93,26 @@ def main(data_dir, owner_dir, cals):
         if k == 13: y, k = y + 1, 1
         m = f"{y}-{k:02d}"; sig, exe = dates_of(cal, m)
         if not sig: break
+        note = PENDING.get(m, "")
+        if m == nxt and (sig, exe) != (st["下次訊號日"], st["下次執行日"]) and m in PENDING:      # 申報期限已確定延長：以 status（已套期限例外表）為準
+            sig, exe = st["下次訊號日"], st["下次執行日"]; note = "1 月營收申報期限延長，日期已照延長後調整"
         if m == nxt and (sig, exe) != (st["下次訊號日"], st["下次執行日"]): raise SystemExit(f"{m} 日期 {sig}/{exe} 與 status {st['下次訊號日']}/{st['下次執行日']} 不同，停")
         w = f"{md(sig)} 晚上才知道"
-        rows.append({"月份": m, "狀態": "下一次" if m == nxt else "還沒到", "出名單日": sig, "下單日": exe, "賣出": w, "買進": w, "續抱": w, "換完的持股": w, "你的帳戶": "—", "說明": PENDING.get(m, "")})
-    rows.sort(key=lambda r: (r["狀態"] != "名單已出", r["狀態"] != "下一次", r["狀態"] != "已換", r["月份"] if r["狀態"] != "已換" else "".join(chr(255 - ord(c)) for c in r["月份"])))
+        rows.append({"月份": m, "狀態": "下一次" if m == nxt else "還沒到", "出名單日": sig, "下單日": exe, "賣出": w, "買進": w, "續抱": w, "換完的持股": w, "你的帳戶": "—", "說明": note})
+    rows.sort(key=lambda r: (r["狀態"] not in ("名單已出", "等成交紀錄"), r["狀態"] != "下一次", r["狀態"] != "已換", r["月份"] if r["狀態"] != "已換" else "".join(chr(255 - ord(c)) for c in r["月份"])))
     n = next(r for r in rows if r["狀態"] == "下一次"); p = next(r for r in rows if r["狀態"] == "已換")
     head = f"下一次換股：{md(n['出名單日'])} 晚上 10 點後出名單，{md(n['下單日'])} 早上開盤下單。在那之前不用買、不用賣。"
     if planned:
-        c = rows[0]; head = f"名單已出：{md(c['下單日'])} 早上開盤下單。策略帳戶賣出：{c['賣出']}。買進：{c['買進']}。"
+        c = rows[0]; head = (f"名單已出：{md(c['下單日'])} 早上開盤下單。策略帳戶賣出：{c['賣出']}。買進：{c['買進']}。" if c["狀態"] == "名單已出" else f"{md(c['下單日'])} 已過下單日，等成交紀錄更新。")
+        if c["說明"] == "這個月不用買賣個股": head = f"名單已出：這個月不用買賣個股。{md(c['下單日'])} 只看下單表有沒有 0050 要調整。"
     meta = [{"label": "產生程式", "value": "xq_scripts/site/make_monthly.py"}, {"label": "今天", "value": today}, {"label": "重點", "value": head},
             {"label": "上一次", "value": f"上一次（{md(p['下單日'])}）策略帳戶賣出：{p['賣出']}。買進：{p['買進']}。"}]
-    json.dump({"rows": rows, "meta": meta}, open(os.path.join(data_dir, "monthly.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump({"rows": rows, "meta": meta}, open(full_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    pub = [{k: v for k, v in r.items() if k != "你的帳戶"} for r in rows]
+    json.dump({"rows": pub, "meta": meta}, open(os.path.join(data_dir, "monthly.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(head); print(len(rows), "個月")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4: raise SystemExit("用法：make_monthly.py <data> <state/owner> <交易日曆檔> [...]")
-    main(sys.argv[1], sys.argv[2], sys.argv[3:])
+    if len(sys.argv) < 5: raise SystemExit("用法：make_monthly.py <data> <state/owner> <上傳用完整檔> <交易日曆檔> [...]")
+    main(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:])
