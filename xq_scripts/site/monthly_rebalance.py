@@ -3,7 +3,7 @@
 # 每月換股流程（策略模擬帳戶；只產生檔案，不連券商、不下單）。2026-11-19 加。規則見 state/README.md「跨月銜接」「每月換股流程」。
 #
 # 訊號日收盤後（建議 22 點後、官方日 K 倉庫已更新到訊號日）：
-#   python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-12 --tsd <官方日K倉庫> [--rev-cutoff 2026-12-11T14:00:00Z]
+#   python3 -I -B xq_scripts/site/monthly_rebalance.py plan --month 2026-12 --tsd <官方日K倉庫> [--rev-cutoff 2026-12-11T22:00:00Z]
 #   1. 跑名單產生器 make_list.py 兩次：空倉 100 萬版（<名單資料夾>/<月>.csv/.json/.md）與策略帳戶版（<月>_strategy.*）。
 #      策略帳戶版的 --holdings＝帳戶到訊號日的持股（上一份持股檔，期間除權／分割已調整）、--cash＝上一份現金檔＋期間領到的現金股利、
 #      --base-shares＝段落表的底倉股數（0050 分割時跟著調整）。
@@ -279,7 +279,7 @@ def main():
         p.add_argument("--state", default=STATE_DEFAULT, help="段落表 segments.csv（持股檔、現金檔放在同一個資料夾）")
         p.add_argument("--lists-dir", default=LISTS_DEFAULT, help="名單輸出資料夾")
         p.add_argument("--orders-dir", help="預計下單清單輸出資料夾（預設＝段落表資料夾/orders）")
-        p.add_argument("--rev-cutoff", help="補充營收的時點截止（UTC ISO，例如 2026-12-11T14:00:00Z＝台北 22:00）；settle 沒給時沿用訊號日晚上名單的截止")
+        p.add_argument("--rev-cutoff", help="補充營收的時點截止，一律寫「訊號日T22:00:00Z」（例如 2026-12-11T22:00:00Z＝台北 22:00；首見紀錄檔名是台北時間）；settle 沒給時沿用訊號日晚上名單的截止")
         p.add_argument("--init-total", type=float, help="第一次、帳戶還沒有持股時：從多少現金開始")
         p.add_argument("--raw", help="研究中心的官方日 K 封存倉庫（預設 make_list.py 的 RAW_DEFAULT）")
         p.add_argument("--extra-repo", action="append", default=[], help="額外的營收備援小倉庫（官方快照或人工檔轉的；排在最後、同月份覆蓋前面的），可多次")

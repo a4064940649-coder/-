@@ -213,7 +213,7 @@
 - 單元測試：`python3 -I -B xq_scripts/site/test_owner_tools.py`（漲跌停／跳動單位對獨立算法 12,250 個價位＋16 個手算價位、記帳逐元核對）。演練：`owner_orders.py --drill-signal-date latest --state-dir <暫存> …`（輸出標「演練」，不能指到正式 `state/owner`）。
 - 已知限制與沙盒測試紀錄：`research/tw_stock_selection/agents/eng_owner_account_2026-12/CHANGES.txt`、`test_log.txt`。
 
-【2026-12-05 產品擁有者決定】營收首見紀錄（revenue_seen）的檔名時間是台北時間，程式把它當 UTC 比對；所以 12 月起截止字串一律寫「訊號日T22:00:00Z」＝台北 22:00（原意）。舊寫法 T14:00:00Z 實際截在台北 14:00。程式不改。rebalance_readiness.py、check_revenue_ready.py 的預設值仍是 T14:00:00Z，當晚一定要明確給 --rev-cutoff／--cutoff 2026-12-11T22:00:00Z。證據：agents/eng_rehearsal_2026-12-05/logs/finding_revenue_seen_timezone.log。
+【2026-12-05 產品擁有者決定】營收首見紀錄（revenue_seen）的檔名時間是台北時間，程式把它當 UTC 比對；所以 12 月起截止字串一律寫「訊號日T22:00:00Z」＝台北 22:00（原意）。舊寫法 T14:00:00Z 實際截在台北 14:00。比對方式不改。【2026-12-26 更正（D-431 ⑤⑥）】rebalance_readiness.py 的預設值已改成 T22:00:00Z；check_revenue_ready.py 從來沒有預設截止，沒給就不檢查（現在會印一行提醒）；owner_orders.py 找不到正式名單時會停止。當晚仍一定要明確給 --rev-cutoff／--cutoff 2026-12-11T22:00:00Z。證據：agents/eng_rehearsal_2026-12-05/logs/finding_revenue_seen_timezone.log。
 
 ## 換股操作指南（2026-12-11；`make_guide.py`，產品擁有者要求「什麼時候換股、換什麼股、當天要做什麼」每天寫在網站上）
 - 每天在 build_site_data.py、make_thermo.py 之後跑：`python3 -I -B xq_scripts/site/make_guide.py xq_scripts/site/data xq_scripts/site/state/owner`，寫 `data/guide.json`（今天起的步驟）與 `data/guide_orders.json`（下單表），上傳成網站資料集 `guide`、`guide_orders`（頁面最上方「換股操作指南」）。

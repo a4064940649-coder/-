@@ -29,7 +29,12 @@
                           [--holdings <持股 csv>] [--rev-csv <tw_revenue.csv>] [--manual-csv <人工下載轉好的彙總表>] [--json <輸出>]
    --month＝「營收月份」（12 月名單用 2026-11 營收；注意和 make_list.py 的 --month＝訊號月份差一個月）。
  
-@@ -129,6 +129,8 @@
+@@ -125,10 +125,12 @@
+         if m:
+             snaps.append((dt.datetime.strptime(m.group(1) + m.group(2) + m.group(3) + m.group(4), '%Y-%m-%d%H%M%S').replace(tzinfo=dt.timezone.utc), p, seen[p]))
+     if snaps:
+-        f = lambda t: f"{t.strftime('%Y-%m-%d %H:%M:%S')} UTC（台北 {t.astimezone(TPE).strftime('%m-%d %H:%M')}）"
++        f = lambda t: f"台北 {t.strftime('%Y-%m-%d %H:%M:%S')}"        # 檔名就是台北時間（2026-12-05 查明），不再換算；下面的截止比較不動
          R['seen_snapshots'] = dict(n=len(snaps), first=f(snaps[0][0]), last=f(snaps[-1][0]))
      elif not a.manual_csv:
          P.append('倉庫沒有這個月的首見紀錄（data/meta/revenue_seen），無法做時點檢查')

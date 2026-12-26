@@ -48,7 +48,10 @@ for d, want in ((old, '2026-12-11T14:00:00Z'), (new, '2026-12-11T22:00:00Z')):
     j = os.path.join(d, 'r.json'); run(d, RD, '--signal-date', '2026-12-11', '--tsd', A.tsd, '--no-fetch', '--holdings', hold, '--json', j, '--work', os.path.join(d, 'w'))
     ok(json.load(open(j))['rev_cutoff'] == want, f'總檢查沒給 --rev-cutoff 時用 {want}（{os.path.basename(d)}）')
 b = ['--month', '2026-11', '--tsd', A.tsd]; c = b + ['--cutoff', '2026-12-11T22:00:00Z']
-ok(run(old, CK, *c) == run(new, CK, *c), '到齊檢查有給 --cutoff 時，新舊輸出與結束碼逐字相同')
+o, m = run(old, CK, *c), run(new, CK, *c); cut = lambda t: [x for x in t.splitlines() if not x.startswith('首見紀錄')]
+ok(o[0] == m[0] and cut(o[1]) == cut(m[1]), '到齊檢查有給 --cutoff 時，除了首見時間那一行，新舊輸出與結束碼逐字相同')
+x = next(l for l in m[1].splitlines() if l.startswith('首見紀錄')); f = re.findall(r'T(\d\d)(\d\d)(\d\d)\.csv', subprocess.run(['git', '-C', A.tsd, 'ls-tree', '--name-only', 'HEAD', 'data/meta/revenue_seen/2026-11/'], capture_output=True, text=True).stdout)
+ok('UTC' not in x and '：台北 '.replace('：', '最後一份 ') in x and ':'.join(f[-1]) in x, '首見時間照檔名印台北時間，沒有多加 8 小時')
 o, m = run(old, CK, *b), run(new, CK, *b)
 ok('沒有給 --cutoff' in m[1] and '沒有給 --cutoff' not in o[1] and o[0] == m[0], '到齊檢查沒給 --cutoff 時多印一行提醒，結束碼不變')
 

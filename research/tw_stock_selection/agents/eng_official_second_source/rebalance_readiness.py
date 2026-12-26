@@ -3,7 +3,7 @@
 
 用法（python3 -I -B）：
   rebalance_readiness.py --signal-date 2026-12-11 --tsd <GitHub 日 K 倉庫> [--no-fetch] [--holdings 持股.csv]
-                         [--rev-cutoff 2026-12-11T14:00:00Z] [--today YYYY-MM-DD] [--json out.json] [--work 暫存資料夾]
+                         [--rev-cutoff 2026-12-11T22:00:00Z] [--today YYYY-MM-DD] [--json out.json] [--work 暫存資料夾]
 檢查項目：
   (a) GitHub 倉庫最新日 K 日期 ≥ 訊號日。
   (b) 當月營收（訊號月份的上一個月）：兩來源各幾家、互相差幾家；名單產生器口徑的涵蓋率（重用 check_revenue_ready.py）；
@@ -87,7 +87,7 @@ def main():
     sig = a.signal_date; dt.date.fromisoformat(sig)
     month = sig[:7]; rev_m = prev_month(month)
     today = a.today or dt.datetime.now(TPE).strftime('%Y-%m-%d')
-    cutoff = a.rev_cutoff or f'{sig}T14:00:00Z'
+    cutoff = a.rev_cutoff or f'{sig}T22:00:00Z'        # ＝台北訊號日 22:00：首見紀錄檔名是台北時間、程式直接拿來比（產品擁有者 2026-12-05 決定）
     work = Path(a.work) if a.work else Path(tempfile.mkdtemp(prefix='readiness_'))
     work.mkdir(parents=True, exist_ok=True)
     R = dict(signal_date=sig, signal_month=month, rev_month=rev_m, today=today, checked_at_utc=F.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),

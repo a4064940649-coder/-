@@ -2,7 +2,7 @@
 """月營收到齊檢查（12/11 出名單當天先跑；只讀、不連網、不改任何檔）。
 
 用法（python3 -I -B）：
-  check_revenue_ready.py --month 2026-11 --tsd <官方日K倉庫> [--cutoff 2026-12-11T14:00:00Z]
+  check_revenue_ready.py --month 2026-11 --tsd <官方日K倉庫> [--cutoff 2026-12-11T22:00:00Z]
                          [--holdings <持股 csv>] [--rev-csv <tw_revenue.csv>] [--manual-csv <人工下載轉好的彙總表>] [--json <輸出>]
   --month＝「營收月份」（12 月名單用 2026-11 營收；注意和 make_list.py 的 --month＝訊號月份差一個月）。
 
@@ -125,10 +125,12 @@ def main():
         if m:
             snaps.append((dt.datetime.strptime(m.group(1) + m.group(2) + m.group(3) + m.group(4), '%Y-%m-%d%H%M%S').replace(tzinfo=dt.timezone.utc), p, seen[p]))
     if snaps:
-        f = lambda t: f"{t.strftime('%Y-%m-%d %H:%M:%S')} UTC（台北 {t.astimezone(TPE).strftime('%m-%d %H:%M')}）"
+        f = lambda t: f"台北 {t.strftime('%Y-%m-%d %H:%M:%S')}"        # 檔名就是台北時間（2026-12-05 查明），不再換算；下面的截止比較不動
         R['seen_snapshots'] = dict(n=len(snaps), first=f(snaps[0][0]), last=f(snaps[-1][0]))
     elif not a.manual_csv:
         P.append('倉庫沒有這個月的首見紀錄（data/meta/revenue_seen），無法做時點檢查')
+    if not a.cutoff and not a.manual_csv:
+        P.append('沒有給 --cutoff：這次沒有檢查截止時點；出名單日一定要給「訊號日T22:00:00Z」（＝台北 22:00）')
     if a.cutoff and snaps:
         cut = dt.datetime.fromisoformat(a.cutoff.replace('Z', '+00:00'))
         cut = cut if cut.tzinfo else cut.replace(tzinfo=dt.timezone.utc)
