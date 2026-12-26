@@ -101,6 +101,8 @@ GOV07c 確認題　前推每日作業手冊（RUNBOOK_FORWARD；資料組，2026
   峰值記憶體 154 MB；所用十支：forward_entry 7daf56cf4005、fwd_inputs c806bcba8884、fwd_revenue 9be8bbb83b50、fwd_bench f21056cf18c6、fwd_judge 7975eeb7d4bb、
   fwd_archive 0cbb027cd114、fwd_events a76a1bf25d85、fwd_prefix cc8ea79ab4a2、fwd_guard 0a9badb015ac、fwd_official fe5faee2749a（與 D-257 相同）**；
   〔2026-12-26 加註〕其後 fwd_revenue.py 因時區修正重鎖為 dca01ea649fd（D-438 ①；commit 87f59ad5），其餘九支不變；以新版重跑五套測試全過（TZ_FIX_20261226.md；MON_TZ_FIX_CHECK.txt）。上列舊雜湊是 12-23 補跑時的紀錄，保留。
+  〔2026-12-26 再加註〕利率改用土地銀行（D-446、D-448；commit e2e82ddb0）後三支重鎖：fwd_archive 0cbb027cd114→bf7b76bf2dba、fwd_bench f21056cf18c6→b8d331f387f5、
+  fwd_judge 7975eeb7d4bb→aa158aad8486；其餘不變；正式路徑重跑七套全過（MON_RATE_LAND_CHECK.txt 第十節；鎖定清單 agents/mon_gov07c/GOV07_LOCK_20261226.sha256）。
   σ*／h₀／h_V 凍結檔雜湊已寫入（D-237）；
   對照序列與判定程式都用逐月封存利率首版（D-238 ①②）；T1 時間相等的補記仍收、下一交易日由 R7 擋（MON 收件核 commit）；基期必須落在 2027-01；正式模式的延伸檔只在合成組裝上測過。
 
