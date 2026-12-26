@@ -54,10 +54,10 @@
 ## 正式那次的指令（01-19～01-20）
 ```
 cd /home/user/-/research/tw_stock_selection; R=<上游倉庫>; O=/home/user/gov07_final
-# 先確認 $R 真的是上游倉庫（D-444：不得碰到本專案倉庫）；沒印「是上游」就停，後面都不跑
-[ "$(git -C "$R" rev-parse --show-toplevel)" = "$(realpath "$R")" ] && [ "$(git -C "$R" remote get-url origin)" = https://github.com/jb7k6295r7-bot/tw-stock-data ] && echo 是上游
+# 先確認 $R 真的是上游倉庫（D-444：不得碰到本專案倉庫）；不是上游時，更新那一行自己會停
+isup(){ [ "$(git -C "$R" rev-parse --show-toplevel)" = "$(realpath "$R")" ] && [ "$(git -C "$R" remote get-url origin)" = https://github.com/jb7k6295r7-bot/tw-stock-data ]; }
 G="git -C $R -c gc.auto=0 -c fetch.negotiationAlgorithm=noop"                                     # 下一行 01-19 22:00 以後才跑；不可用 --depth=1，22:00 後若有新提交會找不到前一個
-$G fetch -q --no-tags --shallow-since=2027-01-10 origin main && $G update-ref refs/heads/main FETCH_HEAD; echo "更新結束碼 $?"   # 不是 0 就停
+isup && echo 是上游 && $G fetch -q --no-tags --shallow-since=2027-01-10 origin main && $G update-ref refs/heads/main FETCH_HEAD; echo "更新結束碼 $?"   # 沒印「是上游」或不是 0 就停，後面都不跑
 python3 -I -B agents/data_ops/rev_base/build_rev_base.py --upstream $R --out $O/revbase          
 python3 -I -B agents/gov07_confirm/fwd_archive.py init --forward <正式封存目錄> --upstream $R --commit <提交> --init-end <止日> --calendar <到止日的開市日檔> \
   --twt49u-dir raw/twt49u/twse-exright --reduce-csv raw/twse_reduce/twse_reduce_events.csv --deadline-dir raw/rev_deadline_exceptions \

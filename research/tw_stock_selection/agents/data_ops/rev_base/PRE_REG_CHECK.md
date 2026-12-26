@@ -23,6 +23,7 @@ for f in raw/twt49u/twse-exright/*/*.csv.gz; do zcat $f | tail -n +2; done | awk
 ## 第 2 項：同時順手核的
 | 項目 | 怎麼算通過 | 資料組 | 稽核部 |
 |---|---|---|---|
+| 01-19 建檔前的上游更新 | 印出「是上游」，更新結束碼 0（附輸出） | | |
 | MANIFEST.json 的 synthetic | false | | |
 | REV_BASE.csv 雜湊 | 等於 01-19 建檔的 meta 所記；meta 的 trial＝false | | |
 | REV_BASE.csv 前段 | 與 02657e7c4157 原檔逐位元組相同 | | |
