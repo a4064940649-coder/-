@@ -118,7 +118,7 @@
 | `agents/c4d/PREREG_v2.4_CANDIDATE.txt` | C4-D v2.4 定版候選稿 | 只供追溯（由 v2.5 取代） | aca7764aff93 |  |
 | `agents/c4d/PREREG_v2.3_CANDIDATE.txt` | C4-D v2.3 定版候選稿 | 只供追溯（由 v2.4 取代） | be84ec475f6d |  |
 | `agents/c4d/PREREG_v2.2_DRAFT.txt` | C4-D v2.2 草稿 | 草稿（v2.3 候選稿的底稿） | 47eb40c9690c |  |
-| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4z（利率三支程式重鎖雜湊已換；前推利率改看土地銀行；登記前除權息表雙簽，D-441 ②；第五節未動） | 草稿，未登記（v0.4x 稽核部已核；v0.4y 稽核部已核；v0.4z 只補依據與手冊雜湊，待核差異） | c56eb9c9e408 | — |
+| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4z（利率三支程式重鎖雜湊已換；前推利率改看土地銀行；登記前除權息表雙簽，D-441 ②；第五節未動） | 草稿，未登記（v0.4x 稽核部已核；v0.4y 稽核部已核；v0.4z 稽核部已核，85ffcfc2b） | c56eb9c9e408 | — |
 
 ## 五、資料版本（DATAVER）說明檔與帳本序號
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
