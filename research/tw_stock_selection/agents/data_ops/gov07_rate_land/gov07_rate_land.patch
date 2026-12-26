@@ -1,0 +1,317 @@
+diff -ruN a/agents/data_ops/rev_base/rehearse_daily.py b/agents/data_ops/rev_base/rehearse_daily.py
+--- a/agents/data_ops/rev_base/rehearse_daily.py	2026-12-26 10:07:27.191566279 +0000
++++ b/agents/data_ops/rev_base/rehearse_daily.py	2026-12-26 10:07:27.193123355 +0000
+@@ -32,7 +32,7 @@
+ SIG = {fwd_revenue.signal_day(cal, m, ext): m for m in ('2027-01', '2027-02')}; prev = pb = None; sealed = []
+ def rate(d, M):
+     y, m = int(M[:4]), int(M[5:]); last = f'{y - (m == 1):04d}-{(m - 2) % 12 + 1:02d}'; ks = [f'{y:04d}-{m:02d}' for y in range(2014, 2028) for m in range(1, 13) if f'{y:04d}-{m:02d}' <= last]
+-    f = S / f'A13Rate_{M}.csv.gz'; f.write_bytes(gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{int(k[:4]) - 1911}{k[5:]},1.700\n' for k in ks)).encode(), mtime=0))
++    f = S / f'A13Rate_{M}.csv.gz'; f.write_bytes(gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{int(k[:4]) - 1911}{k[5:]},1.700\n' for k in ks)).encode(), mtime=0))
+     receipt(f'rate_{M}.json', kind='rate', date=M, evidence_sha256=sha(f)); run(d, f'利率封包 {M}', *PY, AR, 'rate', '--forward', F, '--month', M, '--file', f, '--receipt', f'rate_{M}.json', '--now', f'{d}T01:00:00Z'); sealed.append(M)
+ for d in [x for x in cal if '2026-12-31' < x <= FULL[-1]]:
+     n = cal[cal.index(d) + 1]; tip(d)
+diff -ruN a/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt b/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt
+--- a/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt	2026-12-26 10:07:27.185000510 +0000
++++ b/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt	2026-12-26 10:07:27.187503578 +0000
+@@ -109,7 +109,7 @@
+   公告位置：
+     - 中央銀行開放資料「五大銀行存放款利率歷史月資料」（資料集 10359），https://www.cbc.gov.tw/public/data/OpenData/A13Rate.csv
+       （raw/ext_macro/SOURCE.txt 第 90～91 行）。封存複本：raw/ext_macro/cbc/10359_五大銀行存放款利率歷史月資料/A13Rate.csv.gz。
+-    - 只看臺灣銀行列（fwd_archive RATE_BANK；D-247 S1）。
++    - 只看土地銀行列（fwd_archive、fwd_bench、fwd_judge 的 RATE_BANK；D-247 S1、D-446 ①）。
+     - 封入鏈上 _rate_<M> 包。修正版放 F/rates_revised/，不進鏈（D-238 ②）。
+   查核頻率：照治理組已填（每月一次，_rate_<M>）。M 月封存的包含截至 M−1 月的資料（D-243 M4、D-245）。
+   負責人：
+diff -ruN a/agents/gov07_confirm/RUNBOOK_FORWARD.txt b/agents/gov07_confirm/RUNBOOK_FORWARD.txt
+--- a/agents/gov07_confirm/RUNBOOK_FORWARD.txt	2026-12-26 10:07:27.185185201 +0000
++++ b/agents/gov07_confirm/RUNBOOK_FORWARD.txt	2026-12-26 10:07:27.187719213 +0000
+@@ -22,6 +22,10 @@
+      （不給 --start：基期由日曆導出）。組裝工具建完日 K 倉庫、進入點讀取前（守門上膛前）各核一次：倉庫參照只准 refs/heads/main 一筆、HEAD 指向它；
+      有 refs/replace、別的分支或標籤 → 組裝拒絕／進入點結束碼 10（daily_repo_refs）（D-232 R1）；fwd_archive.py seal …；fwd_prefix.py surge …（前一次與這一次的輸出）。
+      對照序列另一個行程：fwd_bench.py --end D --inputs <同一組裝目錄> --out … --sigma-star-file <凍結檔>；fwd_prefix.py bench …。
++  3b. 每月利率（D-240、D-446）：月初央行公布上個月資料後，資料組抓 A13Rate.csv → 轉檔 → MON 收件 → fwd_archive.py rate --forward F --month <本月> --file … --receipt …
++     （格式見 13.7 與第八節 D-240 追加 1）。只看土地銀行。前推第一天（2027-01-29）以前要先封標籤 2027-01（含 2026-12）。
++     止日到當月第 2 個交易日起，對照序列就要用上個月的利率；央行還沒公布時 fwd_bench 會停（結束碼 4，rate_month_missing），可能連停幾天，屬正常：
++     每日封存與引擎照跑，利率包封好後補跑停下的那幾天。不得沿用舊值、不得改看別家銀行。
+   4. 每年 12 月 1 日以前：下一年的年度檔（第二節(4)）。逾期照收，但包內記 archived_on_or_after_dec01_of_previous_year。
+ 
+ 二、缺日、暫收、補件、臨時休市（A1、A2；GOV07c_HOLIDAY_PROCEDURE）
+@@ -138,7 +142,7 @@
+     d. 期末組裝：fwd_inputs --end <E> --final（含鏈上全部補列包與 ruleupd）→ 進入點跑到 E → fwd_archive seal 追加 ok_amended（若與評估日原列不同）→
+        MON 重跑對照序列、發收件檔 → 步驟 7 鏈頭核對 → 步驟 4 記 JUDGE_LOG 雜湊 → 判定（fwd_judge 核 ASSEMBLY.ruleupd＝鏈上全部，否則 3 ruleupd_not_applied；
+        pre_read 不消耗）→ 步驟 4 判定後再記一次 JUDGE_LOG 雜湊。
+-  利率包月份標籤（D-243 M4、D-245）：_rate_<M> 於 M 月封存、內含截至 M−1 月資料；fwd_archive rate 拒收最後年月早於 M−1 的檔（最後年月只看臺灣銀行列，D-247 S1）。
++  利率包月份標籤（D-243 M4、D-245）：_rate_<M> 於 M 月封存、內含截至 M−1 月資料；fwd_archive rate 拒收最後年月早於 M−1 的檔（最後年月只看土地銀行列，D-247 S1、D-446 ①；登記起固定，臺灣銀行日後補值也不換回）。
+     補封（月份漏封後補）：標籤照逐月連續取應封的 M，檔內最新年月可晚於 M−1，MON 收件檔另記 late_seal＝true、latest_data_month＝檔內最新月（兩欄須與檔相符，否則拒收）；
+     不是補封時 late_seal 須缺或 false。收件檔一律 UTF-8 不含 BOM（帶 BOM 即拒收）。
+ 
+diff -ruN a/agents/gov07_confirm/fwd_archive.py b/agents/gov07_confirm/fwd_archive.py
+--- a/agents/gov07_confirm/fwd_archive.py	2026-12-26 10:07:27.185261093 +0000
++++ b/agents/gov07_confirm/fwd_archive.py	2026-12-26 10:07:27.187804438 +0000
+@@ -123,7 +123,7 @@
+ REPLAY_COLS = 'pack,replay_old_dir,replay_new_dir,replay_old_nav_sha256,replay_new_nav_sha256,prefix_status,prefix_detail_sha256,written_utc'
+ OFFICIAL_AGENCIES = AGENCIES + ('公開資訊觀測站',)                # 草稿 9.2(c)：只限證交所、櫃買中心、公開資訊觀測站原始公告
+ AMEND_SOURCE_KEYS = SOURCE_KEYS + ('retrieved_utc', 'source_location')
+-RATE_BANK = '臺灣銀行'                                         # 利率檔最新年月只看這家銀行的列（D-247 S1；benchlib.RATE_BANK）
++RATE_BANK = '土地銀行'                                         # 無風險利率只看這家銀行的列（D-446 ①；登記起固定，不因臺灣銀行補值換回；benchlib 的預設是臺灣銀行，不改它、改傳 bank 參數）
+ CONVERTER = 'fwd_official.py'                               # (E) 類官方原始檔→日 K 轉檔程式（登記時鎖雜湊；3.4）
+ 
+ 
+@@ -1289,10 +1289,10 @@
+     if not head.startswith('銀行,年月,'):
+         raise ArchiveError('利率檔欄名不是「銀行,年月,…」', 4)
+     try:                                                     # D-243 M4：月份標籤＝於 M 月封存、內含截至 M−1 月資料（民國年月）
+-        ym = [int(r.split(',')[1]) for r in txt.split('\n')[1:] if r.split(',')[0] == RATE_BANK]   # D-247 S1：只看臺灣銀行列（13.7 (b1)；與 benchlib 同一過濾）
++        ym = [int(r.split(',')[1]) for r in txt.split('\n')[1:] if r.split(',')[0] == RATE_BANK]   # D-247 S1、D-446 ①：只看土地銀行列（13.7 (b1)；與 fwd_bench、fwd_judge 同一家）
+         last = f'{max(ym) // 100 + 1911:04d}-{max(ym) % 100:02d}'
+     except (ValueError, IndexError):
+-        raise ArchiveError('利率檔的年月欄不是民國年月數字，或沒有臺灣銀行列', 4)
++        raise ArchiveError('利率檔的年月欄不是民國年月數字，或沒有土地銀行列', 4)
+     y_, m_ = int(M[:4]), int(M[5:]); want = f'{y_ - (m_ == 1):04d}-{(m_ - 2) % 12 + 1:02d}'
+     if last < want:
+         raise ArchiveError(f'利率包 {M} 須含截至 M−1 月（{want}）的資料，最後一個月是 {last}（D-243 M4）')
+diff -ruN a/agents/gov07_confirm/fwd_bench.py b/agents/gov07_confirm/fwd_bench.py
+--- a/agents/gov07_confirm/fwd_bench.py	2026-12-26 10:07:27.185308308 +0000
++++ b/agents/gov07_confirm/fwd_bench.py	2026-12-26 10:07:27.187849045 +0000
+@@ -48,6 +48,7 @@
+ DEFAULT_DATA_SHA256 = dict(E50_FILE='54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7',    # agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv
+                            TD_FILE='eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738',     # raw/ext_ownership/trading_days.txt
+                            RATE_FILE='9b5fbc55ac21b950b44912ee553326ba94f9175e382a36cad5173829ff82baba')   # raw/ext_macro/cbc/…/A13Rate.csv.gz
++RATE_BANK = '土地銀行'                                         # 無風險利率只看這家銀行的列（D-446 ①；登記起固定，不因臺灣銀行補值換回；benchlib 的預設是臺灣銀行，不改它、改傳 bank 參數）
+ SIGMA_STAR_SHA256 = '0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4'   # governance/GOV07c_PARAMS.json（D-237：MON 獨立重算逐位相同）
+ KEEP = ('file_sha256', 'series_sha256', '_read_lines', 'load_extension', '_fkey', 'load_calendar_and_e50', 'load_rate_monthly', 'rf_daily', 'realized_vol',
+         'month_end_pos', 'vol_target_weights', 'etf_trade_cost', 'simulate', 'b_vol', 'b_0050', 'Data', 'BenchInputError')
+@@ -206,7 +207,7 @@
+             y, m = int(srcs[-1][0][:4]), int(srcs[-1][0][5:])
+             if M != f'{y + m // 12:04d}-{m % 12 + 1:02d}':
+                 raise Refuse(3, 'rate_month_gap', f'{srcs[-1][0]}→{M}')
+-        for p, v in load(f).items():
++        for p, v in load(f, bank=RATE_BANK).items():
+             k = str(p)
+             if k not in first:
+                 first[k] = float(v)
+@@ -300,11 +301,11 @@
+     D.ext = str(TMP / 'ext' / 'EXT_MANIFEST.json') if a.inputs else None
+     if a.inputs:
+         D.IDX, D.C, D.TRADED, D.e50 = benchlib.load_calendar_and_e50(ext=D.ext)
+-        D.rm = benchlib.load_rate_monthly() if rate is None else \
++        D.rm = benchlib.load_rate_monthly(bank=RATE_BANK) if rate is None else \
+             pd.Series(list(rate[0].values()), index=pd.PeriodIndex(list(rate[0]), freq='M'), dtype=float).sort_index()
+     else:
+         D.IDX, D.C, D.TRADED, D.e50 = benchlib.load_calendar_and_e50(e50_file=a.e50_file, td_file=a.td_file)
+-        D.rm = benchlib.load_rate_monthly(rate_file=a.rate_file)
++        D.rm = benchlib.load_rate_monthly(rate_file=a.rate_file, bank=RATE_BANK)
+     e50_last = str(D.IDX[-1].date())
+     tail = [d for d in cal_all if e50_last < d <= a.end]
+     if tail:                                                 # 尾端停牌：補進日曆、含息值沿用、標未成交（benchlib 對中段停牌的同一處理）
+diff -ruN a/agents/gov07_confirm/fwd_judge.py b/agents/gov07_confirm/fwd_judge.py
+--- a/agents/gov07_confirm/fwd_judge.py	2026-12-26 10:07:27.185394146 +0000
++++ b/agents/gov07_confirm/fwd_judge.py	2026-12-26 10:07:27.187931611 +0000
+@@ -30,7 +30,7 @@
+         逾期（評估日後第 10 個交易日之後才執行；有下一年度檔時才能判斷，沒有則記 deadline＝unchecked 並揭露；逾期時統計量照算並揭露，狀態仍記未完成）。
+         未完成也算用掉正式判定的一次（9.4），寫入紀錄檔。
+ 第五節：四條日超額序列 d₀＝r_S−r_B0、d_V＝r_S−r_BV、d̃₀＝(r_S−rf)−h₀(r_B0−rf)、d̃_V＝(r_S−rf)−h_V(r_BV−rf)；r＝淨值相除減 1；
+-  rf＝benchlib.rf_daily(日曆 [B, E], load_rate_monthly(利率檔))。PSR：SR̂＝平均÷標準差（ddof＝1）、γ₃、γ₄＝mtlib.moments（有偏；D-234 ①）；
++  rf＝benchlib.rf_daily(日曆 [B, E], load_rate_monthly(利率檔, bank=RATE_BANK))，RATE_BANK＝土地銀行（D-446 ①）。PSR：SR̂＝平均÷標準差（ddof＝1）、γ₃、γ₄＝mtlib.moments（有偏；D-234 ①）；
+   z₁＝SR̂·√(T−1)÷√(1−γ₃SR̂＋(γ₄−1)/4·SR̂²)。HAC t：benchlib.hac_mean_t（q＝nw_lag(T)）。門檻 z(1−0.05÷7)（公式值 2.4499977，5.3），含等號。
+   5.8：標準差 0、PSR 根號內 ≤ 0、非有限 → 該項不成立。八項全成立＝該窗通過。
+ 甲乙（3.4 (d)）：評估日 0050 停牌（BENCH_ENV.tail_untraded_days＞0）時甲＝(B, E]、乙＝(B, window_B_end]，兩窗都過才通過；tail＝0 時乙不啟動。
+@@ -49,7 +49,8 @@
+ BENCHLIB_SHA256 = '9a2ff4711210e306e74be022955cdf2d34504023cddbb43fefa2718f7cdaf900'      # 登記文件 4.3；與 fwd_bench 相同
+ MTLIB_SHA256 = '6ff9d4ad8a7a866eed33e19120e42cd69d152ed348b9cc97a6a24a5bb889514b'
+ ENTRY_SHA256 = '7daf56cf400598e9074885f796d00ca89cbd95c8aaf4b29d9cc80f9abefbfff2'        # forward_entry.py（D-233 鎖定值；登記時重測）
+-BENCH_SHA256 = 'f21056cf18c6ad5c698fd353c0648546ae04c3bff95a3d5c50cc7f0b620ad7a3'        # fwd_bench.py（K3 D-240：利率由封存鏈導出後的版本；登記時重測）
++BENCH_SHA256 = 'b8d331f387f5e0917778586c814d2a3bd1dd4df4beaf1aad0eb97d82ffff93e4'        # fwd_bench.py（D-446：利率改看土地銀行後的版本；登記時重測）
++RATE_BANK = '土地銀行'                                         # 無風險利率只看這家銀行的列（D-446 ①；登記起固定，不因臺灣銀行補值換回；benchlib 的預設是臺灣銀行，不改它、改傳 bank 參數）
+ PARAMS_SHA256 = '0536222b76e34a9d4334ab0f0f41641fb0dc96826aa3830203cb7ad62f3567a4'      # governance/GOV07c_PARAMS.json（D-237；與 fwd_bench.SIGMA_STAR_SHA256 同一檔）
+ K_REGISTERED = 7
+ ALPHA = 0.05
+@@ -265,7 +266,7 @@
+             y, m = int(srcs[-1][0][:4]), int(srcs[-1][0][5:])
+             if M != f'{y + m // 12:04d}-{m % 12 + 1:02d}':
+                 raise Refuse(3, 'rate_month_gap', f'{srcs[-1][0]}→{M}')
+-        for p, v in load(f).items():
++        for p, v in load(f, bank=RATE_BANK).items():
+             k = str(p)
+             if k not in first:
+                 first[k] = float(v)
+@@ -389,7 +390,7 @@
+     IDX = pd.DatetimeIndex(days)
+     need = sorted({str(p) for p in (pd.PeriodIndex(IDX[:-1], freq='M') - 1)})        # rf_daily 用到的月份：t−1 日所屬月的前一月
+     if synthetic:
+-        rm = bl.load_rate_monthly(rate_file)
++        rm = bl.load_rate_monthly(rate_file, bank=RATE_BANK)
+     else:
+         rm = pd.Series(list(rate_first.values()), index=pd.PeriodIndex(list(rate_first), freq='M'), dtype=float).sort_index()
+         if not rate_first:
+diff -ruN a/agents/gov07_confirm/test_amend.py b/agents/gov07_confirm/test_amend.py
+--- a/agents/gov07_confirm/test_amend.py	2026-12-26 10:07:27.185549074 +0000
++++ b/agents/gov07_confirm/test_amend.py	2026-12-26 10:07:27.188088588 +0000
+@@ -10,7 +10,7 @@
+   a6 前綴檢查：清單只由 AMEND_LOG 導出 → PASS_B；第一個不同日早於所屬日 → FAIL；手寫 --amend → 2；AMEND_LOG 被改 → 2；不給 --forward → FAIL
+   a7 新舊並列 amend-replay：PASS_B → old.json＋AMEND_REPLAY_LOG；組裝不含本包 → 2；不得重記；FAIL 細節 → 7
+   a8 利率包月份標籤（D-243 M4、D-245）：於 M 月封存、內含截至 M−1 月 → 收；只到 M−2 月 → 拒；晚於 M−1（補封）須 MON 收件記 late_seal＋latest_data_month；收件檔帶 BOM → 拒；
+-     最新年月只看臺灣銀行列（D-247 S1）
++     最新年月只看土地銀行列（D-247 S1）
+   （D-247）a2 另含 B2：E 類改到 0050 列 → 7；a5 另含 B2 組裝層同核；（D-248 N2）a5 另含加引號的偽 0050 列 → 組裝拒絕、fwd_archive.count_rows 拒收（4）
+   a9 B1：上游只改事件檔換行 → 不開待補列紀錄、不結案（COMPARE_LOG event_rewrite_same_rows 一列）；改了列 → 照舊開
+   a10 B3：seal 同一止日只准追加 ok_amended（新組裝補列包集合嚴格包含前一列）
+@@ -421,7 +421,7 @@
+ 
+         def gz(upto):
+             ms = [f'{y}-{m:02d}' for y in (2026, 2027) for m in range(1, 13) if f'{y}-{m:02d}' <= upto]
+-            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{int(k[:4]) - 1911}{k[5:]},1.700\n' for k in ms)).encode('utf-8'), mtime=0)
++            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{int(k[:4]) - 1911}{k[5:]},1.700\n' for k in ms)).encode('utf-8'), mtime=0)
+ 
+         def seal(M, upto, ok, bom=False, F=None, **kw):
+             F = F or F7; src = S / f'rate_{M}_{upto}.csv.gz'; src.write_bytes(gz(upto))
+@@ -431,7 +431,7 @@
+             return sh(*PY, AR, 'rate', '--forward', F, '--month', M, '--file', src, '--receipt', f'rate_{M}.json', '--now', '2027-03-01T00:00:00Z', ok=ok)
+         r = seal('2027-03', '2027-01', 2); assert 'M−1' in r.stdout, r.stdout
+         src = S / 'rate_s1.csv.gz'                                                                     # D-247 S1：別家銀行多一個月不算
+-        src.write_bytes(gzip.compress(gzip.decompress(gz('2027-01')) + '土地銀行,11602,1.600\n'.encode('utf-8'), mtime=0))
++        src.write_bytes(gzip.compress(gzip.decompress(gz('2027-01')) + '臺灣銀行,11602,1.600\n'.encode('utf-8'), mtime=0))
+         receipt(F7, 'rate_2027-03.json', kind='rate', date='2027-03', evidence_sha256=sha(src))
+         r = sh(*PY, AR, 'rate', '--forward', F7, '--month', '2027-03', '--file', src, '--receipt', 'rate_2027-03.json', '--now', '2027-03-01T00:00:00Z', ok=2)
+         assert 'M−1' in r.stdout and '2027-01' in r.stdout, r.stdout
+@@ -447,7 +447,7 @@
+         m = jload(F8 / 'inputs' / '_rate_2027-04' / 'MANIFEST.json'); assert m['late_seal'] is True and m['latest_data_month'] == '2027-05'
+         shutil.rmtree(F8)
+         shutil.rmtree(F7)
+-        return '利率包 2027-03：只到 2027-01 → 2；臺灣銀行只到 2027-01、別家銀行到 2027-02 → 2（S1）；含 2027-03 未記補封、所記最新月不符、非補封卻記 late_seal、收件檔帶 BOM → 2；截至 2027-02 → 收；補封（D-245）2027-03、2027-04 兩包皆含到 2027-05、收件記 late_seal＋latest_data_month → 收'
++        return '利率包 2027-03：只到 2027-01 → 2；土地銀行只到 2027-01、別家銀行到 2027-02 → 2（S1）；含 2027-03 未記補封、所記最新月不符、非補封卻記 late_seal、收件檔帶 BOM → 2；截至 2027-02 → 收；補封（D-245）2027-03、2027-04 兩包皆含到 2027-05、收件記 late_seal＋latest_data_month → 收'
+ 
+     def a9_event_rewrite_same_rows():
+         """D-247 B1：上游只改舊日事件檔的換行（列內容相同）→ 不開待補列紀錄、不結案；COMPARE_LOG 只記一列。"""
+diff -ruN a/agents/gov07_confirm/test_judge.py b/agents/gov07_confirm/test_judge.py
+--- a/agents/gov07_confirm/test_judge.py	2026-12-26 10:07:27.185604645 +0000
++++ b/agents/gov07_confirm/test_judge.py	2026-12-26 10:07:27.188142362 +0000
+@@ -131,7 +131,7 @@
+         (self.d / 'params.json').write_text(json.dumps(self.par), encoding='utf-8')
+         (self.d / 'calendar.csv').write_text('date\n' + ''.join(d + '\n' for d in days), encoding='utf-8')
+         with gzip.open(self.d / 'rate.csv.gz', 'wt', encoding='utf-8') as fh:
+-            fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},{rate * 100:.3f}\n' for y in range(2024, 2034) for m in range(1, 13)))
++            fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{y - 1911}{m:02d},{rate * 100:.3f}\n' for y in range(2024, 2034) for m in range(1, 13)))
+         self.n = 0
+ 
+     def run(self, ok=0, extra=(), synth_args=True):
+@@ -327,7 +327,7 @@
+             out.append(name)
+         c = Case(S, 'j5_rf', days, d_, z0, z0, rate=0.01)    # 利率檔 2026-12～2027-06；評估窗到 2027-11 → rf 缺 2027-07 起
+         with gzip.open(c.d / 'rate.csv.gz', 'wt', encoding='utf-8') as fh:
+-            fh.write('銀行,年月,定存利率-一年期-機動\n' + '臺灣銀行,11512,1.000\n' + ''.join(f'臺灣銀行,{116}{m:02d},1.000\n' for m in range(1, 7)))
++            fh.write('銀行,年月,定存利率-一年期-機動\n' + '土地銀行,11512,1.000\n' + ''.join(f'土地銀行,{116}{m:02d},1.000\n' for m in range(1, 7)))
+         J, _, _ = c.run()
+         miss = [x for x in J['incomplete'] if x.startswith('rf_missing_months:')]
+         assert J['status'] == '未完成' and miss and miss[0].split(':')[1].split(',')[0] == '2027-07', J['incomplete']
+@@ -351,7 +351,7 @@
+         def rate_gz(M, revise=None):                      # 該月份封存的利率檔：涵蓋到前一個月，年利率 1.5%（revise＝(月, 值) 改一個舊月份）
+             hi = (int(M[:4]), int(M[5:]) - 1) if M[5:] != '01' else (int(M[:4]) - 1, 12)
+             rows = [(y, m, 9.0 if revise and f'{y}-{m:02d}' == revise else 1.5) for y in range(2019, 2026) for m in range(1, 13) if (y, m) <= hi]
+-            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},{v:.3f}\n' for y, m, v in rows)).encode('utf-8'), mtime=0)
++            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{y - 1911}{m:02d},{v:.3f}\n' for y, m, v in rows)).encode('utf-8'), mtime=0)
+ 
+         def fixture(tag, mutate=None, yrs=(2025, 2026), rates=('2025-11', '2025-12'), revise=None, patch=(), amends=(), asm_amends=None, ruleupds=(), asm_ru=None):
+             C = Case(W, tag, days6, rS, rB0, rBV, rate=0.015, h0=1.05, hV=1.2, synthetic=False)
+diff -ruN a/agents/gov07_confirm/test_phase2.py b/agents/gov07_confirm/test_phase2.py
+--- a/agents/gov07_confirm/test_phase2.py	2026-12-26 10:07:27.185630660 +0000
++++ b/agents/gov07_confirm/test_phase2.py	2026-12-26 10:07:27.188169148 +0000
+@@ -512,7 +512,7 @@
+         bl = HERE.parents[1] / 'benchmark' / 'benchlib_v14.py'; assert sha(bl) == fwd_bench.BENCHLIB_SHA256
+         (B / 'sigma.json').write_text(json.dumps(dict(sigma_star=0.2))); (B / 'sigma2.json').write_text(json.dumps(dict(sigma_star=0.25)))
+         with gzip.open(B / 'rate.csv.gz', 'wt', encoding='utf-8') as fh:
+-            fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{y - 1911}{m:02d},1.700\n' for y in (2024, 2025, 2026, 2027) for m in range(1, 13)))
++            fh.write('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{y - 1911}{m:02d},1.700\n' for y in (2024, 2025, 2026, 2027) for m in range(1, 13)))
+         tr = [x for x in (w / 'etf_0050_tr.csv').read_text().split('\n') if x]
+ 
+         def bench(end, name, ok=0, extra=(), prog=None, e50_end=None, sig='sigma.json'):
+@@ -584,7 +584,7 @@
+         # ---- D-238 ①②、K3（D-240）：現金腿讀封存鏈上的逐月利率包（首版）；缺月 → 4；修正版不進鏈；抽換首版 → 鏈斷
+         mon = lambda a_, b_: [f'{y}-{m:02d}' for y in range(2014, 2028) for m in range(1, 13) if a_ <= f'{y}-{m:02d}' <= b_]
+         def gz(rows):
+-            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'臺灣銀行,{int(k[:4]) - 1911}{k[5:]},{v:.3f}\n' for k, v in rows)).encode('utf-8'), mtime=0)
++            return gzip.compress(('銀行,年月,定存利率-一年期-機動\n' + ''.join(f'土地銀行,{int(k[:4]) - 1911}{k[5:]},{v:.3f}\n' for k, v in rows)).encode('utf-8'), mtime=0)
+         def seal_rate(Fr, M, rows, ok=0, bad_receipt=False):
+             (Fr / 'rate_src').mkdir(exist_ok=True); src = Fr / 'rate_src' / f'{M}.csv.gz'; src.write_bytes(gz(rows))
+             receipt(Fr, f'rate_{M}.json', kind='rate', date=M, evidence_sha256='0' * 64 if bad_receipt else sha(src))
+diff -ruN a/agents/gov07_confirm/test_rate_land.py b/agents/gov07_confirm/test_rate_land.py
+--- a/agents/gov07_confirm/test_rate_land.py	1970-01-01 00:00:00.000000000 +0000
++++ b/agents/gov07_confirm/test_rate_land.py	2026-12-26 10:07:27.188250523 +0000
+@@ -0,0 +1,77 @@
++#!/usr/bin/env python3
++"""D-446 ①②：確認題無風險利率改看土地銀行的測試（治理組 GOV07c_RATE_GAP_OPTIONS.txt 第八節「要特別測」1～4）。
++封存鏈、日 K 全是合成的；利率用央行官方檔（raw/official/cbc_a13rate/20261223/A13Rate.csv，2026-12-23 抓取）轉檔，後面的月份另加合成值。不印任何淨值。
++用法：python3 -I -B test_rate_land.py <全新的暫存資料夾>"""
++import csv, gzip, hashlib, io, json, math, re, subprocess, sys, traceback, types
++from pathlib import Path
++HERE = Path(__file__).resolve().parent; RS = HERE.parents[1]; sys.path.insert(0, str(HERE)); import fwd_archive, fwd_bench, fwd_judge        # noqa: E402
++import numpy as np, pandas as pd                                                                                                             # noqa: E402
++S = Path(sys.argv[1]); S.mkdir(parents=True); PY = [sys.executable, '-I', '-B']; AR = HERE / 'fwd_archive.py'
++REAL = RS / 'raw/official/cbc_a13rate/20261223/A13Rate.csv'; REAL_SHA = '7a0c1a37b14fcfb82b6e4aa3ee77f57e4b2d34f5723d16d3953c5ecac6b256f4'; COL = '定存利率-一年期-機動'
++sha = lambda b: hashlib.sha256(b).hexdigest(); LAND, BOT = '土地銀行', '臺灣銀行'
++def sh(*c, ok=0):
++    r = subprocess.run([str(x) for x in c], capture_output=True, text=True); assert r.returncode == ok, (r.returncode, ok, r.stdout[-300:], r.stderr[-500:]); return r.stdout
++assert sha(REAL.read_bytes()) == REAL_SHA; ROWS = [(r['銀行'], int(r['年月']), r[COL]) for r in csv.DictReader(io.StringIO(REAL.read_text(encoding='utf-8-sig'))) if (r['年月'] or '').isdigit()]
++def gz(extra=(), drop=lambda b, m: False): return gzip.compress((f'銀行,年月,{COL}\n' + ''.join(f'{b},{m},{v}\n' for b, m, v in [x for x in ROWS if not drop(x[0], x[1])] + list(extra))).encode('utf-8'), mtime=0)
++rows = lambda p: list(csv.DictReader(open(p, encoding='utf-8', newline='')))
++# ---- 合成封存鏈：基準包＋年度檔＋每日包到 2027-02-17，並組裝一次
++UPD, F0, END = S / 'up', S / 'f0', '2027-02-17'
++sh(*PY, HERE / 'synth_gen.py', '--out', S / 'pack'); sh(*PY, HERE / 'synth_upstream.py', '--pack', S / 'pack', '--out', UPD); SRC, UP = UPD / 'init_src', UPD / 'upstream'
++C = {r['date']: r['commit'] for r in rows(UPD / 'commits.csv')}; cal = [x for x in (UPD / 'calendar_full.csv').read_text().split('\n')[1:] if x]
++sh(*PY, AR, 'init', '--forward', F0, '--upstream', UP, '--commit', C['2026-12-31'], '--init-end', '2026-12-31', '--calendar', SRC / 'calendar.csv', '--twt49u-dir', SRC / 'twt49u', '--reduce-csv', SRC / 'reduce.csv',
++   '--deadline-dir', SRC / 'deadline', '--e50-dir', SRC / 'e50', '--twii', SRC / 'taiex_twii.csv', '--rev-base', SRC / 'REV_BASE.csv', '--synthetic', '--now', '2027-01-01T01:30:00Z')
++def receipt(F, name, **kw): f = F / 'receipts' / name; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(dict(format='GOV07C-RECEIPT-1', **kw)))
++yc = [*PY, AR, 'yearcal', '--forward', F0, '--year', '2027', '--twse', SRC / 'holiday/twse_holidaySchedule_2027.json', '--tpex', SRC / 'holiday/tpex_tradingDate_2027.json', '--now', '2027-01-01T02:00:00Z']
++receipt(F0, 'y.json', kind='year_calendar', date='2027', evidence_sha256=json.loads(sh(*yc, '--preview'))['scheduled_sha256']); sh(*yc, '--receipt', 'y.json')
++for d in [x for x in cal if '2026-12-31' < x <= END]:
++    if d == '2027-02-12': sh(*PY, AR, 'revsnap', '--forward', F0, '--upstream', UP, '--month', '2027-01', '--signal-day', d, '--commit', C[d], '--now', f'{d}T14:10:00Z')
++    sh(*PY, AR, 'day', '--forward', F0, '--upstream', UP, '--date', d, '--commit', C[d], '--now', f'{cal[cal.index(d) + 1]}T01:30:00Z', '--test-completeness-min', '0.97')
++sh(*PY, HERE / 'fwd_inputs.py', '--pack', F0, '--end', END, '--work', S / 'work', '--init-repo', UP); (S / 'sigma.json').write_text('{"sigma_star": 0.2}')
++def chain(name, packs):
++    """複製合成鏈後依序封利率包；packs＝[(標籤, 檔案位元組, 預期結束碼, 收件附加欄)]。回傳 (資料夾, 最後一次輸出)。"""
++    F = S / name; subprocess.run(['cp', '-a', str(F0), str(F)], check=True); out = ''
++    for i, (M, b, ok, kw) in enumerate(packs):
++        f = S / f'{name}_{i}.csv.gz'; f.write_bytes(b); receipt(F, f'r{i}.json', kind='rate', date=M, evidence_sha256=sha(b), **kw)
++        out = sh(*PY, AR, 'rate', '--forward', F, '--month', M, '--file', f, '--receipt', f'r{i}.json', '--now', '2027-02-18T00:00:00Z', ok=ok)
++    return F, out
++def bench(F, name, ok=0): return S / name, sh(*PY, HERE / 'fwd_bench.py', '--end', END, '--out', S / name, '--sigma-star-file', S / 'sigma.json', '--inputs', S / 'work', '--forward', F, ok=ok)
++def lib(): m = types.ModuleType('bl'); m.__file__ = str(fwd_bench.BENCHLIB); exec(compile(fwd_bench.BENCHLIB.read_bytes(), 'benchlib', 'exec'), vars(m)); return m
++X12, X01 = (LAND, 11512, '1.700'), (LAND, 11601, '1.725')                                     # 合成的土地銀行 2026-12、2027-01
++OKP = [('2027-01', gz([X12]), 0, {}), ('2027-02', gz([X12, X01]), 0, {})]
++def t1_same_code():
++    src = {p: (HERE / f'{p}.py').read_text(encoding='utf-8') for p in ('fwd_archive', 'fwd_bench', 'fwd_judge')}
++    assert {fwd_archive.RATE_BANK, fwd_bench.RATE_BANK, fwd_judge.RATE_BANK} == {LAND}
++    fn = lambda s: re.search(r'^def sealed_rates\(.*?(?=^def )', s, re.M | re.S).group(0); assert fn(src['fwd_bench']) == fn(src['fwd_judge'])
++    line = lambda s: re.search(r'^RATE_BANK = .*$', s, re.M).group(0); assert len({line(s) for s in src.values()}) == 1
++    for p in ('fwd_bench', 'fwd_judge'): assert all('bank=RATE_BANK' in x for x in re.findall(r'load_rate_monthly\([^)]*\)', src[p])) and 'load(f, bank=RATE_BANK)' in src[p], p
++    assert sha((RS / 'benchmark/benchlib_v14.py').read_bytes()) == fwd_bench.BENCHLIB_SHA256; return '取值段逐字相同、三支同一家、呼叫都帶銀行參數、benchlib 沒動'
++def t2_real_file():
++    F, _ = chain('real', [('2026-12', gz(), 0, {})]); m = json.loads((F / 'inputs/_rate_2026-12/MANIFEST.json').read_text()); assert m['latest_data_month'] == '2026-11' and m['late_seal'] is False
++    _, o = chain('real2', [('2027-01', gz(), 2, {})]); assert '2026-11' in o, o; return '真實檔：標籤 2026-12 收、標籤 2027-01 拒收（還沒有 2026-12）'
++def t3_only_other_bank_newer():
++    _, o = chain('bot', [('2027-01', gz([(BOT, m, '1.690') for m in range(11412, 11413)] + [(BOT, m, '1.690') for m in range(11501, 11513)]), 2, {})]); assert '2026-11' in o, o; return '只有臺灣銀行補到 2026-12 → 仍拒收'
++def t4_bot_backfill_ignored():
++    A, _ = chain('A', OKP); bf = [(BOT, 11412, '9.000')] + [(BOT, m, '9.000') for m in list(range(11501, 11513)) + [11601]]
++    B, _ = chain('B', [(M, gz(e + bf), 0, {}) for M, e in (('2027-01', [X12]), ('2027-02', [X12, X01]))]); a, _ = bench(A, 'bA'); b, _ = bench(B, 'bB')
++    assert all((a / f).read_bytes() == (b / f).read_bytes() for f in ('b0050_nav.csv', 'bvol_nav.csv'))
++    bl = lib(); r = [m.sealed_rates(x, '2027-02', bl.load_rate_monthly) for m in (fwd_bench, fwd_judge) for x in (A, B)]; assert r[0][0] == r[1][0] == r[2][0] == r[3][0] and r[0][1] == r[2][1] and r[1][1] == r[3][1]
++    assert abs(r[0][0]['2026-12'] - .017) < 1e-12 and abs(r[0][0]['2027-01'] - .01725) < 1e-12; I = pd.DatetimeIndex([d for d in cal if '2027-01-29' <= d <= END])
++    rf = [bl.rf_daily(I, pd.Series(list(x[0].values()), index=pd.PeriodIndex(list(x[0]), freq='M'), dtype=float).sort_index())[0] for x in r]; assert all(np.array_equal(rf[0], y) for y in rf) and np.isfinite(rf[0]).all()
++    return '臺灣銀行補值（另給 9%）後，對照序列逐位元組相同；對照與判定逐日 rf 相同'
++def t5_early_blank():
++    A = S / 'A'; bl = lib(); IDX = bl.load_calendar_and_e50()[0]; rate = fwd_bench.sealed_rates(A, '2027-02', bl.load_rate_monthly)[0]; assert min(rate) == '2008-11'
++    rf = bl.rf_daily(IDX, pd.Series(list(rate.values()), index=pd.PeriodIndex(list(rate), freq='M'), dtype=float).sort_index())[0]; nan = np.flatnonzero(np.isnan(rf)); assert len(nan) and IDX[nan[-1]] < pd.Timestamp('2009-02-01')
++    for f in ('b0050_nav.csv', 'bvol_nav.csv'):
++        R = rows(S / 'bA' / f); assert R[0]['date'] == '2027-01-29' and R[-1]['date'] == END and len(R) == len([d for d in cal if '2027-01-29' <= d <= END])
++        assert all(v != '' and math.isfinite(float(v)) for r in R for k, v in r.items() if k != 'date'), f
++    return f'早年空值 {len(nan)} 日（最後一日 {IDX[nan[-1]].date()}）；對照序列輸出沒有空值'
++def t6_missing_then_late():
++    F, _ = chain('miss', OKP[:1]); _, o = bench(F, 'bm', ok=4); assert 'rate_month_missing 2027-01' in o and not (S / 'bm').exists(), o
++    b = gz([X12, X01, (LAND, 11602, '1.725')]); f = S / 'late.csv.gz'; f.write_bytes(b); receipt(F, 'late.json', kind='rate', date='2027-02', evidence_sha256=sha(b), late_seal=True, latest_data_month='2027-02')
++    sh(*PY, AR, 'rate', '--forward', F, '--month', '2027-02', '--file', f, '--receipt', 'late.json', '--now', '2027-03-05T00:00:00Z'); g, _ = bench(F, 'bl')
++    assert all((g / x).read_bytes() == (S / 'bA' / x).read_bytes() for x in ('b0050_nav.csv', 'bvol_nav.csv')); return '缺 2027-01 → 停（4）、不留檔；補封後跑得完，和按時封存逐位元組相同'
++ok = bad = 0
++for k, f in sorted((k, f) for k, f in globals().items() if re.match(r't\d_', k)):
++    try: print('PASS', k, f(), flush=True); ok += 1
++    except Exception: bad += 1; print('FAIL', k); traceback.print_exc()
++print(f'{ok} PASS、{bad} FAIL'); raise SystemExit(bool(bad))
