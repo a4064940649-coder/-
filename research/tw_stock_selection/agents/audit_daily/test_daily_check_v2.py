@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""daily_check_v2_DRAFT.judge 與 append_log 的驗收（MON_DAILY_CHECK_SPEC.txt 的 6 個情形＋紀錄表頭；MON_DAILY_CHECK_V2_REVIEW 必改 1、2 的測試）。只用假資料，不跑正式管線。
+"""daily_check.judge 與 append_log 的驗收（MON_DAILY_CHECK_SPEC.txt 的 6 個情形＋紀錄表頭；MON_DAILY_CHECK_V2_REVIEW 必改 1、2 的測試）。只用假資料，不跑正式管線。
 用法：python3 -I -B test_daily_check_v2.py"""
 import sys, copy, csv, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pandas as pd
-import daily_check_v2_DRAFT as D
+import daily_check as D
 
 
 def fake():
