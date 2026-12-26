@@ -28,7 +28,8 @@
 - [x] A 確認題進入點候選版交件單（12-30 前）— agents/data_ops/GOV07_CANDIDATE_20261226.md
 - [x] A 確認題營收基準檔產生程式與測試 — agents/data_ops/rev_base/；稽核部必改 1 處已改（72876cad89bf，20 過），稽核部通過（dd5024bda）；RUNBOOK_FORWARD 第一節補「每月封利率」，等利率條文定案一起改
 - [ ] A 確認題登記前演練（01-12 前）：建檔、組包已走通；T11 由稽核部跑（D-441）；每日封存、營收快照、利率封包合成資料已連走完，稽核部通過；**真實利率檔臺灣銀行只到 2025-11，解決前不得登記（D-444）**
-- [ ] A 確認題利率改用土地銀行、缺月從嚴：改三支鎖定程式、補測試、送稽核部重鎖（D-446 ②；目標 01-08，最晚 01-15）。修改稿與測試已備在 agents/data_ops/gov07_rate_land/，送稽核部核；T11（12-27 早上）跑完、核過才套用；舊版雜湊在 agents/data_ops/rev_base/GOV07_BEFORE_D446.sha256
+- [x] A 確認題利率改用土地銀行、缺月從嚴：改三支鎖定程式、補測試、送稽核部重鎖（D-446 ②；目標 01-08，最晚 01-15）。修改稿與測試已備在 agents/data_ops/gov07_rate_land/，送稽核部核；T11（12-27 早上）跑完、核過才套用；舊版雜湊在 agents/data_ops/rev_base/GOV07_BEFORE_D446.sha256；**已套用、七套全過（e2e82ddb0）、稽核部已重鎖（5cec515cb）**
+- [ ] A 確認題封存原檔的私人備份（D-449 ②③，01-08 前）— agents/data_ops/fwd_backup/PLAN.md：方案、工具、試作包實測已完成；待稽核部核、總監裁位置；核後刪網站上 4 個測試附件，RUNBOOK_FORWARD 加一步
 - [ ] B 成績單 3 個缺口寫程式（D-447 ③；規格 agents/trading/fill_cost/SCORECARD_SPEC.md r2）：先和策略研究員對過；排在利率程式重鎖與 1/12 換股準備之後；正式結論那一段不動、既有 14 項測試照過；先送稽核部核、總監准才換上
 - [ ] A 央行利率檔 12-29、01-11 各抓一次，抓完回報（D-444 ②）— agents/data_ops/READY_CBC_RATE.md；登記前檢查清單 PRE_REG_CHECK.md — agents/data_ops/rev_base/TRIAL_LOG.md
 - [ ] A 01-19 台北 22:00 後正式建營收基準檔（D-437 ②）

@@ -1,0 +1,34 @@
+# 確認題封存資料夾（forward/）專用：先全部忽略，再逐項放行（GOV07c_ARCHIVE_OPTION_B 第二節 B3 甲；D-449 ②）
+# 用法：採乙案時複製成 forward/.gitignore。不得用 git add -f。
+/*
+!/.gitignore
+!/inputs/
+/inputs/*/*
+!/inputs/*/MANIFEST.json
+!/receipts/
+/receipts/*
+!/receipts/*.json
+!/held/
+/held/*
+!/held/*.json
+!/amend_pending/
+/amend_pending/*
+!/amend_pending/*.json
+!/revenue/
+/revenue/*
+!/revenue/REV_INGEST_LOG.csv
+!/revenue/REV_BATCH_LOG.csv
+!/INPUT_LOG.csv
+!/SEALED_LOG.csv
+!/OPS_LOG.csv
+!/CLOSURE_LIST.csv
+!/AMEND_LOG.csv
+!/AMEND_PENDING_LOG.csv
+!/AMEND_REPLAY_LOG.csv
+!/COMPARE_LOG.csv
+!/DEADLINE_LOG.csv
+!/RULEUPD_LOG.csv
+!/RULEUPD_REPLAY_LOG.csv
+!/RULECHECK_LOG.csv
+!/PREFIX_LOG.csv
+!/JUDGE_LOG.csv
