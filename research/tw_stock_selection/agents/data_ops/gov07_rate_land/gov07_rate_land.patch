@@ -1,6 +1,6 @@
 diff -ruN a/agents/data_ops/rev_base/rehearse_daily.py b/agents/data_ops/rev_base/rehearse_daily.py
---- a/agents/data_ops/rev_base/rehearse_daily.py	2026-12-26 10:07:27.191566279 +0000
-+++ b/agents/data_ops/rev_base/rehearse_daily.py	2026-12-26 10:07:27.193123355 +0000
+--- a/agents/data_ops/rev_base/rehearse_daily.py	2026-12-26 11:22:13.282955024 +0000
++++ b/agents/data_ops/rev_base/rehearse_daily.py	2026-12-26 11:22:13.284768188 +0000
 @@ -32,7 +32,7 @@
  SIG = {fwd_revenue.signal_day(cal, m, ext): m for m in ('2027-01', '2027-02')}; prev = pb = None; sealed = []
  def rate(d, M):
@@ -11,8 +11,8 @@ diff -ruN a/agents/data_ops/rev_base/rehearse_daily.py b/agents/data_ops/rev_bas
  for d in [x for x in cal if '2026-12-31' < x <= FULL[-1]]:
      n = cal[cal.index(d) + 1]; tip(d)
 diff -ruN a/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt b/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt
---- a/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt	2026-12-26 10:07:27.185000510 +0000
-+++ b/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt	2026-12-26 10:07:27.187503578 +0000
+--- a/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt	2026-12-26 11:22:13.262709707 +0000
++++ b/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt	2026-12-26 11:22:13.271694227 +0000
 @@ -109,7 +109,7 @@
    公告位置：
      - 中央銀行開放資料「五大銀行存放款利率歷史月資料」（資料集 10359），https://www.cbc.gov.tw/public/data/OpenData/A13Rate.csv
@@ -23,8 +23,8 @@ diff -ruN a/agents/gov07_confirm/DATA_FILL_9_6_13_4.txt b/agents/gov07_confirm/D
    查核頻率：照治理組已填（每月一次，_rate_<M>）。M 月封存的包含截至 M−1 月的資料（D-243 M4、D-245）。
    負責人：
 diff -ruN a/agents/gov07_confirm/RUNBOOK_FORWARD.txt b/agents/gov07_confirm/RUNBOOK_FORWARD.txt
---- a/agents/gov07_confirm/RUNBOOK_FORWARD.txt	2026-12-26 10:07:27.185185201 +0000
-+++ b/agents/gov07_confirm/RUNBOOK_FORWARD.txt	2026-12-26 10:07:27.187719213 +0000
+--- a/agents/gov07_confirm/RUNBOOK_FORWARD.txt	2026-12-26 11:22:13.265715997 +0000
++++ b/agents/gov07_confirm/RUNBOOK_FORWARD.txt	2026-12-26 11:22:13.275842100 +0000
 @@ -22,6 +22,10 @@
       （不給 --start：基期由日曆導出）。組裝工具建完日 K 倉庫、進入點讀取前（守門上膛前）各核一次：倉庫參照只准 refs/heads/main 一筆、HEAD 指向它；
       有 refs/replace、別的分支或標籤 → 組裝拒絕／進入點結束碼 10（daily_repo_refs）（D-232 R1）；fwd_archive.py seal …；fwd_prefix.py surge …（前一次與這一次的輸出）。
@@ -46,8 +46,8 @@ diff -ruN a/agents/gov07_confirm/RUNBOOK_FORWARD.txt b/agents/gov07_confirm/RUNB
      不是補封時 late_seal 須缺或 false。收件檔一律 UTF-8 不含 BOM（帶 BOM 即拒收）。
  
 diff -ruN a/agents/gov07_confirm/fwd_archive.py b/agents/gov07_confirm/fwd_archive.py
---- a/agents/gov07_confirm/fwd_archive.py	2026-12-26 10:07:27.185261093 +0000
-+++ b/agents/gov07_confirm/fwd_archive.py	2026-12-26 10:07:27.187804438 +0000
+--- a/agents/gov07_confirm/fwd_archive.py	2026-12-26 11:22:13.266142062 +0000
++++ b/agents/gov07_confirm/fwd_archive.py	2026-12-26 11:22:13.277015628 +0000
 @@ -123,7 +123,7 @@
  REPLAY_COLS = 'pack,replay_old_dir,replay_new_dir,replay_old_nav_sha256,replay_new_nav_sha256,prefix_status,prefix_detail_sha256,written_utc'
  OFFICIAL_AGENCIES = AGENCIES + ('公開資訊觀測站',)                # 草稿 9.2(c)：只限證交所、櫃買中心、公開資訊觀測站原始公告
@@ -57,22 +57,23 @@ diff -ruN a/agents/gov07_confirm/fwd_archive.py b/agents/gov07_confirm/fwd_archi
  CONVERTER = 'fwd_official.py'                               # (E) 類官方原始檔→日 K 轉檔程式（登記時鎖雜湊；3.4）
  
  
-@@ -1289,10 +1289,10 @@
+@@ -1289,10 +1289,11 @@
      if not head.startswith('銀行,年月,'):
          raise ArchiveError('利率檔欄名不是「銀行,年月,…」', 4)
      try:                                                     # D-243 M4：月份標籤＝於 M 月封存、內含截至 M−1 月資料（民國年月）
 -        ym = [int(r.split(',')[1]) for r in txt.split('\n')[1:] if r.split(',')[0] == RATE_BANK]   # D-247 S1：只看臺灣銀行列（13.7 (b1)；與 benchlib 同一過濾）
-+        ym = [int(r.split(',')[1]) for r in txt.split('\n')[1:] if r.split(',')[0] == RATE_BANK]   # D-247 S1、D-446 ①：只看土地銀行列（13.7 (b1)；與 fwd_bench、fwd_judge 同一家）
++        vi = head.strip().split(',').index('定存利率-一年期-機動')
++        ym = [int(r[1]) for r in (x.split(',') for x in txt.split('\n')[1:]) if r[0] == RATE_BANK and r[vi].strip() and float(r[vi]) > 0]   # D-247 S1、D-446 ①：只看土地銀行列（13.7 (b1)；與 fwd_bench、fwd_judge 同一家）
          last = f'{max(ym) // 100 + 1911:04d}-{max(ym) % 100:02d}'
      except (ValueError, IndexError):
 -        raise ArchiveError('利率檔的年月欄不是民國年月數字，或沒有臺灣銀行列', 4)
-+        raise ArchiveError('利率檔的年月欄不是民國年月數字，或沒有土地銀行列', 4)
++        raise ArchiveError('利率檔的年月或利率不是數字、缺「定存利率-一年期-機動」欄，或沒有土地銀行列', 4)
      y_, m_ = int(M[:4]), int(M[5:]); want = f'{y_ - (m_ == 1):04d}-{(m_ - 2) % 12 + 1:02d}'
      if last < want:
          raise ArchiveError(f'利率包 {M} 須含截至 M−1 月（{want}）的資料，最後一個月是 {last}（D-243 M4）')
 diff -ruN a/agents/gov07_confirm/fwd_bench.py b/agents/gov07_confirm/fwd_bench.py
---- a/agents/gov07_confirm/fwd_bench.py	2026-12-26 10:07:27.185308308 +0000
-+++ b/agents/gov07_confirm/fwd_bench.py	2026-12-26 10:07:27.187849045 +0000
+--- a/agents/gov07_confirm/fwd_bench.py	2026-12-26 11:22:13.266251796 +0000
++++ b/agents/gov07_confirm/fwd_bench.py	2026-12-26 11:22:13.277079981 +0000
 @@ -48,6 +48,7 @@
  DEFAULT_DATA_SHA256 = dict(E50_FILE='54b94cda4e9aaf96b209b2e1568c20c0e56f57eb809222391b128f39f4c5e4e7',    # agents/s75_continuous_2008_2026/v2_2026-11-21/e50_spliced.csv
                             TD_FILE='eb1b083c4bcda7b30398651bc9fd34e302c7095360e05ae7acdd6a14035e1738',     # raw/ext_ownership/trading_days.txt
@@ -105,8 +106,8 @@ diff -ruN a/agents/gov07_confirm/fwd_bench.py b/agents/gov07_confirm/fwd_bench.p
      tail = [d for d in cal_all if e50_last < d <= a.end]
      if tail:                                                 # 尾端停牌：補進日曆、含息值沿用、標未成交（benchlib 對中段停牌的同一處理）
 diff -ruN a/agents/gov07_confirm/fwd_judge.py b/agents/gov07_confirm/fwd_judge.py
---- a/agents/gov07_confirm/fwd_judge.py	2026-12-26 10:07:27.185394146 +0000
-+++ b/agents/gov07_confirm/fwd_judge.py	2026-12-26 10:07:27.187931611 +0000
+--- a/agents/gov07_confirm/fwd_judge.py	2026-12-26 11:22:13.266414975 +0000
++++ b/agents/gov07_confirm/fwd_judge.py	2026-12-26 11:22:13.277174229 +0000
 @@ -30,7 +30,7 @@
          逾期（評估日後第 10 個交易日之後才執行；有下一年度檔時才能判斷，沒有則記 deadline＝unchecked 並揭露；逾期時統計量照算並揭露，狀態仍記未完成）。
          未完成也算用掉正式判定的一次（9.4），寫入紀錄檔。
@@ -145,8 +146,8 @@ diff -ruN a/agents/gov07_confirm/fwd_judge.py b/agents/gov07_confirm/fwd_judge.p
          rm = pd.Series(list(rate_first.values()), index=pd.PeriodIndex(list(rate_first), freq='M'), dtype=float).sort_index()
          if not rate_first:
 diff -ruN a/agents/gov07_confirm/test_amend.py b/agents/gov07_confirm/test_amend.py
---- a/agents/gov07_confirm/test_amend.py	2026-12-26 10:07:27.185549074 +0000
-+++ b/agents/gov07_confirm/test_amend.py	2026-12-26 10:07:27.188088588 +0000
+--- a/agents/gov07_confirm/test_amend.py	2026-12-26 11:22:13.266658439 +0000
++++ b/agents/gov07_confirm/test_amend.py	2026-12-26 11:22:13.278138138 +0000
 @@ -10,7 +10,7 @@
    a6 前綴檢查：清單只由 AMEND_LOG 導出 → PASS_B；第一個不同日早於所屬日 → FAIL；手寫 --amend → 2；AMEND_LOG 被改 → 2；不給 --forward → FAIL
    a7 新舊並列 amend-replay：PASS_B → old.json＋AMEND_REPLAY_LOG；組裝不含本包 → 2；不得重記；FAIL 細節 → 7
@@ -184,8 +185,8 @@ diff -ruN a/agents/gov07_confirm/test_amend.py b/agents/gov07_confirm/test_amend
      def a9_event_rewrite_same_rows():
          """D-247 B1：上游只改舊日事件檔的換行（列內容相同）→ 不開待補列紀錄、不結案；COMPARE_LOG 只記一列。"""
 diff -ruN a/agents/gov07_confirm/test_judge.py b/agents/gov07_confirm/test_judge.py
---- a/agents/gov07_confirm/test_judge.py	2026-12-26 10:07:27.185604645 +0000
-+++ b/agents/gov07_confirm/test_judge.py	2026-12-26 10:07:27.188142362 +0000
+--- a/agents/gov07_confirm/test_judge.py	2026-12-26 11:22:13.266746772 +0000
++++ b/agents/gov07_confirm/test_judge.py	2026-12-26 11:22:13.278223591 +0000
 @@ -131,7 +131,7 @@
          (self.d / 'params.json').write_text(json.dumps(self.par), encoding='utf-8')
          (self.d / 'calendar.csv').write_text('date\n' + ''.join(d + '\n' for d in days), encoding='utf-8')
@@ -214,8 +215,8 @@ diff -ruN a/agents/gov07_confirm/test_judge.py b/agents/gov07_confirm/test_judge
          def fixture(tag, mutate=None, yrs=(2025, 2026), rates=('2025-11', '2025-12'), revise=None, patch=(), amends=(), asm_amends=None, ruleupds=(), asm_ru=None):
              C = Case(W, tag, days6, rS, rB0, rBV, rate=0.015, h0=1.05, hV=1.2, synthetic=False)
 diff -ruN a/agents/gov07_confirm/test_phase2.py b/agents/gov07_confirm/test_phase2.py
---- a/agents/gov07_confirm/test_phase2.py	2026-12-26 10:07:27.185630660 +0000
-+++ b/agents/gov07_confirm/test_phase2.py	2026-12-26 10:07:27.188169148 +0000
+--- a/agents/gov07_confirm/test_phase2.py	2026-12-26 11:22:13.266789772 +0000
++++ b/agents/gov07_confirm/test_phase2.py	2026-12-26 11:22:13.278256486 +0000
 @@ -512,7 +512,7 @@
          bl = HERE.parents[1] / 'benchmark' / 'benchlib_v14.py'; assert sha(bl) == fwd_bench.BENCHLIB_SHA256
          (B / 'sigma.json').write_text(json.dumps(dict(sigma_star=0.2))); (B / 'sigma2.json').write_text(json.dumps(dict(sigma_star=0.25)))
@@ -236,10 +237,10 @@ diff -ruN a/agents/gov07_confirm/test_phase2.py b/agents/gov07_confirm/test_phas
              receipt(Fr, f'rate_{M}.json', kind='rate', date=M, evidence_sha256='0' * 64 if bad_receipt else sha(src))
 diff -ruN a/agents/gov07_confirm/test_rate_land.py b/agents/gov07_confirm/test_rate_land.py
 --- a/agents/gov07_confirm/test_rate_land.py	1970-01-01 00:00:00.000000000 +0000
-+++ b/agents/gov07_confirm/test_rate_land.py	2026-12-26 10:07:27.188250523 +0000
-@@ -0,0 +1,77 @@
++++ b/agents/gov07_confirm/test_rate_land.py	2026-12-26 11:22:13.280204726 +0000
+@@ -0,0 +1,82 @@
 +#!/usr/bin/env python3
-+"""D-446 ①②：確認題無風險利率改看土地銀行的測試（治理組 GOV07c_RATE_GAP_OPTIONS.txt 第八節「要特別測」1～4）。
++"""D-446 ①②：確認題無風險利率改看土地銀行的測試（治理組 GOV07c_RATE_GAP_OPTIONS.txt 第八節「要特別測」1～4；稽核部 MON_RATE_LAND_CHECK.txt 必改 1）。
 +封存鏈、日 K 全是合成的；利率用央行官方檔（raw/official/cbc_a13rate/20261223/A13Rate.csv，2026-12-23 抓取）轉檔，後面的月份另加合成值。不印任何淨值。
 +用法：python3 -I -B test_rate_land.py <全新的暫存資料夾>"""
 +import csv, gzip, hashlib, io, json, math, re, subprocess, sys, traceback, types
@@ -310,6 +311,11 @@ diff -ruN a/agents/gov07_confirm/test_rate_land.py b/agents/gov07_confirm/test_r
 +    b = gz([X12, X01, (LAND, 11602, '1.725')]); f = S / 'late.csv.gz'; f.write_bytes(b); receipt(F, 'late.json', kind='rate', date='2027-02', evidence_sha256=sha(b), late_seal=True, latest_data_month='2027-02')
 +    sh(*PY, AR, 'rate', '--forward', F, '--month', '2027-02', '--file', f, '--receipt', 'late.json', '--now', '2027-03-05T00:00:00Z'); g, _ = bench(F, 'bl')
 +    assert all((g / x).read_bytes() == (S / 'bA' / x).read_bytes() for x in ('b0050_nav.csv', 'bvol_nav.csv')); return '缺 2027-01 → 停（4）、不留檔；補封後跑得完，和按時封存逐位元組相同'
++def t7_blank_or_dash():
++    for name, v, code in (('blank', '', 2), ('dash', '-', 4)):
++        F, o = chain(name, [('2027-01', gz([(LAND, 11512, v)]), code, {})]); assert not (F / 'inputs/_rate_2027-01').exists() and ('2026-11' in o if code == 2 else '不是數字' in o), (name, o)
++    b = gzip.compress(gzip.decompress(gz([X12])).replace(COL.encode('utf-8'), '別欄'.encode('utf-8')), mtime=0); F, o = chain('nocol', [('2027-01', b, 4, {})]); assert not (F / 'inputs/_rate_2027-01').exists(), o
++    return '土地銀行最新月有列但值空白 → 2；值是「-」→ 4；缺利率欄 → 4；都不留下利率包'
 +ok = bad = 0
 +for k, f in sorted((k, f) for k, f in globals().items() if re.match(r't\d_', k)):
 +    try: print('PASS', k, f(), flush=True); ok += 1
