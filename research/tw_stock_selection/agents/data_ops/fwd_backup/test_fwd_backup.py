@@ -59,6 +59,14 @@ no = ['revenue/REV_VERSIONS.csv', 'inputs/2027-01-29/daily_2027-01-29.csv', 'inp
 for x in ok + no:
     w(P / x, 'x')
 c, out = run('pushlist', '--forward', P); ck('p1 pushlist 只列名單內', c == 0 and set(ok) == {x for x in out.split('\n') if x and not x.startswith('可推')}, out)
+cases = [('inputs/_init/MANIFEST.json', '{"source": "/home/user/somebody-acct/x.csv"}', 3), ('OPS_LOG.csv', 'utc,day,--out /tmp/abc/o,0,', 3), ('AMEND_REPLAY_LOG.csv', 'P,/root/w/old,/root/w/new', 3),
+         ('RULEUPD_REPLAY_LOG.csv', 'P,/home/user/fwdwork/../acct/o', 3), ('receipts/rate_2027-01.json', '{"by":"a.b@example.com"}', 3), ('INPUT_LOG.csv', 'x,~/acct/y', 3),
+         ('inputs/_init/MANIFEST.json', '{"source": "/home/user/fwdwork2/x.csv"}', 3),
+         ('inputs/_init/MANIFEST.json', '{"source": "/home/user/fwdwork/src/x.csv"}', 0), ('receipts/rate_2027-01.json', '{"u":"https://www.example.com/home/data/x.csv","s":"upstream data/universe/daily/a.csv@0af"}', 0)]
+res = []
+for f, txt, want in cases:
+    (P / f).write_text(txt, encoding='utf-8'); r = run('pushlist', '--forward', P, '--path-ok', '/home/user/fwdwork'); (P / f).write_text('x'); res.append((f, r[0], want, 'acct' in r[1]))
+ck('p3 夾帶本機路徑、信箱即停，允許的前綴與網址放行，訊息不印內容', all(g == w and not leak for _, g, w, leak in res), res)
 shutil.copy(H / 'forward.gitignore', P / '.gitignore')
 subprocess.run(['git', 'init', '-q', str(P)], check=True); subprocess.run(['git', '-C', str(P), 'add', '.'], check=True)
 got = set(subprocess.run(['git', '-C', str(P), 'ls-files'], capture_output=True, text=True).stdout.split('\n')) - {''}

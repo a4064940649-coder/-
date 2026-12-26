@@ -33,3 +33,8 @@ for f in raw/twt49u/twse-exright/*/*.csv.gz; do zcat $f | tail -n +2; done | awk
 
 ## 試建時的數字（2026-12-26，止日 2026-12-11，只供對照）
 除權息包內 12,689 列、來源 12,689 列，最後一日都是 2026-12-11。這是資料組自己跑的，不能代替正式那次的簽核。
+
+## 補：建正式基準包以前，先看來源路徑（2026-12-26；乙案 r4）
+
+- [ ] init 用到的每個輸入檔（特別是加權指數檔 taiex_twii.csv）先複製到不含人名、帳號的正式工作資料夾，核 sha256 與原檔相同，再用複本建包。來源路徑會寫進 MANIFEST 與 INPUT_LOG，封存後不能改。
+- [ ] 建完、送核以前跑 `python3 -I -B agents/data_ops/fwd_backup/fwd_backup.py pushlist --forward <F> --path-ok <正式工作資料夾>`，結束碼須為 0；3＝有不准公開的路徑，不得登記使用這一包，換資料夾重建。

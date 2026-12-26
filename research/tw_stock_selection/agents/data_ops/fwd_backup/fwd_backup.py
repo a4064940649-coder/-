@@ -5,7 +5,7 @@
   restore  --bundles 資料夾 --log BACKUP_LOG.csv --out 空資料夾          由各包還原，逐檔核 sha256
            [--from-dir 月包還原出的資料夾 --after 該月最後一個日包名]       先還原月包，再接月底之後的日包（少取很多檔）
   compare  --root 名=資料夾 [--root …] --restored 資料夾                 還原結果與原檔逐檔比對
-  pushlist --forward F                                                  列出可推公開倉庫的檔；名單外的檔只報數量
+  pushlist --forward F --path-ok 前綴 [--path-ok …]                      列出可推公開倉庫的檔；內容若有前綴以外的本機路徑、信箱或疑似金鑰就停
 
 月包＝每月底緊接著當天日包，用同一組 --root、另一個 --store 再跑一次 pack。
 S（本機工作資料夾，放在倉庫外）：bundles/<名>.pNN.json、BACKUP_LOG.csv（每片一列：可公開，只有名稱、大小、雜湊）。
@@ -267,9 +267,25 @@ def cmd_compare(a):
     return f'{len(A)} 檔逐檔相同'
 
 
+ABS = re.compile(r'(?<![\w./:~-])(?:~|/(?:home|root|tmp|Users|mnt|media|opt|srv|var|data|workspace)(?=/))/?[^\s"\',;@]*')
+SECRET = re.compile(r'[\w.+-]+@[\w-]+\.[A-Za-z]{2,}|\b(?:gh[pousr]_|github_pat_|sk-|AKIA|xox[bp]-)[\w-]{8,}|-----BEGIN ')
+
+
+def leaks(text, ok):
+    """回傳內容中不該公開的字樣：不在 ok 前綴內（或含 ..）的本機路徑、信箱、疑似金鑰。"""
+    bad = [m.group(0) for m in ABS.finditer(text) if '/../' in m.group(0) + '/' or not any(m.group(0) == p or m.group(0).startswith(p + '/') for p in ok)]
+    return bad + [m.group(0) for m in SECRET.finditer(text)]
+
+
 def cmd_pushlist(a):
+    pre = [p.rstrip('/') for p in a.path_ok]
+    if any(not re.fullmatch(r'/(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+', p) for p in pre):
+        raise Stop('--path-ok 須是至少兩層的絕對路徑')
     F = Path(a.forward); fs = [p.relative_to(F).as_posix() for p in sorted(F.rglob('*')) if p.is_file()]
     ok = [f for f in fs if any(r.match(f) for r in ALLOW)]
+    hit = [(f, x) for f in ok for x in leaks((F / f).read_text(encoding='utf-8'), pre)]
+    if hit:                                                   # 只印檔名與筆數，不印內容（畫面紀錄也可能被轉貼）
+        raise Stop(f'{len({f for f, _ in hit})} 個檔含不准公開的路徑或字樣，全部不推：{sorted({f for f, _ in hit})[:5]}', 3)
     print(f'可推 {len(ok)} 檔、不推 {len(fs) - len(ok)} 檔', file=sys.stderr)
     return '\n'.join(ok)
 
@@ -280,7 +296,7 @@ def main(argv=None):
     p.add_argument('--allow-rewrite', action='store_true'); p.add_argument('--allow-missing', action='store_true')
     p = s.add_parser('restore'); p.add_argument('--bundles', required=True); p.add_argument('--log', required=True); p.add_argument('--out', required=True); p.add_argument('--from-dir'); p.add_argument('--after')
     p = s.add_parser('compare'); p.add_argument('--root', action='append', required=True); p.add_argument('--restored', required=True)
-    p = s.add_parser('pushlist'); p.add_argument('--forward', required=True)
+    p = s.add_parser('pushlist'); p.add_argument('--forward', required=True); p.add_argument('--path-ok', action='append', default=[])
     a = ap.parse_args(argv)
     try:
         print(globals()['cmd_' + a.c](a)); return 0
