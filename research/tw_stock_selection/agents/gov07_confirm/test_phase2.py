@@ -8,6 +8,7 @@ A1～A7、S1～S17、D-220 ③④（2026-12-21）：p20 加年度檔（兩所公
   沒有 0050 列須 MON 收件（S1）；p21 加休市日的除息事件順延與 e50_step 單元測試；p22 加興櫃略過、未知市場拒絕、空快照；p24 加補列收件檔（S16）與執行條件（S17）；
   p25 改為寫死 benchlib 雜湊（不再由命令列給）、加位元組碼投毒、延伸檔規則與正式模式、尾端與中段 0050 停牌（甲、乙窗）。
 R1～R7 中的 R2、R3、R5、R7（2026-12-22，D-232）：p20 加補記日上游有日 K（7）、補記 commit 時間早於最後封存包（7，D-233 T1）、年中新增交易日（7）、0050 事件三邊界（記缺 4）；p26 加 fwd_prefix 的 git 環境，以及 fwd_archive、fwd_events 讀上游 clone 不套用 refs/replace。
+D-429（2026-12-26）：p22 加訊號日當天台北 20:00 首見的一家須收；加 p27 首見檔名時區（檔名是台北時間）：訊號日 21:59、22:00 收、22:01 不收、首見後 2 小時的更正取更正值、跨日檔名。
 對應：p20＝封存鏈與收件條件（設計書 T6）；p21＝T10 的合成版；p22＝T7、T20；p23＝正式格式組裝＋進入點＋SEALED_LOG；p24＝T5、T19；p25、p26＝T9、T21 的合成部分。"""
 import sys, os, csv, gzip, json, shutil, hashlib, argparse, subprocess, time
 from pathlib import Path
@@ -338,6 +339,9 @@ def main():
         assert not any(c in truth['part1'] for _, c in s3), 'part＝1 的公司進了快照'
         lt = next((k, v) for k, v in SC.items() if isinstance(v, dict) and v.get('type') == 'REV_LATE')
         assert ('2027-02', lt[0]) not in s2 and ('2027-02', lt[0]) in s3, '遲報：當月不用、之後的月份看得到'
+        ev = truth['signal_day_evening']; ea = next(r for r in led if r['month'] == ev['month'] and r['code'] == ev['code'])
+        assert sigs[ev['day']] == ev['month'] and ea['upstream_utc'] == f'{ev["day"]}T12:00:00Z', ea                    # D-429：檔名台北 20:00＝12:00Z
+        assert (ev['month'], ev['code']) in snap(ev['month']), '訊號日台北 20:00 首見的公司沒進當月快照'
         metas = {m: jload(FW / 'inputs' / d / f'rev_snap_{m}.meta.json') for d, m in sigs.items()}
         assert all(x['batch_status'] == 'complete' and x['read'] == 'A' for x in metas.values())
         assert all(x['cutoff_utc'] == f'{d}T14:00:00Z' and x['receipt_deadline_utc'] == f'{d}T14:30:00Z' and x['signal_day'] == d
@@ -709,7 +713,39 @@ def main():
         return ('R1 追加：上游 clone 加 refs/replace → fwd_archive.blob、fwd_events.repo_files 讀到的仍是原物件；R5：環境設 GIT_DIR 指向誘餌倉庫、日 K 倉庫加 refs/replace → fwd_prefix.reappear 都不受影響；'
                 f'R2（p20）：補記日上游有日 K → 7；T1（p20）：補記 commit 早於最後封存包的上游 commit → 7；R7（p20，{shared["r7r3"][0]}）：上游有年度檔以外的交易日 → 7；R3（p20）：{"、".join(shared["r7r3"][1])} → 記缺 4、不當掉；參考價取整的一拆四照收')
 
-    for fn in (p20_archive_chain, p21_events_and_e50, p22_revenue_ledger_and_snapshots, p23_assemble_archive_and_entry, p24_prefix_three_levels, p25_bench, p26_d232_prefix_git_env):
+    def p27_seen_filename_timezone():
+        """D-429：首見檔名是台北時間。以小型合成上游走 ingest → snapshot → arrival。"""
+        U, L = S / 'tz_up', S / 'tz_led'; sd = '2027-01-12'; HH = 'stock_id,market,part,revenue\n'; bad = []
+        def commit_files(files, date):
+            for nm, body in files.items():
+                (U / nm).parent.mkdir(parents=True, exist_ok=True); (U / nm).write_text(body, encoding='utf-8')
+            env = dict(fwd_inputs.GIT_ENV, GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
+            for c_ in ([] if (U / '.git').is_dir() else [['init', '-q']]) + [['add', '-A'], ['commit', '-q', '-m', 'x']]:
+                subprocess.run(['git', '-c', 'gc.auto=0', '-C', str(U), *c_], env=env, check=True, capture_output=True)
+        sn = 'data/meta/revenue_seen/2026-12/'
+        # 1001：01-11 台北 12:00 首見 100，台北 14:00（06:00Z）彙總表更正為 200；1002：跨日檔名，01-11 台北 04:02＝01-10 20:02Z
+        commit_files({sn + '2027-01-11T040214_first.csv': HH + '1002,sii,0,102\n', sn + '2027-01-11T120000.csv': HH + '1001,sii,0,100\n',
+                      'data/mops/revenue_hist/2026-12_twse.csv': 'stock_id,當月營收\n1001,200\n1002,102\n'}, '2027-01-11T06:00:00Z')
+        fwd_revenue.ingest(U, 'HEAD', L, '2026-11', '2027-01-11T06:10:00Z')
+        commit_files({sn + f'{sd}T215900.csv': HH + '1003,sii,0,103\n', sn + f'{sd}T220000.csv': HH + '1004,sii,0,104\n', sn + f'{sd}T220100.csv': HH + '1005,sii,0,105\n'}, f'{sd}T14:05:00Z')
+        fwd_revenue.ingest(U, 'HEAD', L, '2026-11', f'{sd}T14:10:00Z')
+        (S / 'tz_base.csv').write_text('month,market,code,name,revenue_k_twd\n2026-11-01,sii,1001,,1.0\n', encoding='utf-8')
+        m = fwd_revenue.snapshot(L, S / 'tz_base.csv', '2026-12', sd, S / 'tz_out', now=f'{sd}T14:20:00Z')
+        got = {r['code']: r['revenue_k_twd'] for r in rows(S / 'tz_out' / 'rev_snap_2026-12.csv') if r['month'][:7] == '2026-12'}
+        led = {(r['code'], r['kind']): r['upstream_utc'] for r in rows(L / 'REV_VERSIONS.csv')}
+        ar = fwd_revenue.arrival(U / 'data/meta/revenue_seen', '2026-12', f'{sd}T14:00:00Z')
+        for nm, a_, b_ in (('訊號日台北 21:59 要收', got.get('1003'), '103.0'), ('台北 22:00 整要收', got.get('1004'), '104.0'), ('台北 22:01 不收', got.get('1005'), None),
+                           ('截止後家數', m['n_current_after_cutoff'], 1), ('首見後 2 小時更正取更正值', got.get('1001'), '200.0'),
+                           ('跨日檔名', led[('1002', 'seen')], '2027-01-10T20:02:14Z'), ('提交時間不動', led[('1001', 'hist')], '2027-01-11T06:00:00Z'),
+                           ('iso 檔名', fwd_revenue.iso('2026-10-13T040214'), '2026-10-12T20:02:14Z'), ('iso 帶 Z 不動', fwd_revenue.iso('2026-10-13T04:02:14Z'), '2026-10-13T04:02:14Z'),
+                           ('iso 帶 +08:00', fwd_revenue.iso('2026-10-13T04:02:14+08:00'), '2026-10-12T20:02:14Z'),
+                           ('arrival 截止後', (ar['n_part0_before_cutoff'], ar['n_part0_after_cutoff']), (4, 1))):
+            if a_ != b_:
+                bad.append(f'{nm}：得 {a_}、應為 {b_}')
+        assert not bad, '；'.join(bad)
+        return '首見檔名當台北時間換成 UTC：訊號日 21:59、22:00 收、22:01 不收；首見後 2 小時的更正取更正值；台北 04:02＝前一日 20:02Z；提交時間與帶時區的時戳不動；arrival 同一口徑'
+
+    for fn in (p20_archive_chain, p21_events_and_e50, p22_revenue_ledger_and_snapshots, p23_assemble_archive_and_entry, p24_prefix_three_levels, p25_bench, p26_d232_prefix_git_env, p27_seen_filename_timezone):
         test(fn)
     nfail = sum(1 for r in RESULTS if r[1] == 'FAIL')
     print(f'\n彙總：{len(RESULTS) - nfail} PASS、{nfail} FAIL')

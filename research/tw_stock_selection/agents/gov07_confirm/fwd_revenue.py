@@ -5,7 +5,7 @@
 一、版本帳 REV_VERSIONS.csv（只追加；同一（月份、市場、代號）每個版本一列）
     欄位 month,market,code,part,revenue_k_twd,kind,upstream_utc,received_utc,source_path,source_blob
     kind＝seen：上游 data/meta/revenue_seen/<月>/<時戳>.csv 逐批檔的一列（該批新看到的公司；欄位 stock_id,market,part,revenue）。
-                upstream_utc＝檔名時戳（上游抓取時刻，UTC）。
+                upstream_utc＝檔名時戳（上游抓取時刻；檔名是台北時間，換成 UTC 後記入；D-429）。
     kind＝hist：上游 data/mops/revenue_hist/<月>_<twse|tpex>.csv（該月彙總表，上游會重抓）中，「當月營收」與版本帳內該格最新值不同的列＝更正值。
                 upstream_utc＝被收件的那個上游 commit 的時間；part 沿用該格 seen 列的值（彙總表沒有 part 欄）。
                 （S15：不是實際帶入更正的那個 commit 的時間——兩次收件之間隔了幾個 commit 時時戳偏晚，方向保守：更正值較晚才被採用。）
@@ -60,8 +60,8 @@ class RevError(Exception):
 def iso(s):
     """各種寫法 → 'YYYY-MM-DDTHH:MM:SSZ'（UTC）。"""
     s = s.strip()
-    if len(s) == 17 and s[10] == 'T' and ':' not in s:              # 檔名時戳 2026-10-13T040214
-        s = f'{s[:13]}:{s[13:15]}:{s[15:17]}Z'
+    if len(s) == 17 and s[10] == 'T' and ':' not in s:              # 檔名時戳 2026-10-13T040214＝台北時間（D-429）
+        s = f'{s[:13]}:{s[13:15]}:{s[15:17]}+08:00'
     d = dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
     if d.tzinfo is None:
         raise RevError(f'時戳沒有時區：{s}')

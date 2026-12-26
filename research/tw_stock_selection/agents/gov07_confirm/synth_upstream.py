@@ -8,7 +8,8 @@
   <out>/init_src/      建基準輸入包用的「登記時各檔」：twt49u/<年>/<年-月>.csv.gz、reduce.csv、deadline/、e50/（etf_0050_tr.csv 與 etf_0050_events.csv，
                        以 fwd_events.e50_step 自日 K 與事件算出）、taiex_twii.csv、REV_BASE.csv、calendar.csv
   <out>/TRUTH.json     測試用的情境：更正值（哪一家、哪個月、哪一天改、前後值）、part＝1 的代號、遲報
-另外加的情境（合成包本身沒有）：一家公司 2027-02 營收在 2027-03-22 被上游彙總表更正（讀法甲測試）；兩個 part＝1（外國公司）代號；一批逐批檔整批重列（同值）；
+另外加的情境（合成包本身沒有）：逐批檔名時戳＝首見日台北 20:00（上游檔名是台北時間；D-429：20:00 介於 14:00 與 22:00，把檔名誤當 UTC 就會把訊號日當天的批次排除）；
+  2027-04 營收有一家改在訊號日當天台北 20:00 才首見（合成包的快照本來就含這一家，成員不變）；一家公司 2027-02 營收在 2027-03-22 被上游彙總表更正（讀法甲測試）；兩個 part＝1（外國公司）代號；一批逐批檔整批重列（同值）；
   （A3）每個月另有 <月>_esb.csv 興櫃彙總表、第一批逐批檔多一列 rotc（興櫃）；
   （A1、A5）合成的 2027 年證交所與櫃買開休市公告（init_src/holiday/；臨時休市日 CLOSURE_DAY 不列為休市＝排定開市），
        CLOSURE_DAY 當天上游有除權息事件檔（0050 除息與一檔個股除息），沒有日 K——測試臨時休市補記與事件順延；
@@ -19,7 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import fwd_events, fwd_inputs                               # noqa: E402
+import fwd_events, fwd_inputs, fwd_revenue                               # noqa: E402
 
 ENV = fwd_inputs.GIT_ENV
 CLOSURE_DAY = '2027-06-09'                                  # 合成的臨時休市日（合成日曆本來就沒有這一天；年度檔把它列為開市）
@@ -117,11 +118,16 @@ def main():
     part1 = {'9801': 'sii', '9802': 'otc'}
     led = [r for r in ledger]
     months = sorted({r['month'][:7] for r in led})
+    ext = {r['rev_month']: r['actual_deadline'] for r in rd(PACK / '_init' / 'deadline_exceptions.csv') if r['apply'].strip() == '1'}
+    sd4 = fwd_revenue.signal_day(days, '2027-04', ext)                                           # D-429：訊號日當天傍晚才首見的一家
+    sde = next((r for r in led if r['month'][:7] == '2027-04' and r['market'] == 'sii' and r['first_seen_date'] < sd4), None) if sd4 else None
+    if sde:
+        sde['first_seen_date'] = sd4
     fix = next(r for r in led if r['month'][:7] == '2027-02' and r['market'] == 'sii')          # 被更正的那一格
     fix_day = '2027-03-22'; fix_new = f'{float(fix["revenue_k_twd"]) * 1.5:.0f}'
     relist_day = None
     truth = dict(correction=dict(month='2027-02', market='sii', code=fix['code'], old=fix['revenue_k_twd'], new=f'{float(fix_new):.1f}', upstream_day=fix_day),
-                 part1=part1, relisted_batch=None, closure=truth_closure)
+                 part1=part1, relisted_batch=None, signal_day_evening=(dict(month='2027-04', code=sde['code'], day=sd4) if sde else None), closure=truth_closure)
 
     def write(rel, text):
         p = UP / rel; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(text, encoding='utf-8')
@@ -137,7 +143,7 @@ def main():
             write(f'data/universe/reduce/{d}.csv', 'date,stock_id,pre_close,ref_price,reason\n' + ''.join(','.join(r) + '\n' for r in rdc[d]))
 
     def put_revenue(lo, hi):
-        """首見日在 (lo, hi] 的列：各出一個逐批檔（檔名時戳＝首見日 02:00 UTC），並重寫該月彙總表。"""
+        """首見日在 (lo, hi] 的列：各出一個逐批檔（檔名時戳＝首見日台北 20:00＝12:00Z），並重寫該月彙總表。"""
         nonlocal relist_day
         new = [r for r in led if lo < r['first_seen_date'] <= hi]
         by = {}
@@ -148,11 +154,11 @@ def main():
             rows = [(r['code'], r['market'], '0', f'{float(r["revenue_k_twd"]):.0f}') for r in rs]
             if first:
                 rows += [(c, mk, '1', '12345') for c, mk in sorted(part1.items())] + [('7777', 'rotc', '0', '999')]     # A3：興櫃列
-            write(f'data/meta/revenue_seen/{m}/{fs}T020000{"_first" if first else ""}.csv', 'stock_id,market,part,revenue\n' + ''.join(','.join(x) + '\n' for x in rows))
+            write(f'data/meta/revenue_seen/{m}/{fs}T200000{"_first" if first else ""}.csv', 'stock_id,market,part,revenue\n' + ''.join(','.join(x) + '\n' for x in rows))
             if m == '2027-03' and relist_day is None and not first:                       # 整批重列（同值）
                 relist_day = fs
-                write(f'data/meta/revenue_seen/{m}/{fs}T030000.csv', 'stock_id,market,part,revenue\n' + ''.join(','.join(x) + '\n' for x in rows))
-                truth['relisted_batch'] = f'{m}/{fs}T030000.csv'
+                write(f'data/meta/revenue_seen/{m}/{fs}T210000.csv', 'stock_id,market,part,revenue\n' + ''.join(','.join(x) + '\n' for x in rows))
+                truth['relisted_batch'] = f'{m}/{fs}T210000.csv'
         for m in sorted({k[0] for k in by} | ({'2027-02'} if lo < fix_day <= hi else set())):
             for mk, name in (('sii', 'twse'), ('otc', 'tpex')):
                 cur = [r for r in led if r['month'][:7] == m and r['market'] == mk and r['first_seen_date'] <= hi]
