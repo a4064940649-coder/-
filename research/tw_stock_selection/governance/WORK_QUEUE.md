@@ -33,7 +33,7 @@
 - [ ] B 成績單 3 個缺口寫程式（D-447 ③；規格 agents/trading/fill_cost/SCORECARD_SPEC.md r2）：先和策略研究員對過；排在利率程式重鎖與 1/12 換股準備之後；正式結論那一段不動、既有 14 項測試照過；先送稽核部核、總監准才換上
 - [ ] A 央行利率檔 12-29、01-11 各抓一次，抓完回報（D-444 ②）— agents/data_ops/READY_CBC_RATE.md；登記前檢查清單 PRE_REG_CHECK.md — agents/data_ops/rev_base/TRIAL_LOG.md
 - [ ] A 01-19 台北 22:00 後正式建營收基準檔（D-437 ②）
-- [ ] B 確認題稽核前缺件：逐行對照表現行行號（01-08）、基準輸入包試建與利率封包演練（01-12）
+- [x] B 確認題稽核前缺件：逐行對照表現行行號（01-08）、基準輸入包試建與利率封包演練（01-12） — agents/data_ops/rev_base/PRE_AUDIT_FILL_20261226.md：三件走通，送稽核部核；正式利率包仍缺土地銀行 2026-12 的值
 - [x] B 確認題營收程式時區更正（D-429 ①）— agents/gov07_confirm/TZ_FIX_20261226.md，待稽核部核；重鎖雜湊等總監決策列
 - [ ] B 每月成績單程式的 3 個缺口（D-447 ③）：照 agents/trading/fill_cost/SCORECARD_SPEC.md r2 第三節改 fill_ratio_export.py（自讀官方日 K 補並核對開盤價；加算 C、D、E 與金額加權；多讀 exec_log.csv 算沒成交與部分成交），不改 owner_fills.py、不動正式結論那一段。規格差異稽核部已核過（468652ec3），開始前先和策略研究員對過；排在利率程式重鎖與 1/12 換股準備之後，1/13 前沒完成不影響紀錄；寫完送稽核部，總監准許才換上
 - [ ] C make_list.py 說明文字的截止例子（1/13 後改）

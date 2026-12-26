@@ -59,9 +59,10 @@ isup(){ [ "$(git -C "$R" rev-parse --show-toplevel)" = "$(realpath "$R")" ] && [
 G="git -C $R -c gc.auto=0 -c fetch.negotiationAlgorithm=noop"                                     # 下一行 01-19 22:00 以後才跑；不可用 --depth=1，22:00 後若有新提交會找不到前一個
 isup && echo 是上游 && $G fetch -q --no-tags --shallow-since=2027-01-10 origin main && $G update-ref refs/heads/main FETCH_HEAD; echo "更新結束碼 $?"   # 沒印「是上游」或不是 0 就停，後面都不跑
 python3 -I -B agents/data_ops/rev_base/build_rev_base.py --upstream $R --out $O/revbase          
+I=$O/src   # 所有輸入先複製到這裡並核 sha256（做法照 rehearse_real_init.py 第 1 步；資料夾名不得含人名、帳號）；<到止日的開市日檔> 也放這裡
 python3 -I -B agents/gov07_confirm/fwd_archive.py init --forward <正式封存目錄> --upstream $R --commit <提交> --init-end <止日> --calendar <到止日的開市日檔> \
-  --twt49u-dir raw/twt49u/twse-exright --reduce-csv raw/twse_reduce/twse_reduce_events.csv --deadline-dir raw/rev_deadline_exceptions \
-  --e50-dir raw/e50_tr_official --twii /home/user/jonatw/finlab-txd/data/raw/taiex_twii.csv --rev-base $O/revbase/REV_BASE.csv
+  --twt49u-dir $I/twse-exright --reduce-csv $I/twse_reduce_events.csv --deadline-dir $I/rev_deadline \
+  --e50-dir $I/e50 --twii $I/taiex_twii.csv --rev-base $O/revbase/REV_BASE.csv
 wc -l <正式封存目錄>/inputs/_init/twt49u.csv; tail -1 <正式封存目錄>/inputs/_init/twt49u.csv      # 不能只有 1 行
 ```
 開市日檔第一行是 date，其後每行一天，最後一天等於止日。0050 含息、除權息、減資三份封存要先更新到止日。
