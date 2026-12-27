@@ -11,7 +11,7 @@
 - 本檔只是索引，不是規則。規則以各檔原文與 governance/DECISIONS.md 的生效列為準。
 - 雜湊會隨檔案追加而變；引用時請重新實測。
 
-**製表時帳尾**：序 459（CORR-LONG-S57）、正式 N 6,860、N_upper 16,138（已知下界）；trial_registry.csv sha256 d111bc6ae0df…。
+**製表時帳尾**：序 460（S-ROUND100 登記列）、正式 N 6,892、N_upper 16,170（已知下界）；trial_registry.csv sha256 77c609c1027d…。
 
 **讀法**：
 - 標「**現行**」的才是要遵守或引用的版本。
@@ -40,9 +40,9 @@
 ## 二、帳本與帳本操作
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | d111bc6ae0df | — |
-| `governance/registry_chain.txt` | 帳本逐列鏈式雜湊 | **現行** | 2c1bc569b825 | — |
-| `governance/FREEZE.sha256` | 帳本前綴與鏈的錨點（累加凍結） | **現行** | 9be378a58d54 | — |
+| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | 77c609c1027d | — |
+| `governance/registry_chain.txt` | 帳本逐列鏈式雜湊 | **現行** | 5eaaa1ec808e | — |
+| `governance/FREEZE.sha256` | 帳本前綴與鏈的錨點（累加凍結） | **現行** | b45ac1228566 | — |
 | `governance/gov03_registry.py` | 帳本程式：append_rows、verify、tail() | **現行**（不改） | 2e87bd1600ea | — |
 | `governance/gov03_freeze.py` | 凍結程式：每次追加後執行 | **現行**（不改） | 33f363584911 | — |
 | `governance/GOV03_OPS_NOTE.txt` | 帳本操作附註：對帳備註每列必寫全形「N_upper：a→b」、入帳程序、檢查程式 | **現行**（D-337 ②） | 4e4176c43ada | — |
@@ -54,7 +54,7 @@
 ## 三、驗證窗紀錄
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/VALIDATION_WINDOW_LOG.md` | 各期間被哪些題目、以何種用法用過（W1、W2、R2008、S-SURV、N07b…）；檔頭有資料版本說明段與兩個舊雜湊 | **現行**（只增不刪；新表格帶資料版本欄） | 7a20878f7368 | — |
+| `governance/VALIDATION_WINDOW_LOG.md` | 各期間被哪些題目、以何種用法用過（W1、W2、R2008、S-SURV、N07b、S-ROUND100…）；檔頭有資料版本說明段與兩個舊雜湊 | **現行**（只增不刪；新表格帶資料版本欄） | 41f44abc0d3a | — |
 
 ## 四、各題的試驗數文件與入帳列
 
@@ -64,7 +64,7 @@
 | `governance/R2008_REGISTRY_ROW_DRAFT.txt` | R2008 入帳列草稿 | 已入帳＝帳本序 397（以帳本為準） | 2bbb4fe6b886 | — |
 | `governance/N07B_REGISTRY_ROW_DRAFT.txt` | N07b 入帳列草稿 | 已入帳＝帳本序 405（以帳本為準） | a345da03ab0d | — |
 | `governance/N07B_A7_LOTS_TRIALS.txt` | N07b「籃子張數不動」重算的試驗數意見 r2（D-465 A7、D-466；正式 N +0、N_upper +8，序 405 另補 +2，合計 +10）與擬列 | 稽核部已核（3eb6df652）；未入帳，帳本解凍後入 | 68c9035efe85 | — |
-| `governance/SROUND100_TRIALS.txt` | S-ROUND100（股數湊成 100 股的倍數）試驗數與入帳時點意見 r3（D-470、D-471；正式 N +32、N_upper +32，獨立複核另計）與擬列 | 稽核部已核；未入帳 | ed5b83b08786 | — |
+| `governance/SROUND100_TRIALS.txt` | S-ROUND100（股數湊成 100 股的倍數）試驗數與入帳時點意見 r3（D-470、D-471；正式 N +32、N_upper +32，獨立複核另計）與擬列（已入帳序 460；入帳程式 SROUND100_append.py） | 稽核部已核；已入帳 | ed5b83b08786 | — |
 | `governance/DATAVER-REV-N0_DRAFT.txt` | DATAVER-REV-N0 樣板與登記列草稿 | 已入帳＝帳本序 390；實際說明檔見第五節 | 24af221750ae | — |
 | `governance/R2008_DIV_SENS_TRIALS.txt` | R2008 除權息與 V_MASK 敏感度的試驗數 | 已裁（D-316） | 72a0b2b2332f | — |
 | `governance/R2008_STRESS_TRIALS.txt` | R2008 壓力情境試驗數（序 401） | 有補充，須連同 ERRATA 讀 | f9f8b6823bd0 | 由 ERRATA 補充 |
@@ -158,7 +158,7 @@
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 4e49f5f47e6e | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 201c2225f007 | — |
 | `governance/WORK_QUEUE_ARCHIVE.md` | 工作佇列移出的已完成項目（每週） | 現行；只增列 | 19f9232720bc | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | 4ee1427cca0f | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
