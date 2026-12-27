@@ -47,7 +47,8 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [x] A N07b「籃子張數不動」重算該計多少試驗（D-465 A7）— governance/N07B_A7_LOTS_TRIALS.txt r2（正式 N +0、N_upper +8，序 405 另補 +2，合計 +10；D-466），待稽核部核差異；核過前策略端與獨立複核不得執行；帳本解凍後才入帳，且要早於 validate.py
+- [x] A N07b「籃子張數不動」重算該計多少試驗（D-465 A7）— governance/N07B_A7_LOTS_TRIALS.txt r2（正式 N +0、N_upper +8，序 405 另補 +2，合計 +10；D-466），已核（稽核部 3eb6df652）；執行仍待第五輪審查與總監執行決策列
+- [ ] B N07b 試驗數 +10 入帳（D-466 ③）：確認題登記完成、帳本解凍後，照 governance/N07B_A7_LOTS_TRIALS.txt 第六節擬列；核對檔雜湊用 94b1fdab71b0；要早於 validate.py
 - [ ] A 等產品擁有者回覆 governance/OWNER_CONFIRM_REPLY_20270106.md（1/15 前；1/22 登記的硬條件 H1；回覆要在定版前，未回覆不算同意）
 - [ ] B 確認題 1/22 登記倒數表逐項追（最早的硬條件 1/8）— r4 第十節稽核部已核；r5 新增第十一節（營收檔名時區，要總監裁）；下一步：規則文字檔營收一節 01-05、明講清單數字換最新帳尾於 01-06 前
 - [ ] B MIX-05 新版規格（改讀另一個日曆檔）：協助策略研究員起草，9 項條件見 governance/TRADING_DAYS_UPDATE_IMPACT.txt 第八節（建議 02-05 前）；條件部分草稿 r3：governance/MIX05_NEWVER_CALENDAR_DRAFT.txt，稽核部已核；規格全文待寫，程式由資料組寫（D-458 ①）
