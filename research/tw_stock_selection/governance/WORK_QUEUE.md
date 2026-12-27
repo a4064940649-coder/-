@@ -15,6 +15,9 @@
 ## 佇列（做完打勾並寫 commit；自己往下加；已完成且核過的每週移到 governance/WORK_QUEUE_ARCHIVE.md，原文不改）
 
 ### 資料組
+- [x] A 每月檢核 X3 加進 RUNBOOK_2027-01-12 第 8a 段後面，當晚通知總監 — 待稽核部核差異
+- [ ] A **1/8（五）**：查 2026-12 月營收申報期限有沒有延長，第 1 次 — agents/data_ops/READY_REV_DEADLINE.md
+- [ ] A **1/12（二）**：同上，第 2 次（出名單前、第一輪做完後）；有延長就不出名單，立刻報總監
 - [x] A N07b 面板用新封存重建比對（D-481 ②）— 相同；agents/data_ops/n07b_panel/N07B_PANEL_REBUILD.md，待稽核部核
 - [x] A 缺資料補齊，不連網部分（D-477）— 減資 agents/data_ops/dataver/DIV-U2、下市公司季營收估計 REV-E1（只是估計）、A8 名單對帳、DATA_GAPS_OPEN.md 現況；待稽核部核，核過前不得用於回測
 - [ ] A 缺資料補齊，連網部分（D-477、D-478）— agents/data_ops/CHANNELS_20261227.md 第三節；競價拍賣 AUCTION_4CHECKS.md（12-28 的 06:30 不探測證交所，D-479 ②）；另查證交所、櫃買資料產品的內容與價格（D-479 ③）
