@@ -24,6 +24,16 @@ def code_sha():
     return {f: hashlib.sha256((HERE / f).read_bytes()).hexdigest() for f in CODE}
 
 
+MISSING = [('2023-04-14', '2731', 169.0)]      # D-473：參考檔唯一准缺的一筆，169.00＝官方日 K 開盤價
+
+
+def check_open(buys, ref):
+    """買進 [(日期, 代號, 開盤價)] 對參考檔：有的逐筆相同；沒有的必須剛好是 MISSING 那一筆、價格也相同（D-473）。"""
+    miss = [x for x in buys if x[:2] not in ref]
+    bad = [x for x in buys if x[:2] in ref and not abs(ref[x[:2]] - x[2]) <= 1e-9]
+    return dict(n=len(buys), n_same=len(buys) - len(miss) - len(bad), missing=miss, different=bad, ok=miss == MISSING and not bad)
+
+
 class Data:
     def __init__(self):
         self.P, self.U, rt = L.load()
@@ -65,7 +75,5 @@ def precheck(D):
     std = ctl[STARTS[0]][2]
     assert (std[0]['shift'], std[0]['mult']) == (0, 1.0)
     buys = [(str(P.IDX[f['t']].date()), str(P.COLS[f['j']]), f['open']) for f in std[1]['fills'] if P.IDX[f['t']].year >= 2021]
-    miss = [x for x in buys if x[:2] not in ref]
-    bad = [x for x in buys if x[:2] in ref and abs(ref[x[:2]] - x[2]) > 1e-9]
-    c = dict(n=len(buys), n_missing=len(miss), n_different=len(bad), missing=miss[:5], different=bad[:5], ok=bool(buys) and not miss and not bad)
+    c = check_open(buys, ref)
     return dict(a=a, b=b, c=c, ok=a['ok'] and b['ok'] and c['ok']), ctl

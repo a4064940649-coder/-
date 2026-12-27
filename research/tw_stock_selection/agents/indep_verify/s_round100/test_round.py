@@ -180,6 +180,25 @@ class Judge(unittest.TestCase):
         self.assertEqual([J.few(k, t) for k in ('A100', 'A200', 'B200', 'A無', 'C10')], [True, False, False, True, False])
 
 
+class Reference(unittest.TestCase):
+    def test_only_the_one_ruled_row_may_be_missing(self):
+        sys.modules.setdefault('r109lib', types.ModuleType('r109lib'))        # 測試不載入真實資料
+        import base as B
+        one = ('2023-04-14', '2731', 169.0)
+        ref = {('2021-01-13', '1533'): 50.0, ('2022-05-05', '2317'): 100.5}
+        full = [('2021-01-13', '1533', 50.0), one, ('2022-05-05', '2317', 100.5)]
+        self.assertTrue(B.check_open(full, ref)['ok'])
+        self.assertEqual(B.check_open(full, ref)['n_same'], 2)
+        for bad in ([full[0], full[2]],                                         # 少
+                    full + [('2024-01-02', '1101', 30.0)],                      # 多
+                    [full[0], ('2023-04-14', '1519', 97.7), full[2]],           # 換一筆
+                    [full[0], ('2023-04-14', '2731', 169.5), full[2]],          # 缺的那筆價格不同
+                    full + [one], [],
+                    [('2021-01-13', '1533', 50.05), one, full[2]],              # 有的那筆價格不同
+                    [('2021-01-13', '1533', math.nan), one, full[2]]):
+            self.assertFalse(B.check_open(bad, ref)['ok'])
+
+
 class Runner(unittest.TestCase):
     def test_gate(self):
         sha = 'ab' * 32
