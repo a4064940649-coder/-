@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S-ROUND100 盲算引擎（獨立複核）。simulate_round＝agents/r109_replicate_s108/r109lib.py 的 simulate_lot 逐行複製，
-只在買進股數算出來之後多一個湊整百股的掛鉤（rule）；rule=None 時與原函式逐筆相同（test_round.py 驗）。賣出不動。
-沒有打開 agents/s_round100/ 下的任何 .py 與結果檔。8 種湊法照 DECISIONS D-470 ③；登記核過後逐條再對，有出入以登記為準。"""
+只在原股數全部算完（含不足一半不買）之後多一個湊整百股的掛鉤（rule）；rule=None 時與原函式逐筆相同（test_round.py 驗）。賣出不動。
+沒有打開 agents/s_round100/ 下的任何 .py 與結果檔。8 種湊法照 DECISIONS D-470 ③，細節照稽核部轉述的登記 v1 條文；登記定版後逐條再對，以定版為準。"""
 import math
 import sys
 from dataclasses import dataclass
@@ -12,37 +12,33 @@ import pandas as pd
 
 @dataclass(frozen=True)
 class Rule:
-    """mode：up＝無條件進位、near＝四捨五入（剛好 50 股進位；變 0 股時照原股數）、up10＝多買不超過原股數一成才進位。
-    cap＝股價上限（元，等於上限可以湊；None＝無上限）。以下三項 D-470 沒寫明，等登記：
-    price_at＝拿哪個股價比上限；unit＝付不起時每次減幾股；cap_floor＝碰到 5% 成交值上限時是否也取整百。"""
+    """mode：up＝無條件進位、near＝四捨五入（剛好一半進位；變 0 股時照原股數）、up10＝多買不超過原股數一成才進位。
+    cap＝股價上限（元，剛好等於可以湊；None＝無上限），比的是訊號日收盤（當天沒成交用最近一次成交日收盤）。
+    lot＝湊整單位，預設 100 股；預留給「固定規模」那一組（100 × 帳戶倍數），換算條文等登記定版。"""
     mode: str
     cap: float = None
-    price_at: str = 'signal_close'
-    unit: int = 100
-    cap_floor: bool = True
+    lot: int = 100
 
     def __post_init__(self):
-        assert self.mode in ('up', 'near', 'up10') and self.price_at in ('signal_close', 'open') and self.unit in (1, 100)
+        assert self.mode in ('up', 'near', 'up10') and isinstance(self.lot, int) and self.lot > 0
 
     def apply(self, sh, price):
-        if not (math.isfinite(price) and price > 0):
-            raise ValueError('沒有股價可比')
-        if self.cap is not None and price > self.cap + 1e-9:
+        """原股數 sh → 想買的股數（還沒看錢與 5% 上限）。從來沒有收盤價：照原股數。"""
+        if not (math.isfinite(price) and price > 0) or (self.cap is not None and price > self.cap + 1e-9):
             return sh
-        up = -(-sh // 100) * 100
+        n = self.lot
+        up = -(-sh // n) * n
         if self.mode == 'near':
-            return (sh + 50) // 100 * 100 or sh
+            return (2 * sh + n) // (2 * n) * n or sh
         if self.mode == 'up10' and (up - sh) * 10 > sh:
             return sh
         return up
 
-    def cut(self, mx, sh0):
-        """5% 成交值上限只准 mx 股：能取整百就取整百，不到 100 股照 mx。"""
-        return mx // 100 * 100 or mx if self.cap_floor else mx
-
-    def step(self, sh, sh0):
-        """付不起：每次減 unit 股；減到不足 100 股後改一股一股減。"""
-        return sh - (self.unit if sh > self.unit else 1)
+    def fit(self, want, sh0, ok):
+        """錢或 5% 上限有一條不符，就每次減一個單位，直到兩條都符合；減到 0 照原股數。"""
+        while want > 0 and not ok(want):
+            want -= self.lot
+        return want if want > 0 else sh0
 
 
 RULES = {'U100': Rule('up', 100), 'U200': Rule('up', 200), 'U300': Rule('up', 300), 'U500': Rule('up', 500), 'UALL': Rule('up'),
@@ -199,26 +195,17 @@ def simulate_round(P, S, univ, lot='Z0all', start_t=None, sat_w=0.7, band=0.10, 
             if sh <= 0:
                 st['blk_lot' if budget >= 0.5 * target else 'blk_nocash'] += 1
                 continue
-            sh0 = sh
-            if rule is not None:                                    # 湊整百股：只改這裡的買進股數
-                sh = rule.apply(sh, float(C[t - 1, j]) if rule.price_at == 'signal_close' else float(o))
-                st['n_up' if sh > sh0 else 'n_down' if sh < sh0 else 'n_same'] += 1
-            wish = sh
             if cap_pct and np.isfinite(AMT[t, j]):
                 mx = int(cap_pct * AMT[t, j] / o)
                 if t < odd_t:
                     mx = (mx // 1000) * 1000
                 if sh > mx:
                     sh = mx; st['blk_cap'] += 1
-                    if rule is not None and wish != sh0:
-                        sh = rule.cut(sh, sh0); st['cut_cap'] += 1
                     if sh <= 0:
                         continue
             f = _fee(sh, px, fee, minfee); oc = (sh % 1000) * o * ox
             while sh > 0 and sh * px + f + oc > avail + 1e-6:
-                if rule is not None and sh == wish and wish != sh0:
-                    st['cut_cash'] += 1
-                sh = rule.step(sh, sh0) if rule is not None and wish != sh0 else sh - (1000 if t < odd_t else 1)
+                sh -= 1000 if t < odd_t else 1
                 f = _fee(sh, px, fee, minfee) if sh > 0 else 0.0; oc = (sh % 1000) * o * ox
             if sh <= 0:
                 st['blk_nocash'] += 1
@@ -227,6 +214,18 @@ def simulate_round(P, S, univ, lot='Z0all', start_t=None, sat_w=0.7, band=0.10, 
             if mf > 0 and sh * o < mf * target:
                 st['blk_min'] += 1
                 continue
+            sh0 = sh                                                # 原股數：目標、資金、5% 上限、不足一半不買都套完
+            if rule is not None:                                    # 湊整只在這裡；之後不再檢查「不足一半」
+                want = rule.apply(sh0, float(C[t - 1, j]))
+                room = cap_pct * AMT[t, j] if cap_pct and np.isfinite(AMT[t, j]) else math.inf
+                pay = lambda q: q * px + _fee(q, px, fee, minfee) + (q % 1000) * o * ox
+                fits_cap = lambda q: q <= room / o
+                fits_cash = lambda q: pay(q) <= avail + 1e-6
+                if want != sh0:
+                    st['cut_cap'] += not fits_cap(want); st['cut_cash'] += not fits_cash(want)
+                    sh = rule.fit(want, sh0, lambda q: fits_cap(q) and fits_cash(q))
+                    f = _fee(sh, px, fee, minfee); oc = (sh % 1000) * o * ox
+                st['n_up' if sh > sh0 else 'n_down' if sh < sh0 else 'n_same'] += 1
             cst = sh * px + f + oc
             if cash_s < cst:
                 e50_liq -= (cst - max(cash_s, 0.0))

@@ -75,18 +75,22 @@ class Rules(unittest.TestCase):
         self.assertEqual([f('N200', s, 200) for s in (49, 50, 149, 150, 1249, 1250, 1209)], [49, 100, 100, 200, 1200, 1300, 1200])
         self.assertEqual((f('N200', 1209, 200.5), f('N500', 1209, 500), f('N500', 1209, 505)), (1209, 1200, 1209))
         self.assertEqual([f('U10P', s, 900) for s in (1209, 1000, 1001, 91, 90, 1818, 1819, 182, 181)], [1300, 1000, 1100, 100, 90, 1900, 1900, 200, 181])
-        for bad in (float('nan'), 0.0):
-            with self.assertRaises(ValueError):
-                f('U100', 100, bad)
+        self.assertEqual(f('U100', 123, float('nan')), 123)                 # 從來沒有收盤價
+        self.assertEqual([E.Rule(m, lot=80).apply(s, 9) for m, s in (('up', 161), ('near', 120), ('near', 119), ('near', 39))], [240, 160, 80, 39])
 
-    def test_price_basis(self):
-        """股價上限用哪一天的價，只有剛好跨過上限的那幾筆不同。"""
+    def test_fit(self):
+        r = E.Rule('up')
+        self.assertEqual([r.fit(1300, 1209, lambda q: q <= m) for m in (1300, 1299, 1209, 1100, 99)], [1300, 1200, 1200, 1100, 1209])
+
+    def test_price_is_signal_day_close(self):
         P, S, U = fake(1)
         S['sig'][:] = False; S['sig'][20, 3] = True; S['rank'][20, 3] = 1.0
-        P.C[20, 3] = 199.0; P.O[21, 3] = 201.0; P.LIMUP[21, 3], P.LIMDN[21, 3] = 218, 180
-        a, b = (run(P, S, U, E.Rule('up', 200, price_at=x))[1].iloc[0].shares for x in ('signal_close', 'open'))
-        self.assertEqual((a % 100, b), (0, run(P, S, U)[1].iloc[0].shares))
-        self.assertGreater(a, b)
+        P.LIMUP[21, 3], P.LIMDN[21, 3] = 240, 160
+        for close, op, up in ((199.0, 201.0, True), (200.0, 201.0, True), (201.0, 199.0, False), (np.nan, 199.0, False)):
+            P.CF[20, 3], P.O[21, 3] = close, op
+            a, b = (run(P, S, U, r)[1].iloc[0].shares for r in (E.RULES['U200'], None))
+            self.assertGreater(b % 100, 0)
+            self.assertEqual(a, -(-b // 100) * 100 if up else b)
 
 
 class Runner(unittest.TestCase):
@@ -164,17 +168,35 @@ class Engine(unittest.TestCase):
         fee = sum(max(20, q * px * .000399) for q in (whole, b.shares - whole) if q)
         self.assertAlmostEqual(b.cost, b.shares * px + fee, places=6)
 
-    def test_volume_cap_and_cash(self):
+    def test_volume_cap(self):
         P, S, U = fake(2, thin=True)
-        for rule in (E.RULES['UALL'], E.Rule('up', cap_floor=False)):
-            _, lg, s = run(P, S, U, rule)
-            self.assertGreater(s['cut_cap'], 0)
-            for _, r in lg.iterrows():
-                self.assertLessEqual(r.shares * P.O[r.ent_t, r.j], .05 * P.AMT[r.ent_t, r.j] + 1e-6)
-        r = E.Rule('up')
-        self.assertEqual([r.cut(x, 0) for x in (1250, 99)], [1200, 99])
-        self.assertEqual([r.step(x, 0) for x in (1300, 200, 100, 99)], [1200, 100, 99, 98])
-        self.assertEqual(E.Rule('up', unit=1).step(1300, 0), 1299)
+        _, lg, s = run(P, S, U, E.RULES['UALL'])
+        self.assertGreater(s['cut_cap'], 0)
+        for _, r in lg.iterrows():
+            self.assertLessEqual(r.shares * P.O[r.ent_t, r.j], .05 * P.AMT[r.ent_t, r.j] + 1e-6)
+
+    def test_cap_cash_and_half_by_hand(self):
+        """單一買進，原股數 n：5% 上限剛好擋住進位 → 退一百；擋到不足 100 股 → 照原股數；不足一半不買 → 不因湊整而買。"""
+        P, S, U = fake(0)
+        S['sig'][:] = False; S['sig'][20, 3] = True; S['rank'][20, 3] = 1.0
+        def go(price, room, rule, **k):
+            P.O[21, 3], P.CF[20, 3], P.LIMUP[21, 3], P.LIMDN[21, 3] = price, price, price * 1.1, price * .9
+            P.AMT[21, 3] = room * price / .05 + 1e-3
+            lg = run(P, S, U, rule, **k)[1]
+            return None if lg.empty else int(lg.iloc[0].shares)
+        n = go(53.0, 1e6, None)
+        self.assertTrue(n % 100 and n > 1000)
+        up = -(-n // 100) * 100
+        A = E.RULES['UALL']
+        self.assertEqual([go(53.0, m, A) for m in (up, up - 1, n)], [up, up - 100, up - 100])
+        q = go(900.0, 1e6, None)                                             # 原股數不到 100：進位被擋就照原股數
+        self.assertLess(q, 100)
+        self.assertEqual([go(900.0, m, A) for m in (100, 99)], [100, q])
+        self.assertIsNone(go(900.0, q // 3, None))                           # 不足一半不買
+        self.assertIsNone(go(900.0, q // 3, A))
+        self.assertEqual(go(9000.0, 1e6, A, capital=1e6), 100)               # 90 萬付得起
+        small = go(9000.0, 1e6, None, capital=8e5)
+        self.assertEqual(go(9000.0, 1e6, A, capital=8e5), small)             # 80 萬付不起 100 股：照原股數
 
     def test_expensive_stock_small_account(self):
         """高價股：一檔 3,000 元、目標 7 萬 → 原 23 股，進位成 100 股＝30 萬，單檔遠超過目標。"""
