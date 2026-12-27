@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S-ROUND100 盲算主跑：8 種湊法 × 滾大、固定規模 × 2 個起跑日 × 20 條路徑，對照組共用。只跑一次。
 先過開跑前檢查才跑湊法；畫面不印成績。用法：python3 -I -B run.py --decision D-xxx → my_numbers.json
-開始就寫 run_started.json；它在而 my_numbers.json 不在＝「未完成」，重跑要總監另記決策。"""
+開始就寫 run_started_<決策>.json；它在而 my_numbers.json 不在＝「未完成」，重跑要總監另記決策。"""
 import argparse
 import hashlib
 import json
@@ -16,7 +16,19 @@ TW = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 import judge as J
 
-START, RESULT = HERE / 'run_started.json', HERE / 'my_numbers.json'
+START, RESULT = 'run_started*.json', 'my_numbers.json'
+
+
+def plain(x):
+    """numpy 純量轉成一般數字，免得存檔失敗。"""
+    if hasattr(x, 'item'):
+        return x.item()
+    raise TypeError(type(x))
+
+
+def used(folder, decision):
+    """同一決策列只能開始一次；已有結果就不能再跑。"""
+    return (folder / RESULT).exists() or any(json.loads(p.read_text())['decision'] == decision for p in folder.glob(START))
 
 
 def allowed(text, decision, sha):
@@ -42,12 +54,13 @@ def study(paths, ctl, rules, log=lambda *a: None):
     return out
 
 
-def main():
+def main(argv=None, folder=None):
+    folder = folder or HERE
     ap = argparse.ArgumentParser()
     ap.add_argument('--decision', required=True)
-    a = ap.parse_args()
-    if START.exists() or RESULT.exists():
-        sys.exit('拒跑：已經開始過或已有結果，只跑一次')
+    a = ap.parse_args(argv)
+    if used(folder, a.decision):
+        sys.exit('拒跑：這一列決策已經開始過，或已有結果')
     import base as B
     if hashlib.sha256(B.PREREG.read_bytes()).hexdigest() != B.PREREG_SHA:
         sys.exit('拒跑：登記檔雜湊不符')
@@ -61,11 +74,11 @@ def main():
     pre, ctl = B.precheck(D)
     if not pre['ok']:
         sys.exit('停：開跑前檢查不符，沒有跑任何湊法')
-    START.write_text(json.dumps(dict(decision=a.decision, prereg_sha256=B.PREREG_SHA, code_sha256=B.code_sha(), at=time.strftime('%F %T %z')), ensure_ascii=False, indent=1) + '\n')
+    (folder / f'run_started_{a.decision}.json').write_text(json.dumps(dict(decision=a.decision, prereg_sha256=B.PREREG_SHA, code_sha256=B.code_sha(), at=time.strftime('%F %T %z')), ensure_ascii=False, indent=1) + '\n')
     out = study(D.paths, ctl, B.E.RULES, lambda *x: print(*x, f'{time.time() - t0:.0f}s', flush=True))
     out = dict(prereg_sha256=B.PREREG_SHA, decision=a.decision, code_sha256=B.code_sha(), precheck=pre, **out,
                meta=dict(runtime_s=round(time.time() - t0, 1), maxrss_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)))
-    RESULT.write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n')
+    (folder / RESULT).write_text(json.dumps(out, ensure_ascii=False, indent=1, default=plain) + '\n')
     print('寫好 my_numbers.json')
 
 

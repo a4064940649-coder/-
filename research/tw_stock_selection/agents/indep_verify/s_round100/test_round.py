@@ -208,6 +208,40 @@ class Runner(unittest.TestCase):
                      (row.replace('准予', '本列不是執行許可，准予'), 'D-999'), ('', 'D-999')):
             self.assertFalse(X.allowed(t, d, sha))
 
+    def test_main_writes_file_with_real_path_rows(self):
+        """主程式從頭到存檔走一遍：只把資料換成假行情，每條路徑的成績列用 base.Data.paths 的原程式組。"""
+        import json, tempfile
+        stub = types.ModuleType('r109lib')
+        stub.SHIFTS, stub.MULTS = (0, 1, 2, 3), (.8, .9, 1.0, 1.1, 1.2)
+        sys.modules['r109lib'] = stub
+        sys.modules.pop('base', None)
+        import base as B
+        P, S, U = fake(2, thin=True, T=420)
+        D = B.Data.__new__(B.Data)
+        D.P, D.U, D.sig, D.strict = P, U, {s: S for s in range(4)}, sys.modules['s10lib'].COSTS['strict']
+        D.stlib = types.SimpleNamespace(cagr=lambda n, a, b: float(n.iloc[-1] / n.iloc[0] - 1), maxdd=lambda n, a, b: float((n / n.cummax() - 1).min()))
+        D.t = {J.STARTS[0]: 100, J.STARTS[1]: 5}
+        B.Data, B.precheck = (lambda: D), (lambda d: (dict(ok=True), {s: d.paths(s) for s in J.STARTS}))
+        old = X.allowed, X.HERE
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / 'step0.json').write_text(json.dumps(dict(ok=True, code_sha256=B.code_sha())))
+            (tmp / 'run_started.json').write_text(json.dumps(dict(decision='D-1')))
+            X.allowed, X.HERE = (lambda *a: True), tmp
+            try:
+                with self.assertRaises(SystemExit):
+                    X.main(['--decision', 'D-1'], tmp)                         # 用過的決策列不能再用
+                X.main(['--decision', 'D-2'], tmp)
+                r = json.loads((tmp / 'my_numbers.json').read_text())
+                self.assertTrue((tmp / 'run_started_D-2.json').exists())
+                with self.assertRaises(SystemExit):
+                    X.main(['--decision', 'D-3'], tmp)                         # 已有結果
+            finally:
+                X.allowed, X.HERE = old
+                sys.modules.pop('base', None)
+        self.assertEqual((len(r['cells']), len(r['cells']['A無|滾大|2018-12-28']['paths'])), (32, 20))
+        self.assertGreater(sum(p['cut_cap'] for c in r['cells'].values() for p in c['paths']), 0)
+
     def test_whole_study_on_fake_data(self):
         """假資料走完 32 格：不湊的「湊法」差要全部為 0；真的湊法有差、判讀欄位齊。"""
         P, S, U = fake(3, T=420, hi=2500)

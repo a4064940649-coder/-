@@ -235,7 +235,7 @@ def simulate_round(P, S, univ, lot='Z0all', start_t=None, sat_w=0.7, band=0.10, 
                 m, w = rule.want(sh0, float(C[t - 1, j]), k)
                 if w != sh0:
                     room = cap_pct * AMT[t, j] / o if cap_pct and np.isfinite(AMT[t, j]) else math.inf
-                    st['cut_cap'] += w > room; st['cut_cash'] += pay(w) > avail + 1e-6
+                    st['cut_cap'] += int(w > room); st['cut_cash'] += int(pay(w) > avail + 1e-6)
                     sh = rule.fit(sh0, m, w, k, lambda q: q <= room and pay(q) <= avail + 1e-6)
                     cut = sh != w
                     f = _fee(sh, px, fee, minfee); oc = (sh % 1000) * o * ox
