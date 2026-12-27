@@ -42,7 +42,7 @@ def gates():
     if L.blocked_time():
         raise L.Refuse('禁跑時段')
     L.check_prereg(); got = L.check_code()
-    L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, 'PREREG.txt', 'PREREG.sha256', L.ADDENDUM, 'FROZEN.txt', 'FROZEN.sha256', 'results_train.json', L.K_CHECKS))
+    L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, 'PREREG.txt', 'PREREG.sha256', L.ADDENDUM, L.ADDENDUM2, 'FROZEN.txt', 'FROZEN.sha256', 'results_train.json', L.K_CHECKS))
     FZ = read_frozen()
     if FZ['frozen'] is None:
         raise L.Refuse('凍結格「無」：沒有任何格全過訓練關卡，驗證期不跑（PREREG 第六節）')
@@ -341,7 +341,7 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
                     cover_by_basket=CL.d, note='只能讓題目不通過；不作對外主要數字（D-466 ①）')
         SAVE[f'{L.LOTS}_fresh'] = o0[0].loc[TB:]
     fr = np.array(b2['fz_ratio']); wd = np.array(b2['rnd_weight_diff'])
-    res = dict(PREREG_sha256=L.PREREG_SHA, ADDENDUM_sha256=L.ADDENDUM_SHA, FROZEN_sha256=FZ['sha256'], dry=dry, frozen=fz, cstar=cstar, window=[str(TB.date()), str(DE.date())],
+    res = dict(PREREG_sha256=L.PREREG_SHA, ADDENDUM_sha256=L.ADDENDUM_SHA, ADDENDUM2_sha256=L.ADDENDUM2_SHA, FROZEN_sha256=FZ['sha256'], dry=dry, frozen=fz, cstar=cstar, window=[str(TB.date()), str(DE.date())],
                pre_checks=pre, paths=keys, rescale=SC.summary(), rescale_errs=SC.errs, metrics=R, V3_block=top5,
                rnd5_gap=dict(rule='D-465、D-466、PREREG_ADDENDUM_1.txt', judged=L.JUDGED, **SC.gap.summary()),
                both_versions=dict(mech_all=J['V_all'], mech_excluding=J['V_ex'], excluding=J['excluding'], metrics_excluding=REX),
@@ -381,18 +381,16 @@ def main():
         res = run(env, FZ, out, True, 6547, 12401); L.save_json(out / 'results_meta.json', dict(frozen=FZ, k4=env.k4))
         print('dry ok', out, res['verdict']['status'], json.dumps(res['rescale'], ensure_ascii=False)[:200])
         return
-    try:
+    with L.prestart('validate'):
         meta = gates()
-    except L.Refuse as e:
-        L.run_log(f'validate 拒跑：{e}'); sys.exit(f'拒跑：{e}')
-    L.plain(meta)                                                 # 先確認存得了，免得算完才失敗
-    env = L.RealEnv(train=False)
-    L.check_deps()
+        L.plain(meta)                                             # 先確認存得了，免得算完才失敗
+        env = L.RealEnv(train=False)
+        L.check_inputs(env)
     L.start_watchdog('validate')
     L.run_log(f'validate 正式開始：CODE_TRAIN {L.sha(H / L.CODE_LOCK)[:12]}，FROZEN {meta["frozen"]["sha256"][:12]}')
     try:
         res = run(env, meta['frozen'], H, False, meta['ledger']['N'], meta['ledger']['N_upper'])
-        L.save_json(H / 'results_meta.json', dict(meta, k4=env.k4))
+        L.save_json(H / 'results_meta.json', dict(meta, k4=env.k4, data_files=getattr(env, 'files', None), archive_head=getattr(env, 'archive_head', None)))
     except Exception as e:                                        # D-465 X1
         L.mark_unfinished('validate', str(e) if isinstance(e, L.Refuse) else type(e).__name__); sys.exit('停止：未完成，見 RUN_LOG_TRAIN.txt')
     L.run_log(f'validate 正式完成：results.json {L.sha(H / "results.json")}，判定 {res["verdict"]["status"]}')

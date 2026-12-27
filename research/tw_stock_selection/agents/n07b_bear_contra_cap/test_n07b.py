@@ -825,11 +825,120 @@ class TestD465(unittest.TestCase):
         L.check_prereg()
         self.assertEqual(L.sha(HERE / L.ADDENDUM), (HERE / 'PREREG_ADDENDUM_1.sha256').read_text().split()[0])
         with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
-            for n in ('PREREG.txt', 'PREREG.sha256', L.ADDENDUM):
-                shutil.copy(HERE / n, d)
-            L.check_prereg(Path(d)); (Path(d) / L.ADDENDUM).write_text('x')
-            with self.assertRaises(L.Refuse):
-                L.check_prereg(Path(d))
+            for bad in (L.ADDENDUM, L.ADDENDUM2):
+                for n in ('PREREG.txt', 'PREREG.sha256', L.ADDENDUM, L.ADDENDUM2):
+                    shutil.copy(HERE / n, d)
+                L.check_prereg(Path(d)); (Path(d) / bad).write_text('x')
+                with self.assertRaises(L.Refuse):
+                    L.check_prereg(Path(d))
+        self.assertEqual(L.sha(HERE / L.ADDENDUM2), (HERE / 'PREREG_ADDENDUM_2.sha256').read_text().split()[0])
+
+    # ---- 補充檔二（D-481）：截止日＋面板雜湊、開跑前錯誤入紀錄
+    def test_locked_panel(self):
+        """只讀截止日以前的日檔；舊快取一律刪掉重建；任一檔雜湊不符即拒跑；之後讀創新板標記也看不到較晚的日檔。"""
+        import types, io
+        days = ['2026-12-02', '2026-12-03', '2026-12-04', '2027-01-04']; seen = []
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            d = Path(d); old = dict(L.PANEL_SHA)
+
+            def go(e50='e', skip=False):
+                cs = types.SimpleNamespace(_git_blobs=lambda sub: ((f'{sub}/{x}.csv', io.BytesIO(x.encode())) for x in days))
+
+                def build():
+                    if (d / 'panel_cs.npz').exists() and (d / 'e50_ohlc.csv').exists():
+                        return
+                    if not skip:
+                        (d / 'panel_cs.npz').write_bytes(b''.join(f.read() for _, f in cs._git_blobs('x')))
+                    (d / 'e50_ohlc.csv').write_text(e50)
+                got = L.build_locked_panel(types.SimpleNamespace(build_panel=build), cs, d); seen.append([Path(p).stem for p, _ in cs._git_blobs('x')]); return got
+            try:
+                h = lambda b: __import__('hashlib').sha256(b).hexdigest()
+                L.PANEL_SHA.update({'panel_cs.npz': h(b'2026-12-022026-12-03'), 'e50_ohlc.csv': h(b'e')})
+                for n in ('panel_cs.npz', 'e50_ohlc.csv', L.INNOV_FILE):
+                    (d / n).write_text('舊')
+                self.assertEqual(go(), L.PANEL_SHA); self.assertEqual(seen, [days[:2]]); self.assertFalse((d / L.INNOV_FILE).exists())
+                for kw in (dict(e50='x'), dict(skip=True)):
+                    with self.assertRaises(L.Refuse):
+                        go(**kw)
+                days[0] = '2026-12-01'
+                with self.assertRaises(L.Refuse):
+                    go()
+            finally:
+                L.PANEL_SHA.update(old)
+        self.assertEqual((L.PANEL_CUT, L.PANEL_SHA['panel_cs.npz'][:12]), ('2026-12-03', 'fe45bc80efdb'))
+        self.assertEqual(json.loads((HERE / 'FCAP_RESULT.json').read_text(encoding='utf-8'))['meta']['panel_cs_npz_sha256'], L.PANEL_SHA['panel_cs.npz'])
+
+    def test_check_data_each_file(self):
+        """封存版本不再是門檻；其餘每一類資料壞一個都拒跑。"""
+        import fcap as FC
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            d = Path(d); fs = dict(a=d / 'a', m=d / 'raw/twt49u/m.csv', f=d / 'fd/x/2016/2016.parquet', r=d / 'r'); keep = FC.DATA_SHA, FC.ROOT, FC.FD_SHA, FC.FD_DIR, FC.CLONE_HEAD, L.A13, L.A13_SHA, L.committed
+
+            def fill():
+                for k, p in fs.items():
+                    p.parent.mkdir(parents=True, exist_ok=True); p.write_text(k)
+            fill(); H = {k: L.sha(p) for k, p in fs.items()}; (d / 'raw/twt49u/SHA256SUMS').write_text(f'{H["m"]}  m.csv\n')
+            try:
+                FC.DATA_SHA, FC.ROOT, FC.FD_SHA, FC.FD_DIR, FC.CLONE_HEAD = {'甲': (str(fs['a']), H['a'])}, d, {('x', 2016): H['f']}, d / 'fd', '沒有這一版'
+                L.A13, L.A13_SHA = fs['r'], H['r']; L.committed = lambda p: True
+                g = L.check_data(); self.assertEqual((g['DIV-N0 月檔逐檔相符'], g['全額交割／變更交易名單年檔逐檔相符'], g['甲']), (1, 1, H['a']))
+                for p in fs.values():
+                    p.write_text('壞')
+                    with self.assertRaises(L.Refuse):
+                        L.check_data()
+                    fill()
+                L.committed = lambda p: Path(p).name != 'fcap.py'
+                with self.assertRaises(L.Refuse):
+                    L.check_data()
+            finally:
+                FC.DATA_SHA, FC.ROOT, FC.FD_SHA, FC.FD_DIR, FC.CLONE_HEAD, L.A13, L.A13_SHA, L.committed = keep
+
+    def test_check_inputs(self):
+        import types
+        ok = dict(L.PANEL_SHA, **{L.INNOV_FILE: 'i'}); old = L.check_deps, L.K_CHECKS
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            try:
+                L.check_deps = lambda: None; w = lambda x: (Path(d) / L.K_CHECKS).write_text(json.dumps(x)); E_ = lambda f: types.SimpleNamespace(files=f)
+                w(dict(data_files=ok)); L.check_inputs(E_(ok), Path(d))
+                for k, f in ((dict(data_files=ok), dict(ok, **{L.INNOV_FILE: 'j'})), (dict(data_files=dict(ok, **{'e50_ohlc.csv': 'z'})), ok), ({}, ok), (dict(data_files=dict(L.PANEL_SHA)), dict(L.PANEL_SHA))):
+                    w(k)
+                    with self.assertRaises(L.Refuse):
+                        L.check_inputs(E_(f), Path(d))
+                w(dict(data_files=ok)); L.check_deps = lambda: (_ for _ in ()).throw(L.Refuse('依賴'))
+                with self.assertRaises(L.Refuse):
+                    L.check_inputs(E_(ok), Path(d))
+            finally:
+                L.check_deps, L.K_CHECKS = old
+
+    def test_prestart_errors_are_logged(self):
+        """三支程式：開跑前不論是拒跑、AssertionError 或載入面板出錯，都寫進執行紀錄並註明未開始，不算未完成，也不留結果檔。"""
+        import k_checks as KC, train as TR, validate as V
+        d0 = tempfile.TemporaryDirectory(dir=str(L.SCR.parent)); d = Path(d0.name); real_log = L.run_log
+        keep = {k: getattr(L, k) for k in ('run_log', 'RealEnv', 'blocked_time', 'check_prereg', 'check_code', 'require_exec', 'check_committed', 'check_data', 'read_cstar', 'check_deps', 'check_inputs')}
+        kh = KC.H, TR.H, TR.gates, V.H, V.gates, sys.argv
+
+        def boom(e):
+            def f(*a, **k):
+                raise e
+            return f
+        try:
+            L.run_log = lambda m, *a: real_log(m, d); KC.H = TR.H = V.H = d; sys.argv = ['x']; nop = lambda *a, **k: None; L.blocked_time = lambda *a: False
+            L.check_prereg = L.check_code = L.require_exec = L.check_committed = L.check_data = L.check_deps = L.check_inputs = nop; L.read_cstar = lambda *a: (1, 'c')
+            for prog, m in (('k_checks', KC), ('train', TR), ('validate', V)):
+                for stage in ('gate', 'env', 'inputs'):
+                    for e, want in ((L.Refuse('資料甲'), '拒跑：資料甲'), (AssertionError('版本\n不符'), '開跑前錯誤：AssertionError：版本 不符')):
+                        g = boom(e) if stage == 'gate' else (lambda *a: dict(cstar=1)); TR.gates = V.gates = g; L.check_data = g
+                        L.RealEnv = boom(e) if stage == 'env' else nop; L.check_deps = L.check_inputs = boom(e) if stage == 'inputs' else nop
+                        with self.assertRaises(SystemExit) as c:
+                            m.main()
+                        self.assertNotIn(c.exception.code, (0, None)); last = (d / L.RUN_LOG).read_text(encoding='utf-8').splitlines()[-1]
+                        self.assertTrue(last.endswith(f'｜{prog} 未開始，{want}'), last); self.assertFalse(L.unfinished(prog, d))
+            self.assertEqual([x.name for x in d.iterdir()], [L.RUN_LOG]); self.assertEqual(len((d / L.RUN_LOG).read_text(encoding='utf-8').splitlines()), 18)
+        finally:
+            KC.H, TR.H, TR.gates, V.H, V.gates, sys.argv = kh
+            for k, v in keep.items():
+                setattr(L, k, v)
+            d0.cleanup()
 
     def test_require_exec(self):
         old = L.committed
@@ -1130,7 +1239,7 @@ class TestD465(unittest.TestCase):
         """正式流程（非 --dry）從 main 走到存檔：假的門禁與合成面板；訓練寫出的 FROZEN 直接交給驗證讀。存檔失敗要記「未完成」。"""
         import types, train as TR, validate as V
         logs, undone = [], []; d0 = tempfile.TemporaryDirectory(dir=str(L.SCR.parent)); d = Path(d0.name); src = self.force_k7()
-        keep = {k: getattr(L, k) for k in ('N_RND', 'RND_FAIL_PCT', 'RealEnv', 'check_deps', 'start_watchdog', 'run_log', 'mark_unfinished', 'pause_if_blocked', 'gate_count', 'pairs', 'save_csv', 'dsr')}
+        keep = {k: getattr(L, k) for k in ('N_RND', 'RND_FAIL_PCT', 'RealEnv', 'check_inputs', 'start_watchdog', 'run_log', 'mark_unfinished', 'pause_if_blocked', 'gate_count', 'pairs', 'save_csv', 'dsr')}
         kt = TR.H, TR.gates, V.H, V.gates, sys.argv; ctl = {'tvol': None}
 
         def real(train):
@@ -1141,7 +1250,7 @@ class TestD465(unittest.TestCase):
         led = dict(N=np.int64(6892), N_upper=16202)
         (d / L.CODE_LOCK).write_text('x')
         try:
-            L.N_RND, L.RND_FAIL_PCT = 1, 100; L.RealEnv = real; L.check_deps = L.start_watchdog = L.pause_if_blocked = lambda *a: None
+            L.N_RND, L.RND_FAIL_PCT = 1, 100; L.RealEnv = real; L.check_inputs = L.start_watchdog = L.pause_if_blocked = lambda *a: None
             L.run_log = lambda m, *a: logs.append(m); L.mark_unfinished = lambda p, m, *a: undone.append((p, m)); TR.H = V.H = d
             L.gate_count = lambda *a, **k: True; L.pairs = lambda *a: dict(keep['pairs'](*a), median=3.0, npos=16, all_shifts_positive=True)
             TR.gates = lambda: dict(cstar=1_200_000, cstar_sha256='c' * 64, ledger=led); sys.argv = ['x']

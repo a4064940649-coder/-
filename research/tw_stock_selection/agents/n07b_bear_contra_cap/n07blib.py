@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""N07b 訓練段與驗證段共用程式庫（PREREG.txt 1550f2195ff1…；第三～十二節；補充檔 PREREG_ADDENDUM_1.txt，D-465、D-466）。
+"""N07b 訓練段與驗證段共用程式庫（PREREG.txt 1550f2195ff1…；第三～十二節；補充檔 PREREG_ADDENDUM_1.txt、PREREG_ADDENDUM_2.txt，D-465～D-469、D-481）。
 
 不改 n04、n07、s10lib 或任何共用檔；可 import n04lib（PREREG 3.2）。快取一律 scratchpad/n07b/cache。
 有解讀空間處照 TRAIN_QUESTIONS.md 與稽核部裁定（MON_N07B_TRAIN_CODE、_R2；D-358）。
@@ -28,6 +28,11 @@ SCR = Path('/tmp/claude-0/-home-user/4a4e211a-f98b-5aa5-8802-26f871eea688/scratc
 PREREG_SHA = '1550f2195ff195846401d2e0d365e16163d9e7bb9c8c124afac6f8a6e357e3d4'
 ADDENDUM = 'PREREG_ADDENDUM_1.txt'
 ADDENDUM_SHA = 'd922af6233aa8e6416ef8f63a4ccf0996f1041b7955e309e77753e08a2883b00'
+ADDENDUM2 = 'PREREG_ADDENDUM_2.txt'
+ADDENDUM2_SHA = 'cf85b8ea926eef468b2a8a628549fc29e55d083618c8f89fb5264a2be631bb65'
+PANEL_CUT = '2026-12-03'                                       # 補充檔二（D-481）：官方日 K 封存只讀到這一天
+PANEL_SHA = {'panel_cs.npz': 'fe45bc80efdbc054d9f1f51367679d6d7a5907805aeb16411b089a05e21b6050', 'e50_ohlc.csv': 'dc32812bb2b2ad9a44e0a692f4da1348be156795f13f261e34aff64122485b20'}
+INNOV_FILE = 'innov.npz'
 TOPIC = 'N07b'
 TOPIC_LOTS = 'N07b-A7-LOTS'                                    # 「張數不動」加計列（D-466 ③）；入帳前 validate.py 拒跑
 LEDGER_SEQ = '405'
@@ -104,7 +109,7 @@ def head_commit():
 def check_prereg(here=H):
     if sha(here / 'PREREG.txt') != PREREG_SHA or (here / 'PREREG.sha256').read_text().split()[0] != PREREG_SHA:
         raise Refuse('PREREG sha256 不符')
-    if sha(here / ADDENDUM) != ADDENDUM_SHA:
+    if sha(here / ADDENDUM) != ADDENDUM_SHA or sha(here / ADDENDUM2) != ADDENDUM2_SHA:
         raise Refuse('登記補充檔 sha256 不符')
 
 
@@ -318,13 +323,86 @@ def require_release(frozen_sha, here=H, rs=RS):
 
 
 def check_data():
-    """資料雜湊：沿用 fcap.py 的 DATA_SHA、DIV-N0 逐檔、FD_SHA、clone HEAD（fcap.gates_real 已含三支 F-CAP 程式與 PREREG 的 commit 檢查），另加 A13Rate（RB_HALF 用）。"""
+    """資料雜湊：fcap.py 登記的 DATA_SHA、DIV-N0 逐檔、FD_SHA、F-CAP 三支程式的 commit 檢查，另加 A13Rate（RB_HALF 用）。
+    與 fcap.gates_real 逐項相同，只少了封存版本：改由 build_locked_panel 核截止日與面板雜湊（補充檔二、D-481）。"""
     import fcap as FC
-    g = FC.gates_real()
+    g = {}
+    for k, (p, h) in FC.DATA_SHA.items():
+        if sha(p) != h:
+            raise Refuse(f'資料雜湊不符：{k}')
+        g[k] = h
+    base = FC.ROOT / 'raw/twt49u'; n = 0
+    for l in (base / 'SHA256SUMS').read_text().split('\n'):
+        if l.strip():
+            h, f = l.split(None, 1); n += 1
+            if sha(base / f.strip()) != h:
+                raise Refuse(f'DIV-N0 月檔不符：{f}')
+    g['DIV-N0 月檔逐檔相符'] = n
+    for (nm, y), h in FC.FD_SHA.items():
+        if sha(FC.FD_DIR / nm / str(y) / f'{y}.parquet') != h:
+            raise Refuse(f'資料雜湊不符：{nm} {y}')
+    g['全額交割／變更交易名單年檔逐檔相符'] = len(FC.FD_SHA)
+    check_committed(FC.CODE_FILES + ('CODE.sha256', 'PREREG.txt'), FC.HERE)
     if sha(A13) != A13_SHA:
         raise Refuse('A13Rate 雜湊不符')
     g['A13Rate'] = A13_SHA
     return g
+
+
+def clip_blobs(blobs, cut=PANEL_CUT):
+    """補充檔二第二節 1：官方日 K 封存只讀檔名日期 ≤ cut 的日檔（包在 cslib._git_blobs 外面，引擎檔不改）。"""
+    def go(sub):
+        for path, fh in blobs(sub):
+            if os.path.basename(path) <= cut + '.csv':
+                yield path, fh
+    return go
+
+
+def build_locked_panel(stlib, cslib, out):
+    """補充檔二第二節 1、2：刪掉舊快取、截到 PANEL_CUT 重建面板，兩檔雜湊須等於登記值，否則拒跑。之後讀創新板標記也經同一個截止日。"""
+    for n in tuple(PANEL_SHA) + (INNOV_FILE,):
+        (out / n).unlink(missing_ok=True)
+    cslib._git_blobs = clip_blobs(cslib._git_blobs)
+    stlib.build_panel()
+    got = {n: sha(out / n) if (out / n).exists() else '沒有建出' for n in PANEL_SHA}
+    if got != PANEL_SHA:
+        raise Refuse(f'面板雜湊與登記不符（截止日 {PANEL_CUT}，numpy {np.__version__}）：' + '、'.join(f'{n} {got[n][:12]}' for n in got if got[n] != PANEL_SHA[n]))
+    return got
+
+
+def load_engine():
+    """import 引擎、把快取目錄改到本題，建好並核過面板。回傳 (n04lib, 快取目錄, 面板雜湊)；還沒有載入面板。"""
+    sys.path.insert(0, str(AG / 'n04_regime_base'))
+    import n04lib as N4
+    from n04lib import s19lib, s10lib, s9lib, s8lib, s7lib, s6lib, s5lib, s4lib, s3lib, s2lib, stlib, cslib
+    tmp = SCR / 'cache'; tmp.mkdir(parents=True, exist_ok=True)
+    for mod, attr in ((s19lib, 'S19'), (s10lib, 'S10'), (s9lib, 'S9'), (s8lib, 'S8'), (s7lib, 'S7'), (s6lib, 'S6'), (s5lib, 'S5'),
+                      (s4lib, 'S4'), (s3lib, 'S3'), (s2lib, 'S2'), (stlib, 'S1'), (cslib, 'TMP')):
+        setattr(mod, attr, tmp)                                  # 蓋掉 n04lib 設的 scratchpad/n04/cache
+    return N4, tmp, build_locked_panel(stlib, cslib, tmp)
+
+
+def archive_head(raw):
+    """封存版本：只記錄，不是門檻（補充檔二第二節 3）。"""
+    return subprocess.run(['git', '--no-optional-locks', '-C', str(raw), 'rev-parse', 'HEAD'], capture_output=True, text=True, env=dict(os.environ, GIT_NO_LAZY_FETCH='1')).stdout.strip()
+
+
+def check_inputs(env, here=H):
+    """訓練、驗證開始前：依賴檔雜湊相符，且面板與創新板標記和 K_CHECKS.json 記的同一份（補充檔二第二節 5）。"""
+    check_deps()
+    k = json.loads((here / K_CHECKS).read_text(encoding='utf-8')).get('data_files')
+    if set(env.files) != set(PANEL_SHA) | {INNOV_FILE} or k != env.files:
+        raise Refuse('面板或創新板標記與 K_CHECKS.json 記的不同')
+
+
+@contextlib.contextmanager
+def prestart(prog):
+    """正式開始之前：任何錯誤都寫進執行紀錄、註明未開始，然後停下（補充檔二第三節）。"""
+    try:
+        yield
+    except Exception as e:
+        m = f'拒跑：{e}' if isinstance(e, Refuse) else f'開跑前錯誤：{type(e).__name__}：{" ".join(str(e).split())[:200]}'
+        run_log(f'{prog} 未開始，{m}'); sys.exit(m)
 
 
 def dep_modules():
@@ -942,15 +1020,11 @@ class RealEnv:
     train=True：K4 比完後，D_MA200B 狀態截到訓練窗結束日（D-346 B4 同精神），之後視為 on（不持籃子），訓練窗以後的淨值不使用。"""
 
     def __init__(self, train):
-        sys.path.insert(0, str(AG / 'n04_regime_base'))
-        import n04lib as N4
-        from n04lib import s19lib, s10lib, s9lib, s8lib, s7lib, s6lib, s5lib, s4lib, s3lib, s2lib, stlib, cslib
-        tmp = SCR / 'cache'; tmp.mkdir(parents=True, exist_ok=True)
-        for mod, attr in ((s19lib, 'S19'), (s10lib, 'S10'), (s9lib, 'S9'), (s8lib, 'S8'), (s7lib, 'S7'), (s6lib, 'S6'), (s5lib, 'S5'),
-                          (s4lib, 'S4'), (s3lib, 'S3'), (s2lib, 'S2'), (stlib, 'S1'), (cslib, 'TMP')):
-            setattr(mod, attr, tmp)                              # 蓋掉 n04lib 設的 scratchpad/n04/cache
+        N4, tmp, files = load_engine()
+        from n04lib import s10lib, s2lib, stlib, cslib
         self.N4, self.s10lib, self.stlib, self.s2lib, self.BL = N4, s10lib, stlib, s2lib, N4.BL
         P, UA, UT, RT = N4.load()
+        self.files = dict(files, **{INNOV_FILE: sha(tmp / INNOV_FILE)}); self.archive_head = archive_head(cslib.RAW)
         self.P, self.UA, self.UT, self.RT = P, UA, UT, RT
         idx = pd.DatetimeIndex(P.IDX); self.idx = idx
         lastb = lambda d: int(np.flatnonzero(idx < pd.Timestamp(d))[-1])

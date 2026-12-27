@@ -263,24 +263,23 @@ def main():
         L.save_json(od / L.K_CHECKS, res)
         print(json.dumps(res, ensure_ascii=False, default=str))
         return
-    try:
+    with L.prestart('k_checks'):
         if L.blocked_time():
             raise L.Refuse('禁跑時段')
         L.check_prereg(); L.check_code(); L.require_exec('k_checks')
-        L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, L.ADDENDUM))
+        L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, L.ADDENDUM, L.ADDENDUM2))
         L.refuse_if_exists(H / L.K_CHECKS)
         L.check_data()
         cstar, csha = L.read_cstar()
-    except L.Refuse as e:
-        L.run_log(f'k_checks 拒跑：{e}'); sys.exit(f'拒跑：{e}')
-    env = L.RealEnv(train=True); L.check_deps()
+        env = L.RealEnv(train=True); L.check_deps()
     L.start_watchdog('k_checks')
     L.run_log('k_checks 正式開始')
     try:
         res = L.plain(run(env, cstar, False))
     except Exception as e:
         res = dict(error=f'{type(e).__name__}: {e}', trace=traceback.format_exc()[-2000:])
-    res.update(dry=False, CODE_TRAIN_sha256=L.sha(H / L.CODE_LOCK), DEPS_TRAIN_sha256=L.sha(H / L.DEPS_LOCK), CSTAR_sha256=csha, git_head=L.head_commit())
+    res.update(dry=False, CODE_TRAIN_sha256=L.sha(H / L.CODE_LOCK), DEPS_TRAIN_sha256=L.sha(H / L.DEPS_LOCK), CSTAR_sha256=csha, git_head=L.head_commit(),
+               data_files=env.files, archive_head=env.archive_head, numpy=np.__version__)
     L.save_json(H / L.K_CHECKS, res)
     L.run_log(f'k_checks 正式完成：{L.sha(H / L.K_CHECKS)}')
     print(json.dumps({k: v for k, v in res.items() if k != 'trace'}, ensure_ascii=False, default=str))
