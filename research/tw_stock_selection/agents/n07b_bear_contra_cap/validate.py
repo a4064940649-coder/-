@@ -116,7 +116,7 @@ class Scale:
 
 
 def pre_checks(env, FZ, out_dir, dry):
-    """MON V2：先算全期連續主跑，σ* 比對、日曆逐日比對、judge；任何一項失敗即停（judge 失敗另存已算部分）。"""
+    """MON V2：先算全期連續主跑，σ* 比對、日曆逐日比對、judge；任何一項失敗即停。"""
     fz, cstar = FZ['frozen'], FZ['cstar']
     idx = env.idx; TB, DE = idx[env.TB], idx[-1]
     navc = env.cell(fz, 0, float(cstar))[0]
@@ -307,7 +307,10 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
         k7 = float('nan')
         if top is not None:
             kw = dict(fresh=True, drop_seg=top, **(dict(lots=True) if lots else {}))
-            k7 = float(L.cagr(SC(f'{L.LOTS}|main|K7' if lots else 'main|K7', lambda c: env.cell(fz, 0, c, **kw), cap0, TB)[0], TB, DE) - L.cagr(nav_e, TB, DE))
+            o7 = SC(f'{L.LOTS}|main|K7' if lots else 'main|K7', lambda c: env.cell(fz, 0, c, **kw), cap0, TB)
+            if lots:
+                CL.add('凍結格|拿掉最大一段', o7[3])
+            k7 = float(L.cagr(o7[0], TB, DE) - L.cagr(nav_e, TB, DE))
         S, D = floor_dsr(nav0, env, TB, DE, N_full, N_upper)
         G = dict(vs_cur=bool(all(V_cur.values())), mech=bool(all(V_mech.values())), V_E0=V_e0, V_K7=bool(np.isfinite(k7) and k7 > 0), costx2=cost_ok,
                  floor=bool(all(S.values())), dsr=D['passed'])
@@ -324,10 +327,9 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
     status, lots = status_prop, dict(run=False, note='等比例動已不通過，張數不動不跑')
     if status_prop != '不通過' or (dry and env.force_lots):
         lbeat = None
+        oc = env.cell(fz, 0, cap0, lots=True); CL.add('凍結格|全期連續', oc[3], a=idx[env.A['t0']])
         if not dry:
-            lbeat = bvol(env, env.cell(fz, 0, cap0, lots=True)[0])[1]; env.clear_cache()
-        else:
-            env.cell(fz, 0, cap0, lots=True)
+            lbeat = bvol(env, oc[0])[1]; env.clear_cache()
         R2, REX2, o0 = arms(True)
         J2 = evaluate(R2, REX2, o0[0], True)
         s2 = L.verdict_status(lbeat, *J2['G'].values())

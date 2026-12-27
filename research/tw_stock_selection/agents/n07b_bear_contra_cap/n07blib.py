@@ -465,7 +465,7 @@ def sell_to_cover(A, t, hold, need, rate, cm):
         o = open_px(A, t, j); u = o * LOT
         ok = bool(A['HAS'][t, j] and np.isfinite(o) and o > 0 and o > A['LIMDN'][t, j] + 1e-9)
         am = float(A['AMT'][t, j]) if np.isfinite(A['AMT'][t, j]) else 0.0
-        st[j] = dict(o=o, u=u, left=v / u if ok else 0.0, cap=int(np.floor(0.05 * am / u + 1e-12)) if ok else 0, n=0.0, used=0)
+        st[j] = dict(o=o, u=u if ok else 0.0, left=v / u if ok else 0.0, cap=int(np.floor(0.05 * am / u + 1e-12)) if ok else 0, n=0.0, used=0)
     cost = lambda j: (st[j]['n'] * st[j]['u'] * (rate(j, st[j]['o']) + TAX_STOCK) + max(FEE * st[j]['n'] * st[j]['u'], MIN_FEE)) * cm if st[j]['n'] > 0 else 0.0
     net = lambda: sum(x['n'] * x['u'] - cost(j) for j, x in st.items())
     moved = True
@@ -518,7 +518,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
         hb = sum(val.values())
         f0 = (Mp - hb) / Mp if Mp > 0 else 1.0
         f_open[t] = 1.0 if lots else f0                        # 張數不動：進出只有 0050 的成本
-        used = {}                                              # 當日開盤已賣的張數（與收盤共用 5% 上限）
+        used = {}                                              # 當日開盤已賣的金額（與收盤共用 5% 上限）
         U0, U1 = (float(units[t - 1]), float(units[t])) if units is not None else (float('nan'),) * 2
         F = max(U1 / U0, 1e-9) if np.isfinite(U0) and np.isfinite(U1) and U0 > 0 else 1.0
         if hb > 0 and not lots:                                # 引擎停泊流量的籃子滑價（前一日 V60 與收盤；含壓力加碼）
@@ -552,7 +552,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
                     if not ok_:
                         short_fail.append(int(t))
                     for j, (n_, amt, c_) in sold.items():
-                        x = amt / S; vo[j] -= x; o50 += x - c_ / S; used[j] = int(math.ceil(n_ - 1e-9))
+                        x = amt / S; vo[j] -= x; o50 += x - c_ / S; used[j] = float(amt)
                         if j in open_sp:
                             open_sp[j]['pnl_ntd'] -= c_ + amt * ((1.0 + R[t, j]) / AOR[t, j] - 1.0)
                         trades.append(dict(j=int(j), t=t, side='flow_sell', lots=n_, price=open_px(A, t, j), ntd=amt, cost_ntd=c_, idx_amt=x))
@@ -598,7 +598,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
                 # D-465 A3：今天賣不掉的舊股（名單內外）算進 50% 上限
                 left, other_left = {}, 0.0
                 for j, v in val.items():
-                    x = _min_left(v * S, _tradable(HS, C, t, j), C[t, j], LD[t, j], AM[t, j] - used.get(j, 0) * px(j) * LOT / 0.05, j in want)
+                    x = _min_left(v * S, _tradable(HS, C, t, j), C[t, j], LD[t, j], AM[t, j] - used.get(j, 0.0) / 0.05, j in want)
                     if j in want:
                         left[j] = x
                     else:
@@ -630,7 +630,7 @@ def build_basket_mix(A, sched, picker, ref_amt, cell_amt, *, cm=1.0, xslip=0.0, 
                 continue
             c = float(C[t, j]); unit = c * LOT
             up, dn = c >= LU[t, j] - 1e-9, c <= LD[t, j] + 1e-9
-            capn = max(int(np.floor(0.05 * (float(AM[t, j]) if np.isfinite(AM[t, j]) else 0.0) / unit + 1e-12)) - used.get(j, 0), 0)      # 開盤與收盤、買與賣合計（D-468 A13、D-469 A15）
+            capn = max(int(np.floor((0.05 * (float(AM[t, j]) if np.isfinite(AM[t, j]) else 0.0) - used.get(j, 0.0)) / unit + 1e-12)), 0)      # 開盤與收盤、買與賣合計（D-468 A13、D-469 A15）
             s = slip_rate(float(V6[t - 1, j]) if np.isfinite(V6[t - 1, j]) else 0.0, c, last_close(C, t - 1, j)) + xslip
             q = val.get(j, 0.0) * S / unit
             sp = open_sp.get(j)
@@ -912,8 +912,10 @@ class CoverLog:
     def __init__(self, idx, a, b):
         self.idx, self.a, self.b, self.d = idx, a, b, {}
 
-    def add(self, scen, mix):
-        x = [t for t in mix['trades'] if t['side'] == 'flow_sell' and self.a < self.idx[t['t']] <= self.b]
+    def add(self, scen, mix, a=None):
+        """a：這一次改從哪天起算（全期連續主跑用模擬起點）；不給＝建立時的窗。"""
+        a = self.a if a is None else a
+        x = [t for t in mix['trades'] if t['side'] == 'flow_sell' and a < self.idx[t['t']] <= self.b]
         r = self.d.setdefault(scen, dict(n_runs=0, n_runs_with=0, n_events=0, ntd=0.0))
         r['n_runs'] += 1; r['n_runs_with'] += int(bool(x)); r['n_events'] += len({t['t'] for t in x}); r['ntd'] += float(sum(t['ntd'] for t in x))
 

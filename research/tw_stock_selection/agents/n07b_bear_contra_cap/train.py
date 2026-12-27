@@ -218,7 +218,8 @@ def lots_check(env, cstar, c, M, top, t0_off, flags, dry):
              sharpe_vs_rb=L.pairs(f(X, 'sharpe'), f(M['RB_HALF'], 'sharpe'), keys, shift_of))
     k7 = float('nan')
     if top is not None:
-        k7 = float(L.cagr(env.cell(c, 0, float(cstar), drop_seg=top, lots=True)[0], a, b) - M['E0'][main]['cagr'])
+        o7 = env.cell(c, 0, float(cstar), drop_seg=top, lots=True); CL.add('選出格|拿掉最大一段', o7[3])
+        k7 = float(L.cagr(o7[0], a, b) - M['E0'][main]['cagr'])
     G = dict(T0_E0=bool(L.gate_count(P['vs_e0'], 1.0, 'n_ge025') and X[main]['dd'] >= M['E0'][main]['dd'] - 0.02),
              T0_MECH=L.both(L.gate_count(P['vs_rnd5'], 1.0, 'n_ge025'), L.gate_count(P['vs_rnd5_excluding'], 1.0, 'n_ge025')),
              T0_RB=bool(P['sharpe_vs_rb']['median'] >= 0), T0_CUR=L.gate_count(P['vs_cur'], 1.0, 'n_ge025'), T0_K7=bool(np.isfinite(k7) and k7 > 0), T0_OFF=bool(t0_off))

@@ -758,6 +758,53 @@ class TestD465(unittest.TestCase):
             self.assertEqual(q('flow_sell'), 4.0); self.assertEqual(q('buy'), want); self.assertFalse(any(15 < t['t'] < 30 for t in m['trades']))
             self.assertAlmostEqual(m['builds'][1]['holding_ntd'][4], (1 + want) * 2e4 * up, delta=700)
 
+    def test_a12_suspended_with_missing_prices(self):
+        """停牌日開盤、收盤、漲跌停價與成交值都缺值（正式面板就是這樣）：由其他檔補足，停牌的不動；全部停牌才算補不足。"""
+        def blank(A, js):
+            A['O'] = A['C'].copy(); A['HAS'][15, js] = False
+            for f in ('O', 'C', 'LIMUP', 'LIMDN', 'AMT'):
+                A[f][15, js] = np.nan
+            return A
+        rate = lambda j, o: 0.005
+        s, net, ok = L.sell_to_cover(blank(self.flat(), [1]), 15, {0: 1e5, 1: 1e5}, 1e4, rate, 1.0)
+        self.assertTrue(ok); self.assertEqual({j: x[0] for j, x in s.items()}, {0: 1.0}); self.assertAlmostEqual(net, 2e4 - 2e4 * 0.008 - L.MIN_FEE)
+        s, net, ok = L.sell_to_cover(blank(self.flat(), [0, 1]), 15, {0: 1e5, 1: 1e5}, 1e4, rate, 1.0); self.assertEqual((s, net, ok), ({}, 0, False))
+        F = np.ones(40); F[15] = 0.35; sch = {10: ('build', 0), 30: ('exit', 0)}
+        for js, fail in (([4], []), (list(range(8)), [15])):
+            A = blank(self.flat(), js); A['E50'][:] = 100.0; A['E50O'][:] = 100.0
+            m = L.build_basket_mix(A, sch, lambda e: np.arange(8), {10: 1e6, 30: 1e6}, {10: 1e6, 30: 3.5e5}, units=np.cumprod(F), lots=True)
+            fs = [t for t in m['trades'] if t['side'] == 'flow_sell']; self.assertEqual(m['short_fail'], fail); self.assertEqual(bool(fs), not fail)
+            self.assertFalse({t['j'] for t in fs} & set(js))
+            if not fail:
+                self.assertTrue(np.isfinite(m['E50'][9:]).all() and np.isfinite(m['E50O'][9:]).all())
+                self.assertAlmostEqual(sum(t['lots'] for t in m['trades'] if t['j'] == 4 and t['t'] == 30), 5, delta=0.1)          # 停牌那檔的張數沒動
+
+    def test_a15_cap_is_amount_when_close_below_open(self):
+        """開盤高、收盤低：同一天開盤與收盤的成交金額合計 ≤ 當日成交值 5%，而且額度有用到剩不足一張；賣不掉的金額照同一上限算。"""
+        F = np.ones(40); F[15] = 0.2; saw = 0
+        for lim in np.arange(3.0, 7.0, 0.13):
+            for act in ('exit', 'build'):
+                A = self.flat(); A['E50'][:] = 100.0; A['E50O'][:] = 100.0; A['AMT'][15, 1:] = lim * 2e4 / 0.05
+                A['AOR'][15, :] = 1.08; A['C'][15:, :] = 18.4; A['R'][15, :] = -0.08; A['LIMDN'][15:, :] = 10.0
+                m = L.build_basket_mix(A, {10: ('build', 0), 15: (act, 0), 30: ('exit', 0)}, lambda e: np.arange(8) if e == 10 else np.array([0]), {10: 1e6, 15: 1e5, 30: 1e5},
+                                       {10: 1e6, 15: 2e5, 30: 2e5}, units=np.cumprod(F), lots=True)
+                stuck = 0.0
+                for j in range(1, 5):
+                    d = [t for t in m['trades'] if t['t'] == 15 and t['j'] == j]; tot = sum(t['ntd'] for t in d if t['side'] in ('flow_sell', 'sell'))
+                    late = sum(t['lots'] for t in m['trades'] if t['t'] == 16 and t['j'] == j); op = sum(t['lots'] for t in d if t['side'] == 'flow_sell')
+                    self.assertLessEqual(tot, 0.05 * A['AMT'][15, j] + 1e-3); stuck += late * 18400
+                    if late >= 1:
+                        self.assertGreater(tot + 18400, 0.05 * A['AMT'][15, j] - 1e-3); saw += int(op > 0 and op * 21600 + (int(lim * 2e4 / 18400) - op) * 18400 > lim * 2e4)
+                if act == 'build':
+                    self.assertAlmostEqual(m['builds'][1]['stuck_ntd'], stuck, delta=1.0)
+        self.assertGreater(saw, 0)                                                   # 確實有「用張數算會超過」的情形
+
+    def test_cover_log_window(self):
+        """賣籃子補錢的紀錄：預設只算判定窗，全期連續主跑改從模擬起點算。"""
+        ix = pd.bdate_range('2020-01-01', periods=40); C = L.CoverLog(ix, ix[20], ix[30]); m = dict(trades=[dict(t=t, side='flow_sell', ntd=10.0) for t in (5, 5, 25, 35)])
+        C.add('窗', m); C.add('全期', m, a=ix[0]); C.add('窗', dict(trades=[])); z = lambda k: tuple(C.d[k].values())
+        self.assertEqual((z('窗'), z('全期')), ((2, 1, 1, 10.0), (1, 1, 2, 30.0)))
+
     def test_lots_basket_equals_0050(self):
         """籃子≡0050、成本 0：不論每天進出多少，指數都等於 0050。"""
         A = toy(T=60, N=8); E = A['E50']; A['last_listed'][:] = 59
@@ -947,7 +994,8 @@ class TestD465(unittest.TestCase):
         try:
             L.N_RND, L.RND_FAIL_PCT = 4, 100
             f = lambda n: (lambda c, s, cap, kw: kw.get('lots') and kw.get('rnd_seed') in {L.RND_SEED(0, g) for g in range(n)})
-            r = self.run_train(f(2), lots=True); self.assertEqual(r['convergence']['rnd5']['by_scenario'], {L.LOTS: 2})
+            r = self.run_train(f(2), lots=True); self.assertEqual({k: v['n_runs'] for k, v in r['lots_check']['cover_by_basket'].items()}, {'選出格': 16, 'RND5': 64, '選出格|拿掉最大一段': 1})
+            self.assertEqual(r['convergence']['rnd5']['by_scenario'], {L.LOTS: 2})
             self.assertIsNone(r['selection']['frozen'] if not r['selection']['passed'] else None)
             for bad in (f(3), lambda c, s, cap, kw: kw.get('lots') and c == 'CT12_HALF'):
                 with self.assertRaises(L.Refuse):
@@ -986,7 +1034,8 @@ class TestD465(unittest.TestCase):
             self.assertEqual(set(r['ban_report']), set(r['paths'])); self.assertGreater(r['side_report']['bits_ntd'], 0)
             self.assertFalse(base['lots_check']['run']); self.assertTrue(r['lots_check']['run'])
             self.assertEqual(set(r['lots_check']['gates']), {'gate1_bvol', 'vs_cur', 'mech', 'V_E0', 'V_K7', 'costx2', 'floor', 'dsr'})
-            self.assertEqual({k: v['n_runs'] for k, v in r['lots_check']['cover_by_basket'].items()}, {**{f'凍結格|{x}': 16 for x in ('一般', '禁買', '成本x2')}, **{f'RND5|{x}': 64 for x in ('一般', '禁買', '成本x2')}})
+            self.assertEqual({k: v['n_runs'] for k, v in r['lots_check']['cover_by_basket'].items()}, {**{f'凍結格|{x}': 16 for x in ('一般', '禁買', '成本x2')}, **{f'RND5|{x}': 64 for x in ('一般', '禁買', '成本x2')},
+                              '凍結格|拿掉最大一段': 1, '凍結格|全期連續': 1})
             self.assertEqual(sum(1 for k in r['rescale_errs'] if k.startswith(L.LOTS)), 16 * 3 + 16 * 4 * 3 + 1)
             lt = lambda f: (lambda c, s, cap, kw: kw.get('lots') and f(c, kw))
             for bad in (x2(3), lambda c, s, cap, kw: c == 'CT12_HALF' and kw.get('cost') == 'strict_x2', lambda c, s, cap, kw: kw.get('delist_zero')):
