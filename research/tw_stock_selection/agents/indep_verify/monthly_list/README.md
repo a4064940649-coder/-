@@ -22,6 +22,8 @@ python3 -I -B /home/user/-/research/tw_stock_selection/agents/indep_verify/month
 - 輸出會印：採用的截止時間、倉庫快照的台北時間、被遮蔽幾檔與代號、沒有分數的檔數怎麼來的。
 - 快照早於 22:00 時會印「注意」，表示實際只看得到快照以前的營收。
 
+這一步就是每月檢核規格的 X1（`agents/strategy_monthly_check/MONTHLY_CHECK_SPEC.md` 第二節）。2026-12-28 試跑過：2026-12 名單全部相符（退出碼 0），10 項測試全過；2027-01 因日 K 還沒到，印「資料不足」並停止（退出碼 2），是正常的。
+
 怎麼判斷：
 
 | 看到什麼 | 意思 | 做什麼 |
