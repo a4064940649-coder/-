@@ -15,6 +15,7 @@
 ## 佇列（做完打勾並寫 commit；自己往下加；已完成且核過的每週移到 governance/WORK_QUEUE_ARCHIVE.md，原文不改）
 
 ### 資料組
+- [x] A 請產品擁有者用瀏覽器下載的一頁步驟（D-490 ④）— agents/data_ops/OWNER_DOWNLOAD_STEPS_20261228.md，待稽核部核、總監轉交
 - [x] B 稽核部核過 REBALANCE_0113_CHECKLIST_r3f.md 後，把 RUNBOOK_2027-01-12.md 檔頭與第 13 段、READY_20261228.md 的 r3e 換成 r3f（只換檔名，1/6 前）
 - [x] A RUNBOOK_2027-01-12 補三處：X3（第 8a 段後）、12 月營收期限查核、1/13 早上處置股比對（第 13 段；D-486 ④）— 待稽核部核差異
 - [ ] A **1/8（五）**：查 2026-12 月營收申報期限有沒有延長，第 1 次 — agents/data_ops/READY_REV_DEADLINE.md
