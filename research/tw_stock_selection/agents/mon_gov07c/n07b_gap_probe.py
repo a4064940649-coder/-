@@ -83,13 +83,13 @@ if False:                                             # 入帳與放行檔由總
     (D / 'RELEASE_validate.txt').write_text(f"DECISION=D-992\nPROGRAM=validate\nFROZEN_SHA256={sha((D / 'FROZEN.txt').read_bytes())}\nCODE_SHA256={sha((D / 'CODE_TRAIN.sha256').read_bytes())}\nN_UPPER={L.ledger()['N_upper']}\n", encoding='utf-8')
 
 import collections; sys.argv_tr = pre
-L.N_PASS = 8; L.check_gap = lambda *a, **k: None
+L.N_PASS = 12; L.check_gap = lambda *a, **k: None
 TR = sys.argv_tr; env = L.RealEnv(train=TR); C = 2200000
 res = collections.OrderedDict()
 def g(nm, *a, **k):
     try: c = env.cell(*a, **k)[4]; print(nm, ' '.join(f'{x:.1e}' for x in c), flush=True); return c
     except Exception as e: print(nm, type(e).__name__, e)
-bad = {4: 0, 5: 0, 6: 0, 8: 0}; n = 0
+bad = {4: 0, 5: 0, 6: 0, 8: 0, 12: 0}; n = 0
 for lots in (False, True):
     for fresh in ((False,) if TR else (False, True)):
         for pi, s_, cap in L.paths_of(C):
