@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""S-ROUND100 測試（全為合成資料）：python3 -I -B test_rnd.py"""
+"""S-ROUND100 測試（全為合成資料）：python3 -I -B test_rnd.py
+開頭會檢查 run_rnd、rndlib 是從本目錄載入：2026-12-27 第一次測試時，曾因同名的 run.py 誤載並執行了 s4_e3_purity 的主程式（結果檔已還原，試驗數 +0）。"""
 import sys, math, types, unittest, tempfile
 from pathlib import Path
 import numpy as np, pandas as pd
