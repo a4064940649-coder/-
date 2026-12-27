@@ -180,13 +180,11 @@ def run(env, cstar, out_dir, dry):
     res['selection'] = dict(passed=passed, order=order, picked=picked, lots_passed=None if picked is None else lots['passed'], frozen=fz, BENCH01_TARGET_VOL=tvol, note=L.FIXED_TEXTS['notes'][0])
     res['meta'] = dict(runtime_s=round(time.time() - t0, 1), maxrss_mb=rss())
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / 'results_train.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
-    pd.DataFrame(NAVS).to_csv(out_dir / 'TRAIN_NAVS.csv.gz')
-    pd.DataFrame(TRADES, columns=['cell', 'code', 'date', 'side', 'lots', 'price', 'ntd', 'cost_ntd']).to_csv(out_dir / 'BASKET_TRADES_TRAIN.csv', index=False)
-    pd.DataFrame(BRET).to_csv(out_dir / 'TRAIN_BASKET_RET.csv.gz')             # MON N3：籃子日報酬（主跑兩格＋RND5 50 組）
-    for n in ('results_train.json', 'TRAIN_NAVS.csv.gz', 'BASKET_TRADES_TRAIN.csv', 'TRAIN_BASKET_RET.csv.gz'):
-        if (out_dir / n).stat().st_size > 5 * 1024 * 1024:
-            raise L.Refuse(f'{n} > 5MB')
+    L.save_json(out_dir / 'results_train.json', res)
+    L.save_csv(out_dir / 'TRAIN_NAVS.csv.gz', pd.DataFrame(NAVS))
+    L.save_csv(out_dir / 'BASKET_TRADES_TRAIN.csv', pd.DataFrame(TRADES, columns=['cell', 'code', 'date', 'side', 'lots', 'price', 'ntd', 'cost_ntd']), index=False)
+    L.save_csv(out_dir / 'TRAIN_BASKET_RET.csv.gz', pd.DataFrame(BRET))             # MON N3：籃子日報酬（主跑兩格＋RND5 50 組）
+    L.check_saved(out_dir, ('results_train.json', 'TRAIN_NAVS.csv.gz', 'BASKET_TRADES_TRAIN.csv', 'TRAIN_BASKET_RET.csv.gz'))
     return res, L.sha(out_dir / 'results_train.json')
 
 
@@ -252,33 +250,45 @@ def write_frozen(res, rsha, meta, out_dir, dry):
     return fsha
 
 
+def finish(env, res, rsha, meta, out, dry):
+    """主結果之後的存檔：執行資訊、FROZEN；全部讀回驗證。"""
+    L.save_json(out / 'results_train_meta.json', dict(meta, k4=env.k4, rf_last=env.RF_LAST))
+    fsha = write_frozen(res, rsha, meta, out, dry)
+    import validate as V
+    f = V.read_frozen(out)
+    if f['frozen'] != res['selection']['frozen'] or f['cstar'] != res['cstar'] or f['rtrain_sha'] != rsha or f['tvol'] != res['selection']['BENCH01_TARGET_VOL'] or f['sha256'] != fsha:
+        raise L.Refuse('FROZEN.txt 讀回不符')
+    L.check_saved(out, OUTS + ('results_train_meta.json',))
+    return fsha
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--dry', action='store_true'); ap.add_argument('--seed', type=int, default=268)
     a = ap.parse_args()
     if a.dry:
         out = L.SCR / 'dry' / 'train' / f'seed{a.seed}'
-        for n in OUTS:
+        for n in OUTS + ('results_train_meta.json',):
             if (out / n).exists():
                 (out / n).unlink()
         env = L.DryEnv(train=True, seed=a.seed)
         res, rsha = run(env, 1_200_000, out, True)
-        fsha = write_frozen(res, rsha, {}, out, True)
+        fsha = finish(env, res, rsha, dict(cstar_sha256='DRY'), out, True)
         print('dry ok', out, rsha[:12], fsha[:12], json.dumps({c: res['cells'][c]['gates'] for c in L.CELLS}, ensure_ascii=False))
         return
     try:
         meta = gates()
     except L.Refuse as e:
         L.run_log(f'train 拒跑：{e}'); sys.exit(f'拒跑：{e}')
+    L.plain(meta)                                                 # 先確認存得了，免得算完才失敗
     env = L.RealEnv(train=True)
     L.check_deps()
     L.start_watchdog('train')
     L.run_log(f'train 正式開始：CODE_TRAIN {L.sha(H / L.CODE_LOCK)[:12]}，C* {meta["cstar"]}')
     try:
         res, rsha = run(env, meta['cstar'], H, False)
+        fsha = finish(env, res, rsha, meta, H, False)
     except Exception as e:                                        # D-465 X1
         L.mark_unfinished('train', str(e) if isinstance(e, L.Refuse) else type(e).__name__); sys.exit('停止：未完成，見 RUN_LOG_TRAIN.txt')
-    (H / 'results_train_meta.json').write_text(json.dumps(dict(meta, k4=env.k4, rf_last=env.RF_LAST), ensure_ascii=False, indent=1, default=str), encoding='utf-8')
-    fsha = write_frozen(res, rsha, meta, H, False)
     L.run_log(f'train 正式完成：results_train.json {rsha}，FROZEN {fsha}，凍結格 {res["selection"]["frozen"]}')
     print('done', rsha, fsha, res['selection'])
 

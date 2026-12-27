@@ -260,7 +260,7 @@ def main():
     if a.dry:
         od = L.SCR / 'dry' / 'k_checks'; od.mkdir(parents=True, exist_ok=True)
         res = dict(run(L.DryEnv(train=True), 1_200_000, True), dry=True)
-        (od / L.K_CHECKS).write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
+        L.save_json(od / L.K_CHECKS, res)
         print(json.dumps(res, ensure_ascii=False, default=str))
         return
     try:
@@ -277,11 +277,11 @@ def main():
     L.start_watchdog('k_checks')
     L.run_log('k_checks 正式開始')
     try:
-        res = run(env, cstar, False)
+        res = L.plain(run(env, cstar, False))
     except Exception as e:
         res = dict(error=f'{type(e).__name__}: {e}', trace=traceback.format_exc()[-2000:])
     res.update(dry=False, CODE_TRAIN_sha256=L.sha(H / L.CODE_LOCK), DEPS_TRAIN_sha256=L.sha(H / L.DEPS_LOCK), CSTAR_sha256=csha, git_head=L.head_commit())
-    (H / L.K_CHECKS).write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
+    L.save_json(H / L.K_CHECKS, res)
     L.run_log(f'k_checks 正式完成：{L.sha(H / L.K_CHECKS)}')
     print(json.dumps({k: v for k, v in res.items() if k != 'trace'}, ensure_ascii=False, default=str))
 

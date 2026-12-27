@@ -123,7 +123,7 @@ def pre_checks(env, FZ, out_dir, dry):
     sr = navc.loc[idx[env.A['t0']]:].pct_change().dropna()
     out = dict(series_first=str(sr.index[0].date()), series_n=int(len(sr)))
     if dry:
-        out.update(skipped_in_dry=True)
+        out.update(skipped_in_dry=True, _judge=dict(dry=True, verdict='乾跑'))
         return out, None, navc
     BL = env.BL
     sig_j = BL.sigma_star_from_returns(sr, idx[env.TA], TB)[0]
@@ -355,17 +355,14 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
                             status_proportional=status_prop, status_lots=lots.get('status'), status=status,
                             note=L.FIXED_TEXTS['notes'][1] + '；' + L.FIXED_TEXTS['notes'][2]),
                meta=dict(runtime_s=round(time.time() - t0, 1), maxrss_mb=rss()))
-    (out_dir / 'results.json').write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
-    if judge_out is not None:
-        (out_dir / 'bvol_judge.json').write_text(json.dumps(judge_out, ensure_ascii=False, indent=1), encoding='utf-8')
+    L.save_json(out_dir / 'results.json', res)
+    L.save_json(out_dir / 'bvol_judge.json', judge_out)
     SAVE['e0_fresh'] = nav_e.loc[TB:]
-    pd.DataFrame(SAVE).to_csv(out_dir / 'VALID_NAVS.csv.gz')
-    navc_cont.to_frame('frozen_continuous').to_csv(out_dir / 'VALID_NAVS_CONT.csv.gz')     # MON N3：凍結格全期連續淨值（供重算 judge）
-    pd.DataFrame(BRET).to_csv(out_dir / 'VALID_BASKET_RET.csv.gz')
-    pd.DataFrame(trades_v, columns=['code', 'date', 'side', 'lots', 'price', 'ntd', 'cost_ntd']).to_csv(out_dir / 'BASKET_TRADES_VALID.csv', index=False)
-    for n in ('results.json', 'VALID_NAVS.csv.gz', 'VALID_NAVS_CONT.csv.gz', 'VALID_BASKET_RET.csv.gz', 'BASKET_TRADES_VALID.csv'):
-        if (out_dir / n).stat().st_size > 5 * 1024 * 1024:
-            raise L.Refuse(f'{n} > 5MB')
+    L.save_csv(out_dir / 'VALID_NAVS.csv.gz', pd.DataFrame(SAVE))
+    L.save_csv(out_dir / 'VALID_NAVS_CONT.csv.gz', navc_cont.to_frame('frozen_continuous'))     # MON N3：凍結格全期連續淨值（供重算 judge）
+    L.save_csv(out_dir / 'VALID_BASKET_RET.csv.gz', pd.DataFrame(BRET))
+    L.save_csv(out_dir / 'BASKET_TRADES_VALID.csv', pd.DataFrame(trades_v, columns=['code', 'date', 'side', 'lots', 'price', 'ntd', 'cost_ntd']), index=False)
+    L.check_saved(out_dir, OUTS)
     return res
 
 
@@ -374,27 +371,28 @@ def main():
     a = ap.parse_args()
     if a.dry:
         out = L.SCR / 'dry' / 'validate' / f'seed{a.seed}'
-        for n in OUTS:
+        for n in OUTS + ('results_meta.json',):
             if (out / n).exists():
                 (out / n).unlink()
         env = L.DryEnv(train=False, seed=a.seed)
         FZ = dict(frozen='CT12_HALF', cstar=1_200_000, tvol=None, sha256='DRY', cstar_sha='DRY')
-        res = run(env, FZ, out, True, 6547, 12401)
+        res = run(env, FZ, out, True, 6547, 12401); L.save_json(out / 'results_meta.json', dict(frozen=FZ, k4=env.k4))
         print('dry ok', out, res['verdict']['status'], json.dumps(res['rescale'], ensure_ascii=False)[:200])
         return
     try:
         meta = gates()
     except L.Refuse as e:
         L.run_log(f'validate 拒跑：{e}'); sys.exit(f'拒跑：{e}')
+    L.plain(meta)                                                 # 先確認存得了，免得算完才失敗
     env = L.RealEnv(train=False)
     L.check_deps()
     L.start_watchdog('validate')
     L.run_log(f'validate 正式開始：CODE_TRAIN {L.sha(H / L.CODE_LOCK)[:12]}，FROZEN {meta["frozen"]["sha256"][:12]}')
     try:
         res = run(env, meta['frozen'], H, False, meta['ledger']['N'], meta['ledger']['N_upper'])
+        L.save_json(H / 'results_meta.json', dict(meta, k4=env.k4))
     except Exception as e:                                        # D-465 X1
         L.mark_unfinished('validate', str(e) if isinstance(e, L.Refuse) else type(e).__name__); sys.exit('停止：未完成，見 RUN_LOG_TRAIN.txt')
-    (H / 'results_meta.json').write_text(json.dumps(dict(meta, k4=env.k4), ensure_ascii=False, indent=1, default=str), encoding='utf-8')
     L.run_log(f'validate 正式完成：results.json {L.sha(H / "results.json")}，判定 {res["verdict"]["status"]}')
     print('done', res['verdict'])
 

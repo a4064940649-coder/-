@@ -231,6 +231,62 @@ def require_exec(prog, here=H, rs=RS):
     return rows[0].split('|')[2].strip()
 
 
+# ---------------------------------------------------------------- 存檔：寫出後一律讀回比對，型別不明就停
+def plain(x):
+    """轉成 JSON 原生型別；遇到不認得的型別直接報錯（不默默轉成字串）。"""
+    if x is None or isinstance(x, (str, bool)):
+        return x
+    if isinstance(x, np.bool_):
+        return bool(x)
+    if isinstance(x, (int, np.integer)):
+        return int(x)
+    if isinstance(x, (float, np.floating)):
+        return float(x)
+    if isinstance(x, (pd.Timestamp, dt.date)):
+        return str(x)
+    if isinstance(x, dict):
+        out = {(k if isinstance(k, str) else str(plain(k))): plain(v) for k, v in x.items()}
+        if len(out) != len(x):
+            raise Refuse('存檔：鍵值轉成文字後重複')
+        return out
+    if isinstance(x, (list, tuple, np.ndarray)):
+        return [plain(v) for v in x]
+    raise Refuse(f'存檔：不認得的型別 {type(x).__name__}')
+
+
+def save_json(path, obj):
+    """寫 JSON 並讀回比對。回傳 sha256。"""
+    s = json.dumps(plain(obj), ensure_ascii=False, indent=1)
+    Path(path).write_text(s, encoding='utf-8')
+    if json.dumps(json.loads(Path(path).read_text(encoding='utf-8')), ensure_ascii=False, indent=1) != s:
+        raise Refuse(f'存檔讀回不符：{Path(path).name}')
+    return sha(path)
+
+
+def save_csv(path, df, index=True):
+    """寫 CSV 並讀回比對（欄名、列數、索引、數值逐位、文字）。"""
+    num = {c: pd.api.types.is_numeric_dtype(df[c]) or len(df) == 0 for c in df.columns}      # 空表沒有值可比，只比欄名與列數
+    df.to_csv(path, index=index)
+    b = pd.read_csv(path, index_col=0 if index else None, float_precision='round_trip', dtype={str(c): str for c in df.columns if not num[c]})
+    ok = [str(c) for c in df.columns] == list(b.columns) and len(df) == len(b)
+    if ok and index:
+        ok = [str(x)[:10] for x in df.index] == [str(x)[:10] for x in b.index]
+    for c, d in zip(df.columns, b.columns) if ok and len(df) else ():
+        ok = ok and (np.array_equal(df[c].to_numpy(dtype=float), b[d].to_numpy(dtype=float), equal_nan=True) if num[c] else [str(x) for x in df[c]] == [str(x) for x in b[d]])
+    if not ok:
+        raise Refuse(f'存檔讀回不符：{Path(path).name}')
+
+
+def check_saved(out_dir, names):
+    """該有的結果檔都在、不是空的、不超過 5 MB。"""
+    for n in names:
+        f = Path(out_dir) / n
+        if not f.exists() or f.stat().st_size == 0:
+            raise Refuse(f'結果檔沒有寫出：{n}')
+        if f.stat().st_size > 5 * 1024 * 1024:
+            raise Refuse(f'{n} > 5MB')
+
+
 def mark_unfinished(prog, msg, here=H):
     """D-465 X1：開始後沒有跑完 → 記「未完成」；不得寫通過，已算出的部分不得開啟，重跑須另記決策列。"""
     run_log(f'{prog} 未完成：{msg}', here)

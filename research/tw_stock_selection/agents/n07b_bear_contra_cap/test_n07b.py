@@ -233,6 +233,7 @@ class TestDryEnd2End(unittest.TestCase):
             self.assertEqual(set(res['cells'][c]['gates']), {'T0_E0', 'T0_MECH', 'T0_RB', 'T0_CUR', 'T0_K7', 'T0_OFF'})
         fz = (out / 'FROZEN.txt').read_text(encoding='utf-8')
         self.assertIn('FROZEN_CELL', fz)
+        self.assertTrue((out / 'results_train_meta.json').stat().st_size > 0 and (out / 'FROZEN.sha256').read_text().split()[0] == L.sha(out / 'FROZEN.txt'))
 
 
 class TestMON(unittest.TestCase):
@@ -634,8 +635,10 @@ class TestD465(unittest.TestCase):
     # ---- A10、A11
     def test_a10_delist_full_cost(self):
         A = self.flat(); A['last_listed'][0] = 15; A['E50'][:] = 1.0; A['E50O'][:] = 1.0; s = {10: ('build', 0), 30: ('exit', 0)}; amt = {10: 1e6, 30: 1e6}
-        for cm in (1.0, 2.0):
+        small = {10: 2.2e5, 30: 2.2e5}                        # 每檔 1 張、2 萬元：手續費不到 20 元，以 20 元計
+        for cm, amt in ((1.0, amt), (2.0, amt), (1.0, small), (2.0, small)):
             m = L.build_basket_mix(A, s, lambda e: np.arange(8), amt, amt, cm=cm); d = [t for t in m['trades'] if t['side'] == 'delist'][0]
+            self.assertEqual(L.FEE * d['ntd'] < 20.0, amt is small)
             self.assertAlmostEqual(d['cost_ntd'], cm * (d['ntd'] * (L.slip_rate(2e8, 20.0, 20.0) + L.TAX_STOCK) + max(L.FEE * d['ntd'], 20.0)), places=6)
         z = [t for t in L.build_basket_mix(A, s, lambda e: np.arange(8), amt, amt, delist_zero=True)['trades'] if t['side'] == 'delist'][0]; self.assertEqual(z['cost_ntd'], 0.0)
 
@@ -1050,6 +1053,80 @@ class TestD465(unittest.TestCase):
             L.N_RND, L.pairs, L.both = old
         self.assertEqual(len(got), 1); self.assertEqual(got[0], (r['both_versions']['mech_all'], r['both_versions']['mech_excluding']))
         self.assertEqual({k: v for k, v in r['verdict']['mech_vs_rnd5'].items()}, dict(V1=True, V2=False, V3=True, V4=True, passed=False))
+
+    def test_save_reads_back(self):
+        """存檔工具：numpy 型別照值存、讀回相同；不認得的型別、讀回不符、缺檔、空檔都停。"""
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            d = Path(d); x = dict(a=np.bool_(True), b=np.int64(3), c=np.float64(0.1), d=(1, float('nan')), e=pd.Timestamp('2020-01-02'), f=np.arange(2), g={2: None})
+            L.save_json(d / 'x.json', x); r = json.loads((d / 'x.json').read_text(encoding='utf-8'))
+            self.assertIs(r['a'], True); self.assertEqual((r['b'], r['c'], r['f'], r['g']), (3, 0.1, [0, 1], {'2': None}))
+            for bad in (dict(a=object()), dict(a={1, 2}), {1: 0, '1': 1}):
+                with self.assertRaises(L.Refuse):
+                    L.save_json(d / 'y.json', bad)
+            df = pd.DataFrame({'v': [1 / 3, np.nan, 2e-17]}, index=pd.bdate_range('2020-01-01', periods=3)); L.save_csv(d / 'v.csv.gz', df)
+            t = pd.DataFrame([['0050', '2020-01-02', 1.5], ['1101', '2020-01-03', 2.0]], columns=['code', 'date', 'ntd']); L.save_csv(d / 't.csv', t, index=False); L.save_csv(d / 'e.csv', t[:0], index=False)
+            old = pd.read_csv
+            try:
+                pd.read_csv = lambda *a, **k: old(*a, **k).iloc[:-1]
+                with self.assertRaises(L.Refuse):
+                    L.save_csv(d / 'v.csv.gz', df)
+            finally:
+                pd.read_csv = old
+            (d / 'z').write_text('')
+            for n in ('z', '沒有'):
+                with self.assertRaises(L.Refuse):
+                    L.check_saved(d, ('x.json', n))
+
+    def test_formal_mains_run_to_saved_files(self):
+        """正式流程（非 --dry）從 main 走到存檔：假的門禁與合成面板；訓練寫出的 FROZEN 直接交給驗證讀。存檔失敗要記「未完成」。"""
+        import types, train as TR, validate as V
+        logs, undone = [], []; d0 = tempfile.TemporaryDirectory(dir=str(L.SCR.parent)); d = Path(d0.name); src = self.force_k7()
+        keep = {k: getattr(L, k) for k in ('N_RND', 'RND_FAIL_PCT', 'RealEnv', 'check_deps', 'start_watchdog', 'run_log', 'mark_unfinished', 'pause_if_blocked', 'gate_count', 'pairs', 'save_csv', 'dsr')}
+        kt = TR.H, TR.gates, V.H, V.gates, sys.argv; ctl = {'tvol': None}
+
+        def real(train):
+            e = L.DryEnv(train=train); e.force_lots = False; e.clear_cache = getattr(e, 'clear_cache', lambda: None)
+            j = dict(verdict='合成', beat=np.bool_(True), beat_provisional=None, n=np.int64(3))
+            e.BL = types.SimpleNamespace(sigma_star_from_returns=lambda *a: (ctl['tvol'],), load_calendar_and_e50=lambda: (e.idx,), series_sha256=lambda s: 'x', judge=lambda *a, **k: j, judge_json=lambda x: json.dumps(L.plain(x)))
+            return e
+        led = dict(N=np.int64(6892), N_upper=16202)
+        (d / L.CODE_LOCK).write_text('x')
+        try:
+            L.N_RND, L.RND_FAIL_PCT = 1, 100; L.RealEnv = real; L.check_deps = L.start_watchdog = L.pause_if_blocked = lambda *a: None
+            L.run_log = lambda m, *a: logs.append(m); L.mark_unfinished = lambda p, m, *a: undone.append((p, m)); TR.H = V.H = d
+            L.gate_count = lambda *a, **k: True; L.pairs = lambda *a: dict(keep['pairs'](*a), median=3.0, npos=16, all_shifts_positive=True)
+            TR.gates = lambda: dict(cstar=1_200_000, cstar_sha256='c' * 64, ledger=led); sys.argv = ['x']
+            old = L.off_segments, L.maxdd; L.off_segments = lambda *a: [(0, 30), (40, 60)]; L.maxdd = lambda *a: -0.1
+            try:
+                TR.main()
+            finally:
+                L.off_segments, L.maxdd = old
+            self.assertEqual(undone, []); self.assertTrue(any('正式完成' in x for x in logs))
+            for n in TR.OUTS + ('results_train_meta.json',):
+                self.assertGreater((d / n).stat().st_size, 0, n)
+            FZ = V.read_frozen(d); rt = json.loads((d / 'results_train.json').read_text(encoding='utf-8')); self.assertIsNotNone(FZ['frozen'])
+            self.assertEqual((FZ['frozen'], FZ['tvol']), (rt['selection']['frozen'], rt['selection']['BENCH01_TARGET_VOL'])); self.assertIs(rt['selection']['lots_passed'], True)
+            L.dsr = lambda *a, **k: 0.99; ctl['tvol'] = FZ['tvol']; V.gates = lambda: dict(frozen=FZ, ledger=led, release=dict(N_UPPER='16202')); logs.clear()
+            V.main(); self.assertEqual(undone, []); self.assertTrue(any('validate 正式完成' in x for x in logs))
+            r = json.loads((d / 'results.json').read_text(encoding='utf-8')); self.assertIs(r['dry'], False); self.assertIs(r['verdict']['gate1_bvol'], True); self.assertIs(r['lots_check']['run'], True)
+            self.assertIs(r['lots_check']['gates']['gate1_bvol'], True); self.assertEqual(json.loads((d / 'bvol_judge.json').read_text(encoding='utf-8')), dict(verdict='合成', beat=True, beat_provisional=None, n=3))
+            for n in V.OUTS + ('results_meta.json',):
+                self.assertGreater((d / n).stat().st_size, 0, n)
+            nv = pd.read_csv(d / 'VALID_NAVS.csv.gz', index_col=0); self.assertIn('RND5_g00', nv.columns); self.assertIn('e0_fresh', nv.columns); self.assertIn(f'{L.LOTS}_fresh', nv.columns)
+
+            def boom(p, *a, **k):
+                raise TypeError('存不了')
+            L.save_csv = boom; logs.clear()
+            for m, nm in ((TR, 'train'), (V, 'validate')):
+                with self.assertRaises(SystemExit):
+                    m.main()
+                self.assertEqual(undone[-1], (nm, 'TypeError'))
+            self.assertFalse(any('正式完成' in x for x in logs))
+        finally:
+            L.DryEnv.cell = src; TR.H, TR.gates, V.H, V.gates, sys.argv = kt
+            for k, v in keep.items():
+                setattr(L, k, v)
+            d0.cleanup()
 
     def test_smoke_validate_still_strict(self):
         """真實面板前的煙霧測試維持一組都不准：RND5 任一組不收斂，K 檢查就不過。"""
