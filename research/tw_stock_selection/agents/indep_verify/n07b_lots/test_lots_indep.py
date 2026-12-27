@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lots_indep as L
 
-Q = lambda close, value=1e9, v60=2e8, **k: L.Quote(close, value, v60, **k)
+Q = lambda close, value=1e9, v60=2e8, prev=None, **k: L.Quote(close, value, v60, prev or close, **k)
 M = lambda f: {c: (s, n) for c, s, n, _, _ in f.trades}
 FIVE = ["1101", "1102", "1103", "1104", "1105"]
 
@@ -62,26 +62,113 @@ class Sell(unittest.TestCase):
         f = L.rebalance({"1101": 9}, FIVE, 500_000, 2_000_000, m)
         self.assertEqual((f.held["1101"], f.pending), (7, {"1101": 2}))
 
-    def test_stuck_shares_count_or_not(self):
+    def test_stuck_shares_count(self):
         m = {c: Q(20) for c in FIVE} | {"2001": Q(100, down=True)}
-        a = L.rebalance({"2001": 1}, FIVE, 500_000, 1_000_000, m)
-        b = L.rebalance({"2001": 1}, FIVE, 500_000, 1_000_000, m, L.Opt(count_stuck=False))
-        self.assertEqual((a.loss["trim"], b.loss["trim"]), (100_000, 0))
+        f = L.rebalance({"2001": 1}, FIVE, 500_000, 1_000_000, m)
+        self.assertEqual((f.loss["trim"], f.over, f.pending), (100_000, 0, {"2001": 1}))
 
     def test_over_is_reported_when_nothing_can_be_trimmed(self):
         f = L.rebalance({"2001": 9}, [], 0, 1_000_000, {"2001": Q(100, down=True)})
         self.assertEqual((f.over, f.pending), (400_000, {"2001": 9}))
 
 
+    def test_trim_beyond_volume_cap_is_deferred(self):
+        """稽核部的例子：五檔各 5 張、一天最多賣 2 張、上限 25 萬 → 今天各賣 2 張，還差 3 張順延。"""
+        m = {c: Q(20, value=800_000) for c in FIVE}
+        f = L.rebalance({c: 5 for c in FIVE}, FIVE, 500_000, 500_000, m)
+        self.assertEqual((f.held, f.over), ({c: 3 for c in FIVE}, 50_000))
+        self.assertEqual(f.pending, {"1105": 1, "1104": 1, "1103": 1})
+        g = L.sell_pending(f.held, f.pending, m)
+        self.assertEqual((sum(g.held.values()), g.pending), (12, {}))
+
+    def test_deferral_counts_exits_already_queued(self):
+        m = {c: Q(20, down=True) for c in FIVE} | {"2001": Q(100, down=True)}
+        f = L.rebalance({"2001": 2} | {c: 5 for c in FIVE}, FIVE, 500_000, 1_000_000, m)
+        self.assertEqual((f.over, f.pending), (200_000, {"2001": 2}))       # 2001 賣掉後就剛好 50%
+
+
+class Events(unittest.TestCase):
+    def start(self, opt=L.Opt()):
+        s = L.Sleeve(1_000_000, opt)
+        s.held, s.mkt = {"1101": 4}, {"1101": Q(50)}
+        return s
+
+    def day(self, s, q, r50=0.0):
+        s.close(1, r50, {"1101": q})
+        return s
+
+    def test_dividend_uses_total_return(self):
+        self.assertAlmostEqual(self.day(self.start(), Q(48, r=0.0)).basket(), 200_000)     # 配息 2 元，含息報酬 0
+        self.assertEqual(self.day(self.start(), Q(51, r=.02)).held["1101"], 4)
+
+    def test_capital_reduction(self):
+        s = self.start()
+        s.pend = {"1101": 2}
+        self.day(s, Q(100, r=0.0, down=True))                               # 減資一半、參考價加倍
+        self.assertEqual((s.held, s.pend), ({"1101": 2}, {"1101": 1}))
+        self.assertAlmostEqual(s.basket(), 200_000)
+
+    def test_fractional_holding_trades_whole_lots(self):
+        m = {c: Q(20) for c in FIVE + ["2001"]}
+        f = L.rebalance({"1101": 5.3, "1102": 7.4, "1103": 2.5, "2001": 1.2}, FIVE, 500_000, 2_000_000, m)
+        self.assertEqual(M(f), {"1102": ("S", 2), "1103": ("B", 2), "1104": ("B", 5), "1105": ("B", 5), "2001": ("S", 1.2)})
+
+    def test_delisting(self):
+        q = Q(30, r=-.4, value=0, prev=50, delisted=True)
+        s = self.day(self.start(), q)
+        self.assertEqual((s.held, s.pend), ({}, {}))
+        self.assertAlmostEqual(s.total(), 1_120_000 - L.trade_cost("S", 4, q))
+        self.assertAlmostEqual(self.day(self.start(L.Opt(delist_zero=True)), q).total(), 1_000_000)
+        f = L.rebalance({}, FIVE, 500_000, 2_000_000, {c: Q(20, delisted=c == "1101") for c in FIVE})
+        self.assertNotIn("1101", f.held)
+
+    def test_missing_or_bad_quote_raises(self):
+        with self.assertRaises(KeyError):
+            self.start().close(1, 0.0, {})
+        for q in (Q(50), Q(50, r=float("nan")), Q(float("nan"), r=0.0), Q(50, r=.1, halted=True)):
+            with self.assertRaises(ValueError):
+                self.day(self.start(), q)
+
+    def test_flow_index_moves_basket_with_cost(self):
+        for amt, side in ((120_000, "B"), (-120_000, "S")):
+            s = self.start()                                                # 0050 100 萬＋籃子 20 萬
+            s.flow(1, amt)
+            cost = L.trade_cost(side, .4, Q(50))
+            self.assertAlmostEqual(s.held["1101"], 4 + (.4 if amt > 0 else -.4))
+            self.assertAlmostEqual(s.total(), 1_200_000 + amt - cost)
+            self.assertEqual([(b[1], b[2], round(b[4], 6)) for b in s.bits], [("1101", side, 20_000)])
+
+    def test_flow_fixed_keeps_lots(self):
+        s = self.start(L.Opt(flow="fixed"))
+        s.flow(1, -300_000)
+        self.assertEqual((s.held, s.e50, s.bits), ({"1101": 4}, 700_000, []))
+        with self.assertRaises(ValueError):
+            s.flow(1, -800_000)
+
+    def test_flow_everything_out(self):
+        s = self.start()
+        s.flow(1, -1_200_000)
+        self.assertEqual(s.held, {})
+
+    def test_small_pool_sells_old_basket(self):
+        s = self.start()
+        s.close(1, 0.0, {"1101": Q(50, r=0.0)}, "build", None, 500_000)
+        self.assertEqual(s.held, {})
+
+
 class Cost(unittest.TestCase):
     def test_hand_computed(self):
-        q = Q(50, v60=2e8)                                               # 半跳動 0.05／50＝0.1%
+        q = Q(50)                                                        # 半跳動 0.05／50＝0.1%
         self.assertAlmostEqual(L.trade_cost("B", 2, q), 100_000 * .004 + 39.9)
         self.assertAlmostEqual(L.trade_cost("S", 2, q), 100_000 * .007 + 39.9)
         self.assertAlmostEqual(L.trade_cost("B", 1, Q(20)), 20_000 * (.003 + .00125) + 20)   # 最低 20 元
         self.assertAlmostEqual(L.trade_cost("B", 2, Q(50, v60=5e7)), 100_000 * .006 + 39.9)
-        self.assertAlmostEqual(L.trade_cost("B", 2, q, mult=2), 2 * L.trade_cost("B", 2, q))
-        self.assertAlmostEqual(L.trade_cost("B", 2, q, extra=.002), L.trade_cost("B", 2, q) + 200)
+        self.assertAlmostEqual(L.trade_cost("B", 2, q, L.Opt(mult=2)), 2 * L.trade_cost("B", 2, q))
+        self.assertAlmostEqual(L.trade_cost("B", 2, q, L.Opt(extra=.002)), L.trade_cost("B", 2, q) + 200)
+
+    def test_one_tick_floor(self):
+        self.assertAlmostEqual(L.slip_rate(Q(10.5, prev=10)), .005 + .025 / 10.5)      # 0.05／10＝0.5% > 0.3%
+        self.assertAlmostEqual(L.slip_rate(Q(10, prev=9.9)), .003 + .0025)             # 跳動看前收：0.01／9.9
 
     def test_ticks(self):
         self.assertEqual([L.tick(p) for p in (9.99, 10, 49.95, 50, 99.9, 100, 499.5, 500, 999, 1000)],
@@ -99,7 +186,8 @@ class Pick(unittest.TestCase):
 
     def test_banned(self):
         self.assertEqual(L.pick_losers(self.S, banned=["3000"])[-1], "3005")
-        self.assertEqual(len(L.pick_losers(self.S, banned=["3000"], opt=L.Opt(ct_refill=False))), 4)
+        ban = {("3000", "2022-03"), ("3001", "2022-04")}
+        self.assertEqual(L.banned_in(ban, "2022-03"), {"3000"})
 
     def test_random_seed_and_ban(self):
         pool = sorted(self.S)
@@ -111,51 +199,96 @@ class Pick(unittest.TestCase):
 
 
 class Converge(unittest.TestCase):
-    G = lambda self, bad=0, v=2e-4: {(p, g): (v if p * 50 + g < bad else 1e-6) for p in range(16) for g in range(50)}
+    def go(self, phase="validate", dec=None, rnd=None, scale=None):
+        """全部正常的一組輸入，再把指定的幾格換掉。"""
+        d = {k: 0.0 for k in L.DECIDING[phase]} | (dec or {})
+        g = {s: {k: 1e-6 for k in L.GROUPS} | (rnd or {}).get(s, {}) for s in L.RANDOM[phase]}
+        e = {} if phase == "train" else {k: .01 for k in d if k != ("GRID:full", 0)} | {(s, *k): .01 for s in g for k in L.GROUPS}
+        return L.convergence(phase, d, g, e | (scale or {}))
 
-    def test_deciding_always_stops(self):
-        ok = self.G()
-        self.assertFalse(L.convergence({"E0": 1e-4}, {"base": ok})["stop"])          # 剛好 1e-4 不算超過
-        for v in (1.51e-4, float("nan"), float("inf"), None):
-            self.assertTrue(L.convergence({"E0": 0.0, "CT12": v}, {"base": ok})["stop"])
+    BAD = (1.51e-4, float("nan"), float("inf"), None)
 
-    def test_random_threshold(self):
-        r = L.convergence({"E0": 0.0}, {"base": self.G(8)})
-        self.assertEqual((r["stop"], len(r["listed"]["base"])), (False, 8))         # 8／800 剛好 1%
-        self.assertTrue(L.convergence({"E0": 0.0}, {"base": self.G(9)})["stop"])
+    def test_clean(self):
+        self.assertFalse(self.go()["stop"] or self.go("train")["stop"])
 
-    def test_denominator_readings_differ(self):
-        one = {"a": self.G(1), "b": self.G(0)}
-        nine = {"a": self.G(9), "b": self.G(0)}
-        stop = lambda g, by: L.convergence({"E0": 0.0}, g, opt=L.Opt(pool_by=by))["stop"]
-        self.assertEqual([stop(one, b) for b in ("scenario", "path", "all")], [False, True, False])
-        self.assertEqual([stop(nine, b) for b in ("scenario", "path", "all")], [True, True, False])
+    def test_every_deciding_run_stops(self):
+        self.assertFalse(self.go(dec={("E0", 0): 1e-4})["stop"])                       # 剛好 1e-4 不算超過
+        for phase in L.DECIDING:
+            for k in L.DECIDING[phase]:
+                self.assertTrue(self.go(phase, dec={k: 1.51e-4})["stop"], k)
+        for v in self.BAD:
+            self.assertTrue(self.go(dec={("CUR", 5): v})["stop"])
 
-    def test_removal_is_refused(self):
-        g = self.G(1)
-        del g[(0, 0)]
+    def test_one_percent_per_scenario(self):
+        bad = [(p, g) for g in range(2) for p in range(16)]                            # 每條路徑最多 2 組
+        r = self.go(rnd={"ban5": dict.fromkeys(bad[:8], 2e-4)})
+        self.assertEqual((r["stop"], len(r["listed"]["ban5"])), (False, 8))            # 8／800 剛好 1%
+        self.assertTrue(self.go(rnd={"ban5": dict.fromkeys(bad[:9], 2e-4)})["stop"])
+        self.assertFalse(self.go(rnd={s: dict.fromkeys(bad[:8], 2e-4) for s in ("base", "ban5", "cost2")})["stop"])
+
+    def test_same_path_more_than_two(self):
+        f = lambda n: self.go(rnd={"cost2": {(3, g): 2e-4 for g in range(n)}})["stop"]
+        self.assertEqual((f(2), f(3)), (False, True))
+        self.assertFalse(self.go(rnd={"base": {(3, 0): 2e-4, (3, 1): 2e-4}, "ban5": {(3, 0): 2e-4}})["stop"])
+
+    def test_not_finite_random_stops(self):
+        for v in self.BAD[1:]:
+            self.assertTrue(self.go(rnd={"base": {(0, 0): v}})["stop"])
+
+    def test_scale_error_any_group_stops(self):
+        self.assertFalse(self.go(scale={("base", 0, 0): -.05})["stop"])
+        for v in (.0501, -.0501, float("nan"), None):
+            self.assertTrue(self.go(scale={("base", 0, 0): v})["stop"])
+            self.assertTrue(self.go(scale={("GRID", 0): v})["stop"])
+
+    def test_missing_input_is_refused(self):
+        d = {k: 0.0 for k in L.DECIDING["train"]}
+        g = {"base": {k: 0.0 for k in L.GROUPS}}
+        less = {"base": {k: 0.0 for k in L.GROUPS if k != (0, 0)}}
+        for a, b, c in (({}, g, {}), (dict(list(d.items())[1:]), g, {}), (d, {}, {}), (d, less, {}), (d, g, {("E0", 0): 0.0})):
+            with self.assertRaises(ValueError):
+                L.convergence("train", a, b, c)
         with self.assertRaises(ValueError):
-            L.convergence({"E0": 0.0}, {"base": g})
-        with self.assertRaises(KeyError):
-            L.control_medians(g, [])
+            L.convergence("validate", {k: 0.0 for k in L.DECIDING["validate"]}, g, {})
 
-    def test_side_by_side(self):
-        v = {(p, g): float(g) for p in range(16) for g in range(50)}
-        r = L.control_medians(v, [(0, 0), (0, 1)])
-        self.assertEqual((r[0]["all"], r[0]["without"], r[0]["dropped"]), (24.5, 25.5, 2))
-        self.assertEqual((r[1]["all"], r[1]["without"]), (24.5, 24.5))
+    def test_control_values(self):
+        v = {(p, g): float(g) for p, g in L.GROUPS}
+        full, keep = L.control_values(v, [(0, 0), (0, 1)])
+        self.assertEqual((full[0], keep[0], full[1], keep[1]), (24.5, 25.5, 24.5, 24.5))
+        for x in self.BAD[1:]:
+            with self.assertRaises(ValueError):
+                L.control_values(v | {(2, 3): x}, [(2, 3)])
+        with self.assertRaises(ValueError):
+            L.control_values({k: 0.0 for k in v if k != (0, 0)}, [])
 
-    def test_four_rounds_always(self):
-        n = []
-        x, gap = L.fixed_point(lambda a: (n.append(1), a * 0 + 5.0)[1], np.ones(3))
-        self.assertEqual((len(n), gap), (4, 0.0))
-        self.assertTrue(L.failed(L.fixed_point(lambda a: a * 1.001, np.ones(3))[1]))
-        self.assertTrue(L.failed(L.fixed_point(lambda a: a * np.nan, np.ones(3))[1]))
+    def test_four_rounds_and_both_measures(self):
+        one, n = np.ones(3), []
+        r = L.fixed_point(lambda a: (n.append(1), (a * 0 + 5, one))[1], one, one)
+        self.assertEqual((len(n), r[2]), (4, 0.0))
+        i = iter(range(1, 99))
+        self.assertGreater(L.fixed_point(lambda a: (a * 1.001, one), one, one)[2], 1e-4)               # 只有金額在動
+        self.assertGreater(L.fixed_point(lambda a: (a, one * (1 + next(i) / 100)), one, one)[2], 1e-4)  # 只有淨值在動
+        self.assertEqual(L.fixed_point(lambda a: (a, one * np.nan), one, one)[2], float("inf"))
 
     def test_whole_lots_can_flip_forever(self):
-        """整張造成的來回跳動：買 5 張就只夠買 4 張、買 4 張又夠買 5 張 → 四輪後仍不收斂。"""
-        step = lambda a: np.array([1_000_000 - (300 if a[0] >= 1_000_000 - 100 else 0)], float)
-        self.assertTrue(L.failed(L.fixed_point(step, np.array([1_000_000.0]))[1]))
+        """整張造成的來回跳動：金額高時多買一張、下一輪金額就低 → 四輪後仍不收斂。"""
+        step = lambda a: (np.array([1_000_000.0 - (300 if a[0] >= 999_900 else 0)]), np.ones(1))
+        self.assertGreater(L.fixed_point(step, np.array([1e6]), np.ones(1))[2], 1e-4)
+
+    def test_verdict(self):
+        ok, bad = dict(stop=False, reasons=[]), dict(stop=True, reasons=["x"])
+        both = {"index": ok, "fixed": ok}
+        self.assertEqual(L.verdict(both, lambda f, c: True)["status"], "通過")
+        for k in L.NEEDED:
+            self.assertEqual(L.verdict(both, lambda f, c: (f, c) != k), dict(status="不通過", failed=[k]))
+        called = []
+        for r in ({"index": ok, "fixed": bad}, {"index": bad, "fixed": ok}):
+            self.assertEqual(L.verdict(r, lambda *a: called.append(a))["status"], "未完成")
+        self.assertEqual(called, [])                                                   # 停下時不打開任何結果
+        with self.assertRaises(ValueError):
+            L.verdict({"index": ok}, lambda *a: True)
+        with self.assertRaises(ValueError):
+            L.verdict(both, lambda *a: None)
 
 
 class Random(unittest.TestCase):
@@ -192,23 +325,30 @@ class Random(unittest.TestCase):
                     self.assertEqual(f.pending[c], n)
 
     def test_sleeve_cash_and_exit(self):
+        """60 天亂數行情，有配息、資金進出、跌停、量不足：每天總額＝前一天＋報酬＋進出−成本；最後要能全部賣完。"""
         r = np.random.default_rng(2)
-        for opt in (L.Opt(), L.Opt(small_pool="keep")):
+        for opt in (L.Opt(), L.Opt(flow="fixed"), L.Opt(mult=2)):
             s = L.Sleeve(1_500_000, opt)
             px = {f"{5000 + i}": 40.0 + i for i in range(30)}
             for day in range(60):
-                px = {c: round(p * float(1 + r.normal(0, .02)), 2) for c, p in px.items()}
-                m = {c: Q(p, value=6e6, down=bool(r.random() < .05)) for c, p in px.items()}
+                amt = float(r.normal(0, 20_000)) if r.random() < .3 else 0.0
+                t0, b0 = s.total(), len(s.bits)
+                s.flow(day, amt)
+                self.assertAlmostEqual(t0 + amt - sum(b[5] for b in s.bits[b0:]), s.total(), places=4)
+                old, px = px, {c: round(p * float(1 + r.normal(0, .02)), 2) for c, p in px.items()}
+                div = {c: 1.5 if r.random() < .1 else 0.0 for c in px}
+                m = {c: Q(p, value=6e6, prev=old[c], down=bool(r.random() < .05), r=(p + div[c]) / old[c] - 1) for c, p in px.items()}
                 r50 = float(r.normal(0, .01))
-                before = s.e50 * (1 + r50) + sum(n * 1000 * px[c] for c, n in s.held.items())
-                old, n0 = dict(s.held), len(s.log)
+                before = s.e50 * (1 + r50) + sum(n * 1000 * (px[c] + div[c]) for c, n in s.held.items())
+                n0 = len(s.log)
                 act = "exit" if day == 45 else "build" if day in (3, 20, 40) else None
                 picks = [str(c) for c in r.permutation(sorted(px))[:5]] if day != 40 else None
                 s.close(day, r50, m, act, picks, 750_000 if act == "build" else 0)
                 self.assertAlmostEqual(before - sum(t[5] for t in s.log[n0:]), s.total(), places=4)
-                if day == 40:
-                    self.assertEqual(s.held == old, opt.small_pool == "keep" and len(s.log) == n0)
+                if day == 3:
+                    self.assertTrue(s.held)
             self.assertEqual((s.held, s.pend), ({}, {}))
+            self.assertEqual(bool(s.bits), opt.flow == "index")
 
 
 if __name__ == "__main__":

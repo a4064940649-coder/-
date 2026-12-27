@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """N07b 獨立重算：只能買整張的籃子買賣，與不收斂規則。只含規則，不讀任何資料檔、不算真實報酬。
-依據：agents/n07b_bear_contra_cap/PREREG.txt 4.1～4.4、第五節；STATUS.md 第三節；DECISIONS D-358（T2～T5）、D-463 ②。
-沒有看 n07blib.py、train.py、validate.py、k_checks.py、test_n07b.py、TRAIN_QUESTIONS.md 與稽核部的程式審查報告。
-登記有兩種讀法的地方做成 Opt 開關，編號對應 AMBIGUITIES.md。"""
+依據：agents/n07b_bear_contra_cap/PREREG.txt 4.1～4.4、第五～七節；DECISIONS D-358（T2～T5）、D-463 ②、D-465。
+沒有打開 n07blib.py、train.py、validate.py、k_checks.py、test_n07b.py、TRAIN_QUESTIONS.md 與稽核部的審查、意見檔。
+括號內的 A7、D1 等是 AMBIGUITIES.md 的編號。"""
 import math
 from dataclasses import dataclass, field
 from statistics import median
@@ -11,18 +11,17 @@ import numpy as np
 
 LOT, K, W_OFF, MIN_POOL, CAP_PCT = 1000, 5, 0.5, 20, 0.05
 FEE, MIN_FEE, TAX, BASE_SLIP = 0.001425 * 0.28, 20.0, 0.003, 0.003
-ROUNDS, TOL, SHARE = 4, 1e-4, 0.01
-EPS = 1e-9
+ROUNDS, TOL, SHARE, PER_PATH, SCALE_TOL = 4, 1e-4, 0.01, 2, 0.05
+N_PATHS, N_GROUPS = 16, 50
+EPS, LEPS = 1e-9, 1e-6            # LEPS＝張數的容差
 
 
 @dataclass(frozen=True)
 class Opt:
-    trim_held: bool = True        # A2：超過 50% 時，續抱股也可減張（False＝只減這次新買的）
-    count_stuck: bool = True      # A3：賣不掉的舊股算進 50% 上限（False＝不算）
-    one_tick_floor: bool = False  # C1：分級滑價先取「不小於一個跳動單位÷前收」
-    small_pool: str = "sell"      # B1：合格不到 20 檔時，舊籃子 sell＝全部賣掉、keep＝原封不動
-    ct_refill: bool = True        # B2：V3 禁買時，輸家格由下一名遞補（False＝名額留 0050）
-    pool_by: str = "scenario"     # D2：1% 的分母 scenario＝每種情境各自 800 組、path＝每條路徑 50 組、all＝全部合計
+    flow: str = "index"           # A7：index＝籃子跟 0050 部位等比例動並計成本（主）；fixed＝張數不動（另跑一次）
+    mult: float = 1.0             # 成本倍數（成本 ×2 用 2）
+    extra: float = 0.0            # 壓力情境單邊再加 0.002
+    delist_zero: bool = False     # 壓力情境：下市以最後成交價×0 出場
 
 
 @dataclass(frozen=True)
@@ -31,10 +30,12 @@ class Quote:
     close: float
     value: float                  # 當日成交值（元）
     v60: float
-    prev: float = 0.0
+    prev: float                   # 前收
     up: bool = False              # 收盤漲停
     down: bool = False            # 收盤跌停
     halted: bool = False          # 停牌或無成交
+    r: float = None               # 當日含息報酬 R（除權息、減資已修正）；持有中的股票必填
+    delisted: bool = False        # 已下市，close 填最後成交價
 
 
 def tick(p):
@@ -44,34 +45,40 @@ def tick(p):
     return 5.0
 
 
-def slip_rate(q, opt=Opt(), extra=0.0):
-    # 不到 3,000 萬的 D 級在買進時已被排除；持有後掉到 D 級要賣時用 C 級（C2）
+def slip_rate(q, opt=Opt()):
+    """max(分級, 0.3%, 一個跳動單位÷前收)＋半個跳動單位÷收盤（C1）。持有後掉到 D 級要賣時用 C 級（C2）。"""
     tier = .0015 if q.v60 >= 5e8 else .003 if q.v60 >= 1e8 else .005
-    if opt.one_tick_floor:
-        tier = max(tier, tick(q.prev or q.close) / (q.prev or q.close))
-    return max(tier, BASE_SLIP) + 0.5 * tick(q.close) / q.close + extra
+    return max(tier, BASE_SLIP, tick(q.prev) / q.prev) + 0.5 * tick(q.close) / q.close + opt.extra
 
 
-def trade_cost(side, lots, q, opt=Opt(), mult=1.0, extra=0.0):
+def trade_cost(side, lots, q, opt=Opt()):
     g = lots * LOT * q.close
     if not g:
         return 0.0
-    return mult * (g * slip_rate(q, opt, extra) + max(g * FEE, MIN_FEE) + (g * TAX if side == "S" else 0.0))
+    return opt.mult * (g * slip_rate(q, opt) + max(g * FEE, MIN_FEE) + (g * TAX if side == "S" else 0.0))
+
+
+def whole(x):
+    return int(math.floor(x + LEPS))
 
 
 def day_cap(q):
     """單筆不超過當日成交值 5%，換成整張。"""
-    return int(math.floor(CAP_PCT * q.value / (q.close * LOT) + EPS))
+    return whole(CAP_PCT * q.value / (q.close * LOT))
 
 
 # ---------- 選股 ----------
-def pick_losers(scores, held_by_e0=(), banned=(), opt=Opt()):
-    """分數最低 5 檔，同分代號小的先。合格不到 20 檔回 None。scores 已是合格股票（不含 None）。"""
+def banned_in(ban, month):
+    """ban＝{(代號, 買進月份)}；month＝建籃執行日的月份。那個月重建時，續抱股也一樣跳過（B3）。"""
+    return {c for c, m in ban if m == month}
+
+
+def pick_losers(scores, held_by_e0=(), banned=()):
+    """分數最低 5 檔，同分代號小的先，被禁者往後遞補。合格不到 20 檔回 None。scores 已是合格股票。"""
     s = {c: v for c, v in scores.items() if c not in set(held_by_e0) and v is not None and math.isfinite(v)}
     if len(s) < MIN_POOL:
         return None
-    order = sorted(s, key=lambda c: (s[c], c))
-    return [c for c in order if c not in set(banned)][:K] if opt.ct_refill else [c for c in order[:K] if c not in set(banned)]
+    return [c for c in sorted(s, key=lambda c: (s[c], c)) if c not in set(banned)][:K]
 
 
 def rng_for(path, group):
@@ -93,11 +100,13 @@ class Fill:
     trades: list                  # (代號, B/S, 張數, 價, 成本)
     pending: dict                 # 還要再賣幾張
     loss: dict = field(default_factory=dict)   # 目標金額沒買到的三種原因＋減張
-    over: float = 0.0             # 減到不能再減仍超過 50% 的金額
+    over: float = 0.0             # 當天收盤後仍超過 50% 的金額
 
 
-def rebalance(held, picks, target, own_0050, mkt, opt=Opt(), mult=1.0, extra=0.0):
-    """held＝成交前張數；picks＝新名單；target＝E0 當日收盤 0050 部位×0.5；own_0050＝本格當時 0050 部位（含籃子）。"""
+def rebalance(held, picks, target, own_0050, mkt, opt=Opt()):
+    """held＝成交前張數（除權息、減資、資金進出後可能帶小數）；picks＝新名單；target＝E0 當日收盤 0050 部位×0.5；
+    own_0050＝本格當時 0050 部位（含籃子）。買賣都是整張，只有整檔出清時連小數一起賣。mkt 缺任何一檔就 KeyError。
+    賣不掉的舊股算進 50% 上限（A3）；減張時續抱股也減（A2）。"""
     if own_0050 < 0 or target < 0:
         raise ValueError("金額不可為負")
     if len(set(picks)) != len(picks) or len(picks) > K:
@@ -105,71 +114,121 @@ def rebalance(held, picks, target, own_0050, mkt, opt=Opt(), mult=1.0, extra=0.0
     each = target / K
     loss = dict(lot=0.0, limit=0.0, cap=0.0, trim=0.0)
     val = lambda c, n: n * LOT * mkt[c].close
-    d, room = {}, {}              # d＝淨張數變動；room＝當日還能賣到的張數上限
+    has = lambda c: held.get(c, 0) + d[c]
+    d, room, pend = {}, {}, {}    # d＝淨張數變動；room＝當日能賣的張數；pend＝順延賣單
     for c in sorted(set(held) | set(picks)):
         q, h = mkt[c], held.get(c, 0)
-        want = int(math.floor(each / (q.close * LOT) + EPS)) if c in picks else 0
-        room[c] = 0 if q.down or q.halted else min(h, day_cap(q))
+        if q.delisted and h:
+            raise ValueError(f"{c} 已下市，要先出場")
+        shut = q.halted or q.delisted
+        room[c] = 0 if q.down or shut else min(h, day_cap(q))
+        if c not in picks:
+            d[c] = -room[c]
+            if h - room[c] > LEPS:
+                pend[c] = h - room[c]
+            continue
+        want = whole(each / (q.close * LOT))
+        loss["lot"] += each - val(c, want)
         if want > h:
-            ok = 0 if q.up or q.halted else min(want - h, day_cap(q))
-            loss["limit" if q.up or q.halted else "cap"] += val(c, want - h - ok)
+            need = whole(want - h)
+            ok = 0 if q.up or shut else min(need, day_cap(q))
+            loss["limit" if q.up or shut else "cap"] += val(c, need - ok)
             d[c] = ok
         else:
-            d[c] = -min(h - want, room[c])
-        if c in picks:
-            loss["lot"] += each - val(c, want)
-    pend = {c: h + d[c] for c, h in held.items() if c not in picks and h + d[c] > 0}
-    # 重選到、但張數該減而當天賣不完的，也要順延
-    for c in picks:
-        want = int(math.floor(each / (mkt[c].close * LOT) + EPS))
-        if held.get(c, 0) + d[c] > want:
-            pend[c] = held.get(c, 0) + d[c] - want
-    counted = lambda: sum(val(c, held.get(c, 0) + d[c]) for c in d if opt.count_stuck or c in picks)
+            need = whole(h - want)
+            d[c] = -min(need, whole(room[c]))
+            if need + d[c] > 0:
+                pend[c] = need + d[c]
     limit = own_0050 * W_OFF
+    excess = lambda: sum(val(c, has(c)) for c in d) - limit
     order = sorted(picks, reverse=True)
-    while counted() > limit + 1e-6:              # 每檔輪流減一張，代號大的先（D-358 T4）
-        moved = False
-        for c in order:
-            if counted() <= limit + 1e-6:
-                break
-            if d[c] > 0 or (opt.trim_held and held.get(c, 0) + d[c] > 0 and -d[c] < room[c]):
-                d[c] -= 1
-                loss["trim"] += val(c, 1)
-                moved = True
-        if not moved:
-            break
-    trades = [(c, "B" if n > 0 else "S", abs(n), mkt[c].close, trade_cost("B" if n > 0 else "S", abs(n), mkt[c], opt, mult, extra))
+
+    def take_turns(left, one):                   # 每檔輪流一張，代號大的先（D-358 T4）
+        moved = True
+        while moved and left() > LEPS:
+            moved = False
+            for c in order:
+                if left() <= LEPS:
+                    break
+                moved = one(c) or moved
+
+    def cut(c):
+        if d[c] > 0 or (has(c) >= 1 - LEPS and room[c] + d[c] >= 1 - LEPS):
+            d[c] -= 1
+            loss["trim"] += val(c, 1)
+            return True
+        return False
+
+    def defer(c):                                # 當天減不動的，記成順延賣單
+        if has(c) - pend.get(c, 0) >= 1 - LEPS:
+            pend[c] = pend.get(c, 0) + 1
+            return True
+        return False
+
+    take_turns(excess, cut)
+    over = max(0.0, excess())
+    take_turns(lambda: excess() - sum(val(c, n) for c, n in pend.items()), defer)
+    trades = [(c, "B" if n > 0 else "S", abs(n), mkt[c].close, trade_cost("B" if n > 0 else "S", abs(n), mkt[c], opt))
               for c, n in d.items() if n]
-    out = {c: held.get(c, 0) + n for c, n in d.items() if held.get(c, 0) + n > 0}
-    return Fill(out, trades, {c: n for c, n in pend.items() if n > 0}, loss, max(0.0, counted() - limit))
+    return Fill({c: has(c) for c in d if has(c) > LEPS}, trades, pend, loss, over)
 
 
-def sell_pending(held, pending, mkt, opt=Opt(), mult=1.0, extra=0.0):
+def sell_pending(held, pending, mkt, opt=Opt()):
     """順延的賣單：每天收盤再賣，跌停或停牌不賣，仍受 5% 上限。"""
     held, left, trades = dict(held), {}, []
     for c, n in sorted(pending.items()):
         q = mkt[c]
         k = 0 if q.down or q.halted else min(n, held.get(c, 0), day_cap(q))
         if k:
-            trades.append((c, "S", k, q.close, trade_cost("S", k, q, opt, mult, extra)))
+            trades.append((c, "S", k, q.close, trade_cost("S", k, q, opt)))
             held[c] -= k
-            if not held[c]:
+            if held[c] <= LEPS:
                 del held[c]
-        if n - k > 0:
+        if n - k > LEPS and c in held:
             left[c] = n - k
     return Fill(held, trades, left)
 
 
-class Sleeve:
-    """0050 部位（含籃子）的帳：給 E0 部位金額與狀態，逐日往前算。每一步只用到當天，所以不需要迭代；
-    接到整個帳戶引擎後，部位大小會受衛星影響，才需要 fixed_point。沒有外部資金流（A7）。"""
+def rescale(held, pending, factor):
+    """各檔張數乘上 factor[c]；順延賣單跟著調：要整檔賣的仍整檔賣，只賣幾張的取整張。"""
+    out = {c: h if abs(factor[c] - 1) < LEPS else h * factor[c] for c, h in held.items()}
+    pend = {c: out[c] if n >= held[c] - LEPS else whole(n * out[c] / held[c]) for c, n in pending.items()}
+    return out, {c: n for c, n in pend.items() if n > LEPS}
 
-    def __init__(self, cash50, opt=Opt(), mult=1.0, extra=0.0):
-        self.e50, self.held, self.pend, self.log = float(cash50), {}, {}, []
-        self.opt, self.mult, self.extra, self.px = opt, mult, extra, {}
+
+def carry(held, pending, last, mkt):
+    """用含息報酬 R 把持股帶到今天：等值張數＝昨天張數×(1+R)×昨收÷今收。
+    沒有除權息、減資時張數不變；配息等於以今天收盤再投入，減資則張數變少，市值都照 R 走（A9）。"""
+    f = {}
+    for c in held:
+        q = mkt[c]
+        if q.r is None or not math.isfinite(q.r) or not (math.isfinite(q.close) and q.close > 0):
+            raise ValueError(f"{c}：持有中的股票缺含息報酬或收盤價")
+        if q.halted and abs(q.r) > EPS:
+            raise ValueError(f"{c}：停牌日報酬應為 0")
+        f[c] = (1 + q.r) * last[c] / q.close
+    return rescale(held, pending, f)
+
+
+def leave_delisted(held, pending, mkt, opt=Opt()):
+    """下市：整檔以最後成交價出場，不受跌停與 5% 上限；壓力情境以 0 元出場。成本照一般賣出（A10）。"""
+    gone = [c for c in sorted(held) if mkt[c].delisted]
+    t = [(c, "S", held[c], 0.0, 0.0) if opt.delist_zero else
+         (c, "S", held[c], mkt[c].close, trade_cost("S", held[c], mkt[c], opt)) for c in gone]
+    return Fill({c: n for c, n in held.items() if c not in gone}, t, {c: n for c, n in pending.items() if c not in gone})
+
+
+class Sleeve:
+    """0050 部位（含籃子）的帳，逐日往前算。每天先 flow（衛星資金進出，以前一天收盤估值），再 close。"""
+
+    def __init__(self, cash50, opt=Opt()):
+        if opt.flow not in ("index", "fixed"):
+            raise ValueError(opt.flow)
+        self.e50, self.held, self.pend, self.opt = float(cash50), {}, {}, opt
+        self.mkt, self.log, self.bits = {}, [], []     # bits＝零碎進出：(日, 代號, 買賣, 張數, 金額, 成本)
 
     def basket(self):
-        return sum(n * LOT * self.px[c] for c, n in self.held.items())
+        return sum(n * LOT * self.mkt[c].close for c, n in self.held.items())
 
     def total(self):
         return self.e50 + self.basket()
@@ -180,71 +239,147 @@ class Sleeve:
             self.log.append((day, c, s, n, p, cost))
         self.held, self.pend = f.held, f.pending
 
+    def flow(self, day, amount):
+        """amount＞0＝衛星賣股、錢進 0050 部位；＜0＝錢被衛星拿走。"""
+        if not math.isfinite(amount):
+            raise ValueError("進出金額不是有限數")
+        t = self.total()
+        if amount < -t - LEPS:
+            raise ValueError("拿走的錢超過 0050 部位")
+        if self.opt.flow == "fixed" or not self.held:
+            if amount < -self.e50 - LEPS:
+                raise ValueError("張數不動時 0050 不夠付，要另外裁定")
+            self.e50 += amount
+            return
+        if not amount:
+            return
+        g, side = amount / t, "B" if amount > 0 else "S"
+        for c, n in self.held.items():
+            q, k = self.mkt[c], abs(n * g)
+            cost = trade_cost(side, k, q, self.opt)
+            self.bits.append((day, c, side, k, k * LOT * q.close, cost))
+            self.e50 -= cost
+        self.e50 += amount * (1 - self.basket() / t)
+        self.held, self.pend = rescale(self.held, self.pend, dict.fromkeys(self.held, 1 + g))
+        self.held = {c: n for c, n in self.held.items() if n > LEPS}
+
     def close(self, day, r50, mkt, action=None, picks=None, target=0.0):
-        """action：None＝沒事（只處理順延賣單）、build＝建籃或月重建、exit＝轉強全賣。先計當天報酬再成交。"""
-        self.e50 *= 1 + r50
-        self.px.update({c: q.close for c, q in mkt.items()})
-        a = (self.opt, self.mult, self.extra)
-        if action == "build" and picks is None:
-            if self.opt.small_pool == "keep":
-                action = None
-            else:
-                action = "exit"
-        if action is None:
-            f = sell_pending(self.held, self.pend, mkt, *a)
-        elif action in ("build", "exit"):
-            f = rebalance(self.held, picks if action == "build" else [], target if action == "build" else 0.0, self.total(), mkt, *a)
-        else:
+        """action：None＝沒事（只處理順延賣單）、build＝建籃或月重建、exit＝轉強全賣。先計當天報酬再成交。
+        build 而 picks 是 None＝合格不到 20 檔：不建新籃、舊籃子賣掉（B1）。"""
+        if action not in (None, "build", "exit"):
             raise ValueError(action)
+        if not math.isfinite(r50):
+            raise ValueError("0050 報酬不是有限數")
+        last = {c: q.close for c, q in self.mkt.items()}
+        self.held, self.pend = carry(self.held, self.pend, last, mkt)      # 缺報價會 KeyError，不沿用舊價
+        self.e50 *= 1 + r50
+        self.mkt = dict(mkt)
+        self._book(day, leave_delisted(self.held, self.pend, mkt, self.opt))
+        if action is None:
+            f = sell_pending(self.held, self.pend, mkt, self.opt)
+        else:
+            build = action == "build" and picks is not None
+            f = rebalance(self.held, picks if build else [], target if build else 0.0, self.total(), mkt, self.opt)
         self._book(day, f)
         return f
 
 
 # ---------- 不收斂 ----------
-def fixed_point(step, x0):
-    """固定 4 輪，不提早停；回傳最後結果與最後兩輪的最大相對差（D1：量的是逐日淨值）。"""
-    x = np.asarray(x0, float)
-    gap = math.nan
+def _paths(*names):
+    return {(n, p) for n in names for p in range(N_PATHS)}
+
+
+# 進入任何一關的組都算判定用（D7）。K7 與 B-VOL 用的全期連續跑只有主跑（路徑 0）。
+DECIDING = {
+    "train": _paths("E0", "CUR", "RB_HALF", "CT12_HALF", "CT1_HALF") | {("CT12_HALF:K7", 0), ("CT1_HALF:K7", 0)},
+    "validate": _paths("E0", "CUR", "GRID", "GRID:ban5", "CUR:ban5", "GRID:cost2", "E0:cost2") | {("GRID:K7", 0), ("GRID:full", 0)},
+}
+RANDOM = {"train": ("base",), "validate": ("base", "ban5", "cost2")}     # 隨機組進判定的情境
+GROUPS = {(p, g) for p in range(N_PATHS) for g in range(N_GROUPS)}
+
+
+def _rel(a, b):
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    if a.shape != b.shape or not a.size:
+        raise ValueError("兩輪的長度不同或是空的")
+    if not (np.all(np.isfinite(a)) and np.all(np.isfinite(b)) and np.all(a)):
+        return math.inf
+    return float(np.max(np.abs(b / a - 1)))
+
+
+def fixed_point(step, amounts0, nav0):
+    """固定 4 輪，不提早停。step(建籃日 0050 部位金額) → (新金額, 逐日淨值)。
+    差距＝兩樣各自最大相對差取大的（D1）。"""
+    amounts, nav, gap = amounts0, nav0, math.nan
     for _ in range(ROUNDS):
-        y = np.asarray(step(x), float)
-        gap = float(np.max(np.abs(y / x - 1))) if np.all(np.isfinite(y)) and np.all(np.isfinite(x)) and np.all(x) else math.inf
-        x = y
-    return x, gap
+        a, n = step(amounts)
+        gap = max(_rel(amounts, a), _rel(nav, n))
+        amounts, nav = a, n
+    return amounts, nav, gap
 
 
-def failed(gap):
-    return gap is None or not math.isfinite(gap) or gap > TOL
+def finite(v):
+    return v is not None and math.isfinite(v)
 
 
-def convergence(deciding, random_groups, n_paths=16, n_groups=50, opt=Opt()):
-    """deciding＝{名稱: 差距}，任一超過就停。random_groups＝{情境: {(路徑, 組): 差距}}，超過的組數 > 1% 才停。
-    組數不齊直接報錯：不准有人先把不收斂的拿掉。"""
-    need = {(p, g) for p in range(n_paths) for g in range(n_groups)}
+def convergence(phase, deciding, random_groups, scale_errors):
+    """deciding＝{(名稱, 路徑): 差距}，任一超過 1e-4 就停。
+    random_groups＝{情境: {(路徑, 組): 差距}}：同情境超過 8 組（1%，D2）或同情境同路徑超過 2 組（D8）就停。
+    scale_errors＝{鍵: 資金縮放誤差}，隨機組鍵為 (情境, 路徑, 組)、判定用為 (名稱, 路徑)；任一組超過 ±5% 就停（D4）。
+    訓練窗不縮放，傳空的。名單不齊直接報錯：不准有人先把不收斂的拿掉。不是有限值代表算壞了，直接停。"""
+    if set(deciding) != DECIDING[phase]:
+        raise ValueError(f"判定用名單不符：{sorted(set(deciding) ^ DECIDING[phase])[:5]}")
+    if set(random_groups) != set(RANDOM[phase]):
+        raise ValueError(f"隨機組情境不齊：應有 {RANDOM[phase]}，實有 {sorted(random_groups)}")
     for s, d in random_groups.items():
-        if set(d) != need:
-            raise ValueError(f"{s}：隨機組不齊，應有 {len(need)}，實有 {len(d)}")
-    if not deciding:
-        raise ValueError("沒有判定用的組")
-    stop = [f"判定用的組不收斂：{k}（差距 {v}）" for k, v in deciding.items() if failed(v)]
-    listed = {s: sorted(k for k, v in d.items() if failed(v)) for s, d in random_groups.items()}
-    if opt.pool_by == "scenario":
-        buckets = {s: (len(v), len(need)) for s, v in listed.items()}
-    elif opt.pool_by == "path":
-        buckets = {f"{s}／路徑 {p}": (sum(k[0] == p for k in v), n_groups) for s, v in listed.items() for p in range(n_paths)}
-    elif opt.pool_by == "all":
-        buckets = {"全部": (sum(map(len, listed.values())), len(need) * len(listed))} if listed else {}
-    else:
-        raise ValueError(opt.pool_by)
-    stop += [f"隨機組不收斂超過 1%：{b}（{n}／{m}）" for b, (n, m) in buckets.items() if n > SHARE * m + EPS]
+        if set(d) != GROUPS:
+            raise ValueError(f"{s}：隨機組不齊，應有 {len(GROUPS)}，實有 {len(set(d) & GROUPS)}")
+    # 全期連續跑不重新起跑，所以沒有縮放
+    need = set() if phase == "train" else {k for k in DECIDING[phase] if k != ("GRID:full", 0)} | {(s, *k) for s in RANDOM[phase] for k in GROUPS}
+    if set(scale_errors) != need:
+        raise ValueError(f"縮放誤差不齊：應有 {len(need)}，實有 {len(scale_errors)}")
+    stop = [f"判定用的組不收斂：{k}（{v}）" for k, v in deciding.items() if not finite(v) or v > TOL]
+    stop += [f"資金縮放超過 ±5%：{k}（{v}）" for k, v in scale_errors.items() if not finite(v) or abs(v) > SCALE_TOL]
+    listed = {}
+    for s, d in random_groups.items():
+        listed[s] = bad = sorted(k for k, v in d.items() if not finite(v) or v > TOL)
+        stop += [f"隨機組差距不是有限值：{s} {k}" for k in bad if not finite(d[k])]
+        if len(bad) > SHARE * len(GROUPS) + EPS:
+            stop.append(f"隨機組不收斂超過 1%：{s}（{len(bad)}／{len(GROUPS)}）")
+        for p in range(N_PATHS):
+            n = sum(k[0] == p for k in bad)
+            if n > PER_PATH:
+                stop.append(f"隨機組不收斂集中：{s} 路徑 {p}（{n} 組）")
     return dict(stop=bool(stop), reasons=stop, listed=listed)
 
 
-def control_medians(values, listed, n_paths=16, n_groups=50):
-    """每條路徑的隨機對照值：含（判定用，全部 50 組）與不含（只並列）。"""
+def control_values(values, listed):
+    """每條路徑的隨機對照值：含全部 50 組、不含不收斂的組。兩者都要拿去過關（D3）。"""
+    if set(values) != GROUPS:
+        raise ValueError("隨機組不齊")
+    for k, v in values.items():
+        if not finite(v):
+            raise ValueError(f"隨機組 {k} 的值不是有限數")
     bad = set(listed)
-    out = []
-    for p in range(n_paths):
-        v = [values[(p, g)] for g in range(n_groups)]          # 少一組會直接 KeyError
-        keep = [values[(p, g)] for g in range(n_groups) if (p, g) not in bad]
-        out.append(dict(path=p, all=median(v), without=median(keep) if keep else None, dropped=n_groups - len(keep)))
-    return out
+    if not bad <= GROUPS:
+        raise ValueError("名單外的組")
+    full = [median(values[(p, g)] for g in range(N_GROUPS)) for p in range(N_PATHS)]
+    keep = [median(values[(p, g)] for g in range(N_GROUPS) if (p, g) not in bad) for p in range(N_PATHS)]
+    return full, keep
+
+
+NEEDED = {(flow, ctl) for flow in ("index", "fixed") for ctl in ("with", "without")}
+
+
+def verdict(runs, gate):
+    """runs＝{index/fixed: 函式 convergence 的結果}；gate(資金進出口徑, 含或不含)→布林，只在兩種口徑都沒停時才呼叫（X1）。
+    四種組合都要過才算通過（A7、D3）。"""
+    if set(runs) != {"index", "fixed"}:
+        raise ValueError("兩種資金進出口徑都要跑")
+    reasons = [f"{k}：{r}" for k, v in runs.items() for r in v["reasons"]]
+    if any(v["stop"] for v in runs.values()):
+        return dict(status="未完成", reasons=reasons)
+    ok = {k: gate(*k) for k in sorted(NEEDED)}
+    if not all(isinstance(v, (bool, np.bool_)) for v in ok.values()):
+        raise ValueError("關卡結果必須是布林值")
+    return dict(status="通過" if all(ok.values()) else "不通過", failed=[k for k, v in ok.items() if not v])
