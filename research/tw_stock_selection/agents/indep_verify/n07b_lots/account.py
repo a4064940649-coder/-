@@ -334,7 +334,7 @@ def simulate(M, sig, t0, capital, opt=L.Opt(), actions=None, picks=None, e0=None
         free, bought = SLOTS - len(pos), set()
         if cand and free > 0:
             liquid = S.raisable()
-            unit = max(cash + S.open_total() + at_open() - base, 0.0) / 10
+            each = max(cash + S.open_total() + at_open() - base, 0.0) / 10
             for j, _ in sorted(cand, key=lambda x: (-x[1], x[0])):
                 if free <= 0:
                     break
@@ -342,10 +342,10 @@ def simulate(M, sig, t0, capital, opt=L.Opt(), actions=None, picks=None, e0=None
                     continue
                 px = o[j] * (1 + 0.5 * cm * L.tick(o[j]) / o[j] + XSLIP * cm)
                 avail = max(cash, 0.0) + liquid
-                sh = min(lot(t, int(min(unit, avail) / (px * (1 + L.FEE * cm)))), lot(t, cap(j, o[j])))
+                sh = min(lot(t, int(min(each, avail) / (px * (1 + L.FEE * cm)))), lot(t, cap(j, o[j])))
                 while sh > 0 and sh * px + _fee(sh, px, cm) > avail + 1e-6:
                     sh -= 1000 if t < M.odd_t else 1
-                if sh <= 0 or sh * o[j] < MIN_FRAC * unit:
+                if sh <= 0 or sh * o[j] < MIN_FRAC * each:
                     continue
                 paid = sh * px + _fee(sh, px, cm)
                 if cash < paid:
