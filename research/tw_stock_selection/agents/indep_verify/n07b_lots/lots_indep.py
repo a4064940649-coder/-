@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """N07b 獨立重算：只能買整張的籃子買賣，與不收斂規則。只含規則，不讀任何資料檔、不算真實報酬。
-依據：agents/n07b_bear_contra_cap/PREREG.txt 4.1～4.4、第五～七節；DECISIONS D-358（T2～T5）、D-463 ②、D-465～D-468。
+依據：agents/n07b_bear_contra_cap/PREREG.txt 4.1～4.4、第五～七節；DECISIONS D-358（T2～T5）、D-463 ②、D-465～D-469。
 沒有打開 n07blib.py、train.py、validate.py、k_checks.py、test_n07b.py、TRAIN_QUESTIONS.md 與稽核部的審查、意見檔。
 括號內的 A7、D1 等是 AMBIGUITIES.md 的編號。"""
 import math
@@ -73,8 +73,15 @@ def leg_cost(cash, opt=Opt()):
     return opt.mult * (g * SLIP50 + max(g * FEE, MIN_FEE) + (g * TAX50 if cash < 0 else 0.0))
 
 
+def engine50_cost(g, sell, po, opt=Opt()):
+    """衛星進出錢時 0050 的成本，照引擎：半個跳動單位＋手續費（最低 20 元）＋賣出稅 0.1%。po＝0050 原始開盤價。"""
+    if g <= 0:
+        return 0.0
+    return opt.mult * (g * 0.5 * (0.01 if po < 50 else 0.05) / po + max(g * FEE, MIN_FEE) + (g * TAX50 if sell else 0.0))
+
+
 def day_cap(q, sold=0.0):
-    """不超過當日成交值 5%，換成整張。sold＝籃子同一天開盤已被迫賣掉的金額，要先扣掉（A13）。"""
+    """不超過當日成交值 5%，換成整張。sold＝籃子同一天開盤已被迫賣掉的金額，買、賣都要先扣掉（A13、A15）。"""
     return max(0, whole((CAP_PCT * q.value - sold) / (q.close * LOT)))
 
 
@@ -152,7 +159,7 @@ def rebalance(held, picks, target, own_0050, mkt, opt=Opt(), sold={}):
         loss["lot"] += each - val(c, want)
         if want > h:
             need = whole(want - h)
-            ok = 0 if q.up or shut else min(need, day_cap(q))
+            ok = 0 if q.up or shut else min(need, day_cap(q, sold.get(c, 0.0)))
             loss["limit" if q.up or shut else "cap"] += val(c, need - ok)
             d[c] = ok
         else:
@@ -250,8 +257,10 @@ class Sleeve:
         if opt.flow not in ("index", "fixed"):
             raise ValueError(opt.flow)
         self.e50, self.held, self.pend, self.opt = float(cash50), {}, {}, opt
-        self.mkt, self.log = {}, []
-        self.legs = []                    # 0050 那一腿：(日, 淨額, 成本)
+        self.mkt, self.log, self.po = {}, [], 100.0
+        self.legs = []                    # 籃子買賣時 0050 那一腿：(日, 淨額, 成本)
+        self.emptied = set()              # (代號, 日)：那天收盤後從有變成沒有
+        self.parked = []                  # 衛星進出錢時 0050 的成本：(日, 金額, 成本)
         self.bits, self.forced = [], []   # 零碎進出、張數不動時被迫賣出：(日, 代號, 買賣, 張數, 金額, 成本)
 
     def basket(self):
@@ -266,30 +275,75 @@ class Sleeve:
             self.log.append((day, c, s, n, p, cost))
         self.held, self.pend = f.held, f.pending
 
-    def _flow(self, day, amount, old):
-        """衛星在開盤買賣，錢也在開盤進出（A11）。amount＞0＝錢進 0050 部位；＜0＝錢被衛星拿走。
-        進來時 e50 已估到開盤、張數已照除權息減資換算；old＝各檔昨收市值，沒有開盤價時用它估值。"""
-        if self.opt.flow == "fixed":
-            if amount < -self.e50:
-                self._sell_for_cash(day, -amount)
-            self.e50 += amount
+    def _open_px(self):
+        return {c: self.mkt[c].open or self._old[c] / (n * LOT) for c, n in self.held.items()}
+
+    def open_total(self):
+        """開盤市值；沒有開盤價的檔用前收估值。"""
+        px = self._open_px()
+        return self.e50 + sum(n * LOT * px[c] for c, n in self.held.items())
+
+    def _move_costs(self, x, side, t, px):
+        """等比例動 x 元（t＝開盤市值）時：0050 的成本、籃內各檔 (張數, 成本)。"""
+        c50 = engine50_cost(self.e50 * x / t, side == "S", self.po, self.opt)
+        part = {c: (n * x / t, trade_cost(side, n * x / t, replace(self.mkt[c], close=px[c]), self.opt)) for c, n in self.held.items()}
+        return c50, part
+
+    def raisable(self):
+        """開盤時最多能拿出多少現金（扣成本後），給衛星算可用資金。"""
+        t = self.open_total()
+        if t <= 0:
+            return 0.0
+        c50, part = self._move_costs(t, "S", t, self._open_px())
+        return max(0.0, t - c50 - sum(v for _, v in part.values()))
+
+    def flow(self, day, cash):
+        """衛星在開盤買賣，錢也在開盤進出。cash＞0＝衛星多出的現金全部投入；＜0＝衛星要拿到的淨額，成本另由 0050 部位負擔。"""
+        if not math.isfinite(cash):
+            raise ValueError("進出金額不是有限數")
+        if not cash:
             return
-        px = {c: self.mkt[c].open or old[c] / (n * LOT) for c, n in self.held.items()}
-        t = self.e50 + sum(n * LOT * px[c] for c, n in self.held.items())
-        if amount < -t - LEPS:
-            raise Unfinished("衛星拿走的錢超過整個 0050 部位")
-        if not t:
-            self.e50 += amount
+        side, px, t = "B" if cash > 0 else "S", self._open_px(), self.open_total()
+        if self.opt.flow == "fixed" or not self.held:
+            c50 = lambda x: engine50_cost(x, side == "S", self.po, self.opt)
+            x = self._solve(cash, c50)
+            if side == "B":
+                self.e50 += x
+            elif x <= self.e50 + EPS:
+                self.e50 = max(0.0, self.e50 - x)
+            elif not self.held:
+                raise Unfinished("衛星要拿的錢超過整個 0050 部位")
+            else:                                     # A12：0050 全賣仍不夠，賣籃子補足；多出的錢留在 0050
+                x, net = self.e50, max(0.0, self.e50 - c50(self.e50))
+                self.e50 = net
+                self._sell_for_cash(day, -cash)
+                self.e50 += cash
+            self.parked.append((day, x, c50(x)))
             return
-        g, side = amount / t, "B" if amount > 0 else "S"
-        self.e50 *= 1 + g
-        for c, n in self.held.items():
-            k = abs(n * g)
-            cost = trade_cost(side, k, replace(self.mkt[c], close=px[c]), self.opt)
-            self.bits.append((day, c, side, k, k * LOT * px[c], cost))
-            self.e50 -= cost
-        self.held, self.pend = rescale(self.held, self.pend, dict.fromkeys(self.held, 1 + g))
+        cost = lambda x: (lambda a, b: a + sum(v for _, v in b.values()))(*self._move_costs(x, side, t, px))
+        x = self._solve(cash, cost)
+        if side == "S" and x > t + EPS:
+            raise Unfinished("衛星要拿的錢超過整個 0050 部位")
+        c50, part = self._move_costs(x, side, t, px)
+        self.parked.append((day, self.e50 * x / t, c50))
+        self.bits += [(day, c, side, k, k * LOT * px[c], v) for c, (k, v) in part.items()]
+        g = 1 + x / t if side == "B" else max(0.0, 1 - x / t)
+        self.e50 *= g
+        self.held, self.pend = rescale(self.held, self.pend, dict.fromkeys(self.held, g))
         self.held = {c: n for c, n in self.held.items() if n > LEPS}
+
+    @staticmethod
+    def _solve(cash, cost):
+        """投入：買進金額 x ＋成本＝現金；拿出：賣出金額 x −成本＝要拿的淨額。"""
+        x = abs(cash)
+        for _ in range(60):
+            y = abs(cash) - cost(x) if cash > 0 else abs(cash) + cost(x)
+            if y <= 0:
+                raise ValueError("現金連成本都不夠付")
+            if abs(y - x) < 1e-7:
+                return y
+            x = y
+        raise ValueError("進出金額算不出來")
 
     def _sell_for_cash(self, day, need):
         """張數不動而 0050 不夠付（A12）：同一開盤賣籃子，代號大的先、每檔輪流一張，賣到夠付差額與成本為止。
@@ -321,43 +375,55 @@ class Sleeve:
         self.held = {c: n for c, n in self.held.items() if n > LEPS}
         self.pend = {c: n for c, n in self.pend.items() if n > LEPS and c in self.held}
 
-    def close(self, day, r50, mkt, action=None, picks=None, target=0.0, flow=0.0, r50_open=None):
-        """順序：下市出場 → 開盤資金進出 flow → 收盤成交。
-        r50＝0050 昨收到今收、r50_open＝昨收到今開的含息報酬（有 flow 必填）。
+    def open_day(self, day, r50_open, mkt, po=100.0):
+        """走到當天開盤：0050 估到開盤、持股照含息報酬換算張數、下市的出場。po＝0050 原始開盤價（算跳動單位用）。"""
+        if not finite(r50_open) or not finite(po) or po <= 0:
+            raise ValueError("0050 開盤報酬或開盤價不對")
+        last = {c: q.close for c, q in self.mkt.items()}
+        self._old = {c: n * LOT * last[c] for c, n in self.held.items()}
+        self._had = set(self.held)
+        self.held, self.pend = carry(self.held, self.pend, last, mkt)      # 缺報價會 KeyError，不沿用舊價
+        self.e50 *= 1 + r50_open
+        self.mkt, self.po = dict(mkt), po
+        c0 = self.e50
+        self._book(day, leave_delisted(self.held, self.pend, mkt, self.opt))
+        self._gone = self.e50 - c0                 # 下市收回的錢，和當天收盤的買賣合成一筆 0050
+
+    def close_day(self, day, r50_rest, action=None, picks=None, target=0.0):
+        """從開盤走到收盤，再做收盤成交。r50_rest＝0050 今開到今收的報酬。
         action：None＝沒事（只處理順延賣單）、build＝建籃或月重建、exit＝轉強全賣。
         build 而 picks 是 None＝合格不到 20 檔：不建新籃、舊籃子賣掉（B1）。"""
         if action not in (None, "build", "exit"):
             raise ValueError(action)
-        if not math.isfinite(r50) or not math.isfinite(flow):
-            raise ValueError("0050 報酬或進出金額不是有限數")
-        if flow and not finite(r50_open):
-            raise ValueError("有資金進出就要有 0050 開盤報酬")
-        last = {c: q.close for c, q in self.mkt.items()}
-        old = {c: n * LOT * last[c] for c, n in self.held.items()}
-        self.held, self.pend = carry(self.held, self.pend, last, mkt)      # 缺報價會 KeyError，不沿用舊價
-        night = r50_open if flow else 0.0
-        self.e50 *= 1 + night
-        self.mkt = dict(mkt)
-        c0 = self.e50
-        self._book(day, leave_delisted(self.held, self.pend, mkt, self.opt))
-        gone = self.e50 - c0                       # 下市收回的錢，和當天收盤的買賣合成一筆 0050
-        if flow:
-            self._flow(day, flow, old)
-        self.e50 *= (1 + r50) / (1 + night)
+        if not finite(r50_rest):
+            raise ValueError("0050 報酬不是有限數")
+        self.e50 *= 1 + r50_rest
         sold = {f[1]: f[4] for f in self.forced if f[0] == day}
         if action is None:
-            f = sell_pending(self.held, self.pend, mkt, self.opt, sold)
+            f = sell_pending(self.held, self.pend, self.mkt, self.opt, sold)
         else:
             build = action == "build" and picks is not None
-            f = rebalance(self.held, picks if build else [], target if build else 0.0, self.total(), mkt, self.opt, sold)
+            f = rebalance(self.held, picks if build else [], target if build else 0.0, self.total(), self.mkt, self.opt, sold)
         c0 = self.e50
         self._book(day, f)
-        net = gone + self.e50 - c0
+        net = self._gone + self.e50 - c0
         cost = leg_cost(net, self.opt)
         if cost:
             self.legs.append((day, net, cost))
             self.e50 -= cost
+        self.emptied |= {(c, day) for c in self._had - set(self.held)}
         return f
+
+    def close(self, day, r50, mkt, action=None, picks=None, target=0.0, flow=0.0, r50_open=None, po=100.0):
+        """一天一次做完：open_day → flow → close_day。r50＝0050 昨收到今收；有 flow 時必須給昨收到今開的 r50_open。"""
+        if not finite(r50):
+            raise ValueError("0050 報酬不是有限數")
+        if flow and not finite(r50_open):
+            raise ValueError("有資金進出就要有 0050 開盤報酬")
+        night = r50_open if flow else 0.0
+        self.open_day(day, night, mkt, po)
+        self.flow(day, flow)
+        return self.close_day(day, (1 + r50) / (1 + night) - 1, action, picks, target)
 
 
 def forced_summary(sleeves):

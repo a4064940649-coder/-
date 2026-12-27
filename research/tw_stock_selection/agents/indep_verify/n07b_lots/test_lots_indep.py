@@ -131,32 +131,41 @@ class Events(unittest.TestCase):
                 self.day(self.start(), q)
 
     def test_flow_index_at_open(self):
-        """0050 100 萬＋籃子 4 張。開盤：0050 +2%、個股 50→55；進出 10%；收盤：0050 +1%、個股 52。"""
+        """0050 100 萬＋籃子 4 張。開盤：0050 +2%、個股 50→55；進出約 10%；收盤：0050 +1%、個股 52。"""
         for sign, side in ((1, "B"), (-1, "S")):
             for mult in (1, 2):
                 s, q = self.start(L.Opt(mult=mult)), Q(52, r=.04, prev=50, open=55)
-                amt = sign * (1_020_000 + 220_000) * .1
-                s.close(1, .01, {"1101": q}, flow=amt, r50_open=.02)
-                rate = .003 + .05 / 55 + (.003 if sign < 0 else 0)   # 0.3%＋開盤價的半跳動＋賣出稅
+                t = 1_020_000 + 220_000
+                x = t * .1                                                          # 實際買進或賣出的金額
+                rate = .003 + .05 / 55 + (.003 if sign < 0 else 0)                  # 0.3%＋開盤價的半跳動＋賣出稅
                 cost = mult * (22_000 * rate + 20)                                  # 最低 20 元，成本 ×2 時 40 元
+                c50 = mult * 102_000 * (.00025 + .000399 + (.001 if sign < 0 else 0))
+                s.close(1, .01, {"1101": q}, flow=sign * x + cost + c50, r50_open=.02)
                 self.assertAlmostEqual(s.held["1101"], 4 + sign * .4)
-                self.assertAlmostEqual(s.e50, (1_020_000 * (1 + sign * .1) - cost) * 1.01 / 1.02)
-                self.assertEqual([(b[1], b[2], round(b[4], 6)) for b in s.bits], [("1101", side, 22_000)])
+                self.assertAlmostEqual(s.e50, 1_020_000 * (1 + sign * .1) * 1.01 / 1.02, places=4)
+                self.assertEqual([(b[1], b[2], round(b[4], 4), round(b[5], 4)) for b in s.bits], [("1101", side, 22_000, round(cost, 4))])
+                self.assertAlmostEqual(s.parked[0][2], c50, places=4)
 
     def test_flow_open_on_dividend_day_and_no_open(self):
         s = self.start()                                                    # 除息 5 元、平盤開 45：籃子仍是 20 萬
         s.close(1, 0.0, {"1101": Q(45, r=0.0, prev=50, open=45)}, flow=120_000, r50_open=0.0)
-        self.assertAlmostEqual(s.basket(), 220_000)
+        self.assertAlmostEqual(s.basket(), 200_000 + s.bits[0][4])
+        self.assertAlmostEqual(s.basket() / s.total(), 1 / 6)
         s = self.start()                                                    # 沒開盤價：用前收 50 估，不用收盤 40
         s.close(1, 0.0, {"1101": Q(40, r=-.2, prev=50)}, flow=120_000, r50_open=0.0)
-        self.assertAlmostEqual(s.bits[0][4], 20_000)
+        self.assertAlmostEqual(s.bits[0][4] / s.parked[0][1], .2)
 
     def test_flow_everything_out(self):
         s = self.start()
-        s.close(1, 0.0, {"1101": Q(50, r=0.0)}, flow=-1_200_000, r50_open=0.0)
+        s.open_day(1, 0.0, {"1101": Q(50, r=0.0)})
+        s0 = s.raisable()                                                   # 扣成本後最多能拿的
+        self.assertTrue(1_190_000 < s0 < 1_200_000)
+        s = self.start()
+        s.close(1, 0.0, {"1101": Q(50, r=0.0)}, flow=-s0, r50_open=0.0)
         self.assertEqual(s.held, {})
+        self.assertAlmostEqual(s.e50, 0, places=3)
         with self.assertRaises(L.Unfinished):
-            self.start().close(1, 0.0, {"1101": Q(50, r=0.0)}, flow=-1_300_000, r50_open=0.0)
+            self.start().close(1, 0.0, {"1101": Q(50, r=0.0)}, flow=-1_200_000, r50_open=0.0)
 
     def fixed(self, cash, held, need, mkt, pend=None, **k):
         s = L.Sleeve(cash, L.Opt(flow="fixed", **k))
@@ -166,21 +175,21 @@ class Events(unittest.TestCase):
 
     def test_fixed_enough_cash_keeps_lots(self):
         m = {"1101": Q(20, r=0.0, open=20)}
-        s = self.fixed(300_000, {"1101": 4}, 300_000, m)
-        self.assertEqual((s.held, s.e50, s.bits, s.forced), ({"1101": 4}, 0, [], []))
+        s = self.fixed(300_000, {"1101": 4}, 300_000 * (1 - .001649), m)      # 0050 賣出成本 0.1649%
+        self.assertEqual((s.held, round(s.e50, 4), s.bits, s.forced), ({"1101": 4}, 0, [], []))
         with self.assertRaises(ValueError):
             s.close(2, 0.0, m, flow=1.0)                                     # 沒給開盤報酬
 
     def test_fixed_shortage_sells_one_each_from_largest(self):
         m = {c: Q(20, r=0.0, open=20) for c in FIVE}
-        one = 20_000 - L.trade_cost("S", 1, Q(20))
-        s = self.fixed(100_000, dict.fromkeys(FIVE, 3), 100_000 + 6 * one - 60, m)
+        one, net = 20_000 - L.trade_cost("S", 1, Q(20)), 100_000 - 164.9
+        s = self.fixed(100_000, dict.fromkeys(FIVE, 3), net + 6 * one - 60, m)
         self.assertEqual(s.held, {"1101": 2, "1102": 2, "1103": 2, "1104": 2, "1105": 1})
         self.assertGreaterEqual(s.e50, 0)
-        s = self.fixed(100_000, dict.fromkeys(FIVE, 3), 100_000 + one, m)     # 剛好一張
+        s = self.fixed(100_000, dict.fromkeys(FIVE, 3), net + one - 1e-6, m)     # 剛好一張
         self.assertEqual((s.held["1105"], s.held["1104"]), (2, 3))
-        self.assertAlmostEqual(s.e50, 0)
-        s = self.fixed(100_000, dict.fromkeys(FIVE, 3), 120_000, m)           # 價金夠、扣成本不夠 → 要賣兩張
+        self.assertAlmostEqual(s.e50, 0, places=4)
+        s = self.fixed(100_000, dict.fromkeys(FIVE, 3), net + 20_000, m)     # 價金夠、扣成本不夠 → 要賣兩張
         self.assertEqual((s.held["1105"], s.held["1104"]), (2, 2))
         self.assertEqual(L.forced_summary({0: s, 1: L.Sleeve(1)}), dict(times=1, paths=1, amount=40_000))
 
@@ -204,6 +213,20 @@ class Events(unittest.TestCase):
             s.close(2, 0.0, m)                                                # 隔天額度重算
             self.assertEqual(s.held, {})
         self.assertEqual(L.day_cap(Q(20, value=2_000_000), 150_000), 0)       # 開盤價較高、已超過時不可為負
+
+    def test_buy_back_shares_the_daily_cap(self):
+        """A15：一天最多 5 張，開盤被迫賣 2 張後，收盤最多只能再買 3 張。"""
+        m = {c: Q(20, value=2_000_000, r=0.0, open=20) for c in FIVE}
+        s = L.Sleeve(1_000_000, L.Opt(flow="fixed"))
+        s.held, s.mkt = {"1105": 2}, m
+        s.e50 = 40_000
+        s.open_day(1, 0.0, m)
+        s.flow(1, -70_000)
+        self.assertEqual(s.forced[0][3], 2)
+        s.e50 = 2_000_000
+        f = s.close_day(1, 0.0, "build", FIVE, 1_000_000)
+        self.assertEqual(s.held, dict.fromkeys(FIVE[:4], 5) | {"1105": 3})
+        self.assertEqual(f.loss["cap"], 4 * 100_000 + 140_000)
 
     def test_fixed_shortage_uses_open_price_and_pending(self):
         s = self.fixed(0, {"1101": 3}, 30_000, {"1101": Q(22, r=.1, prev=20, open=19, down=True)}, pend={"1101": 2})
@@ -434,6 +457,7 @@ class Random(unittest.TestCase):
             px = {f"{5000 + i}": 40.0 + i for i in range(30)}
             for day in range(60):
                 amt = float(r.normal(0, 20_000)) if r.random() < .3 else 0.0
+                amt = 0.0 if abs(amt) < 2_000 else amt
                 old, px = px, {c: round(p * float(1 + r.normal(0, .02)), 2) for c, p in px.items()}
                 div = {c: 1.5 if r.random() < .1 else 0.0 for c in px}
                 m = {c: Q(p, value=6e6, prev=old[c], down=bool(r.random() < .05), r=(p + div[c]) / old[c] - 1,
@@ -443,12 +467,13 @@ class Random(unittest.TestCase):
                 # 另一種算法：開盤估值 → 依比例進出 → 收盤估值
                 eq = {c: n * (px[c] + div[c]) / px[c] for c, n in s.held.items()}
                 e, w = s.e50 * (1 + ro), {c: n * 1000 * m[c].open for c, n in eq.items()}
-                g = amt / (e + sum(w.values())) if opt.flow == "index" else 0.0
                 n0, b0 = len(s.log), len(s.bits)
                 act = "exit" if day == 45 else "build" if day in (3, 20, 40) else None
                 picks = [str(c) for c in r.permutation(sorted(px))[:5]] if day != 40 else None
                 s.close(day, r50, m, act, picks, 750_000 if act == "build" else 0, flow=amt, r50_open=ro)
-                stay = (e * (1 + g) if opt.flow == "index" else e + amt) - sum(b[5] for b in s.bits[b0:])
+                paid = sum(b[5] for b in s.bits[b0:]) + sum(x[2] for x in s.parked if x[0] == day)
+                g = (amt - paid) / (e + sum(w.values())) if opt.flow == "index" else 0.0
+                stay = e * (1 + g) if opt.flow == "index" else e + amt - paid
                 before = stay * (1 + r50) / (1 + ro) + sum(n * (1 + g) * 1000 * px[c] for c, n in eq.items())
                 self.assertAlmostEqual(before - sum(t[5] for t in s.log[n0:]) - sum(x[2] for x in s.legs if x[0] == day), s.total(), places=4)
                 trade = sum((1 if t[2] == "S" else -1) * t[3] * 1000 * t[4] - t[5] for t in s.log[n0:])
