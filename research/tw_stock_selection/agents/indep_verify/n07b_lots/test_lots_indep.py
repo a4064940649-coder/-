@@ -129,26 +129,72 @@ class Events(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.day(self.start(), q)
 
-    def test_flow_index_moves_basket_with_cost(self):
-        for amt, side in ((120_000, "B"), (-120_000, "S")):
-            s = self.start()                                                # 0050 100 萬＋籃子 20 萬
-            s.flow(1, amt)
-            cost = L.trade_cost(side, .4, Q(50))
-            self.assertAlmostEqual(s.held["1101"], 4 + (.4 if amt > 0 else -.4))
-            self.assertAlmostEqual(s.total(), 1_200_000 + amt - cost)
-            self.assertEqual([(b[1], b[2], round(b[4], 6)) for b in s.bits], [("1101", side, 20_000)])
+    def test_flow_index_at_open(self):
+        """0050 100 萬＋籃子 4 張。開盤：0050 +2%、個股 50→55；進出 10%；收盤：0050 +1%、個股 52。"""
+        for sign, side in ((1, "B"), (-1, "S")):
+            for mult in (1, 2):
+                s, q = self.start(L.Opt(mult=mult)), Q(52, r=.04, prev=50, open=55)
+                amt = sign * (1_020_000 + 220_000) * .1
+                s.close(1, .01, {"1101": q}, flow=amt, r50_open=.02)
+                rate = .003 + .05 / 55 + (.003 if sign < 0 else 0)   # 0.3%＋開盤價的半跳動＋賣出稅
+                cost = mult * (22_000 * rate + 20)                                  # 最低 20 元，成本 ×2 時 40 元
+                self.assertAlmostEqual(s.held["1101"], 4 + sign * .4)
+                self.assertAlmostEqual(s.e50, (1_020_000 * (1 + sign * .1) - cost) * 1.01 / 1.02)
+                self.assertEqual([(b[1], b[2], round(b[4], 6)) for b in s.bits], [("1101", side, 22_000)])
 
-    def test_flow_fixed_keeps_lots(self):
-        s = self.start(L.Opt(flow="fixed"))
-        s.flow(1, -300_000)
-        self.assertEqual((s.held, s.e50, s.bits), ({"1101": 4}, 700_000, []))
-        with self.assertRaises(ValueError):
-            s.flow(1, -800_000)
+    def test_flow_open_on_dividend_day_and_no_open(self):
+        s = self.start()                                                    # 除息 5 元、平盤開 45：籃子仍是 20 萬
+        s.close(1, 0.0, {"1101": Q(45, r=0.0, prev=50, open=45)}, flow=120_000, r50_open=0.0)
+        self.assertAlmostEqual(s.basket(), 220_000)
+        s = self.start()                                                    # 沒開盤價：用前收 50 估，不用收盤 40
+        s.close(1, 0.0, {"1101": Q(40, r=-.2, prev=50)}, flow=120_000, r50_open=0.0)
+        self.assertAlmostEqual(s.bits[0][4], 20_000)
 
     def test_flow_everything_out(self):
         s = self.start()
-        s.flow(1, -1_200_000)
+        s.close(1, 0.0, {"1101": Q(50, r=0.0)}, flow=-1_200_000, r50_open=0.0)
         self.assertEqual(s.held, {})
+        with self.assertRaises(L.Unfinished):
+            self.start().close(1, 0.0, {"1101": Q(50, r=0.0)}, flow=-1_300_000, r50_open=0.0)
+
+    def fixed(self, cash, held, need, mkt, pend=None, **k):
+        s = L.Sleeve(cash, L.Opt(flow="fixed", **k))
+        s.held, s.mkt, s.pend = dict(held), {c: Q(20) for c in held}, dict(pend or {})
+        s.close(1, 0.0, mkt, flow=-need, r50_open=0.0)
+        return s
+
+    def test_fixed_enough_cash_keeps_lots(self):
+        m = {"1101": Q(20, r=0.0, open=20)}
+        s = self.fixed(300_000, {"1101": 4}, 300_000, m)
+        self.assertEqual((s.held, s.e50, s.bits, s.forced), ({"1101": 4}, 0, [], []))
+        with self.assertRaises(ValueError):
+            s.close(2, 0.0, m, flow=1.0)                                     # 沒給開盤報酬
+
+    def test_fixed_shortage_sells_one_each_from_largest(self):
+        m = {c: Q(20, r=0.0, open=20) for c in FIVE}
+        one = 20_000 - L.trade_cost("S", 1, Q(20))
+        s = self.fixed(100_000, dict.fromkeys(FIVE, 3), 100_000 + 6 * one - 60, m)
+        self.assertEqual(s.held, {"1101": 2, "1102": 2, "1103": 2, "1104": 2, "1105": 1})
+        self.assertGreaterEqual(s.e50, 0)
+        s = self.fixed(100_000, dict.fromkeys(FIVE, 3), 100_000 + one, m)     # 剛好一張
+        self.assertEqual((s.held["1105"], s.held["1104"]), (2, 3))
+        self.assertAlmostEqual(s.e50, 0)
+        s = self.fixed(100_000, dict.fromkeys(FIVE, 3), 120_000, m)           # 價金夠、扣成本不夠 → 要賣兩張
+        self.assertEqual((s.held["1105"], s.held["1104"]), (2, 2))
+        self.assertEqual(L.forced_summary({0: s, 1: L.Sleeve(1)}), dict(times=1, paths=1, amount=40_000))
+
+    def test_fixed_shortage_limits(self):
+        m = {c: Q(20, r=0.0, open=20) for c in FIVE}
+        m |= {"1105": Q(20, r=0.0, open=20, open_down=True), "1104": Q(20, r=0.0, open=20, halted=True),
+              "1103": Q(20, r=0.0), "1102": Q(20, value=400_000, r=0.0, open=20)}
+        s = self.fixed(0, dict.fromkeys(FIVE, 3), 70_000, m)
+        self.assertEqual(s.held, {"1102": 2, "1103": 3, "1104": 3, "1105": 3})   # 1102 一天最多 1 張
+        with self.assertRaises(L.Unfinished):
+            self.fixed(0, dict.fromkeys(FIVE, 3), 80_000, m)                  # 最多賣 3＋1 張，扣成本後不到 8 萬
+
+    def test_fixed_shortage_uses_open_price_and_pending(self):
+        s = self.fixed(0, {"1101": 3}, 30_000, {"1101": Q(22, r=.1, prev=20, open=19, down=True)}, pend={"1101": 2})
+        self.assertEqual((s.held, s.pend, s.forced[0][4]), ({"1101": 1}, {}, 38_000))
 
     def test_small_pool_sells_old_basket(self):
         s = self.start()
@@ -188,6 +234,14 @@ class Pick(unittest.TestCase):
         self.assertEqual(L.pick_losers(self.S, banned=["3000"])[-1], "3005")
         ban = {("3000", "2022-03"), ("3001", "2022-04")}
         self.assertEqual(L.banned_in(ban, "2022-03"), {"3000"})
+        b = [("2022-03", ["3005"]), ("2022-03", ["3000"]), ("2022-04", ["3000", "3006"]), ("2022-05", ["3000"]), ("2022-06", ["3001"])]
+        self.assertEqual(L.bought_back(ban, b), 1)                       # 3000 次月買回；3001 隔了一次，不算
+
+    def test_banned_held_stock_is_sold_or_deferred(self):
+        picks = L.pick_losers(self.S, banned=["3000"])
+        m = {c: Q(20) for c in picks} | {"3000": Q(20, value=800_000)}
+        f = L.rebalance({"3000": 5}, picks, 500_000, 2_000_000, m)
+        self.assertEqual((M(f)["3000"], f.pending), (("S", 2), {"3000": 3}))
 
     def test_random_seed_and_ban(self):
         pool = sorted(self.S)
@@ -199,12 +253,12 @@ class Pick(unittest.TestCase):
 
 
 class Converge(unittest.TestCase):
-    def go(self, phase="validate", dec=None, rnd=None, scale=None):
+    def go(self, phase="validate", dec=None, rnd=None, scale=None, **k0):
         """全部正常的一組輸入，再把指定的幾格換掉。"""
-        d = {k: 0.0 for k in L.DECIDING[phase]} | (dec or {})
+        d = {k: 0.0 for k in L.deciding(phase, k0.get("flow", "index"), k0.get("cell"))} | (dec or {})
         g = {s: {k: 1e-6 for k in L.GROUPS} | (rnd or {}).get(s, {}) for s in L.RANDOM[phase]}
         e = {} if phase == "train" else {k: .01 for k in d if k != ("GRID:full", 0)} | {(s, *k): .01 for s in g for k in L.GROUPS}
-        return L.convergence(phase, d, g, e | (scale or {}))
+        return L.convergence(phase, d, g, e | (scale or {}), **k0)
 
     BAD = (1.51e-4, float("nan"), float("inf"), None)
 
@@ -213,11 +267,32 @@ class Converge(unittest.TestCase):
 
     def test_every_deciding_run_stops(self):
         self.assertFalse(self.go(dec={("E0", 0): 1e-4})["stop"])                       # 剛好 1e-4 不算超過
-        for phase in L.DECIDING:
-            for k in L.DECIDING[phase]:
-                self.assertTrue(self.go(phase, dec={k: 1.51e-4})["stop"], k)
+        for phase, a in (("train", {}), ("train", dict(flow="fixed", cell="CT1_HALF")), ("validate", {}), ("validate", dict(flow="fixed"))):
+            self.assertFalse(self.go(phase, **a)["stop"])
+            for k in L.deciding(phase, a.get("flow", "index"), a.get("cell")):
+                self.assertTrue(self.go(phase, dec={k: 1.51e-4}, **a)["stop"], k)
         for v in self.BAD:
             self.assertTrue(self.go(dec={("CUR", 5): v})["stop"])
+
+    def test_fixed_train_only_takes_the_chosen_cell(self):
+        one = L.deciding("train", "fixed", "CT12_HALF")
+        self.assertEqual({n for n, _ in one}, {"E0", "CUR", "RB_HALF", "CT12_HALF", "CT12_HALF:K7"})
+        self.assertEqual((len(one), len(L.deciding("train", "index"))), (65, 82))
+        for extra in ({("CT1_HALF", 0): 0.0}, {("CT1_HALF:K7", 0): 0.0}):                # 帶了另一格
+            with self.assertRaises(ValueError):
+                self.go("train", dec=extra, flow="fixed", cell="CT12_HALF")
+        for a in (("train", "fixed"), ("train", "fixed", "RB_HALF"), ("train", "index", "CT1_HALF"), ("train", "x"), ("x", "index")):
+            with self.assertRaises(ValueError):
+                L.deciding(*a)
+
+    def test_compare_never_passes(self):
+        ok, a = dict(stop=False, reasons=[]), {"x": 1.0, "y": 2.0}
+        self.assertEqual(L.compare(ok, a, dict(a), 0)["status"], "相符")
+        self.assertEqual(L.compare(ok, a, a | {"y": 2.1}, .01)["status"], "不相符")
+        self.assertEqual(L.compare(dict(stop=True, reasons=["x"]), a, a, 0)["status"], "未完成")
+        for b, t in (({"x": 1.0}, 0), (a | {"x": float("nan")}, 0), (a, float("nan"))):
+            with self.assertRaises(ValueError):
+                L.compare(ok, a, b, t)
 
     def test_one_percent_per_scenario(self):
         bad = [(p, g) for g in range(2) for p in range(16)]                            # 每條路徑最多 2 組
@@ -242,14 +317,14 @@ class Converge(unittest.TestCase):
             self.assertTrue(self.go(scale={("GRID", 0): v})["stop"])
 
     def test_missing_input_is_refused(self):
-        d = {k: 0.0 for k in L.DECIDING["train"]}
+        d = {k: 0.0 for k in L.deciding("train", "index")}
         g = {"base": {k: 0.0 for k in L.GROUPS}}
         less = {"base": {k: 0.0 for k in L.GROUPS if k != (0, 0)}}
         for a, b, c in (({}, g, {}), (dict(list(d.items())[1:]), g, {}), (d, {}, {}), (d, less, {}), (d, g, {("E0", 0): 0.0})):
             with self.assertRaises(ValueError):
                 L.convergence("train", a, b, c)
         with self.assertRaises(ValueError):
-            L.convergence("validate", {k: 0.0 for k in L.DECIDING["validate"]}, g, {})
+            L.convergence("validate", {k: 0.0 for k in L.deciding("validate", "index")}, g, {})
 
     def test_control_values(self):
         v = {(p, g): float(g) for p, g in L.GROUPS}
@@ -332,18 +407,22 @@ class Random(unittest.TestCase):
             px = {f"{5000 + i}": 40.0 + i for i in range(30)}
             for day in range(60):
                 amt = float(r.normal(0, 20_000)) if r.random() < .3 else 0.0
-                t0, b0 = s.total(), len(s.bits)
-                s.flow(day, amt)
-                self.assertAlmostEqual(t0 + amt - sum(b[5] for b in s.bits[b0:]), s.total(), places=4)
                 old, px = px, {c: round(p * float(1 + r.normal(0, .02)), 2) for c, p in px.items()}
                 div = {c: 1.5 if r.random() < .1 else 0.0 for c in px}
-                m = {c: Q(p, value=6e6, prev=old[c], down=bool(r.random() < .05), r=(p + div[c]) / old[c] - 1) for c, p in px.items()}
+                m = {c: Q(p, value=6e6, prev=old[c], down=bool(r.random() < .05), r=(p + div[c]) / old[c] - 1,
+                          open=round(p * float(1 + r.normal(0, .01)), 2)) for c, p in px.items()}
                 r50 = float(r.normal(0, .01))
-                before = s.e50 * (1 + r50) + sum(n * 1000 * (px[c] + div[c]) for c, n in s.held.items())
-                n0 = len(s.log)
+                ro = float(r.normal(0, .01))
+                # 另一種算法：開盤估值 → 依比例進出 → 收盤估值
+                eq = {c: n * (px[c] + div[c]) / px[c] for c, n in s.held.items()}
+                e, w = s.e50 * (1 + ro), {c: n * 1000 * m[c].open for c, n in eq.items()}
+                g = amt / (e + sum(w.values())) if opt.flow == "index" else 0.0
+                n0, b0 = len(s.log), len(s.bits)
                 act = "exit" if day == 45 else "build" if day in (3, 20, 40) else None
                 picks = [str(c) for c in r.permutation(sorted(px))[:5]] if day != 40 else None
-                s.close(day, r50, m, act, picks, 750_000 if act == "build" else 0)
+                s.close(day, r50, m, act, picks, 750_000 if act == "build" else 0, flow=amt, r50_open=ro)
+                stay = (e * (1 + g) if opt.flow == "index" else e + amt) - sum(b[5] for b in s.bits[b0:])
+                before = stay * (1 + r50) / (1 + ro) + sum(n * (1 + g) * 1000 * px[c] for c, n in eq.items())
                 self.assertAlmostEqual(before - sum(t[5] for t in s.log[n0:]), s.total(), places=4)
                 if day == 3:
                     self.assertTrue(s.held)
