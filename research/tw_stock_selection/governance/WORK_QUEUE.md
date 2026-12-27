@@ -67,6 +67,7 @@
 - [x] A 名單股票說明卡範本（6614）與做法一頁 — 4e6577143，agents/industry/stock_cards/，稽核部已核；是否上網站由總監決定
 - [ ] A 1/12 正式名單宣布後，照 agents/industry/stock_cards/README.md 填買進名單的說明卡（不影響選股）
 - [x] C 新假說檢索：空頭與盤整時期有沒有用公開免費資料、還沒試過的來源 — 結論：目前沒有值得開題的；4e6577143，agents/industry/NEW_SOURCES_202612.md，稽核部已核
+- [x] B 2027 第 1 週新題目檢索（整張才做得到的做法、不靠月營收的訊號）— 99bd04769，agents/industry/NEW_HYPOTHESES_2027W1.md，稽核部已核；新股競價拍賣等產品擁有者決定新來源，集保大戶一題擱置
 
 ### 獨立複核研究員
 - [x] A 獨立重算 2026-12 名單（賣出四檔、買進一檔的理由與名次）— 085e212a，稽核部已核、通過（agents/mon_gov07c/MON_MONTHLY_RECALC_REVIEW.txt，c8f1fb31b）
