@@ -15,6 +15,7 @@
 ## 佇列（做完打勾並寫 commit；自己往下加；已完成且核過的每週移到 governance/WORK_QUEUE_ARCHIVE.md，原文不改）
 
 ### 資料組
+- [x] A N07b 面板用新封存重建比對（D-481 ②）— 相同；agents/data_ops/n07b_panel/N07B_PANEL_REBUILD.md，待稽核部核
 - [x] A 缺資料補齊，不連網部分（D-477）— 減資 agents/data_ops/dataver/DIV-U2、下市公司季營收估計 REV-E1（只是估計）、A8 名單對帳、DATA_GAPS_OPEN.md 現況；待稽核部核，核過前不得用於回測
 - [ ] A 缺資料補齊，連網部分（D-477、D-478）— agents/data_ops/CHANNELS_20261227.md 第三節；競價拍賣 AUCTION_4CHECKS.md（12-28 的 06:30 不探測證交所，D-479 ②）；另查證交所、櫃買資料產品的內容與價格（D-479 ③）
 - [ ] A 1/4～1/8：把除權息封存補到當天（指令表「事前」一節）
