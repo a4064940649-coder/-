@@ -49,7 +49,7 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [x] A S-ROUND100 該計多少試驗、何時入帳（D-470）— governance/SROUND100_TRIALS.txt r2（正式 N +16、N_upper +16；獨立複核另計），已核；若總監採用「固定規模」一組，改 +32 並出 r3；核過與總監決策列之前不得執行、不得入帳
+- [x] A S-ROUND100 該計多少試驗、何時入帳（D-470）— governance/SROUND100_TRIALS.txt r3（D-471：正式 N +32、N_upper +32；獨立複核另計，上限 32），待稽核部核差異；登記定版核過且總監記准許入帳列後才入帳；核過與總監決策列之前不得執行、不得入帳
 - [x] A N07b「籃子張數不動」重算該計多少試驗（D-465 A7）— governance/N07B_A7_LOTS_TRIALS.txt r2（正式 N +0、N_upper +8，序 405 另補 +2，合計 +10；D-466），已核（稽核部 3eb6df652）；執行仍待第五輪審查與總監執行決策列
 - [ ] B N07b 試驗數 +10 入帳（D-466 ③）：確認題登記完成、帳本解凍後，照 governance/N07B_A7_LOTS_TRIALS.txt 第六節擬列；核對檔雜湊用 94b1fdab71b0；要早於 validate.py
 - [ ] A 等產品擁有者回覆 governance/OWNER_CONFIRM_REPLY_20270106.md（1/15 前；1/22 登記的硬條件 H1；回覆要在定版前，未回覆不算同意）
