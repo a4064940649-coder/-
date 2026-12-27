@@ -2,15 +2,18 @@
 
 治理組每週移一次。原文照搬、不改字；「待核」等字樣以當時為準。規則與未完成項目看 WORK_QUEUE.md。
 
-## 2026-12-27 歸檔（56 件）
+## 2026-12-27 歸檔（58 件）
 
-歸檔前查過：各件都有稽核部核過、總監裁定或已入帳的紀錄；查不到的 2 件（C4-B 央行初值補抓、owner_fills 換上）留在佇列。
+歸檔前查過：各件都有稽核部核過、總監裁定或已入帳的紀錄；第一批 56 件，當天再補 2 件（C4-B 央行初值補抓、owner_fills 換上；出處由稽核部查到）。
+歸檔後仍要追的 1 件：OWNER_CONFIRM_REPLY_20270106.md 等產品擁有者回覆，已另列在 WORK_QUEUE.md 治理組。
 佇列文字沒寫到、另外查到的核對出處：
 - 每月檢核規格、部分 0050 改放定存：MON_OWNER_PAGES_R2_CHECK.txt；本週新方向：MON_QUEUE_STRATEGY_BATCH1.txt。
 - daily_check v2、1/12 指令表：MON_RUNBOOK_0112_CHECK.txt、MON_DATA_BATCH_1226.txt；營收截止與下單表：MON_DATA_BATCH_1226.txt。
-- 確認題進入點候選版：MON_CANDIDATE_PREREVIEW.txt；12-28 例會說明：MON_S27B_PREREG_CHECK.txt。以上都在 agents/mon_gov07c/。
+- 確認題進入點候選版：MON_CANDIDATE_PREREVIEW.txt；12-28 例會說明：MON_S27B_PREREG_CHECK.txt、MON_STRATEGY_BRIEF_TOPICS_CHECK.txt。
+- C4-B 央行初值補抓：MON_C4B_DRY_CHECK.txt；owner_fills 與 P5 換上：MON_RUNBOOK_0112_CHECK.txt（第 50 行）。以上都在 agents/mon_gov07c/。
 
 ### 資料組
+- [x] B C4-B 央行初值補抓（D-420 ①）——6d300535
 - [x] A 每日例行第 2～11 步（12-26 補跑；72a8f5bc），之後每天照清單
 - [x] B daily_check v2 試跑與換上——f12cb7ac，已送稽核部
 - [x] A 1/12 晚上內部指令表與演練（含封存重產）——agents/data_ops/RUNBOOK_2027-01-12.md；稽核部必改 3 處已改
@@ -30,6 +33,7 @@
 - [x] C 回測成本假設（零股每邊 0.3% 加半檔）是否過寬或過嚴：用公開資料能查到什麼 — agents/trading/fill_cost/COST_ASSUMPTION_REVIEW.md r2，結論不改成本規則（沒有實測可換）；已核（稽核部 024fb250a）
 
 ### 策略研究員
+- [x] B owner_fills.py 與 P5 新欄位換上 — 已由資料組完成（d1b8f8f14，D-443 ②）
 - [x] B SURGE 上線後的每月檢核：哪些數字連續幾個月偏離到什麼程度算異常（對照 S27、S158，不重複；不讀前推淨值，只寫規格）——agents/strategy_monthly_check/MONTHLY_CHECK_SPEC.md，commit 31b82930，已送稽核部
 - [x] C 「部分 0050 改放定存」給產品擁有者的決定材料：只用 LONG-S38 既有結果，不新增試驗——agents/docs_index/PARTIAL_0050_TO_DEPOSIT_PLAIN.md，commit 31b82930，已送稽核部
 - [x] C 新方向（2026 第 52 週）：沒有——agents/strategy_monthly_check/NEW_DIRECTION_2026W52.md，commit 31b82930
