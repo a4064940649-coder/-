@@ -153,7 +153,7 @@
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
 | `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4z3 | 草稿或參考（以 DECISIONS 為準） | a2f07b4c71af | — |
-| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第四十七節 v0.4z2） | 草稿或參考（以 DECISIONS 為準） | 7ddd44e0d821 | — |
+| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第四十八節 v0.4z3） | 草稿或參考（以 DECISIONS 為準） | 7ddd44e0d821 | — |
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | c2afd893558d |  |
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
@@ -171,7 +171,7 @@
 | `governance/STEP2_PAUSE_0107_CHECK.txt` | 01-07 早上每日例行第 2 步能不能停一次：逐線核登記條文（D-444 ⑥） | 已裁不停（D-446 ⑤）；留紀錄 | 112dcc4aeeb6 | — |
 | `governance/GOV07c_ARCHIVE_OPTION_B.txt` | 確認題封存原檔不進公開倉庫：乙案條文（D-449 ②） | r5，備用稿，加甲案備份條款（D-452、D-453）；r5 稽核部已核（40638280a）；01-12 台北 12:00 倉庫仍公開才寫入 | 63490d7eacc0 | — |
 | `governance/GOV07b_SUPPLEMENT.txt` | GOV07b 補件：B2 模擬加註、R3 列哪些格經稽核部重算（D-169 ③） | r2，稽核部已核、結案（312e62b88） | 7589bcb16a46 | — |
-| `governance/GOV07c_NFWD_RECHECK.txt` | N_FWD 逐題重核表：650 的出處、帳本序號、對不上的 9 項 | r3，稽核部已核、結案 | c8f4fa292b54 | — |
+| `governance/GOV07c_NFWD_RECHECK.txt` | N_FWD 逐題重核表：650 的出處、帳本序號、對不上的 9 項 | r3，稽核部已核、結案；2026-12-27 補一點待核 | c8f4fa292b54 | — |
 | `governance/C4B_LEDGER_TIMING_NOTE.txt` | C4-B 訊號帳寫入時點查證 r3（登記 4.3 允許第 1 天先寫；r2 更正「未完成」會寫一列；第六節 R-12 停牌揭露欄查證與 D-423 裁定） | 參考（裁定見 D-421～D-423） | 90a0d0a26ccf | — |
 | `governance/EVALDATE_20271231_HOLIDAY_TABLE.txt` | 2027-12-31 休市：各題評估日條款對照表 r2 | 參考（裁定見 D-421 ④、D-422 ③④） | a0d0ec47d5c5 | — |
 | `governance/VMASK_CLASSIFICATION_NOTE.txt` | V_MASK 計數歸類現況與 D-415 不一致的說明 | 已由 D-417 更正 D-415（V_MASK 屬資料版本）；本檔只供追溯 | 6036c2a4e044 | — |
@@ -179,7 +179,7 @@
 | `governance/GOV07c_AMEND_SPEC.txt` | 補列包規格 | 草稿或參考（以 DECISIONS 為準） | 4b89de425b8c |  |
 | `governance/GOV07c_PARAMS.json` | σ*、h₀、h_V 凍結參數 | 草稿或參考（以 DECISIONS 為準） | 0536222b76e3 |  |
 | `governance/GOV07c_PENDING_RESOLUTION.txt` | 待定處的擬定案文字 | 草稿或參考（以 DECISIONS 為準） | bdb7d11e9bde |  |
-| `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（24 項；第 12 項已定案，稽核部已核） | 草稿或參考（以 DECISIONS 為準） | 274ba5f06dfb | — |
+| `governance/GOV07c_OWNER_DISCLOSURE_DRAFT.md` | 明講清單草稿（24 項；第 12 項已定案，稽核部已核；第 24 項 2026-12-27 補一點待核） | 草稿或參考（以 DECISIONS 為準） | 274ba5f06dfb | — |
 | `governance/GOV07c_OWNER_NOTE_TRIALS_20261225.md` | 向產品擁有者說明試驗次數增加、通過機率不變的白話稿 r5（帳尾序 459：6,860、16,138；剩餘估計只涵蓋 SURGE 類） | 草稿（供總監 1/8 前使用；r5 稽核部已核） | fe8bb0e6d79a | 取代 r2 |
 | `governance/OWNER_CONFIRM_REPLY_20270106.md` | 交給產品擁有者的確認題回覆頁（甲必答、乙請回覆；附件一＝明講清單 24 項、附件二＝試驗數說明，去掉內部紀錄） | **最終版，稽核部已核；由總監於 01-06 前交**；取代 12-26 交出的 bf0236825c53（D-434 ⑤） | 87e0c70e0417 | 由上列兩檔整成 |
 
