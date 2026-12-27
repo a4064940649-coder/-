@@ -28,7 +28,7 @@
 
 ### 交易研究員
 - [ ] A 1/7 演練當天代替產品擁有者走一遍；1/6 前對一次資料組 RUNBOOK 與腳本
-- [x] A 帳戶 100／220／330 萬時執行差在哪裡（總監派工；只算張數與金額）— agents/trading/capital_scale/SCALE_100_220_330_PLAIN.md r2，已核（稽核部 5ff7d8ced，MON_CAPITAL_SCALE_CHECK.txt 第七節）
+- [x] A 帳戶 100／220／330 萬時執行差在哪裡（總監派工；只算張數與金額）— agents/trading/capital_scale/SCALE_100_220_330_PLAIN.md r2（727985fdb050），已核（稽核部 5ff7d8ced，MON_CAPITAL_SCALE_CHECK.txt 第七節；之後檔頭一句由總監更換，53463fcbe，待稽核部看差異）
 - [ ] B 滿 3 次換股後，提報零股與賣單下單時點要不要改、成本紀錄完不完整（D-300；約 2027-03 換股後；理由：D-300 已定由交易研究員提）
 
 ### 策略研究員
