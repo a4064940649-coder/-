@@ -24,7 +24,7 @@
 - [ ] B 前推健康表第一張 — governance/forward_health/FWD_HEALTH_2026-W52.md 已填，只剩 12-27（12-28 早上補）
 - [x] A 12-28 早上四件事的準備 — agents/data_ops/READY_20261228.md（提交規則要總監定）
 - [x] B 6467 泰合一頁（確認題 H2 步驟 1）— agents/data_ops/H2_6467_20261226.md，稽核部已核（agents/mon_gov07c/MON_TZ_FIX_CHECK.txt 第四節）
-- [ ] A MIX-05 四樣延伸檔（面板、處置名單、0050 含息、營收）— agents/data_ops/mix05_rev/；試作全過，正式版 12/31 收盤後做，1/5 前送稽核部；1/6 凍結期要停的例行已列在 READY_MIX05_1231_0106.md，稽核部已核（agents/mon_gov07c/MON_DATA_OPS_R2.txt）；停跑每日例行第 2 步未裁，仍待總監（D-444 ⑥），1 月名單不執行（D-446 ⑤）就用不到
+- [ ] A MIX-05 四樣延伸檔（面板、處置名單、0050 含息、營收）— agents/data_ops/mix05_rev/；試作全過，正式版 12/31 收盤後做，1/5 前送稽核部；1/6 凍結期要停的例行已列在 READY_MIX05_1231_0106.md，稽核部已核（agents/mon_gov07c/MON_DATA_OPS_R2.txt）；1/7 不停例行、照常跑，日後需要時另裁（D-446 ⑤）
 - [x] A 確認題進入點候選版交件單（12-30 前）— agents/data_ops/GOV07_CANDIDATE_20261226.md
 - [x] A 確認題營收基準檔產生程式與測試 — agents/data_ops/rev_base/；稽核部必改 1 處已改（72876cad89bf，20 過），稽核部通過（dd5024bda）；RUNBOOK_FORWARD 第一節補「每月封利率」，等利率條文定案一起改
 - [ ] A 確認題登記前演練（01-12 前）：建檔、組包已走通；T11 由稽核部跑（D-441）；每日封存、營收快照、利率封包合成資料已連走完，稽核部通過；利率部分的不得登記限制已解除（D-451，稽核部 7355de7df），真實利率檔封包演練照做
