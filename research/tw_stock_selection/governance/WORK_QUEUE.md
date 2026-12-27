@@ -69,17 +69,17 @@
 - [x] C 新假說檢索：空頭與盤整時期有沒有用公開免費資料、還沒試過的來源 — 結論：目前沒有值得開題的；4e6577143，agents/industry/NEW_SOURCES_202612.md，稽核部已核
 
 ### 獨立複核研究員
-- [x] A 獨立重算 2026-12 名單（賣出四檔、買進一檔的理由與名次）— 085e212a，待稽核部核
-- [x] B 1/12 名單的獨立重算程式先備好 — 085e212a（agents/indep_verify/live_list/README.md），待稽核部核
-- [x] C 抽查帳本 LONG 其他題的未計試驗數 — b62ce2ce（建議 N_upper 約 +76，交治理組盤點），待稽核部核
+- [x] A 獨立重算 2026-12 名單（賣出四檔、買進一檔的理由與名次）— 085e212a，稽核部已核、通過（agents/mon_gov07c/MON_MONTHLY_RECALC_REVIEW.txt，c8f1fb31b）
+- [x] B 1/12 名單的獨立重算程式先備好 — 1/12 正式用 agents/indep_verify/monthly_list/recalc_list.py（d314be70fd40，599742d1），不用 live_list 那支；稽核部已核、改後差異通過（agents/mon_gov07c/MON_MONTHLY_RECALC_REVIEW.txt 末段，76afd3f26）
+- [x] C 抽查帳本 LONG 其他題的未計試驗數 — b62ce2ce；稽核部已核、核定 N_upper +82（agents/mon_gov07c/MON_LONG_OTHERS_TRIALS.txt，8753d6c23），已入帳序 456～459
 
 ### 稽核部
 - [x] A 網站「每個月換什麼股票」一節的內容核對 — 第 20 版通過，agents/mon_gov07c/MON_OWNER_PAGES_R2_CHECK.txt；1/7 演練時實際看一次畫面
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 - [x] B C4-B 工具 --dry 核對 — 通過，agents/mon_gov07c/MON_C4B_DRY_CHECK.txt
 - [x] B 成交成本紀錄草稿（必改 1 處）、daily_check v2（可換上）、LONG 四題未計試驗數（核定 N_upper +82）
-- [ ] B 成交成本判定規則改後的差異
-- [ ] A 名單重算（085e212a）與 1/12 重算程式
+- [x] B 成交成本判定規則改後的差異 — 通過，agents/mon_gov07c/MON_FILL_COST_REVIEW.txt 末段（c8f1fb31b）
+- [x] A 名單重算（085e212a）與 1/12 重算程式 — 通過，agents/mon_gov07c/MON_MONTHLY_RECALC_REVIEW.txt（c8f1fb31b、76afd3f26）
 
 ### 治理組
 - [ ] B 確認題 1/22 登記倒數表逐項追（最早的硬條件 1/8）— r4 第十節稽核部已核；r5 新增第十一節（營收檔名時區，要總監裁）；下一步：規則文字檔營收一節 01-05、明講清單數字換最新帳尾於 01-06 前
