@@ -150,9 +150,12 @@
 | 1/12 19:15 | 指令表第一輪。22:06 那個排程只管第二輪 |
 | 1/13 08:10 | 早上通知（1/8 的提醒裡寫了要設，屆時確認） |
 
-7.6 1/13 早上比對短表的指令（現在只有文字說明，請資料組補進指令表第 13 段）
+7.6 1/13 早上比對短表的指令（資料組已補進指令表第 13 段，commit 37e608e27）
+ 【更正 12-28】原寫 --snap-dir …/disp_pipeline/snapshots 是錯的，會讀不到 08:15 抓的檔；已改成 …/disp_pipeline。資料組發現。
  python3 -I -B agents/data_ops/disp_0815_compare.py --list-json agents/s18_live_list/lists/2027-01.json \
-   --list agents/s18_live_list/lists/2027-01_strategy.csv --snap-dir agents/c4d/disp_pipeline/snapshots \
+   --list agents/s18_live_list/lists/2027-01_strategy.csv --snap-dir agents/c4d/disp_pipeline \
    --openapi-raw-dir agents/c4d/disp_openapi/raw --since 2027-01-12 --exec-date 2027-01-13 --out <暫存>/disp_0113.json
+
+7.7 總監已照 7.1 改好巡檢排程，7.5 的提醒也都排了（D-486）。早上能不能準時通知，等 1/7 演練看。
 
 **下次更新**：12-28 晚上 21:30 以後，看當天各時段的快照有沒有進來。
