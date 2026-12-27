@@ -168,6 +168,14 @@ class Engine(unittest.TestCase):
         c = R.counts([mk(1, 1., 1., 1.), (1, 0, 5, 100, 'done', 200.0, 1., 1., 1., 1., 1.), (1, 0, 5, 5, 'back', 200.5, 1., 1., 1., 1., 1.)])
         self.assertEqual(c['100~200'], dict(buys=1, changed=1, cut=0)); self.assertEqual(c['200~300'], dict(buys=1, changed=0, cut=1))
 
+    def test_price_check(self):
+        """D-473：從買進逐筆找；多缺、少缺、換一筆、任何價格不同都停。"""
+        ev = pd.DataFrame([('2021-01-05', 'B', '1101', 50.0, 0), ('2023-04-14', 'B', '1519', 90.0, 2), ('2023-04-14', 'S', '2731', 169.0, 0)], columns=['date', 'side', 'code', 'whole_open', 'shift'])
+        ok = [('2021-01-05', '1101', 50.0), ('2023-04-14', '1519', 90.0), ('2023-04-14', '2731', 169.0)]; R.price_check(ok, ev)
+        for bad in (ok[:2], ok + [('2024-01-02', '9999', 1.0)], ok[:2] + [('2023-04-14', '2731', 168.5)], [('2021-01-05', '1101', 50.05)] + ok[1:], ok[:2] + [('2023-04-14', '2732', 169.0)]):
+            with self.assertRaises(SystemExit):
+                R.price_check(bad, ev)
+
     def test_gate_refuses(self):
         old = R.FIXED_ADOPTED
         try:

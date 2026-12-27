@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""S-ROUND100 執行：python3 -I -B run_rnd.py [--dry]。
+"""S-ROUND100 執行：python3 -I -B run_rnd.py [--dry｜--checks]。--checks＝真實資料只跑開跑前檢查與對照組。
 正式執行須有總監的執行決策列（唯一一列含「放行執行：S-ROUND100」與 CODE.sha256 檔雜湊前 12 碼），登記、程式都已 commit 且雜湊相符。
 --dry＝合成資料，只試流程，不讀真實面板、不印任何結果數字。輸出 results.json（中途停下寫 UNFINISHED.txt）。"""
 import sys, json, re, hashlib, subprocess, os, time, traceback, resource
@@ -112,6 +112,26 @@ def run_all(P, U, sig, wins, end, modes, check=None):
     return dict(cells=out, within=inb, recommend=K.recommend(inb), paths={'|'.join(k): v for k, v in paths.items()})
 
 
+N_BUY21 = 256
+MISSING = {('2023-04-14', '2731'): 169.0}                    # D-473：events.csv 只准缺這一筆，引擎開盤價須等於官方日 K
+
+
+def price_check(buys, ev):
+    """登記第八節第 2 點 (c)、D-473：從標準路徑的買進逐筆找 events.csv 同日同檔的買進列（不分晚幾天）；有的須開盤價相同，沒有的只准 MISSING。"""
+    ref = {}
+    for r in ev[ev['side'] == 'B'].itertuples():
+        ref.setdefault((r.date, r.code), []).append(float(r.whole_open))
+    absent = {}
+    for d, c, o in buys:
+        if (d, c) in ref:
+            if not all(abs(x - o) <= 1e-9 for x in ref[(d, c)]):
+                raise Refuse(f'開盤價和證交所盤後檔不同：{d} {c}')
+        else:
+            absent[(d, c)] = o
+    if set(absent) != set(MISSING) or not all(abs(absent[k] - v) <= 1e-9 for k, v in MISSING.items()):
+        raise Refuse(f'events.csv 缺的買進和 D-473 准許的不同：{sorted(absent)}')
+
+
 def real_checks(P, U, sig, wins, end):
     """登記第八節第 2 點 (a)(b)(c)。回傳對照組逐條核對用的函式。"""
     S = sig(0); T = L.TARGET; t19, d19 = wins['2019']; d15 = wins['2015'][1]
@@ -123,11 +143,11 @@ def real_checks(P, U, sig, wins, end):
         n1 = L.sim(P, S, U, 1e6, 'Z0', st_t)[0]; n2 = K.sim(P, S, U, 1e6, None, st_t)[0]
         if not np.array_equal(n1.to_numpy(), n2.to_numpy()):
             raise Refuse('對照組和 S108 引擎不同')
-    ev = pd.read_csv(HERE.parent / 's155_intraday_oddlot' / 'events.csv', dtype={'code': str}); ev = ev[(ev['side'] == 'B') & (ev['shift'] == 0)]
-    di = {str(d.date()): i for i, d in enumerate(P.IDX)}; ci = {c: j for j, c in enumerate(P.COLS)}
-    bad = [(r.date, r.code) for r in ev.itertuples() if np.isfinite(r.whole_open) and abs(P.O[di[r.date], ci[r.code]] - r.whole_open) > 1e-6]
-    if bad or len(ev) < 200:
-        raise Refuse(f'開盤價和證交所盤後檔不同 {len(bad)}／{len(ev)}')
+    ev = pd.read_csv(HERE.parent / 's155_intraday_oddlot' / 'events.csv', dtype={'code': str})
+    k21 = int(np.searchsorted(P.IDX.values, np.datetime64('2021-01-01')))
+    if int((lg['ent_t'] >= k21).sum()) != N_BUY21:
+        raise Refuse('標準路徑 2021 年起買進筆數不是 256')
+    price_check([(str(P.IDX[int(r.ent_t)].date()), str(P.COLS[int(r.j)]), float(P.O[int(r.ent_t), int(r.j)])) for r in lg.itertuples() if r.ent_t >= k21], ev)
     ref = json.loads((HERE.parent / 's108_whole_lot_flex' / 'results.json').read_text())['cells']
 
     def check(w, s, m, pm):
@@ -137,6 +157,33 @@ def real_checks(P, U, sig, wins, end):
     return check
 
 
+def load_real():
+    P, U, RT = L.load(); end = P.IDX[-1]; d19 = P.IDX[P.IDX < pd.Timestamp('2019-01-01')][-1]; d15 = P.IDX[P.t0]
+    assert (str(d19.date()), str(d15.date()), str(end.date())) == ('2018-12-28', '2015-07-01', '2026-10-22')
+    wins = {'2019': (int(np.searchsorted(P.IDX.values, np.datetime64(d19))), d19), '2015': (int(P.t0), d15)}; cache = {}
+
+    def sig(s):
+        if s not in cache:
+            cache[s] = L.signal(P, U, RT, s)
+        return cache[s]
+    return P, U, sig, wins, end
+
+
+def checks_only():
+    """真實資料只跑開跑前檢查與對照組 40 條；不跑任何湊法、不印報酬。輸出 CHECKS.json。"""
+    names = {Path(x.split()[1]).name: x.split()[0] for x in (HERE / 'CODE.sha256').read_text().splitlines()}
+    if any(sha(HERE / n) != names[n] for n in ('PREREG.txt', 'rndlib.py', 'run_rnd.py')):
+        raise Refuse('CODE.sha256 不符')
+    P, U, sig, wins, end = load_real(); chk = real_checks(P, U, sig, wins, end); n = 0
+    for s in L.SHIFTS:
+        for w, (st_t, d0) in wins.items():
+            for m in L.MULTS:
+                nav, lg, st = K.sim(P, sig(s), U, 1e6 * m, None, st_t); chk(w, s, m, path_metrics(nav, st, d0, end)); n += 1
+    out = dict(ok=True, n_control_paths=n, n_buys_2021=N_BUY21, missing=[' '.join(k) for k in MISSING], code=sha(HERE / 'CODE.sha256'))
+    (HERE / 'CHECKS.json').write_text(json.dumps(out, ensure_ascii=False, indent=1))
+    print('檢查 (a)(b)(c) 全過；對照組', n, '條和 S108 相同；', resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024, 'MB')
+
+
 def main():
     if '--dry' in sys.argv:
         import test_rnd as X
@@ -144,14 +191,12 @@ def main():
         r = run_all(P, U, sig, w, P.IDX[-1], (False, True))
         assert len(r['cells']) == 2 * 17 and set(r['within']) == set(K.VARIANTS)
         json.dumps(r, ensure_ascii=False); print('dry ok：流程走完（合成資料，不印結果）'); return
+    if '--checks' in sys.argv:
+        checks_only(); return
     dec = gate(); t0 = time.time()
     (HERE / 'STARTED.txt').write_text(f'{dec} 開始執行 {time.strftime("%F %T")} UTC\n')
     try:
-        P, U, RT = L.load(); end = P.IDX[-1]; d19 = P.IDX[P.IDX < pd.Timestamp('2019-01-01')][-1]; d15 = P.IDX[P.t0]
-        assert (str(d19.date()), str(d15.date()), str(end.date())) == ('2018-12-28', '2015-07-01', '2026-10-22')
-        wins = {'2019': (int(np.searchsorted(P.IDX.values, np.datetime64(d19))), d19), '2015': (int(P.t0), d15)}
-        cache = {}
-        sig = lambda s: cache.setdefault(s, None) or cache.__setitem__(s, L.signal(P, U, RT, s)) or cache[s]
+        P, U, sig, wins, end = load_real()
         chk = real_checks(P, U, sig, wins, end)
         r = run_all(P, U, sig, wins, end, (False, True) if FIXED_ADOPTED else (False,), chk)
         r['meta'] = dict(decision=dec, prereg=sha(HERE / 'PREREG.txt'), code=sha(HERE / 'CODE.sha256'), secs=round(time.time() - t0),
