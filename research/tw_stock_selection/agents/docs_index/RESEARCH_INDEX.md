@@ -835,7 +835,7 @@ NEW-10、MIX-05、C4-B、S158、GOV07c、C4-A：D-360～D-381 沒有狀態更新
 |---|---|---|---|---|---|---|---|---|---|
 | 67 | FAM-w12_gap_fill_daytrade | ※跳空回補當沖（w12_gap_fill_daytrade） | F11 | 未載 | 1 | 不通過 | o1～o20 無任何成員通過 G1～G8（帳本只記族群結論，沒逐題寫主因） | agents/w12_gap_fill_daytrade/ | — |
 | 99 | S22 | ※三大法人買超當確認訊號（s22_institutional_confirm） | F04 | 未載 | 0 | 結案 | 三大法人逐股逐日只到 2021-10-08 起，可用 60 個訊號月 < 72，沒寫 PREREG、沒算報酬 | agents/s22_institutional_confirm/FINDINGS.md | — |
-| 105 | S28 | ※融資變化當確認訊號（s28_margin_confirm） | F04 | 未載 | 4 | 不通過 | 不通過（驗證 0/20、−7.02；比隨機剔除還差） | agents/s28_margin_confirm/FINDINGS.md | — |
+| 105 | S28 | 營收成長但毛利率惡化就不買（s28_margin_confirm；margin 指毛利率，不是融資；2026-12-27 更正，列的位置與各類列數未動） | F04 | 未載 | 4 | 不通過 | 不通過（驗證 0/20、−7.02；比隨機剔除還差） | agents/s28_margin_confirm/FINDINGS.md | — |
 | 167 | S90 | 三大法人買賣超（2015 起完整資料，30 格 | F04 | 未載 | 30 | 不通過 | 法人特徵與交易報酬等級相關 −0.07～+0.08；「法人買超才買」訓練期就 −1.7～−10.2；凍結格（投信賣超不買）訓練 +1.04、驗證 −5.08（0/20），比… | agents/s90_institutional_flow/FINDINGS.md | — |
 | 168 | S91 | 融資融券與借券（2015 起，28 格 | F04 | 未載 | 28 | 不通過 | 凍結格訓練 +1.44、驗證 −10.35（0/20），比隨機剔除差 | agents/s91_margin_short_interest/FINDINGS.md | — |
 | 170 | S93 | 集保大戶／散戶持股變化（12 格，含 2 格出場端 | F04 | 未載 | 12 | 不通過 | 訓練期全部為負（進場過濾 −7～−14；出場 −1.4～−2.3），驗證 −1.07（5/20），提早賣掉大贏家 3017、沒救到任何大輸家 | agents/s93_tdcc_holder_concentration/FINDINGS.md | — |
