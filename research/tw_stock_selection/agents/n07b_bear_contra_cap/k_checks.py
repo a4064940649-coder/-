@@ -44,8 +44,8 @@ def k2b(env, mix):
                 if h[tr['j']] <= 1e-12 * max(1.0, abs(tr['idx_amt'])):
                     h.pop(tr['j'])
     bl = [b for b in mix['builds'] if not b['skipped'] and 'index_weight_precost' in b]
-    # 50% 上限：只看新名單實際持有（MON R3 P2）
-    cap_ok = all(sum(b['holding_ntd'].values()) - b.get('pending_list_ntd', 0.0) <= b['cap_amt'] + 1e-6 for b in bl)   # MON R4 S1：扣名單內等待順延賣出的金額
+    # D-465 A3：名單內外合計；只有「賣不掉的部位本身就超過上限」可以超過，而且不得超過那個金額
+    cap_ok = all(sum(b['holding_ntd'].values()) + b['other_held_ntd'] <= max(b['cap_amt'], b['stuck_ntd']) + 1e-6 for b in bl)
     n_cap_pending = sum(1 for b in bl if b.get('pending_list_ntd', 0.0) > 0)
     # MON N2／R3 P2：新名單中持有整張的檔以「實際持有張數×收盤×1,000」計、其他新名單檔以現值計，
     #   加上不在名單但仍持有（跌停或無成交賣不掉而順延）的部位現值，合計÷本格 0050 部位，與指數內籃子權重（扣成本前）相差 < 0.1pp
@@ -84,7 +84,8 @@ def smoke(env, cstar):
         env.set_fake(ON_fake, 268)
         cases = dict(normal={}, costx2=dict(cost='strict_x2'), slip=dict(xslip=L.STRESS_XSLIP), delist0=dict(delist_zero=True), k7=dict(drop_seg=0),
                      ban=dict(ban={(int(env.order[0]), '2018-03')}, block={int(env.order[0]): [(0, 5)]}), fresh=dict(fresh=True),
-                     rnd=dict(rnd_seed=L.RND_SEED(0, 0)), rnd_fresh=dict(rnd_seed=L.RND_SEED(0, 1), fresh=True))
+                     rnd=dict(rnd_seed=L.RND_SEED(0, 0)), rnd_fresh=dict(rnd_seed=L.RND_SEED(0, 1), fresh=True),
+                     lots=dict(lots=True), lots_fresh=dict(lots=True, fresh=True), rnd_lots=dict(rnd_seed=L.RND_SEED(0, 0), lots=True))
         for nm, kw in cases.items():
             try:
                 nav, lg, st, mix, cv = env.cell('CT12_HALF' if 'rnd' not in nm else 'RND5_HALF', 0, float(cstar), **kw)
@@ -99,7 +100,7 @@ def smoke(env, cstar):
     return dict(ok=bool(ok), cases=out)
 
 
-def smoke_gaps(env, cstar):
+def smoke_gaps(env, cstar, **kw):
     """MON N2：假轉弱日期＋亂數分數，16 條路徑各跑本格與 RND5 兩組，只輸出迭代最大差距。"""
     idx = env.idx
     ON_fake = np.ones(len(idx), bool)
@@ -110,9 +111,9 @@ def smoke_gaps(env, cstar):
     try:
         env.set_fake(ON_fake, 268)
         for pi, s_, cap in L.paths_of(cstar):
-            gaps.append(env.cell('CT12_HALF', s_, cap)[4][-1])
+            gaps.append(env.cell('CT12_HALF', s_, cap, **kw)[4][-1])
             for gi in (0, 1):
-                gaps.append(env.cell('RND5_HALF', s_, cap, rnd_seed=L.RND_SEED(pi, gi))[4][-1])
+                gaps.append(env.cell('RND5_HALF', s_, cap, rnd_seed=L.RND_SEED(pi, gi), **kw)[4][-1])
             env.clear_cache()
     except Exception as e:
         err = f'{type(e).__name__}: {e}'
@@ -149,16 +150,22 @@ def smoke_validate(env, cstar):
     errs, fin, err = [], True, None
     try:
         env.set_fake(ON_fake, 268); env.t_end = len(idx) - 1
-        for nm, fn in (('fz', lambda c: env.cell('CT12_HALF', 0, c, fresh=True)), ('rnd', lambda c: env.cell('RND5_HALF', 0, c, fresh=True, rnd_seed=L.RND_SEED(0, 0))),
-                       ('cur', lambda c: env.cur(c, fresh=True)), ('e0', lambda c: env.e0(0, c, fresh=True))):
+        def track(fn):                                         # RND5 不收斂不再由 cell 停下，這裡自己記（1 組就超過 50 組的 1%）
+            def g(c):
+                o = fn(c); rnd_gaps.append(float(o[4][-1])); return o
+            return g
+        rnd_gaps = []
+        for nm, fn in (('fz', lambda c: env.cell('CT12_HALF', 0, c, fresh=True)), ('rnd', track(lambda c: env.cell('RND5_HALF', 0, c, fresh=True, rnd_seed=L.RND_SEED(0, 0)))),
+                       ('lots', lambda c: env.cell('CT12_HALF', 0, c, fresh=True, lots=True)), ('cur', lambda c: env.cur(c, fresh=True)), ('e0', lambda c: env.e0(0, c, fresh=True))):
             o, e_ = VD.rescaled(fn, float(cstar), TB)
             errs.append(abs(e_)); fin &= bool(np.isfinite(o[0].to_numpy()).all())
         rnd_errs = []                                          # MON R4 S2：主路徑 50 組 RND5 的縮放誤差（只記誤差）
         for gi in range(L.N_RND):
-            o, e_ = VD.rescaled(lambda c: env.cell('RND5_HALF', 0, c, fresh=True, rnd_seed=L.RND_SEED(0, gi)), float(cstar), TB)
+            o, e_ = VD.rescaled(track(lambda c: env.cell('RND5_HALF', 0, c, fresh=True, rnd_seed=L.RND_SEED(0, gi))), float(cstar), TB)
             rnd_errs.append(abs(e_)); fin &= bool(np.isfinite(o[0].to_numpy()).all())
         out['rnd50_rescale_max_abs_err'] = float(max(rnd_errs)); out['rnd50_n_over_5pct'] = int(sum(e > 0.05 for e in rnd_errs))
         out['rnd50_n_over_1pct'] = int(sum(e > 0.01 for e in rnd_errs))
+        out['rnd_max_gap'] = max(rnd_gaps); fin &= bool(max(rnd_gaps) <= L.GAP_STOP)
     except Exception as e:
         err = f'{type(e).__name__}: {e}'
     finally:
@@ -203,6 +210,9 @@ def run(env, cstar, dry):
     t0 = int(env.A['t0'])
     rel = float(np.nanmax(np.abs(np.asarray(mixk2['E50'])[t0:] / env.A['E50'][t0:] - 1)))
     out['K2_max_rel_diff'] = rel; out['K2'] = bool(rel < 1e-10)
+    # K2_lots：同上，但走「張數不動」：籃子≡0050、成本為 0 時，不論每天進出多少，指數都要與 0050 一致
+    mixl = L.build_basket_mix(A2, env.sched, lambda e: lists.get(e), ref, ref, cm=0.0, t_end=env.t_end, units=env.e0_units(0, cap0, False), lots=True)
+    out['K2_lots'] = bool(float(np.nanmax(np.abs(np.asarray(mixl['E50'])[t0:] / env.A['E50'][t0:] - 1))) < 1e-10)
     if not dry:                                                 # K2 (c)：(a) 的指數再跑引擎，交易的股票、日期、張數全同
         mixk2['sb_open'] = np.zeros(env.P.T)
         n3, l3, _ = env.sim_mix(0, cap0, mixk2, scale_costs=False)
@@ -239,6 +249,7 @@ def run(env, cstar, dry):
         out['K8'] = False
     out['T8_smoke'] = smoke(env, cstar) if not dry else 'dry'
     out['N2_smoke_gaps'] = smoke_gaps(env, cstar) if not dry else 'dry'
+    out['LOTS_smoke_gaps'] = smoke_gaps(env, cstar, lots=True) if not dry else 'dry'
     out['N4_smoke_validate'] = smoke_validate(env, cstar) if not dry else 'dry'
     return out
 
@@ -255,8 +266,8 @@ def main():
     try:
         if L.blocked_time():
             raise L.Refuse('禁跑時段')
-        L.check_prereg(); L.check_code()
-        L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK))
+        L.check_prereg(); L.check_code(); L.require_exec('k_checks')
+        L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, L.ADDENDUM))
         L.refuse_if_exists(H / L.K_CHECKS)
         L.check_data()
         cstar, csha = L.read_cstar()

@@ -115,8 +115,11 @@ class TestMix(unittest.TestCase):
         self.assertLess(b['E50'][-1], a['E50'][-1]); self.assertLess(c['E50'][-1], a['E50'][-1]); self.assertGreater(z['E50'][-1], a['E50'][-1])
 
     def test_slip_rate(self):
-        self.assertAlmostEqual(L.slip_rate(6e8, 100.0), 0.003 + 0.25 / 100)
-        self.assertAlmostEqual(L.slip_rate(5e7, 40.0), 0.005 + 0.025 / 40)
+        self.assertAlmostEqual(L.slip_rate(6e8, 100.0, 100.0), 0.005 + 0.25 / 100)      # C1：一個跳動 0.5 元÷前收 100 元＝0.5%
+        self.assertAlmostEqual(L.slip_rate(6e8, 100.0, 99.0), 0.003 + 0.25 / 100)       # 跳動單位依前收的級距
+        self.assertAlmostEqual(L.slip_rate(5e7, 40.0, 40.0), 0.005 + 0.025 / 40)
+        self.assertAlmostEqual(L.slip_rate(2e8, 9.0, 10.0), 0.005 + 0.005 / 9)
+        C = np.array([[50.0], [np.nan], [0.0]]); self.assertEqual(L.last_close(C, 2, 0), 50.0)
 
 
 class TestSchedule(unittest.TestCase):
@@ -373,13 +376,13 @@ class TestCostsAndGates2(unittest.TestCase):
         for t in m['trades']:
             if t['side'] not in ('buy', 'sell'):
                 continue
-            s_ = L.slip_rate(float(A['V60'][t['t'] - 1, t['j']]), t['price'])
+            s_ = L.slip_rate(float(A['V60'][t['t'] - 1, t['j']]), t['price'], L.last_close(A['C'], t['t'] - 1, t['j']))
             exp = t['ntd'] * s_ + max(L.FEE * t['ntd'], L.MIN_FEE) + (t['ntd'] * L.TAX_STOCK if t['side'] == 'sell' else 0.0)
             self.assertAlmostEqual(t['cost_ntd'], exp, places=6)
         x2 = L.build_basket_mix(A, sched, lambda e: np.arange(8), {10: 1e6, 30: 1e6}, {10: 1e6, 30: 1e6}, cm=2.0)
         for t in x2['trades']:                                   # 成本 ×2：每筆成本＝2×一般成本公式（含最低手續費一起乘）
             if t['side'] in ('buy', 'sell'):
-                s_ = L.slip_rate(float(A['V60'][t['t'] - 1, t['j']]), t['price'])
+                s_ = L.slip_rate(float(A['V60'][t['t'] - 1, t['j']]), t['price'], L.last_close(A['C'], t['t'] - 1, t['j']))
                 exp = 2 * (t['ntd'] * s_ + max(L.FEE * t['ntd'], L.MIN_FEE) + (t['ntd'] * L.TAX_STOCK if t['side'] == 'sell' else 0.0))
                 self.assertAlmostEqual(t['cost_ntd'], exp, places=6)
 
@@ -435,7 +438,7 @@ class TestR4(unittest.TestCase):
         clr = [t for t in m['trades'] if t['side'] == 'adjust_clear' and t['t'] == 20]
         self.assertTrue(clr)
         for t in clr:
-            s_ = L.slip_rate(float(A['V60'][19, t['j']]), t['price'])
+            s_ = L.slip_rate(float(A['V60'][19, t['j']]), t['price'], L.last_close(A['C'], t['t'] - 1, t['j']))
             self.assertAlmostEqual(t['cost_ntd'], t['ntd'] * s_ + max(L.FEE * t['ntd'], L.MIN_FEE) + t['ntd'] * L.TAX_STOCK, places=6)
 
     def test_r3_notrade_reduction_deferred(self):
@@ -445,6 +448,618 @@ class TestR4(unittest.TestCase):
         self.assertFalse(any(t['t'] == 20 and t['j'] == 0 for t in m['trades']))
         self.assertTrue(any(t['t'] == 21 and t['j'] == 0 and t['side'] == 'sell' for t in m['trades']))
         self.assertFalse(any(t['t'] == 21 and t['j'] == 0 and t['side'] == 'buy' for t in m['trades']))
+
+
+class TestD465(unittest.TestCase):
+    """D-465～D-467 與 PREREG_ADDENDUM_1.txt。全部合成資料。"""
+
+    def bad_env(self, train, bad, gap=2e-4, lots=False):
+        """指定的呼叫回報 gap，其餘照合成環境。bad(cell, s, cap, kw) → bool。lots：沒有格過關時是否仍走張數不動。"""
+        env = L.DryEnv(train=train); env.force_lots = lots; orig = L.iter_gap; cell0 = env.cell
+
+        def cell(c, s, cap, **kw):
+            L.iter_gap = (lambda *a: gap) if bad(c, s, cap, kw) else orig
+            try:
+                return cell0(c, s, cap, **kw)
+            finally:
+                L.iter_gap = orig
+        env.cell = cell
+        return env
+
+    def test_check_gap(self):
+        L.check_gap(1e-4, False); L.check_gap(1.01e-4, True)
+        for g, r in ((1.01e-4, False), (float('nan'), False), (float('nan'), True), (float('inf'), True)):
+            with self.assertRaises(L.Refuse):
+                L.check_gap(g, r)
+
+    def test_d1_both_gaps(self):
+        nan = float('nan')
+        self.assertAlmostEqual(L.iter_gap({1: 101.0, 2: 50.0, 9: 1.0}, {1: 100.0, 2: 50.0, 9: 9.0}, [1, 2, 9], 5), 0.01)
+        for new, old in (({1: 101.0, 2: nan}, {1: 100.0, 2: 50.0}), ({1: 101.0, 2: 50.0}, {1: 100.0, 2: nan})):
+            self.assertTrue(np.isnan(L.iter_gap(new, old, [1, 2], 5)))
+        ix = pd.bdate_range('2020-01-01', periods=4); s = lambda *v: pd.Series(v, index=ix, dtype=float)
+        g = lambda a, b, amt=100.0: L.round_gap({1: amt}, {1: 100.0}, [1], 5, a, b, ix[2])
+        self.assertAlmostEqual(g(s(1, 1.03, 1, 1), s(1, 1, 1, 1)), 0.03)           # 建籃日金額沒差、平日淨值有差
+        self.assertAlmostEqual(g(s(1, 1, 1, 9), s(1, 1, 1, 1)), 0.0)               # 訓練窗結束後不看
+        self.assertAlmostEqual(g(s(1, 1.03, 1, 1), s(1, 1, 1, 1), 105.0), 0.05); self.assertEqual(g(s(1, 2, 1, 1), None), 0.0)
+        self.assertTrue(np.isnan(g(s(1, nan, 1, 1), s(1, 1, 1, 1))))
+
+    def test_both_env_use_same_rule(self):
+        import inspect
+        for K_ in (L.RealEnv, L.DryEnv):
+            src = inspect.getsource(K_.cell)
+            for x in ('check_gap(conv[-1], rnd_seed is not None)', 'units=units, lots=lots, ev=ev)', "ev = mix['bits_n'] > 0 if it == 1 else ev", 'units, ev = self.e0_units(s, cap, fresh), None', "units = park_units(", 'check_cover(mix, self.t_end)',
+                      'round_gap(new, cell_amt, builds, self.t_end, nav, prev, self.idx[self.t_end]); prev = nav'):
+                self.assertIn(x, src)
+
+    def test_d2_d8_limits(self):
+        f = L.RndFlags(800)
+        for i in range(8):
+            f.add('甲', f'p{i // 2}', i, 1.0)                                       # 8 組、每條路徑 2 組：不停
+        f.add('乙', 'p0', 0, 1.0)                                                   # 另一種情境各自算
+        self.assertEqual(f.summary()['by_scenario'], {'甲': 8, '乙': 1}); self.assertEqual(f.summary()['by_scenario_path']['甲|p0'], 2)
+        with self.assertRaises(L.Refuse):
+            f.add('甲', 'p9', 9, 1.0)
+        f = L.RndFlags(800); f.add('甲', 'p0', 0, 1.0); f.add('甲', 'p0', 1, 1.0); f.add('乙', 'p0', 2, 1.0)
+        with self.assertRaises(L.Refuse) as c:
+            f.add('甲', 'p0', 3, 1.0)
+        self.assertIn('甲|p0|3', str(c.exception))
+
+    def test_d3_both(self):
+        self.assertEqual([L.both(a, b) for a, b in ((True, True), (True, False), (False, True))], [True, False, False])
+        self.assertEqual(L.both(dict(V1=True, V2=True), dict(V1=True, V2=False)), dict(V1=True, V2=False))
+
+    def test_rnd_median_keeps_all(self):
+        g = [dict(cagr=x, dd=-x, sharpe=2 * x, seg={'a': x + 1}) for x in (1.0, 2.0, 9.0)]
+        self.assertEqual(L.rnd_median(g), dict(cagr=2.0, dd=-2.0, sharpe=4.0, seg={'a': 3.0}))
+        with self.assertRaises(L.Refuse):
+            L.rnd_median([])
+
+    def scale(self, values, gaps, rnd):
+        """fn 依序回傳指定的 TB 淨值比例與迭代差距。"""
+        import validate as V
+        sc = V.Scale(800); tb = pd.Timestamp('2020-01-02'); it = iter(zip(values, gaps))
+
+        def fn(c):
+            v, g = next(it)
+            return (pd.Series([100.0 * v], index=[tb]), None, None, None, [g])
+        sc('x', fn, 100.0, tb, rnd=rnd)
+        return sc
+
+    def test_d4_rescale_any_group_stops(self):
+        R_ = ('一般', 'p', 0)
+        for r in (None, R_):
+            for v in (1.06, 0.94, float('nan')):
+                with self.assertRaises(L.Refuse):
+                    self.scale([v] * 6, [0] * 6, r)
+            self.assertEqual(self.scale([1.04] * 6, [0] * 6, r).summary()['over_1pct'], ['x'])
+
+    def test_scale_gap_any_attempt(self):
+        s = self.scale([1.03, 1.0], [2e-4, 0.0], ('一般', 'p', 0))
+        self.assertEqual(s.gap.items[('一般', 'p', 0)], dict(max_gap=2e-4, adopted_gap=0.0))
+        self.assertFalse(self.scale([1.0], [1e-4], ('一般', 'p', 0)).gap.items)
+
+    # ---- A3
+    def flat(self, N=8, T=40, px=20.0):
+        A = toy(T=T, N=N); A['C'][:] = px; A['R'][:] = 0.0; A['AOR'][:] = 1.0; A['LIMUP'] = A['C'] * 1.1; A['LIMDN'] = A['C'] * 0.9
+        return A
+
+    def test_a3_min_left(self):
+        f = L._min_left
+        self.assertEqual(f(1e5, False, 20.0, 18.0, 1e9, False), 1e5); self.assertEqual(f(1e5, True, 18.0, 18.0, 1e9, False), 1e5); self.assertEqual(f(1e5, True, 18.0, 18.0, 1e9, True), 1.08e5)   # 名單內可補零頭到 6 張
+        self.assertEqual(f(1e5, True, 20.0, 18.0, 1e9, False), 0.0)
+        self.assertAlmostEqual(f(1e5, True, 20.0, 18.0, 8e5, False), 6e4)          # 5 張、當天只能賣 2 張 → 剩 3 張
+        self.assertAlmostEqual(f(1e5, True, 20.0, 18.0, float('nan'), False), 1e5)
+
+    def two(self, A, cell2, pick2):
+        sched = {10: ('build', 0), 20: ('build', 0)}
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8) if e == 10 else pick2, {10: 1e6, 20: 1e6}, {10: 1e6, 20: cell2})
+        return m, m['builds'][1]
+
+    def test_a3_stuck_outside_list(self):
+        """第 0～2 檔不在新名單又跌停：剩約 30 萬，新名單只能再買約 20 萬（上限 50 萬）。"""
+        import k_checks as KC
+        A = self.flat(); A['LIMDN'][20, :3] = 20.0; pick = np.array([3, 4, 5, 6, 7])
+        m, b = self.two(A, 1e6, pick)
+        self.assertAlmostEqual(b['stuck_ntd'], b['other_held_ntd'], delta=1.0)
+        tot = sum(b['holding_ntd'].values()) + b['other_held_ntd']
+        self.assertGreater(b['other_held_ntd'], 2.5e5); self.assertLessEqual(tot, 5e5 + 1e-6); self.assertGreater(tot, 5e5 - 2e4 - 1500)
+        b2 = self.two(self.flat(), 1e6, pick)[1]
+        self.assertEqual(b2['stuck_ntd'], 0.0); self.assertGreater(sum(b2['holding_ntd'].values()), 4.9e5)
+        env = type('E', (), {})(); env.A = A; self.assertTrue(KC.k2b(env, m)['cap_ok'])
+
+    def test_a3_stuck_inside_list_and_over_cap(self):
+        """名單不變、本格縮到 40 萬（上限 20 萬），第 0 檔跌停：先減其他檔；全部跌停時不買不賣。"""
+        import k_checks as KC
+        A = self.flat(); A['LIMDN'][20, 0] = 20.0
+        m, b = self.two(A, 4e5, np.arange(8)); h = b['holding_ntd']
+        self.assertAlmostEqual(b['stuck_ntd'], h[0], delta=1.0); self.assertLessEqual(sum(h.values()), 2e5 + 1e-6)
+        self.assertFalse(any(t['t'] == 20 and t['side'] == 'buy' for t in m['trades']))
+        A = self.flat(); A['LIMDN'][20, :5] = 20.0; m, b = self.two(A, 1e5, np.arange(8))
+        self.assertGreater(b['stuck_ntd'], 0); self.assertFalse(any(t['t'] == 20 and t['side'] in ('buy', 'sell') for t in m['trades']))
+        env = type('E', (), {})(); env.A = A; self.assertTrue(KC.k2b(env, m)['cap_ok'])
+
+    def test_a3_k2b_catches_overbuy(self):
+        import k_checks as KC
+        A = self.flat(); m, b = self.two(A, 1e6, np.arange(8)); b['cap_amt'] *= 0.9
+        env = type('E', (), {})(); env.A = A; self.assertFalse(KC.k2b(env, m)['cap_ok'])
+
+    # ---- B1、B3、另列的次數
+    def test_b1_sell_when_not_enough(self):
+        A = self.flat(); m = L.build_basket_mix(A, {10: ('build', 0), 20: ('build', 0)}, lambda e: np.arange(8) if e == 10 else None, {10: 1e6, 20: 1e6}, {10: 1e6, 20: 1e6})
+        self.assertTrue(m['builds'][1]['skipped']); self.assertEqual({t['j'] for t in m['trades'] if t['t'] == 20 and t['side'] == 'sell'}, set(range(5)))
+        self.assertFalse(any(t['t'] > 20 for t in m['trades']))
+
+    def test_b3_ban_held(self):
+        A = self.flat(); sched = {10: ('build', 0), 30: ('build', 0), 35: ('build', 0)}; A['IDX'] = [f'2020-{1 + (i >= 25) + (i >= 33):02d}-01' for i in range(40)]
+        m = L.build_basket_mix(A, sched, lambda e: np.arange(8), {e: 1e6 for e in sched}, {e: 1e6 for e in sched}, ban={(0, '2020-02')})
+        self.assertEqual(m['builds'][1]['ban_held'], [0]); self.assertEqual(m['builds'][1]['list'], [1, 2, 3, 4, 5])
+        self.assertTrue(any(t['t'] == 30 and t['j'] == 0 and t['side'] == 'sell' for t in m['trades']))
+        self.assertEqual(L.ban_report(m['builds'], 0), dict(n_sold_by_ban=1, n_rebought_next=1)); self.assertEqual(L.ban_report(m['builds'], 30)['n_sold_by_ban'], 0)
+
+    def test_side_report(self):
+        ix = pd.bdate_range('2020-01-01', periods=5)
+        mix = dict(bits_n=np.array([5, 0, 0, 5, 4]), bits_ntd=np.array([9e9, 0, 0, 1e5, 5e4]), bits_fee=np.array([1, 0, 0, 60, 70.0]),
+                   trades=[dict(j=7, t=2, side='buy', ntd=1e4)], builds=[dict(t=2, skipped=False, list=[7, 8])])
+        r = L.side_report(pd.DataFrame(dict(j=[7], ent_t=[2], exit_t=[4])), mix, ix, ix[0], ix[4])
+        self.assertEqual((r['bits_days'], r['bits_trades'], r['bits_ntd'], r['bits_min_fee_topup_ntd'], r['bits_share_of_orders']), (2, 9, 1.5e5, 130.0, 15.0))
+        self.assertEqual((r['n_list_overlap_satellite'], r['n_same_day_same_stock']), (1, 1))
+
+    def test_c5_leg50(self):
+        """建籃、出場、下市收回時 0050 那一腿：滑價 0.1%、手續費最低 20 元、賣出稅 0.1%；成本 ×2 加倍。"""
+        self.assertAlmostEqual(L.leg50_cost(1e6, True), 2000 + 399.0); self.assertAlmostEqual(L.leg50_cost(1e4, False), 10 + 20.0)
+        for cm in (1.0, 2.0):
+            A = self.flat(); A['E50'][:] = 1.0; A['E50O'][:] = 1.0; A['last_listed'][0] = 14; s = {10: ('build', 0), 30: ('exit', 0)}; amt = {10: 1e6, 30: 1e6}
+            m = L.build_basket_mix(A, s, lambda e: np.arange(8), amt, amt, cm=cm); S = 1e6
+            for t in (10, 15, 30):
+                tr = [x for x in m['trades'] if x['t'] == t]; S = m['builds'][0]['S'] if t < 30 else amt[30] / m['E50'][29]
+                net = sum((1 if x['side'] == 'buy' else -1) * x['ntd'] + (x['cost_ntd'] if x['side'] == 'delist' else 0) for x in tr)
+                self.assertAlmostEqual((m['E50'][t - 1] - m['E50'][t]) * S, sum(x['cost_ntd'] for x in tr) + cm * L.leg50_cost(abs(net), net > 0), places=4)
+
+    def test_a11_event_days_fixed_after_round2(self):
+        """哪幾天算有進出：第 3 輪起沿用第 2 輪；剛好在門檻上的那天不會讓迭代翻來翻去。"""
+        A = self.flat(); A['E50'][:] = 1.0; A['E50O'][:] = 1.0; s = {10: ('build', 0), 30: ('exit', 0)}; amt = {10: 1e6, 30: 1e6}; U = np.full(40, 1e6); U[15] += 5e3
+        go = lambda ev: L.build_basket_mix(A, s, lambda e: np.arange(8), amt, amt, units=U, ev=ev)['bits_n']
+        e = np.zeros(40, bool); self.assertEqual(go(e).sum(), 0); e[16] = True; self.assertEqual(list(np.flatnonzero(go(e))), [16]); self.assertEqual(list(np.flatnonzero(go(None))), [15, 16])
+        seen = []; old = L.build_basket_mix
+
+        def spy(*a, **k):
+            m = old(*a, **k); seen.append((k['ev'], m['bits_n'] > 0)); return m
+        try:
+            L.build_basket_mix = spy; L.DryEnv(train=False).cell('CT12_HALF', 1, 1.2e6, fresh=True, cost='strict_x2')
+        finally:
+            L.build_basket_mix = old
+        self.assertEqual([x[0] is None for x in seen], [True, True, False, False]); self.assertTrue((seen[2][0] == seen[1][1]).all() and (seen[3][0] == seen[1][1]).all())
+
+    # ---- A10、A11
+    def test_a10_delist_full_cost(self):
+        A = self.flat(); A['last_listed'][0] = 15; A['E50'][:] = 1.0; A['E50O'][:] = 1.0; s = {10: ('build', 0), 30: ('exit', 0)}; amt = {10: 1e6, 30: 1e6}
+        for cm in (1.0, 2.0):
+            m = L.build_basket_mix(A, s, lambda e: np.arange(8), amt, amt, cm=cm); d = [t for t in m['trades'] if t['side'] == 'delist'][0]
+            self.assertAlmostEqual(d['cost_ntd'], cm * (d['ntd'] * (L.slip_rate(2e8, 20.0, 20.0) + L.TAX_STOCK) + max(L.FEE * d['ntd'], 20.0)), places=6)
+        z = [t for t in L.build_basket_mix(A, s, lambda e: np.arange(8), amt, amt, delist_zero=True)['trades'] if t['side'] == 'delist'][0]; self.assertEqual(z['cost_ntd'], 0.0)
+
+    def test_a11_min_fee_on_bits(self):
+        """等比例動：某天衛星拿走 10%。每檔零碎進出 1 萬元、手續費約 4 元 → 每檔補收約 16 元（成本 ×2 加倍）；沒有真的進出的現金差不算。"""
+        A = self.flat(); A['E50'][:] = 1.0; A['E50O'][:] = 1.0; s = {10: ('build', 0), 30: ('exit', 0)}; amt = {10: 1e6, 30: 9e5}
+        U = np.full(40, 1e6); U[15:] = 9e5; go = lambda **k: L.build_basket_mix(A, s, lambda e: np.arange(8), amt, amt, **k)
+        m0 = go(); self.assertEqual(m0['bits_n'].sum(), 0)
+        for cm in (1.0, 2.0):
+            m0, m = go(cm=cm), go(cm=cm, units=U)
+            self.assertEqual((m['bits_n'][15], (m['bits_n'] > 0).sum()), (5, 1)); self.assertAlmostEqual(m['bits_ntd'][15], 5e4, delta=200)
+            self.assertAlmostEqual(m['bits_fee'][15], cm * (100 - L.FEE * m['bits_ntd'][15]), places=6)
+            self.assertAlmostEqual((m0['E50'][15] - m['E50'][15]) * 9e5, m['bits_fee'][15], places=6)
+        U2 = np.full(40, 1e6); U2[15] += 150.0; self.assertEqual(go(units=U2)['bits_n'].sum(), 0)
+        big = np.full(40, 1e6); big[15:] = 4e5; b = go(units=big); self.assertEqual((b['bits_n'][15], b['bits_fee'][15]), (5, 0.0))      # 每檔 6 萬元，手續費已超過 20 元
+        self.assertEqual(go(units=U, lots=True)['bits_n'].sum(), 0)
+        A['E50'][15:] = 1.05; A['E50O'][15:] = 1.05; U3 = np.full(40, 1e6); U3[15:] = 1e6 - 400            # 指數漲 5% 時，剩餘現金造成的差最多 1,000 元
+        self.assertEqual(go(units=U3)['bits_n'].sum(), 0)
+
+    # ---- A7：張數不動
+    def test_park_units(self):
+        np.testing.assert_allclose(L.park_units([np.nan, 100, 220], [1, 1, 1.1]), [np.nan, 100, 200])
+
+    def test_a12_sell_to_cover(self):
+        A = self.flat(); hold = {j: 1e5 for j in range(5)}; rate = lambda j, o: 0.005; f = lambda need, cm=1.0, h=hold: L.sell_to_cover(A, 15, h, need, rate, cm)
+        s, net, ok = f(1.0); self.assertEqual((ok, {j: x[0] for j, x in s.items()}), (True, {4: 1.0}))                 # 代號最大的先賣
+        s, net, ok = f(1.2e5); self.assertTrue(ok); self.assertEqual({j: x[0] for j, x in s.items()}, {4: 2.0, 3: 2.0, 2: 1.0, 1: 1.0, 0: 1.0})
+        self.assertGreaterEqual(net, 1.2e5); self.assertAlmostEqual(s[4][2], 4e4 * (0.005 + 0.003) + 20.0)              # 每檔手續費最低 20 元
+        self.assertAlmostEqual(f(1.0, 2.0)[0][4][2], 2 * (2e4 * 0.008 + 20.0))
+        self.assertFalse(f(5e5)[2]); self.assertAlmostEqual(sum(x[1] for x in f(5e5)[0].values()), 5e5)                   # 賣光仍不足
+        s = f(9.9e4, h={0: 1.05e5})[0]; self.assertAlmostEqual(s[0][0], 5.0); s = f(1.02e5, h={0: 1.05e5})[0]; self.assertAlmostEqual(s[0][0], 5.25)   # 最後賣零頭
+        A['LIMDN'][15, 4] = 20.0; A['HAS'][15, 3] = False; A['AMT'][15, 2] = 2 * 2e4 / 0.05                               # 跌停、停牌、5% 上限 2 張
+        s, net, ok = f(2.2e5); self.assertTrue(ok); self.assertEqual({j: x[0] for j, x in s.items()}, {2: 2.0, 1: 5.0, 0: 5.0}); self.assertFalse(f(2.5e5)[2])
+
+    def ledger_replay(self, A, m, F, cell0, t1):
+        """獨立帳：用元記帳，籃子只在交易時變動、進出只動 0050。回傳 (每日 0050 部位合計, 每日籃子市值)。"""
+        E, EO = A['E50'], A['E50O']; T = len(E); e50 = cell0; hold = {}; by = {}
+        for x in m['trades']:
+            by.setdefault(x['t'], []).append(x)
+        P = np.full(T, np.nan); H_ = np.zeros(T); P[t1 - 1] = cell0
+        for t in range(t1, T):
+            a = e50 * EO[t] / E[t - 1]; ho = {j: v * A['AOR'][t, j] for j, v in hold.items()}
+            flow = (F[t] - 1.0) * (a + sum(ho.values())); a += flow
+            cost = 0.0
+            for x in by.get(t, []):
+                if x['side'] == 'flow_sell':
+                    ho[x['j']] -= x['ntd']; a += x['ntd'] - x['cost_ntd']
+            hold = {j: v * (1 + A['R'][t, j]) / A['AOR'][t, j] for j, v in ho.items()}; a = a * E[t] / EO[t]
+            x50 = 0.0
+            for x in by.get(t, []):
+                if x['side'] in ('buy', 'adjust_in'):
+                    hold[x['j']] = hold.get(x['j'], 0.0) + x['ntd']; x50 -= x['ntd']; cost += x['cost_ntd']
+                elif x['side'] in ('sell', 'adjust_out', 'adjust_clear'):
+                    hold[x['j']] -= x['ntd']; x50 += x['ntd']; cost += x['cost_ntd']
+            a += x50
+            if abs(x50) > 0:
+                cost += L.leg50_cost(abs(x50), x50 < 0)
+            e50 = a - cost; P[t] = e50 + sum(hold.values()); H_[t] = sum(hold.values())
+        return P, H_
+
+    def test_lots_fixed_matches_ntd_ledger(self):
+        """張數不動：與獨立的元帳逐日一致；張數在兩次建籃之間不變；進出只計 0050 成本。"""
+        A = toy(T=60, N=12); A['LIMUP'] = A['C'] * 9; A['LIMDN'] = A['C'] * 0.1; A['last_listed'][:] = 59; A['HAS'][:] = True
+        rng = np.random.default_rng(3); F = np.ones(60); F[11:50] = np.where(rng.random(39) < 0.4, rng.uniform(0.8, 1.25, 39), 1.0); F[25] = 0.2
+        sched = {10: ('build', 0), 30: ('build', 0), 45: ('exit', 0)}; cell = {10: 1e6}
+        for _ in range(60):                                                       # 讓 cell_amt 與元帳一致（正式程式由迭代達成）
+            m = L.build_basket_mix(A, sched, lambda e: np.arange(12), {e: 1e6 for e in sched}, {e: cell.get(e, 1e6) for e in sched}, units=np.cumprod(F), lots=True)
+            P, H_ = self.ledger_replay(A, m, F, 1e6 / (A['E50'][10] / A['E50'][9]), 10); cell = {e: P[e] + self.cost_on(A, m, e) for e in sched}
+        idx_path = P[10] * np.cumprod(np.r_[1.0, F[11:]]) * m['E50'][10:] / m['E50'][10]
+        np.testing.assert_allclose(idx_path, P[10:], rtol=1e-9)
+        self.assertTrue((m['f_open'] == 1).all() and (m['sb_open'] == 0).all()); fs = [t for t in m['trades'] if t['side'] == 'flow_sell']; self.assertTrue(fs); self.assertEqual(m['short_fail'], [])
+        self.assertTrue(all(H_[t] <= P[t] + 1e-6 for t in range(10, 60)))              # 0050 部位從不為負
+        orders = [t for t in m['trades'] if t['side'] in ('buy', 'sell')]
+        self.assertTrue(all(float(t['lots']).is_integer() for t in orders)); self.assertEqual({t['t'] for t in m['trades'] if t['side'] != 'flow_sell'}, {10, 30, 45})
+
+    def cost_on(self, A, m, e):
+        """當日收盤交易的成本（程式的 S 用扣成本前的指數值，元帳的 P 是扣成本後）。"""
+        tr = [t for t in m['trades'] if t['t'] == e and t['side'] != 'flow_sell']
+        x50 = sum((-1 if t['side'] in ('buy', 'adjust_in') else 1) * t['ntd'] for t in tr)
+        return sum(t['cost_ntd'] for t in tr) + (L.leg50_cost(abs(x50), x50 < 0) if x50 else 0.0)
+
+    def test_lots_units_constant_and_shortfall(self):
+        """股價不動、0050 不動：進出後籃子元不變；抽走 80% 時 0050 不夠，賣整張補足，之後到出場都不買回；補不足即停。"""
+        A = self.flat(); A['E50'][:] = 100.0; A['E50O'][:] = 100.0; s = {10: ('build', 0), 30: ('exit', 0)}; amt = {10: 1e6, 30: 1e6}
+        go = lambda F, c: L.build_basket_mix(A, s, lambda e: np.arange(8), amt, {10: 1e6, 30: c}, units=np.cumprod(F), lots=True)
+        F = np.ones(40); F[15] = 0.7; m = go(F, 7e5); b = m['builds'][0]
+        sold = sum(t['ntd'] for t in m['trades'] if t['t'] == 30 and t['side'] in ('sell', 'adjust_clear'))
+        self.assertAlmostEqual(sold, b['bought'], delta=0.005 * b['bought'])       # 出場張數＝建籃張數（差額只來自 cell_amt 未扣成本）
+        self.assertAlmostEqual(m['E50'][15], m['E50'][14], places=9); self.assertFalse([t for t in m['trades'] if t['side'] == 'flow_sell'])
+        F[15] = 0.2; F[20] = 2.0; m = go(F, 4e5); fs = {t['j']: t for t in m['trades'] if t['side'] == 'flow_sell'}
+        self.assertEqual({t['t'] for t in fs.values()}, {15}); self.assertEqual({j: t['lots'] for j, t in fs.items()}, {4: 4.0, 3: 3.0, 2: 3.0, 1: 3.0, 0: 3.0})
+        for t in fs.values():
+            self.assertAlmostEqual(t['cost_ntd'], t['ntd'] * (L.slip_rate(2e8, 20.0, 20.0) + L.TAX_STOCK) + max(L.FEE * t['ntd'], 20.0), places=6)
+        self.assertFalse(any(15 < t['t'] < 30 for t in m['trades'])); self.assertLess(m['E50'][15], m['E50'][14]); L.check_cover(m, 39)
+        left = sum(t['lots'] for t in m['trades'] if t['t'] == 30 and t['side'] == 'sell'); self.assertAlmostEqual(left, 25 - 16, delta=1)
+        ix = pd.bdate_range('2020-01-01', periods=40); C = L.CoverLog(ix, ix[0], ix[-1]); C.add('x', m); C.add('x', go(np.ones(40), 1e6))
+        self.assertEqual((C.d['x']['n_runs'], C.d['x']['n_runs_with'], C.d['x']['n_events']), (2, 1, 1)); self.assertAlmostEqual(C.d['x']['ntd'], sum(t['ntd'] for t in fs.values()))
+        A['LIMDN'][15, :] = 20.0; m = go(F, 4e5); self.assertEqual(m['short_fail'], [15]); L.check_cover(m, 14)
+        with self.assertRaises(L.Refuse):
+            L.check_cover(m, 15)
+
+    def test_a12_shares_daily_volume_cap(self):
+        """同一天開盤補錢賣掉的張數，要從收盤的 5% 上限扣掉。"""
+        A = self.flat(); A['E50'][:] = 100.0; A['E50O'][:] = 100.0; A['AMT'][15, :] = 4 * 2e4 / 0.05                    # 每檔當天最多 4 張
+        s = {10: ('build', 0), 15: ('exit', 0)}; F = np.ones(40); F[15] = 0.2
+        m = L.build_basket_mix(A, s, lambda e: np.arange(8), {10: 1e6, 15: 1e6}, {10: 1e6, 15: 2e5}, units=np.cumprod(F), lots=True)
+        for j in range(5):
+            self.assertLessEqual(sum(t['lots'] for t in m['trades'] if t['t'] == 15 and t['j'] == j), 4 + 1e-9)
+        self.assertTrue(any(t['t'] == 16 for t in m['trades']))
+        # A15：第 4 檔開盤被迫賣 4 張、收盤重建只選它又要買回 4 張；當天上限 5 張 → 只能再買 1 張，之後不補
+        for lim, up, want in ((5, 1.0, 1), (100, 1.0, 4), (4, 1.2, 0)):              # 最後一種：收盤價漲 20%，5% 上限換算成 3 張，扣完不到 0 張
+            A = self.flat(); A['E50'][:] = 100.0; A['E50O'][:] = 100.0; A['AMT'][15, 4] = (lim + 0.01) * 2e4 / 0.05
+            A['C'][15:, 4] = 20.0 * up; A['R'][15, 4] = up - 1; A['LIMUP'][15:, 4] = 30.0
+            s = {10: ('build', 0), 15: ('build', 0), 30: ('exit', 0)}; ref = {10: 1e6, 15: 2e6, 30: 1e6}
+            m = L.build_basket_mix(A, s, lambda e: np.arange(8) if e == 10 else np.array([4]), ref, {10: 1e6, 15: 2.05e5, 30: 2.05e5}, units=np.cumprod(F), lots=True)
+            q = lambda side: sum(t['lots'] for t in m['trades'] if t['t'] == 15 and t['j'] == 4 and t['side'] == side)
+            self.assertEqual(q('flow_sell'), 4.0); self.assertEqual(q('buy'), want); self.assertFalse(any(15 < t['t'] < 30 for t in m['trades']))
+            self.assertAlmostEqual(m['builds'][1]['holding_ntd'][4], (1 + want) * 2e4 * up, delta=700)
+
+    def test_lots_basket_equals_0050(self):
+        """籃子≡0050、成本 0：不論每天進出多少，指數都等於 0050。"""
+        A = toy(T=60, N=8); E = A['E50']; A['last_listed'][:] = 59
+        A['R'] = np.tile(np.r_[0.0, E[1:] / E[:-1] - 1][:, None], (1, 8)); A['AOR'] = np.tile(np.r_[1.0, A['E50O'][1:] / E[:-1]][:, None], (1, 8))
+        F = np.random.default_rng(1).uniform(0.8, 1.3, 60); s = {10: ('build', 0), 30: ('build', 0), 45: ('exit', 0)}; amt = {e: 1e6 for e in s}
+        m = L.build_basket_mix(A, s, lambda e: np.arange(8), amt, amt, cm=0.0, units=np.cumprod(F), lots=True)
+        self.assertFalse(m['identity']); np.testing.assert_allclose(m['E50'], E, rtol=1e-10); np.testing.assert_allclose(m['E50O'], A['E50O'], rtol=1e-10)
+
+    def test_lots_off_by_default_and_cell(self):
+        """不開開關時輸出與加開關前相同；開了之後名單相同、結果不同、會收斂。"""
+        env = L.DryEnv(train=False); a = env.cell('CT12_HALF', 0, 1.2e6); b = env.cell('CT12_HALF', 0, 1.2e6, lots=False); c = env.cell('CT12_HALF', 0, 1.2e6, lots=True)
+        self.assertTrue(a[0].equals(b[0])); self.assertFalse(a[0].equals(c[0])); self.assertLess(c[4][-1], L.GAP_STOP)
+        self.assertEqual([x.get('list') for x in a[3]['builds']], [x.get('list') for x in c[3]['builds']]); self.assertTrue((c[3]['f_open'] == 1).all())
+
+    # ---- 門禁與 X1
+    def test_addendum_locked(self):
+        import shutil
+        L.check_prereg()
+        self.assertEqual(L.sha(HERE / L.ADDENDUM), (HERE / 'PREREG_ADDENDUM_1.sha256').read_text().split()[0])
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            for n in ('PREREG.txt', 'PREREG.sha256', L.ADDENDUM):
+                shutil.copy(HERE / n, d)
+            L.check_prereg(Path(d)); (Path(d) / L.ADDENDUM).write_text('x')
+            with self.assertRaises(L.Refuse):
+                L.check_prereg(Path(d))
+
+    def test_require_exec(self):
+        old = L.committed
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            d = Path(d); (d / 'governance').mkdir(); (d / L.CODE_LOCK).write_text('x'); h = L.sha(d / L.CODE_LOCK)[:12]; D = d / 'governance/DECISIONS.md'
+            try:
+                L.committed = lambda p: True
+                for row, ok in ((f'| 2027 | D-900 | 放行執行：N07b train {h} | 總監 |', True), ('| 2027 | D-900 | 放行執行：N07b train | 總監 |', False),
+                                (f'| 2027 | D-900 | 不得放行執行：N07b train {h} | 總監 |', False), (f'| 2027 | D-900 | 放行執行：N07b k_checks {h} | 總監 |', False)):
+                    D.write_text(row + '\n', encoding='utf-8')
+                    if ok:
+                        self.assertEqual(L.require_exec('train', d, d), 'D-900')
+                    else:
+                        with self.assertRaises(L.Refuse):
+                            L.require_exec('train', d, d)
+            finally:
+                L.committed = old
+
+    def test_lots_entry_must_be_booked(self):
+        import inspect, validate as V
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            d = Path(d); (d / 'governance').mkdir(); f = d / 'governance/trial_registry.csv'
+            f.write_text('序,題目代號\n1,N07b\n', encoding='utf-8')
+            with self.assertRaises(L.Refuse):
+                L.require_lots_booked(d)
+            f.write_text('序,題目代號\n1,N07b\n2,N07b-A7-LOTS\n', encoding='utf-8'); L.require_lots_booked(d)
+        self.assertIn('L.require_lots_booked()', inspect.getsource(V.gates))
+
+    def test_x1_unfinished(self):
+        import inspect, train as TR, validate as V
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            d = Path(d); L.run_log('validate 正式開始：x', d); L.mark_unfinished('validate', '原因', d)
+            self.assertTrue(L.unfinished('validate', d)); self.assertIn('不得寫通過', (d / 'UNFINISHED_validate.txt').read_text(encoding='utf-8'))
+        for m, p in ((TR, 'train'), (V, 'validate')):
+            self.assertIn(f"L.mark_unfinished('{p}'", inspect.getsource(m.main)); self.assertIn(f'UNFINISHED_{p}.txt', inspect.getsource(m.gates))
+
+    def judge_env(self, judge):
+        import types
+        env = L.DryEnv(train=False); r0 = env.cell('CT12_HALF', 0, 1.2e6)[0].loc[env.idx[env.A['t0']]:].pct_change().dropna()
+        env.BL = types.SimpleNamespace(sigma_star_from_returns=lambda *a: (0.2, None), load_calendar_and_e50=lambda: (r0.index, None), judge=judge, series_sha256=lambda s: 'x', judge_json=json.dumps)
+        return env
+
+    def test_x1_judge_failure_leaves_nothing(self):
+        """judge 出錯：停下，輸出資料夾裡不留任何已算出的數字。正常時也不先寫檔。"""
+        import validate as V
+        FZ = dict(frozen='CT12_HALF', cstar=1_200_000, tvol=0.2)
+
+        def boom(*a, **k):
+            raise ValueError('x')
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            with self.assertRaises(L.Refuse) as c:
+                V.pre_checks(self.judge_env(boom), FZ, Path(d), False)
+            self.assertIn('judge 未完成', str(c.exception)); self.assertEqual(list(Path(d).iterdir()), [])
+            out, beat, _ = V.pre_checks(self.judge_env(lambda *a, **k: dict(verdict='v', beat=True)), FZ, Path(d), False)
+            self.assertTrue(beat); self.assertEqual(out['_judge'], dict(verdict='v', beat=True)); self.assertEqual(list(Path(d).iterdir()), [])
+
+    def test_x2_bvol_nonconvergence_is_reported(self):
+        import validate as V
+        env = self.judge_env(lambda *a, **k: dict(verdict='v', beat=True)); cell0 = env.cell
+
+        def cell(c, s, cap, **kw):
+            if kw.get('cost') == 'strict_x2':
+                raise L.Refuse('迭代 4 輪後差距過大')
+            return cell0(c, s, cap, **kw)
+        env.cell = cell
+        self.assertEqual(V.pre_checks(env, dict(frozen='CT12_HALF', cstar=1_200_000, tvol=0.2), Path('.'), False)[0]['bvol']['costx2_report']['status'], '不收斂')
+
+    # ---- 全流程
+    def run_train(self, bad=lambda *a: False, lots=False):
+        import train as TR
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            r, h = TR.run(self.bad_env(True, bad, lots=lots), 1_200_000, Path(d) / 'o', True)
+            TR.write_frozen(r, h, {}, Path(d) / 'o', True)
+            return dict(r, _frozen_txt=(Path(d) / 'o' / 'FROZEN.txt').read_text(encoding='utf-8'))
+
+    def test_train_cell_stops(self):
+        with self.assertRaises(L.Refuse):
+            self.run_train(lambda c, s, cap, kw: c == 'CT1_HALF')
+
+    def test_train_rnd_listed_and_both(self):
+        """4 條路徑各 2 組（共 8 組＝1%）不收斂：不停、列出、含全部的數字不變、排除後只有那 4 條路徑改變；第 9 組即停。"""
+        seeds = {L.RND_SEED(p, g) for p in range(4) for g in range(2)}
+        r = self.run_train(lambda c, s, cap, kw: kw.get('rnd_seed') in seeds)
+        base = self.run_train()
+        cv = r['convergence']['rnd5']
+        self.assertEqual(cv['by_scenario'], {'一般': 8}); self.assertEqual(cv['n_total_per_scenario'], 800)
+        self.assertEqual(r['metrics'], base['metrics'])
+        for c in L.CELLS:
+            a, b = r['cells'][c], base['cells'][c]; ax, bx = a['vs_rnd5_excluding_flagged'], b['vs_rnd5_excluding_flagged']
+            self.assertEqual(a['vs_rnd5'], b['vs_rnd5']); self.assertEqual(bx['pairs'], b['vs_rnd5'])
+            ch = {k for k in r['paths'] if ax['per_path'][k] != bx['per_path'][k]}; self.assertTrue(ch and ch <= set(r['paths'][:4]))
+        seeds.add(L.RND_SEED(5, 0))
+        with self.assertRaises(L.Refuse):
+            self.run_train(lambda c, s, cap, kw: kw.get('rnd_seed') in seeds)
+
+    def patched_train(self, main_ok, lots_ok, bad=lambda *a: False):
+        """關卡結果改成指定值（只測次序與選格）。main_ok(格)、lots_ok(關卡序)。"""
+        import train as TR
+        old = L.gate_count, L.pairs, L.off_segments, L.N_RND, L.RND_FAIL_PCT, L.seg_contrib, L.maxdd; n = {'i': 0}
+        LC = TR.lots_check; state = {'lots': False, 'calls': []}
+
+        def lc(env, cstar, c, *a):
+            state['lots'] = True; state['calls'].append((c, a[1]))
+            try:
+                return LC(env, cstar, c, *a)
+            finally:
+                state['lots'] = False
+
+        def gc(p, *a, **k):
+            n['i'] += 1
+            if state['lots']:
+                state['li'] = state.get('li', 0) + 1
+                return lots_ok(state['li'])
+            return main_ok(n['i'])
+        try:
+            L.N_RND, L.RND_FAIL_PCT = 2, 100
+            TR.lots_check, L.gate_count = lc, gc
+            L.pairs = lambda *a: dict(old[1](*a), median=1.0)
+            L.off_segments = lambda *a: [(0, 30), (40, 60)]
+            L.maxdd = lambda *a: -0.1
+            cg = L.cagr; L.cagr = lambda nav, a, b: cg(nav, a, b)
+            env_bad = bad
+            r = self.run_train(env_bad)
+            return r, state
+        finally:
+            L.gate_count, L.pairs, L.off_segments, L.N_RND, L.RND_FAIL_PCT, L.seg_contrib, L.maxdd = old
+            TR.lots_check = LC; L.cagr = cg
+
+    def test_a7_order_in_training(self):
+        """D-466 ①：只核選出的那一格；不過即凍結「無」，不改選另一格；沒有格過關時不跑。"""
+        import train as TR
+        r, st = self.patched_train(lambda i: False, lambda i: True)
+        self.assertEqual(st['calls'], []); self.assertIsNone(r['lots_check']); self.assertIn('LOTS_CHECK 未跑', r['_frozen_txt'])
+        src = self.force_k7()
+        try:
+            r, st = self.patched_train(lambda i: True, lambda i: True)
+            pick = r['selection']['picked']; self.assertIsNotNone(pick)
+            self.assertEqual([c for c, _ in st['calls']], [pick]); self.assertEqual(st['calls'][0][1], r['cells'][pick]['k7']['dropped_segment'])
+            self.assertEqual(r['selection']['frozen'], pick); self.assertTrue(r['lots_check']['passed']); self.assertEqual(len(r['selection']['passed']), 2)
+            for bad in range(1, 5):                                              # 對 E0、對隨機含、對隨機不含、對 CUR：任一不過
+                r, st = self.patched_train(lambda i: True, lambda i, b=bad: i != b)
+                self.assertEqual([c for c, _ in st['calls']], [pick]); self.assertIsNone(r['selection']['frozen']); self.assertEqual(r['selection']['picked'], pick)
+                self.assertIn('FROZEN_CELL 無', r['_frozen_txt']); self.assertIn('不過，整題不通過', r['_frozen_txt'])
+        finally:
+            L.DryEnv.cell = src
+
+    def force_k7(self):
+        """讓拿掉一段後的主跑（T0-K7）一定比 E0 好，好讓關卡全過。回傳原函式。"""
+        src = L.DryEnv.cell
+
+        def cell(self_, *a, **kw):
+            o = src(self_, *a, **kw)
+            if kw.get('drop_seg') is not None:
+                return (o[0] * np.exp(np.linspace(0, 3, len(o[0]))),) + o[1:]
+            return o
+        L.DryEnv.cell = cell
+        return src
+
+    def test_train_lots_scenario_counted_separately(self):
+        """張數不動自成一種情境：該情境第 3 組同路徑即停；一般情境的數字不受影響。"""
+        old = L.N_RND, L.RND_FAIL_PCT
+        try:
+            L.N_RND, L.RND_FAIL_PCT = 4, 100
+            f = lambda n: (lambda c, s, cap, kw: kw.get('lots') and kw.get('rnd_seed') in {L.RND_SEED(0, g) for g in range(n)})
+            r = self.run_train(f(2), lots=True); self.assertEqual(r['convergence']['rnd5']['by_scenario'], {L.LOTS: 2})
+            self.assertIsNone(r['selection']['frozen'] if not r['selection']['passed'] else None)
+            for bad in (f(3), lambda c, s, cap, kw: kw.get('lots') and c == 'CT12_HALF'):
+                with self.assertRaises(L.Refuse):
+                    self.run_train(bad, lots=True)
+        finally:
+            L.N_RND, L.RND_FAIL_PCT = old
+
+    def test_train_mech_needs_both(self):
+        r, st = self.patched_train(lambda i: i % 6 != 3, lambda i: True)          # 每格依序：T0-E0、含全部、排除後、T0-CUR、並列兩次
+        for c in L.CELLS:
+            self.assertFalse(r['cells'][c]['gates']['T0_MECH']); self.assertTrue(r['cells'][c]['gates']['T0_CUR'] and r['cells'][c]['gates']['T0_E0'])
+        self.assertEqual(st['calls'], [])
+
+    def run_valid(self, bad=lambda *a: False, lots=False):
+        import validate as V
+        FZ = dict(frozen='CT12_HALF', cstar=1_200_000, tvol=None, sha256='DRY', cstar_sha='DRY')
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            return V.run(self.bad_env(False, bad, lots=lots), FZ, Path(d) / 'o', True, 6547, 12401)
+
+    def test_validate_end_to_end(self):
+        """組數縮成 4、比例上限暫放寬（只測流程）：2 組成本 ×2 不收斂 → 列出、含全部不變、只有該情境該路徑的排除值改變；第 3 組停；凍結格停。"""
+        old = L.N_RND, L.RND_FAIL_PCT
+        x2 = lambda n: (lambda c, s, cap, kw: kw.get('rnd_seed') in {L.RND_SEED(3, g) for g in range(n)} and kw.get('cost') == 'strict_x2' and not kw.get('lots'))
+        js = lambda x: json.dumps(x, sort_keys=True)                            # 合成日期不含兩段空頭，段內值是 NaN，改比文字
+        try:
+            L.N_RND, L.RND_FAIL_PCT = 4, 100
+            base, r = self.run_valid(), self.run_valid(x2(2), lots=True); k3 = r['paths'][3]
+            self.assertEqual(r['rnd5_gap']['n_total_per_scenario'], 64); self.assertEqual(r['rnd5_gap']['by_scenario_path'], {f'成本x2|{k3}': 2})
+            for f in ('metrics', 'pairs'):
+                self.assertEqual(js(r[f]), js(base[f]))
+            a, b = r['both_versions'], base['both_versions']
+            self.assertEqual(js(b['excluding']['vs_rnd5']), js(base['pairs']['vs_rnd5'])); self.assertEqual(js(b['metrics_excluding']['RND5_HALF']), js(base['metrics']['RND5_HALF']))
+            self.assertEqual([(n, k) for n in a['metrics_excluding'] for k in r['paths'] if js(a['metrics_excluding'][n][k]) != js(b['metrics_excluding'][n][k])], [('RND5_HALF|x2', k3)])
+            self.assertEqual({k: v for k, v in r['verdict']['mech_vs_rnd5'].items() if k != 'passed'}, L.both(a['mech_all'], a['mech_excluding']))
+            self.assertEqual(len(r['V3_block']), 5); self.assertGreater(sum(js(r['metrics']['CT12_HALF|blk'][k]) != js(r['metrics']['CT12_HALF'][k]) for k in r['paths']), 0)
+            self.assertEqual(set(r['ban_report']), set(r['paths'])); self.assertGreater(r['side_report']['bits_ntd'], 0)
+            self.assertFalse(base['lots_check']['run']); self.assertTrue(r['lots_check']['run'])
+            self.assertEqual(set(r['lots_check']['gates']), {'gate1_bvol', 'vs_cur', 'mech', 'V_E0', 'V_K7', 'costx2', 'floor', 'dsr'})
+            self.assertEqual({k: v['n_runs'] for k, v in r['lots_check']['cover_by_basket'].items()}, {**{f'凍結格|{x}': 16 for x in ('一般', '禁買', '成本x2')}, **{f'RND5|{x}': 64 for x in ('一般', '禁買', '成本x2')}})
+            self.assertEqual(sum(1 for k in r['rescale_errs'] if k.startswith(L.LOTS)), 16 * 3 + 16 * 4 * 3 + 1)
+            lt = lambda f: (lambda c, s, cap, kw: kw.get('lots') and f(c, kw))
+            for bad in (x2(3), lambda c, s, cap, kw: c == 'CT12_HALF' and kw.get('cost') == 'strict_x2', lambda c, s, cap, kw: kw.get('delist_zero')):
+                with self.assertRaises(L.Refuse):
+                    self.run_valid(bad)
+            for f in (lambda c, kw: c == 'CT12_HALF' and kw.get('ban'), lambda c, kw: c == 'CT12_HALF' and not kw.get('fresh'), lambda c, kw: kw.get('drop_seg') is not None):
+                with self.assertRaises(L.Refuse):
+                    self.run_valid(lt(f), lots=True)
+        finally:
+            L.N_RND, L.RND_FAIL_PCT = old
+
+    def test_validate_lots_only_turns_pass_into_fail(self):
+        """D-466 ①：等比例動不通過時張數不動不跑；沒有不通過才跑；張數不動任一關不過 → 不通過。"""
+        old = L.N_RND, L.verdict_status; seen = []
+        try:
+            L.N_RND = 1; self.assertEqual(old[1](None, True), '暫定')
+
+            def go(prop, lots):
+                """第 1 次呼叫＝等比例動；第 2 次＝張數不動；第 3 次＝合併（把兩邊的關卡換成指定值再用原函式）。"""
+                seen.clear()
+
+                def vs(*c):
+                    seen.append(len(c))
+                    return old[1](prop) if len(seen) == 1 else old[1](lots) if len(seen) == 2 else old[1](prop, lots)
+                L.verdict_status = vs
+                return self.run_valid()
+            r = go(False, True); self.assertEqual((r['verdict']['status'], r['lots_check']['run'], seen), ('不通過', False, [8]))
+            r = go(True, False); self.assertEqual((r['verdict']['status'], r['verdict']['status_proportional'], r['verdict']['status_lots']), ('不通過', '通過', '不通過'))
+            self.assertEqual(seen, [8, 8, 16])                                    # 合併判定吃到兩種口徑的全部 16 個關卡
+            self.assertEqual(go(True, True)['verdict']['status'], '通過')
+        finally:
+            L.N_RND, L.verdict_status = old
+
+    def test_validate_costx2_needs_both(self):
+        """成本關：排除不收斂組後的中位數 ≤ 0，成本關就不過。"""
+        old = L.N_RND, L.pairs, L.rnd_median
+        try:
+            L.N_RND = 1; calls = []
+
+            def pairs(x, y, *a):
+                calls.append(1); return dict(old[1](x, y, *a), median=1.0)
+            L.pairs = pairs
+            self.assertTrue(self.run_valid()['verdict']['costx2']); n = len(calls)     # 最後四次依序為：含全部、排除後、對 E0、對 CUR（成本 ×2）
+            for back in (4, 3, 2):
+                calls.clear()
+
+                def pairs2(x, y, *a, back=back):
+                    calls.append(1); return dict(old[1](x, y, *a), median=-1.0 if len(calls) == n - back + 1 else 1.0)
+                L.pairs = pairs2
+                self.assertFalse(self.run_valid()['verdict']['costx2'])
+        finally:
+            L.N_RND, L.pairs, L.rnd_median = old
+
+    def test_validate_mech_needs_both(self):
+        """機制關：排除不收斂組後任一項不過，那一項就不過（含不收斂組都過也一樣）。"""
+        old = L.N_RND, L.pairs, L.both; got = []
+        try:
+            L.N_RND = 1
+
+            def both(a, b):
+                got.append((a, b)); return {k: k != 'V2' for k in a}
+            L.both = both; r = self.run_valid()
+        finally:
+            L.N_RND, L.pairs, L.both = old
+        self.assertEqual(len(got), 1); self.assertEqual(got[0], (r['both_versions']['mech_all'], r['both_versions']['mech_excluding']))
+        self.assertEqual({k: v for k, v in r['verdict']['mech_vs_rnd5'].items()}, dict(V1=True, V2=False, V3=True, V4=True, passed=False))
+
+    def test_smoke_validate_still_strict(self):
+        """真實面板前的煙霧測試維持一組都不准：RND5 任一組不收斂，K 檢查就不過。"""
+        import k_checks as KC
+
+        def go(bad):
+            env = self.bad_env(False, bad); env.set_fake = lambda *a: None
+            return KC.smoke_validate(env, 1_200_000)
+        r = go(lambda *a: False); self.assertIsNone(r['rescale_error']); self.assertTrue(r['rescale_finite']); self.assertLess(r['rnd_max_gap'], L.GAP_STOP)
+        r = go(lambda c, s, cap, kw: kw.get('rnd_seed') == L.RND_SEED(0, 49)); self.assertFalse(r['rescale_finite']); self.assertFalse(r['ok']); self.assertEqual(r['rnd_max_gap'], 2e-4)
 
 
 if __name__ == '__main__':
