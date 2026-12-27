@@ -27,7 +27,7 @@
 - [ ] C make_list.py 說明文字的截止例子（1/13 後改）
 
 ### 交易研究員
-- [ ] A 「如果採用湊整，下單時怎麼做」一頁（D-470；草稿 agents/trading/capital_scale/ROUND_100_HOWTO_DRAFT.md r2，待稽核部核差異；股價上限與湊法等回測結果，未生效）
+- [ ] A 「如果採用湊整，下單時怎麼做」一頁（D-470；草稿 agents/trading/capital_scale/ROUND_100_HOWTO_DRAFT.md r2，稽核部已核；股價上限與湊法等回測結果，未生效）
 - [x] A 每檔湊成 100 股的倍數差多少（總監急件；只算股數與金額）— agents/trading/capital_scale/ROUND_100_PLAIN.md r2，已核（稽核部 MON_ROUND_100_CHECK.txt）
 - [ ] A 1/7 演練當天代替產品擁有者走一遍；1/6 前對一次資料組 RUNBOOK 與腳本
 - [x] A 帳戶 100／220／330 萬時執行差在哪裡（總監派工；只算張數與金額）— agents/trading/capital_scale/SCALE_100_220_330_PLAIN.md r2（727985fdb050），已核（稽核部 5ff7d8ced，MON_CAPITAL_SCALE_CHECK.txt 第七節；之後檔頭一句由總監更換，53463fcbe，稽核部已核差異）
@@ -49,7 +49,7 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [x] A S-ROUND100 該計多少試驗、何時入帳（D-470）— governance/SROUND100_TRIALS.txt r2（正式 N +16、N_upper +16；獨立複核另計），待稽核部核差異；核過與總監決策列之前不得執行、不得入帳
+- [x] A S-ROUND100 該計多少試驗、何時入帳（D-470）— governance/SROUND100_TRIALS.txt r2（正式 N +16、N_upper +16；獨立複核另計），已核；若總監採用「固定規模」一組，改 +32 並出 r3；核過與總監決策列之前不得執行、不得入帳
 - [x] A N07b「籃子張數不動」重算該計多少試驗（D-465 A7）— governance/N07B_A7_LOTS_TRIALS.txt r2（正式 N +0、N_upper +8，序 405 另補 +2，合計 +10；D-466），已核（稽核部 3eb6df652）；執行仍待第五輪審查與總監執行決策列
 - [ ] B N07b 試驗數 +10 入帳（D-466 ③）：確認題登記完成、帳本解凍後，照 governance/N07B_A7_LOTS_TRIALS.txt 第六節擬列；核對檔雜湊用 94b1fdab71b0；要早於 validate.py
 - [ ] A 等產品擁有者回覆 governance/OWNER_CONFIRM_REPLY_20270106.md（1/15 前；1/22 登記的硬條件 H1；回覆要在定版前，未回覆不算同意）
