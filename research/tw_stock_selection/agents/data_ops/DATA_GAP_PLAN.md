@@ -418,3 +418,4 @@ tsd_extra/daily 自 2026-09-03 起每個交易日都有 emerging 列：
     - 其他：mix06/gate/gate_counts；n02_to_arb/inventory；new07/post_check；oddlot_openapi/oddlot_snap；s113 data_check；s118（build_events、prereg_write）；s125（data_check、prereg_write）；s128/prereg_write；s90/prereg_write；s97（prereg_write、spot_check）；surge_diag/monitor/m3_data。
 
 - 2026-12-24 06:30（每日探測第 1 天，D-281 ①）：證交所 MI_INDEX（2008-01-02）HTTP 307 被擋；mopsov t21sc03_97_1 HTTP 307 被擋。各 1 發即停，未重試。紀錄 raw/official/probe_daily/20261224/MANIFEST.csv。
+- 2026-12-28 06:30（台北）探測第 2 天：依 D-479 ② 只跑 list_mops.tsv、跳過 www.twse.com.tw（留給晚上的競價拍賣檢查，今天不計入連續被擋天數）。mopsov.twse.com.tw 的 t21sc03_97_1.html 回 307，被擋即停，1 發、未重試。紀錄 raw/official/probe_daily/20261228/MANIFEST.csv。
