@@ -117,7 +117,8 @@ class Events(unittest.TestCase):
         q = Q(30, r=-.4, value=0, prev=50, delisted=True)
         s = self.day(self.start(), q)
         self.assertEqual((s.held, s.pend), ({}, {}))
-        self.assertAlmostEqual(s.total(), 1_120_000 - L.trade_cost("S", 4, q))
+        got = 120_000 - L.trade_cost("S", 4, q)
+        self.assertAlmostEqual(s.total(), 1_000_000 + got - got * (.001 + .000399))        # 收回的錢買 0050
         self.assertAlmostEqual(self.day(self.start(L.Opt(delist_zero=True)), q).total(), 1_000_000)
         f = L.rebalance({}, FIVE, 500_000, 2_000_000, {c: Q(20, delisted=c == "1101") for c in FIVE})
         self.assertNotIn("1101", f.held)
@@ -192,6 +193,18 @@ class Events(unittest.TestCase):
         with self.assertRaises(L.Unfinished):
             self.fixed(0, dict.fromkeys(FIVE, 3), 80_000, m)                  # 最多賣 3＋1 張，扣成本後不到 8 萬
 
+    def test_forced_and_close_sales_share_the_daily_cap(self):
+        """一天最多 5 張：開盤被迫賣 2 張，收盤只能再賣 3 張；順延賣單、轉強全賣、月重建都一樣。"""
+        m = {c: Q(20, r=0.0, open=20) for c in FIVE} | {"2001": Q(20, value=2_000_000, r=0.0, open=20)}
+        for act, pend in ((None, {"2001": 9}), ("exit", {}), ("build", {})):
+            s = L.Sleeve(1_000_000, L.Opt(flow="fixed"))
+            s.held, s.mkt, s.pend = {"2001": 9}, m, dict(pend)
+            s.close(1, 0.0, m, act, FIVE, 0, flow=-1_030_000, r50_open=0.0)
+            self.assertEqual((s.forced[0][3], s.held, s.pend), (2, {"2001": 4}, {"2001": 4}))
+            s.close(2, 0.0, m)                                                # 隔天額度重算
+            self.assertEqual(s.held, {})
+        self.assertEqual(L.day_cap(Q(20, value=2_000_000), 150_000), 0)       # 開盤價較高、已超過時不可為負
+
     def test_fixed_shortage_uses_open_price_and_pending(self):
         s = self.fixed(0, {"1101": 3}, 30_000, {"1101": Q(22, r=.1, prev=20, open=19, down=True)}, pend={"1101": 2})
         self.assertEqual((s.held, s.pend, s.forced[0][4]), ({"1101": 1}, {}, 38_000))
@@ -211,6 +224,20 @@ class Cost(unittest.TestCase):
         self.assertAlmostEqual(L.trade_cost("B", 2, Q(50, v60=5e7)), 100_000 * .006 + 39.9)
         self.assertAlmostEqual(L.trade_cost("B", 2, q, L.Opt(mult=2)), 2 * L.trade_cost("B", 2, q))
         self.assertAlmostEqual(L.trade_cost("B", 2, q, L.Opt(extra=.002)), L.trade_cost("B", 2, q) + 200)
+
+    def test_0050_leg(self):
+        self.assertAlmostEqual(L.leg_cost(100_000), 100 + 39.9)               # 買 0050
+        self.assertAlmostEqual(L.leg_cost(-100_000), 100 + 39.9 + 100)        # 賣 0050 加證交稅 0.1%
+        self.assertAlmostEqual(L.leg_cost(-10_000, L.Opt(mult=2)), 2 * (10 + 20 + 10))
+        self.assertEqual(L.leg_cost(0), 0)
+        m = {c: Q(20, r=0.0) for c in FIVE + ["2001"]}
+        s = L.Sleeve(1_000_000)
+        s.held, s.mkt = {"2001": 10}, m
+        s.close(1, 0.0, m, "build", FIVE, 500_000)                            # 賣 20 萬、買 50 萬 → 淨賣 0050 30 萬＋股票成本
+        c = L.trade_cost("S", 10, m["2001"]) + 5 * L.trade_cost("B", 5, Q(20))
+        self.assertEqual(len(s.legs), 1)
+        self.assertAlmostEqual(s.legs[0][1], -300_000 - c)
+        self.assertAlmostEqual(s.total(), 1_200_000 - c - (300_000 + c) * .002399)
 
     def test_one_tick_floor(self):
         self.assertAlmostEqual(L.slip_rate(Q(10.5, prev=10)), .005 + .025 / 10.5)      # 0.05／10＝0.5% > 0.3%
@@ -423,7 +450,9 @@ class Random(unittest.TestCase):
                 s.close(day, r50, m, act, picks, 750_000 if act == "build" else 0, flow=amt, r50_open=ro)
                 stay = (e * (1 + g) if opt.flow == "index" else e + amt) - sum(b[5] for b in s.bits[b0:])
                 before = stay * (1 + r50) / (1 + ro) + sum(n * (1 + g) * 1000 * px[c] for c, n in eq.items())
-                self.assertAlmostEqual(before - sum(t[5] for t in s.log[n0:]), s.total(), places=4)
+                self.assertAlmostEqual(before - sum(t[5] for t in s.log[n0:]) - sum(x[2] for x in s.legs if x[0] == day), s.total(), places=4)
+                trade = sum((1 if t[2] == "S" else -1) * t[3] * 1000 * t[4] - t[5] for t in s.log[n0:])
+                self.assertAlmostEqual(trade, sum(x[1] for x in s.legs if x[0] == day), places=4)
                 if day == 3:
                     self.assertTrue(s.held)
             self.assertEqual((s.held, s.pend), ({}, {}))

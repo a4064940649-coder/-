@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """N07b 獨立重算：只能買整張的籃子買賣，與不收斂規則。只含規則，不讀任何資料檔、不算真實報酬。
-依據：agents/n07b_bear_contra_cap/PREREG.txt 4.1～4.4、第五～七節；DECISIONS D-358（T2～T5）、D-463 ②、D-465～D-467。
+依據：agents/n07b_bear_contra_cap/PREREG.txt 4.1～4.4、第五～七節；DECISIONS D-358（T2～T5）、D-463 ②、D-465～D-468。
 沒有打開 n07blib.py、train.py、validate.py、k_checks.py、test_n07b.py、TRAIN_QUESTIONS.md 與稽核部的審查、意見檔。
 括號內的 A7、D1 等是 AMBIGUITIES.md 的編號。"""
 import math
@@ -11,6 +11,7 @@ import numpy as np
 
 LOT, K, W_OFF, MIN_POOL, CAP_PCT = 1000, 5, 0.5, 20, 0.05
 FEE, MIN_FEE, TAX, BASE_SLIP = 0.001425 * 0.28, 20.0, 0.003, 0.003
+TAX50, SLIP50 = 0.001, 0.001      # 0050：COST_RULES 第三節（D-468 C5）
 ROUNDS, TOL, SHARE, PER_PATH, SCALE_TOL = 4, 1e-4, 0.01, 2, 0.05
 N_PATHS, N_GROUPS = 16, 50
 EPS, LEPS = 1e-9, 1e-6            # LEPS＝張數的容差
@@ -64,9 +65,17 @@ def whole(x):
     return int(math.floor(x + LEPS))
 
 
-def day_cap(q):
-    """單筆不超過當日成交值 5%，換成整張。"""
-    return whole(CAP_PCT * q.value / (q.close * LOT))
+def leg_cost(cash, opt=Opt()):
+    """籃子建籃、換股、出場時 0050 那一腿（C5）。cash＝籃子成交後流進（＋，買 0050）或流出（−，賣 0050）的淨額。"""
+    g = abs(cash)
+    if g < 1e-6:
+        return 0.0
+    return opt.mult * (g * SLIP50 + max(g * FEE, MIN_FEE) + (g * TAX50 if cash < 0 else 0.0))
+
+
+def day_cap(q, sold=0.0):
+    """不超過當日成交值 5%，換成整張。sold＝籃子同一天開盤已被迫賣掉的金額，要先扣掉（A13）。"""
+    return max(0, whole((CAP_PCT * q.value - sold) / (q.close * LOT)))
 
 
 # ---------- 選股 ----------
@@ -115,7 +124,7 @@ class Fill:
     over: float = 0.0             # 當天收盤後仍超過 50% 的金額
 
 
-def rebalance(held, picks, target, own_0050, mkt, opt=Opt()):
+def rebalance(held, picks, target, own_0050, mkt, opt=Opt(), sold={}):
     """held＝成交前張數（除權息、減資、資金進出後可能帶小數）；picks＝新名單；target＝E0 當日收盤 0050 部位×0.5；
     own_0050＝本格當時 0050 部位（含籃子）。買賣都是整張，只有整檔出清時連小數一起賣。mkt 缺任何一檔就 KeyError。
     賣不掉的舊股算進 50% 上限（A3）；減張時續抱股也減（A2）。"""
@@ -133,7 +142,7 @@ def rebalance(held, picks, target, own_0050, mkt, opt=Opt()):
         if q.delisted and h:
             raise ValueError(f"{c} 已下市，要先出場")
         shut = q.halted or q.delisted
-        room[c] = 0 if q.down or shut else min(h, day_cap(q))
+        room[c] = 0 if q.down or shut else min(h, day_cap(q, sold.get(c, 0.0)))
         if c not in picks:
             d[c] = -room[c]
             if h - room[c] > LEPS:
@@ -185,12 +194,12 @@ def rebalance(held, picks, target, own_0050, mkt, opt=Opt()):
     return Fill({c: has(c) for c in d if has(c) > LEPS}, trades, pend, loss, over)
 
 
-def sell_pending(held, pending, mkt, opt=Opt()):
+def sell_pending(held, pending, mkt, opt=Opt(), sold={}):
     """順延的賣單：每天收盤再賣，跌停或停牌不賣，仍受 5% 上限。"""
     held, left, trades = dict(held), {}, []
     for c, n in sorted(pending.items()):
         q = mkt[c]
-        k = 0 if q.down or q.halted else min(n, held.get(c, 0), day_cap(q))
+        k = 0 if q.down or q.halted else min(n, held.get(c, 0), day_cap(q, sold.get(c, 0.0)))
         if k:
             trades.append((c, "S", k, q.close, trade_cost("S", k, q, opt)))
             held[c] -= k
@@ -242,6 +251,7 @@ class Sleeve:
             raise ValueError(opt.flow)
         self.e50, self.held, self.pend, self.opt = float(cash50), {}, {}, opt
         self.mkt, self.log = {}, []
+        self.legs = []                    # 0050 那一腿：(日, 淨額, 成本)
         self.bits, self.forced = [], []   # 零碎進出、張數不動時被迫賣出：(日, 代號, 買賣, 張數, 金額, 成本)
 
     def basket(self):
@@ -328,16 +338,25 @@ class Sleeve:
         night = r50_open if flow else 0.0
         self.e50 *= 1 + night
         self.mkt = dict(mkt)
+        c0 = self.e50
         self._book(day, leave_delisted(self.held, self.pend, mkt, self.opt))
+        gone = self.e50 - c0                       # 下市收回的錢，和當天收盤的買賣合成一筆 0050
         if flow:
             self._flow(day, flow, old)
         self.e50 *= (1 + r50) / (1 + night)
+        sold = {f[1]: f[4] for f in self.forced if f[0] == day}
         if action is None:
-            f = sell_pending(self.held, self.pend, mkt, self.opt)
+            f = sell_pending(self.held, self.pend, mkt, self.opt, sold)
         else:
             build = action == "build" and picks is not None
-            f = rebalance(self.held, picks if build else [], target if build else 0.0, self.total(), mkt, self.opt)
+            f = rebalance(self.held, picks if build else [], target if build else 0.0, self.total(), mkt, self.opt, sold)
+        c0 = self.e50
         self._book(day, f)
+        net = gone + self.e50 - c0
+        cost = leg_cost(net, self.opt)
+        if cost:
+            self.legs.append((day, net, cost))
+            self.e50 -= cost
         return f
 
 
