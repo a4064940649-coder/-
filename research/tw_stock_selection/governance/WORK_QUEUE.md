@@ -23,8 +23,8 @@
 - [ ] A 1/4～1/8：把除權息封存補到當天（指令表「事前」一節）
 - [ ] B 前推健康表第一張 — governance/forward_health/FWD_HEALTH_2026-W52.md 已填，只剩 12-27（12-28 早上補）
 - [x] A 12-28 早上四件事的準備 — agents/data_ops/READY_20261228.md（提交規則要總監定）
-- [x] B 6467 泰合一頁（確認題 H2 步驟 1）— agents/data_ops/H2_6467_20261226.md，待稽核部核
-- [ ] A MIX-05 四樣延伸檔（面板、處置名單、0050 含息、營收）— agents/data_ops/mix05_rev/；試作全過，正式版 12/31 收盤後做，1/5 前送稽核部；1/6 凍結期要停的例行已列在 READY_MIX05_1231_0106.md，待稽核部核、總監記決策
+- [x] B 6467 泰合一頁（確認題 H2 步驟 1）— agents/data_ops/H2_6467_20261226.md，稽核部已核（agents/mon_gov07c/MON_TZ_FIX_CHECK.txt 第四節）
+- [ ] A MIX-05 四樣延伸檔（面板、處置名單、0050 含息、營收）— agents/data_ops/mix05_rev/；試作全過，正式版 12/31 收盤後做，1/5 前送稽核部；1/6 凍結期要停的例行已列在 READY_MIX05_1231_0106.md，稽核部已核（agents/mon_gov07c/MON_DATA_OPS_R2.txt）
 - [x] A 確認題進入點候選版交件單（12-30 前）— agents/data_ops/GOV07_CANDIDATE_20261226.md
 - [x] A 確認題營收基準檔產生程式與測試 — agents/data_ops/rev_base/；稽核部必改 1 處已改（72876cad89bf，20 過），稽核部通過（dd5024bda）；RUNBOOK_FORWARD 第一節補「每月封利率」，等利率條文定案一起改
 - [ ] A 確認題登記前演練（01-12 前）：建檔、組包已走通；T11 由稽核部跑（D-441）；每日封存、營收快照、利率封包合成資料已連走完，稽核部通過；利率部分的不得登記限制已解除（D-451，稽核部 7355de7df），真實利率檔封包演練照做
@@ -34,7 +34,7 @@
 - [ ] A 央行利率檔 12-29、01-11 各抓一次，抓完回報（D-444 ②）— agents/data_ops/READY_CBC_RATE.md；登記前檢查清單 PRE_REG_CHECK.md — agents/data_ops/rev_base/TRIAL_LOG.md
 - [ ] A 01-19 台北 22:00 後正式建營收基準檔（D-437 ②）
 - [x] B 確認題稽核前缺件：逐行對照表現行行號（01-08）、基準輸入包試建與利率封包演練（01-12） — agents/data_ops/rev_base/PRE_AUDIT_FILL_20261226.md：三件走通，稽核部已核過（024fb250a）；正式利率包仍缺土地銀行 2026-12 的值
-- [x] B 確認題營收程式時區更正（D-429 ①）— agents/gov07_confirm/TZ_FIX_20261226.md，待稽核部核；重鎖雜湊等總監決策列
+- [x] B 確認題營收程式時區更正（D-429 ①）— agents/gov07_confirm/TZ_FIX_20261226.md，稽核部已核（agents/mon_gov07c/MON_TZ_FIX_CHECK.txt，a5fcb3e4d）；已重鎖（D-438）
 - [ ] B 每月成績單程式的 3 個缺口（D-447 ③）：照 agents/trading/fill_cost/SCORECARD_SPEC.md r2 第三節改 fill_ratio_export.py（自讀官方日 K 補並核對開盤價；加算 C、D、E 與金額加權；多讀 exec_log.csv 算沒成交與部分成交），不改 owner_fills.py、不動正式結論那一段。規格差異稽核部已核過（468652ec3），開始前先和策略研究員對過；排在利率程式重鎖與 1/12 換股準備之後，1/13 前沒完成不影響紀錄；寫完送稽核部，總監准許才換上
 - [ ] B MIX-05 新版日曆草稿兩題（D-458 ②；01-29 前回答，不為此連網）：參考摘要要不要重建；臨時休市的官方公告怎麼取得、存哪裡（被擋即停、不繞）— governance/MIX05_NEWVER_CALENDAR_DRAFT.txt 第四節
 - [ ] B MIX-05 新版日曆的程式（D-458 ①；目標 02-05，趕不上順延一個月）：稽核部核過條件草稿後才開始，排在換股與確認題登記之後；寫完送稽核部
