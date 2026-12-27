@@ -34,7 +34,7 @@
 - [ ] C make_list.py 說明文字的截止例子（1/13 後改）
 
 ### 交易研究員
-- [x] A 交下單表的條件改四個（D-487）、1/13 08:10 起的安排與巡檢時刻（D-486）寫進流程 — REBALANCE_0113_CHECKLIST_r3f.md、OWNER_ONE_PAGE_0113.md、REHEARSAL_0107.md r3，待稽核部核差異
+- [x] A 交下單表的條件改四個（D-487）、1/13 08:10 起的安排與巡檢時刻（D-486）寫進流程 — REBALANCE_0113_CHECKLIST_r3f.md、OWNER_ONE_PAGE_0113.md、REHEARSAL_0107.md r3，稽核部已核、定稿（3f5a1529d）；再改一字都要重核
 - [x] A 盤中零股實際買貴多少，怎麼最快累積實測（D-477）— agents/trading/fill_cost/ODDLOT_MEASURE_PLAN.md r2，待稽核部核差異；乙（請產品擁有者下載 3 天官方日報表）要總監定，丙（看盤抄報價）要產品擁有者自願
 - [ ] A 「如果採用湊整，下單時怎麼做」一頁（D-470；草稿 agents/trading/capital_scale/ROUND_100_HOWTO_DRAFT.md r2，稽核部已核；股價上限與湊法等回測結果，未生效）
 - [x] A 每檔湊成 100 股的倍數差多少（總監急件；只算股數與金額）— agents/trading/capital_scale/ROUND_100_PLAIN.md r2，已核（稽核部 MON_ROUND_100_CHECK.txt）
