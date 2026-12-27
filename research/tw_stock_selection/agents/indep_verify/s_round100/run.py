@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""S-ROUND100 盲算主跑：對照組＋8 種湊法 × 2 個起跑日 × 20 條路徑（位移 0～3 × 本金 80／90／100／110／120 萬），閒錢門檻＝該路徑本金 2%。
-沒有總監的執行決策列就拒跑。用法：python3 -I -B run.py --decision D-xxx --prereg-sha <登記檔完整 sha256> → my_numbers.json
-登記核過後先逐條對 round_engine.RULES，再執行；只跑一次。"""
+"""S-ROUND100 盲算主跑：8 種湊法 × 滾大、固定規模 × 2 個起跑日 × 20 條路徑，對照組共用。只跑一次。
+先過開跑前檢查才跑湊法；畫面不印成績。用法：python3 -I -B run.py --decision D-xxx → my_numbers.json
+開始就寫 run_started.json；它在而 my_numbers.json 不在＝「未完成」，重跑要總監另記決策。"""
 import argparse
 import hashlib
 import json
@@ -11,70 +11,61 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
-
 HERE = Path(__file__).resolve().parent
 TW = HERE.parents[2]
+sys.path.insert(0, str(HERE))
+import judge as J
+
+START, RESULT = HERE / 'run_started.json', HERE / 'my_numbers.json'
 
 
 def allowed(text, decision, sha):
-    """決策列要存在、寫明 S-ROUND100 與「執行」，並記有登記檔雜湊的前 12 碼。"""
+    """決策列要存在、寫明 S-ROUND100 與「執行」、記有登記檔雜湊前 12 碼，而且沒寫「不是執行許可」。"""
     row = [x for x in text.splitlines() if re.match(rf'\| [\d-]+ \| {re.escape(decision)} \|', x)]
-    return len(row) == 1 and all(k in row[0] for k in ('S-ROUND100', '執行', sha[:12]))
+    return len(row) == 1 and all(k in row[0] for k in ('S-ROUND100', '執行', sha[:12])) and '不是執行許可' not in row[0]
 
 
-def summary(rows, ctl=None, ctl_rows=None):
-    c, d, w = (np.array([r[k] for r in rows]) for k in ('cagr', 'maxdd', 'maxw'))
-    out = dict(cagr_median=float(np.median(c)), cagr_worst=float(c.min()), maxdd_median=float(np.median(d)), maxdd_worst=float(d.min()),
-               maxw_median=float(np.median(w)), maxw_worst=float(w.max()))
-    if ctl:
-        out['vs_control'] = {k: out[k] - ctl[k] for k in ctl if k != 'vs_control'}
-        out['paired_cagr_median'] = float(np.median([a['cagr'] - b['cagr'] for a, b in zip(rows, ctl_rows)]))
+def study(paths, ctl, rules, log=lambda *a: None):
+    """paths(起跑日, 湊法規則) → 20 條；ctl[起跑日]＝對照組 20 條。回傳 (輸出, 判讀)。"""
+    base = {s: J.four([r[0] for r in ctl[s]]) for s in J.STARTS}
+    std = lambda ps: next(p[1] for p in ps if (p[0]['shift'], p[0]['mult']) == (0, 1.0))
+    out, cells = dict(control={s: dict(four=base[s], paths=[r[0] for r in ctl[s]]) for s in J.STARTS}, cells={}), {}
+    for (key, grp), rule in rules.items():
+        for s in J.STARTS:
+            ps = paths(s, rule)
+            x = J.four([p[0] for p in ps])
+            cells[key, grp, s] = r = J.compare(x, base[s])
+            side = J.side_numbers([p[1] for p in ps], std(ps))
+            out['cells'][f'{key}|{grp}|{s}'] = dict(four=x, **r, side=side, few=J.few(key, side['std_table']) if s == J.STARTS[0] else None, paths=[p[0] for p in ps])
+            log(key, grp, s)
+    out['verdict'] = J.choose(cells)
     return out
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--decision', required=True)
-    ap.add_argument('--prereg-sha', required=True)
     a = ap.parse_args()
-    pre = TW / 'agents/s_round100/PREREG.txt'
-    if not pre.exists() or hashlib.sha256(pre.read_bytes()).hexdigest() != a.prereg_sha:
-        sys.exit('拒跑：登記檔不存在或雜湊不符')
-    if not allowed((TW / 'governance/DECISIONS.md').read_text(), a.decision, a.prereg_sha):
+    if START.exists() or RESULT.exists():
+        sys.exit('拒跑：已經開始過或已有結果，只跑一次')
+    import base as B
+    if hashlib.sha256(B.PREREG.read_bytes()).hexdigest() != B.PREREG_SHA:
+        sys.exit('拒跑：登記檔雜湊不符')
+    if not allowed((TW / 'governance/DECISIONS.md').read_text(), a.decision, B.PREREG_SHA):
         sys.exit('拒跑：查不到總監的執行決策列')
-    if (HERE / 'my_numbers.json').exists():
-        sys.exit('拒跑：結果檔已存在，只跑一次')
-    sys.path[:0] = [str(HERE), str(TW / 'agents/r109_replicate_s108')]
-    import pandas as pd
-    import r109lib as L
-    import round_engine as E
+    s0 = json.loads((HERE / 'step0.json').read_text())
+    if not s0['ok'] or s0['code_sha256'] != B.code_sha():
+        sys.exit('拒跑：開跑前檢查沒過，或之後改過程式')
     t0 = time.time()
-    P, U, RT = L.load()
-    from s19lib import s10lib, stlib
-    DE = P.IDX[-1]
-    starts = {'2018-12-28': int(np.searchsorted(P.IDX.values, np.datetime64('2018-12-28'))), '2015-07-01': int(P.t0)}
-    assert all(str(P.IDX[t].date()) == k for k, t in starts.items())
-    SIG = {s: s10lib.make_signal_s10(P, U, RT, shift=s) for s in L.SHIFTS}
-    out = dict(prereg_sha256=a.prereg_sha, decision=a.decision, rules={k: vars(r) for k, r in E.RULES.items()}, cells={})
-    for nm, ts in starts.items():
-        ctl = first = None
-        for key, rule in {'CONTROL': None, **E.RULES}.items():
-            rows = []
-            for s in L.SHIFTS:
-                for m in L.MULTS:
-                    cap = 1e6 * m
-                    n, lg, st = E.simulate_round(P, SIG[s], U, start_t=ts, capital=cap, sweep_min=cap * 0.02, rule=rule)
-                    big = max(st['over'], key=lambda x: x[0]) if st['over'] else (None,) * 4
-                    rows.append(dict(shift=s, mult=m, cagr=stlib.cagr(n, P.IDX[ts], DE), maxdd=stlib.maxdd(n, P.IDX[ts], DE), maxw=st['maxw'], maxw_date=st['maxw_date'],
-                                     maxw_code=st['maxw_code'], final_nav=float(n.iloc[-1]), n_pos=int(len(lg)), **{k: st[k] for k in ('n_buy', 'n_up', 'n_down', 'n_same',
-                                     'extra_val', 'buy_val', 'cut_cap', 'cut_cash', 'blk_lot', 'blk_min', 'blk_nocash')}, biggest_vs_target=big[0], biggest_price=big[3]))
-            cell = summary(rows, ctl, first)
-            ctl, first = ctl or cell, first or rows
-            out['cells'][f'{key}|{nm}'] = dict(cell, paths=rows)
-            print(key, nm, f'{time.time() - t0:.0f}s', flush=True)               # 不印成績
-    out['meta'] = dict(end=str(DE.date()), runtime_s=round(time.time() - t0, 1), maxrss_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
-    (HERE / 'my_numbers.json').write_text(json.dumps(out, ensure_ascii=False, indent=1))
+    D = B.Data()
+    pre, ctl = B.precheck(D)
+    if not pre['ok']:
+        sys.exit('停：開跑前檢查不符，沒有跑任何湊法')
+    START.write_text(json.dumps(dict(decision=a.decision, prereg_sha256=B.PREREG_SHA, code_sha256=B.code_sha(), at=time.strftime('%F %T %z')), ensure_ascii=False, indent=1) + '\n')
+    out = study(D.paths, ctl, B.E.RULES, lambda *x: print(*x, f'{time.time() - t0:.0f}s', flush=True))
+    out = dict(prereg_sha256=B.PREREG_SHA, decision=a.decision, code_sha256=B.code_sha(), precheck=pre, **out,
+               meta=dict(runtime_s=round(time.time() - t0, 1), maxrss_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)))
+    RESULT.write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n')
     print('寫好 my_numbers.json')
 
 

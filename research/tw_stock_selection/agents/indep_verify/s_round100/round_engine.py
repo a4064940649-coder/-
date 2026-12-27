@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S-ROUND100 盲算引擎（獨立複核）。simulate_round＝agents/r109_replicate_s108/r109lib.py 的 simulate_lot 逐行複製，
 只在原股數全部算完（含不足一半不買）之後多一個湊整百股的掛鉤（rule）；rule=None 時與原函式逐筆相同（test_round.py 驗）。賣出不動。
-沒有打開 agents/s_round100/ 下的任何 .py 與結果檔。8 種湊法照 DECISIONS D-470 ③，細節照稽核部轉述的登記 v1 條文；登記定版後逐條再對，以定版為準。"""
+沒有打開 agents/s_round100/ 下的任何 .py 與結果檔。湊法逐條照定版登記 agents/s_round100/PREREG.txt（sha256 23e339f35dbb…）第四、五、九節。"""
 import math
 import sys
 from dataclasses import dataclass
@@ -10,39 +10,51 @@ import numpy as np
 import pandas as pd
 
 
+EPS = 1e-9
+
+
 @dataclass(frozen=True)
 class Rule:
-    """mode：up＝無條件進位、near＝四捨五入（剛好一半進位；變 0 股時照原股數）、up10＝多買不超過原股數一成才進位。
-    cap＝股價上限（元，剛好等於可以湊；None＝無上限），比的是訊號日收盤（當天沒成交用最近一次成交日收盤）。
-    lot＝湊整單位，預設 100 股；預留給「固定規模」那一組（100 × 帳戶倍數），換算條文等登記定版。"""
+    """mode：up＝進位、near＝四捨五入（剛好一半往上；變 0 照原股數）、up10＝多買不超過原股數一成才進位。
+    cap＝股價上限（元，剛好等於可以湊；None＝不看股價），比訊號日收盤（當天沒成交用最近一次成交日收盤）。
+    fixed＝固定規模：單位 L＝100 × k（不取整），k＝買第一檔前帳戶總值 ÷ 起始本金；滾大時 k＝1。"""
     mode: str
     cap: float = None
-    lot: int = 100
+    fixed: bool = False
 
     def __post_init__(self):
-        assert self.mode in ('up', 'near', 'up10') and isinstance(self.lot, int) and self.lot > 0
+        assert self.mode in ('up', 'near', 'up10')
 
-    def apply(self, sh, price):
-        """原股數 sh → 想買的股數（還沒看錢與 5% 上限）。從來沒有收盤價：照原股數。"""
-        if not (math.isfinite(price) and price > 0) or (self.cap is not None and price > self.cap + 1e-9):
-            return sh
-        n = self.lot
-        up = -(-sh // n) * n
+    def want(self, s, price, k=1.0):
+        """原股數 s → (m, w)：想買 m 個單位、w 股（還沒看錢與 5% 上限）。照原股數時 m＝0。"""
+        if self.cap is not None and not price <= self.cap:            # 沒有收盤價（nan）也走這裡；沒有上限的不看股價
+            return 0, s
+        x = s / (100.0 * k)
         if self.mode == 'near':
-            return (2 * sh + n) // (2 * n) * n or sh
-        if self.mode == 'up10' and (up - sh) * 10 > sh:
-            return sh
-        return up
+            m = math.floor(x + 0.5 + EPS)
+            return (m, shares(m, k)) if m > 0 else (0, s)
+        m = math.ceil(x - EPS)
+        w = max(shares(m, k), s)
+        if self.mode == 'up10' and (w - s) * 10 > s:
+            return 0, s
+        return m, w
 
-    def fit(self, want, sh0, ok):
-        """錢或 5% 上限有一條不符，就每次減一個單位，直到兩條都符合；減到 0 照原股數。"""
-        while want > 0 and not ok(want):
-            want -= self.lot
-        return want if want > 0 else sh0
+    def fit(self, s, m, w, k, ok):
+        """錢或 5% 上限有一條不符：m 每次減 1、重算 w，直到兩條都符合；m 到 0 照原股數。"""
+        while m > 0 and not ok(w):
+            m -= 1
+            w = shares(m, k)
+        return w if m > 0 and w > 0 else s
 
 
-RULES = {'U100': Rule('up', 100), 'U200': Rule('up', 200), 'U300': Rule('up', 300), 'U500': Rule('up', 500), 'UALL': Rule('up'),
-         'N200': Rule('near', 200), 'N500': Rule('near', 500), 'U10P': Rule('up10')}
+def shares(m, k):
+    """m × 100k 四捨五入到 1 股。"""
+    return int(math.floor(m * 100.0 * k + 0.5 + EPS))
+
+
+SPEC = {'A100': ('up', 100), 'A200': ('up', 200), 'A300': ('up', 300), 'A500': ('up', 500), 'A無': ('up', None),
+        'B200': ('near', 200), 'B500': ('near', 500), 'C10': ('up10', None)}
+RULES = {(k, g): Rule(*v, fixed=g == '固定規模') for g in ('滾大', '固定規模') for k, v in SPEC.items()}
 
 
 def simulate_round(P, S, univ, lot='Z0all', start_t=None, sat_w=0.7, band=0.10, cost=None, block=None, capital=1e6, slots=10,
@@ -78,7 +90,7 @@ def simulate_round(P, S, univ, lot='Z0all', start_t=None, sat_w=0.7, band=0.10, 
     log = []
     st = dict(n_buy=0, blk_lot=0, blk_nocash=0, blk_min=0, blk_cap=0, blk_limup=0, blk_noopen=0, noslot=0, w2_up=0, w2_down=0,
               buy_val=0.0, maxw=0.0, maxw_date=None, maxw_code=None, odd_buys=0,
-              n_up=0, n_down=0, n_same=0, extra_val=0.0, cut_cap=0, cut_cash=0, over=[])
+              n_up=0, n_down=0, n_same=0, cut_cap=0, cut_cash=0, fills=[], days=[])
 
     def banned(j, t):
         for a, b in block.get(j, ()):
@@ -168,6 +180,8 @@ def simulate_round(P, S, univ, lot='Z0all', start_t=None, sat_w=0.7, band=0.10, 
         eq = eq_now(t)
         sv = max(eq - B, 0.0)
         u = sv / 10.0
+        k = eq / capital if rule is not None and rule.fixed else 1.0
+        cash_before, spent, spent0 = max(cash, 0.0), 0.0, 0.0
         for j in order:
             target = u
             if free <= 0:
@@ -215,15 +229,15 @@ def simulate_round(P, S, univ, lot='Z0all', start_t=None, sat_w=0.7, band=0.10, 
                 st['blk_min'] += 1
                 continue
             sh0 = sh                                                # 原股數：目標、資金、5% 上限、不足一半不買都套完
+            pay = lambda q: q * px + _fee(q, px, fee, minfee) + (q % 1000) * o * ox
+            cut = False
             if rule is not None:                                    # 湊整只在這裡；之後不再檢查「不足一半」
-                want = rule.apply(sh0, float(C[t - 1, j]))
-                room = cap_pct * AMT[t, j] if cap_pct and np.isfinite(AMT[t, j]) else math.inf
-                pay = lambda q: q * px + _fee(q, px, fee, minfee) + (q % 1000) * o * ox
-                fits_cap = lambda q: q <= room / o
-                fits_cash = lambda q: pay(q) <= avail + 1e-6
-                if want != sh0:
-                    st['cut_cap'] += not fits_cap(want); st['cut_cash'] += not fits_cash(want)
-                    sh = rule.fit(want, sh0, lambda q: fits_cap(q) and fits_cash(q))
+                m, w = rule.want(sh0, float(C[t - 1, j]), k)
+                if w != sh0:
+                    room = cap_pct * AMT[t, j] / o if cap_pct and np.isfinite(AMT[t, j]) else math.inf
+                    st['cut_cap'] += w > room; st['cut_cash'] += pay(w) > avail + 1e-6
+                    sh = rule.fit(sh0, m, w, k, lambda q: q <= room and pay(q) <= avail + 1e-6)
+                    cut = sh != w
                     f = _fee(sh, px, fee, minfee); oc = (sh % 1000) * o * ox
                 st['n_up' if sh > sh0 else 'n_down' if sh < sh0 else 'n_same'] += 1
             cst = sh * px + f + oc
@@ -231,12 +245,14 @@ def simulate_round(P, S, univ, lot='Z0all', start_t=None, sat_w=0.7, band=0.10, 
                 e50_liq -= (cst - max(cash_s, 0.0))
             cash -= cst; cash_s -= cst
             st['buy_val'] += sh * o; st['n_buy'] += 1
-            st['extra_val'] += (sh - sh0) * o
-            st['over'].append((sh * o / target, sh, sh0, float(o)))
+            spent += cst; spent0 += pay(sh0)
+            st['fills'].append(dict(t=t, j=int(j), s=sh0, sh=sh, open=float(o), close=float(C[t - 1, j]), cut=bool(cut), extra=float((sh - sh0) * o / eq)))
             if sh % 1000:
                 st['odd_buys'] += 1
             pos[j] = dict(v=sh * o, sh=sh, sh0=sh, e=t, sig=t - 1, cost=cst, flag=False, why='', proc=0.0, new=True)
             free -= 1
+        if spent > 0:                                               # 多賣的 0050（第八節 1(b)）÷ 買進前帳戶總值
+            st['days'].append((max(0.0, spent - cash_before) - max(0.0, spent0 - cash_before)) / eq)
 
     for t in range(t0 + 1, T):
         if v50 > 0:
