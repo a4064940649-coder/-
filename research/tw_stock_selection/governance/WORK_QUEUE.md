@@ -23,7 +23,7 @@
 - [x] A 缺資料補齊，不連網部分（D-477）— 減資 agents/data_ops/dataver/DIV-U2、下市公司季營收估計 REV-E1（只是估計）、A8 名單對帳、DATA_GAPS_OPEN.md 現況；待稽核部核，核過前不得用於回測
 - [ ] A 缺資料補齊，連網部分（D-477、D-478）— agents/data_ops/CHANNELS_20261227.md 第三節；競價拍賣 AUCTION_4CHECKS.md（12-28 的 06:30 不探測證交所，D-479 ②）；另查證交所、櫃買資料產品的內容與價格（D-479 ③）
 - [ ] A 1/4～1/8：把除權息封存補到當天（指令表「事前」一節）
-- [ ] B 前推健康表第一張 — governance/forward_health/FWD_HEALTH_2026-W52.md 已填，只剩 12-27（12-28 早上補）
+- [x] B 前推健康表第一張（12-27 已補，待稽核部核） — governance/forward_health/FWD_HEALTH_2026-W52.md 已填，只剩 12-27（12-28 早上補）
 - [ ] A MIX-05 四樣延伸檔（面板、處置名單、0050 含息、營收）— agents/data_ops/mix05_rev/；試作全過，正式版 12/31 收盤後做，1/5 前送稽核部；1/6 凍結期要停的例行已列在 READY_MIX05_1231_0106.md，稽核部已核（agents/mon_gov07c/MON_DATA_OPS_R2.txt）；1/7 不停例行、照常跑，日後需要時另裁（D-446 ⑤）
 - [ ] A 確認題登記前演練（01-12 前）：建檔、組包已走通；T11 由稽核部跑（D-441）；每日封存、營收快照、利率封包合成資料已連走完，稽核部通過；利率部分的不得登記限制已解除（D-451，稽核部 7355de7df），真實利率檔封包演練照做
 - [ ] A 央行利率檔 12-29、01-11 各抓一次，抓完回報（D-444 ②）— agents/data_ops/READY_CBC_RATE.md；登記前檢查清單 PRE_REG_CHECK.md — agents/data_ops/rev_base/TRIAL_LOG.md
