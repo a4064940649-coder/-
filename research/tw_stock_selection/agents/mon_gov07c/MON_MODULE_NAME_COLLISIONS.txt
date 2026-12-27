@@ -3,7 +3,7 @@
 
 結論
  確認題與每月換股沒有找到會載錯的地方。目前真的會載錯的只有 N07b，已在改。
- 有兩塊依規定不能讀，沒有查：MIX-05 的 forward 目錄、每日例行的 daily_step0.sh。
+ 有兩塊依規定不能讀，只比過檔名、都有同名（第八節）：MIX-05 的 forward 目錄、每日例行的 daily_step0.sh 所在目錄。
 
 一、怎麼查
  對範圍內 225 支入庫的程式，加上它們用到的共用程式庫（合計 253 支），逐一列出用名稱載入的模組，
@@ -48,3 +48,14 @@
 七、限制
  只看得到入庫的程式與寫在程式裡的載入方式；用字串組出來的動態載入可能漏掉。
  找到 4 處動態載入，都打開看過：3 處是標準庫（pathlib、datetime），1 處就是上表 official_nav 的 harness.py。
+
+八、兩塊未查路徑的第一步（D-485 ④，2026-12-28；只比倉庫檔名清單，沒有開任何檔案內容）
+ | 路徑 | 有沒有同名 | 檔名 |
+ |---|---|---|
+ | agents/mix05/forward（入庫 121 支） | **有** | 見下 |
+ | agents/o_forward_infra_live（入庫 23 支） | **有** | accept、make_forward、review_exec_o9、review_stat_o9、rlib、s1_explore、s4_prereg（別的資料夾也有） |
+ MIX-05 的同名：
+  - 目錄外也有的：fwdv2lib、time（都是 data_monitor/mon53 底下的測試檔）；time 也與標準庫同名。
+  - 只在目錄內重複的：fwdv3lib～fwdv7lib、monthly_check_v2～v7、forward_eval_v2～v7。第二份都在 test_v*/ 底下的 tamper 或 evil 測試資料夾。
+ 限制：沒有入庫的檔看不到。檔名同名不等於會載錯；每日例行用到其中哪幾支，這一步看不出來。
+ 第二步（記錄載入路徑）沒有做，要不要做由總監決定。
