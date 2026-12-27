@@ -55,7 +55,7 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [x] A 12-28 例會：N07b 迭代輪數治理意見 agents/meetings/2026-12-28/opinions/governance_N07b_iteration.md r1（待稽核部核）；會議彙整更新到 D-484、加第 6、7 件（D-484 ②③）
+- [x] A 12-28 例會：N07b 迭代輪數治理意見 agents/meetings/2026-12-28/opinions/governance_N07b_iteration.md r2（待稽核部核差異）；會議彙整更新到 D-484、加第 6、7 件（D-484 ②③）
 - [x] A S-ROUND100 該計多少試驗、何時入帳（D-470）— governance/SROUND100_TRIALS.txt r3（D-471：正式 N +32、N_upper +32；獨立複核另計，上限 32），已核（ed5b83b08786）；已入帳序 460（D-472，46a5f4e50），帳尾稽核部已核（6e9bbee64）；總監記執行決策列之前不得執行
 - [x] A N07b「籃子張數不動」重算該計多少試驗（D-465 A7）— governance/N07B_A7_LOTS_TRIALS.txt r2（正式 N +0、N_upper +8，序 405 另補 +2，合計 +10；D-466），已核（稽核部 3eb6df652）；執行仍待第五輪審查與總監執行決策列
 - [ ] B N07b 試驗數 +10 入帳（D-466 ③）：確認題登記完成、帳本解凍後，照 governance/N07B_A7_LOTS_TRIALS.txt 第六節擬列；核對檔雜湊用 94b1fdab71b0；要早於 validate.py
