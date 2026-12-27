@@ -42,14 +42,15 @@ for (q, c), (v, r, s) in ytd.items():
     if q[5] == '1': Q[q, c] = (v, r, s, '')
     elif (p := (f'{q[:5]}{int(q[5]) - 1}', c)) in ytd: Q[q, c] = (v - ytd[p][0], r, s, 'mixed_report' if ytd[p][1] != r else '')
 qof = lambda m: f'{m[:4]}Q{(int(m[5:7]) - 1) // 3 + 1}'; qm = lambda q: [f'{q[:4]}-{3 * (int(q[5]) - 1) + i:02d}' for i in (1, 2, 3)]
-dead = lambda q: {'1': f'{q[:4]}-05-15', '2': f'{q[:4]}-08-14', '3': f'{q[:4]}-11-14', '4': f'{int(q[:4]) + 1}-03-31'}[q[5]]
+FIN = {'2833', '2856'}  # 金融業期限未查證，保守用較晚日（稽核部 MON_D477_DATAVER_CHECK）
+dead = lambda q, c: {'1': f'{q[:4]}-05-' + ('31' if c in FIN else '15'), '2': f'{q[:4]}-08-' + ('31' if c in FIN else '14'), '3': f'{q[:4]}-11-' + ('30' if c in FIN else '14'), '4': f'{int(q[:4]) + 1}-03-31'}[q[5]]
 miss = {(m, c) for m, c in P if (m, c) not in have and m >= '2013-01'}; cq = sorted({(qof(m), c) for m, c in miss}); est, no_q, nonpos = [], [], []
 for q, c in cq:
     unk = [m for m in qm(q) if (m, c) not in have]
     if (q, c) not in Q: no_q.append((q, c, sum((m, c) in miss for m in unk))); continue
     v, r, s, fl = Q[q, c]; rest = v - sum(uval[m, c] or 0 for m in qm(q) if m not in unk)
     if rest <= 0: nonpos.append((q, c, sum((m, c) in miss for m in unk))); continue
-    for m in unk: est.append(dict(month=m + '-01', market='sii', code=c, revenue_k_twd_est=round(rest / len(unk), 1), method='exact_remainder' if len(unk) == 1 else f'equal_split_{len(unk)}', quarter=q, quarter_revenue_k_twd=round(v, 1), usable_not_before=dead(q), in_population=int((m, c) in miss), report=r, flag=fl, source_file=s))
+    for m in unk: est.append(dict(month=m + '-01', market='sii', code=c, revenue_k_twd_est=round(rest / len(unk), 1), method='exact_remainder' if len(unk) == 1 else f'equal_split_{len(unk)}', quarter=q, quarter_revenue_k_twd=round(v, 1), usable_not_before=dead(q, c), in_population=int((m, c) in miss), report=r, flag=fl, source_file=s))
 F = pd.DataFrame(est).sort_values(['month', 'code']); b = F.to_csv(index=False, lineterminator='\n').encode(); (OUT / 'revenue_estimates_E1.csv.gz').write_bytes(gzip.compress(b, 9, mtime=0)); assert not F.duplicated(['month', 'code']).any() and not set(zip(F.month.str[:7], F.code)) & have
 # ---- 涵蓋（37 個月齊全；估計月只有季報法定期限 ≤ 訊號日約 m+1 月 12 日才算）
 E = {(m[:7], c): d for m, c, d in zip(F.month, F.code, F.usable_not_before)}; ago = lambda m, i: (lambda n: f'{n // 12:04d}-{n % 12 + 1:02d}')(int(m[:4]) * 12 + int(m[5:7]) - 1 - i); cov = {}
