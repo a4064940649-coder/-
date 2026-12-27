@@ -15,6 +15,8 @@
 ## 佇列（做完打勾並寫 commit；自己往下加；已完成且核過的每週移到 governance/WORK_QUEUE_ARCHIVE.md，原文不改）
 
 ### 資料組
+- [x] A 缺資料補齊，不連網部分（D-477）— 減資 agents/data_ops/dataver/DIV-U2、下市公司季營收估計 REV-E1（只是估計）、A8 名單對帳、DATA_GAPS_OPEN.md 現況；待稽核部核，核過前不得用於回測
+- [ ] A 缺資料補齊，連網部分（D-477、D-478）— agents/data_ops/CHANNELS_20261227.md 第三節；競價拍賣 AUCTION_4CHECKS.md，要總監先定 06:30 探測停不停一天
 - [ ] A 1/4～1/8：把除權息封存補到當天（指令表「事前」一節）
 - [ ] B 前推健康表第一張 — governance/forward_health/FWD_HEALTH_2026-W52.md 已填，只剩 12-27（12-28 早上補）
 - [ ] A MIX-05 四樣延伸檔（面板、處置名單、0050 含息、營收）— agents/data_ops/mix05_rev/；試作全過，正式版 12/31 收盤後做，1/5 前送稽核部；1/6 凍結期要停的例行已列在 READY_MIX05_1231_0106.md，稽核部已核（agents/mon_gov07c/MON_DATA_OPS_R2.txt）；1/7 不停例行、照常跑，日後需要時另裁（D-446 ⑤）
