@@ -1,0 +1,16 @@
+{
+ "error": "AssertionError: results.json 已存在：驗證期只跑一次，拒絕重跑",
+ "trace": "Traceback (most recent call last):\n  File \"/home/user/-/research/tw_stock_selection/agents/n07b_bear_contra_cap/k_checks.py\", line 278, in main\n    res = L.plain(run(env, cstar, False))\n                  ~~~^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/-/research/tw_stock_selection/agents/n07b_bear_contra_cap/k_checks.py\", line 253, in run\n    out['N4_smoke_validate'] = smoke_validate(env, cstar) if not dry else 'dry'\n                               ~~~~~~~~~~~~~~^^^^^^^^^^^^\n  File \"/home/user/-/research/tw_stock_selection/agents/n07b_bear_contra_cap/k_checks.py\", line 129, in smoke_validate\n    import validate as VD\n  File \"/home/user/-/research/tw_stock_selection/agents/s140_sbl_signal/validate.py\", line 28, in <module>\n    assert not (H / 'results.json').exists(), 'results.json 已存在：驗證期只跑一次，拒絕重跑'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: results.json 已存在：驗證期只跑一次，拒絕重跑\n",
+ "dry": false,
+ "CODE_TRAIN_sha256": "4bb66d2ac77a1e2982f3dc6a9b7836c914df3ad68e01776b62f1744c086e9dd1",
+ "DEPS_TRAIN_sha256": "1f87eee3c107b6fb7b9df3541fc6fd7b41c87899cc68daa4a4947d4ffcb3e6e1",
+ "CSTAR_sha256": "d0b71adbff4424f9c4e70bf698f7c54de8e76c35b2323a60fe1e08a6d83454fc",
+ "git_head": "f0ece5be800d58272299b3929814747ec2b40b6a",
+ "data_files": {
+  "panel_cs.npz": "fe45bc80efdbc054d9f1f51367679d6d7a5907805aeb16411b089a05e21b6050",
+  "e50_ohlc.csv": "dc32812bb2b2ad9a44e0a692f4da1348be156795f13f261e34aff64122485b20",
+  "innov.npz": "73a8fea6e9e7378fe2dbf4dde9b002f66ec0ef2c460e93fbf2b4437423364259"
+ },
+ "archive_head": "7c1ae6d571cbf7b4d588ad1b0ac54fd2f15b8617",
+ "numpy": "2.5.3"
+}
