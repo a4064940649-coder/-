@@ -42,7 +42,7 @@ def gates():
     if L.blocked_time():
         raise L.Refuse('禁跑時段')
     L.check_prereg(); got = L.check_code()
-    L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, 'PREREG.txt', 'PREREG.sha256', L.ADDENDUM, L.ADDENDUM2, 'FROZEN.txt', 'FROZEN.sha256', 'results_train.json', L.K_CHECKS))
+    L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, 'PREREG.txt', 'PREREG.sha256', L.ADDENDUM, L.ADDENDUM2, L.ADDENDUM3, 'FROZEN.txt', 'FROZEN.sha256', 'results_train.json', L.K_CHECKS))
     FZ = read_frozen()
     if FZ['frozen'] is None:
         raise L.Refuse('凍結格「無」：沒有任何格全過訓練關卡，驗證期不跑（PREREG 第六節）')
@@ -341,7 +341,7 @@ def run(env, FZ, out_dir, dry, N_full, N_upper):
                     cover_by_basket=CL.d, note='只能讓題目不通過；不作對外主要數字（D-466 ①）')
         SAVE[f'{L.LOTS}_fresh'] = o0[0].loc[TB:]
     fr = np.array(b2['fz_ratio']); wd = np.array(b2['rnd_weight_diff'])
-    res = dict(PREREG_sha256=L.PREREG_SHA, ADDENDUM_sha256=L.ADDENDUM_SHA, ADDENDUM2_sha256=L.ADDENDUM2_SHA, FROZEN_sha256=FZ['sha256'], dry=dry, frozen=fz, cstar=cstar, window=[str(TB.date()), str(DE.date())],
+    res = dict(PREREG_sha256=L.PREREG_SHA, ADDENDUM_sha256=L.ADDENDUM_SHA, ADDENDUM2_sha256=L.ADDENDUM2_SHA, ADDENDUM3_sha256=L.ADDENDUM3_SHA, FROZEN_sha256=FZ['sha256'], dry=dry, frozen=fz, cstar=cstar, window=[str(TB.date()), str(DE.date())],
                pre_checks=pre, paths=keys, rescale=SC.summary(), rescale_errs=SC.errs, metrics=R, V3_block=top5,
                rnd5_gap=dict(rule='D-465、D-466、PREREG_ADDENDUM_1.txt', judged=L.JUDGED, **SC.gap.summary()),
                both_versions=dict(mech_all=J['V_all'], mech_excluding=J['V_ex'], excluding=J['excluding'], metrics_excluding=REX),

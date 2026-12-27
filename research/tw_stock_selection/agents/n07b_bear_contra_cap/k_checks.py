@@ -126,7 +126,7 @@ def smoke_gaps(env, cstar, **kw):
 def smoke_validate(env, cstar):
     """MON N4：驗證段的真實路徑。(1) 合成亂數報酬配真實日期，跑 σ* 比對、日曆比對與 judge（只記有無錯誤）；
     (2) 假轉弱日期（含驗證窗）＋亂數分數，走重新起跑、縮放、RND5 重新抽樣（只記有無錯誤、是否有限值、縮放誤差）。不印、不存報酬。"""
-    import validate as VD
+    VD = L.own_module('validate')
     out = {}
     idx = env.idx; TB, DE = idx[env.TB], idx[-1]
     try:
@@ -175,8 +175,9 @@ def smoke_validate(env, cstar):
     return out
 
 
-def run(env, cstar, dry):
-    out = {}
+def run(env, cstar, dry, out=None):
+    """out：由呼叫者給的字典；每算完一項就放進去，中途出錯時已算出的項目不會遺失（補充檔三第二節 2）。"""
+    out = {} if out is None else out
     cap0 = float(cstar)
     nav_e0, lg_e0, _ = env.e0(0, 1e6)
     if not dry:
@@ -267,22 +268,31 @@ def main():
         if L.blocked_time():
             raise L.Refuse('禁跑時段')
         L.check_prereg(); L.check_code(); L.require_exec('k_checks')
-        L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, L.ADDENDUM, L.ADDENDUM2))
+        L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, L.ADDENDUM, L.ADDENDUM2, L.ADDENDUM3))
         L.refuse_if_exists(H / L.K_CHECKS)
         L.check_data()
         cstar, csha = L.read_cstar()
         env = L.RealEnv(train=True); L.check_deps()
     L.start_watchdog('k_checks')
     L.run_log('k_checks 正式開始')
+    out, err = {}, None
     try:
-        res = L.plain(run(env, cstar, False))
+        run(env, cstar, False, out); res = L.plain(out)
     except Exception as e:
-        res = dict(error=f'{type(e).__name__}: {e}', trace=traceback.format_exc()[-2000:])
+        err = f'{type(e).__name__}: {e}'; res = {}
+        for k, v in out.items():                                 # 逐項轉存：某一項存不了，不影響其他項
+            try:
+                res[k] = L.plain(v)
+            except L.Refuse:
+                res[k] = '算出但存不了'
+        res.update(error=err, trace=traceback.format_exc()[-2000:])
     res.update(dry=False, CODE_TRAIN_sha256=L.sha(H / L.CODE_LOCK), DEPS_TRAIN_sha256=L.sha(H / L.DEPS_LOCK), CSTAR_sha256=csha, git_head=L.head_commit(),
                data_files=env.files, archive_head=env.archive_head, numpy=np.__version__)
     L.save_json(H / L.K_CHECKS, res)
-    L.run_log(f'k_checks 正式完成：{L.sha(H / L.K_CHECKS)}')
+    L.run_log(f'k_checks {"正式完成" if err is None else "未完成（中途停下，不算過）"}：{L.sha(H / L.K_CHECKS)}')
     print(json.dumps({k: v for k, v in res.items() if k != 'trace'}, ensure_ascii=False, default=str))
+    if err is not None:
+        sys.exit('停止：未完成，已算出的項目在 K_CHECKS.json')
 
 
 if __name__ == '__main__':

@@ -217,7 +217,7 @@ class TestDryEnd2End(unittest.TestCase):
         env = L.DryEnv(train=True)
         nav, lg, st, mix, conv = env.cell('CT12_HALF', 0, 1.2e6)
         self.assertEqual(len(conv), L.N_PASS); self.assertLess(conv[-1], L.GAP_STOP)
-        import k_checks as KC
+        KC = L.own_module('k_checks')
         self.assertTrue(KC.k2b(env, mix)['ok'])
         self.assertTrue(all(b['bought'] <= b['cap_amt'] + 1e-6 for b in mix['builds'] if not b['skipped']))
 
@@ -356,7 +356,7 @@ class TestWholeLot(unittest.TestCase):
 
     def test_k2b_with_limit_down_replaced(self):
         """P2：被換掉的股票重建日跌停賣不掉，仍留在指數內；K2b 不得因此判不過。"""
-        import k_checks as KC
+        KC = L.own_module('k_checks')
         A = self.flat(); A['LIMDN'][20, 0] = A['C'][20, 0]
         sched = {10: ('build', 0), 20: ('build', 0)}
         pick = lambda e: np.arange(8) if e == 10 else np.arange(3, 8)
@@ -518,7 +518,7 @@ class TestD465(unittest.TestCase):
 
     def scale(self, values, gaps, rnd):
         """fn 依序回傳指定的 TB 淨值比例與迭代差距。"""
-        import validate as V
+        V = L.own_module('validate')
         sc = V.Scale(800); tb = pd.Timestamp('2020-01-02'); it = iter(zip(values, gaps))
 
         def fn(c):
@@ -559,7 +559,7 @@ class TestD465(unittest.TestCase):
 
     def test_a3_stuck_outside_list(self):
         """第 0～2 檔不在新名單又跌停：剩約 30 萬，新名單只能再買約 20 萬（上限 50 萬）。"""
-        import k_checks as KC
+        KC = L.own_module('k_checks')
         A = self.flat(); A['LIMDN'][20, :3] = 20.0; pick = np.array([3, 4, 5, 6, 7])
         m, b = self.two(A, 1e6, pick)
         self.assertAlmostEqual(b['stuck_ntd'], b['other_held_ntd'], delta=1.0)
@@ -571,7 +571,7 @@ class TestD465(unittest.TestCase):
 
     def test_a3_stuck_inside_list_and_over_cap(self):
         """名單不變、本格縮到 40 萬（上限 20 萬），第 0 檔跌停：先減其他檔；全部跌停時不買不賣。"""
-        import k_checks as KC
+        KC = L.own_module('k_checks')
         A = self.flat(); A['LIMDN'][20, 0] = 20.0
         m, b = self.two(A, 4e5, np.arange(8)); h = b['holding_ntd']
         self.assertAlmostEqual(b['stuck_ntd'], h[0], delta=1.0); self.assertLessEqual(sum(h.values()), 2e5 + 1e-6)
@@ -581,7 +581,7 @@ class TestD465(unittest.TestCase):
         env = type('E', (), {})(); env.A = A; self.assertTrue(KC.k2b(env, m)['cap_ok'])
 
     def test_a3_k2b_catches_overbuy(self):
-        import k_checks as KC
+        KC = L.own_module('k_checks')
         A = self.flat(); m, b = self.two(A, 1e6, np.arange(8)); b['cap_amt'] *= 0.9
         env = type('E', (), {})(); env.A = A; self.assertFalse(KC.k2b(env, m)['cap_ok'])
 
@@ -825,13 +825,121 @@ class TestD465(unittest.TestCase):
         L.check_prereg()
         self.assertEqual(L.sha(HERE / L.ADDENDUM), (HERE / 'PREREG_ADDENDUM_1.sha256').read_text().split()[0])
         with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
-            for bad in (L.ADDENDUM, L.ADDENDUM2):
-                for n in ('PREREG.txt', 'PREREG.sha256', L.ADDENDUM, L.ADDENDUM2):
+            for bad in (L.ADDENDUM, L.ADDENDUM2, L.ADDENDUM3):
+                for n in ('PREREG.txt', 'PREREG.sha256', L.ADDENDUM, L.ADDENDUM2, L.ADDENDUM3):
                     shutil.copy(HERE / n, d)
                 L.check_prereg(Path(d)); (Path(d) / bad).write_text('x')
                 with self.assertRaises(L.Refuse):
                     L.check_prereg(Path(d))
-        self.assertEqual(L.sha(HERE / L.ADDENDUM2), (HERE / 'PREREG_ADDENDUM_2.sha256').read_text().split()[0])
+        for i, n in ((2, L.ADDENDUM2), (3, L.ADDENDUM3)):
+            self.assertEqual(L.sha(HERE / n), (HERE / f'PREREG_ADDENDUM_{i}.sha256').read_text().split()[0])
+
+    # ---- 補充檔三（D-483）：載入位置、檢查中途出錯時的存檔
+    def test_own_module_ignores_search_path(self):
+        """搜尋路徑最前面有同名檔時，仍載入本題的；位置不對即停；載入失敗不留半成品。"""
+        keys = {n: sys.modules.pop(f'n07b_own_{n}', None) for n in ('validate', 'fcap')}; path = list(sys.path); H0 = L.H
+        with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+            try:
+                for n in ('validate', 'fcap', 'longlib'):
+                    (Path(d) / f'{n}.py').write_text('raise RuntimeError("別題的檔")')
+                sys.path.insert(0, d)
+                for n in ('validate', 'fcap'):
+                    self.assertEqual(Path(L.own_module(n).__file__).resolve(), HERE / f'{n}.py'); self.assertIs(L.own_module(n), L.own_module(n))
+                import types
+                with self.assertRaises(L.Refuse):
+                    L.check_origin(types.SimpleNamespace(__file__=str(Path(d) / 'validate.py')), HERE / 'validate.py')
+                old = sys.modules.get('longlib'); sys.modules['longlib'] = types.SimpleNamespace(__file__=str(Path(d) / 'longlib.py'))
+                try:
+                    with self.assertRaises(L.Refuse):
+                        L.longlib()
+                finally:
+                    sys.modules.pop('longlib') if old is None else sys.modules.__setitem__('longlib', old)
+                L.H = Path(d); sys.modules.pop('n07b_own_validate')
+                for _ in range(2):
+                    with self.assertRaises(RuntimeError):
+                        L.own_module('validate')
+            finally:
+                L.H = H0; sys.path[:] = path
+                for n, m in keys.items():
+                    sys.modules.pop(f'n07b_own_{n}', None)
+                    if m is not None:
+                        sys.modules[f'n07b_own_{n}'] = m
+
+    def test_env_attributes_exist_in_real_env(self):
+        """訓練、驗證、檢查三支用到的 env 屬性，真實環境都有（合成環境有、真實環境沒有的，會到正式執行才出錯）。"""
+        import re, inspect
+        have = set(dir(L.RealEnv)) | set(re.findall(r'self\.(\w+)(?=[ ,=\[])', inspect.getsource(L.RealEnv)))
+        for n in ('train', 'validate', 'k_checks'):
+            used = set(re.findall(r'\benv\.(\w+)', (HERE / f'{n}.py').read_text(encoding='utf-8')))
+            self.assertEqual(used - have - {'force_lots', 'G'}, set(), n)            # 這兩個只在 --dry 用
+
+    def test_after_real_engine_loaded(self):
+        """另開一個程序：先載入真實引擎的程式（不讀資料），再用合成資料走一遍檢查、訓練、驗證的載入與存檔步驟。"""
+        code = '''import sys, unittest, importlib.util
+from pathlib import Path
+H = Path(sys.argv[1]); sys.path.insert(0, str(H))
+import test_n07b as T
+L = T.L; sys.path.insert(0, str(L.AG / 'n04_regime_base'))
+import n04lib
+o = Path(importlib.util.find_spec('validate').origin).resolve()
+assert o.parent != H, '搜尋路徑前面已沒有同名檔，這個測試失去意義'
+def no_data(*a, **k): raise RuntimeError('不得讀資料')
+from n04lib import cslib, stlib
+cslib._git_blobs = no_data; stlib.build_panel = no_data
+L.import_engine()
+for n in ('fcap', 'validate', 'train', 'k_checks'):
+    assert Path(L.own_module(n).__file__).resolve() == H / f'{n}.py', n
+want = set(l.split(None, 1)[1].strip() for l in (H / L.DEPS_LOCK).read_text().splitlines() if l.strip())
+assert set(L.dep_modules()) <= want, sorted(set(L.dep_modules()) - want)
+s = unittest.TestSuite(T.TestD465(x) for x in ('test_smoke_validate_still_strict', 'test_formal_mains_run_to_saved_files', 'test_k_checks_error_keeps_finished_items'))
+sys.exit(0 if unittest.TextTestRunner(verbosity=0).run(s).wasSuccessful() else 1)
+'''
+        r = subprocess.run([sys.executable, '-I', '-B', '-c', code, str(HERE)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+
+    def test_k_checks_error_keeps_finished_items(self):
+        """檢查中途出錯：已算出的項目與錯誤訊息都存檔，紀錄寫未完成、結束碼非 0；有錯誤訊息的結果檔一律不能放行訓練。"""
+        KC = L.own_module('k_checks'); real_log, real_k8, real_run = L.run_log, L.k8, KC.run; names = ('run_log', 'RealEnv', 'blocked_time', 'check_prereg', 'check_code', 'require_exec', 'check_committed', 'check_data', 'read_cstar', 'check_deps', 'start_watchdog', 'k8', 'committed')
+        keep = {k: getattr(L, k) for k in names}; kh = KC.H, sys.argv
+        need = ('K1', 'K1_trades_equal', 'K1_e0_five_stats', 'K1b', 'K2', 'K2_engine', 'K2c_engine_trades', 'K2b', 'K3', 'K4', 'K5', 'K6_ge_50', 'K8', 'T8_smoke', 'N2_smoke_gaps', 'N4_smoke_validate', 'K2_lots', 'LOTS_smoke_gaps')
+
+        def real(train):
+            e = L.DryEnv(train=train); e.files = dict(L.PANEL_SHA); e.archive_head = 'h'; return e
+
+        def go(run, k8=real_k8):
+            with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
+                d = Path(d); KC.H = d; KC.run = run; L.k8 = k8; (d / L.CODE_LOCK).write_text('x'); (d / L.DEPS_LOCK).write_text('y'); L.run_log = lambda m, *a: real_log(m, d); code = None
+                try:
+                    KC.main()
+                except SystemExit as e:
+                    code = e.code
+                try:
+                    L.read_k_checks('c', d); passed = True
+                except L.Refuse:
+                    passed = False
+                return json.loads((d / L.K_CHECKS).read_text(encoding='utf-8')), (d / L.RUN_LOG).read_text(encoding='utf-8'), code, passed
+
+        def boom(**k):
+            raise RuntimeError('中途')
+        try:
+            nop = lambda *a, **k: None; L.blocked_time = lambda *a: False; L.RealEnv = real; L.read_cstar = lambda *a: (1_200_000, 'c'); sys.argv = ['x']; L.committed = lambda p: True
+            L.check_prereg = L.check_code = L.require_exec = L.check_committed = L.check_data = L.check_deps = L.start_watchdog = nop
+            k, log, code, passed = go(lambda env, c, dry, out: real_run(env, c, True, out), boom)            # 真的走檢查流程，在 K8 出錯
+            self.assertIn('RuntimeError: 中途', k['error']); self.assertIs(k['K2'], True); self.assertIs(k['K5'], True); self.assertIs(k['K2b']['ok'], True); self.assertNotIn('T8_smoke', k)
+            self.assertIn('k_checks 未完成', log); self.assertNotIn('正式完成', log); self.assertTrue(code); self.assertFalse(passed)
+
+            def full(env, c, dry, out, bad=False):
+                out.update({n: True for n in need})
+                if bad:
+                    raise ValueError('最後才出錯')
+            k, log, code, passed = go(lambda *a: full(*a, bad=True)); self.assertTrue(all(k[n] is True for n in need)); self.assertTrue(code); self.assertFalse(passed)
+            k, log, code, passed = go(full); self.assertNotIn('error', k); self.assertIn('k_checks 正式完成', log); self.assertIsNone(code); self.assertTrue(passed)
+            k, log, code, passed = go(lambda env, c, dry, out: out.update(K1=np.bool_(True), 壞=object()))
+            self.assertIs(k['K1'], True); self.assertEqual(k['壞'], '算出但存不了'); self.assertIn('不認得的型別', k['error']); self.assertFalse(passed)
+        finally:
+            KC.H, sys.argv = kh; KC.run = real_run
+            for n, v in keep.items():
+                setattr(L, n, v)
 
     # ---- 補充檔二（D-481）：截止日＋面板雜湊、開跑前錯誤入紀錄
     def test_locked_panel(self):
@@ -870,7 +978,7 @@ class TestD465(unittest.TestCase):
 
     def test_check_data_each_file(self):
         """封存版本不再是門檻；其餘每一類資料壞一個都拒跑。"""
-        import fcap as FC
+        FC = L.own_module('fcap')
         with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
             d = Path(d); fs = dict(a=d / 'a', m=d / 'raw/twt49u/m.csv', f=d / 'fd/x/2016/2016.parquet', r=d / 'r'); keep = FC.DATA_SHA, FC.ROOT, FC.FD_SHA, FC.FD_DIR, FC.CLONE_HEAD, L.A13, L.A13_SHA, L.committed
 
@@ -912,7 +1020,7 @@ class TestD465(unittest.TestCase):
 
     def test_prestart_errors_are_logged(self):
         """三支程式：開跑前不論是拒跑、AssertionError 或載入面板出錯，都寫進執行紀錄並註明未開始，不算未完成，也不留結果檔。"""
-        import k_checks as KC, train as TR, validate as V
+        KC = L.own_module('k_checks'); TR = L.own_module('train'); V = L.own_module('validate')
         d0 = tempfile.TemporaryDirectory(dir=str(L.SCR.parent)); d = Path(d0.name); real_log = L.run_log
         keep = {k: getattr(L, k) for k in ('run_log', 'RealEnv', 'blocked_time', 'check_prereg', 'check_code', 'require_exec', 'check_committed', 'check_data', 'read_cstar', 'check_deps', 'check_inputs')}
         kh = KC.H, TR.H, TR.gates, V.H, V.gates, sys.argv
@@ -958,7 +1066,7 @@ class TestD465(unittest.TestCase):
                 L.committed = old
 
     def test_lots_entry_must_be_booked(self):
-        import inspect, validate as V
+        import inspect; V = L.own_module('validate')
         with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
             d = Path(d); (d / 'governance').mkdir(); f = d / 'governance/trial_registry.csv'
             f.write_text('序,題目代號\n1,N07b\n', encoding='utf-8')
@@ -968,7 +1076,7 @@ class TestD465(unittest.TestCase):
         self.assertIn('L.require_lots_booked()', inspect.getsource(V.gates))
 
     def test_x1_unfinished(self):
-        import inspect, train as TR, validate as V
+        import inspect; TR = L.own_module('train'); V = L.own_module('validate')
         with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
             d = Path(d); L.run_log('validate 正式開始：x', d); L.mark_unfinished('validate', '原因', d)
             self.assertTrue(L.unfinished('validate', d)); self.assertIn('不得寫通過', (d / 'UNFINISHED_validate.txt').read_text(encoding='utf-8'))
@@ -983,7 +1091,7 @@ class TestD465(unittest.TestCase):
 
     def test_x1_judge_failure_leaves_nothing(self):
         """judge 出錯：停下，輸出資料夾裡不留任何已算出的數字。正常時也不先寫檔。"""
-        import validate as V
+        V = L.own_module('validate')
         FZ = dict(frozen='CT12_HALF', cstar=1_200_000, tvol=0.2)
 
         def boom(*a, **k):
@@ -996,7 +1104,7 @@ class TestD465(unittest.TestCase):
             self.assertTrue(beat); self.assertEqual(out['_judge'], dict(verdict='v', beat=True)); self.assertEqual(list(Path(d).iterdir()), [])
 
     def test_x2_bvol_nonconvergence_is_reported(self):
-        import validate as V
+        V = L.own_module('validate')
         env = self.judge_env(lambda *a, **k: dict(verdict='v', beat=True)); cell0 = env.cell
 
         def cell(c, s, cap, **kw):
@@ -1008,7 +1116,7 @@ class TestD465(unittest.TestCase):
 
     # ---- 全流程
     def run_train(self, bad=lambda *a: False, lots=False):
-        import train as TR
+        TR = L.own_module('train')
         with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
             r, h = TR.run(self.bad_env(True, bad, lots=lots), 1_200_000, Path(d) / 'o', True)
             TR.write_frozen(r, h, {}, Path(d) / 'o', True)
@@ -1036,7 +1144,7 @@ class TestD465(unittest.TestCase):
 
     def patched_train(self, main_ok, lots_ok, bad=lambda *a: False):
         """關卡結果改成指定值（只測次序與選格）。main_ok(格)、lots_ok(關卡序)。"""
-        import train as TR
+        TR = L.own_module('train')
         old = L.gate_count, L.pairs, L.off_segments, L.N_RND, L.RND_FAIL_PCT, L.seg_contrib, L.maxdd; n = {'i': 0}
         LC = TR.lots_check; state = {'lots': False, 'calls': []}
 
@@ -1069,7 +1177,7 @@ class TestD465(unittest.TestCase):
 
     def test_a7_order_in_training(self):
         """D-466 ①：只核選出的那一格；不過即凍結「無」，不改選另一格；沒有格過關時不跑。"""
-        import train as TR
+        TR = L.own_module('train')
         r, st = self.patched_train(lambda i: False, lambda i: True)
         self.assertEqual(st['calls'], []); self.assertIsNone(r['lots_check']); self.assertIn('LOTS_CHECK 未跑', r['_frozen_txt'])
         src = self.force_k7()
@@ -1119,7 +1227,7 @@ class TestD465(unittest.TestCase):
         self.assertEqual(st['calls'], [])
 
     def run_valid(self, bad=lambda *a: False, lots=False):
-        import validate as V
+        V = L.own_module('validate')
         FZ = dict(frozen='CT12_HALF', cstar=1_200_000, tvol=None, sha256='DRY', cstar_sha='DRY')
         with tempfile.TemporaryDirectory(dir=str(L.SCR.parent)) as d:
             return V.run(self.bad_env(False, bad, lots=lots), FZ, Path(d) / 'o', True, 6547, 12401)
@@ -1237,7 +1345,7 @@ class TestD465(unittest.TestCase):
 
     def test_formal_mains_run_to_saved_files(self):
         """正式流程（非 --dry）從 main 走到存檔：假的門禁與合成面板；訓練寫出的 FROZEN 直接交給驗證讀。存檔失敗要記「未完成」。"""
-        import types, train as TR, validate as V
+        import types; TR = L.own_module('train'); V = L.own_module('validate')
         logs, undone = [], []; d0 = tempfile.TemporaryDirectory(dir=str(L.SCR.parent)); d = Path(d0.name); src = self.force_k7()
         keep = {k: getattr(L, k) for k in ('N_RND', 'RND_FAIL_PCT', 'RealEnv', 'check_inputs', 'start_watchdog', 'run_log', 'mark_unfinished', 'pause_if_blocked', 'gate_count', 'pairs', 'save_csv', 'dsr')}
         kt = TR.H, TR.gates, V.H, V.gates, sys.argv; ctl = {'tvol': None}
@@ -1288,7 +1396,7 @@ class TestD465(unittest.TestCase):
 
     def test_smoke_validate_still_strict(self):
         """真實面板前的煙霧測試維持一組都不准：RND5 任一組不收斂，K 檢查就不過。"""
-        import k_checks as KC
+        KC = L.own_module('k_checks')
 
         def go(bad):
             env = self.bad_env(False, bad); env.set_fake = lambda *a: None

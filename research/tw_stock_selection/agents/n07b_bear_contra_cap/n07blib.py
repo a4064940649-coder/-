@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""N07b 訓練段與驗證段共用程式庫（PREREG.txt 1550f2195ff1…；第三～十二節；補充檔 PREREG_ADDENDUM_1.txt、PREREG_ADDENDUM_2.txt，D-465～D-469、D-481）。
+"""N07b 訓練段與驗證段共用程式庫（PREREG.txt 1550f2195ff1…；第三～十二節；補充檔 PREREG_ADDENDUM_1.txt、PREREG_ADDENDUM_2.txt、PREREG_ADDENDUM_3.txt，D-465～D-469、D-481、D-483）。
 
 不改 n04、n07、s10lib 或任何共用檔；可 import n04lib（PREREG 3.2）。快取一律 scratchpad/n07b/cache。
 有解讀空間處照 TRAIN_QUESTIONS.md 與稽核部裁定（MON_N07B_TRAIN_CODE、_R2；D-358）。
@@ -14,7 +14,7 @@
   成本：籃子逐筆＝max(COST_RULES 4.2 分級, 0.3%)＋半跳動、手續費 0.1425%×0.28（最低 20 元）、賣出證交稅 0.3%；建籃、換股、出場時 0050 那一腿照 COST_RULES 第三節（D-468 C5）。
   引擎內部 0050 停泊流量：自寫 swapped_basket，滑價＝f×0050 半跳動率＋(1−f)×籃子加權個股滑價，稅＝f×0.1%＋(1−f)×0.3%（MON T1）。
   下市：最後上市日之後以最後收盤扣賣出成本出場；壓力情境「下市 ×0」歸零。"""
-import sys, os, re, json, time, math, hashlib, subprocess, csv, gc, contextlib, threading, datetime as dt
+import sys, os, re, json, time, math, hashlib, subprocess, csv, gc, contextlib, threading, importlib.util, datetime as dt
 from pathlib import Path
 import numpy as np, pandas as pd
 
@@ -30,6 +30,8 @@ ADDENDUM = 'PREREG_ADDENDUM_1.txt'
 ADDENDUM_SHA = 'd922af6233aa8e6416ef8f63a4ccf0996f1041b7955e309e77753e08a2883b00'
 ADDENDUM2 = 'PREREG_ADDENDUM_2.txt'
 ADDENDUM2_SHA = 'cf85b8ea926eef468b2a8a628549fc29e55d083618c8f89fb5264a2be631bb65'
+ADDENDUM3 = 'PREREG_ADDENDUM_3.txt'
+ADDENDUM3_SHA = '826f407addef3c0c6f4f43f4ed3ccea97f424a32222675e80527a2d05d8dd50f'
 PANEL_CUT = '2026-12-03'                                       # 補充檔二（D-481）：官方日 K 封存只讀到這一天
 PANEL_SHA = {'panel_cs.npz': 'fe45bc80efdbc054d9f1f51367679d6d7a5907805aeb16411b089a05e21b6050', 'e50_ohlc.csv': 'dc32812bb2b2ad9a44e0a692f4da1348be156795f13f261e34aff64122485b20'}
 INNOV_FILE = 'innov.npz'
@@ -109,7 +111,7 @@ def head_commit():
 def check_prereg(here=H):
     if sha(here / 'PREREG.txt') != PREREG_SHA or (here / 'PREREG.sha256').read_text().split()[0] != PREREG_SHA:
         raise Refuse('PREREG sha256 不符')
-    if sha(here / ADDENDUM) != ADDENDUM_SHA or sha(here / ADDENDUM2) != ADDENDUM2_SHA:
+    if sha(here / ADDENDUM) != ADDENDUM_SHA or sha(here / ADDENDUM2) != ADDENDUM2_SHA or sha(here / ADDENDUM3) != ADDENDUM3_SHA:
         raise Refuse('登記補充檔 sha256 不符')
 
 
@@ -325,7 +327,7 @@ def require_release(frozen_sha, here=H, rs=RS):
 def check_data():
     """資料雜湊：fcap.py 登記的 DATA_SHA、DIV-N0 逐檔、FD_SHA、F-CAP 三支程式的 commit 檢查，另加 A13Rate（RB_HALF 用）。
     與 fcap.gates_real 逐項相同，只少了封存版本：改由 build_locked_panel 核截止日與面板雜湊（補充檔二、D-481）。"""
-    import fcap as FC
+    FC = own_module('fcap')
     g = {}
     for k, (p, h) in FC.DATA_SHA.items():
         if sha(p) != h:
@@ -370,10 +372,46 @@ def build_locked_panel(stlib, cslib, out):
     return got
 
 
-def load_engine():
-    """import 引擎、把快取目錄改到本題，建好並核過面板。回傳 (n04lib, 快取目錄, 面板雜湊)；還沒有載入面板。"""
+def own_module(name):
+    """載入本題自己的程式：照完整路徑，不經搜尋路徑（引擎載入後，搜尋路徑前面有別題的同名檔；補充檔三、D-483）。"""
+    f = H / f'{name}.py'; key = f'n07b_own_{name}'
+    if key not in sys.modules:
+        spec = importlib.util.spec_from_file_location(key, f); m = importlib.util.module_from_spec(spec); sys.modules[key] = m
+        try:
+            spec.loader.exec_module(m)
+        except BaseException:
+            del sys.modules[key]; raise
+    return check_origin(sys.modules[key], f)
+
+
+def check_origin(m, f):
+    if Path(m.__file__).resolve() != Path(f).resolve():
+        raise Refuse(f'載入位置不對：要 {f}，載到 {m.__file__}')
+    return m
+
+
+def longlib():
+    p = AG / 'long_base_v3'
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+    import longlib as LB
+    return check_origin(LB, p / 'longlib.py')
+
+
+def import_engine():
+    """只 import 引擎程式，不讀資料；並先載入執行途中才會用到的本題程式與計分程式，核對位置。回傳 n04lib。"""
     sys.path.insert(0, str(AG / 'n04_regime_base'))
     import n04lib as N4
+    check_origin(N4, AG / 'n04_regime_base/n04lib.py')
+    for n in ('fcap', 'validate'):
+        own_module(n)
+    longlib()
+    return N4
+
+
+def load_engine():
+    """import 引擎、把快取目錄改到本題，建好並核過面板。回傳 (n04lib, 快取目錄, 面板雜湊)；還沒有載入面板。"""
+    N4 = import_engine()
     from n04lib import s19lib, s10lib, s9lib, s8lib, s7lib, s6lib, s5lib, s4lib, s3lib, s2lib, stlib, cslib
     tmp = SCR / 'cache'; tmp.mkdir(parents=True, exist_ok=True)
     for mod, attr in ((s19lib, 'S19'), (s10lib, 'S10'), (s9lib, 'S9'), (s8lib, 'S8'), (s7lib, 'S7'), (s6lib, 'S6'), (s5lib, 'S5'),
@@ -902,8 +940,7 @@ def jk_memmel_se(r1, r2):
 
 def dsr(sr_ann, n_obs, n_trials, skew=0.0, kurt=3.0, sr_var_ann=None):
     """Deflated Sharpe Ratio：呼叫 agents/long_base_v3/longlib.dsr（與 R2008 相同；本檔不自訂公式）。"""
-    sys.path.insert(0, str(AG / 'long_base_v3'))
-    import longlib as LB
+    LB = longlib()
     if sr_var_ann is None:
         return LB.dsr(sr_ann, n_obs, n_trials, skew=skew, kurt=kurt)
     return LB.dsr(sr_ann, n_obs, n_trials, skew=skew, kurt=kurt, sr_var_ann=sr_var_ann)
@@ -1380,6 +1417,8 @@ def read_k_checks(cstar_sha, here=H):
     if not f.exists() or not committed(f):
         raise Refuse('K_CHECKS.json 不存在或未 commit（PREREG 第九節：K1～K8 須先全過）')
     k = json.loads(f.read_text(encoding='utf-8'))
+    if 'error' in k:
+        raise Refuse('K_CHECKS.json 是中途停下的結果，不得當成通過')
     if k.get('dry'):
         raise Refuse('K_CHECKS.json 是乾跑結果')
     if k.get('CODE_TRAIN_sha256') != sha(here / CODE_LOCK) or k.get('DEPS_TRAIN_sha256') != sha(here / DEPS_LOCK) or k.get('CSTAR_sha256') != cstar_sha:

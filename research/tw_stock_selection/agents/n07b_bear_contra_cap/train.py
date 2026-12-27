@@ -27,7 +27,7 @@ def gates():
     if L.blocked_time():
         raise L.Refuse('禁跑時段')
     L.check_prereg(); got = L.check_code(); dec = L.require_exec('train')
-    L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, 'PREREG.txt', 'PREREG.sha256', L.ADDENDUM, L.ADDENDUM2))
+    L.check_committed(L.CODE_FILES + (L.CODE_LOCK, L.DEPS_LOCK, 'PREREG.txt', 'PREREG.sha256', L.ADDENDUM, L.ADDENDUM2, L.ADDENDUM3))
     L.refuse_if_exists(*(H / n for n in OUTS + ('UNFINISHED_train.txt',)))
     if L.unfinished('train'):
         raise L.Refuse('RUN_LOG_TRAIN 有 train 正式開始而無正式完成：須總監決定是否重跑')
@@ -128,7 +128,7 @@ def run(env, cstar, out_dir, dry):
     segs = L.off_segments(env.ON, env.TA, env.TB)
     t0_off = bool(len(segs) >= 2 and sum(j - i + 1 for i, j in segs) >= 20)
     allc = {f'{c_}|{k_}': v for c_, d in conv.items() for k_, v in d.items()}
-    res = dict(PREREG_sha256=L.PREREG_SHA, ADDENDUM_sha256=L.ADDENDUM_SHA, ADDENDUM2_sha256=L.ADDENDUM2_SHA, dry=dry, window=[str(a.date()), str(b.date())], cstar=cstar, paths=keys, metrics=M, rnd_detail=rnd_detail,
+    res = dict(PREREG_sha256=L.PREREG_SHA, ADDENDUM_sha256=L.ADDENDUM_SHA, ADDENDUM2_sha256=L.ADDENDUM2_SHA, ADDENDUM3_sha256=L.ADDENDUM3_SHA, dry=dry, window=[str(a.date()), str(b.date())], cstar=cstar, paths=keys, metrics=M, rnd_detail=rnd_detail,
                convergence=dict(n_pass=L.N_PASS, max_gap=float(max(allc.values())) if allc else None,
                                 between_1e6_1e4=sorted(k_ for k_, v in allc.items() if L.GAP_NOTE < v <= L.GAP_STOP),
                                 rule='D-465、D-466、PREREG_ADDENDUM_1.txt', judged=L.JUDGED),
@@ -234,6 +234,7 @@ def write_frozen(res, rsha, meta, out_dir, dry):
              f'PREREG_sha256 {L.PREREG_SHA}',
              f'ADDENDUM_sha256 {L.ADDENDUM_SHA}',
              f'ADDENDUM2_sha256 {L.ADDENDUM2_SHA}',
+             f'ADDENDUM3_sha256 {L.ADDENDUM3_SHA}',
              f'CODE_TRAIN_sha256 {"DRY" if dry else L.sha(L.H / L.CODE_LOCK)}',
              f'DEPS_TRAIN_sha256 {"DRY" if dry else L.sha(L.H / L.DEPS_LOCK)}',
              f'CSTAR {res["cstar"]}',
@@ -256,7 +257,7 @@ def finish(env, res, rsha, meta, out, dry):
     """主結果之後的存檔：執行資訊、FROZEN；全部讀回驗證。"""
     L.save_json(out / 'results_train_meta.json', dict(meta, k4=env.k4, rf_last=env.RF_LAST, data_files=getattr(env, 'files', None), archive_head=getattr(env, 'archive_head', None)))
     fsha = write_frozen(res, rsha, meta, out, dry)
-    import validate as V
+    V = L.own_module('validate')
     f = V.read_frozen(out)
     if f['frozen'] != res['selection']['frozen'] or f['cstar'] != res['cstar'] or f['rtrain_sha'] != rsha or f['tvol'] != res['selection']['BENCH01_TARGET_VOL'] or f['sha256'] != fsha:
         raise L.Refuse('FROZEN.txt 讀回不符')
