@@ -35,7 +35,7 @@
 - [ ] C make_list.py 說明文字的截止例子（1/13 後改）
 
 ### 交易研究員
-- [x] A 交下單表的條件改四個（D-487）、1/13 08:10 起的安排與巡檢時刻（D-486）寫進流程 — REBALANCE_0113_CHECKLIST_r3f.md、OWNER_ONE_PAGE_0113.md、REHEARSAL_0107.md r3，稽核部已核、定稿（3f5a1529d）；再改一字都要重核
+- [x] A 交下單表的條件改四個（D-487）、1/13 08:10 起的安排與巡檢時刻（D-486）寫進流程 — REBALANCE_0113_CHECKLIST_r3f.md、OWNER_ONE_PAGE_0113.md、REHEARSAL_0107.md r3，稽核部已核、定稿（3f5a1529d）；12-28 照 D-491 再改補試時刻（演練腳本 r4），和資料組的 RUNBOOK 一起待稽核部核差異
 - [x] A 盤中零股實際買貴多少，怎麼最快累積實測（D-477）— agents/trading/fill_cost/ODDLOT_MEASURE_PLAN.md r2，待稽核部核差異；乙（請產品擁有者下載 3 天官方日報表）要總監定，丙（看盤抄報價）要產品擁有者自願
 - [ ] A 「如果採用湊整，下單時怎麼做」一頁（D-470；草稿 agents/trading/capital_scale/ROUND_100_HOWTO_DRAFT.md r2，稽核部已核；股價上限與湊法等回測結果，未生效）
 - [x] A 每檔湊成 100 股的倍數差多少（總監急件；只算股數與金額）— agents/trading/capital_scale/ROUND_100_PLAIN.md r2，已核（稽核部 MON_ROUND_100_CHECK.txt）
@@ -61,7 +61,7 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [x] A 處置名單補試時刻能不能改（D-421 ②）— governance/C4D_RETRY_TIMING_OPINION.txt r1，稽核部已核（2c2bb4f49）；總監記決策列後，1/6 前同步 RUNBOOK、排程、換股流程、演練腳本、指令表第 13 段
+- [x] A 處置名單補試時刻能不能改（D-421 ②）— governance/C4D_RETRY_TIMING_OPINION.txt r1，稽核部已核（2c2bb4f49）；D-491 已記，12-31 08:15 起生效；1/6 前同步 RUNBOOK、排程、換股流程、演練腳本、指令表第 13 段
 - [x] A 12-28 例會：N07b 迭代輪數治理意見 agents/meetings/2026-12-28/opinions/governance_N07b_iteration.md r2（稽核部已核，a79427123）；會議彙整更新到 D-484、加第 6、7 件（D-484 ②③）
 - [x] A S-ROUND100 該計多少試驗、何時入帳（D-470）— governance/SROUND100_TRIALS.txt r3（D-471：正式 N +32、N_upper +32；獨立複核另計，上限 32），已核（ed5b83b08786）；已入帳序 460（D-472，46a5f4e50），帳尾稽核部已核（6e9bbee64）；總監記執行決策列之前不得執行
 - [x] A N07b「籃子張數不動」重算該計多少試驗（D-465 A7）— governance/N07B_A7_LOTS_TRIALS.txt r2（正式 N +0、N_upper +8，序 405 另補 +2，合計 +10；D-466），已核（稽核部 3eb6df652）；執行仍待第五輪審查與總監執行決策列
