@@ -52,10 +52,12 @@ C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(
       | 08:15 | 3 | 08:48（084800） | 08:26、08:36、08:46 |
       | 18:30 | 3 | 19:04（190400） | 18:43、18:53、19:03 |
       | 23:30 | 2 | 23:55（235500） | 23:42、23:52 |
-    - 一次補試＝下面這一段（bash），**放背景執行，不佔工作階段**；印 STOP 或「不發」就結束，這個時段不再補試：
+    - 一次補試＝下面這一段（bash），**放背景執行，不佔工作階段**；印 STOP 或「不發」就結束，這個時段不再補試；印「錯誤」就立刻報總監，不可當成 STOP；離最晚時刻還有時間就修好再跑同一段：
+        cd /home/user/-/research/tw_stock_selection || exit 1; PY="python3 -I -B"
         S=08:15; LIM=084800                               # 依時段換成上表那一列
-        w=$($PY agents/c4d/tools/c4d_retry_wait.py "$S" agents/c4d/disp_pipeline/runs.jsonl | cut -d' ' -f1)
-        if ! [[ "$w" =~ ^[0-9]+$ ]]; then echo "STOP：不用再補試"
+        o=$($PY agents/c4d/tools/c4d_retry_wait.py "$S" agents/c4d/disp_pipeline/runs.jsonl); w=${o%% *}
+        if [ "$w" = STOP ]; then echo "STOP：不用再補試"
+        elif ! [[ "$w" =~ ^[0-9]+$ ]]; then echo "錯誤：算不出等待秒數，立刻報總監，不可當成 STOP"
         elif sleep "$w"; [ "$(TZ=Asia/Taipei date +%H%M%S)" -gt "$LIM" ]; then echo "超過最晚時刻，不發"
         else $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot retry; echo "補試結束碼 $?"; fi
     - 每次實際請求後，不論成敗都立刻 commit＋push（第四節），再跑同一段決定要不要下一次。同一時段最多跑這一段 3 次（23:30 時段 2 次）。

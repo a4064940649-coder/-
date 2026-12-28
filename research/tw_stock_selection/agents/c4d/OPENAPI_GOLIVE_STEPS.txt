@@ -28,7 +28,7 @@ MON_AUDIT_C4D_OPENAPI 第六節、D-149 ①、D-153 ③、D-155 ⑦、D-176 ③(
        臨時留底 trig_01U4iXCuf7GrXF6gssmvcog4（08:52）、trig_01TFCnkR2KUks4B738CGM4RJ（19:05），以及 D-175 ④ 臨時 21:30 留底 trig_01AJ7stUCwhYAeDBuT8wvTJ1（D-180 總監查明）。
      現行提示另有本稿未涵蓋、且不與本稿衝突的指示（例：分支名稱）者，記下並告知資料組（不得自行併入與 B-1 衝突的推送方式，例如 merge 式拉取）。
   2. 換 RUNBOOK（D-155 ⑦）：
-       cp agents/c4d/tools/RUNBOOK.txt agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt     # 回退用（現行 sha 976cd00b…〔D-491 改補試時刻；原 96fa2681…〕；先 sha256sum 確認）
+       cp agents/c4d/tools/RUNBOOK.txt agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt     # 回退用（現行 sha e3e8dc46…〔D-491 改補試時刻；原 96fa2681…〕；先 sha256sum 確認）
        cp agents/c4d/tools/RUNBOOK_v2_DRAFT.txt agents/c4d/tools/RUNBOOK.txt
        只把第一行「【草稿】RUNBOOK v2（…）」改為「RUNBOOK v2（<D0> 起生效；D-179）」，其餘逐字不改；sha256sum 記入 DECISIONS。
      commit＋push 照 RUNBOOK v2 第四節的推送規則：export GIT_NO_LAZY_FETCH=1；git -c gc.auto=0 -c maintenance.auto=false add -- agents/c4d/tools/RUNBOOK.txt agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt agents/c4d/ops/SCHED_BEFORE_<D0>.txt（只此三檔；不得 git add -A）；
@@ -134,7 +134,7 @@ C4-D 處置名單前推時段（PREREG v2.2 14.1(1)；RUNBOOK 第十一輪）。
      agents/c4d/disp_openapi_pipeline/ 保留，不刪、不改、不手動補檔；RUN_LOG 記「暫停」與原因；通知資料組與 MON。
   B. 回到舊程序（只在總監另行裁定時；舊網頁端 2026-12-18 證交所 307、櫃買逾時，D-153／D-162，回退後仍可能取不到）：
      1. 以 agents/c4d/ops/SCHED_BEFORE_<D0>.txt 把三支 C4-D 排程的提示、cron（trig_012Ax8Dn… 回 CRON_TZ=Asia/Taipei 30 23 * * 1-5）、名稱原樣改回，啟用；
-     2. cp agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt agents/c4d/tools/RUNBOOK.txt（sha 須回到 976cd00b…），commit＋push（推送規則同上：rebase-only、合併計數 0）；
+     2. cp agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt agents/c4d/tools/RUNBOOK.txt（sha 須回到 e3e8dc46…），commit＋push（推送規則同上：rebase-only、合併計數 0）；
      3. 臨時 21:50 那支可改回 21:30（新工具已停，不再同時刻）；
      4. disp_openapi_pipeline/ 保留為歷史；暫停或回退期間 coverage 會顯示的 pit_gap 列（若之後再恢復新工具）如何計入 8.6(d)：資料不足，須總監於恢復時記 DECISIONS（定版 2027-01-04 前者建議註記為上線前、不計入）。
   恢復：原因排除並經 MON 審查後，A 只需把三支 enabled＝true；B 須重做本檔第一節 2～9。任何回退與恢復都記 DECISIONS。
