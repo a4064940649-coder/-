@@ -163,7 +163,7 @@
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | b10f4871ff62 | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | ff2481ec9e6d | — |
 | `governance/WORK_QUEUE_ARCHIVE.md` | 工作佇列移出的已完成項目（每週） | 現行；只增列 | 19f9232720bc | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | 4ee1427cca0f | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
@@ -299,11 +299,11 @@
 |---|---|---|---|---|
 | `agents/trading/2027-01/STEPS_2027-01-13.md` | 換股步驟定稿第二版 | **現行**（D-297；須連同 ERRATA_r2 讀） | 332480fb41ca | — |
 | `agents/trading/2027-01/STEPS_2027-01-13.ERRATA_r2.md` | 上檔勘誤：處置提醒看兩次 | **現行** | 9b9d8c050f37 | 取代 ERRATA.md |
-| `agents/trading/2027-01/REBALANCE_0113_CHECKLIST_r3f.md` | 1/12～1/13 流程（交表四個條件，D-487；08:10 起的安排，D-486） | **現行**（稽核部已核 65ea348f9b04，a8d5ba3ed；12-28 照 D-493 改，稽核部已核 b8db42b29，12-30 沒切換就還原 ⑥；⑦ 代理人與 D-500 待核） | f7173d91b84e | 取代 r3e |
+| `agents/trading/2027-01/REBALANCE_0113_CHECKLIST_r3f.md` | 1/12～1/13 流程（交表四個條件，D-487；08:10 起的安排，D-486） | **現行**（稽核部已核 65ea348f9b04，a8d5ba3ed；12-28 照 D-493 改，稽核部已核 b8db42b29，12-30 沒切換就還原 ⑥；⑦ 代理人與 D-500 稽核部已核） | f7173d91b84e | 取代 r3e |
 | `agents/trading/2027-01/REBALANCE_0113_CHECKLIST_r3e.md` | 1/12～1/13 流程 | 舊版，只供追溯 | 00cfc38feb08 | 取代 r3d |
 | `agents/trading/2027-01/FUNDING_PRIORITY_FOR_OWNER_r4.md` | 錢不夠時的兩題選項 | 已交產品擁有者，待回覆（1/8） | 25b9d0155825 | 取代 r3 |
 | `agents/trading/2027-01/OWNER_ONE_PAGE_0113.md` | 產品擁有者一頁 | **現行**（12-28 依 D-486、D-487 改，稽核部已核） | a9ea0e073a62 | — |
-| `agents/trading/2027-01/REHEARSAL_0107.md` | 1/7 整體演練腳本與分工 | **現行**（12-28 依 D-486、D-487 改，再照 D-491 改；稽核部已核 b5404db889f5，a8d5ba3ed；r5 照 D-493 改，稽核部已核 b8db42b29；r6 待核） | dddf458ff494 | — |
+| `agents/trading/2027-01/REHEARSAL_0107.md` | 1/7 整體演練腳本與分工 | **現行**（12-28 依 D-486、D-487 改，再照 D-491 改；稽核部已核 b5404db889f5，a8d5ba3ed；r5 照 D-493 改，稽核部已核 b8db42b29；r6 稽核部已核） | dddf458ff494 | — |
 
 ## 七、怎麼用這份索引
 - 要計試驗數：讀 MT_SPEC v1.3 第 2.7 節 → MT_SUPPLEMENT_v3 戊節 → 帳本前例（用 gov03_registry.tail() 讀帳尾）。
