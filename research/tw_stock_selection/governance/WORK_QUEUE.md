@@ -37,7 +37,7 @@
 - [ ] C make_list.py 說明文字的截止例子（1/13 後改）
 
 ### 交易研究員
-- [x] A 換股流程 r3f、演練腳本 r5 加讀開放資料新目錄、舊工具 08:17 備援（D-493）— 待稽核部核；12-30 沒切換就退回 r3f 65ea348f9b04、演練腳本 b5404db889f5
+- [x] A 換股流程 r3f、演練腳本 r5 加讀開放資料新目錄、舊工具 08:17 備援（D-493）— 稽核部已核（b8db42b29）；12-30 沒切換就退回 r3f 65ea348f9b04、演練腳本 b5404db889f5
 - [x] A 交下單表的條件改四個（D-487）、1/13 08:10 起的安排與巡檢時刻（D-486）寫進流程 — REBALANCE_0113_CHECKLIST_r3f.md、OWNER_ONE_PAGE_0113.md、REHEARSAL_0107.md r3，稽核部已核、定稿（3f5a1529d）；12-28 照 D-491 再改補試時刻（演練腳本 r4），稽核部已核、定稿（a8d5ba3ed）
 - [x] A 盤中零股實際買貴多少，怎麼最快累積實測（D-477）— agents/trading/fill_cost/ODDLOT_MEASURE_PLAN.md r2，待稽核部核差異；乙（請產品擁有者下載 3 天官方日報表）要總監定，丙（看盤抄報價）要產品擁有者自願
 - [ ] A 「如果採用湊整，下單時怎麼做」一頁（D-470；草稿 agents/trading/capital_scale/ROUND_100_HOWTO_DRAFT.md r2，稽核部已核；股價上限與湊法等回測結果，未生效）
@@ -64,8 +64,8 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [x] B 前推健康檢查表規格：C4-D 切換後改讀新目錄、時段與 W53 分段（D-493）— governance/FORWARD_LINES_HEALTH_SPEC.txt 第七節，待稽核部核；不擋切換
-- [x] A C4-D 候選稿 v2.9：選定開放資料管道（D-493）— agents/c4d/PREREG_v2.9_CANDIDATE.txt，待稽核部核（12-29 收盤前）；12-30 沒切換即作廢，退回 v2.8.1
+- [x] B 前推健康檢查表規格：C4-D 切換後改讀新目錄、時段與 W53 分段（D-493）— governance/FORWARD_LINES_HEALTH_SPEC.txt 第七節，稽核部已核（b8db42b29）
+- [x] A C4-D 候選稿 v2.9：選定開放資料管道（D-493）— agents/c4d/PREREG_v2.9_CANDIDATE.txt，稽核部已核（b8db42b29）；定版前一起改兩處已核過的過時狀態字；12-30 沒切換即作廢，退回 v2.8.1
 - [x] A 處置名單補試時刻能不能改（D-421 ②）— governance/C4D_RETRY_TIMING_OPINION.txt r1，稽核部已核（2c2bb4f49）；D-491 已記，12-31 08:15 起生效；1/6 前同步 RUNBOOK、排程、換股流程、演練腳本、指令表第 13 段
 - [x] A 12-28 例會：N07b 迭代輪數治理意見 agents/meetings/2026-12-28/opinions/governance_N07b_iteration.md r2（稽核部已核，a79427123）；會議彙整更新到 D-484、加第 6、7 件（D-484 ②③）
 - [x] A S-ROUND100 該計多少試驗、何時入帳（D-470）— governance/SROUND100_TRIALS.txt r3（D-471：正式 N +32、N_upper +32；獨立複核另計，上限 32），已核（ed5b83b08786）；已入帳序 460（D-472，46a5f4e50），帳尾稽核部已核（6e9bbee64）；總監記執行決策列之前不得執行

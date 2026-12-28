@@ -178,7 +178,7 @@ r1→r2 對照：
     - 只數 mode＝forward 的列。
     - 完全沒有列也是缺：用交易日曆推出該有的時段再比對（工具遲到兩小時以上會自行拒絕且不寫列）。該有的時段：每個交易日 08:15、18:30；週五與連假前另加 23:30。
     - 上市與上櫃分開列。
-  - 〔2026-12-28 增補，D-493；待稽核部核〕**抓取管道切換後**（預定 2026-12-30 白天；以總監記切換完成的決策列為準。沒有切換，本段不適用，照上面的寫法）：
+  - 〔2026-12-28 增補，D-493；稽核部已核，b8db42b29〕**抓取管道切換後**（預定 2026-12-30 白天；以總監記切換完成的決策列為準。沒有切換，本段不適用，照上面的寫法）：
     - 自 2026-12-30 18:30 時段起改讀新目錄，欄位與成功欄不變。指令寫死如下：
       python3 -I -B -c "import json,csv,sys; w=csv.writer(sys.stdout); [w.writerow([j.get(k,'') for k in ('run_id','asof','market','slot','slot_key','mode','status')]) for j in map(json.loads, open('agents/c4d/disp_openapi_pipeline/runs.jsonl',encoding='utf-8'))]"
     - 只數 mode＝forward_openapi 的列。數法同上；新工具同一時段不補試，所以每格最多一次請求。
