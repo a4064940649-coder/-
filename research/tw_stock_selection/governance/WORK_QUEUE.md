@@ -15,6 +15,8 @@
 ## 佇列（做完打勾並寫 commit；自己往下加；已完成且核過的每週移到 governance/WORK_QUEUE_ARCHIVE.md，原文不改）
 
 ### 資料組
+- [ ] A 沒交表不結算（D-509；**01-06 前**，送稽核部）：指令表「1/13 收盤後結算」一行、隔天早上補做結算的說法，都加「先看 NO_LIST_LOG.csv 該月最後一列，『是』才跑」；用假資料試一次「1 月不結算、2 月接得上」
+- [ ] B 1/13 後：monthly_rebalance.py settle 加檢查，該月紀錄不是「是」就停（D-509；附測試，稽核部核後才換上）
 - [x] A make_monthly.py 新版（沒交表照實寫；D-500 ③）— agents/data_ops/make_monthly_r2/，待稽核部核、總監定換上日（目標 1/7 演練前）
 - [x] A make_guide.py 新版（沒交表不列任何單；D-501）— agents/data_ops/make_guide_r2/，待稽核部核，和 make_monthly.py 同一次換上
 - [x] A 1/12 指令表加第 10b 段（每月名單紀錄與示警）、試 make_monthly 沒名單的月份 — RUNBOOK_2027-01-12.md、MAKE_MONTHLY_NOLIST_TEST.md，待稽核部核；要不要改 make_monthly.py 等總監定
@@ -105,7 +107,8 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [ ] A 沒交下單表的月份，策略模擬帳戶要不要結算（總監派工，D-421 ②）— governance/SIM_SETTLE_NO_TABLE_OPINION.md，待稽核部核；1/12 前要有決策列
+- [x] A 沒交下單表的月份，策略模擬帳戶不結算 — governance/SIM_SETTLE_NO_TABLE_OPINION.md r2 6add81299d21，稽核部已核；已記 D-509
+- [ ] B 確認題登記草稿 3.7 差異清單補「沒交下單表的月份：模擬帳戶續抱，引擎照規則換股」（D-509；下一版併入，01-15 前）
 - [x] A 給產品擁有者的十行白話頁 governance/OWNER_CONFIRM_ONE_PAGE.md r3 54e2ce06f3d8 — 稽核部已核（6211eb9e0），待總監轉交
 - [ ] A 他看完回覆後：核准列只放原話（總監記），草稿 1.6 (b)、17.19 引用該列；沒有這一句不登記（D-499 ⑤，與稽核部結論一致）
 - [x] A 確認題登記草稿 v0.4z4（11.2 三處 D-496、7.3、13.5）— 94a3d55b9e56，稽核部已核（f9b5bcbff）
