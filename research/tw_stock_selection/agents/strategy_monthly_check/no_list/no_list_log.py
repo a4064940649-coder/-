@@ -9,8 +9,9 @@ add    每個月出名單日當晚記一列（有沒有出名單都要記）。�
 status 看到哪個月為止連續幾個月沒有交出下單表，並印出要給總監、產品擁有者的示警文字。
   python3 -I -B no_list_log.py status --log LOG.csv --month 2027-01
 
-結束碼：0 不用示警；1 用法或檔案不對；20 連續第 2 個月以上沒換股；30 連續兩個月有分數的公司少於 50 家（可能是長期問題；與 20 同時成立時回 30，兩段文字都印）；
-        40 這個月或中間某個月沒有紀錄（流程可能沒啟動），連續幾個月算不準，先補查。
+「沒交表」只表示下單表沒有交出；產品擁有者自己有沒有下單，這裡不知道。
+結束碼：0 不用示警；1 用法或檔案不對；20 連續第 2 個月以上沒交表；30 連續兩個月有分數的公司少於 50 家（可能是長期問題；與 20 同時成立時回 30，兩段文字都印）；
+        40 這個月或中間某個月沒有紀錄（流程可能沒啟動），或記了「延後」沒有補記結果，連續幾個月算不準，先補查。
 """
 import argparse, csv, datetime as dt, hashlib, json, os, re, sys
 
@@ -67,14 +68,15 @@ def add(a):
 
 
 def judge(rows, month):
-    """回傳（連續沒換股月數, 這段的月份, 連續少於 50 家的月數, 缺紀錄的月份或 None, 這個月的列）。"""
+    """回傳（連續沒交表月數, 這段的月份, 連續少於 50 家的月數, 缺紀錄的月份或 None, 延後沒補記的月份或 None, 這個月的列）。"""
     last = {r["月份"]: r for r in rows}; first = min(last) if last else None
     cur = last.get(month)
-    if cur is None: return 0, [], 0, month, None
-    streak, m, gap = [], month, None
+    if cur is None: return 0, [], 0, month, None, None
+    streak, m, gap, late = [], month, None, None
     while m >= first:
         r = last.get(m)
         if r is None: gap = m; break
+        if r["下單表交出"] == "延後" and m != month: late = m; break      # 記了延後，之後一定要補記結果；沒補就不能當成已交
         if r["下單表交出"] != "否": break
         streak.append(m); m = prev(m)
     low, m = 0, month
@@ -83,22 +85,23 @@ def judge(rows, month):
         if n and int(n) >= MIN_N: break
         if n: low += 1
         m = prev(m)
-    return len(streak), streak[::-1], low, gap, cur
+    return len(streak), streak[::-1], low, gap, late, cur
 
 
 def status(a):
     if not MONTH.match(a.month): die("月份要寫成 2027-01")
     rows = read(a.log)
     if not rows: die("還沒有任何紀錄")
-    k, ms, low, gap, cur = judge(rows, a.month); rc = 0
+    k, ms, low, gap, late, cur = judge(rows, a.month); rc = 0
     if cur is None: print(f"【缺紀錄】{a.month} 沒有紀錄，出名單流程可能沒啟動。請立刻查，查清楚再補記。"); return 40
-    print(f"{a.month}：名單狀態「{cur['名單狀態']}」，下單表交出「{cur['下單表交出']}」；連續沒換股 {k} 個月")
+    print(f"{a.month}：名單狀態「{cur['名單狀態']}」，下單表交出「{cur['下單表交出']}」；連續沒交表 {k} 個月")
     if cur["下單表交出"] == "延後": print("全體公司延長期限、出名單日往後移，不算出不了名單。")
     if gap: print(f"【缺紀錄】{gap} 沒有紀錄，連續月數可能少算，先補查。"); rc = 40
+    if late: print(f"【缺結果】{late} 記了延後，之後沒有補記有沒有交出，先補查。"); rc = 40
     if k >= 2:
         why = "；".join(f"{m} {r['原因']}" for m in ms for r in [{x["月份"]: x for x in rows}[m]])
-        print(f"\n【給總監】連續第 {k} 個月沒換股（{why}）。請當天通知產品擁有者；只通知，不替他決定。\n"
-              f"【給產品擁有者】這是連續第 {k} 個月沒有換股。舊股票都還抱著；「跌破季線就賣」每月只在出名單那天看一次，這幾個月都沒有看。"
+        print(f"\n【給總監】連續第 {k} 個月沒交下單表（{why}）。請當天通知產品擁有者；只通知，不替他決定。\n"
+              f"【給產品擁有者】這是連續第 {k} 個月沒有給您下單表。照流程，舊股票都還抱著；「跌破季線就賣」每月只在出名單那天看一次，這幾個月都沒有照它賣。"
               f"原因：{cur['原因']}。程式沒有做任何買賣，要不要處理由您決定。")
         rc = rc or 20
     if low >= 2:

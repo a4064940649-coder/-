@@ -34,7 +34,7 @@
 | `governance/D333_SMALLN_REVIEW_ERRATA.txt` | 上檔更正（K4、D4、規則變體、C4-B 揭露、C4-D +8／+20、序 403 家族名稱筆誤） | **現行** | ffed402ed30e | 更正 D333_SMALLN_REVIEW |
 | `governance/MT_SUPPLEMENT_v3_PATHSET.txt` | 補充條文「資金 × 位移路徑組」計數界線（戊.1-單位 (f)）：判定組外的路徑每條計 1 入 N_upper；位移被拿來選擇或單獨成格者計正式 N；隨機擾動只報分布者不計 | **現行**（D-403 ① 生效；與 v2、v3 並行；與 _DRAFT 檔逐位相同，雜湊 f28c6e90696f…） | f28c6e90696f | 增補 v3 戊.1-單位 |
 | `governance/MT_SUPPLEMENT_v3_PATHSET_DRAFT.txt` | 上檔的草稿檔名（r4 即生效版） | 只供追溯（D-403 記錄的雜湊即本檔；內容與正式檔名逐位相同） | f28c6e90696f | 由 MT_SUPPLEMENT_v3_PATHSET.txt 取代檔名 |
-| `governance/FORWARD_LINES_HEALTH_SPEC.txt` | 前推監測線每週健康檢查表規格 r3（只看輸入與執行紀錄指定欄；四種燈號與未到期；RUN_LOG 與當天推送通則） | **現行**（D-420 ⑥ 起以 437882a73317 為生效版，取代 D-410 ① 所記 9aa89bf652ae） | 843b113671f4 | — |
+| `governance/FORWARD_LINES_HEALTH_SPEC.txt` | 前推監測線每週健康檢查表規格 r3（只看輸入與執行紀錄指定欄；四種燈號與未到期；RUN_LOG 與當天推送通則） | **現行**（D-420 ⑥ 起以 437882a73317 為生效版，取代 D-410 ① 所記 9aa89bf652ae） | 82e495025009 | — |
 | `governance/D341_N_READ_CHECK.txt` | 正式 N 改變後各題怎麼讀帳尾 | **現行**（製表時點的核對紀錄） | eaf19e0dcfb9 | — |
 
 ## 二、帳本與帳本操作
