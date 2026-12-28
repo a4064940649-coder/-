@@ -55,7 +55,7 @@
 - [ ] C make_list.py 說明文字的截止例子（1/13 後改）
 
 ### 交易研究員
-- [x] A 名下文件的舉例數字與用語改成與實際帳戶無關（D-505 ④、D-506 ③）— agents/trading/capital_scale/ 三份、drill_nolist 的假帳戶；結論與規則不變；稽核部已核（99b8e8ed6）；會議彙整一列改措辭，待核
+- [x] A 名下文件的舉例數字與用語改成與實際帳戶無關（D-505 ④、D-506 ③）— agents/trading/capital_scale/ 三份、drill_nolist 的假帳戶；結論與規則不變；稽核部已核（99b8e8ed6）；會議彙整兩列改措辭，稽核部已核
 - [ ] A 部分公司延長營收期限：給產品擁有者的一頁 agents/trading/2027-01/PARTIAL_DELAY_FOR_OWNER.md（D-500 ④），待稽核部核後總監問；他回覆前 1/12 照第四個交出條件不交表。換股流程「只有部分公司延長：報總監決定」一句，和寫入代理人同一版改（01-06 前）
 - [x] A 出不了名單的月份：紀錄、連續示警、健康表一列、部分公司延長期限要看的事實、網站草稿（總監 12-28 派工；1/6 前）— agents/strategy_monthly_check/no_list/README.md，稽核部已核（no_list_log.py 99502e546f64）；下單步驟那兩個缺口等產品擁有者，不寫
 - [x] A 確認題 11.2 自查：每月成績單不算、attrib.py 會算 — governance/GOV07c_112_SELFCHECK_TRADING.md，稽核部已核（f9b5bcbff）
