@@ -12,9 +12,9 @@ C4-D 開放資料工具 2026-12-30（三）切換：總監當天照做的步驟
 | 12-29、12-30 早上 | 08:15 舊程序（舊補試時刻）、08:52 留底照常 | — |
 | 12-30 09:30 | **核停止條件**：貼第四節 A | 印「可以切換」才往下。印「不切換」→ 走第二節 |
 | 09:35 | **開工前核對**：貼第四節 B | 全部 OK、兩個資料夾都不存在、合併計數 0 0 |
-| 09:40 | 用 get_trigger 讀五支排程加 21:35 每日快照，共六支，把名稱、cron、提示全文、啟用狀態原樣存成 agents/c4d/ops/SCHED_BEFORE_2026-12-30.txt（先 mkdir -p agents/c4d/ops） | 六支都有。編號見第三節 |
+| 09:40 | 用 get_trigger 讀第三節表列的七支排程，把名稱、cron、提示全文、啟用狀態原樣存成 agents/c4d/ops/SCHED_BEFORE_2026-12-30.txt（先 mkdir -p agents/c4d/ops） | 七支都有 |
 | 09:50 | **換 RUNBOOK**：貼第四節 C，會核雜湊並提交推送 | 印「RUNBOOK 換好」；不符就停，不要改排程 |
-| 10:00～10:20 | **改排程**：照第三節的表，六支中改五支 | 其他字、ID、啟用狀態不動 |
+| 10:00～10:20 | **改排程**：照第三節的表，七支中改五支 | 其他字、ID、啟用狀態不動 |
 | 10:25 | 用 get_trigger 逐支讀回，和提示 A／B／C 逐字比 | 逐字相同；三支都查得到「autostash」；cron 如第三節 |
 | 10:30 | 記 RUN_LOG（第四節 D）、記決策列（上線時刻、RUNBOOK 新雜湊、改了哪五支） | — |
 | **18:15** | **最後期限**。前面任一步沒做完 → 全部照 SCHED_BEFORE 改回，走第二節。**不得只切一半** | — |
@@ -48,6 +48,7 @@ C4-D 開放資料工具 2026-12-30（三）切換：總監當天照做的步驟
 | trig_01AJ7stUCwhYAeDBuT8wvTJ1（21:30 留底） | 提示不改 | CRON_TZ=Asia/Taipei 50 21 * * 1-5 |
 | trig_01WYjGwdN6wwxVC1UYALE5e1（21:35 每日快照） | 只換第 3 點，新文字如下 | 不變 |
 | trig_01U4iXCuf7GrXF6gssmvcog4（08:52 留底） | **不改**，只存進 SCHED_BEFORE | 不變 |
+| trig_01TFCnkR2KUks4B738CGM4RJ（19:05 留底） | **不改**，只存進 SCHED_BEFORE | 不變 |
 
   提示 A／B／C 全文在 OPENAPI_GOLIVE_STEPS.txt 第二節，貼「C4-D 處置名單前推時段…」那一行到「【提示 X 完】」前一行。
 
@@ -56,7 +57,7 @@ C4-D 開放資料工具 2026-12-30（三）切換：總監當天照做的步驟
 
 四、指令
 ----------------------------------------------------------------------------------------------------------
-【A 停止條件】12-29、12-30 的留底，上市任一次不是 200 就不切換。12-29 應有 08:52、19:05、21:30 三次，12-30 應有 08:52 一次。
+【A 停止條件】12-29、12-30 的留底，上市處置名單（twse_punish）任一次不是 200 就不切換。同一站的其他項被擋：報總監，不自動擋切換（稽核部定）。12-29 應有 08:52、19:05、21:30 三次，12-30 應有 08:52 一次。
 $PY -c "
 import csv
 R=[r for r in csv.DictReader(open('agents/c4d/disp_openapi/MANIFEST.csv')) if r['name']=='twse_punish']
@@ -92,7 +93,7 @@ print('MODE',open(P+'MODE').read().strip()[:60])
 for r in [json.loads(l) for l in open(P+'runs.jsonl')][-6:]: print(r['slot_key'],r['market'],r['status'],r.get('http'),'列數',r.get('n_rows'),'請求',r['requested'])
 last={}
 for r in csv.DictReader(open(P+'coverage.csv')): last[r['market'],r['tpe_date']]=r
-for k in sorted(last)[-4:]: print(k,'gap_type',last[k]['gap_type'],'obs_gap_run',last[k]['obs_gap_run'])"
+for k in sorted(last,key=lambda k:(k[1],k[0]))[-4:]: print(k,'gap_type',last[k]['gap_type'],'obs_gap_run',last[k]['obs_gap_run'])"
 git ls-files agents/c4d/disp_openapi_pipeline/.state      # 只能有 attempts.json、slot_runs.json
 
 五、1/7、1/13 早上舊工具備援（D-396 ④ (二)、D-493 ④；切換了才要排）
@@ -107,7 +108,7 @@ git ls-files agents/c4d/disp_openapi_pipeline/.state      # 只能有 attempts.j
 「C4-D 舊工具備援：<日期> 08:15 時段（單次；D-396 ④ (二)、D-493 ④）。只當備援，不算正式管道。正常不發訊息。
 在 /home/user/-/research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
 1. 跑 agents/c4d/tools/RUNBOOK.txt 第一節的 IS_BD；回 9 就結束。
-2. 執行 agents/c4d/GOLIVE_20261230.txt 第五節【首次】那一段。結束後立刻做第 4 步。
+2. 把 agents/c4d/GOLIVE_20261230.txt 第五節【首次】那一段放**背景**執行，等待時不佔住工作階段；08:18 的短表與 08:20 前的通知照時間先做，不等它。印「錯誤」就立刻報總監。背景跑完後立刻做第 4 步。
 3. 只有證交所回 307 才補試：把同一節【補試】那一段放背景執行，等待時不佔住工作階段。發出後不論成敗立刻做第 4 步，再跑同一段；印 STOP 或「不發」就結束；印「錯誤」就立刻報總監。最多 3 次，最晚 08:48。403／429／挑戰頁就不再試。
 4. 提交：git add -- agents/c4d/disp_pipeline；git commit --only -- agents/c4d/disp_pipeline（訊息「C4-D 舊工具備援 <日期> 08:15」加當時系統提示的署名行）；推送被拒用 git pull --rebase --autostash origin claude/trusting-thompson-f9wa47 後再推，最多 4 次；不 merge、不 amend、不 force、不得 add -A。
 5. 上市有抓到新的一份，就重跑 agents/data_ops/RUNBOOK_2027-01-12.md 第 13 段的比對；結果和先前不同才通知產品擁有者。
