@@ -64,7 +64,9 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [x] A 12-28 例會待裁決表 agents/meetings/2026-12-28/RULING_SHEET.md r2 — 稽核部必改 8 處已改，待核差異；核過後總監逐項裁決，治理組再出 MINUTES.md
+- [x] A 12-28 例會待裁決表 agents/meetings/2026-12-28/RULING_SHEET.md r2 — 稽核部已核（70b0dd1a8）
+- [ ] A 12-28 例會紀錄 agents/meetings/2026-12-28/MINUTES.md：等總監逐項裁決後寫
+- [ ] A 01-13 前備好 01-14 最後入帳、01-22 登記列兩支入帳程式並送稽核部核；當天才有的雜湊與帳尾執行時帶入、程式自己核對
 - [x] B 前推健康檢查表規格：C4-D 切換後改讀新目錄、時段與 W53 分段（D-493）— governance/FORWARD_LINES_HEALTH_SPEC.txt 第七節，稽核部已核（b8db42b29）
 - [x] A C4-D 候選稿 v2.9：選定開放資料管道（D-493）— agents/c4d/PREREG_v2.9_CANDIDATE.txt，稽核部已核（b8db42b29）；定版前一起改兩處已核過的過時狀態字；12-30 沒切換即作廢，退回 v2.8.1
 - [x] A 處置名單補試時刻能不能改（D-421 ②）— governance/C4D_RETRY_TIMING_OPINION.txt r1，稽核部已核（2c2bb4f49）；D-491 已記，12-31 08:15 起生效；1/6 前同步 RUNBOOK、排程、換股流程、演練腳本、指令表第 13 段
