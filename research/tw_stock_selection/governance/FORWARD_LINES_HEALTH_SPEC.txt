@@ -130,9 +130,15 @@ r1→r2 對照：
 | NEW-10 | NEW-10 新制後評估 | 一次性（到期執行） | run_log.txt 只看 git 提交時間（第二節 5） | 否 | 3 個月窗最早 2027-03-07 | 同左；6 個月窗最早 2027-06-07 | 策略研究員 |
 | S158 | S158 前推（只記錄） | 每月 | monitor_log.csv 只取 rev_month、sig_date、status、data_sha、code_sha | 否 | 下一個訊號日（第一張表填） | 無判定（只記錄） | 資料組 |
 
-表末另附兩列。它們不是前推線，但屬同一種「靜默停掉」的風險：
+表末另附三列〔2026-12-28 增「每月名單」，總監派工；待稽核部核〕。它們不是前推線，但屬同一種「靜默停掉」的風險：
 - 每日回測檢查（agents/audit_daily；只取結束狀態與日期）；
-- 兩來源比對與盤後選股表（daily_source_check、make_screener）。
+- 兩來源比對與盤後選股表（daily_source_check、make_screener）；
+- **每月名單**（agents/strategy_monthly_check/no_list/NO_LIST_LOG.csv；只取第七節所列欄位）。頻率每月；下次該執行日＝下一個出名單日（2027-01-12）；負責職位資料組，填表人照第六節迴避，由稽核部填。
+  燈號（和每月檢核 X8 對齊，看的是「有沒有照規則跑完」，不是賺不賺）：
+  - 綠：出名單日當晚有那個月的列，名單有出、下單表有交出，且已推送。
+  - 紅：出名單日過了卻沒有那個月的列（整個流程可能沒啟動），或沒有推送；下單表沒交出也是紅，寫原因與連續幾個月。
+  - 未到期：本週沒有出名單日。前一個出名單日的紅燈，換股完成或下一個月交出以前，每週照寫在「缺失與原因」。
+  - 記「延後」（全體公司延長期限）的，寫新的出名單日，不亮燈。
 
 ==========================================================================================================
 六、誰填、何時填、填在哪
@@ -165,6 +171,8 @@ r1→r2 對照：
   - 每日回測檢查（agents/audit_daily/log.csv）只取 date、result；
   - 兩來源比對（source_check_log.csv）只取 date、official_status；
   - 盤後選股表只看提交時間。
+  - 每月名單：python3 -I -B -c "import csv,sys; w=csv.writer(sys.stdout); [w.writerow([r[k] for k in ('月份','原定出名單日','記錄時間','名單狀態','下單表交出','原因')]) for r in csv.DictReader(open('agents/strategy_monthly_check/no_list/NO_LIST_LOG.csv',encoding='utf-8-sig'))]"
+    連續幾個月：python3 -I -B agents/strategy_monthly_check/no_list/no_list_log.py status --log agents/strategy_monthly_check/no_list/NO_LIST_LOG.csv --month <月份>
   - C4-B 的執行紀錄、GOV07c 的 fwd_archive 與 fwd_prefix 結果，在本節列出指令以前只看提交時間；
   - C4-D 的欄名在資料組補上、稽核部看過以前，也照只看提交時間。（2026-12-26 已補上，見本節 C4-D 條。）
 - S158：`python3 -I -B -c "import csv,sys; w=csv.writer(sys.stdout); [w.writerow([r[k] for k in ('rev_month','sig_date','status','data_sha','code_sha')]) for r in csv.DictReader(open('agents/s158_monitor/monitor_log.csv',encoding='utf-8'))]"`
