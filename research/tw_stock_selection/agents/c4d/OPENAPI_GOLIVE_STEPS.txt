@@ -138,6 +138,7 @@ C4-D 處置名單前推時段（PREREG v2.2 14.1(1)；RUNBOOK 第十一輪）。
      agents/c4d/disp_openapi_pipeline/ 保留，不刪、不改、不手動補檔；RUN_LOG 記「暫停」與原因；通知資料組與 MON。
   B. 回到舊程序（只在總監另行裁定時；舊網頁端 2026-12-18 證交所 307、櫃買逾時，D-153／D-162，回退後仍可能取不到）：
      1. 以 agents/c4d/ops/SCHED_BEFORE_<D0>.txt 把三支 C4-D 排程的提示、cron（trig_012Ax8Dn… 回 CRON_TZ=Asia/Taipei 30 23 * * 1-5）、名稱原樣改回，啟用；其中三支 C4-D 的第 3 點（補試時刻）改用 agents/data_ops/C4D_RETRY_SCHED_TEXT.txt（D-491），不用舊的固定時刻；21:35 每日快照的第 3 點也改回；
+        回退後，櫃買逾時或斷線不會補試（只有證交所 307 才補）；到 12-28 為止，櫃買網頁端 18:30 六次有四次失敗。所以回退期間臨時留底三支（08:52、19:05、21:30）不得停。
      2. cp agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt agents/c4d/tools/RUNBOOK.txt（sha 須回到 e3e8dc46…），commit＋push（推送規則同上：rebase-only、合併計數 0）；
      3. 臨時 21:50 那支可改回 21:30（新工具已停，不再同時刻）；
      4. disp_openapi_pipeline/ 保留為歷史；暫停或回退期間 coverage 會顯示的 pit_gap 列（若之後再恢復新工具）如何計入 8.6(d)：資料不足，須總監於恢復時記 DECISIONS（定版 2027-01-04 前者建議註記為上線前、不計入）。
