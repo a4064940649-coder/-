@@ -157,6 +157,7 @@
 |---|---|---|---|---|
 | `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4z9 | 草稿或參考（以 DECISIONS 為準） | 736116b63408 | — |
 | `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第五十四節 v0.4z9） | 草稿或參考（以 DECISIONS 為準） | 968c41b640f7 | — |
+| `governance/OWNER_CONFIRM_ONE_PAGE.md` | 給產品擁有者的十行白話頁（要不要驗證這套選股） | 待稽核部核 | f82dcf3f4e7e | — |
 | `governance/GOV07c_112_SELFCHECK_TRADING.md` | 確認題 11.2 自查：每月成績單、實盤歸因（交易研究員） | 稽核部已核 | b19e39e3f1fd | — |
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | c2afd893558d |  |
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
