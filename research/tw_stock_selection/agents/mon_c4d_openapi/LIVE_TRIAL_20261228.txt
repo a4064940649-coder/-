@@ -1,0 +1,43 @@
+C4-D 開放資料第三次試窗 第 1 次（D-322、D-323 附錄 A）— 2026-12-28 台北 09:10:05
+工具 c4d_disp_openapi.py sha256 開頭 bde5caf67b93；c4d_disp_verify_openapi.py 5dd8a3eb3e12；c4d_disp_fetch.py 05e2b3e77d09（三支與 12-21 試跑時相同）
+計畫 agents/c4d/OPENAPI_LIVE_TRIAL_PLAN.txt 11fd1ee6aace；比對程式 agents/c4d/openapi_trial3_compare.py 08a04ce570a8
+試跑目錄 agents/mon_c4d_openapi/live_trial_20261228（已列入 .git/info/exclude，不進版控）
+前置（09:06 前完成）：IS_BD 0；試跑目錄與 agents/c4d/disp_openapi_pipeline 事前皆不存在；同日 snap.sh 0852 已於 08:53 結束（四項 200，已提交）。
+執行：--init-mode forward_openapi 後於 09:10:05 前景跑一次 --slot 08:15，不重試、不補跑。
+結果：結束碼 0。twse ok 2 列、新鍵 2、vanished 0；tpex ok 12 列、新鍵 12、vanished 0；實際請求 2 次。
+比對程式結束碼 0，判定「通過（本窗）」。輸出全文如下：
+----
+PASS C1 實際請求數 2（應為 2：本窗兩站各 1）
+PASS C1 08:15 twse：status=ok http=200 curl_rc=0
+PASS C1 08:15 tpex：status=ok http=200 curl_rc=0
+PASS C1 無 refused_duplicate／blocked 紀錄
+PASS C2 主機與 URL 只含兩個白名單端點
+PASS C3 runs.jsonl gap_prev_start_s 最小 3.20 秒（≥ 3.2）
+PASS C4 08:15 twse 台北 2026-12-28 09:10:05 在試跑窗 09:10～09:21
+PASS C4 08:15 tpex 台北 2026-12-28 09:10:08 在試跑窗 09:10～09:21
+PASS C4 與同日 snap.sh 啟動時刻最小距離 17.3 分（≥ 10 分）
+PASS C4 與同日舊工具 www.tpex.org.tw 請求最小距離 無紀錄（≥ 1 分；同主機相鄰請求 ≥ 3.2 秒）
+PASS C5 08:15 twse raw 本文 sha 與 .sha256、runs 相符
+PASS C5 08:15 tpex raw 本文 sha 與 .sha256、runs 相符
+PASS C7 正式目錄 agents/c4d/disp_openapi_pipeline 不存在（未寫入）
+PASS C6 08:15 twse vs snap.sh 台北 08:52：本文相同、鍵數 2/2、只在試跑 0（公告日 []）、只在 snap.sh 0（公告日 []）
+PASS C6 08:15 tpex vs snap.sh 台北 08:52：本文相同、鍵數 12/12、只在試跑 0（公告日 []）、只在 snap.sh 0（公告日 []）
+| 台北日｜時段 | 市場 | 首次 | 請求數 | 各結果 | 重複觸發被拒 | 當日硬擋／上限未請求 |
+| 2026-12-28|08:15 | tpex | ok（HTTP 200） | 1 | ok（HTTP 200）×1 | 0 | 0 |
+| 2026-12-28|08:15 | twse | ok（HTTP 200） | 1 | ok（HTTP 200）×1 | 0 | 0 |
+coverage 摘要（forward_openapi；台北日 2026-12-24～2026-12-28；來源 agents/mon_c4d_openapi/live_trial_20261228/coverage.csv）
+[twse] 交易日列 1；gap_type pit_gap×1；pit_gap 1 日（2026-12-24）；最長 obs_gap_run 1；api_lag 0；內容同前一窗 0 日（不是缺口）；vanished 0；unfetched 0
+  重算比對：不一致 0；紀錄停在 pending、重算已結束 0；重算有、紀錄無 0
+[tpex] 交易日列 1；gap_type pit_gap×1；pit_gap 1 日（2026-12-24）；最長 obs_gap_run 1；api_lag 0；內容同前一窗 0 日（不是缺口）；vanished 0；unfetched 0
+  重算比對：不一致 0；紀錄停在 pending、重算已結束 0；重算有、紀錄無 0
+
+PASS C8 c4d_disp_verify_openapi --summary --coverage（試跑目錄）rc=0、重算不一致 0
+NOTE C8：本窗在 09:00 之後才取得，試跑目錄的前一交易日在 coverage 顯示 pit_gap，屬預期結果，不判（附錄 A4）
+
+
+判定：通過（本窗）
+----
+合成通過規則（附錄 A3）：(a) 12-21 的 18:30、21:30 兩窗已通過（LIVE_TRIAL_20261221.txt）；(b) 本窗比對程式 rc 0；(c) 三支雜湊與 12-21 相同。三件成立，待稽核部覆核。
+結論用語（D-322 ③）：只能寫「工具在真實網路上可用」，不得寫「08:15 時段可靠」。
+所有試窗照實列出：12-21 08:15 未試跑；12-21 18:30、21:30 通過；12-22 08:15 不成立（早 31 秒）；12-23、12-24 08:15 不成立（櫃買 HTTP 525）；12-28 09:10 通過。
+12-29、12-30 的第 2、3 次依附錄 A1 不再進行。
