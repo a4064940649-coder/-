@@ -30,7 +30,8 @@
 ```bash
 source /tmp/claude-0/ops0112/env.sh
 N=$A/strategy_monthly_check/no_list; LOG=$N/NO_LIST_LOG.csv      # 演練時改成：cp $LOG $W/nl.csv; LOG=$W/nl.csv
-python3 -I -B $N/no_list_log.py add --log $LOG --month $M --sig $SIG --list-json $L/$M.json --delivered 是      # 沒交：--delivered 否 --reason 資料不足
+DELIVERED=""      # 當場填：交了寫 --delivered 是；沒交寫 --delivered 否 --reason 資料不足。空白時程式會停，不會誤記成有交
+python3 -I -B $N/no_list_log.py add --log $LOG --month $M --sig $SIG --list-json $L/$M.json $DELIVERED
 python3 -I -B $N/no_list_log.py status --log $LOG --month $M; echo "結束碼 $?"
 ```
 
