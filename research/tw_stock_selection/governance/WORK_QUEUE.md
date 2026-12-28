@@ -69,6 +69,7 @@
 - [ ] C S158b 規格 2027-02 例會再提（D-494 ⑫；現在不立）
 - [ ] A S-ROUND100 湊整股數回測（D-470、D-471；優先）：登記 v2 agents/s_round100/PREREG.txt（23e339f35dbb）、程式與測試已定版並入帳；檢查 (c) 照 D-473 改好、真實資料檢查與對照組全過，稽核部已核；兩邊結果相符（MON 第二十三節）；白話報告 agents/docs_index/ROUND100_RESULT_PLAIN.md 與附表稽核部已核（3 句照改，待對雜湊），等產品擁有者決定
 - [ ] C N07b：**擱置，沒有任何成績**（D-485）；四個恢復條件與檔案現況見 agents/n07b_bear_contra_cap/STATUS.md 第零節；擱置期間不重鎖、不執行、不算任何真實報酬
+- [ ] B 出不了名單的月份會怎樣（白話一頁，只寫現況與缺口）：agents/strategy_monthly_check/NO_LIST_MONTH_PLAIN.md r1，待稽核部核
 - [ ] B 每月檢核 X1～X8 第一次照表執行（1/12～1/13 換股時；X1 由獨立複核做）— 填表用 agents/strategy_monthly_check/CHECK_2027-01.md 已備
 - [ ] C 新方向：每週最多一題，先檢索、先寫事前登記（2026 第 53 週已交：降低超額波動，結論不提題，agents/strategy_monthly_check/NEW_DIRECTION_2026W53.md，治理組、稽核部都同意不提題；下一次 2027 第 1 週）
 - [ ] B 警戒線用 2008 年起資料重驗誤報率（D-443 ③）：登記草稿 r3、程式、測試稽核部全部核過；登記已定版（PREREG.txt fb46dd602424，D-461 ③，稽核部已核；此檔不得再改字）；未執行；試驗數治理組已核 +0 — agents/long_s27b_alerts/PREREG_DRAFT.txt；門檻不動；執行排在確認題登記完成、帳本解凍之後（D-445 ④），另記決策列（理由：白話第 4 題，LONG-S27 寫明沒重算）
