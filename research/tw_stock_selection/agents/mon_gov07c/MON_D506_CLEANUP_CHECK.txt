@@ -39,3 +39,14 @@
 六、會議彙整兩行（commit 6da069303）
  MEETING_PACK.md 477a84346743 第 48、531 行：通過，必改 0 處。只改措辭，和現行決策列相符。
  agents/r2008_full/CAPCHECK_FULL_SIGNOFF.txt 第 86 行：不是同一類。它講的是研究帳戶變大以後的情形，沒有把規模說成產品擁有者的，不用處理。
+
+七、test_owner_tools.py 不再印帳戶數字（commit 725f38d2a）
+ test_owner_tools.py e2b4369af356、xq_scripts/site/state/README.md c29b5d2d7ae2：**通過，必改 0 處，可以恢復使用，輸出仍不得貼出。**
+ 只改第 140 行的說明文字，檢查條件沒動。整支會碰正式帳戶的地方，只有那裡與前後的檔案雜湊比對，正常時都不印內容。
+ 正式倉庫設唯讀、斷網實跑一次：49 項通過、0 項失敗、結束碼 0。輸出只存暫存，我只看了計數與那一行。
+ 帳戶檔本身有錯時（例如現金是負的），owner_orders.py 的錯誤訊息會帶出那個數字，好讓人修；不改，照 README 不貼出即可。
+
+八、三份索引（commit 896b92546；D-507 ②）
+ RESEARCH_SUMMARY_PLAIN.md 1f1bdf35ae82、RESEARCH_INDEX.md 8c1ddce37060、INDEX_ISSUES.md c286ea269515：**通過，必改 0 處。**
+ 多改的十幾行是同一件事，都符合 D-507 ②；資金掃描的結果仍查得到出處（D-387、D-391）。
+ 另兩份已交給產品擁有者的檔：RESEARCH_QUESTIONS_PLAIN.md 第 54 行、DRAWDOWN_ATTEMPTS_PLAIN.md 第 18 行，都沒有寫出他的回覆，只是過時。建議現在不改，保留當時交出的版本；下次出新版時改成「N07b 擱置，沒有任何成績」。
