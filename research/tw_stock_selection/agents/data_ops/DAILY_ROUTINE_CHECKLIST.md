@@ -4,9 +4,9 @@
   - xq_scripts/site/state/README.md：指令以它為準；
   - xq_scripts/README.md；
   - 各程式的檔頭：update_daily.py、daily_source_check.py、make_thermo.py、build_site_data.py、preview_today.py、make_screener.py、make_guide.py、daily_check.py、ky_alert_check.py。
-- 每日例行第一步「官方日 K 倉庫更新」寫在 o_forward_infra_live/daily_step0.sh，屬禁讀，資料組沒有讀內容，只照 state/README.md 的寫法列出。
+- 〔2026-12-29 更正，D-512〕這份清單原本把「官方日 K 倉庫更新」寫成由 daily_step0.sh 做，**是錯的**：那支更新的是另外兩份複本，不碰 `<tsd>`。現在分成第 1 步與第 1b 步。
 - 佔位符：
-  - `<tsd>`＝**第 1 步剛更新過的那一份**官方日 K 暫存 clone（目前是 /tmp/claude-0/s/487935851133/scratchpad/tsd）。〔12-25 晚 MON 必改 1〕不要用 restore_env.sh 建在舊暫存路徑的那一份，裡面沒有月營收補充檔（data/mops/revenue_hist），拿它跑 KY 示警會「檢查失敗」。restore_env.sh 結尾也會印出這句提醒；
+  - `<tsd>`＝**第 1b 步剛更新過的那一份**官方日 K 暫存 clone（目前是 /tmp/claude-0/s/487935851133/scratchpad/tsd）。〔12-25 晚 MON 必改 1〕不要用 restore_env.sh 建在舊暫存路徑的那一份，裡面沒有月營收補充檔（data/mops/revenue_hist），拿它跑 KY 示警會「檢查失敗」。restore_env.sh 結尾也會印出這句提醒；
   - `<raw>`＝research/tw_stock_selection/raw/jb7k6295r7-bot_tw-stock-data；
   - `<今天>`＝YYYY-MM-DD；
   - `<訊號月>`＝最新一期已到齊營收的下一個月。
@@ -17,9 +17,10 @@
 | # | 步驟 | 指令 | 讀什麼 | 輸出（網站資料集） | 必做？ | 失敗時 | 連網 |
 |---|---|---|---|---|---|---|---|
 | 0 | 環境 | 容器被重置時先 `bash R/restore_env.sh`（state/README「容器被重置時」） | data_sources.txt、ext_vendor | — | 只在重置後 | 照 README；面板 N 不同屬已知 | github.com（clone 外部倉庫與上游） |
-| 1 | 官方日 K 倉庫更新 | daily_step0.sh（禁讀，內容未讀） | 上游 GitHub | `<tsd>` | 必做 | 〔MON 必改 2〕失敗，或資料最後一天沒有前進（休市日除外）：第 3、9、10 步照跑；第 2、4～8、11 步不跑、不上傳；回報第一行寫「日 K 未更新，網站停在 <日期>」 | github.com（jb7k6295r7-bot/tw-stock-data） |
+| 1 | 前推線第 0 步 | `bash R/agents/o_forward_infra_live/daily_step0.sh`（一天只能跑一次，D-431 ④） | 它自己的兩份複本（和 `<tsd>` 是不同的上游） | R/agents/live_tracking/main_forward（禁讀） | 必做 | **結束碼 0 不代表 `<tsd>` 已更新**：這支完全不碰 `<tsd>`（D-512；STEP0_CLONE_20261229.md）。失敗時照它印的訊息報總監，不影響第 1b 步以後 | github.com（stevenhsiehsheng-ctrl/tw-stock-screener、jonatw/finlab-txd）；每月 9～20 日另抓官方月營收 |
+| 1b | **官方日 K 倉庫更新**（2026-12-29 起；D-512 ④） | 貼本檔「第 1b 步」那一段 | 上游 GitHub | `<tsd>` | 必做，每天都做 | **先核是不是真的沒有新資料**：git -C <tsd> ls-remote origin refs/heads/main 的版本和 <tsd> 的 HEAD 不同，就是複本沒更新，照 RUNBOOK_2027-01-12.md 第 1 段更新一次，再往下做。版本相同才是上游沒更新；當天 14:00、19:15 各再看一次，有了就補跑第 2、4～8b、11 步；daily_step0.sh 不重跑。<br>還沒到前一個交易日以前：第 3、9、10 步照跑；第 2、4～8、8b、11 步不跑、不上傳；回報第一行寫「日 K 未更新，網站停在 <日期>」 | github.com（jb7k6295r7-bot/tw-stock-data） |
 | 2 | 自有資料快照 | `python3 -I -B R/raw/tsd_extra/update_daily.py <tsd>` | `<tsd>` 的 git 目錄表與新檔（git cat-file） | raw/tsd_extra/（進版控；不是網站資料集） | state/README 每日追加第 1 步 | 回 1＝有類別失敗，只記錄、不影響其他例行 | 不連網（只讀本機 clone） |
-| 3 | **兩來源比對** | `python3 -I -B R/agents/eng_official_second_source/daily_source_check.py --tsd <tsd>` | 官方月營收（上市、上櫃）、近 30 日 TWT49U；`<tsd>`；raw/twt49u | R/agents/audit_daily/source_check_log.csv（不是網站資料集） | **state/README 每日追加第 2 步** | 程式永遠回 0，任何被擋或失敗只寫紀錄。不要另外手動 curl 官方網站：證交所主站一天第 4 次請求就會被擋 | **連網，每次 3 個請求**：openapi.twse.com.tw（t187ap05_L 上市營收）、www.tpex.org.tw（mopsfin_t187ap05_O 上櫃營收）、www.twse.com.tw（TWT49U）。照 D-278，遇 403、429、3xx 就停該站、不重試 |
+| 3 | **兩來源比對** | `python3 -I -B R/agents/eng_official_second_source/daily_source_check.py --tsd <tsd>` | 官方月營收（上市、上櫃）、近 30 日 TWT49U；`<tsd>`；raw/twt49u | R/agents/audit_daily/source_check_log.csv（不是網站資料集） | **state/README 每日追加第 2 步** | 程式永遠回 0，任何被擋或失敗只寫紀錄。不要另外手動 curl 官方網站：證交所主站一天第 4 次請求就會被擋 | **連網，每次 3 個請求**：openapi.twse.com.tw（t187ap05_L 上市營收）、www.tpex.org.tw（mopsfin_t187ap05_O 上櫃營收）、www.twse.com.tw（TWT49U）。照 D-278，遇 403、429、3xx 就停該站、不重試。<br>**2027-01-07、2027-01-13 兩天早上，指令最後加 `--no-fetch`**（D-512 ⑤）：把證交所主站留給 08:17 的處置名單。程式沒有只停一發的選項，所以那天三發都不連；紀錄會寫「未連網」，正常，不補跑。其他日子照舊 |
 | 4 | 環境溫度計 | `python3 -I -B X/make_thermo.py X/data/thermo.json <tsd> --check <暫存檔>` | `<tsd>`、`<raw>`、raw/twt49u、S83 研究存檔 | thermo | 必做（每日追加第 3 步；--reduce-fix 不帶） | rows 有變才上傳 | 不連網 |
 | 4b | **補做結算**（只有前一個交易日是下單日、當天還沒結算時才做；D-509） | `python3 -I -B R/agents/data_ops/settle_gate.py --month <名單月> --exec-date <下單日> && python3 -I -B X/monthly_rebalance.py settle --month <名單月> --tsd <tsd>` | R/agents/strategy_monthly_check/no_list/NO_LIST_LOG.csv 該月**最後一列**、當晚的名單檔、`<tsd>` | 段落表、換股後持股檔與現金檔（不是網站資料集；第 5 步會讀） | 有補做時才做；**前半沒有過，後半不得跑** | 「否」：不結算，永遠不補。「延後」：原日期不結算，新的下單日有交表才照新日期結算。**沒有這一列**：先查前一晚的交表訊息，23:30 前有交 → 補記、稽核部核過才結算；查不到 → 當成沒有交出。三種都不用 `--force`。「是」但記得太晚（記在出名單日隔天 00:00 以後；或同一個出名單日先記「否」、23:30 以後才改成「是」），或名單檔不見、和紀錄不同、日期對不起來：不跑，報總監。原因：settle 找不到當晚名單時不會停，會自己重算一份照樣換股 | 不連網 |
 | 5 | 網站資料 | `python3 -I -B X/build_site_data.py <月份 csv> <策略持股 csv> <月份 json> X/profit.json <今天> <下次訊號日> <下次執行日> X/data <tsd> X/state/segments.csv -`（state/README「網站資料」） | 名單 R/agents/s18_live_list/lists/（**沒交表的月份仍用上個月的名單檔**）、profit.json、`<tsd>`、段落表 | status、actions、holdings、nav、yearly、top20、risk、live、trades 等 | 必做 | 合計列總資產對不上就報錯、不寫檔 | 不連網 |
@@ -30,6 +31,24 @@
 | 9 | 每日回測檢查 | `python3 -I -B R/agents/audit_daily/daily_check.py <今天>` | 正式管線（複製到暫存執行）、navs_official.csv.gz、status、live | R/agents/audit_daily/log.csv | 必做（每日追加第 4 步） | 五項數字（2019 起年化 48.86、全期年化 34.46、20 條中位數 46.42、已出場 381 筆、總筆數 389）與逐日淨值差 0 才是判準；N、reduce_info、exright_info 不同視為通過（產品擁有者 12-01、12-05 決定） | 不連網 |
 | 10 | 磁碟 | `df -h /home/user` | — | — | 必做（每日追加第 5 步） | 可用空間 < 1 GB 時，回報第一行提醒 | — |
 | 11 | **KY 示警（12-26 起加入，接法見第四節）** | `python3 -I -B R/agents/data_ops/ky_alert_check.py <今天> R/agents/s18_live_list/lists/<名單月>.json <暫存>/ky_alert_<今天>.json --repo <raw> --repo <tsd>` | 名單 json、基底營收檔、`<tsd>` 的 data/mops/revenue_hist、官方終止上市清單 | R/agents/data_ops/ky_alert_log.csv（不是網站資料集） | 必做（D-385 ③；12-26 起） | 〔MON 必改 4〕平日：0 寫「KY：無示警」；10 回報第一行寫明內容；1 回報第一行寫「KY：檢查失敗」加原因，修好當天重跑。**訊號日：10 或 1 時下單表先不交**（10 問總監；1 修好重跑到 0）。不影響其他步驟 | 不連網 |
+
+### 第 1b 步：更新並核對日 K 複本（約 10 秒；連 GitHub；每天第 1 步之後都貼）
+
+```bash
+T=/tmp/claude-0/s/487935851133/scratchpad/tsd; CAL=/home/user/-/research/tw_stock_selection/agents/c4b/calendar/trading_days_2027_v20261226.txt
+G="git -C $T -c gc.auto=0 -c fetch.negotiationAlgorithm=noop"
+A=$($G ls-remote origin refs/heads/main | cut -f1); B=$(git -C $T rev-parse HEAD)
+if [ -z "$A" ]; then echo "連不上上游"; elif [ "$A" = "$B" ]; then echo "版本相同，不用更新"; else $G fetch -q --no-tags --depth=1 origin main && $G update-ref refs/heads/main refs/remotes/origin/main; echo "更新結束碼 $?"; fi
+B=$(git -C $T rev-parse HEAD); L=$(git -C $T ls-tree --name-only HEAD data/universe/daily/ | grep -oE '20[0-9-]{8}\.csv$' | sort | tail -1); L=${L%.csv}
+TD=$(TZ=Asia/Taipei date +%F); W=$({ printf '2026-12-%s\n' 28 29 30 31; grep -oE '^20[0-9]{2}-[0-9]{2}-[0-9]{2}' $CAL; } | awk -v d=$TD '$1<d' | tail -1)
+echo "複本 ${B:0:8}，上游 ${A:0:8}；日 K 最後一天 $L，前一個交易日 $W"
+[ -n "$A" ] && [ -n "$W" ] && [ "$A" = "$B" ] && [ ! "$L" \< "$W" ] && echo 過 || echo 不過
+```
+
+- **算通過**：印「過」（複本和上游同一版，而且日 K 最後一天不早於前一個交易日）。過了才做第 2 步以後。
+- **印「版本相同」但日 K 不夠新**：上游真的還沒更新。先做第 3、9、10 步，網站不更新；當天 14:00、19:15 各再貼一次，過了就補跑。
+- **補跑**：只做第 2、4～8b、11 步並上傳；第 3 步當天已連過網、第 9 步當天已 PASS，都不重跑；**daily_step0.sh 不重跑**。08:00～08:50、18:15～19:10 不跑。
+- 連不上、更新結束碼不是 0：隔 10 分鐘再貼一次；還是不行就報總監，照「不夠新」處理。
 
 - 上傳網站資料集的方式照 state/README 末段（網站資料庫文件，帶 if_version），本清單不涉及。
 - 換股日另照 eng_official_second_source/FINDINGS.md「換股日時程」，以及 1/13 的 REBALANCE_0113_CHECKLIST_r3a.md。
@@ -69,10 +88,10 @@
 
 ## 四、KY 示警接入每日例行（12-25 晚定稿；依 MON_DAILY_CHECKLIST_REVIEW.txt，commit eb8ceabb）
 
-- **位置**：第 6 步（每日試算）之後、第 7 步之前。它只需要第 1 步的 `<tsd>` 和名單檔。第 1 步失敗時不跑。
+- **位置**：第 6 步（每日試算）之後、第 7 步之前。它只需要第 1b 步的 `<tsd>` 和名單檔。第 1b 步沒有過時不跑。
 - **指令**：`python3 -I -B R/agents/data_ops/ky_alert_check.py <今天> R/agents/s18_live_list/lists/<名單月>.json <暫存>/ky_alert_<今天>.json --repo <raw> --repo <tsd>`
   - `<名單月>`：平日用最近一期正式名單，現在是 2026-12。1/12 名單產生後改用 2027-01。月初新名單還沒出來時沿用上個月的，不算失敗。
-  - `<tsd>`：第 1 步剛更新的那一份（見上方佔位符說明）。
+  - `<tsd>`：第 1b 步剛更新的那一份（見上方佔位符說明）。
 - **輸出**：
   - 明細 json 寫到暫存，`<暫存>/ky_alert_<今天>.json`，不進版控、不上網站；
   - 每次一列記到 R/agents/data_ops/ky_alert_log.csv（程式預設的 --log）。

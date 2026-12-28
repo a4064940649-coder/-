@@ -47,7 +47,7 @@
 ## 4. 網站資料每日更新與每日回測
 
 - **做什麼**：由「台股研究中心每日研究」排程的第 1～3 步執行。
-  - 先跑 daily_step0.sh；內容在 o_forward_infra_live，依規定未讀。
+  - 先跑 daily_step0.sh。〔2026-12-29 更正，D-512〕它更新的是前推線自己的兩份複本，**不更新官方日 K 暫存複本**；日 K 複本由每日清單第 1b 步另外更新。見 STEP0_CLONE_20261229.md。
   - 把官方日 K 倉庫只讀 fetch 到 scratchpad。
   - 跑 build_site_data.py、make_thermo.py --check、make_guide.py，把 13 個資料集上傳到網站。
   - 〔2026-12-28 更新，D-502〕另加 make_monthly.py。兩支都換成新版，會讀 NO_LIST_LOG.csv，沒交表的月份不列任何單：
