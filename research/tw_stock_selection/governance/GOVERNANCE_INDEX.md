@@ -304,7 +304,7 @@
 | `agents/trading/2027-01/REBALANCE_0113_CHECKLIST_r3e.md` | 1/12～1/13 流程 | 舊版，只供追溯 | 00cfc38feb08 | 取代 r3d |
 | `agents/trading/2027-01/FUNDING_PRIORITY_FOR_OWNER_r4.md` | 錢不夠時的兩題選項 | 已交產品擁有者，待回覆（1/8） | 25b9d0155825 | 取代 r3 |
 | `agents/trading/2027-01/OWNER_ONE_PAGE_0113.md` | 產品擁有者一頁 | **現行**（12-28 依 D-486、D-487 改，稽核部已核） | a9ea0e073a62 | — |
-| `agents/trading/2027-01/REHEARSAL_0107.md` | 1/7 整體演練腳本與分工 | **現行**（12-28 依 D-486、D-487 改，再照 D-491 改；稽核部已核 b5404db889f5，a8d5ba3ed；r5 照 D-493 改，稽核部已核 b8db42b29；r6 稽核部已核） | 1ad7b68b6666 | — |
+| `agents/trading/2027-01/REHEARSAL_0107.md` | 1/7 整體演練腳本與分工 | **現行**（12-28 依 D-486、D-487 改，再照 D-491 改；稽核部已核 b5404db889f5，a8d5ba3ed；r5 照 D-493 改，稽核部已核 b8db42b29；r6 稽核部已核） | b743559bf33b | — |
 
 ## 七、怎麼用這份索引
 - 要計試驗數：讀 MT_SPEC v1.3 第 2.7 節 → MT_SUPPLEMENT_v3 戊節 → 帳本前例（用 gov03_registry.tail() 讀帳尾）。
