@@ -89,7 +89,7 @@
 | `governance/CLOSE_R2008_FULL_DRAFT.txt` | R2008-FULL 結案列草稿 r2 | 已入帳＝帳本序 446（以帳本為準） | 592523872338 | — |
 | `governance/N04_CLOSE_PREREQ.txt` | N04 結案前置清單 r2 | 已結案＝帳本序 448（以帳本為準） | a0209b741da0 | — |
 | `governance/CLOSE_N04_DRAFT.txt` | N04 結案列與驗證窗補列草稿 | 已入帳＝帳本序 448；驗證窗補 8a 列 | 91d57b64a177 | — |
-| `governance/LEDGER_FREEZE_0115_DRAFT.txt` | 1/15 起帳本凍結決策列草稿 r4（照 D-494 ⑦：登記完成或 01-23 00:00 先到為準、不延長；不設格數門檻） | 草稿（稽核部核過後由總監另記生效列） | e46dfcebb57b | 取代 r2 7308a9082df2 |
+| `governance/LEDGER_FREEZE_0115_DRAFT.txt` | 1/15 起帳本凍結決策列草稿 r4（照 D-494 ⑦：登記完成或 01-23 00:00 先到為準、不延長；不設格數門檻） | **已生效**（D-495，2027-01-15 起；以決策列為準） | e46dfcebb57b | 取代 r2 7308a9082df2 |
 | `governance/CORR_LONG_EVOLUTION_DRAFT.txt` | LONG 演化線七題未計試驗數更正列草稿 r3 | 已入帳＝帳本序 449～455（D-414、D-415） | 627e7502892f | 取代 r1 594bf5073398、r2 24a10e3bfe9d |
 | `governance/CORR_LONG_OTHERS_DRAFT.txt` | LONG-S38、S51、S8、S57 未計試驗數更正列草稿 r1（列文由 CORR_LONG_OTHERS_append.py 產生） | 已入帳＝帳本序 456～459（D-427 ③） | 1ae8f57c2898 | — |
 | `governance/UNAUDITED_TRIALS_BACKLOG.txt` | 舊題（序 1～382）尚未盤點的試驗數清單與量級估計 r2（扣掉已入帳的 LONG 七題；剩餘 N_upper ＋900～＋2,900、正式 N ＋60～＋460，治理組估計） | 現行（只列不入帳） | 7961bec0182a | 取代 r1 2e1c5364f907 |
@@ -161,7 +161,7 @@
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 33a86a8ab091 | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 745585ffd2c5 | — |
 | `governance/WORK_QUEUE_ARCHIVE.md` | 工作佇列移出的已完成項目（每週） | 現行；只增列 | 19f9232720bc | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | 4ee1427cca0f | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
