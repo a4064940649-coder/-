@@ -1,0 +1,34 @@
+每日官方開放資料快照改到中午：排程文字草稿（資料組，2026-12-28；待稽核部核、總監記決策列才可改）
+==========================================================================================
+排程：trig_01WYjGwdN6wwxVC1UYALE5e1（現在是交易日 21:35）
+什麼時候改：12-30 切換完成並核過之後，最早 12-31 第一次中午跑。12-30 沒有切換就先不改，回頭改這份。
+改之前先把現行 cron 與提示全文存檔，才退得回去。
+
+一、cron
+  CRON_TZ=Asia/Taipei 50 11 * * 1-5
+
+二、第 3 點整段換成（12-30 切換時會先換一次，這裡是再換成中午版）
+「3. 看今天早上這兩站有沒有被擋，三個地方都看：
+   (a) agents/c4d/disp_openapi_pipeline/runs.jsonl 今天 slot 為 08:15 的列（market 是 twse 或 tpex）；
+   (b) agents/c4d/disp_openapi/MANIFEST.csv 今天 0852 的列；
+   (c) agents/audit_daily/source_check_log.csv 今天那列的 official_status（只看 twse、tpex 兩項；twt49u 是另一個主機，不看）。
+   twse＝openapi.twse.com.tw，tpex＝www.tpex.org.tw。
+   某站任何一處是被擋（403、429、任何 3xx、挑戰頁，或寫 hard_blocked、blocked），中午就不碰那一站；(a)(b) 都沒有那一站今天的列，也不碰。逾時、斷線、525 不算被擋，照跑。
+   不碰的時候，第 4 點的指令後面加上其餘端點的名稱：
+     不碰 tpex：bash agents/data_ops/openapi_daily_snap.sh twse_stock_day_all mops_rev_twse mops_rev_tpex
+     不碰 twse：bash agents/data_ops/openapi_daily_snap.sh tpex_daily_close tpex_exright_daily mops_rev_twse mops_rev_tpex
+     兩站都不碰：bash agents/data_ops/openapi_daily_snap.sh mops_rev_twse mops_rev_tpex
+   並在 commit 訊息記原因。」
+
+三、第 6 點整段換成
+「6. 12-31、01-04、01-05、01-06、01-07 各記一行到 agents/data_ops/OPENAPI_DAILY_SNAP.md 末，只記三件：櫃買收盤檔有沒有抓完整、傳了幾秒（tpex_daily_close 那列的 utc，減同一次存檔檔名前面的開始時刻）、除權息檔有沒有拿到。那天沒碰櫃買就寫沒碰與原因。5 天記完，第 6 點就不用再做。」
+
+四、其他各點不動
+  第 1、2、4、5 點與禁止事項逐字照舊；腳本不動（雜湊仍要以 f5cc02575d894f3a 開頭）；一天一次、失敗不重試、不補跑。
+
+五、5 天之後（稽核部定）
+  收盤檔 5 天都完整 → 留在中午。任何一天失敗 → 再談 TPEX_TRANSFER_CUTS_20261228.md 的選項 2～4，不自動加做。
+  5 天全成功只代表目前可用，不能寫成可靠。
+
+六、退回
+  把存檔的 cron 與提示全文貼回去。
