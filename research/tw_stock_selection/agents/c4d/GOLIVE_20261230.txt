@@ -1,0 +1,138 @@
+C4-D 開放資料工具 2026-12-30（三）切換：總監當天照做的步驟
+==========================================================================================================
+資料組　2026-12-28（台北）。依 D-493、MON_REVIEW_LIVE_TRIAL_20261228.txt 第四節；細節與提示全文在 agents/c4d/OPENAPI_GOLIVE_STEPS.txt（d243de70cfc3）。
+**這是草稿，稽核部核過才可以照做。** 排程只有總監能改。每個指令先貼：
+  cd /home/user/-/research/tw_stock_selection; export GIT_NO_LAZY_FETCH=1; PY="python3 -I -B"
+
+一、時刻表（台北）
+----------------------------------------------------------------------------------------------------------
+| 時刻 | 做什麼 | 怎麼算過；不過怎麼辦 |
+|---|---|---|
+| 12-29 收盤前 | 資料組、治理組、交易研究員交件；稽核部核 | 任一件 12-30 18:15 前沒核過 → 不切換，走第二節 |
+| 12-29、12-30 早上 | 08:15 舊程序（舊補試時刻）、08:52 留底照常 | — |
+| 12-30 09:30 | **核停止條件**：貼第四節 A | 印「可以切換」才往下。印「不切換」→ 走第二節 |
+| 09:35 | **開工前核對**：貼第四節 B | 全部 OK、兩個資料夾都不存在、合併計數 0 0 |
+| 09:40 | 用 get_trigger 讀五支排程加 21:35 每日快照，共六支，把名稱、cron、提示全文、啟用狀態原樣存成 agents/c4d/ops/SCHED_BEFORE_2026-12-30.txt（先 mkdir -p agents/c4d/ops） | 六支都有。編號見第三節 |
+| 09:50 | **換 RUNBOOK**：貼第四節 C，會核雜湊並提交推送 | 印「RUNBOOK 換好」；不符就停，不要改排程 |
+| 10:00～10:20 | **改排程**：照第三節的表，六支中改五支 | 其他字、ID、啟用狀態不動 |
+| 10:25 | 用 get_trigger 逐支讀回，和提示 A／B／C 逐字比 | 逐字相同；三支都查得到「autostash」；cron 如第三節 |
+| 10:30 | 記 RUN_LOG（第四節 D）、記決策列（上線時刻、RUNBOOK 新雜湊、改了哪五支） | — |
+| **18:15** | **最後期限**。前面任一步沒做完 → 全部照 SCHED_BEFORE 改回，走第二節。**不得只切一半** | — |
+| 18:30 | 新工具第一次正式執行（18:25～18:45 不做其他長工作） | — |
+| 18:40 | 核對：貼第四節 E | 兩市各 1 列、status ok；MODE 是 forward_openapi；鎖檔沒有進版控 |
+| 19:05 | 留底照跑 | — |
+| 21:30、21:40 | 新工具第二次；再貼第四節 E。櫃買 18:30、21:30 兩次都沒 ok → 當晚通知資料組與稽核部 | 同上 |
+| 21:35 | 每日官方開放資料快照（第 3 點已改看新工具） | — |
+| 21:50 | 留底（原 21:30） | — |
+| 12-31 08:15 | 新工具第三次 | — |
+| 12-31 08:25 | 核對：貼第四節 E，看上市 08:15 是不是 ok。**沒有 ok 或沒執行 → 09:00 前處理並通知**（D-493 ⑤） | 上市 ok；12-30 那天 gap_type 是 none（thin 照記） |
+| 12-31 白天 | 稽核部核兩窗：$PY agents/c4d/tools/c4d_disp_verify_openapi.py --from 2026-12-30 --to 2026-12-31 --summary --coverage | 重算不一致 0 |
+
+- 12-30 那天**不要**換 D-491 的補試文字（同樣三支排程）；它只留作回退與第五節備援。
+- 08:52、19:05、21:50 三支留底照跑到 1/13 換股完成，不停。
+- 切換後沒有 23:30 那一班，改成每個交易日 21:30。
+
+二、不切換時怎麼做（D-493 ⑥）
+----------------------------------------------------------------------------------------------------------
+  1. 12-30 18:30 時段做完後、12-31 08:00 前：三支排程的第 3 點換成 agents/data_ops/C4D_RETRY_SCHED_TEXT.txt（3c632742790e，稽核部核過的版本），其他不動。
+  2. 21:30 留底、21:35 快照都不動。RUNBOOK.txt 維持 e3e8dc46a431。
+  3. 記決策列：舊程序為唯一正式管道，之後不再安排上線。
+
+三、要改的排程（12-30 10:00～10:20）
+----------------------------------------------------------------------------------------------------------
+| 排程 | 改什麼 | cron |
+|---|---|---|
+| trig_019B4BZWaDJH2mQvEGVp52MN（08:15） | 提示整份換成「提示 A」 | 不變：CRON_TZ=Asia/Taipei 15 8 * * 1-5 |
+| trig_01Kd87qRs39a4nwxwU6SqUst（18:30） | 提示整份換成「提示 B」 | 不變：CRON_TZ=Asia/Taipei 30 18 * * 1-5 |
+| trig_012Ax8Dnk5qGr91CP2pM3CCA（23:30） | 提示整份換成「提示 C」；名稱改「C4-D 21:30 處置名單」 | CRON_TZ=Asia/Taipei 30 21 * * 1-5 |
+| trig_01AJ7stUCwhYAeDBuT8wvTJ1（21:30 留底） | 提示不改 | CRON_TZ=Asia/Taipei 50 21 * * 1-5 |
+| trig_01WYjGwdN6wwxVC1UYALE5e1（21:35 每日快照） | 只換第 3 點，新文字如下 | 不變 |
+| trig_01U4iXCuf7GrXF6gssmvcog4（08:52 留底） | **不改**，只存進 SCHED_BEFORE | 不變 |
+
+  提示 A／B／C 全文在 OPENAPI_GOLIVE_STEPS.txt 第二節，貼「C4-D 處置名單前推時段…」那一行到「【提示 X 完】」前一行。
+
+  21:35 每日快照第 3 點新文字：
+  「3. 看今天 21:30 的處置名單時段（agents/c4d/disp_openapi_pipeline/runs.jsonl 今天 slot 為 21:30 的列）：某主機的 status 不是 ok，今晚該主機不跑（照 agents/data_ops/OPENAPI_DAILY_SNAP.md 的做法只跑其餘端點），並在 commit 訊息記原因；沒有今天的列也當成沒有 ok。」
+
+四、指令
+----------------------------------------------------------------------------------------------------------
+【A 停止條件】12-29、12-30 的留底，上市任一次不是 200 就不切換。12-29 應有 08:52、19:05、21:30 三次，12-30 應有 08:52 一次。
+$PY -c "
+import csv
+R=[r for r in csv.DictReader(open('agents/c4d/disp_openapi/MANIFEST.csv')) if r['name']=='twse_punish']
+ok=True
+for d,tags in (('20261229',['0852','1905','2130']),('20261230',['0852'])):
+    for t in tags:
+        h=[r['http']+'/'+r['valid_json'] for r in R if r['utc'][:8]==d and r['tag']==t]; good=h==['200/1']; ok&=good; print(d,t,h or '沒有紀錄','OK' if good else '不過')
+print('可以切換' if ok else '不切換，走第二節')"
+
+【B 開工前核對】
+echo "e3e8dc46a431daebd9f6cf1b15932c686a7adfd088a9fc260fd10a64c4d430fe  agents/c4d/tools/RUNBOOK.txt
+ab7ad17fee49e539f83a8acc67c2c54628c5b6ca5bc31063d1e56ada03db3bcc  agents/c4d/tools/RUNBOOK_v2_DRAFT.txt
+bde5caf67b93bcc19a20cbefcc1fa3fa8d6b9440d15b77256a37480fc3c36024  agents/c4d/tools/c4d_disp_openapi.py
+5dd8a3eb3e129feb60fa840f22c478468cbc3e2b168120b741cd9fde58cd5e17  agents/c4d/tools/c4d_disp_verify_openapi.py" | sha256sum -c
+ls -d agents/c4d/disp_openapi_pipeline agents/c4d/ops 2>&1      # 兩個都要說不存在
+git rev-list --merges --count HEAD; git rev-list --merges --count origin/claude/trusting-thompson-f9wa47      # 都要是 0
+
+【C 換 RUNBOOK】（09:40 的 SCHED_BEFORE 存好才做）
+set -e; mkdir -p agents/c4d/ops; O=agents/c4d/ops/RUNBOOK_v1_before_2026-12-30.txt; [ ! -e $O ]; cp agents/c4d/tools/RUNBOOK.txt $O
+sed -e '1s/【草稿】RUNBOOK v2（第十一輪：處置名單改用官方開放資料 API）/RUNBOOK v2（2026-12-30 起生效；D-179、D-493）/' -e 's/2026-12-?? 第十一輪/2026-12-30 第十一輪/' agents/c4d/tools/RUNBOOK_v2_DRAFT.txt > agents/c4d/tools/RUNBOOK.txt
+echo "1e00424f58dfb5598236500dea2263bebd7dcaf46b38f3d16c4571b319b8dd6e  agents/c4d/tools/RUNBOOK.txt" | sha256sum -c && echo "RUNBOOK 換好"; set +e
+然後照 RUNBOOK 第四節的推送規則提交，路徑只有三個：agents/c4d/tools/RUNBOOK.txt、agents/c4d/ops/RUNBOOK_v1_before_2026-12-30.txt、agents/c4d/ops/SCHED_BEFORE_2026-12-30.txt。
+
+【D 記 RUN_LOG】（一併提交）
+L=agents/c4d/ops/RUN_LOG.csv; [ -e $L ] || echo "utc_time,tpe_date,slot,step,command,exit_code,note,head_after_push" > $L
+echo "$(date -u +%FT%TZ),2026-12-30,,golive,\"改寫排程與 RUNBOOK\",0,\"五支排程已改並讀回核對；D-493\",$(git rev-parse HEAD)" >> $L
+
+【E 每個時段後核對】（只印狀態，不印名單）
+$PY -c "
+import json,csv
+P='agents/c4d/disp_openapi_pipeline/'
+print('MODE',open(P+'MODE').read().strip()[:60])
+for r in [json.loads(l) for l in open(P+'runs.jsonl')][-6:]: print(r['slot_key'],r['market'],r['status'],r.get('http'),'列數',r.get('n_rows'),'請求',r['requested'])
+last={}
+for r in csv.DictReader(open(P+'coverage.csv')): last[r['market'],r['tpe_date']]=r
+for k in sorted(last)[-4:]: print(k,'gap_type',last[k]['gap_type'],'obs_gap_run',last[k]['obs_gap_run'])"
+git ls-files agents/c4d/disp_openapi_pipeline/.state      # 只能有 attempts.json、slot_runs.json
+
+五、1/7、1/13 早上舊工具備援（D-396 ④ (二)、D-493 ④；切換了才要排）
+----------------------------------------------------------------------------------------------------------
+請總監各建一支單次排程，跑在本工作階段：
+  - 時刻：2027-01-07T08:17:00[Asia/Taipei]、2027-01-13T08:17:00[Asia/Taipei]。
+  - 新工具 08:15 先做完；兩邊都會打櫃買網站，所以下面的指令會自己等到新工具最後一次請求滿 1 分鐘才發。
+  - 首次約 08:17～08:20 發出，補試約再加 10 分 10 秒，最晚 08:48；首次晚於 08:17:30 時只來得及補 2 次。
+  - **不影響 08:18 的短表與 08:20 前的通知**：先用新工具的結果出短表，備援抓到後再跑一次短表。
+
+提示全文（兩次相同，只換日期）：
+「C4-D 舊工具備援：<日期> 08:15 時段（單次；D-396 ④ (二)、D-493 ④）。只當備援，不算正式管道。正常不發訊息。
+在 /home/user/-/research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 跑 agents/c4d/tools/RUNBOOK.txt 第一節的 IS_BD；回 9 就結束。
+2. 執行 agents/c4d/GOLIVE_20261230.txt 第五節【首次】那一段。結束後立刻做第 4 步。
+3. 只有證交所回 307 才補試：把同一節【補試】那一段放背景執行，等待時不佔住工作階段。發出後不論成敗立刻做第 4 步，再跑同一段；印 STOP 或「不發」就結束；印「錯誤」就立刻報總監。最多 3 次，最晚 08:48。403／429／挑戰頁就不再試。
+4. 提交：git add -- agents/c4d/disp_pipeline；git commit --only -- agents/c4d/disp_pipeline（訊息「C4-D 舊工具備援 <日期> 08:15」加當時系統提示的署名行）；推送被拒用 git pull --rebase --autostash origin claude/trusting-thompson-f9wa47 後再推，最多 4 次；不 merge、不 amend、不 force、不得 add -A。
+5. 上市有抓到新的一份，就重跑 agents/data_ops/RUNBOOK_2027-01-12.md 第 13 段的比對；結果和先前不同才通知產品擁有者。
+禁止：碰 raw/ 底下任何 clone；讀各 forward 目錄與帳戶內容；改寫或刪除既有快照；在排定兩天以外執行。」
+
+【首次】
+cd /home/user/-/research/tw_stock_selection || exit 1; PY="python3 -I -B"
+w=$($PY -c "
+import json,os,time,datetime as d
+p='agents/c4d/disp_openapi_pipeline/runs.jsonl'; k=d.datetime.now(d.timezone(d.timedelta(hours=8))).date().isoformat()+'|08:15'
+t=[d.datetime.fromisoformat(r['received_utc'].replace('Z','+00:00')).timestamp() for r in map(json.loads,open(p)) if r.get('slot_key')==k and r.get('received_utc')] if os.path.exists(p) else []
+print(max(0,int(max(t)+61-time.time())+1) if t else 0)")
+if ! [[ "$w" =~ ^[0-9]+$ ]]; then echo "錯誤：讀不到新工具紀錄，立刻報總監"
+else sleep "$w"; $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 08:15; echo "首次結束碼 $?"; fi
+
+【補試】（和 D-491 核過的指令逐字相同）
+cd /home/user/-/research/tw_stock_selection || exit 1; PY="python3 -I -B"
+S=08:15; LIM=084800                               # 依時段換成上表那一列
+o=$($PY agents/c4d/tools/c4d_retry_wait.py "$S" agents/c4d/disp_pipeline/runs.jsonl); w=${o%% *}
+if [ "$w" = STOP ]; then echo "STOP：不用再補試"
+elif ! [[ "$w" =~ ^[0-9]+$ ]]; then echo "錯誤：算不出等待秒數，立刻報總監，不可當成 STOP"
+elif sleep "$w"; [ "$(TZ=Asia/Taipei date +%H%M%S)" -gt "$LIM" ]; then echo "超過最晚時刻，不發"
+else $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot retry; echo "補試結束碼 $?"; fi
+
+六、出事時
+----------------------------------------------------------------------------------------------------------
+  照 OPENAPI_GOLIVE_STEPS.txt 第五節：先把三支 C4-D 排程停用（留底照跑），報稽核部與資料組；要不要退回舊程序由總監另記決策。
+  退回時三支的第 3 點用 D-491 新文字（C4D_RETRY_SCHED_TEXT.txt），不用舊的固定時刻。

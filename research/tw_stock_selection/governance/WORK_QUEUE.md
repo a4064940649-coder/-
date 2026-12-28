@@ -15,6 +15,7 @@
 ## 佇列（做完打勾並寫 commit；自己往下加；已完成且核過的每週移到 governance/WORK_QUEUE_ARCHIVE.md，原文不改）
 
 ### 資料組
+- [x] A C4-D 開放資料工具 12-30 切換準備（D-493）— agents/c4d/GOLIVE_20261230.txt、RUNBOOK_v2_DRAFT、OPENAPI_GOLIVE_STEPS、1/12 指令表第 13 段；待稽核部核
 - [x] A C4-D 補試時刻同步文件與三支排程新文字（D-491；12-31 08:15 起生效）— agents/data_ops/C4D_RETRY_SCHED_TEXT.txt，待稽核部核、總監換排程
 - [x] A 請產品擁有者用瀏覽器下載的一頁步驟（D-490 ④）— agents/data_ops/OWNER_DOWNLOAD_STEPS_20261228.md，待稽核部核、總監轉交
 - [x] B 稽核部核過 REBALANCE_0113_CHECKLIST_r3f.md 後，把 RUNBOOK_2027-01-12.md 檔頭與第 13 段、READY_20261228.md 的 r3e 換成 r3f（只換檔名，1/6 前）

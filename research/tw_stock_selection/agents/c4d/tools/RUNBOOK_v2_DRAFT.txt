@@ -6,6 +6,8 @@
   2026-12-19 依 MON_AUDIT_C4D_OPENAPI 與 D-179 修訂（明細 OPENAPI_CHANGES_v1_to_v2.txt 第六節）：B-1 〇之3 與第四節改為 rebase-only（禁 merge／pull --no-rebase／amend／force push／git add -A，
   衝突即 rebase --abort，push 前後合併計數 0）；B-2 第二節 08:20／08:47／08:49 與第三節加註「D-149 ② 解除並完成 --init 前不執行」；B-3 第四節提交範圍只含
   disp_openapi_pipeline 與 ops/RUN_LOG.csv、排除式加 .state/*.tmp（F-8）；五之4 改寫；第六節 2 試跑目錄改指 OPENAPI_LIVE_TRIAL_PLAN.txt。
+  2026-12-28 依 D-493 ③（MON_REVIEW_LIVE_TRIAL_20261228 第四節 2）修訂推送規則，與現行提交規則一致：pull --rebase 加 --autostash、commit 加 --only 與路徑、被拒最多推 4 次；
+  仍不得 merge、add -A。另加：第二節已停用一條的 1/7、1/13 備援例外（D-493 ④）；第六節 1 的 21:35 每日快照。
 ------------------------------------------------------------------------------------------
 C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(a)～(c)、15.1(0)；D-081～D-089）
 資料組　2026-12-09　草案（第十輪：D-089 C-1 專用上游 clone）；2026-12-?? 第十一輪：處置名單改用官方開放資料 API（D-170、D-171、PREREG v2.2 14.1(1)）。執行者待產品擁有者決定後記入 DECISIONS（D-084 ③）
@@ -34,7 +36,7 @@ C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(
      開放資料 API 模式下任何 3xx（含 307）一律即停、不重試（D-176 ③(a)）；PREREG 7.1(i)「證交所 307 可重試」只適用於舊網頁端（c4d_disp_fetch.py prefreeze，MON 官方側），與本 RUNBOOK 無關。
      同一站連續 2 個交易日回 3 → 通知資料組與 MON。
   3. 只 commit 新增或追加的檔；不得改寫、刪除既有快照與紀錄；不 amend、不 merge、不 pull --no-rebase、不 force push、不 git add -A／git add .／git commit -a；
-     推送被拒時只依第四節以 $GIT pull --rebase 重排尚未推送的本地 commit（D-149 ①）；rebase 衝突即 $GIT rebase --abort 並回報；push 前後合併計數須為 0。
+     推送被拒時只依第四節以 $GIT pull --rebase --autostash 重排尚未推送的本地 commit（D-149 ①、D-493 ③）；rebase 衝突即 $GIT rebase --abort 並回報；push 前後合併計數須為 0。
      git 一律用 $GIT（-c gc.auto=0 -c maintenance.auto=false），並 export GIT_NO_LAZY_FETCH=1（見開頭變數）。
   4. 期限：當日所有產出須在「次一交易日台北 09:00」前 commit＋push（扣休市日）；逾時的快照核對不計入、封存記缺，事後不得補做。
   5. 價格類檔只由 7.4 封存步驟搬運，執行者不得開啟 sealed/、不得以 inputs/ 算任何報酬或淨值。
@@ -56,6 +58,7 @@ C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(
   | 21:35 | commit＋push（第四節） |
   （工具自行判斷交易日，非交易日直接結束、不留紀錄；仍建議 cron 前置 IS_BD，避免無謂啟動。
     已停用：c4d_disp_fetch.py 的 forward 時段 08:15／18:30／23:30 與 retry；該工具只保留 prefreeze（MON 官方側），不在本 RUNBOOK 排程。
+    例外：2027-01-07、2027-01-13 早上由總監各單獨排一次舊工具當備援（D-396 ④ (二)、D-493 ④），指令寫在那兩次的排程提示裡；它只寫 disp_pipeline，不算正式管道。
     agents/c4d/disp_pipeline/ 保留為歷史紀錄，不再寫入。）
   cron 範例（每行前加交易日判斷）：
     CRON_TZ=Asia/Taipei
@@ -106,14 +109,18 @@ print(x)')
   [ -n "$P" ] && $GIT add -- $P ':(exclude,glob)agents/c4d/*/.state/.*' ':(exclude,glob)agents/c4d/*/.state/*.tmp'
       # 鎖檔（.fetch.lock、.write.lock、.slot.lock）、.last_request 與寫入中斷殘留的 attempts.json.tmp／slot_runs.json.tmp 不進版控；attempts.json、slot_runs.json 要進。
       # 禁止：git add -A、git add .、git commit -a（會把他人或其他程序的檔一併提交）。
-  $GIT diff --cached --quiet || $GIT commit -q -m "c4d disp_openapi $(TZ=Asia/Taipei date +%F) $(TZ=Asia/Taipei date +%H:%M)"
+  [ -n "$P" ] && [ -n "$($GIT status --porcelain -- $P)" ] && $GIT commit -q --only -m "c4d disp_openapi $(TZ=Asia/Taipei date +%F) $(TZ=Asia/Taipei date +%H:%M)" -m "<當時系統提示的署名行>" -- $P
+      # 一定要 --only 加路徑：工作資料夾是大家共用的，不加會把別人已經 git add 的檔一起提交。
   push 前核對：[ "$($GIT rev-list --merges --count HEAD)" = 0 ] && [ "$($GIT rev-list --merges --count origin/$B)" = 0 ]
       # 任一非 0 → 不 push，記 RUN_LOG「合併計數非 0」，停止並通知資料組與 MON（不得自行 reset、rebase -i 或 force push 修正）。
   $GIT push -q origin "HEAD:$B"                         # 不得 --force／--force-with-lease
   推送被拒（遠端有他人新 commit）時只可：
-      $GIT pull --rebase -q origin "$B" || { $GIT rebase --abort; 記 RUN_LOG「rebase 衝突，已 abort」; 停止並回報; }
-      # 只把尚未推送的本地 commit 重排到遠端最新之後；不得 merge、pull --no-rebase、amend、stash（工作樹不乾淨致 rebase 無法開始，同樣停止回報）。
-      重排成功 → 重做上面的 push 前核對 → 再 push 一次；仍被拒即停止回報（push 本身不涉官方端點，但不得無限重試）。
+      N0=$($GIT stash list | wc -l)
+      $GIT pull --rebase --autostash -q origin "$B" || { $GIT rebase --abort; 記 RUN_LOG「rebase 衝突，已 abort」; 停止並回報; }
+      [ "$($GIT stash list | wc -l)" -le "$N0" ] || { 記 RUN_LOG「autostash 放不回去」; 停止並回報; }
+      # 只把尚未推送的本地 commit 重排到遠端最新之後；不得 merge、pull --no-rebase、amend。
+      # --autostash 是 git 自己把別人改到一半的檔暫放再放回；不得自己下 git stash。放不回去時別人的修改還在 stash 裡，不得 drop、pop 或 checkout，交總監處理。
+      重排成功 → 重做上面的 push 前核對 → 再 push；連同第一次最多 4 次，仍被拒即停止回報。
   push 後核對：[ "$($GIT rev-list --merges --count HEAD)" = 0 ] && [ "$($GIT rev-list --merges --count origin/$B)" = 0 ]（非 0 → 停止並通知資料組與 MON）；
       遠端分支 HEAD 等於本地 HEAD：[ "$($GIT ls-remote origin "refs/heads/$B" | cut -f1)" = "$($GIT rev-parse HEAD)" ]。
   push 後記下遠端 commit：$GIT rev-parse HEAD、push 完成時間（UTC）與 push 前後兩次合併計數寫入 RUN_LOG（第五節），作為 commit 時間的佐證（committer date 只是弱證據）。
@@ -131,7 +138,7 @@ print(x)')
      **不得**因內容相同而重跑、補跑或記「漏跑」。背景：上市 API 晚間更新時點資料不足（2026-12-18 台北 20:19、23:51 兩份上市 punish 皆 5,392 位元組、內容相同；
      PREREG v2.2 12.3(g)），由這些紀錄逐月累積判斷。
   4. 09:00 前無法 push（網路、權限、衝突）：照記 RUN_LOG、09:00 後仍要 push（揭露用），但該日快照核對不計入、7.4 記封存缺，不得事後補做。
-     推送被拒時只可依第四節 $GIT pull --rebase 重排本地未推送的 commit（本程序只追加檔，不應有內容衝突）；有衝突即 $GIT rebase --abort、停止，通知資料組；
+     推送被拒時只可依第四節 $GIT pull --rebase --autostash 重排本地未推送的 commit（本程序只追加檔，不應有內容衝突）；有衝突即 $GIT rebase --abort、停止，通知資料組；
      不得 merge、pull --no-rebase、amend、force push；push 前後合併計數非 0 亦停止回報（D-149 ①）。
   5. 機器停機或漏跑：不補跑；RUN_LOG 記「漏跑」與原因。MON 每月用
        $PY agents/c4d/tools/c4d_disp_verify_openapi.py --from <月初> --to <月底> --summary --coverage
@@ -147,6 +154,7 @@ print(x)')
      snap.sh 的 21:30 與本工具 21:30 時段同時刻，兩者相鄰請求可能 < 3.2 秒。**總監裁定（D-176 ③(c)）：並行期間 snap.sh 的 21:30 改到 21:50**
      （新工具上線前不並行，屆時調整；OPENAPI_TOOL_SPEC 3.7「並行期以排程時刻錯開」）。本工具 21:30 時段兩站請求加間隔 ≥ 3.2 秒，
      準時執行時即使兩站都等到 120 秒逾時，約 21:34 前結束，與 21:50 不重疊（cron 延遲啟動則可能重疊：資料不足，由 runs.jsonl 的 start_utc 事後檢查）。
+     21:35 的每日官方開放資料快照（D-291）原本看 21:30 留底有沒有被擋；留底移到 21:50 後，改看本工具 21:30 時段的 runs.jsonl（排程提示由總監於上線當天一起改）。
   2. 上線前試跑目錄：$PY agents/c4d/tools/c4d_disp_openapi.py --out <試跑目錄> --init-mode forward_openapi（只寫 MODE、不發請求），之後同時段指令改 --out <試跑目錄>。
      MON 真實網路試跑（D-155 ⑦、D-179 ②）的確切步驟、時刻與判定見 agents/c4d/OPENAPI_LIVE_TRIAL_PLAN.txt；上線當天步驟見 agents/c4d/OPENAPI_GOLIVE_STEPS.txt。
   3. 本工具第一次在固定目錄執行時會自動建立 agents/c4d/disp_openapi_pipeline/ 與 MODE（forward_openapi），不需手動建立；不得手動放入任何檔。
