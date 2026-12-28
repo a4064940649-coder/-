@@ -123,7 +123,7 @@
 | `agents/c4d/PREREG_v2.4_CANDIDATE.txt` | C4-D v2.4 定版候選稿 | 只供追溯（由 v2.5 取代） | aca7764aff93 |  |
 | `agents/c4d/PREREG_v2.3_CANDIDATE.txt` | C4-D v2.3 定版候選稿 | 只供追溯（由 v2.4 取代） | be84ec475f6d |  |
 | `agents/c4d/PREREG_v2.2_DRAFT.txt` | C4-D v2.2 草稿 | 草稿（v2.3 候選稿的底稿） | 47eb40c9690c |  |
-| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4z3（利率三支程式重鎖雜湊已換；前推利率改看土地銀行；登記前除權息表雙簽，D-441 ②；示意值換成序 461；第五節未動） | 草稿，未登記（v0.4x 稽核部已核；v0.4y 稽核部已核；v0.4z 稽核部已核，85ffcfc2b；v0.4z2 稽核部已核，71cc5773f；v0.4z3 稽核部已核） | a2f07b4c71af | — |
+| `governance/GOV07c_PREREG_DRAFT.txt` | GOV07c 確認題登記草稿 v0.4z4（11.2 三處改字 D-496；7.3、13.5 補 D-494；利率三支程式重鎖雜湊已換；前推利率改看土地銀行；登記前除權息表雙簽，D-441 ②；示意值換成序 461；第五節未動） | 草稿，未登記（v0.4x 稽核部已核；v0.4y 稽核部已核；v0.4z 稽核部已核，85ffcfc2b；v0.4z2 稽核部已核，71cc5773f；v0.4z3 稽核部已核；v0.4z4 待稽核部核） | 94a3d55b9e56 | — |
 
 ## 五、資料版本（DATAVER）說明檔與帳本序號
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
@@ -155,8 +155,9 @@
 ## 六、確認題（GOV07c）相關（未登記）
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4z3 | 草稿或參考（以 DECISIONS 為準） | a2f07b4c71af | — |
-| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第四十八節 v0.4z3） | 草稿或參考（以 DECISIONS 為準） | 7ddd44e0d821 | — |
+| `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4z4 | 草稿或參考（以 DECISIONS 為準） | 94a3d55b9e56 | — |
+| `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第四十九節 v0.4z4） | 草稿或參考（以 DECISIONS 為準） | 298fd9000a74 | — |
+| `governance/GOV07c_112_SELFCHECK_TRADING.md` | 確認題 11.2 自查：每月成績單、實盤歸因（交易研究員） | 待稽核部核 | b19e39e3f1fd | — |
 | `governance/GOV07c_OPEN_ITEMS.txt` | 待辦清單 | 草稿或參考（以 DECISIONS 為準） | c2afd893558d |  |
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
