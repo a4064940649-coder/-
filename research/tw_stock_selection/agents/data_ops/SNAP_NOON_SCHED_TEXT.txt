@@ -11,11 +11,12 @@
   CRON_TZ=Asia/Taipei 50 11 * * 1-5
 
 二之甲、第 3 點整段換成（12-30 有切換；08:15 是開放資料新工具）
-「3. 看今天早上這兩站有沒有被擋：twse＝openapi.twse.com.tw，tpex＝www.tpex.org.tw。兩個地方都看：
+「3. 看今天早上這兩站有沒有被擋：twse＝openapi.twse.com.tw，tpex＝www.tpex.org.tw。三個地方都看：
    (a) agents/c4d/disp_openapi_pipeline/runs.jsonl 今天、slot 為 08:15 的列（market 分 twse、tpex）；
-   (b) agents/c4d/disp_openapi/MANIFEST.csv 今天 0852 的列（看網址是哪一站）。
+   (b) agents/c4d/disp_openapi/MANIFEST.csv 今天 0852 的列（看網址是哪一站）；http 是 200 但最後一欄 valid_json 是 0，也當成被擋；
+   (c) agents/audit_daily/source_check_log.csv 今天的列（有兩列以上就全部看）的 official_status，twse 或 tpex 寫 blocked 的也算被擋；twt49u 不看。(c) 沒有今天的列時不影響，照 (a)(b) 判斷。
    某站在任何一處被擋（403、429、任何 3xx、挑戰頁，或 status 是 hard_blocked、blocked），中午不碰那一站。逾時、斷線、525 不算被擋，照跑。
-   讀不到紀錄：(a)(b) 只有一處有那一站今天的列，就看那一處；兩處都沒有，或檔案打不開，當成被擋，不碰那一站。
+   讀不到紀錄：(a)(b) 只有一處有那一站今天的列，就看那一處；(a)(b) 都沒有，或這兩個檔打不開，當成被擋，不碰那一站。
    不碰的時候，第 4 點的指令後面加上其餘端點的名稱，只跑那一次：
      不碰 tpex：bash agents/data_ops/openapi_daily_snap.sh twse_stock_day_all mops_rev_twse mops_rev_tpex
      不碰 twse：bash agents/data_ops/openapi_daily_snap.sh tpex_daily_close tpex_exright_daily mops_rev_twse mops_rev_tpex
@@ -25,22 +26,18 @@
 二之乙、第 3 點整段換成（12-30 沒有切換；08:15 是舊網頁工具）
 「3. 看今天早上這兩站有沒有被擋：twse＝openapi.twse.com.tw，tpex＝www.tpex.org.tw。
    (a) agents/c4d/disp_pipeline/runs.jsonl 今天、slot 為 08:15 的列：**只看 market 是 tpex 的**。twse 那列抓的是 www.twse.com.tw，是另一個主機，不拿來判斷；
-   (b) agents/c4d/disp_openapi/MANIFEST.csv 今天 0852 的列（看網址是哪一站）：twse 只看這裡，tpex 和 (a) 一起看。
+   (b) agents/c4d/disp_openapi/MANIFEST.csv 今天 0852 的列（看網址是哪一站）：twse 看這裡，tpex 和 (a) 一起看；http 是 200 但最後一欄 valid_json 是 0，也當成被擋；
+   (c) agents/audit_daily/source_check_log.csv 今天的列（有兩列以上就全部看）的 official_status，twse 或 tpex 寫 blocked 的也算被擋；twt49u 不看。(c) 沒有今天的列時不影響，照 (a)(b) 判斷。
    某站在任何一處被擋（403、429、任何 3xx、挑戰頁，或 status 是 hard_blocked、blocked），中午不碰那一站。逾時、斷線、525 不算被擋，照跑。
-   讀不到紀錄：tpex 只有一處有今天的列，就看那一處；該看的地方都沒有那一站今天的列，或檔案打不開，當成被擋，不碰那一站。
+   讀不到紀錄：tpex 在 (a)(b) 只有一處有今天的列，就看那一處；(a)(b) 該看的地方都沒有那一站今天的列，或這兩個檔打不開，當成被擋，不碰那一站。
    不碰的時候，第 4 點的指令後面加上其餘端點的名稱，只跑那一次：
      不碰 tpex：bash agents/data_ops/openapi_daily_snap.sh twse_stock_day_all mops_rev_twse mops_rev_tpex
      不碰 twse：bash agents/data_ops/openapi_daily_snap.sh tpex_daily_close tpex_exright_daily mops_rev_twse mops_rev_tpex
      兩站都不碰：bash agents/data_ops/openapi_daily_snap.sh mops_rev_twse mops_rev_tpex
    並在 commit 訊息寫哪一站沒跑、原因是被擋還是讀不到紀錄。」
 
-二之丙、請稽核部決定要不要加（沒有寫進上面兩版）
-  06:49 每日例行的兩來源比對也會碰這兩站，結果在 agents/audit_daily/source_check_log.csv 的 official_status（twse、tpex 兩項；twt49u 是另一個主機）。
-  要做到「被擋當天不再試」，這裡也該看。要加的話，兩版的 (b) 後面都加：
-  「(c) agents/audit_daily/source_check_log.csv 今天那列的 official_status，twse、tpex 寫 blocked 的也算被擋；twt49u 不看。」
-
 三、第 6 點整段換成
-「6. 01-04～01-08 每天記一行到 agents/data_ops/OPENAPI_DAILY_SNAP.md 末，只記三件：櫃買收盤檔有沒有抓完整、傳了幾秒（tpex_daily_close 那列的 utc，減同一次存檔檔名前面的開始時刻）、除權息檔有沒有拿到。那天沒碰櫃買就寫沒碰與原因。收盤檔有一天失敗，當天回報總監。」
+「6. 01-04～01-08 每天記一行到 agents/data_ops/OPENAPI_DAILY_SNAP.md 末，只記三件：櫃買收盤檔有沒有抓完整、傳了幾秒（tpex_daily_close 那列的 utc，減開始時刻；斷線時不留檔，開始時刻看同一次其他檔的檔名，都沒有檔就看腳本最後一行 END 印的時間）、除權息檔有沒有拿到。那天沒碰櫃買就寫沒碰與原因。收盤檔有一天失敗，當天回報總監。」
 
 四、其他各點不動
   第 1、2、4、5 點與禁止事項逐字照舊；腳本不動（雜湊仍要以 f5cc02575d894f3a 開頭）；一天一次、失敗不重試、不補跑。
