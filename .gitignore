@@ -80,3 +80,8 @@ research/tw_stock_selection/raw/ext_macro_vintage/scripts/.last_request
 # 倉庫公開期間，官方下載原檔不新增入庫（D-353、D-359、D-462）；index.csv 留雜湊。改私人後移除這兩行並補提交
 research/tw_stock_selection/raw/official_snapshots/exright/*.json.gz
 research/tw_stock_selection/raw/official_snapshots/revenue/*.json.gz
+# 每日官方開放資料快照的原始檔與 .rejected：倉庫公開期間不入庫（D-433 ①），只提交 MANIFEST、STOPPED_HOSTS、SHA256SUMS、CORRECTIONS
+research/tw_stock_selection/raw/official/openapi_daily/*/*.json
+research/tw_stock_selection/raw/official/openapi_daily/*/*.csv
+research/tw_stock_selection/raw/official/openapi_daily/*/*.rejected
+!research/tw_stock_selection/raw/official/openapi_daily/*/MANIFEST.csv
