@@ -53,7 +53,26 @@ python3 -I -B $N/no_list_log.py add --log $LOG --month 2027-01 --sig 2027-01-12 
 python3 -I -B $N/no_list_log.py add --log $LOG --month 2027-02 --sig 2027-02-12 --delivered 否 --reason 獨立重算不符; python3 -I -B $N/no_list_log.py status --log $LOG --month 2027-02; echo "第 2 個月沒交，要是 20：$?"
 ```
 
-## 5. 換了機器
+## 5. 沒交表，隔天不結算（D-509；資料組，貼完 10b 之後）
+沙盒裡的 12 月名單當成「下單日已經收盤」。日 K 要用含 12-14 的那一份，不然結算本來就跑不了，試不出是不是擋住的。
+```bash
+source $D/w/env.sh; N=$A/strategy_monthly_check/no_list; T2=/home/user/ops_drill/tsd_20261228; H=$(sha256sum $X/state/segments.csv); LS=$(ls $X/state)
+for K in 否 延後 沒有這一列; do L2=$W/nl_$K.csv; head -1 $N/NO_LIST_LOG.csv > $L2
+[ $K = 否 ] && python3 -I -B $N/no_list_log.py add --log $L2 --month $M --sig $SIG --delivered 否 --reason 獨立重算不符 > /dev/null
+[ $K = 延後 ] && python3 -I -B $N/no_list_log.py add --log $L2 --month $M --sig $SIG --delivered 延後 > /dev/null
+python3 -I -B $A/data_ops/settle_gate.py --month $M --exec-date $EXE --log $L2 && python3 -I -B $X/monthly_rebalance.py settle --month $M --tsd $T2; echo "$K：結束碼 $?"; done
+[ "$H" = "$(sha256sum $X/state/segments.csv)" ] && [ "$LS" = "$(ls $X/state)" ] && echo "段落表沒變、沒有多出檔案：過" || echo 不過
+```
+**算通過**：三種都印「不結算」，結束碼依序 10、10、11，最後印「過」。`$D` 是第 1 節建的沙盒。
+
+**12-28 已試過的結果**（全用假資料或沙盒，正式檔沒有動）
+- 三種情形都擋住，段落表與持股檔沒有變。
+- 對照：名單檔拿掉後直接跑 settle，不會停，照樣換股。所以一定要先跑 settle_gate.py。
+- 對照：名單檔在的時候跑 settle，持股檔、現金檔和正式 12 月的逐位元組相同（表示沙盒裡的結算是準的）。
+- **跳過一個月，下個月接得上**：假帳戶上一段是 10 月，11 月沒有結算，再跑 12 月的名單與結算。換股前持股就是 10 月那份；跳過的那段期間領到的現金股利（1,000 股 × 2 元）有留在現金；和把上一段標成 11 月的結果相同；網站資料也產得出來。
+- 還沒試：1 月、2 月的真資料（還沒有）；跳過期間遇到配股、分割。
+
+## 6. 換了機器
 來源倉庫凍結在 /home/user/ops_drill/tsd_20261228（78 MB，不進版控）。沒有了就用每日例行那一份；若印「缺 N 個檔案內容」，由資料組抓齊再建，不要硬跑。
 沙盒用完由資料組自己清。
 

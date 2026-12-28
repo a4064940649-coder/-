@@ -132,6 +132,7 @@
      `python3 -I -B xq_scripts/site/build_site_data.py <lists>/2026-12.csv <lists>/2026-12_strategy.csv <lists>/2026-12_strategy.json xq_scripts/site/profit.json 2026-12-11 2027-01-12 2027-01-13 xq_scripts/site/data <暫存>/tsd xq_scripts/site/state/segments.csv -`
      （2027-01-12／01-13 是 make_list 的預估，只扣週末，請對照行事曆；`<lists>`＝`research/tw_stock_selection/agents/s18_live_list/lists`。）
 - **執行日（2026-12-14）收盤後**（官方日 K 倉庫更新到 12/14）：
+  - **〔2026-12-28，D-509〕自 2027-01 名單起，那個月的下單表有交出才可以結算。** 先跑 `python3 -I -B research/tw_stock_selection/agents/data_ops/settle_gate.py --month <月份> --exec-date <下單日>`，結束碼 0 才跑下面的 settle；不是 0 就不跑，也不用 `--force`。做法見 agents/data_ops/RUNBOOK_2027-01-12.md 第 14 段。
   1. `python3 -I -B xq_scripts/site/monthly_rebalance.py settle --month 2026-12 --tsd <暫存>/tsd`
      - 用 12/14 實際開盤價重算一次 `make_list.plan()`（＝回測口徑：開盤成交、嚴成本；開盤漲停或沒有開盤價不買、不遞補；開盤跌停或沒有開盤價不賣、仍持有並在輸出標「需人工追蹤」），
        所以結算股數會和訊號日晚上以收盤估的預計下單清單略有不同（網站 actions 的備註會寫出來）。

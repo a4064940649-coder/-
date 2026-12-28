@@ -27,7 +27,7 @@ TEXT_OK = ('沒成交處理', '備註')      # 策略下單表的兩個說明文
 ORDER_COLS = ('動作', '代號', '股數', '整張數', '零股數', '參考價', '漲停價', '跌停價', '掛單價')
 COPY = ('eng_v2_candidate_and_site', 'eng_audit_fixes_2026-11', 'eng_official_second_source', 's18_live_list', 'indep_verify/monthly_list', 'c4b/calendar',
         'strategy_monthly_check/no_list')
-FILES = ('rebalance_night.py', 'ky_alert_check.py', 'ky_alert_log.csv', 'disp_0815_compare.py')
+FILES = ('rebalance_night.py', 'ky_alert_check.py', 'ky_alert_log.csv', 'disp_0815_compare.py', 'settle_gate.py')
 
 
 def sha(p): return hashlib.sha256(open(p, 'rb').read()).hexdigest()
