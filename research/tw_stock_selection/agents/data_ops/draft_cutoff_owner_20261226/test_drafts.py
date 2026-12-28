@@ -58,7 +58,7 @@ ok('沒有給 --cutoff' in m[1] and '沒有給 --cutoff' not in o[1] and o[0] ==
 print('== B 下單表的名單核對')
 L = json.load(open(os.path.join(ROOT, E, 's18_live_list/lists/2026-12.json'), encoding='utf-8'))
 st = os.path.join(W, 'owner'); os.makedirs(st, exist_ok=True)
-json.dump({'截至': '測試', '現金': 1000000, '底倉股數': None}, open(os.path.join(st, 'account.json'), 'w')); open(os.path.join(st, 'holdings.csv'), 'w').write('代號,名稱,股數,總成本\n')
+json.dump({'截至': '測試', '現金': 3000000, '底倉股數': None}, open(os.path.join(st, 'account.json'), 'w')); open(os.path.join(st, 'holdings.csv'), 'w').write('代號,名稱,股數,總成本\n')
 dirs = {k: os.path.join(W, 'lists_' + k) for k in ('same', 'diff', 'none')}
 for k, d in dirs.items():
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)

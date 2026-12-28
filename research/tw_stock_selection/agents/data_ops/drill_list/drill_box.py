@@ -7,7 +7,7 @@
 make 做完會有：
   <資料夾>/RUNBOOK_DRILL.md    由當時的 1/12 指令表自動換成演練日期與路徑；照它貼，不要貼正式那份
   <資料夾>/w/                  演練的暫存與環境檔
-  <資料夾>/box/                和正式同樣層級的複本（名單、封存、策略帳戶都是複本；產品擁有者帳戶是假的：空手、100 萬）
+  <資料夾>/box/                和正式同樣層級的複本（名單、封存、策略帳戶都是複本；產品擁有者帳戶是假的：空手、300 萬）
   <資料夾>/tsd_asof、raw_asof  官方日 K 倉庫複本，退回 2026-12-11 19:01 的樣子（彙總表沒有 2886）
 全程不連網：倉庫的遠端都改指沙盒自己。不讀 state/owner、guide.json、guide_orders.json。
 策略帳戶（模擬）的 2026-11 持股檔由程式複製，不顯示內容。
@@ -102,7 +102,7 @@ def make(d, tsd):
     shutil.copytree(f'{O}/{X}/data', S + '/data', ignore=lambda _, n: [x for x in n if x.startswith('guide')])
     for p in ('holdings_after_2026-11.csv', 'cash_after_2026-11.txt'): shutil.copy2(f'{O}/{X}/state/{p}', S + '/state')
     open(S + '/state/segments.csv', 'w', encoding='utf-8').writelines(l for l in open(f'{O}/{X}/state/segments.csv', encoding='utf-8') if l[:7] < '2026-12' or l.startswith('月份'))
-    json.dump({'截至': '2026-12-10', '現金': 1000000, '底倉股數': None}, open(S + '/state/owner/account.json', 'w', encoding='utf-8'), ensure_ascii=False)
+    json.dump({'截至': '2026-12-10', '現金': 3000000, '底倉股數': None}, open(S + '/state/owner/account.json', 'w', encoding='utf-8'), ensure_ascii=False)
     open(S + '/state/owner/holdings.csv', 'w', encoding='utf-8').write('代號,名稱,股數,總成本\n')
     # 研究中心程式
     for x in COPY: shutil.copytree(f'{R}/agents/{x}', f'{A}/{x}', symlinks=True, ignore=shutil.ignore_patterns('__pycache__'))
@@ -134,7 +134,7 @@ def make(d, tsd):
              (f"TWT49U_DEFAULT = '{R}/raw/twt49u", f"TWT49U_DEFAULT = '{raw}/twt49u"), (f"REDUCE_DEFAULT = '{R}/raw/twse_reduce", f"REDUCE_DEFAULT = '{raw}/twse_reduce")])
     sub(kp, [(real_ml, sha(ml))])
     # 假倉庫，遠端也在沙盒裡
-    git(B, 'init', '-q', '-b', 'main'); git(B, 'config', 'user.name', 'x'); git(B, 'config', 'user.email', 'x@x')
+    git(B, 'init', '-q', '-b', 'main'); git(B, 'config', 'user.name', 'x'); git(B, 'config', 'user.email', 'x@x'); git(B, 'config', 'commit.gpgsign', 'false')
     with open(B + '/.gitignore', 'w') as f: f.write(f'{RS}/raw/*\n{X}/state/owner/\n{X}/data/guide*.json\n')
     git(B, 'add', '.gitignore', 'xq_scripts', f'{RS}/agents/s18_live_list', f'{RS}/agents/data_ops', f'{RS}/agents/strategy_monthly_check'); git(B, 'commit', '-qm', 'init')
     git(d, 'clone', '-q', '--bare', B, d + '/remote.git'); git(B, 'remote', 'add', 'origin', d + '/remote.git'); git(B, 'push', '-qu', 'origin', 'main')
