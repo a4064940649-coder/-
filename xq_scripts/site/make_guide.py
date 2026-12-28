@@ -3,11 +3,26 @@
 # 用法：python3 -I -B xq_scripts/site/make_guide.py <網站資料夾 data> <state/owner 資料夾>
 # 讀：data/status.json、data/preview.json、state/owner/account.json、holdings.csv、orders/owner_orders_<月>.json（訊號日晚上 owner_orders.py 產生；有就用正式下單表）
 # 寫：data/guide.json（今天的步驟）、data/guide_orders.json（要下的單：正式或試算）
+# 2026-12-28 加（D-501）：讀 NO_LIST_LOG.csv（每月名單紀錄；可用 --nolist=<檔> 指定）。策略帳戶是模擬的，有成交不代表有交表，所以不看成交紀錄。
+#     這個月沒交出下單表、延後、或還沒有紀錄：寫明原因，不列任何單（下單表檔還在也不列）。有交表的月份，輸出和舊版逐字相同（test_make_guide_r2.py）。紀錄檔不在或看不懂就停，不寫檔。
 # 只產生說明與下單表，不下單、不改任何帳戶檔。
 import csv, json, math, os, sys
 from datetime import date
 
 E50 = "0050"
+LOG_DEFAULT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research", "tw_stock_selection", "agents", "strategy_monthly_check", "no_list", "NO_LIST_LOG.csv")
+WHY = {"資料不足": "營收資料沒到齊", "有分數公司少於50家": "算得出分數的公司太少", "申報期限未確認": "營收申報期限還沒確認", "獨立重算不符": "兩邊算出來的名單不一樣",
+       "名單核對不符": "下單表和名單對不起來", "KY示警": "有 KY 股票要先查清楚", "除權息核對不過": "除權息資料對不起來", "程式出錯": "程式出錯", "流程沒啟動": "出名單的流程沒有啟動", "其他": "其他（請看總監的說明）"}
+
+
+def read_log(p):                        # 每月名單紀錄：月份 -> 最後一列。檔不在、欄位不對、有看不懂的列都停（寧可保留舊版網站，也不要寫錯）
+    if not os.path.exists(p): raise SystemExit("找不到每月名單紀錄 NO_LIST_LOG.csv，看不出哪個月沒交表，停")
+    with open(p, encoding="utf-8-sig", newline="") as fh:
+        rd = csv.DictReader(fh)
+        if not {"月份", "原定出名單日", "下單表交出", "原因"} <= set(rd.fieldnames or []): raise SystemExit("每月名單紀錄的欄位不對，停")
+        out = {r["月份"]: r for r in rd}
+    if any(r["下單表交出"] not in ("是", "否", "延後") or len(r["原定出名單日"] or "") != 10 for r in out.values()): raise SystemExit("每月名單紀錄有看不懂的列，停")
+    return out
 
 
 def tick_of(p, etf):                       # 與 monthly_rebalance.tick_of 相同
@@ -30,12 +45,19 @@ def wd(s):
     except Exception: return ""
 
 
+def late_of(st, rec, m, today):         # 記了「延後」的月份：回（新的出名單日, 下單日）或 None，以及「新日期過了還沒補記」。status 已走到別的月份也算過了
+    new = [(st.get(a, ""), st.get(b, ""), a) for a, b in (("下次訊號日", "下次執行日"), ("本月訊號日", "本月執行日")) if st.get(a, "")[:7] == m and st.get(a, "") > rec["原定出名單日"]]
+    if new: return new[0][:2], today > new[0][0] or (today == new[0][0] and new[0][2] == "本月訊號日")
+    return None, m not in (st.get("下次訊號日", "")[:7], st.get("本月訊號日", "")[:7])
+
+
 def load(p, default=None):
     try: return json.load(open(p, encoding="utf-8"))
     except Exception: return default
 
 
-def main(data_dir, owner_dir):
+def main(data_dir, owner_dir, log_path=LOG_DEFAULT):
+    log = read_log(log_path); no = {m: r for m, r in log.items() if r["下單表交出"] == "否"}
     st = (load(os.path.join(data_dir, "status.json"), {}) or {}).get("rows", [{}])[0]
     pv = load(os.path.join(data_dir, "preview.json"), {}) or {}
     acct = load(os.path.join(owner_dir, "account.json"), {}) or {}
@@ -50,6 +72,15 @@ def main(data_dir, owner_dir):
     month = sig[:7] if sig else ""
     od = load(os.path.join(owner_dir, "orders", f"owner_orders_{month}.json")) if month else None
     if od and od.get("演練"): od = None
+    # 沒交表、延後、還沒有紀錄的月份：與 make_monthly.py 同一套判斷
+    this, nxt = st.get("本月訊號日", ""), st.get("下次訊號日", "")
+    miss = this[:7] if this and this[:7] not in log and today >= this else nxt[:7] if nxt and nxt[:7] not in log and today > nxt else None
+    top = max(log, default=""); rec = log.get(top); n_sig, n_exe = (nxt, st.get("下次執行日", "")) if rec and nxt > rec["原定出名單日"] else ("", "")
+    if rec and rec["下單表交出"] == "延後":
+        new, past = late_of(st, rec, top, today); n_sig, n_exe = new or ("", "")
+        if past and not miss: miss = top
+    hold_off = bool(rec) and rec["下單表交出"] in ("否", "延後") and today >= rec["原定出名單日"] and (not n_sig or today < n_sig)
+    if miss or hold_off or month in no: od = None          # 沒交出去的表不用
     official = bool(od) and today <= (od.get("預計執行日") or exe)
     cash = float(acct.get("現金") or 0)
     # 本月已換股、新一期營收還沒出：試算和本月正式名單用同一期營收，只差股價，容易被誤認為新名單 → 改列本月已執行的正式下單表（參考）
@@ -57,7 +88,7 @@ def main(data_dir, owner_dir):
     if not official and st.get("本月執行日") and today > st["本月執行日"]:
         od_cur = load(os.path.join(owner_dir, "orders", f"owner_orders_{st.get('本月訊號日', '')[:7]}.json"))
         pmeta0 = {m["label"]: m["value"] for m in (pv.get("meta") or []) if isinstance(m, dict)}
-        if od_cur and not od_cur.get("演練") and od_cur.get("營收月份") and od_cur.get("營收月份") == pmeta0.get("營收月份"): done = od_cur
+        if od_cur and not od_cur.get("演練") and od_cur.get("營收月份") and od_cur.get("營收月份") == pmeta0.get("營收月份") and this[:7] not in no: done = od_cur
 
     # ---------- 下單表 ----------
     orders = []
@@ -121,6 +152,23 @@ def main(data_dir, owner_dir):
         add(f"{md(sig)} 22:00 後", "看正式名單", "那天收盤後用新一期營收篩選，本頁會換成正式下單表。")
         add(f"{md(exe)} 開盤", "照正式下單表下單", "08:30～08:59 送整張（先賣後買），09:00 起送零股，價格照表上的「掛單價」。")
 
+    # ---------- 沒交表、延後、還沒有紀錄：蓋掉上面的步驟與下單表 ----------
+    if miss or hold_off:
+        steps, orders = [], []; seen = f"{md(n_sig)}（週{wd(n_sig)}）" if n_sig else ""
+        if miss:
+            stage = "還沒有紀錄"; headline = f"{int(miss[5:])} 月有沒有交出下單表，還沒有紀錄。沒有收到下單表，就不要照網頁下單。"; src = "沒有下單表（還沒有紀錄，不列任何單）"
+            add("現在", "先問我", "有沒有交出下單表還沒有紀錄，這裡不列任何單。沒有收到下單表，就不要照網頁下單。")
+        elif rec["下單表交出"] == "否":
+            why = WHY.get(rec["原因"], rec["原因"]); stage = "本月沒有交出下單表"; src = "沒有下單表（這個月沒有交出，不列任何單）"
+            headline = f"{int(top[5:])} 月沒有交出下單表，原因：{why}。" + (f"下次出名單日：{seen}。" if n_sig else "下次出名單日看「每個月換什麼股票」。")
+            add("現在", "不要照舊表或試算下單", f"本月沒有交出下單表，原因：{why}。這裡不列任何單。照流程，舊股票照抱、0050 不動；有疑問先問我。")
+        else:
+            stage = "延後"; src = "沒有下單表（名單延後，不列任何單）"
+            headline = f"原定 {md(rec['原定出名單日'])} 出名單，營收申報期限延長，" + (f"改成 {seen}。" if n_sig else "新日期還沒確定。") + "在那之前不用買、不用賣。"
+            add("現在", "不用動作", "名單延後，這裡先不列任何單。")
+        if n_sig and not miss: add(f"{md(n_sig)} 22:00 後", "看正式名單", "那天收盤後用新一期營收篩選，下單表交出後本頁會換成正式下單表。")
+        sig, exe = (n_sig or "還沒確定", n_exe or "還沒確定") if not miss else (sig, exe)
+
     meta = [dict(label="產生程式", value="xq_scripts/site/make_guide.py"), dict(label="今天", value=today), dict(label="階段", value=stage),
             dict(label="重點", value=headline), dict(label="下次訊號日", value=sig), dict(label="下次執行日", value=exe), dict(label="下單表來源", value=src),
             dict(label="你的帳戶", value=f"現金 {cash:,.0f} 元；持股 {len(hold)} 檔（截至 {acct.get('截至', '—')}，依你回報的成交紀錄）")]
@@ -130,5 +178,6 @@ def main(data_dir, owner_dir):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3: raise SystemExit(__doc__ or "用法：make_guide.py <data> <state/owner>")
-    main(sys.argv[1], sys.argv[2])
+    A = [a for a in sys.argv[1:] if not a.startswith("--nolist=")]; LP = [a[9:] for a in sys.argv[1:] if a.startswith("--nolist=")]
+    if len(A) != 2: raise SystemExit(__doc__ or "用法：make_guide.py <data> <state/owner> [--nolist=<每月名單紀錄>]")
+    main(A[0], A[1], LP[0] if LP else LOG_DEFAULT)
