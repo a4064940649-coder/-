@@ -3,7 +3,7 @@
 # 用法：python3 -I -B xq_scripts/site/make_guide.py <網站資料夾 data> <state/owner 資料夾>
 # 讀：data/status.json、data/preview.json、state/owner/account.json、holdings.csv、orders/owner_orders_<月>.json（訊號日晚上 owner_orders.py 產生；有就用正式下單表）
 # 寫：data/guide.json（今天的步驟）、data/guide_orders.json（要下的單：正式或試算）
-# 2026-12-28 加（D-501）：讀 NO_LIST_LOG.csv（每月名單紀錄；可用 --nolist=<檔> 指定）與 data/trades.json（只看哪個月有成交）。
+# 2026-12-28 加（D-501）：讀 NO_LIST_LOG.csv（每月名單紀錄；可用 --nolist=<檔> 指定）。策略帳戶是模擬的，有成交不代表有交表，所以不看成交紀錄。
 #     這個月沒交出下單表、延後、或還沒有紀錄：寫明原因，不列任何單（下單表檔還在也不列）。有交表的月份，輸出和舊版逐字相同（test_make_guide_r2.py）。紀錄檔不在或看不懂就停，不寫檔。
 # 只產生說明與下單表，不下單、不改任何帳戶檔。
 import csv, json, math, os, sys
@@ -45,6 +45,12 @@ def wd(s):
     except Exception: return ""
 
 
+def late_of(st, rec, m, today):         # 記了「延後」的月份：回（新的出名單日, 下單日）或 None，以及「新日期過了還沒補記」。status 已走到別的月份也算過了
+    new = [(st.get(a, ""), st.get(b, ""), a) for a, b in (("下次訊號日", "下次執行日"), ("本月訊號日", "本月執行日")) if st.get(a, "")[:7] == m and st.get(a, "") > rec["原定出名單日"]]
+    if new: return new[0][:2], today > new[0][0] or (today == new[0][0] and new[0][2] == "本月訊號日")
+    return None, m not in (st.get("下次訊號日", "")[:7], st.get("本月訊號日", "")[:7])
+
+
 def load(p, default=None):
     try: return json.load(open(p, encoding="utf-8"))
     except Exception: return default
@@ -66,11 +72,13 @@ def main(data_dir, owner_dir, log_path=LOG_DEFAULT):
     month = sig[:7] if sig else ""
     od = load(os.path.join(owner_dir, "orders", f"owner_orders_{month}.json")) if month else None
     if od and od.get("演練"): od = None
-    # 沒交表、延後、還沒有紀錄的月份：與 make_monthly.py 同一套判斷。traded＝已有成交紀錄的月份
-    traded = {t.get("月份") for t in (load(os.path.join(data_dir, "trades.json"), {}) or {}).get("rows", [])}
+    # 沒交表、延後、還沒有紀錄的月份：與 make_monthly.py 同一套判斷
     this, nxt = st.get("本月訊號日", ""), st.get("下次訊號日", "")
-    miss = this[:7] if this and this[:7] not in log and this[:7] not in traded and today >= this else nxt[:7] if nxt and nxt[:7] not in log and today > nxt else None
-    top = max(log, default=""); rec = log.get(top); n_sig = nxt if rec and nxt > rec["原定出名單日"] else ""
+    miss = this[:7] if this and this[:7] not in log and today >= this else nxt[:7] if nxt and nxt[:7] not in log and today > nxt else None
+    top = max(log, default=""); rec = log.get(top); n_sig, n_exe = (nxt, st.get("下次執行日", "")) if rec and nxt > rec["原定出名單日"] else ("", "")
+    if rec and rec["下單表交出"] == "延後":
+        new, past = late_of(st, rec, top, today); n_sig, n_exe = new or ("", "")
+        if past and not miss: miss = top
     hold_off = bool(rec) and rec["下單表交出"] in ("否", "延後") and today >= rec["原定出名單日"] and (not n_sig or today < n_sig)
     if miss or hold_off or month in no: od = None          # 沒交出去的表不用
     official = bool(od) and today <= (od.get("預計執行日") or exe)
@@ -146,7 +154,7 @@ def main(data_dir, owner_dir, log_path=LOG_DEFAULT):
 
     # ---------- 沒交表、延後、還沒有紀錄：蓋掉上面的步驟與下單表 ----------
     if miss or hold_off:
-        steps, orders = [], []; n_exe = st.get("下次執行日", "") if n_sig else ""; seen = f"{md(n_sig)}（週{wd(n_sig)}）" if n_sig else ""
+        steps, orders = [], []; seen = f"{md(n_sig)}（週{wd(n_sig)}）" if n_sig else ""
         if miss:
             stage = "還沒有紀錄"; headline = f"{int(miss[5:])} 月有沒有交出下單表，還沒有紀錄。沒有收到下單表，就不要照網頁下單。"; src = "沒有下單表（還沒有紀錄，不列任何單）"
             add("現在", "先問我", "有沒有交出下單表還沒有紀錄，這裡不列任何單。沒有收到下單表，就不要照網頁下單。")

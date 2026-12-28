@@ -31,6 +31,12 @@ def read_log(p):                        # 每月名單紀錄：月份 -> 最後�
     return out
 
 
+def late_of(st, rec, m, today):         # 記了「延後」的月份：回（新的出名單日, 下單日）或 None，以及「新日期過了還沒補記」。status 已走到別的月份也算過了
+    new = [(st.get(a, ""), st.get(b, ""), a) for a, b in (("下次訊號日", "下次執行日"), ("本月訊號日", "本月執行日")) if st.get(a, "")[:7] == m and st.get(a, "") > rec["原定出名單日"]]
+    if new: return new[0][:2], today > new[0][0] or (today == new[0][0] and new[0][2] == "本月訊號日")
+    return None, m not in (st.get("下次訊號日", "")[:7], st.get("本月訊號日", "")[:7])
+
+
 def load(p, default=None):
     try: return json.load(open(p, encoding="utf-8"))
     except FileNotFoundError: return default
@@ -79,7 +85,7 @@ def main(data_dir, owner_dir, full_path, cals, log_path=LOG_DEFAULT):
     for m in sorted({t["月份"] for t in trades}):
         ts = [t for t in trades if t["月份"] == m]
         stock = [t for t in ts if t["類別"] == "個股"]
-        sig, exe = FIRST.get(m) or PAST_DATES.get(m) or ((old[m]["出名單日"], old[m]["下單日"]) if m in old else dates_of(cal, m))
+        sig, exe = FIRST.get(m) or PAST_DATES.get(m) or ((st["本月訊號日"], st["本月執行日"]) if m == cur else None) or ((old[m]["出名單日"], old[m]["下單日"]) if m in old else dates_of(cal, m))
         done = next(t["成交日"] for t in ts if t["類別"] in ("個股", "0050"))
         if exe != done: raise SystemExit(f"{m} 下單日 {exe} 與成交紀錄 {done} 不同，停")
         sells = [t for t in stock if t["動作"] == "賣出"]; buys = [t for t in stock if t["動作"] in ("買進", "起始")]
@@ -91,6 +97,7 @@ def main(data_dir, owner_dir, full_path, cals, log_path=LOG_DEFAULT):
             return "、".join(f"{x['名稱']}（{x['代號']}）" + (f"：{why[(act, x['代號'])]}" if act == "賣出" and why.get((act, x["代號"])) else "") for x in xs) or "沒有"
         mine = mine_of(owner_dir, m) or ("還沒開始" if m in FIRST else "沒有紀錄")
         note = "策略上線第一天，把當時該持有的四檔一次買齊" if m in FIRST else ""
+        if log and m >= min(log) and log.get(m, {}).get("下單表交出") not in ("是", "否"): mine = "還沒有紀錄"      # 策略帳戶是模擬的，有成交不代表有交表
         if m in no: mine, note = "沒有下單表", f"這個月沒有交出下單表。原因：{reason(m)}。這一列是策略帳戶自己的買賣"
         rows.append({"月份": m, "狀態": NOSHEET if m in no else "已換", "出名單日": sig, "下單日": exe, "賣出": names(sells, "賣出"), "買進": FIRST_BUYS.get(m) or names(buys, "買進"),
                      "續抱": "、".join(kept) or "沒有", "換完的持股": "、".join(held.values()) + "，其餘放 0050", "你的帳戶": mine, "說明": note})
@@ -107,7 +114,11 @@ def main(data_dir, owner_dir, full_path, cals, log_path=LOG_DEFAULT):
         rows.sort(key=lambda r: r["月份"])
     blank = lambda m, sig, exe: {"月份": m, "狀態": "還沒有紀錄", "出名單日": sig, "下單日": exe, **{c: "等更新" for c in ("賣出", "買進", "續抱", "換完的持股")}, "你的帳戶": "—", "說明": "有沒有交出下單表，還沒有紀錄"}
     miss = cur if cur not in have and cur not in log and today >= st["本月訊號日"] else None      # 本月名單檔已產生、還沒成交，紀錄卻沒有這個月：不猜，不列買賣
-    if miss: rows.append(blank(miss, st["本月訊號日"], st["本月執行日"])); rows.sort(key=lambda r: r["月份"])
+    if miss: rows.append(blank(miss, st["本月訊號日"], st["本月執行日"]))
+    over = {m: late_of(st, r, m, today) for m, r in late.items() if m not in have}; over = {m: (new or (late[m]["原定出名單日"], "—")) for m, (new, past) in over.items() if past or m < max(have | set(log))}
+    for m, (sig, exe) in over.items(): rows.append(blank(m, sig, exe))      # 延後的新日期過了、沒有補記：當成還沒有紀錄
+    rows.sort(key=lambda r: r["月份"])
+    if not miss and over and max(over) >= max(have | set(log)): miss = max(over)
     planned = cur not in have and cur not in no and cur not in late and not miss
     if planned:
         sig, exe = st["本月訊號日"], st["本月執行日"]
@@ -121,24 +132,24 @@ def main(data_dir, owner_dir, full_path, cals, log_path=LOG_DEFAULT):
                      "買進": "、".join(f"{r['名稱']}（{r['代號']}）" for r in buys) or "沒有", "續抱": "、".join(r["名稱"] for r in keeps) or "沒有",
                      "換完的持股": "、".join(r["名稱"] for r in keeps + buys) + ("，" if keeps + buys else "") + "其餘放 0050",
                      "你的帳戶": mine_of(owner_dir, cur) or ("沒有紀錄" if state == "已換" else "看下面的正式下單表"), "說明": NONE if none else ""})
-    last = rows[-1]["月份"]; nxt = st["下次執行日"][:7]
+    last = max(r["月份"] for r in rows); nxt = st["下次執行日"][:7]
     y, k = int(last[:4]), int(last[5:7])
     exact = True                           # 下一次的日期要和 status 核對；status 還停在沒交表或延後的那個月時不核
     if nxt <= last: exact, nxt = False, f"{y + (k == 12)}-{k % 12 + 1:02d}"
-    if cur in late and cur not in have: exact, nxt = False, cur
-    gone = nxt if exact and nxt not in late and today > st["下次訊號日"] and log.get(nxt, {}).get("下單表交出") != "是" else None      # 出名單日過了卻沒有任何紀錄
-    if gone: exact, nxt = False, f"{int(gone[:4]) + (gone[5:] == '12')}-{int(gone[5:]) % 12 + 1:02d}"
+    if cur in late and cur not in have and cur not in over: exact, nxt = False, cur
+    gone = None                            # 出名單日過了卻沒有任何紀錄的月份（最近的一個）
+    lost = lambda m, sig: m not in late and log.get(m, {}).get("下單表交出") != "是" and today > sig
     while True:
         k += 1
         if k == 13: y, k = y + 1, 1
         m = f"{y}-{k:02d}"; sig, exe = dates_of(cal, m)
         if not sig: break
         note = PENDING.get(m, "")
-        if m == gone:
-            rows.append(blank(m, sig, exe)); continue
+        if m == nxt and lost(m, st["下次訊號日"] if exact else sig):      # 可能連續幾個月都沒有紀錄：一個一個寫，下一次往後找
+            rows.append(blank(m, sig, exe)); gone, exact, nxt = m, False, f"{int(m[:4]) + (m[5:] == '12')}-{int(m[5:]) % 12 + 1:02d}"; continue
         if m in late and m == nxt:         # 延後：status 已有新日期就用新的，沒有就寫還沒確定
-            was = late[m]["原定出名單日"]; new = [(st[a], st[b]) for a, b in (("下次訊號日", "下次執行日"), ("本月訊號日", "本月執行日")) if st[b][:7] == m and st[a] > was]
-            exact = False; sig, exe = new[0] if new else ("還沒確定", "還沒確定")
+            was = late[m]["原定出名單日"]; new, _ = late_of(st, late[m], m, today)
+            exact = False; sig, exe = new or ("還沒確定", "還沒確定")
             note = f"申報期限延長，出名單日由 {md(was)} 改成 {md(sig)}" if new else f"原定 {md(was)} 出名單，申報期限延長，新日期還沒確定"
         if exact and m == nxt and (sig, exe) != (st["下次訊號日"], st["下次執行日"]) and m in PENDING:      # 申報期限已確定延長：以 status（已套期限例外表）為準
             sig, exe = st["下次訊號日"], st["下次執行日"]; note = "1 月營收申報期限延長，日期已照延長後調整"
@@ -158,7 +169,7 @@ def main(data_dir, owner_dir, full_path, cals, log_path=LOG_DEFAULT):
             + f"原因：{reason(r['月份'])}。" + ("" if r is not top or planned or miss or gone else "下次出名單日還沒確定。" if unknown else f"下次出名單日：{md(n['出名單日'])}。")
     if top["狀態"] == NOSHEET:
         head = f"{int(top['月份'][5:])} 月沒有交出下單表，原因：{reason(top['月份'])}。沒有下單表，就不要照網頁上的舊表或試算下單。" + (f"下一次換股：{n['說明']}。" if unknown else f"下一次換股：{md(n['出名單日'])} 晚上 10 點後出名單，{md(n['下單日'])} 早上開盤下單。")
-    if miss or gone: head = f"{int((miss or gone)[5:])} 月有沒有交出下單表，還沒有紀錄。沒有收到下單表，就不要照網頁下單。" + ("" if unknown else f"下一次換股：{md(n['出名單日'])} 晚上 10 點後出名單，{md(n['下單日'])} 早上開盤下單。")
+    if miss or gone: head = f"{int((gone or miss)[5:])} 月有沒有交出下單表，還沒有紀錄。沒有收到下單表，就不要照網頁下單。" + ("" if unknown else f"下一次換股：{md(n['出名單日'])} 晚上 10 點後出名單，{md(n['下單日'])} 早上開盤下單。")
     if planned:
         c = rows[0]; head = (f"名單已出：{md(c['下單日'])} 早上開盤下單。策略帳戶賣出：{c['賣出']}。買進：{c['買進']}。" if c["狀態"] == "名單已出" else f"{md(c['下單日'])} 已過下單日，等成交紀錄更新。")
         if c["說明"] == NONE: head = f"名單已出：策略帳戶這個月不用買賣個股。你的帳戶照 {md(c['下單日'])} 的下單表做；下單表沒有列的就不用動。"
