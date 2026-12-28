@@ -50,6 +50,8 @@
   - 先跑 daily_step0.sh；內容在 o_forward_infra_live，依規定未讀。
   - 把官方日 K 倉庫只讀 fetch 到 scratchpad。
   - 跑 build_site_data.py、make_thermo.py --check、make_guide.py，把 13 個資料集上傳到網站。
+  - 〔2026-12-28 更新，D-502〕另加 make_monthly.py。兩支都換成新版，會讀 NO_LIST_LOG.csv，沒交表的月份不列任何單：
+    make_guide.py `31191891db54`（舊 a4fcf3f4bfc9）、make_monthly.py `32389a17edb0`（舊 a7a6d37c61ac）。12-29 06:49 是新版第一次例行。
   - 跑 audit_daily/daily_check.py，結果寫進 audit_daily/log.csv。
   - 訊號日、執行日另跑換股流程，由第 5 項和 monthly_rebalance 負責。
 - **何時跑**：每天 06:49 觸發，非交易日也要更新「今天」的日期。另有「每月換股例行」排程，每個交易日 22:06 判斷（原 21:41，D-428 ③ 改）今天是不是訊號日或執行日。
