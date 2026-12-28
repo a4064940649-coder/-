@@ -15,6 +15,7 @@
 ## 佇列（做完打勾並寫 commit；自己往下加；已完成且核過的每週移到 governance/WORK_QUEUE_ARCHIVE.md，原文不改）
 
 ### 資料組
+- [x] A 1/12 指令表加第 10b 段（每月名單紀錄與示警）、試 make_monthly 沒名單的月份 — RUNBOOK_2027-01-12.md、MAKE_MONTHLY_NOLIST_TEST.md，待稽核部核；要不要改 make_monthly.py 等總監定
 - [ ] A 把「每月名單紀錄」一段放進 1/12 指令表（第 9 段之後）並測，2 月起沿用；用假資料試 make_monthly.py 會不會把出不了名單的月份寫成「已換」（**01-06 前**）— agents/strategy_monthly_check/no_list/README.md 第二、五節
 - [ ] A 2027-02 起的換股指令表：訊號日 22:10 先跑確認題營收快照、再出名單（D-497 ②；2 月換股前，稽核部核）
 - [ ] A 查出櫃買臨時休市公告的確切網址，交總監裁（D-497 ④；01-12 前）
