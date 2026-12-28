@@ -1,0 +1,42 @@
+確認題上線後的兩支排程文字（D-497 ③；稽核部擬，總監在**登記完成當天**才建，登記前不建）
+數據稽核部，2026-12-28 r1。指令還沒用合成資料整段試過；稽核部 01-15 前試完、有改再換版。以本檔最新雜湊為準。
+
+一、稽核部每日獨立重組　每天台北 12:00（CRON_TZ=Asia/Taipei 0 12 * * *）
+----- 提示全文（貼到「第一支完」前一行） -----
+確認題每日獨立重組（稽核部；D-497 ③、登記文件 17.19「每日做，不是抽查」）。在 /home/user/-/research/tw_stock_selection 下執行。
+只准核雜湊與重組是否相符。不得打開、列印或計算任何淨值、報酬、持股、名單或檢定量；報告只寫「相符」或「不相符」與卡在哪一步。
+1. 核鎖定程式：sha256sum -c agents/mon_gov07c/GOV07_LOCK_*.sha256（登記文件所引的那一份），要全部 OK；有一個不對就停，立刻報總監。
+2. 執行 agents/mon_gov07c/SCHED_GOV07_FORWARD_TEXT.txt 第三節那一段。
+3. 印「相符」：在 agents/mon_gov07c/DAILY_REBUILD_LOG.csv 加一列（日期、止日、相符、鏈頭雜湊前 12 碼），提交推送；不必發訊息。
+   印「今天沒有新的一包」：昨天不是交易日就結束；昨天是交易日就報總監「資料組還沒封存」。
+   印「不相符」或任何錯誤：不重跑、不改任何檔，13:44 前報總監。
+4. 提交只限上面那一個檔：git add -- 該檔；git commit --only -- 該檔（訊息結尾加當時系統提示的署名行）；被拒用 git pull --rebase --autostash 後再推，最多 4 次；不 merge、不 amend、不 force、不得 add -A。
+禁止：寫入 agents/gov07_confirm/forward/ 任何檔；sync 加 --forward（那會寫待補列紀錄）；代資料組補跑封存。
+----- 第一支完 -----
+
+二、總監自查　每個訊號日台北 22:18（單次；日期照資料組每月排程表，2027-02 起）
+----- 提示全文（貼到「第二支完」前一行） -----
+確認題訊號日 22:18 自查（D-497 ③）。在 /home/user/-/research/tw_stock_selection 下，先貼：
+ls agents/gov07_confirm/forward/revenue/pending/ | grep -c 'rev_snap_<營收月>.meta.json'
+- 印 1：快照已出，結束；接著出名單。
+- 印 0：立刻自己跑 RUNBOOK_FORWARD.txt 第一節 2 的兩個指令（先 sync，再 revsnap）。收件期限是 22:30。
+- 過了 22:30 才跑完也一定要跑完：程式只採用期限前收到的資料。照實記錄，並告知產品擁有者這個月收到的家數不齊。
+- 已經有快照就不得重做。當晚始終出不來：明天 09:30 不得封存，報稽核部。
+不得打開快照內容或名單以外的檔。
+----- 第二支完 -----
+
+三、每日獨立重組的指令
+F=agents/gov07_confirm/forward; G=agents/gov07_confirm; U=/home/user/gov07_mon/upstream; W=/home/user/gov07_mon/work_$(TZ=Asia/Taipei date +%Y%m%d); PY="python3 -I -B"; L=agents/mon_gov07c/DAILY_REBUILD_LOG.csv
+$PY $G/fwd_archive.py sync --upstream $U >/dev/null || { echo "錯誤：同步失敗，不重試"; exit 1; }
+$PY $G/fwd_archive.py verify --forward $F > $W.verify.json || { echo "不相符：核鏈沒過"; exit 1; }
+D=$($PY -c "import json,sys;print(json.load(open(sys.argv[1]))['upto'][0])" $W.verify.json)
+if [ -f $L ] && grep -q ",$D,相符," $L; then echo "今天沒有新的一包（最後 $D）"; exit 0; fi
+$PY $G/fwd_inputs.py --pack $F --end $D --work $W --init-repo $U >/dev/null || { echo "不相符：重組失敗"; exit 1; }
+$PY - $W.verify.json $W/ASSEMBLY.json $F/SEALED_LOG.csv $D <<'P'
+import sys,json,csv,hashlib
+v=json.load(open(sys.argv[1])); a=hashlib.sha256(open(sys.argv[2],'rb').read()).hexdigest()
+r=[x for x in csv.DictReader(open(sys.argv[3],encoding='utf-8')) if x['end_date']==sys.argv[4]]
+ok=len(r)==1 and r[0]['assembly_sha256']==a and r[0]['inputs_head_manifest_sha256']==v['head_manifest_sha256']
+print('相符' if ok else '不相符：封存紀錄 %d 列'%len(r), sys.argv[4], v['head_manifest_sha256'][:12])
+P
+rm -rf "$W" "$W.verify.json"
