@@ -47,7 +47,7 @@ def main():
         b["status"]["rows"][0].update(st, 今天=today); b["trades"]["rows"] = [t for t in b["trades"]["rows"] if t["月份"] <= "2026-12"]
         if table: b["actions"]["rows"] = [{"動作": a, "代號": c, "名稱": n, "原因": ""} for a, c, n in act]
         for n, v in b.items(): json.dump(v, open(d / f"{n}.json", "w", encoding="utf-8"), ensure_ascii=False)
-        json.dump({"現金": 100000, "截至": "2026-12-14"}, open(d / "o/account.json", "w", encoding="utf-8")); (d / "o/holdings.csv").write_text("代號,股數\nX9903,1000\n", encoding="utf-8")
+        json.dump({"現金": 1, "截至": "2026-12-14"}, open(d / "o/account.json", "w", encoding="utf-8")); (d / "o/holdings.csv").write_text("代號,股數\nX9903,1000\n", encoding="utf-8")
         if table: json.dump({"訊號日": "2027-01-12", "預計執行日": "2027-01-13", "營收月份": rev, "演練": False, "下單表": [
             {"動作": a, "代號": c, "名稱": n, "股數": 1234, "整張數": 1, "零股數": 234, "掛單價": 77.7, "約金額": 95882, "備註": ""} for a, c, n in act]}, open(d / "o/orders/owner_orders_2027-01.json", "w", encoding="utf-8"), ensure_ascii=False)
         with open(d / "log.csv", "w", encoding="utf-8", newline="") as fh:
