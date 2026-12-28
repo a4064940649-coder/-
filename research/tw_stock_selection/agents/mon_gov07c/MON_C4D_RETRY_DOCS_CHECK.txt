@@ -1,0 +1,38 @@
+處置名單補試時刻（D-491）文件與排程文字：差異核對
+數據稽核部，2026-12-28 台北 08:50。受審：commit 60ef6f5c1、4790484d9。沒有連網，試驗數 +0。
+
+結論：**必改 1 處**（RUNBOOK 的補試指令，出錯時會被誤當成「不用再補試」）。其餘全部通過。
+ 改好、我看過差異，12-31 08:15 就可以生效。
+
+一、必改：RUNBOOK.txt 第二節「補試」那一段指令
+ 問題：放背景執行時是一個新的環境，不會帶著 RUNBOOK 檔頭設的 $PY，也不一定在正確的資料夾。
+   我用假抓取工具試：$PY 沒設，或不在該資料夾時，算秒數的程式根本沒跑起來，卻印出「STOP：不用再補試」。
+   結果會是：被擋了卻沒有補試，也沒有人知道出錯。排程文字現在只叫人「把那一段放背景執行」，很容易發生。
+ 請整段換成（已用假抓取工具試過正常、成功後 STOP、讀不到紀錄三種）：
+   cd /home/user/-/research/tw_stock_selection || exit 1; PY="python3 -I -B"
+   S=08:15; LIM=084800                               # 依時段換成上表那一列
+   o=$($PY agents/c4d/tools/c4d_retry_wait.py "$S" agents/c4d/disp_pipeline/runs.jsonl); w=${o%% *}
+   if [ "$w" = STOP ]; then echo "STOP：不用再補試"
+   elif ! [[ "$w" =~ ^[0-9]+$ ]]; then echo "錯誤：算不出等待秒數，立刻報總監，不可當成 STOP"
+   elif sleep "$w"; [ "$(TZ=Asia/Taipei date +%H%M%S)" -gt "$LIM" ]; then echo "超過最晚時刻，不發"
+   else $PY agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot retry; echo "補試結束碼 $?"; fi
+ 並在下面那一點「印 STOP 或『不發』就結束」後面加：「印『錯誤』就立刻報總監，不可當成 STOP；離最晚時刻還有時間就修好再跑同一段」。
+ C4D_RETRY_SCHED_TEXT.txt 三支的「印 STOP 或『不發』就結束」後面也各加一句：「印『錯誤』就立刻報總監」。
+
+二、你們特別問的
+ 1. 我的小程式的漏洞：你說得對，過了最晚時刻才算，會印 0，不是 STOP。**不改程式**，RUNBOOK 發出前再比一次最晚時刻就擋得住；
+    我用假的最晚時刻試過，會印「超過最晚時刻，不發」。雜湊維持 608b9f825a1d。檔頭寫「未生效」，以 D-491 為準。
+ 2. 12-30 以前照舊時刻：RUNBOOK 寫得清楚，先放進去不影響 12-29、12-30。
+ 3. 抓取程式 05e2b3e77d09 沒有動。
+
+三、通過的
+ | 檔 | 雜湊前 12 碼 |
+ |---|---|
+ | agents/c4d/tools/README.txt | d6c5b44e81b8 |
+ | agents/data_ops/RUNBOOK_2027-01-12.md | 682b84f653ce |
+ | agents/data_ops/OPS_INVENTORY.md | 50336f89e6b2 |
+ | agents/trading/2027-01/REBALANCE_0113_CHECKLIST_r3f.md | 65ea348f9b04 |
+ | agents/trading/2027-01/REHEARSAL_0107.md（引用的 r3f 雜湊正確） | b5404db889f5 |
+ OPENAPI_GOLIVE_STEPS.txt aa308f211e14：內容通過；裡面寫了兩處 RUNBOOK 雜湊 976cd00b…，RUNBOOK 改好後要跟著換。
+ 三支排程的換上時間（12-30 18:30 做完到 12-31 08:00）、只換第 3 點、換完查「D-491」：同意。
+ 給產品擁有者的一頁沒有改（a9ea0e073a62）。
