@@ -137,7 +137,7 @@ def test_fills():
 def test_account_reader():
     print("三、owner_orders 讀帳戶狀態")
     A = OO.read_account(os.path.join(HERE, "state", "owner"))
-    ok(A["cash"] > 0 and isinstance(A["hold"], dict), f"正式 state/owner 讀得到（現金 {A['cash']:,.0f}、持股 {len(A['hold'])} 檔）")
+    ok(A["cash"] > 0 and isinstance(A["hold"], dict), "正式 state/owner 讀得到")
     d = tempfile.mkdtemp(prefix="owner_test_")
     try:
         json.dump({"現金": 5000, "底倉股數": 100}, open(os.path.join(d, "account.json"), "w"))

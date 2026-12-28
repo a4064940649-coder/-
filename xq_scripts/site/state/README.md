@@ -210,7 +210,7 @@
      - `fill_report.txt` 第二節＝成交價相對當日整股開盤價的「不利差 %」（買貴／賣便宜為正），**整股、零股分開**統計——S86 指出零股實際差多少是最大的未驗證成本（回測假設每邊 0.3%＋半檔）。
   3. 期間有領現金股利、配股、分割、入金／出金：記到 `state/owner/cash_events.csv` 再重跑第 2 步（程式不會自動從除權息資料調整他的帳戶）。
 - **下個月**：同一行 `owner_orders.py`（改月份）就會用他的實際持股與現金出賣出／續抱／買進。上個月漲停沒買到的錢留在現金，這時算進總資產重新分配。
-- 單元測試：`python3 -I -B xq_scripts/site/test_owner_tools.py`（漲跌停／跳動單位對獨立算法 12,250 個價位＋16 個手算價位、記帳逐元核對）。演練：`owner_orders.py --drill-signal-date latest --state-dir <暫存> …`（輸出標「演練」，不能指到正式 `state/owner`）。
+- 單元測試（會讀正式 state/owner，**輸出不得貼出**）：`python3 -I -B xq_scripts/site/test_owner_tools.py`（漲跌停／跳動單位對獨立算法 12,250 個價位＋16 個手算價位、記帳逐元核對）。演練：`owner_orders.py --drill-signal-date latest --state-dir <暫存> …`（輸出標「演練」，不能指到正式 `state/owner`）。
 - 已知限制與沙盒測試紀錄：`research/tw_stock_selection/agents/eng_owner_account_2026-12/CHANGES.txt`、`test_log.txt`。
 
 【2026-12-05 產品擁有者決定】營收首見紀錄（revenue_seen）的檔名時間是台北時間，程式把它當 UTC 比對；所以 12 月起截止字串一律寫「訊號日T22:00:00Z」＝台北 22:00（原意）。舊寫法 T14:00:00Z 實際截在台北 14:00。比對方式不改。【2026-12-26 更正（D-431 ⑤⑥）】rebalance_readiness.py 的預設值已改成 T22:00:00Z；check_revenue_ready.py 從來沒有預設截止，沒給就不檢查（現在會印一行提醒）；owner_orders.py 找不到正式名單時會停止。當晚仍一定要明確給 --rev-cutoff／--cutoff 2026-12-11T22:00:00Z。證據：agents/eng_rehearsal_2026-12-05/logs/finding_revenue_seen_timezone.log。
