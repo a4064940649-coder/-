@@ -23,26 +23,32 @@ TABLE = {('2008～2018', 'd_0050'): (2722, 2.21, 7.96, .278), ('2008～2018', 'd
          ('全期', 'd_0050'): (4617, 7.91, 12.52, .632), ('全期', 'd_BVOL'): (4617, 9.06, 12.75, .710)}
 
 per_year = len(RET) / ((NAV.index[-1] - NAV.index[0]).days / 365.25)
-sigma = {k: math.sqrt(252) * float(np.log1p(RET[k]).std(ddof=1)) for k in RET}      # 表頭 σ* 0.2476＝V_BRIDGE 的；自己算一次核對
+sigma = {k: math.sqrt(252) * float(np.log1p(RET[k]).std(ddof=1)) for k in RET}      # 各自全期波動，只供對照
 D = B.Data(start=NAV.index[0])
-bench = {'d_0050': pd.Series(B.b_0050(D)['ret']), 'd_BVOL': pd.Series(B.b_vol(D, sigma['V_BRIDGE'])['ret'])}
-out = dict(first=str(RET.index[0].date()), last=str(RET.index[-1].date()), days=len(RET), per_year=per_year, sigma=sigma, rows=[])
-print(f"σ* {sigma['V_BRIDGE']:.4f}（表 0.2476；V_MASK 自己的是 {sigma['V_MASK']:.4f}，只供對照）；每年交易日 {per_year:.2f}（表 245.54）；{out['first']}～{out['last']}，{len(RET)} 日")
+# A＝可達性表表頭 0.2476 的完整值：SURGE 2008～2012 年的波動（governance/GOV07_CONFIRMATORY_PROPOSAL.md 第 127 行，稽核部查得）
+# REG＝確認題登記值：V_MASK 全期波動（登記草稿 4.2）
+A, REG = 0.24755902870902813, 0.2261807932679025
+GROUPS = [('V_BRIDGE', A), ('V_MASK', A), ('V_MASK', REG)]
+b0 = pd.Series(B.b_0050(D)['ret'])
+bv = {v: pd.Series(B.b_vol(D, v)['ret']) for v in (A, REG)}
+out = dict(first=str(RET.index[0].date()), last=str(RET.index[-1].date()), days=len(RET), per_year=per_year, own_vol=sigma, sigma_star_source={'0.24755902870902813': 'SURGE 2008～2012 年波動，GOV07_CONFIRMATORY_PROPOSAL.md 第 127 行', '0.2261807932679025': 'V_MASK 全期波動，GOV07c 登記草稿 4.2'}, rows=[])
+print(f"各自全期波動 { {k: round(v, 4) for k, v in sigma.items()} }；每年交易日 {per_year:.2f}（表 245.54）；{out['first']}～{out['last']}，{len(RET)} 日")
 same = True
-for line in RET:
+for line, star in GROUPS:
+    bench = {'d_0050': b0, 'd_BVOL': bv[star]}
     for (seg, name), want in TABLE.items():
         b = bench[name].reindex(RET.index)
         if b.isna().any():
             raise SystemExit(f'{name}：基準缺 {int(b.isna().sum())} 日')
         x = (RET[line] - b).loc[slice(*SEG[seg])]
         mean, te = x.mean() * per_year * 100, x.std(ddof=1) * math.sqrt(per_year) * 100
-        got = (len(x), round(mean, 2), round(te, 2), round(mean / te, 3))
+        got = (len(x), round(float(mean), 2), round(float(te), 2), round(float(mean / te), 3))
         note = ''
         if line == 'V_BRIDGE':
             same &= got == want
             note = '相符' if got == want else f'不同，表 {want}'
-        out['rows'].append(dict(line=line, seg=seg, series=name, days=len(x), excess_pp=mean, te_pp=te, ir=mean / te))
-        print(line, seg, name, got, note)
+        out['rows'].append(dict(line=line, sigma_star=star, seg=seg, series=name, days=len(x), excess_pp=mean, te_pp=te, ir=mean / te))
+        print(line, f'σ*{star:.4f}', seg, name, got, note)
 out['bridge_matches_table'] = same
 print('V_BRIDGE 六列：', '全部相符' if same else '有不同')
 Z = 2.450
