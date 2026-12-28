@@ -18,7 +18,7 @@ MON_AUDIT_C4D_OPENAPI 第六節、D-149 ①、D-153 ③、D-155 ⑦、D-176 ③(
   2. MON 已審本次 B-1～B-3 修改的差異一次（D-179 ②）並無阻擋。
   3. 工具 sha 與試跑時相同：c4d_disp_openapi.py bde5caf67b93bcc1…、c4d_disp_verify_openapi.py 5dd8a3eb3e129feb…（sha256sum 全文核對）。
   4. agents/c4d/disp_openapi_pipeline/ 尚不存在（由 D0 18:30 第一次執行自動建立；不得手動建立或放檔）。
-  5. D0 為交易日（$PY -c "$IS_BD" 回 0），且 D0 的舊 08:15 排程（含其 08:25～08:45 retry 與 push）已結束（以排程工具查本次執行狀態）。
+  5. D0 為交易日（$PY -c "$IS_BD" 回 0），且 D0 的舊 08:15 排程（含其 retry 與 push；retry 最晚 08:48 發出，D-491）已結束（以排程工具查本次執行狀態）。
 
 ------------------------------------------------------------------------------------------
 一、D0 09:00～18:15 依序操作
@@ -28,7 +28,7 @@ MON_AUDIT_C4D_OPENAPI 第六節、D-149 ①、D-153 ③、D-155 ⑦、D-176 ③(
        臨時留底 trig_01U4iXCuf7GrXF6gssmvcog4（08:52）、trig_01TFCnkR2KUks4B738CGM4RJ（19:05），以及 D-175 ④ 臨時 21:30 留底 trig_01AJ7stUCwhYAeDBuT8wvTJ1（D-180 總監查明）。
      現行提示另有本稿未涵蓋、且不與本稿衝突的指示（例：分支名稱）者，記下並告知資料組（不得自行併入與 B-1 衝突的推送方式，例如 merge 式拉取）。
   2. 換 RUNBOOK（D-155 ⑦）：
-       cp agents/c4d/tools/RUNBOOK.txt agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt     # 回退用（現行 sha 96fa2681…；先 sha256sum 確認）
+       cp agents/c4d/tools/RUNBOOK.txt agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt     # 回退用（現行 sha 976cd00b…〔D-491 改補試時刻；原 96fa2681…〕；先 sha256sum 確認）
        cp agents/c4d/tools/RUNBOOK_v2_DRAFT.txt agents/c4d/tools/RUNBOOK.txt
        只把第一行「【草稿】RUNBOOK v2（…）」改為「RUNBOOK v2（<D0> 起生效；D-179）」，其餘逐字不改；sha256sum 記入 DECISIONS。
      commit＋push 照 RUNBOOK v2 第四節的推送規則：export GIT_NO_LAZY_FETCH=1；git -c gc.auto=0 -c maintenance.auto=false add -- agents/c4d/tools/RUNBOOK.txt agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt agents/c4d/ops/SCHED_BEFORE_<D0>.txt（只此三檔；不得 git add -A）；
@@ -119,7 +119,7 @@ C4-D 處置名單前推時段（PREREG v2.2 14.1(1)；RUNBOOK 第十一輪）。
         〔2026-12-24 增補，D-322〕證交所 OpenAPI 約每日台北 05:27 才更新，有新公告時 api_lag 幾乎每次都會出現：須逐筆說明，不可當成異常，也不可直接略過。
     (6) 推送合併計數始終為 0。
     (7) 〔2026-12-25 增補，D-396 ④（三）〕2027-01-13 換股完成前不停：即使 (1)～(6) 都已滿足，08:52、19:05、21:50 三支留底排程至少照跑到 2027-01-13（三）換股完成（當日 13:30 收盤）之後才可停用；
-        1/13 當天舊工具 c4d_disp_fetch.py 的 08:25、08:35、08:45 補試（--slot retry，只在證交所 307 時發請求）照 D-396 ④（二）保留，由總監另記決策與排程。
+        1/13 當天舊工具 c4d_disp_fetch.py 的補試（--slot retry，只在證交所 307 時發請求；時刻照 D-491：上次實際請求的紀錄時間＋10 分 10 秒，最多 3 次，最晚 08:48）照 D-396 ④（二）保留，由總監另記決策與排程。
   最早可判定：D0、D0+1 兩窗（D0+1 的窗於 D0+2 台北 09:00 結束）→ 最早 D0+2 09:00 後（以 12-22 上線計為 12-24〔四〕；12-25 休市）。
   停用方式：排程工具 enabled＝false（保留、不刪），三支同時停；記 DECISIONS。任一條件不滿足就延後，01-04 前仍未滿足由總監記 DECISIONS。
   零股：snap.sh 同時存零股（TWT53U）；oddlot_snap.py 本次不上線（F-10）。停 08:52／19:05 前總監須擇一：保留 snap.sh 只為零股照跑（不停那兩支），或先處理 F-10 後改跑零股工具。
@@ -134,7 +134,7 @@ C4-D 處置名單前推時段（PREREG v2.2 14.1(1)；RUNBOOK 第十一輪）。
      agents/c4d/disp_openapi_pipeline/ 保留，不刪、不改、不手動補檔；RUN_LOG 記「暫停」與原因；通知資料組與 MON。
   B. 回到舊程序（只在總監另行裁定時；舊網頁端 2026-12-18 證交所 307、櫃買逾時，D-153／D-162，回退後仍可能取不到）：
      1. 以 agents/c4d/ops/SCHED_BEFORE_<D0>.txt 把三支 C4-D 排程的提示、cron（trig_012Ax8Dn… 回 CRON_TZ=Asia/Taipei 30 23 * * 1-5）、名稱原樣改回，啟用；
-     2. cp agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt agents/c4d/tools/RUNBOOK.txt（sha 須回到 96fa2681…），commit＋push（推送規則同上：rebase-only、合併計數 0）；
+     2. cp agents/c4d/ops/RUNBOOK_v1_before_<D0>.txt agents/c4d/tools/RUNBOOK.txt（sha 須回到 976cd00b…），commit＋push（推送規則同上：rebase-only、合併計數 0）；
      3. 臨時 21:50 那支可改回 21:30（新工具已停，不再同時刻）；
      4. disp_openapi_pipeline/ 保留為歷史；暫停或回退期間 coverage 會顯示的 pit_gap 列（若之後再恢復新工具）如何計入 8.6(d)：資料不足，須總監於恢復時記 DECISIONS（定版 2027-01-04 前者建議註記為上線前、不計入）。
   恢復：原因排除並經 MON 審查後，A 只需把三支 enabled＝true；B 須重做本檔第一節 2～9。任何回退與恢復都記 DECISIONS。
