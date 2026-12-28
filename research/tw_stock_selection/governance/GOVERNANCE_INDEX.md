@@ -34,7 +34,7 @@
 | `governance/D333_SMALLN_REVIEW_ERRATA.txt` | 上檔更正（K4、D4、規則變體、C4-B 揭露、C4-D +8／+20、序 403 家族名稱筆誤） | **現行** | ffed402ed30e | 更正 D333_SMALLN_REVIEW |
 | `governance/MT_SUPPLEMENT_v3_PATHSET.txt` | 補充條文「資金 × 位移路徑組」計數界線（戊.1-單位 (f)）：判定組外的路徑每條計 1 入 N_upper；位移被拿來選擇或單獨成格者計正式 N；隨機擾動只報分布者不計 | **現行**（D-403 ① 生效；與 v2、v3 並行；與 _DRAFT 檔逐位相同，雜湊 f28c6e90696f…） | f28c6e90696f | 增補 v3 戊.1-單位 |
 | `governance/MT_SUPPLEMENT_v3_PATHSET_DRAFT.txt` | 上檔的草稿檔名（r4 即生效版） | 只供追溯（D-403 記錄的雜湊即本檔；內容與正式檔名逐位相同） | f28c6e90696f | 由 MT_SUPPLEMENT_v3_PATHSET.txt 取代檔名 |
-| `governance/FORWARD_LINES_HEALTH_SPEC.txt` | 前推監測線每週健康檢查表規格 r3（只看輸入與執行紀錄指定欄；四種燈號與未到期；RUN_LOG 與當天推送通則） | **現行**（D-420 ⑥ 起以 437882a73317 為生效版，取代 D-410 ① 所記 9aa89bf652ae） | 437882a73317 | — |
+| `governance/FORWARD_LINES_HEALTH_SPEC.txt` | 前推監測線每週健康檢查表規格 r3（只看輸入與執行紀錄指定欄；四種燈號與未到期；RUN_LOG 與當天推送通則） | **現行**（D-420 ⑥ 起以 437882a73317 為生效版，取代 D-410 ① 所記 9aa89bf652ae） | 5ab2a93c8d99 | — |
 | `governance/D341_N_READ_CHECK.txt` | 正式 N 改變後各題怎麼讀帳尾 | **現行**（製表時點的核對紀錄） | eaf19e0dcfb9 | — |
 
 ## 二、帳本與帳本操作
@@ -161,7 +161,7 @@
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 203fdb31a514 | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | eeb469f68154 | — |
 | `governance/WORK_QUEUE_ARCHIVE.md` | 工作佇列移出的已完成項目（每週） | 現行；只增列 | 19f9232720bc | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | 4ee1427cca0f | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |

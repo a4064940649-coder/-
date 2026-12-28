@@ -64,6 +64,7 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
+- [x] B 前推健康檢查表規格：C4-D 切換後改讀新目錄、時段與 W53 分段（D-493）— governance/FORWARD_LINES_HEALTH_SPEC.txt 第七節，待稽核部核；不擋切換
 - [x] A C4-D 候選稿 v2.9：選定開放資料管道（D-493）— agents/c4d/PREREG_v2.9_CANDIDATE.txt，待稽核部核（12-29 收盤前）；12-30 沒切換即作廢，退回 v2.8.1
 - [x] A 處置名單補試時刻能不能改（D-421 ②）— governance/C4D_RETRY_TIMING_OPINION.txt r1，稽核部已核（2c2bb4f49）；D-491 已記，12-31 08:15 起生效；1/6 前同步 RUNBOOK、排程、換股流程、演練腳本、指令表第 13 段
 - [x] A 12-28 例會：N07b 迭代輪數治理意見 agents/meetings/2026-12-28/opinions/governance_N07b_iteration.md r2（稽核部已核，a79427123）；會議彙整更新到 D-484、加第 6、7 件（D-484 ②③）
