@@ -108,7 +108,7 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [x] A 沒交下單表的月份，策略模擬帳戶不結算 — governance/SIM_SETTLE_NO_TABLE_OPINION.md r2 6add81299d21，稽核部已核；已記 D-509
+- [x] A 沒交下單表的月份，策略模擬帳戶不結算 — governance/SIM_SETTLE_NO_TABLE_OPINION.md r2 a8f7b11df414，稽核部已核；已記 D-509
 - [ ] B 確認題登記草稿 3.7 差異清單補「沒交下單表的月份：模擬帳戶續抱，引擎照規則換股」（D-509；下一版併入，01-15 前）
 - [x] A 給產品擁有者的十行白話頁 governance/OWNER_CONFIRM_ONE_PAGE.md r3 54e2ce06f3d8 — 稽核部已核（6211eb9e0），待總監轉交
 - [ ] A 他看完回覆後：核准列只放原話（總監記），草稿 1.6 (b)、17.19 引用該列；沒有這一句不登記（D-499 ⑤，與稽核部結論一致）
