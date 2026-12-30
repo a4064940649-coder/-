@@ -1,0 +1,106 @@
+C4-D 切換前七支排程原文（2026-12-30 台北 09:40 前後用 get_trigger 讀取；只存名稱、cron、啟用狀態、提示全文，不存帳號資訊）
+
+====================================================================================================
+id: trig_019B4BZWaDJH2mQvEGVp52MN
+name: C4-D 處置名單 08:15（本工作階段）
+cron_expression: CRON_TZ=Asia/Taipei 15 8 * * 1-5
+enabled: true
+updated_at: 2026-12-18T01:44:15.413853Z
+prompt:
+C4-D 排程：08:15 時段（產品擁有者核准，DECISIONS D-135；D-153 起改在本工作階段執行，因為新開的工作階段沒有這個 repo 的推送權限）。這是例行公事，立刻做、不要先做別的；做完只在有異常時向產品擁有者回報一行，正常就不發訊息。
+在 /home/user/-（分支 claude/trusting-thompson-f9wa47）執行；若工作目錄不存在或不是該分支，先取得該分支最新版。cd research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 照 agents/c4d/tools/RUNBOOK.txt 一節跑 IS_BD（python3 -I -B -c "$IS_BD"）；回 9＝非交易日，直接結束、不留紀錄。
+2. python3 -I -B agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 08:15 ；結束後**立刻**做第 4 步。
+3. 只有本時段證交所是 307 時：台北 08:25、08:35、08:45 各跑一次同指令但 --slot retry（用 sleep 等到該時刻，不超過 08:45；不換網路、不換 UA；工具回 3 且原因是 403／429／挑戰頁就不再試）；每次之後有新檔就再做第 4 步。
+4. commit＋push：git add -- agents/c4d/disp_pipeline ':(exclude,glob)agents/c4d/*/.state/.*'（照 RUNBOOK 四節：鎖檔與 .last_request 不進版控；**不得 git add -A**，工作目錄裡其他人未提交的檔一律不碰）；有變更才 commit，訊息「C4-D 處置名單 <台北日期> 08:15 時段」＋當時系統提示的署名行；push 前確認 git rev-list --merges --count HEAD 為 0；push 被拒就 git pull --rebase origin claude/trusting-thompson-f9wa47 後再推（**絕不可 merge 或 pull --no-rebase**；rebase 衝突就 git rebase --abort 並回報），最多 4 次。不 amend、不 force push。須在台北 09:00 前完成。
+5. RUNBOOK 三節（上游同步、封存、引擎）在 agents/c4d/forward/inputs/ 尚未 init 前一律跳過。
+禁止：碰 raw/ 底下任何 clone；讀 live_tracking、agents/o_forward_infra_live、agents/mix05/forward、NEW-06*、MIX-07 forward；手動補跑或改時段；改寫或刪除既有快照。若觸發時已超過該時段允許的時間窗，工具會自行拒絕，照實記錄即可，不要硬跑。
+
+====================================================================================================
+id: trig_01Kd87qRs39a4nwxwU6SqUst
+name: C4-D 處置名單 18:30（本工作階段）
+cron_expression: CRON_TZ=Asia/Taipei 30 18 * * 1-5
+enabled: true
+updated_at: 2026-12-18T01:44:15.902342Z
+prompt:
+C4-D 排程：18:30 時段（產品擁有者核准，DECISIONS D-135；D-153 起改在本工作階段執行，因為新開的工作階段沒有這個 repo 的推送權限）。這是例行公事，立刻做、不要先做別的；做完只在有異常時向產品擁有者回報一行，正常就不發訊息。
+在 /home/user/-（分支 claude/trusting-thompson-f9wa47）執行；若工作目錄不存在或不是該分支，先取得該分支最新版。cd research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 照 agents/c4d/tools/RUNBOOK.txt 一節跑 IS_BD（python3 -I -B -c "$IS_BD"）；回 9＝非交易日，直接結束、不留紀錄。
+2. python3 -I -B agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 18:30 ；結束後**立刻**做第 4 步。
+3. 只有本時段證交所是 307 時：台北 18:40、18:50、19:00 各跑一次同指令但 --slot retry（用 sleep 等到該時刻；不換網路、不換 UA；工具回 3 且原因是 403／429／挑戰頁就不再試）；每次之後有新檔就再做第 4 步。
+4. commit＋push：git add -- agents/c4d/disp_pipeline ':(exclude,glob)agents/c4d/*/.state/.*'（照 RUNBOOK 四節：鎖檔與 .last_request 不進版控；**不得 git add -A**，工作目錄裡其他人未提交的檔一律不碰）；有變更才 commit，訊息「C4-D 處置名單 <台北日期> 18:30 時段」＋當時系統提示的署名行；push 前確認 git rev-list --merges --count HEAD 為 0；push 被拒就 git pull --rebase origin claude/trusting-thompson-f9wa47 後再推（**絕不可 merge 或 pull --no-rebase**；rebase 衝突就 git rebase --abort 並回報），最多 4 次。不 amend、不 force push。
+禁止：碰 raw/ 底下任何 clone；讀 live_tracking、agents/o_forward_infra_live、agents/mix05/forward、NEW-06*、MIX-07 forward；手動補跑或改時段；改寫或刪除既有快照。若觸發時已超過該時段允許的時間窗，工具會自行拒絕，照實記錄即可，不要硬跑。
+
+====================================================================================================
+id: trig_012Ax8Dnk5qGr91CP2pM3CCA
+name: C4-D 處置名單 23:30（本工作階段；週五與連假前）
+cron_expression: CRON_TZ=Asia/Taipei 30 23 * * 1-5
+enabled: true
+updated_at: 2026-12-18T01:44:16.328920Z
+prompt:
+C4-D 排程：23:30 時段（產品擁有者核准，DECISIONS D-135；D-153 起改在本工作階段執行，因為新開的工作階段沒有這個 repo 的推送權限）。這是例行公事，立刻做、不要先做別的；做完只在有異常時向產品擁有者回報一行，正常（含「今天不用跑」）就不發訊息。
+在 /home/user/-（分支 claude/trusting-thompson-f9wa47）執行；若工作目錄不存在或不是該分支，先取得該分支最新版。cd research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 照 agents/c4d/tools/RUNBOOK.txt 一節先跑 IS_BD、再跑 NEEDS_EXTRA（python3 -I -B -c ...）；任一回 9＝今天不是週五或連假前一交易日，直接結束、不留紀錄。
+2. python3 -I -B agents/c4d/tools/c4d_disp_fetch.py --out agents/c4d/disp_pipeline --slot 23:30 --extra ；結束後**立刻**做第 4 步。
+3. 只有本時段證交所是 307 時：台北 23:40、23:50 各跑一次同指令但 --slot retry（用 sleep 等到該時刻；00:00 後不跑；不換網路、不換 UA；工具回 3 且原因是 403／429／挑戰頁就不再試）；每次之後有新檔就再做第 4 步。
+4. commit＋push：git add -- agents/c4d/disp_pipeline ':(exclude,glob)agents/c4d/*/.state/.*'（照 RUNBOOK 四節：鎖檔與 .last_request 不進版控；**不得 git add -A**，工作目錄裡其他人未提交的檔一律不碰）；有變更才 commit，訊息「C4-D 處置名單 <台北日期> 23:30 時段」＋當時系統提示的署名行；push 前確認 git rev-list --merges --count HEAD 為 0；push 被拒就 git pull --rebase origin claude/trusting-thompson-f9wa47 後再推（**絕不可 merge 或 pull --no-rebase**；rebase 衝突就 git rebase --abort 並回報），最多 4 次。不 amend、不 force push。
+禁止：碰 raw/ 底下任何 clone；讀 live_tracking、agents/o_forward_infra_live、agents/mix05/forward、NEW-06*、MIX-07 forward；手動補跑或改時段；改寫或刪除既有快照。若觸發時已超過該時段允許的時間窗，工具會自行拒絕，照實記錄即可，不要硬跑。
+
+====================================================================================================
+id: trig_01AJ7stUCwhYAeDBuT8wvTJ1
+name: C4-D 補充快照（開放資料 API）21:30
+cron_expression: CRON_TZ=Asia/Taipei 30 21 * * 1-5
+enabled: true
+updated_at: 2026-12-18T12:36:18.006372Z
+prompt:
+C4-D 補充快照（DECISIONS D-170、D-175 ④：降低漏日風險加開 21:30）。例行公事，立刻做；正常不發訊息，只有異常（非 200、JSON 不合法、推送失敗）才向產品擁有者回報一行。
+在 /home/user/-（分支 claude/trusting-thompson-f9wa47）；cd research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 跑 agents/c4d/tools/RUNBOOK.txt 一節的 IS_BD（python3 -I -B -c "$IS_BD"）；回 9＝非交易日，直接結束。
+2. bash agents/c4d/disp_openapi/snap.sh 2130 。腳本自己守規則：請求間隔 4 秒、任何一個非 200 即停、不重試。**不得**改網址、加重試、換網路或 UA；失敗就照實留在 MANIFEST.csv。
+3. git add -- agents/c4d/disp_openapi（**不得 git add -A**）；有變更才 commit，訊息「C4-D 補充快照 <台北日期> 21:30」＋當時系統提示的署名行；push 前確認 git rev-list --merges --count HEAD 為 0；被拒就 git pull --rebase origin claude/trusting-thompson-f9wa47 後再推（絕不可 merge；rebase 衝突就 git rebase --abort 並回報），最多 4 次。不 amend、不 force push。
+禁止：碰 raw/ 底下任何 clone；讀 live_tracking、agents/o_forward_infra_live、agents/mix05/forward、NEW-06*、MIX-07 forward；改寫或刪除既有快照。本任務在正式工具經稽核上線後由總監停用。
+
+====================================================================================================
+id: trig_01WYjGwdN6wwxVC1UYALE5e1
+name: 每日官方開放資料快照（D-291）
+cron_expression: CRON_TZ=Asia/Taipei 35 21 * * 1-5
+enabled: true
+updated_at: 2026-12-26T08:57:40.825984Z
+prompt:
+每日官方開放資料快照（DECISIONS D-278 產品擁有者核准補抓官方公開資料；D-291 腳本鎖定與排程；D-433 ① 改提交範圍）。例行公事，立刻做；正常不發訊息，只有異常（推送失敗、腳本雜湊不符）才向產品擁有者回報一行。
+在 /home/user/-（分支 claude/trusting-thompson-f9wa47）；cd research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 跑 agents/c4d/tools/RUNBOOK.txt 一節的 IS_BD（python3 -I -B -c "$IS_BD"）；回 9＝非交易日，直接結束。
+2. sha256sum agents/data_ops/openapi_daily_snap.sh 必須以 f5cc02575d894f3a 開頭，不符就停並回報。
+3. 看今天 21:30 的 C4-D 補充快照（agents/c4d/disp_openapi/MANIFEST.csv 今天 2130 的列）：某主機非 200 的話，今晚該主機不跑（照 agents/data_ops/OPENAPI_DAILY_SNAP.md 的做法只跑其餘端點），並在 commit 訊息記原因。
+4. bash agents/data_ops/openapi_daily_snap.sh（每個交易日只跑一次；失敗不重試、不補跑；不得改網址、UA、間隔）。
+5. **倉庫公開期間只提交執行紀錄，不提交抓回來的原始檔**（D-433 ①）：只 git add -- raw/official/openapi_daily 下的 MANIFEST.csv、STOPPED_HOSTS.txt、SHA256SUMS*、CORRECTIONS.txt（有變更者），原始檔與 .rejected 留在本機；用 git commit --only -- <那些路徑>，訊息「每日官方開放資料快照 <台北日期>」＋當時系統提示的署名行；push 前確認 git rev-list --merges --count HEAD 為 0；被拒就 git pull --rebase --autostash origin claude/trusting-thompson-f9wa47 後再推（絕不可 merge；衝突就 git rebase --abort 並回報），最多 4 次。不 amend、不 force push、不得 git add -A。倉庫已改為私人時，先問總監的決策列是否恢復提交原始檔。
+6. 頭三個交易日另記一行到 agents/data_ops/OPENAPI_DAILY_SNAP.md 末：各端點的資料日是否等於當天（用來定案時段）。
+禁止：碰 raw/ 底下任何 git clone；讀 live_tracking、agents/o_forward_infra_live、各 forward 目錄；改寫或刪除既有快照。這些快照在數據稽核部核對前不得用於任何回測。
+
+====================================================================================================
+id: trig_01U4iXCuf7GrXF6gssmvcog4
+name: C4-D 補充快照（開放資料 API）早上
+cron_expression: CRON_TZ=Asia/Taipei 52 8 * * 1-5
+enabled: true
+updated_at: 2026-12-18T12:20:35.522108Z
+prompt:
+C4-D 補充快照（DECISIONS D-170：產品擁有者指示「把資料抓完整」，總監裁決改由交易所官方開放資料 API 留底）。例行公事，立刻做；正常不發訊息，只有異常（非 200、JSON 不合法、推送失敗）才向產品擁有者回報一行。
+在 /home/user/-（分支 claude/trusting-thompson-f9wa47）；cd research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 跑 agents/c4d/tools/RUNBOOK.txt 一節的 IS_BD（python3 -I -B -c "$IS_BD"）；回 9＝非交易日，直接結束。
+2. 若同時段原程序（c4d_disp_fetch.py）還在跑或在等重試，等它做完再做本步。bash agents/c4d/disp_openapi/snap.sh 0852 。腳本自己守規則：請求間隔 4 秒、任何一個非 200 即停、不重試。**不得**改網址、加重試、換網路或 UA；失敗就照實留在 MANIFEST.csv。
+3. git add -- agents/c4d/disp_openapi（**不得 git add -A**）；有變更才 commit，訊息「C4-D 補充快照 <台北日期> 早上」＋當時系統提示的署名行；push 前確認 git rev-list --merges --count HEAD 為 0；被拒就 git pull --rebase origin claude/trusting-thompson-f9wa47 後再推（絕不可 merge；rebase 衝突就 git rebase --abort 並回報），最多 4 次。不 amend、不 force push。
+禁止：碰 raw/ 底下任何 clone；讀 live_tracking、agents/o_forward_infra_live、agents/mix05/forward、NEW-06*、MIX-07 forward；改寫或刪除既有快照。本任務在正式工具經稽核上線後由總監停用。
+
+====================================================================================================
+id: trig_01TFCnkR2KUks4B738CGM4RJ
+name: C4-D 補充快照（開放資料 API）晚間
+cron_expression: CRON_TZ=Asia/Taipei 5 19 * * 1-5
+enabled: true
+updated_at: 2026-12-18T12:20:35.030212Z
+prompt:
+C4-D 補充快照（DECISIONS D-170：產品擁有者指示「把資料抓完整」，總監裁決改由交易所官方開放資料 API 留底）。例行公事，立刻做；正常不發訊息，只有異常（非 200、JSON 不合法、推送失敗）才向產品擁有者回報一行。
+在 /home/user/-（分支 claude/trusting-thompson-f9wa47）；cd research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 跑 agents/c4d/tools/RUNBOOK.txt 一節的 IS_BD（python3 -I -B -c "$IS_BD"）；回 9＝非交易日，直接結束。
+2. 若同時段原程序（c4d_disp_fetch.py）還在跑或在等重試，等它做完再做本步。bash agents/c4d/disp_openapi/snap.sh 1905 。腳本自己守規則：請求間隔 4 秒、任何一個非 200 即停、不重試。**不得**改網址、加重試、換網路或 UA；失敗就照實留在 MANIFEST.csv。
+3. git add -- agents/c4d/disp_openapi（**不得 git add -A**）；有變更才 commit，訊息「C4-D 補充快照 <台北日期> 晚間」＋當時系統提示的署名行；push 前確認 git rev-list --merges --count HEAD 為 0；被拒就 git pull --rebase origin claude/trusting-thompson-f9wa47 後再推（絕不可 merge；rebase 衝突就 git rebase --abort 並回報），最多 4 次。不 amend、不 force push。
+禁止：碰 raw/ 底下任何 clone；讀 live_tracking、agents/o_forward_infra_live、agents/mix05/forward、NEW-06*、MIX-07 forward；改寫或刪除既有快照。本任務在正式工具經稽核上線後由總監停用。
