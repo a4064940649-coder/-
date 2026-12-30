@@ -619,9 +619,10 @@
 
   <section class="card" id="top20">
     <h2>本月排名前 20（季線上、依營收驚奇分數）</h2>
+    <p class="note"><b>「到現在」兩欄是排名上的股票後來漲跌多少，不是策略績效：策略只買「入選」的，其他沒有買。只有一個月，不能當成規律。</b>價格是原始收盤價，沒有還原除權息，也沒有扣手續費、稅與滑價。<span data-draw="t20-days" data-source="top20"></span></p>
     <div class="tw">
       <table data-source="top20" data-row-key="代號">
-        <thead><tr><th data-field="名次">名次</th><th class="l" data-field="代號">代號</th><th class="l" data-field="名稱">名稱</th><th data-field="SURGE">營收驚奇分數</th><th data-field="前20日漲幅%">前 20 日漲幅 %</th><th data-field="距季線%">距季線 %</th><th data-field="收盤">收盤</th><th class="l" data-field="入選">入選</th></tr></thead>
+        <thead><tr><th data-field="名次">名次</th><th class="l" data-field="代號">代號</th><th class="l" data-field="名稱">名稱</th><th data-field="從進榜日收盤%">從進榜日收盤到現在</th><th data-field="從隔天開盤%">從隔天開盤到現在</th><th data-field="收盤">進榜日收盤</th><th data-field="隔天開盤">隔天開盤</th><th data-field="最新收盤">最新收盤</th><th class="l" data-field="入選">入選</th><th data-field="SURGE">營收驚奇分數</th><th data-field="前20日漲幅%">前 20 日漲幅 %</th><th data-field="距季線%">距季線 %</th><th class="l" data-field="漲跌備註">備註</th></tr></thead>
         <tbody data-draw="top20"></tbody>
       </table>
     </div>
@@ -783,9 +784,16 @@
     ['損益%', '', (v, r, td) => cSPct(nv(v) === null ? r['本月以來%'] : v, r, td)], ['占總資產%', '', cPct2]],
     order: (rows) => rank(rows, (r) => { const i = AGG.indexOf(kindOf(r)); return i < 0 ? 0 : i + 1; }) }, // 個股、0050、現金、已實現、合計
     (tr, r) => { const k = kindOf(r); if (k === '現金') tr.className = 'cash'; else if (k === '已實現') tr.className = 'cash real'; else if (k === '合計') tr.className = 'total'; }));
+  const t20ref = (f) => (v, r) => r['列別'] === '對照' ? '' : f(v), t20px = (v, r) => nv(v) === null && r['代號'] === '平均' ? '' : fmt(v, 2);
+  const t20chg = (v, r, td) => { const n = nv(v); tone(td, n); return sPct(n, 1) + (n !== null && r['未還原'] ? '（未還原）' : ''); };
   dash.draw('top20', (tb) => fillTable(tb, 'top20', { key: '代號', list: [
-    ['名次', '', (v) => fmt(v, 0)], ['代號', 'l'], ['名稱', 'l'], ['SURGE', '', (v) => fmt(v, 2)], ['前20日漲幅%', '', (v) => fmt(v, 1)], ['距季線%', '', (v) => fmt(v, 1)], ['收盤', '', (v) => fmt(v, 2)], ['入選', 'l']] },
-    (tr, r) => { if (r['入選'] === '是') tr.className = 'pick'; }));
+    ['名次', '', t20ref((v) => fmt(v, 0))], ['代號', 'l', (v) => v === '平均' ? '' : txt(v)], ['名稱', 'l'], ['從進榜日收盤%', '', t20chg], ['從隔天開盤%', '', t20chg],
+    ['收盤', '', t20px], ['隔天開盤', '', t20px], ['最新收盤', '', t20px], ['入選', 'l', (v) => v || ''],
+    ['SURGE', '', t20ref((v) => fmt(v, 2))], ['前20日漲幅%', '', t20ref((v) => fmt(v, 1))], ['距季線%', '', t20ref((v) => fmt(v, 1))],
+    ['漲跌備註', 'l', (v, r) => [r['未還原'] ? '期間有除權息、減資或分割（' + r['未還原'] + '）' : '', v || ''].filter(Boolean).join('；')]] },
+    (tr, r) => { if (r['列別'] === '對照') tr.className = 'cash'; else if (r['入選'] === '是') tr.className = 'pick'; }));
+  dash.draw('t20-days', (el) => { const s = dash.data('top20'), r = s.status === 'ok' && s.data && s.data.length ? s.data[s.data.length - 1] : null; if (!r || !r['進榜日']) { el.textContent = ''; return; }
+    const f = (d) => (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); el.textContent = '進榜日＝' + f(r['進榜日']) + '（出名單日；那時名單還沒出來，這個價買不到）；' + (r['隔天開盤日'] ? '隔天開盤＝' + f(r['隔天開盤日']) + '（實際下單日，最早能買的價）；最新收盤＝' + f(r['最新收盤日']) + '。' : '下單日還沒到，漲跌還沒開始算。'); });
   dash.draw('preview', (tb) => fillTable(tb, 'preview', { key: '動作,代號', list: [
     ['動作', 'l', (v) => { const sp = pill(v === '試算買進' ? '買進' : v === '試算賣出' ? '賣出' : v); sp.textContent = txt(v); return sp; }], ['代號', 'l'], ['名稱', 'l'], ['名次', '', (v) => nv(v) === null ? '—' : fmt(v, 0)],
     ['SURGE', '', (v) => nv(v) === null ? '—' : fmt(v, 2)], ['前20日漲幅%', '', (v) => nv(v) === null ? '—' : fmt(v, 1)], ['距季線%', '', (v) => nv(v) === null ? '—' : fmt(v, 1)],
