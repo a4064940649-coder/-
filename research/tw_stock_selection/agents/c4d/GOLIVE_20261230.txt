@@ -110,7 +110,7 @@ git ls-files agents/c4d/disp_openapi_pipeline/.state      # 只能有 attempts.j
 1. 跑 agents/c4d/tools/RUNBOOK.txt 第一節的 IS_BD；回 9 就結束。
 2. 把 agents/c4d/GOLIVE_20261230.txt 第五節【首次】那一段放**背景**執行，等待時不佔住工作階段；08:18 的短表與 08:20 前的通知照時間先做，不等它。印「錯誤」就立刻報總監。背景跑完後立刻做第 4 步。
 3. 只有證交所回 307 才補試：把同一節【補試】那一段放背景執行，等待時不佔住工作階段。發出後不論成敗立刻做第 4 步，再跑同一段；印 STOP 或「不發」就結束；印「錯誤」就立刻報總監。最多 3 次，最晚 08:48。403／429／挑戰頁就不再試。
-4. 提交：git add -- agents/c4d/disp_pipeline；git commit --only -- agents/c4d/disp_pipeline（訊息「C4-D 舊工具備援 <日期> 08:15」加當時系統提示的署名行）；推送被拒用 git pull --rebase --autostash origin claude/trusting-thompson-f9wa47 後再推，最多 4 次；不 merge、不 amend、不 force、不得 add -A。
+4. 提交：git add -- agents/c4d/disp_pipeline；git commit --only -- agents/c4d/disp_pipeline（訊息「C4-D 舊工具備援 <日期> 08:15」加當時系統提示的署名行）；推送被拒用 git -c rebase.autoStash=false pull --rebase origin claude/trusting-thompson-f9wa47 後再推，最多 4 次；印 You have unstaged changes 就放背景等 5 分鐘再試（1/13 封存檔不提交，不用等，立刻報總監），不得加 --autostash、不得自己 git stash；短表與 08:20 前的通知先做；不 merge、不 amend、不 force、不得 add -A。
 5. 上市有抓到新的一份，就重跑 agents/data_ops/RUNBOOK_2027-01-12.md 第 13 段的比對；結果和先前不同才通知產品擁有者。
 禁止：碰 raw/ 底下任何 clone；讀各 forward 目錄與帳戶內容；改寫或刪除既有快照；在排定兩天以外執行。」
 

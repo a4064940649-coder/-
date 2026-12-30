@@ -8,6 +8,7 @@ RUNBOOK v2（2026-12-30 起生效；D-179、D-493）。由資料組依 agents/c4
   disp_openapi_pipeline 與 ops/RUN_LOG.csv、排除式加 .state/*.tmp（F-8）；五之4 改寫；第六節 2 試跑目錄改指 OPENAPI_LIVE_TRIAL_PLAN.txt。
   2026-12-28 依 D-493 ③（MON_REVIEW_LIVE_TRIAL_20261228 第四節 2）修訂推送規則，與現行提交規則一致：pull --rebase 加 --autostash、commit 加 --only 與路徑、被拒最多推 4 次；
   仍不得 merge、add -A。另加：第二節已停用一條的 1/7、1/13 備援例外（D-493 ④）；第六節 1 的 21:35 每日快照。
+  2026-12-30 依 D-521 修訂推送規則：拿掉 --autostash（12-30 有人在別人寫檔中途這樣拉，把 24 個檔退回舊版）；有別人未提交的檔時不拉，等待後再試。其他不動。
 ------------------------------------------------------------------------------------------
 C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(a)～(c)、15.1(0)；D-081～D-089）
 資料組　2026-12-09　草案（第十輪：D-089 C-1 專用上游 clone）；2026-12-30 第十一輪：處置名單改用官方開放資料 API（D-170、D-171、PREREG v2.2 14.1(1)）。執行者待產品擁有者決定後記入 DECISIONS（D-084 ③）
@@ -36,7 +37,7 @@ C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(
      開放資料 API 模式下任何 3xx（含 307）一律即停、不重試（D-176 ③(a)）；PREREG 7.1(i)「證交所 307 可重試」只適用於舊網頁端（c4d_disp_fetch.py prefreeze，MON 官方側），與本 RUNBOOK 無關。
      同一站連續 2 個交易日回 3 → 通知資料組與 MON。
   3. 只 commit 新增或追加的檔；不得改寫、刪除既有快照與紀錄；不 amend、不 merge、不 pull --no-rebase、不 force push、不 git add -A／git add .／git commit -a；
-     推送被拒時只依第四節以 $GIT pull --rebase --autostash 重排尚未推送的本地 commit（D-149 ①、D-493 ③）；rebase 衝突即 $GIT rebase --abort 並回報；push 前後合併計數須為 0。
+     推送被拒時只依第四節以 $GIT -c rebase.autoStash=false pull --rebase 重排尚未推送的本地 commit（D-149 ①、D-493 ③）；rebase 衝突即 $GIT rebase --abort 並回報；push 前後合併計數須為 0。
      git 一律用 $GIT（-c gc.auto=0 -c maintenance.auto=false），並 export GIT_NO_LAZY_FETCH=1（見開頭變數）。
   4. 期限：當日所有產出須在「次一交易日台北 09:00」前 commit＋push（扣休市日）；逾時的快照核對不計入、封存記缺，事後不得補做。
   5. 價格類檔只由 7.4 封存步驟搬運，執行者不得開啟 sealed/、不得以 inputs/ 算任何報酬或淨值。
@@ -115,11 +116,11 @@ print(x)')
       # 任一非 0 → 不 push，記 RUN_LOG「合併計數非 0」，停止並通知資料組與 MON（不得自行 reset、rebase -i 或 force push 修正）。
   $GIT push -q origin "HEAD:$B"                         # 不得 --force／--force-with-lease
   推送被拒（遠端有他人新 commit）時只可：
-      N0=$($GIT stash list | wc -l)
-      $GIT pull --rebase --autostash -q origin "$B" || { $GIT rebase --abort; 記 RUN_LOG「rebase 衝突，已 abort」; 停止並回報; }
-      [ "$($GIT stash list | wc -l)" -le "$N0" ] || { 記 RUN_LOG「autostash 放不回去」; 停止並回報; }
-      # 只把尚未推送的本地 commit 重排到遠端最新之後；不得 merge、pull --no-rebase、amend。
-      # --autostash 是 git 自己把別人改到一半的檔暫放再放回；不得自己下 git stash。放不回去時別人的修改還在 stash 裡，不得 drop、pop 或 checkout，交總監處理。
+      $GIT -c rebase.autoStash=false pull --rebase -q origin "$B"
+      # 印 You have unstaged changes 或 index contains uncommitted changes：有別人未提交的檔，什麼都沒動。放背景等 5 分鐘再試，最多 3 次；還是不行記 RUN_LOG「有未提交的檔，沒有拉」並報總監。
+      #   換股那幾天封存檔不提交，一定拉不下來：不用等，立刻報總監。
+      # 印 CONFLICT：$GIT rebase --abort，記 RUN_LOG「rebase 衝突，已 abort」，停止並回報。
+      # 只把尚未推送的本地 commit 重排到遠端最新之後；不得 merge、pull --no-rebase、amend；不得加 --autostash，不得自己 git stash。
       重排成功 → 重做上面的 push 前核對 → 再 push；連同第一次最多 4 次，仍被拒即停止回報。
   push 後核對：[ "$($GIT rev-list --merges --count HEAD)" = 0 ] && [ "$($GIT rev-list --merges --count origin/$B)" = 0 ]（非 0 → 停止並通知資料組與 MON）；
       遠端分支 HEAD 等於本地 HEAD：[ "$($GIT ls-remote origin "refs/heads/$B" | cut -f1)" = "$($GIT rev-parse HEAD)" ]。
@@ -138,7 +139,7 @@ print(x)')
      **不得**因內容相同而重跑、補跑或記「漏跑」。背景：上市 API 晚間更新時點資料不足（2026-12-18 台北 20:19、23:51 兩份上市 punish 皆 5,392 位元組、內容相同；
      PREREG v2.2 12.3(g)），由這些紀錄逐月累積判斷。
   4. 09:00 前無法 push（網路、權限、衝突）：照記 RUN_LOG、09:00 後仍要 push（揭露用），但該日快照核對不計入、7.4 記封存缺，不得事後補做。
-     推送被拒時只可依第四節 $GIT pull --rebase --autostash 重排本地未推送的 commit（本程序只追加檔，不應有內容衝突）；有衝突即 $GIT rebase --abort、停止，通知資料組；
+     推送被拒時只可依第四節 $GIT -c rebase.autoStash=false pull --rebase 重排本地未推送的 commit（本程序只追加檔，不應有內容衝突）；有衝突即 $GIT rebase --abort、停止，通知資料組；
      不得 merge、pull --no-rebase、amend、force push；push 前後合併計數非 0 亦停止回報（D-149 ①）。
   5. 機器停機或漏跑：不補跑；RUN_LOG 記「漏跑」與原因。MON 每月用
        $PY agents/c4d/tools/c4d_disp_verify_openapi.py --from <月初> --to <月底> --summary --coverage
