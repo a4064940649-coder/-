@@ -108,7 +108,7 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [ ] A AGENT_BRIEF 拉取寫法改成先推、被拒才拉、不加 autostash（D-521 ②）— governance/AGENT_BRIEF.md c8262cfeee4e，待稽核部核
+- [x] A AGENT_BRIEF 拉取寫法改成先推、被拒才拉、不加 autostash（D-521 ②）— governance/AGENT_BRIEF.md c8262cfeee4e，稽核部已核（743b16fcf）
 - [ ] A 確認題定存利率的備用來源（D-517 ③、D-518 已同意）：條文稿 governance/GOV07c_RATE_BACKUP_CLAUSES.txt r3 c0ecc80dd1f4，稽核部已核。來源檔資料組 12-30 已確認可用（最新 2026-11；和現行檔 217 個月全同，寫進草稿時用這個數，取代條文稿的 216）；01-05 前回報趕不趕得上，**01-08 前**交三支程式與測試 → 稽核部核、重鎖 → 寫進登記草稿（01-15 前）；趕不上就照沒有備用登記
 - [ ] A 策略研究員、產業研究員提的新題：開跑前算試驗數（D-517 ②）；收到計畫就做
 - [x] A 沒交下單表的月份，策略模擬帳戶不結算 — governance/SIM_SETTLE_NO_TABLE_OPINION.md r2 a8f7b11df414，稽核部已核；已記 D-509
