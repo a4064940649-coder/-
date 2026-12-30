@@ -35,4 +35,9 @@ new 9; far 'echo 遠端 > g'; mine 'echo 我的 > f' f; printf '#!/bin/sh\nexit 
 new 10; far 'echo 遠端 > f'; mine 'echo 遠端 > f' f 內容一樣; run; ck "遠端已有同樣內容：不產生空提交" '[ $RC = 0 ] && [ $(git --git-dir=$D/r.git rev-list --count main) = 2 ]'
 new 11; mine 'echo 我的 > f' f; mv $D/r.git $D/x.git; run; ck "連不上：停" '[ $RC = 1 ] && [ "$(cat f)" = 我的 ]'
 new 12; far 'echo 遠端 > g'; mine 'echo 我的 > f' f; touch .git/index.lock; run; ck "別人的 git 正在用：已推，本機不移，結束碼 3" '[ $RC = 3 ] && [ "$(rem f)" = 我的 ] && [ -e .git/index.lock ]'; rm .git/index.lock; run; ck "放開後再跑：本機移過去" '[ $RC = 0 ] && [ $(git rev-parse HEAD) = $(git --git-dir=$D/r.git rev-parse main) ]'
+new 13; far 'mkdir -p research/raw; echo 遠端 > research/raw/x; git add -f research/raw/x'; mine 'echo 我的 > f' f; mkdir -p research/raw; echo 本機原檔 > research/raw/x; run; ck "本機被忽略的同名檔：不蓋掉，結束碼 3" '[ $RC = 3 ] && [ "$(cat research/raw/x)" = 本機原檔 ] && [ "$(rem f)" = 我的 ] && [[ $OUT == *同名檔* ]]'
+new 14; far 'echo 遠端 > g'; mine 'echo 我的 > f' f; GIT0=$(command -v git); mkdir $D/bin   # 假的 git：在移分支的前一刻先替別人提交一次
+printf '#!/bin/bash\nif [[ " $* " == *" reset "* && ! -e %s/once ]]; then touch %s/once; echo 別人的 > h; %s commit -q --only -m 別人剛好提交 -- h; %s rev-parse HEAD > %s/lost; fi\nexec %s "$@"\n' $D $D $GIT0 $GIT0 $D $GIT0 > $D/bin/git; chmod +x $D/bin/git
+OUT=$(PATH=$D/bin:$PATH bash $P 2>&1); RC=$?; X=$(cat $D/lost); ck "移分支的瞬間有人提交：結束碼 3，印出那個提交" '[ $RC = 3 ] && [[ $OUT == *${X:0:9}* ]] && [ "$(git show $X:h)" = 別人的 ]'
+git cherry-pick $X >/dev/null 2>&1; ck "照印的編號救得回來" '[ "$(cat h)" = 別人的 ] && [ "$(cat g)" = 遠端 ]'
 cd /; rm -rf $T; echo "$OK 過、$NG 不過"; [ $NG = 0 ]

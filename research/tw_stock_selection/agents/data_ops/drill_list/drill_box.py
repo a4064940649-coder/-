@@ -26,7 +26,7 @@ META_OK = (r'meta\.repos\[\d\]', r'meta\.exright\.twt49u_dir', r'meta\.reduce\.r
 TEXT_OK = ('沒成交處理', '備註')      # 策略下單表的兩個說明文字欄，12-14 以後改過寫法
 ORDER_COLS = ('動作', '代號', '股數', '整張數', '零股數', '參考價', '漲停價', '跌停價', '掛單價')
 COPY = ('eng_v2_candidate_and_site', 'eng_audit_fixes_2026-11', 'eng_official_second_source', 's18_live_list', 'indep_verify/monthly_list', 'c4b/calendar',
-        'strategy_monthly_check/no_list')
+        'strategy_monthly_check/no_list', 'industry/lastyear_check')
 FILES = ('rebalance_night.py', 'ky_alert_check.py', 'ky_alert_log.csv', 'disp_0815_compare.py', 'settle_gate.py')
 
 

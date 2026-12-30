@@ -6,7 +6,7 @@
 #   2. 在 git 的物件庫裡，把本機還沒推的提交一個一個接到遠端最新版後面。**不碰工作目錄、不碰暫存區、不用 stash**，所以不必另開資料夾。
 #   3. 推上去（不用 force）。
 #   4. 把本機分支移到同一版：git reset --keep，只更新遠端改過的檔；那些檔若有未提交的修改，git 會整個拒絕、一個檔都不動。
-# 結束碼：0 全部完成；1 停，什麼都沒推、沒動（印原因）；2 推了 3 次還是被拒，本機沒動；3 已推上去，但本機分支還沒移過去（印原因，報總監；檔案沒動、提交都在）。
+# 結束碼：0 全部完成；1 停，什麼都沒推、沒動（印原因）；2 推了 3 次還是被拒，本機沒動；3 已推上去，但本機分支還沒移，或移的瞬間有人提交（立刻報總監，照印的原因處理）。
 set -u; export GIT_NO_LAZY_FETCH=1 LC_ALL=C.UTF-8
 G="git -c gc.auto=0 -c maintenance.auto=false -c rebase.autoStash=false"; DRY=0; [ "${1:-}" = --dry-run ] && DRY=1
 die(){ echo "停：$2"; exit "$1"; }
@@ -37,7 +37,9 @@ for TRY in 1 2 3; do
   if $G push -q origin "$NEW:refs/heads/$B" 2>/dev/null; then
     [ "$NEW" = "$OLD" ] && { echo "推送完成"; exit 0; }
     [ "$($G rev-parse HEAD)" = "$OLD" ] || die 3 "已推上去；剛好有人又提交，本機分支先不移，等一下再跑一次這支"
+    while IFS= read -r -d "" F; do [ ! -e "$F" ] || die 3 "已推上去；遠端新增的 $F 本機已有同名檔（可能是被忽略的檔），本機分支沒有移、檔案沒有動"; done < <($G diff --no-renames --name-only -z --diff-filter=A "$OLD" "$NEW")
     E=$($G reset -q --keep "$NEW" 2>&1) || die 3 "已推上去；遠端改過的檔本機有未提交的修改，本機分支沒有移、檔案沒有動：$(echo "$E" | head -1 | cut -c1-160)"
+    [ "$($G rev-parse ORIG_HEAD)" = "$OLD" ] || die 3 "已推上去；移本機分支的瞬間有人提交，那個提交 $($G rev-parse --short=9 ORIG_HEAD) 已不在分支上，檔案也退回了，立刻報總監救回"
     echo "推送完成，本機分支已移到 ${NEW:0:9}（移之前是 ${OLD:0:9}）"; exit 0
   fi
   echo "第 $TRY 次又被拒，重來"
