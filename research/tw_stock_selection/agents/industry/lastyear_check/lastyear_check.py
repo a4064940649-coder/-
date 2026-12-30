@@ -5,7 +5,7 @@
   官方值＝名單當時用的那一份營收彙總表裡的「去年當月營收」（用名單檔記下的 blob，不是最新檔）
   庫內值＝名單程式算分數時用的去年同月營收（tw_revenue.csv；名單檔記的路徑，讀不到就用倉庫封存）
 差距％＝官方值 ÷ 庫內值 − 1；絕對值超過 --limit（預設 5）就列出。
-結束碼：0＝前 20 名與買進名單都沒有；10＝有，要告訴總監；2＝查不成（不可當成沒有）。
+結束碼：0＝前 20 名、買進與續抱都沒有；10＝有，要告訴總監；2＝查不成（不可當成沒有）。
 """
 import argparse, csv, gzip, hashlib, io, json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -75,6 +75,7 @@ def main():
         d = json.load(open(a.list, encoding='utf-8'))
         rm = d['rev_month']; top = d['top20']; rev = d['meta']['rev']; sup = rev['supplement'][rm]
         buys = {x['code'] for x in d.get('f1', [])} | {x['code'] for x in d.get('plan', {}).get('buys', [])}
+        keeps = {x['code'] for x in d.get('plan', {}).get('keeps', [])}
     except (OSError, KeyError, ValueError, TypeError) as e:
         stop(f'名單檔讀不到需要的欄位（{e!r}）')
     ly = f'{int(rm[:4]) - 1}{rm[4:]}'
@@ -82,7 +83,8 @@ def main():
     if len(off) < 900:
         stop(f'營收彙總表只有 {len(off)} 家')
     rank = {x['code']: x['rank_ma'] for x in top}
-    watch = list(rank) + sorted(buys - set(rank))
+    watch = list(rank) + sorted((buys | keeps) - set(rank))
+    tag = lambda c: '買進名單' if c in buys else '續抱中' if c in keeps else '沒有入選'
 
     def line(c):
         n, ind, cur, o = off.get(c, ('', '', None, None)); l = lib.get(c); g = pct(o, l)
@@ -94,13 +96,13 @@ def main():
         g = line(c)[5]
         if g is None: nodata.append(c)
         elif abs(g) > a.limit: hit.append(c)
-    print(f'\n一、前 20 名與買進名單（共查 {len(watch)} 檔，買進 {len(buys)} 檔）：超過門檻 {len(hit)} 檔')
-    for c in hit:
+    print(f'\n一、前 20 名、買進與續抱（共查 {len(watch)} 檔，買進 {len(buys)} 檔、續抱 {len(keeps)} 檔）：超過門檻 {len(hit)} 檔')
+    for c in sorted(hit, key=lambda c: (c not in buys, c not in keeps, rank.get(c) or 99)):
         n, ind, cur, o, l, g = line(c)
-        print(f'  第 {rank.get(c, "—")} 名 {c} {n}（{"買進名單" if c in buys else "沒有入選"}）：去年同月 官方 {fmt(o, 0)} 億、庫內 {fmt(l, 0)} 億，差 {fmt(g)}；'
+        print(f'  第 {rank.get(c, "—")} 名 {c} {n}（{tag(c)}）：去年同月 官方 {fmt(o, 0)} 億、庫內 {fmt(l, 0)} 億，差 {fmt(g)}；'
               f'今年 {fmt(cur, 0)} 億；年增 官方 {fmt(pct(cur, o))}、程式 {fmt(pct(cur, l))}')
     for c in nodata:
-        print(f'  {c}：官方或庫內沒有去年同月的數字，比不出來，要人工看')
+        print(f'  {c}（{tag(c)}）：官方或庫內沒有去年同月的數字，比不出來，要人工看')
     print('\n二、固定要看的兩檔（不論有沒有上榜）')
     for c in ('5203', '2608'):
         n, ind, cur, o, l, g = line(c)
