@@ -18,7 +18,7 @@ CH = [
     ['漲跌備註', 'l', (v, r) => [r['未還原'] ? '期間有除權息、減資或分割（' + r['未還原'] + '）' : '', v || ''].filter(Boolean).join('；')]] },
     (tr, r) => { if (r['列別'] === '對照') tr.className = 'cash'; else if (r['入選'] === '是') tr.className = 'pick'; }));
   dash.draw('t20-days', (el) => { const s = dash.data('top20'), r = s.status === 'ok' && s.data && s.data.length ? s.data[s.data.length - 1] : null; if (!r || !r['進榜日']) { el.textContent = ''; return; }
-    const f = (d) => (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); el.textContent = '進榜日＝' + f(r['進榜日']) + '（出名單日）；' + (r['隔天開盤日'] ? '隔天開盤＝' + f(r['隔天開盤日']) + '（實際下單日）；最新收盤＝' + f(r['最新收盤日']) + '。' : '下單日還沒到，漲跌還沒開始算。'); });
+    const f = (d) => (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); el.textContent = '進榜日＝' + f(r['進榜日']) + '（出名單日；那時名單還沒出來，這個價買不到）；' + (r['隔天開盤日'] ? '隔天開盤＝' + f(r['隔天開盤日']) + '（實際下單日，最早能買的價）；最新收盤＝' + f(r['最新收盤日']) + '。' : '下單日還沒到，漲跌還沒開始算。'); });
 '''),
 ("  dash.draw('top20', (tb) => fillTable(", '''  const t20ref = (f) => (v, r) => r['列別'] === '對照' ? '' : f(v), t20px = (v, r) => nv(v) === null && r['代號'] === '平均' ? '' : fmt(v, 2);
   const t20chg = (v, r, td) => { const n = nv(v); tone(td, n); return sPct(n, 1) + (n !== null && r['未還原'] ? '（未還原）' : ''); };
