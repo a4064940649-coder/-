@@ -40,7 +40,7 @@
 「6. 01-04～01-08 每天記一行到 agents/data_ops/OPENAPI_DAILY_SNAP.md 末，只記三件：櫃買收盤檔有沒有抓完整、傳了幾秒（tpex_daily_close 那列的 utc，減開始時刻；斷線時不留檔，開始時刻看同一次其他檔的檔名，都沒有檔就看腳本最後一行 END 印的時間）、除權息檔有沒有拿到。那天沒碰櫃買就寫沒碰與原因。收盤檔有一天失敗，當天回報總監。」
 
 四、其他各點不動
-  第 1、2、4、5 點與禁止事項逐字照舊；腳本不動（雜湊仍要以 f5cc02575d894f3a 開頭）；一天一次、失敗不重試、不補跑。
+  第 1、2、4 點與禁止事項逐字照舊；第 5 點只把『被拒就 git pull --rebase --autostash origin claude/trusting-thompson-f9wa47 後再推』換成『被拒就 git -c rebase.autoStash=false pull --rebase origin claude/trusting-thompson-f9wa47 後再推；印 You have unstaged changes 就等 5 分鐘再試，不得加 --autostash、不得自己 git stash』，其他字不動。腳本不動（雜湊仍要以 f5cc02575d894f3a 開頭）；一天一次、失敗不重試、不補跑。
 
 五、5 天之後（稽核部定）
   收盤檔 5 天都完整 → 是否留在中午由總監決定，建議留。任何一天失敗 → 當天報總監，再談 TPEX_TRANSFER_CUTS_20261228.md 的選項 2～4，不自動加做。
