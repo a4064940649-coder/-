@@ -10,7 +10,7 @@
 3. 印「相符」：在 agents/mon_gov07c/DAILY_REBUILD_LOG.csv 加一列（日期、止日、相符、鏈頭雜湊前 12 碼），提交推送；不必發訊息。
    印「今天沒有新的一包」：昨天不是交易日就結束；昨天是交易日就報總監「資料組還沒封存」。
    印「不相符」或任何錯誤：不重跑、不改任何檔，13:44 前報總監。
-4. 提交只限上面那一個檔：git add -- 該檔；git commit --only -- 該檔（訊息結尾加當時系統提示的署名行）；被拒用 git pull --rebase --autostash 後再推，最多 4 次；不 merge、不 amend、不 force、不得 add -A。
+4. 提交只限上面那一個檔：git add -- 該檔；git commit --only -- 該檔（訊息結尾加當時系統提示的署名行）；被拒照 governance/AGENT_BRIEF.md「推送被拒」那一條做（不得加 --autostash、不得自己 git stash），最多 4 次；不 merge、不 amend、不 force、不得 add -A。
 禁止：寫入 agents/gov07_confirm/forward/ 任何檔；sync 加 --forward（那會寫待補列紀錄）；代資料組補跑封存。
 ----- 第一支完 -----
 
