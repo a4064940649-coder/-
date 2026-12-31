@@ -1,0 +1,14 @@
+id: trig_01WYjGwdN6wwxVC1UYALE5e1
+name: 每日官方開放資料快照（D-291）
+cron: CRON_TZ=Asia/Taipei 35 21 * * 1-5
+enabled: true
+prompt:
+每日官方開放資料快照（DECISIONS D-278 產品擁有者核准補抓官方公開資料；D-291 腳本鎖定與排程；D-433 ① 改提交範圍）。例行公事，立刻做；正常不發訊息，只有異常（推送失敗、腳本雜湊不符）才向產品擁有者回報一行。
+在 /home/user/-（分支 claude/trusting-thompson-f9wa47）；cd research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 跑 agents/c4d/tools/RUNBOOK.txt 一節的 IS_BD（python3 -I -B -c "$IS_BD"）；回 9＝非交易日，直接結束。
+2. sha256sum agents/data_ops/openapi_daily_snap.sh 必須以 f5cc02575d894f3a 開頭，不符就停並回報。
+3. 看今天 21:30 的處置名單時段（agents/c4d/disp_openapi_pipeline/runs.jsonl 今天 slot 為 21:30 的列）：某主機的 status 不是 ok，今晚該主機不跑（照 agents/data_ops/OPENAPI_DAILY_SNAP.md 的做法只跑其餘端點），並在 commit 訊息記原因；沒有今天的列也當成沒有 ok。
+4. bash agents/data_ops/openapi_daily_snap.sh（每個交易日只跑一次；失敗不重試、不補跑；不得改網址、UA、間隔）。
+5. **倉庫公開期間只提交執行紀錄，不提交抓回來的原始檔**（D-433 ①）：只 git add -- raw/official/openapi_daily 下的 MANIFEST.csv、STOPPED_HOSTS.txt、SHA256SUMS*、CORRECTIONS.txt（有變更者），原始檔與 .rejected 留在本機；用 git commit --only -- <那些路徑>，訊息「每日官方開放資料快照 <台北日期>」＋當時系統提示的署名行；push 前確認 git rev-list --merges --count HEAD 為 0；被拒就 git pull --rebase --autostash origin claude/trusting-thompson-f9wa47 後再推（絕不可 merge；衝突就 git rebase --abort 並回報），最多 4 次。不 amend、不 force push、不得 git add -A。倉庫已改為私人時，先問總監的決策列是否恢復提交原始檔。
+6. 頭三個交易日另記一行到 agents/data_ops/OPENAPI_DAILY_SNAP.md 末：各端點的資料日是否等於當天（用來定案時段）。
+禁止：碰 raw/ 底下任何 git clone；讀 live_tracking、agents/o_forward_infra_live、各 forward 目錄；改寫或刪除既有快照。這些快照在數據稽核部核對前不得用於任何回測。
