@@ -56,4 +56,23 @@
 ## 六、沒查到、不確定的
 - 帳本裡 2026-11 是不是 13 個窗都完成、有沒有作廢的窗：沒有開帳本。
 - 11-07 那份 OFFICIAL 的內容：沒有開，只看檔名。
-- 讀檔範圍：我讀了相關目錄的程式原始檔，其中 s8_protocol.py 寫有協定其他段落。沒有前推成績；內容不引用，之後不再開這一支（稽核部 MON_MONTH_WITNESS_CHECK.txt 第四節）。
+
+## 七、這次實際開過哪些檔（D-537 ②）
+
+都是 2026-12-31 晚上開的，只看，沒有執行任何一支。
+
+| 檔 | 看了哪些 |
+|---|---|
+| agents/o_forward_infra_live/daily_step0.sh | 第 60～135 行，另搜尋網址與日期判斷 |
+| agents/o_forward_infra_live/make_forward.py | 第 106～122、392～447 行，另搜尋函式名與完成狀態 |
+| agents/o_forward_infra_live/rev_official_fetch.py | 第 195～240 行，另搜尋網址與重試。這是查兩來源比對時開的（第 1 步打哪台主機），不是為了本報告 |
+| agents/o_g8p2a_protocol_addendum/g8_evaluate_v2a.py | 第 1～300、379～603 行；第 301～378 行沒看 |
+| agents/o_g8p2_protocol_refreeze/g8_evaluate_v2.py | 第 1～40 行，以及登錄簿讀取、首次提交、排定日、校準、主程式開頭幾段 |
+| agents/o_g8p2a_protocol_addendum/s8_protocol.py | 第 40～120 行。寫有協定其他段落與歷史回測參數；內容不引用，不再開 |
+| agents/o_g8p2a_protocol_addendum/s9_freeze.py | 第 1～66 行（凍結步驟；沒有看到成績） |
+
+- **搜尋時只看到零星幾行的**：o_g8p2a_protocol_addendum 的 g8alib.py、refimpl.py、s1_explore.py、s2_prereg_design.py、s7_test_evaluator.py。搜尋範圍還包括 agents/live_tracking 的程式檔，沒有找到相符的行。
+- **只算雜湊、沒有看內容**：FREEZE_MANIFEST_v2a.json、G8_PROTOCOL_v2.json、FREEZE_MANIFEST_v2.json。BACKLOG.md 只數含有清單雜湊的行數。
+- **只看檔名或提交時間**：上述三個資料夾的檔名、兩個 status_runs 的檔名；status_chain.jsonl、calib_registry.jsonl、forward_returns.csv 的提交時間。
+- **沒有開**：帳本、成交、鏈檔、登錄簿、輸出檔、G8_PROTOCOL_v2a.json、FINDINGS.md。沒有看到前推成績。
+- 在總監另記決策列以前，上面各檔都不再開、不執行；另取完整倉庫、向 GitHub 查推送次數也都先不做。
