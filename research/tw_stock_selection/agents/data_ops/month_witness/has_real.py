@@ -1,14 +1,24 @@
 #!/usr/bin/env python3
-"""python3 -I -B has_real.py <trades.csv> <fills_input.csv>　只印帳本與成交登錄檔有沒有「實際成交」；不印筆數、代號、日期、價格。"""
+"""python3 -I -B has_real.py <trades.csv> <fills_input.csv>　只印三行「有／沒有」；不印類別名稱、筆數、代號、日期、價格。
+paper_ 開頭一律算模擬成交；real 算實際成交；其餘（含空白）算不認得。結束碼：0 三行都是「沒有」；10 有任何一行「有」；1 有檔讀不到。"""
 import csv, sys
-KNOWN = {'real', 'paper_whole', 'paper_odd', 'paper_disp'}
-def rows(p):
-    with open(p, encoding='utf-8-sig', newline='') as f: return [x for x in csv.reader(f) if any(v.strip() for v in x)]
-try:
-    T, F = rows(sys.argv[1]), rows(sys.argv[2]); k = T[0].index('kind'); F[0].index('fill_px')
-    v = {x[k].strip().lower() for x in T[1:]}; inp = len(F) > 1
-except Exception:                                  # 不印錯誤內容，免得帶出資料
-    print('讀不到或格式不對'); sys.exit(1)
-if v - KNOWN: print('有不認得的類別，當成有'); sys.exit(10)
-hit = 'real' in v or inp
-print('有' if hit else '沒有'); sys.exit(10 if hit else 0)
+
+
+def rows(p, col):
+    with open(p, encoding='utf-8-sig', newline='') as f: r = [x for x in csv.reader(f) if any(v.strip() for v in x)]
+    k = r[0].index(col); return r[1:], k
+
+
+def kinds():
+    r, k = rows(sys.argv[1], 'kind'); v = {x[k].strip().lower() for x in r}
+    return 'real' in v, any(x != 'real' and not x.startswith('paper_') for x in v)
+
+
+def safe(f, n):
+    try: return f()
+    except Exception: return (None,) * n             # 不印錯誤內容，免得帶出資料
+
+
+real, other = safe(kinds, 2); fills, = safe(lambda: (len(rows(sys.argv[2], 'fill_px')[0]) > 0,), 1); a = (real, fills, other)
+for n, x in zip(('實際成交類', '成交登錄檔', '其他不認得的類別'), a): print(n + '：' + {True: '有', False: '沒有', None: '讀不到或格式不對'}[x])
+sys.exit(10 if True in a else 1 if None in a else 0)
