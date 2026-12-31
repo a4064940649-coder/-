@@ -110,7 +110,7 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [ ] A 20 年主要帳戶三項敏感度（agents/strict20_sens/PLAN.md r4 7709e0cf548e，稽核部已核 213ea301c）：試驗數已核定正式 N +0、N_upper +30（20 條路徑扣主跑 19、晚下單 10、不買最賺 5 筆 1；獨立複核最多再 +31）。稽核部核過程式、總監准跑後，**開跑前**入登記列；結案列與補計數字 01-13 前收齊、01-14 前入帳，趕不上就不跑。入帳後同步改登記草稿 7.1 示意值與明講清單第 24 項
+- [ ] A 20 年主要帳戶三項敏感度（agents/strict20_sens/PLAN.md r4 7709e0cf548e，稽核部已核 213ea301c）：試驗數已核定正式 N +0、N_upper +30（20 條路徑扣主跑 19、晚下單 10、不買最賺 5 筆 1；獨立複核最多再 +31）。稽核部核過程式、總監准跑後，**開跑前**入登記列；結案列與補計數字 01-13 前收齊、01-14 前入帳，趕不上就不跑。入帳後同步改登記草稿 7.1 示意值與明講清單第 24 項。登記列已擬：governance/STRICT20_append.py 77bc97c20662，代號 STRICT20-SENS，待稽核部核；**准跑決策列要寫到 STRICT20-SENS，程式才肯入帳**
 - [x] A MIX-05 ERRATA 補 D-527 一節 — agents/mix05/ERRATA.txt 534d3eb97ca4，稽核部已核（429cdbb0c）
 - [x] A MIX-05 交易日清單怎麼辦，一頁給總監裁（01-06 前）— governance/MIX05_TRADING_DAYS_DECISION.md r2 0e7ebf263313，稽核部已核（7ef23f6d0），已裁 D-527
 - [x] A AGENT_BRIEF 拉取寫法改成先推、被拒才拉、不加 autostash（D-521 ②）— governance/AGENT_BRIEF.md c8262cfeee4e，稽核部已核（743b16fcf）
