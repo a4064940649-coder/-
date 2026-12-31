@@ -9,6 +9,7 @@ RUNBOOK v2（2026-12-30 起生效；D-179、D-493）。由資料組依 agents/c4
   2026-12-28 依 D-493 ③（MON_REVIEW_LIVE_TRIAL_20261228 第四節 2）修訂推送規則，與現行提交規則一致：pull --rebase 加 --autostash、commit 加 --only 與路徑、被拒最多推 4 次；
   仍不得 merge、add -A。另加：第二節已停用一條的 1/7、1/13 備援例外（D-493 ④）；第六節 1 的 21:35 每日快照。
   2026-12-30 依 D-521 修訂推送規則：拿掉 --autostash（12-30 有人在別人寫檔中途這樣拉，把 24 個檔退回舊版）；有別人未提交的檔時不拉，等待後再試。其他不動。
+  2026-12-31 依 D-534 與 D-535 加主機停用通則（〇之 6、第五節 3a）；盤後零股 TWT53U 改成只在當天最後一次留底抓（附段）。排定時刻與指令不變。
 ------------------------------------------------------------------------------------------
 C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(a)～(c)、15.1(0)；D-081～D-089）
 資料組　2026-12-09　草案（第十輪：D-089 C-1 專用上游 clone）；2026-12-30 第十一輪：處置名單改用官方開放資料 API（D-170、D-171、PREREG v2.2 14.1(1)）。執行者待產品擁有者決定後記入 DECISIONS（D-084 ③）
@@ -41,6 +42,7 @@ C4-D 前推每日例行程序（排程執行者用；PREREG 14.1(1)(2)(4)、7.4(
      git 一律用 $GIT（-c gc.auto=0 -c maintenance.auto=false），並 export GIT_NO_LAZY_FETCH=1（見開頭變數）。
   4. 期限：當日所有產出須在「次一交易日台北 09:00」前 commit＋push（扣休市日）；逾時的快照核對不計入、封存記缺，事後不得補做。
   5. 價格類檔只由 7.4 封存步驟搬運，執行者不得開啟 sealed/、不得以 inputs/ 算任何報酬或淨值。
+  6. 主機停用通則（D-534 ②）：任何程式在 openapi.twse.com.tw 或 www.tpex.org.tw 被擋，該主機當個台北日對所有程式都停。**每個時段執行前先照第五節 3a 查當天有沒有被擋**；有就整個時段不執行，只記 RUN_LOG。
 
 一、交易日判斷（每個排定指令前都先跑；非交易日直接結束，不留紀錄）
   IS_BD='import sys,datetime as d;sys.path.insert(0,"agents/c4d/tools");import c4d_disp_fetch as F;t=d.datetime.now(F.TPE).date();h,_=F.load_holidays([t.year,t.year+1]);sys.exit(0 if F.is_bd(t,h) else 9)'
@@ -138,6 +140,20 @@ print(x)')
      內容未變不是缺口：快照本文與前一份相同時工具照常回 0（status ok），runs.jsonl 記 same_as_prev＝true、另寫 unchanged.jsonl，coverage.csv 記 same_as_prev_window；
      **不得**因內容相同而重跑、補跑或記「漏跑」。背景：上市 API 晚間更新時點資料不足（2026-12-18 台北 20:19、23:51 兩份上市 punish 皆 5,392 位元組、內容相同；
      PREREG v2.2 12.3(g)），由這些紀錄逐月累積判斷。
+  3a. 執行前查當天被擋的紀錄（全部是台北當天的列，只看 openapi.twse.com.tw 與 www.tpex.org.tw）：
+     (a) raw/official/openapi_daily/<YYYY-MM-DD>/MANIFEST.csv：valid 是 waf，或 http 是 403、429、3xx → 被擋。
+         **不要只看 STOPPED_HOSTS.txt 有沒有主機名稱**：斷線也會列進去。那一行寫 waf 或 http=403、429、3xx 才算；寫 http=curl_ 開頭（斷線、逾時）或 http=5xx 不算。
+         valid 是 invalid 而 http 是 200 的，同樣打開 .rejected 看。
+     (b) agents/c4d/disp_openapi/MANIFEST.csv：http 是 403、429、3xx → 被擋；http 是 200 但最後一欄 valid_json 是 0 → 打開存下來的那個檔看：擋人頁算被擋；看得出是傳到一半斷掉的不算；看不出來的當成被擋。http 是 curl_ 開頭或 5xx 不算。
+     (c) agents/audit_daily/source_check_log.csv：official_status 裡 twse 或 tpex 寫 blocked → 被擋；twt49u 是另一個主機，不看。
+     (d) agents/c4d/disp_openapi_pipeline/runs.jsonl：本工具自己的 hard_blocked 不用另外處理，工具會自己跳過那一站、另一站照跑。
+     (e) 每日例行第 1 步 daily_step0.sh：每月 9～20 日會先抓官方月營收，打的也是 openapi.twse.com.tw，時間在 08:15 以前。它印 OFFICIAL_REV_FETCH_FAILED 而看不出原因時，當成被擋，並報總監。
+     (f) 當天臨時手動跑、碰這兩個主機的程式（例：01-12 晚上的官方營收備用 fetch_official.py）：被擋時，跑的人當場把主機與時刻報總監。
+     某一份當天還沒有列或還沒有檔 → 就是那支程式今天還沒跑，不算被擋。檔案存在但打不開 → 當成被擋，並報總監。
+     (a)～(c)、(e)、(f) 任一處被擋 → 這個時段不執行工具（工具不能只跑一站），RUN_LOG 記一列：
+       <utc>,<台北日>,<時段>,skipped,"未執行 c4d_disp_openapi --slot <時段>",,"依 D-534 不執行：<主機> 於 <時刻> 由 <程式> 回 <代碼>；不補跑",
+     照常 commit＋push。不補跑，不手改 .state 與 coverage.csv；次一交易日第一個時段恢復。這種時段算未取得，快照核對與缺口照原規則判。
+     反過來，本工具記 hard_blocked 的主機，當天其他程式（08:52、19:05、21:50 補充快照，11:50 每日快照）也不得再打。補充快照不能只跑一站，任一站被擋就整支不跑。
   4. 09:00 前無法 push（網路、權限、衝突）：照記 RUN_LOG、09:00 後仍要 push（揭露用），但該日快照核對不計入、7.4 記封存缺，不得事後補做。
      推送被拒時只可依第四節 $GIT -c rebase.autoStash=false pull --rebase 重排本地未推送的 commit（本程序只追加檔，不應有內容衝突）；有衝突即 $GIT rebase --abort、停止，通知資料組；
      不得 merge、pull --no-rebase、amend、force push；push 前後合併計數非 0 亦停止回報（D-149 ①）。
@@ -161,6 +177,7 @@ print(x)')
   3. 本工具第一次在固定目錄執行時會自動建立 agents/c4d/disp_openapi_pipeline/ 與 MODE（forward_openapi），不需手動建立；不得手動放入任何檔。
 
 附：盤後零股（TWT53U）存檔（**不屬 C4-D**，不在本 RUNBOOK 的核對與封存範圍；規格 OPENAPI_ODDLOT_SPEC.txt；工具 agents/oddlot_openapi/oddlot_snap.py，草稿待 MON）
+  現況（D-534）：目前由補充快照 snap.sh 存檔，**只在當天最後一次（21:50 那次）抓，而且排在最後一發**。它兩次讓 openapi.twse.com.tw 回 307（2026-12-23、12-31 的 08:52），所以不放在白天。當天已有主機被擋就不抓、不補。
   時刻：每交易日 19:05、次一交易日 08:52（台北）：$PY agents/oddlot_openapi/oddlot_snap.py --out agents/oddlot_openapi/pipeline --slot 19:05（或 08:52）
   commit：**不併入第四節 C4-D 的 commit**（第四節提交範圍只含 disp_openapi_pipeline 與 ops/RUN_LOG.csv，D-179 ② B-3）；零股工具經核可上線後，由其排程另行
     $GIT add -- agents/oddlot_openapi ':(exclude,glob)agents/oddlot_openapi/*/.state/.*' ':(exclude,glob)agents/oddlot_openapi/*/.state/*.tmp' 後 commit＋push，推送規則同第四節。
