@@ -450,11 +450,20 @@
     <div class="st-lr-body">
       <div class="facts">
         <div class="fact"><div class="k">策略：平均每年</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b></div><div class="sub">100 萬 → 約 7,183 萬</div></div>
+        <div class="fact"><div class="k">策略：20 種做法的中間值（每年）</div><div class="v"><b class="n">22.9%</b></div><div class="sub">範圍 21.3%～23.8%</div></div>
         <div class="fact"><div class="k">只買 0050：平均每年</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="0050" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b></div><div class="sub">100 萬 → 約 1,509 萬</div></div>
         <div class="fact"><div class="k">策略：最深跌幅</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b></div><div class="sub">從最高點往下算</div></div>
         <div class="fact"><div class="k">只買 0050：最深跌幅</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="0050最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b></div><div class="sub">同一段期間</div></div>
         <div class="fact"><div class="k">贏 0050 的年數</div><div class="v"><b class="n" data-draw="lr" data-source="longrun" data-field="贏0050" data-where="項目=整體20年_嚴格版" data-fmt="txt">—</b></div><div class="sub">21 個年度裡</div></div>
       </div>
+      <p class="note">同一套規則，換 5 種起始資金、晚 0～3 天出名單，共 20 種做法：每年 21.3%～23.8%，中間值 22.9%。上面的 23.82% 是其中偏高的一種。20 種過去都贏 0050，最多曾跌掉 49.7%～55.9%。</p>
+      <h3>換個做法，過去會差多少</h3>
+      <ul class="risks">
+        <li>名單不變、買賣都晚 1 天：每年約少 1.8 個百分點；晚 2 天：約少 2.5 個百分點。</li>
+        <li>不買最賺的 5 筆：每年少 1.2 個百分點，100 萬起算，期末從 7,183 萬變 5,894 萬。這 5 筆都在 2025 年 9 月以後，所以看到的是近年的集中程度，不是 20 年平均。到期末還沒賣的股票不算在這 5 筆裡。</li>
+      </ul>
+      <p class="note"><b>過去的模擬，不代表以後。</b>這些只說明「換個做法，過去的數字會差多少」，不能證明策略有效；策略仍未通過嚴格檢定，零股成本沒有盤中實測。20 種做法和 23.82% 並列，低的也照放，不換主要數字。「不買最賺的 5 筆」那 5 筆都在近兩年，所以量到的是近年集中，不是 20 年平均。資料限制：2015 年以前股價只有一個來源、0050 含息是非官方序列、2013 年以前除權息日個股報酬記 0、後來下市公司的營收有大量缺漏。</p>
+      <p class="note">名單與帳戶模擬由另一人自己寫程式重算，31 種都相符；股價資料、可買的股票範圍與 SURGE 分數是同一份。</p>
       <p class="warnbox"><b>這是歷史回測，不是實際帳戶，也不保證未來。</b>照研究中心現行的嚴格檢定標準（把試過的所有做法都算進去），這份回測<b>沒有通過</b>：目前不能證明贏 0050 不是運氣。長期回測雖然贏 0050，但贏的幅度幾乎都來自 2019 年以後；大跌時和 0050 一樣會腰斬。另外，零股的買賣成本沒有盤中實測，實際成績可能比回測差。</p>
       <ul class="risks">
         <li><b>贏 0050 的部分，幾乎都集中在 2019 年以後。</b>
@@ -472,15 +481,14 @@
             <li>好的一面：把風險算進去以後，36 種都比對照組好一點。壞的一面：差距小到分不出是不是運氣，而且靠的是事後設計的營收銜接算法；完全照現行規則算，只剩 9 種比對照組好。另外檢查這套挑選方法：在一部分日子裡挑出的第一名，換到其他日子，約九成的情況會掉到 36 種的後半段（超過五成就算不可靠）。所以 2008～2018 年的成績不能當作策略有效的證據。</li>
             <li>現行規則在 2019 年以後的好成績，這個研究只拿來描述，不拿來判定：規則本來就是看過那段行情才定下來的，不能算驗證。</li>
             <li>另外也把 2008～2026 年整段一次算過：36 種裡有 4 種合格，現行規則不在裡面。這是回頭看同一段歷史，不是驗證。而且這 4 種都不留 0050 底倉，錢更集中在少數股票；第一名只差 0.17 個百分點就不合格，換成完全照現行規則的營收算法，它就不合格、改由別種排第一。它和現行規則的差距，統計上也分不出來。所以規則不換，也不能拿來當加碼的理由。</li>
-            <li><b>研究二：把找得到的下市公司營收補回來重算。20 年回測每年由 23.82% 變成 24.72%，最深跌幅沒有改善，一樣是 51.69%。</b>多出來的部分，一半以上來自一筆交易（晶睿 3454，2022 年 8 月買、2023 年 1 月賣，漲約一倍）。這不表示原本的回測被低估，也不表示以後會多賺。</li>
+            <li><b>研究二：把找得到的下市公司營收補回來重算。20 年回測每年由 23.82%（20 種做法的中間值 22.9%、範圍 21.3%～23.8%）變成 24.72%，最深跌幅沒有改善，一樣是 51.69%。</b>多出來的部分，一半以上來自一筆交易（晶睿 3454，2022 年 8 月買、2023 年 1 月賣，漲約一倍）。這不表示原本的回測被低估，也不表示以後會多賺。</li>
             <li>研究二只估計了一部分的影響，不是上限，也不是下限：2006～2010 年沒有量，2011～2012 年只量到一部分，2013～2018 年還有缺漏。沒補到的部分會讓成績變好還是變差，仍然不知道。</li>
           </ul>
         </li>
       </ul>
       <p class="note"><b>研究中心的建議：這些問題（包括下面列的資料缺漏）還沒有釐清，不要加大投入這個策略的資金。</b>兩個研究做完了，都不能當作加碼的理由。這是建議，不是規則變更，錢怎麼放由你決定。</p>
       <ul class="risks">
-        <li><b>用的是比較嚴格的算法</b>：帳戶在 2006-10-20 才開張，算滿 20 年。另一種算法（帳戶 2006 年 1 月就開張）是每年 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="p2">—</b>、最深跌 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="p2">—</b>、贏 0050 的年數 <b class="n" data-draw="lr" data-source="longrun" data-field="贏0050" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="txt">—</b>，兩者差不多，這裡取比較差的那個。</li>
-        <li><b>換不同本金、晚幾天出名單</b>（用的是 2006 年 1 月就開張的帳戶，不是上面主要數字那個 2006-10-20 開張的帳戶）：本金 60 萬～200 萬，出名單和下單一起晚 0～3 天，共 20 種情況。20 年平均每年報酬在 <b class="n" data-draw="lr" data-source="longrun" data-field="範圍低" data-where="項目=20條路徑_20年年化" data-fmt="p2">—</b> ～ <b class="n" data-draw="lr" data-source="longrun" data-field="範圍高" data-where="項目=20條路徑_20年年化" data-fmt="p2">—</b> 之間，中間值 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=20條路徑_20年年化" data-fmt="p2">—</b>。</li>
+        <li><b>用的是比較嚴格的算法</b>：帳戶在 2006-10-20 才開張，算滿 20 年。另一種算法（帳戶 2006 年 1 月就開張）是每年 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="p2">—</b>、最深跌 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="p2">—</b>、贏 0050 的年數 <b class="n" data-draw="lr" data-source="longrun" data-field="贏0050" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="txt">—</b>，兩者差不多，這裡取比較差的那個。這只是比開張日；放到上面 20 種做法裡，它仍然是偏高的一種。</li>
         <li><b>完全照現在的規則回頭算，會再低一點</b>：2008 年起每年 <b class="n" data-draw="lr" data-source="longrun" data-field="凍結規則版" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>（主版本 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>）。差別在 2013 年營收改成合併報表那一年怎麼銜接；照現行規則算，2013～2018 每年只有 <b class="n" data-draw="lr" data-source="longrun" data-field="凍結規則版" data-where="項目=2013～2018" data-fmt="p2">—</b>，輸給 0050 的 <b class="n" data-draw="lr" data-source="longrun" data-field="0050" data-where="項目=2013～2018" data-fmt="p2">—</b>。</li>
       </ul>
       <h3>分三段看：早年照現行規則沒有贏，近年大贏</h3>
@@ -501,9 +509,9 @@
       </ul>
       <h3>2006 ～ 2014 的資料比較舊，可信度有保留</h3>
       <ul class="risks">
-        <li>檢查過，沒有發現偷看未來資料的問題。另一位研究員用自己寫的程式重算，「2006 年 1 月開張」那個算法兩邊結果相同；嚴格算法是這位研究員加算的，回測本身只有他這一套程式跑過；數據稽核部再用他存下的每日淨值獨立重算，平均每年、最深跌幅、贏 0050 的年數和逐年數字都相同。</li>
+        <li>檢查過，沒有發現偷看未來資料的問題。另一位研究員用自己寫的程式重算，「2006 年 1 月開張」那個算法兩邊結果相同；嚴格算法原本只有這位研究員的程式跑過，2027 年 1 月 1 日起也有另一人自己寫名單與帳戶模擬重算，結果相符；股價資料、可買的股票範圍與 SURGE 分數兩邊是同一份。數據稽核部再用存下的每日淨值獨立重算，平均每年、最深跌幅、贏 0050 的年數和逐年數字都相同。</li>
         <li>但 2015 年以前的股價只有一個來源，沒有第二份可以對；0050 的含息報酬用的是非官方資料。</li>
-        <li>有 9 檔後來下市的股票沒有股價，後來下市公司的營收也有缺漏（見下一小節）；2014 年以前除權息當天的漲跌記為 0。</li>
+        <li>有 9 檔後來下市的股票沒有股價，後來下市公司的營收也有缺漏（見下一小節）；2013 年以前除權息當天的漲跌記為 0。</li>
         <li>2006 ～ 2007 交易很少（主要成績這個帳戶到 2007 年底只買進 45 筆；另一種算法的帳戶整段 70 筆、其中 20 年範圍內新買進 43 筆），大部分的錢其實放在 0050，賺的錢集中在少數幾筆。</li>
         <li>影響有限：不算 2006 ～ 2007、從 2008 年算起每年是 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>；多算這一段只讓平均每年多約 0.5 個百分點（「2006 年 1 月開張」算法的 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=整體20年_帳戶2006-01開張版" data-fmt="p2">—</b> 對 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008年起連續帳戶" data-fmt="p2">—</b>）。</li>
       </ul>
@@ -527,7 +535,7 @@
       </ul>
       <p class="note">21 個年度的逐年報酬在下面「逐年報酬」。</p>
       <p class="note">只有 2015-07 或 2019 年以後才有的數字，都收在下面「風險提示」最後的折疊區，不當主要成績。</p>
-      <p class="note">出處（給查核用的研究代號，一般使用者可以略過）：研究中心 S154 長期重算，經 REP-S154、REP-S154B 兩次獨立重現（research/tw_stock_selection/agents/rep_s154/、rep_s154b/、s154_long_horizon/；決策紀錄 D-151、D-152、D-157）。主要數字的嚴格算法與逐年表由 REP-S154 一方回測（rep_s154c/），數據稽核部由每日淨值重算相同（mon_site20y/c1/；D-165）。成本照比較貴的估（嚴成本：手續費、交易稅、滑價）、只上市、排除創新板。每個數字的來源檔與行號在資料集 longrun 的「出處」欄。</p>
+      <p class="note">出處（給查核用的研究代號，一般使用者可以略過）：研究中心 S154 長期重算，經 REP-S154、REP-S154B 兩次獨立重現（research/tw_stock_selection/agents/rep_s154/、rep_s154b/、s154_long_horizon/；決策紀錄 D-151、D-152、D-157）。主要數字的嚴格算法與逐年表由 REP-S154 回測（rep_s154c/），2027-01-01 起另有獨立複核自己寫程式重算相符（agents/indep_verify/strict20/），數據稽核部由每日淨值重算相同（mon_site20y/c1/；D-165）。成本照比較貴的估（嚴成本：手續費、交易稅、滑價）、只上市、排除創新板。每個數字的來源檔與行號在資料集 longrun 的「出處」欄。</p>
     </div>
   </section>
 
@@ -538,7 +546,7 @@
       <li><b>最大回撤</b>：20 年回測最多從高點跌 <b class="n" data-draw="lr" data-source="longrun" data-field="策略最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>（高點 2007-10-29 → 低點 2008-10-27，金融海嘯；2010-09-13 才回到原高點），0050 同期 <b class="n" data-draw="lr" data-source="longrun" data-field="0050最大回撤" data-where="項目=整體20年_嚴格版" data-fmt="p2">—</b>，一樣是腰斬。</li>
       <li><b>最差年份</b>：20 年裡最差的是 2008 年，策略 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2008" data-fmt="p2">—</b>（0050 同年 <b class="n" data-draw="lr" data-source="longrun" data-field="0050" data-where="項目=2008" data-fmt="p2">—</b>）。也會整年輸 0050：21 個年度裡輸 5 年，輸最多的是 2012 年，策略 <b class="n" data-draw="lr" data-source="longrun" data-field="現行策略" data-where="項目=2012" data-fmt="p2">—</b>、0050 <b class="n" data-draw="lr" data-source="longrun" data-field="0050" data-where="項目=2012" data-fmt="p2">—</b>。滾動 12 個月（252 個交易日）看，最多落後 0050 13.6 個百分點（到 2025-08-18），約 22.1% 的時間是落後的。</li>
       <li><b>報酬集中在少數大贏家</b>（20 年，689 筆已出場的交易）：只有 48.3% 的交易賺錢，賺的平均 +24.1%，賠的平均 −9.4%。最賺 5 筆占已出場損益 35.0%；這是用金額算的，帳戶後來變大很多，所以最賺的幾筆自然集中在最近，不能解讀成 20 年只靠這 5 筆。不要自己加條件，可能剛好篩掉下一個大贏家。</li>
-      <li><b>晚下單的代價</b>（2008～2026）：出名單和下單一起晚 0～4 天，每年少約 1.25 個百分點。傷害幾乎都在 2019 年以後，那段每年少約 3.4 個百分點；2008～2018 年幾乎沒差。賣出和買進都要在換股隔天開盤做。</li>
+      <li><b>晚下單的代價</b>（2008～2026）：出名單和下單一起晚 0～4 天，每年少約 1.25 個百分點。傷害幾乎都在 2019 年以後，那段每年少約 3.4 個百分點；2008～2018 年幾乎沒差。名單不變、只有買賣晚的，看上面「換個做法，過去會差多少」。賣出和買進都要在換股隔天開盤做。</li>
     </ul>
     <p class="note">20 年的最大回撤與 2008、2012 年的數字出自上面「長期成績」與下面「逐年報酬」，都是嚴格算法。</p>
     <details>
@@ -546,11 +554,10 @@
       <p class="note">下面這些是近年的回測，大多還沒有算過 20 年版本。近年是這個策略最順的一段，不能代表長期。</p>
       <ul class="risks" data-source="risk">
         <li><b>2019 年起的回測</b>：每年 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_全部">—</b>；事後拿掉最賺的 5 筆交易（那幾檔只在當時持有的那段期間不准買，也不補別檔；其他時候照買）會降到 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=年化_不買最賺5檔">—</b>；每月都準時開盤下單可預期每年約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=準時可預期">—</b>，出名單和下單一起晚 0～4 天約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=有時晚可預期">—</b>。</li>
-        <li><b>2019 年起，每次都固定晚下單</b>（名單不變，買賣都晚；用的是買股時不動用 0050 底倉的相近版本，不是現行規則，只能當參考）：晚 1 天每年少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚1天少">—</b>，晚 2 天少約 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天少">—</b>；2015 年 7 月起最大回撤變 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=晚2天回撤">—</b>。</li>
         <li><b>2015-07 起的最大回撤</b>：<b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_單一路徑">—</b>（2024-07 到 2025-04 關稅衝擊），0050 是 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=0050_回撤">—</b>；換 20 個起始日的中位數 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_20條中位數">—</b>，差的時候 <b class="n" data-draw="rk" data-source="risk" data-field="數值" data-where="項目=回撤_壞的時候">—</b>。比 20 年的淺，不要當成最壞情況。</li>
       </ul>
     </details>
-    <p class="note">長期回測出處（給查核用的研究代號，一般使用者可以略過）：research/tw_stock_selection/agents/long_s42/（20 年版實盤可預期，MON-20 稽核通過）與 long_base_v3/（2008 起連續帳戶，最大回撤發生在 2008 年）；20 年的滾動落後、勝率與賺賠出自 agents/data_ops/strict_stats/（資料組、數據稽核部、獨立複核三方各自算，結果相同）；627 筆交易與 32 筆大贏家出自 xq_scripts/README.md 第 32.1 節。折疊區的出處：研究中心回測（xq_scripts/README.md 第 12、14、15、16 節，底倉衛星操作說明第 1、5 節；成本照比較貴的估、只上市、排除創新板）。回測不保證未來。</p>
+    <p class="note">長期回測出處（給查核用的研究代號，一般使用者可以略過）：research/tw_stock_selection/agents/long_s42/（20 年版實盤可預期，MON-20 稽核通過）與 long_base_v3/（2008 起連續帳戶，最大回撤發生在 2008 年）；20 年的滾動落後、勝率與賺賠出自 agents/data_ops/strict_stats/（資料組、數據稽核部、獨立複核三方各自算，結果相同）；20 種做法、買賣晚 1～2 天、不買最賺 5 筆出自 agents/strict20_sens/（獨立複核 agents/indep_verify/strict20/）；627 筆交易與 32 筆大贏家出自 xq_scripts/README.md 第 32.1 節。折疊區的出處：研究中心回測（xq_scripts/README.md 第 12、14、15、16 節，底倉衛星操作說明第 1、5 節；成本照比較貴的估、只上市、排除創新板）。回測不保證未來。</p>
   </section>
 
   <section class="card" id="rules">
@@ -630,7 +637,7 @@
 
   <section class="card" id="perf">
     <h2>20 年回測圖（2006-10 起）：100 萬會變多少</h2>
-    <p class="note">帳戶在 2006-10-20 開張，算到 2026-10-22，和上面「長期成績」的主要數字是同一個帳戶。這是歷史回測，不是實際帳戶。<b>贏 0050 的部分，幾乎都來自 2019 年以後</b>；2013～2018 年用了事後設計的營收銜接算法，完全照現行規則算會比較低。這份回測沒有通過嚴格檢定，不能證明贏 0050 不是運氣。</p>
+    <p class="note">帳戶在 2006-10-20 開張，算到 2026-10-22，和上面「長期成績」的主要數字是同一個帳戶：每年 23.82%，在 20 種做法裡偏高（中間值 22.9%、範圍 21.3%～23.8%；說明看「長期成績」）。這是歷史回測，不是實際帳戶。<b>贏 0050 的部分，幾乎都來自 2019 年以後</b>；2013～2018 年用了事後設計的營收銜接算法，完全照現行規則算會比較低。這份回測沒有通過嚴格檢定，不能證明贏 0050 不是運氣。</p>
     <div class="legend">
       <span><i class="sw" data-draw="sw0"></i>現行策略（研究中心版）</span>
       <span><i class="sw" data-draw="sw2"></i>0050（含息）</span>
