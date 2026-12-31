@@ -1,0 +1,13 @@
+name: 兩來源比對（交易日 09:12）
+cron: CRON_TZ=Asia/Taipei 12 9 * * 1-5
+enabled: true
+prompt:
+兩來源比對（每日例行第 3 步；D-536；2027-01-04 起，01-23 以後要不要改回 06:49 由總監另記，沒有新的決策列就照跑）。例行公事，立刻做；正常不發訊息。
+在 /home/user/-（分支 claude/trusting-thompson-f9wa47）；cd research/tw_stock_selection；export GIT_NO_LAZY_FETCH=1；主倉庫 git 一律加 -c gc.auto=0 -c maintenance.auto=false。
+1. 08:15 處置名單或 08:52 留底若還在跑，等它做完再做。
+2. python3 -I -B agents/data_ops/source_check_late/run_source_check.py --tsd /tmp/claude-0/s/487935851133/scratchpad/tsd 。一天只跑一次，不加參數、不重試、不補跑，也不另外用 curl。1/7、1/13 與主機被擋的日子，程式會自己不連網。
+3. 結束碼：9＝非交易日，直接結束；4＝時間不對，報總監；1＝沒有留下紀錄，叫資料組；0 或 10 往下做。
+4. 提交：git add -- agents/audit_daily/source_check_log.csv raw/official_snapshots/_requests.csv raw/official_snapshots/exright/index.csv raw/official_snapshots/revenue/index.csv；raw/official/openapi_daily/<今天>/STOPPED_HOSTS.txt 有就一起加。抓回來的官方原檔不入庫（D-462）。用 git commit --only -m「兩來源比對 <今天>」加當時系統提示的署名行 -- <那些路徑>；推送照 governance/AGENT_BRIEF.md 最上面「推送被拒」那一條。不 amend、不 merge、不 force、不得 git add -A。
+5. 結束碼 10：在當天回報寫一句哪台主機被擋、或為什麼沒連網。被擋的主機今天所有程式都不再碰（D-534），18:30、21:30 前先看 STOPPED_HOSTS.txt。
+6. 比對結果的不同家數和前一天相比突然變多，叫資料組看；不向產品擁有者報。
+禁止：碰 raw/ 底下任何 clone；讀各 forward 目錄與帳戶內容。
