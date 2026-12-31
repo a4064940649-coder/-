@@ -158,6 +158,7 @@
 | `governance/GOV07c_PREREG_DRAFT.txt` | 登記文件草稿 v0.4z10 | 草稿或參考（以 DECISIONS 為準） | 4e77e0d8cbc9 | — |
 | `governance/GOV07c_CHANGES.txt` | 版本變更紀錄（到第五十五節 v0.4z10） | 草稿或參考（以 DECISIONS 為準） | 5dfc08a51596 | — |
 | `governance/GOV07c_RATE_BACKUP_CLAUSES.txt` | 確認題定存利率備用來源的條文稿（D-517 ③、D-518） | r3 稽核部已核；未寫入登記草稿 | c0ecc80dd1f4 | — |
+| `governance/MIX05_TRADING_DAYS_DECISION.md` | MIX-05 交易日清單停在 2026-12-03 怎麼辦（一頁） | 待稽核部核、總監裁 | 243101139e13 | — |
 | `governance/OWNER_CONFIRM_ONE_PAGE.md` | 給產品擁有者的十行白話頁（要不要驗證這套選股） | 稽核部已核 | 54e2ce06f3d8 | — |
 | `governance/SIM_SETTLE_NO_TABLE_OPINION.md` | 沒交下單表的月份，策略模擬帳戶要不要結算（D-421 ② 查證） | 稽核部已核；已裁 D-509 | a8f7b11df414 | — |
 | `governance/GOV07c_112_SELFCHECK_TRADING.md` | 確認題 11.2 自查：每月成績單、實盤歸因（交易研究員） | 稽核部已核 | b19e39e3f1fd | — |
@@ -165,7 +166,7 @@
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 393603b21bcb | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | b89679fc1060 | — |
 | `governance/WORK_QUEUE_ARCHIVE.md` | 工作佇列移出的已完成項目（每週） | 現行；只增列 | 19f9232720bc | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | c8262cfeee4e | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
