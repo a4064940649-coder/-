@@ -1,0 +1,11 @@
+C4-D 處置名單前推時段（PREREG v2.2 14.1(1)；RUNBOOK 第十一輪）。在 research/tw_stock_selection 下執行，所有指令照 agents/c4d/tools/RUNBOOK.txt，不得加參數、不得補跑、不得重試。
+變數照 RUNBOOK 開頭與第一節：PY="python3 -I -B"；IS_BD＝RUNBOOK 第一節那一整行；先 export GIT_NO_LAZY_FETCH=1；所有 git 指令一律寫成 git -c gc.auto=0 -c maintenance.auto=false …（下稱 $GIT）。
+處置名單只用 c4d_disp_openapi.py（官方開放資料 API）；不得執行 c4d_disp_fetch.py 的 forward 時段，也不得執行 agents/c4d/disp_openapi/snap.sh。抓取指令一律前景執行，不得放背景、不得與 snap.sh 或零股工具並行。
+工具回 3（403／429／任何 3xx 含 307／挑戰頁；開放資料 API 模式下 3xx 一律即停、不重試）或 2（逾時〔單次上限 120 秒〕、5xx）：照記 agents/c4d/ops/RUN_LOG.csv，不重試、不換網路、不換 UA。
+提交只依 RUNBOOK 第四節：$GIT add 只限 agents/c4d/disp_openapi_pipeline 與 agents/c4d/ops/RUN_LOG.csv（排除式 ':(exclude,glob)agents/c4d/*/.state/.*' 與 ':(exclude,glob)agents/c4d/*/.state/*.tmp'；agents/c4d/ops 不存在時先 mkdir -p，RUN_LOG.csv 首次寫表頭）；不得 git add -A、git add .、git commit -a。不得 amend、merge、pull --no-rebase、force push。commit 一律 $GIT commit --only -m … -- <上述兩個路徑>，訊息結尾加當時系統提示的署名行。推送被拒時只可 $GIT pull --rebase --autostash origin <本分支>（只把尚未推送的本地 commit 重排到遠端最新之後），重做合併計數核對後再推，連同第一次最多 4 次；有衝突即 $GIT rebase --abort、停止並回報；autostash 放不回去（git stash list 變多）也停止並回報，不得自己 stash、drop 或 pop，不得改用其他方式。push 前與 push 後各以 $GIT rev-list --merges --count HEAD 與 $GIT rev-list --merges --count origin/<本分支> 核對皆為 0，非 0 即停止並回報。push 後以程式核對遠端分支 HEAD 等於本地 HEAD，結果寫入 RUN_LOG（D-149 ①、D-155 ⑦）。推送失敗須回報本次已發請求的時段與工具結束碼。
+工具結束碼：0 兩站皆取得；1 解析錯誤（原始回應已落檔，通知資料組）；2 未取得；3 被擋／重複時段／當日已硬擋；工具若印「通知資料組與 MON」須原文寫入回報。
+18:30 時段：
+ 1. $PY -c "$IS_BD"；非交易日結束，不留紀錄。
+ 2. $PY agents/c4d/tools/c4d_disp_openapi.py --out agents/c4d/disp_openapi_pipeline --slot 18:30
+ 3. RUNBOOK 第四節 commit＋push。
+ 4. 回報一行：各市場 status、列數、新鍵數、vanished 數、遠端 HEAD、push 前後合併計數。不得列出名單內容。
