@@ -55,7 +55,7 @@ echo "複本 ${B:0:8}，上游 ${A:0:8}；日 K 最後一天 $L，前一個交�
 
 - **今天有沒有主機被擋，看 raw/official/openapi_daily/<今天>/STOPPED_HOSTS.txt（D-534）**：說明寫 waf（大小寫都算）、blocked、被擋、403、429 或任何 3xx 才算被擋，那台主機今天所有程式都不碰。`http=curl_` 開頭（逾時、斷線）或 5xx 不算被擋，只是那支快照自己停，其他程式照跑。沒有這個檔＝沒有人記過被擋，另看 agents/c4d/disp_openapi/MANIFEST.csv 今天的列。
 - 上傳網站資料集的方式照 state/README 末段（網站資料庫文件，帶 if_version），本清單不涉及。
-- **`nav20`（20 年回測圖）不在每日流程**，不用每天產生或上傳；回測更新才重傳（D-528）。頁面現行雜湊 d097964eab98（版本 29，D-530）；圖不對就退回 261da102e790。
+- **`nav20`（20 年回測圖）不在每日流程**，不用每天產生或上傳；回測更新才重傳（D-528）。頁面現行雜湊 23e60dca07c0（版本 30，D-543）；文字有問題退回 d097964eab98，圖不對退回 261da102e790。
 - 換股日另照 eng_official_second_source/FINDINGS.md「換股日時程」，以及 1/13 的 REBALANCE_0113_CHECKLIST_r3f.md（雜湊看 agents/mon_gov07c/MON_0113_READINESS.txt 第十節）。
 
 ## 二、兩項從 12-11 左右起沒有跑的
