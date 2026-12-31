@@ -22,7 +22,7 @@
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
 | `governance/MULTIPLE_TESTING_SPEC.txt` | 多重測試方法規格 v1.3：DSR、PBO、RC／SPA、N 與 N_upper 定義（2.7）、帳本格式（第六節） | **現行**（FREEZE 鎖定，不得改） | 9f89103e5531 | — |
-| `governance/MT_SUPPLEMENT_v3.txt` | 補充規則 v3＝v2 全文＋戊節「計數口徑統一」（成本×2、壓力情境、V3、時點變形、資料版本敏感度怎麼計） | **現行**（生效列 DECISIONS D-342，以定稿 commit 4c43ed9b 起算，D-354 S3；以生效列所記雜湊為準） | 1bb6f8df0067 | 取代 v2（v2 全文逐字保留在 v3 內） |
+| `governance/MT_SUPPLEMENT_v3.txt` | 補充規則 v3＝v2 全文＋戊節「計數口徑統一」（成本×2、壓力情境、V3、時點變形、資料版本敏感度怎麼計）；**資金 × 位移路徑組要併讀 MT_SUPPLEMENT_v3_PATHSET.txt（D-403 ① 已生效，檔頭「草稿，未生效」是舊字）** | **現行**（生效列 DECISIONS D-342，以定稿 commit 4c43ed9b 起算，D-354 S3；以生效列所記雜湊為準） | 1bb6f8df0067 | 取代 v2（v2 全文逐字保留在 v3 內） |
 | `governance/MT_SUPPLEMENT_v3.sha256` | v3 雜湊檔 | **現行** | 708a1d1b3f39 | — |
 | `governance/MT_SUPPLEMENT_v2.txt` | 補充規則 v2：甲 驗證窗、乙 同假說、丙 資料版本 DATAVER、丁 過渡 | 已生效（D-304）；與 v3 並行（D-342），v2 全文逐字保留在 v3 內；已引用 v2 的定版文件繼續有效 | d023b7c18835 | 取代 v1；由 v3 增補 |
 | `governance/MT_SUPPLEMENT_v1.txt` | 補充規則 v1（甲、乙） | 只供追溯（全文併入 v2） | 1e83bdb64e72 | 由 v2 取代 |
@@ -166,7 +166,7 @@
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | d276b13b412a | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | d2789dece82e | — |
 | `governance/WORK_QUEUE_ARCHIVE.md` | 工作佇列移出的已完成項目（每週） | 現行；只增列 | 19f9232720bc | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | c8262cfeee4e | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
