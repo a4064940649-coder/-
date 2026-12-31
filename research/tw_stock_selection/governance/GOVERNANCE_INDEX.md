@@ -11,7 +11,7 @@
 - 本檔只是索引，不是規則。規則以各檔原文與 governance/DECISIONS.md 的生效列為準。
 - 雜湊會隨檔案追加而變；引用時請重新實測。
 
-**製表時帳尾**：序 461（S-ROUND100 結案列）、正式 N 6,892、N_upper 16,202（已知下界）；trial_registry.csv sha256 c8bd4e2bf95a…。
+**製表時帳尾**：序 462（STRICT20-SENS 登記列）、正式 N 6,892、N_upper 16,232（已知下界）；trial_registry.csv sha256 68ab3edc79c1…。
 
 **讀法**：
 - 標「**現行**」的才是要遵守或引用的版本。
@@ -40,7 +40,7 @@
 ## 二、帳本與帳本操作
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | c8bd4e2bf95a | — |
+| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | 68ab3edc79c1 | — |
 | `governance/registry_chain.txt` | 帳本逐列鏈式雜湊 | **現行** | be83e6078ba9 | — |
 | `governance/FREEZE.sha256` | 帳本前綴與鏈的錨點（累加凍結） | **現行** | 2b3abdd79b54 | — |
 | `governance/gov03_registry.py` | 帳本程式：append_rows、verify、tail() | **現行**（不改） | 2e87bd1600ea | — |
