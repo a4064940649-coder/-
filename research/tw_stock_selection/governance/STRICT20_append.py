@@ -11,7 +11,7 @@ sys.path.insert(0, str(HERE))
 import gov03_registry as GR  # noqa: E402
 
 TASK, TAIL, N0, NU0, ADDU = 'STRICT20-SENS', ('461', 'S-ROUND100-CLOSE'), 6892, 16202, 30
-PLAN, PLANSHA = 'agents/strict20_sens/PLAN.md', '7709e0cf548e296758cd901338a65ac388bd0e8bd3fdedf86d1c05e274052aca'
+PLAN, PLANSHA = 'agents/strict20_sens/PLAN.md', 'f5d14192ce0ada422a596ddbada6d216309ae17e1a15b1af649d15012a7c9892'
 CODE = 'agents/strict20_sens/strict20.py'
 FREEZE = dt.datetime(2027, 1, 14, 16, 0, tzinfo=dt.timezone.utc)      # 台北 2027-01-15 00:00（D-495 ①）
 
@@ -22,8 +22,8 @@ def stop(m):
 
 def row(dec, code, commit, day):
     return dict(題目代號=TASK, 日期=day, 家族='F17_SURGE_DATA_ENGINE', 家族名稱='SURGE 資料／引擎版本',
-        事前登記='是（agents/strict20_sens/PLAN.md r4 定版先於執行，commit f19a27dfa；只描述、無判定）', PREREG_sha256=PLANSHA, 計入試驗數=0, 實跑格數=0,
-        來源檔=(f'{PLAN}（commit f19a27dfa）；{CODE}（{code[:12]}…）；agents/mon_gov07c/MON_STRICT20_SENS_PLAN_CHECK.txt（commit 213ea301c；核程式 commit {commit}）；'
+        事前登記='是（agents/strict20_sens/PLAN.md r5 定版先於執行，commit 444dc5770；只描述、無判定）', PREREG_sha256=PLANSHA, 計入試驗數=0, 實跑格數=0,
+        來源檔=(f'{PLAN}（commit 444dc5770）；{CODE}（{code[:12]}…）；agents/mon_gov07c/MON_STRICT20_SENS_PLAN_CHECK.txt（commit 213ea301c；核程式 commit {commit}）；'
                 f'主跑出處 REP-S154C（序 370）；DECISIONS D-528 ⑤、{dec}'),
         結論=('登記列（已登記、未執行）：20 年主要帳戶（2006-10-20～2026-10-22 嚴格版）補三項敏感度，只描述，不判定、不選規則、不換主要數字：'
               '(1) 資金 60／80／100／150／200 萬 × 出名單日晚 0～3 天共 20 條路徑；(2) 名單不變、固定晚 1、2 天下單 × 5 種資金共 10 條；(3) 不買最賺的 5 筆 1 條。'
