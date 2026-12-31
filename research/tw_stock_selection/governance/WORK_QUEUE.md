@@ -110,7 +110,7 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [ ] A MIX-05 ERRATA 補 D-527 一節 — agents/mix05/ERRATA.txt 534d3eb97ca4，待稽核部核
+- [x] A MIX-05 ERRATA 補 D-527 一節 — agents/mix05/ERRATA.txt 534d3eb97ca4，稽核部已核（429cdbb0c）
 - [x] A MIX-05 交易日清單怎麼辦，一頁給總監裁（01-06 前）— governance/MIX05_TRADING_DAYS_DECISION.md r2 0e7ebf263313，稽核部已核（7ef23f6d0），已裁 D-527
 - [x] A AGENT_BRIEF 拉取寫法改成先推、被拒才拉、不加 autostash（D-521 ②）— governance/AGENT_BRIEF.md c8262cfeee4e，稽核部已核（743b16fcf）
 - [ ] A 確認題定存利率的備用來源（D-517 ③、D-518 已同意）：條文稿 governance/GOV07c_RATE_BACKUP_CLAUSES.txt r3 c0ecc80dd1f4，稽核部已核。來源檔資料組 12-30 已確認可用（最新 2026-11；和現行檔 217 個月全同，寫進草稿時用這個數，取代條文稿的 216）；01-05 前回報趕不趕得上，**01-08 前**交三支程式與測試 → 稽核部核、重鎖 → 寫進登記草稿（01-15 前）；趕不上就照沒有備用登記
@@ -140,7 +140,7 @@
 - [ ] B N07b 試驗數 +10 入帳（D-466 ③）：確認題登記完成、帳本解凍後，照 governance/N07B_A7_LOTS_TRIALS.txt 第六節擬列；核對檔雜湊用 94b1fdab71b0；要早於 validate.py
 - [ ] A 等產品擁有者回覆 governance/OWNER_CONFIRM_REPLY_20270106.md（1/15 前；1/22 登記的硬條件 H1；回覆要在定版前，未回覆不算同意）
 - [ ] B 確認題 1/22 登記倒數表逐項追（最早的硬條件 1/8）— r4 第十節稽核部已核；r5 新增第十一節（營收檔名時區，要總監裁）；下一步：規則文字檔營收一節 01-05、明講清單數字換最新帳尾於 01-06 前
-- [ ] B MIX-05 新版規格（改讀另一個日曆檔）：協助策略研究員起草，9 項條件見 governance/TRADING_DAYS_UPDATE_IMPACT.txt 第八節（建議 02-05 前）；條件部分草稿 r4：governance/MIX05_NEWVER_CALENDAR_DRAFT.txt e210b707f986，r3 稽核部已核、r4 待核差異；規格全文待寫，程式由資料組寫（D-458 ①）
+- [ ] B MIX-05 新版規格（改讀另一個日曆檔）：協助策略研究員起草，9 項條件見 governance/TRADING_DAYS_UPDATE_IMPACT.txt 第八節（建議 02-05 前）；條件部分草稿 r4：governance/MIX05_NEWVER_CALENDAR_DRAFT.txt e210b707f986，稽核部已核（429cdbb0c）；規格全文待寫，程式由資料組寫（D-458 ①）
 - [x] A S-ROUND100 結案列（獨立複核 N_upper ＋32）已入帳序 461（D-476）；確認題草稿示意值換成序 461（v0.4z3）、明講清單第 24 項、N_FWD 重核表同步；稽核部已核（MON_SROUND100_CHECK.txt 第二十六節）
 - [ ] A 湊整下單一頁草稿 agents/trading/capital_scale/ROUND_100_HOWTO_DRAFT.md 的三個空格：等產品擁有者決定要不要湊、採哪一條；決定前不填、不生效
 - [ ] C 舊題未計試驗數盤點（登記後入帳）

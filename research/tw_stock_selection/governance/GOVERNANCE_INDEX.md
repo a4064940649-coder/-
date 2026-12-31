@@ -166,7 +166,7 @@
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 92588dc9c8b7 | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | d015a3922812 | — |
 | `governance/WORK_QUEUE_ARCHIVE.md` | 工作佇列移出的已完成項目（每週） | 現行；只增列 | 19f9232720bc | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | c8262cfeee4e | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
@@ -174,7 +174,7 @@
 | `governance/GOV07c_COUNTDOWN.txt` | 登記前剩餘事項倒數表 r7（第十三節營收基準檔 01-19 建檔與新日程，D-437 ②；第十二節基準營收檔取版範圍，已裁 D-434；第十一節營收檔名時區問題，已准改 D-429 ①；第九節重查〔12-23〕各項；第十節 H2 結案步驟、1/8 其餘細項、12-28 前各職位要更新的現況） | 草稿或參考（以 DECISIONS 為準） | 3532fee2f7d8 | 接續 GOV07c_REMAINING 甲～戊節 |
 | `governance/MIX05_MOUNT_OPINION.txt` | MIX-05 用掛載接延伸檔，登記容不容許：r3：交易日清單規格禁止；營收、處置名單補了 ERRATA 就可以（附擬稿） | 待稽核部核差異；ERRATA 待總監記列才寫入 | 835a3d016b28 | — |
 | `governance/TRADING_DAYS_UPDATE_IMPACT.txt` | 正式更新交易日清單原檔對各題的影響、鎖舊雜湊的題怎麼處理（D-440 ③、D-442 ⑦） | r3，已裁（D-445、D-446 ④）；ERRATA 已寫入 | 1c0e2e3b9418 | — |
-| `governance/MIX05_NEWVER_CALENDAR_DRAFT.txt` | MIX-05 前推工具新版（改讀另一個日曆檔）的條件部分，9 項逐項（D-445 ③） | r3 草稿，沒有效力；稽核部已核（9d3f257ef，r3 只填入其測試結果）；待總監另記決策列 | e210b707f986 | — |
+| `governance/MIX05_NEWVER_CALENDAR_DRAFT.txt` | MIX-05 前推工具新版（改讀另一個日曆檔）的條件部分，9 項逐項（D-445 ③） | r4 草稿，沒有效力；稽核部已核（429cdbb0c）；待總監另記決策列 | e210b707f986 | — |
 | `governance/GOV07c_RATE_GAP_OPTIONS.txt` | 確認題利率檔缺口：三個選項、影響大小與方向、擬稿（D-444 ③） | r2，已裁（D-446 ①）；條文已寫入草稿 | b17a34115ddf | — |
 | `governance/STEP2_PAUSE_0107_CHECK.txt` | 01-07 早上每日例行第 2 步能不能停一次：逐線核登記條文（D-444 ⑥） | 已裁不停（D-446 ⑤）；留紀錄 | 112dcc4aeeb6 | — |
 | `governance/GOV07c_ARCHIVE_OPTION_B.txt` | 確認題封存原檔不進公開倉庫：乙案條文（D-449 ②） | r5，備用稿，加甲案備份條款（D-452、D-453）；r5 稽核部已核（40638280a）；01-12 台北 12:00 倉庫仍公開才寫入 | 63490d7eacc0 | — |
