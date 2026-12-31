@@ -111,6 +111,8 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
+- [ ] A **優先**：月份完成紀錄能不能推、倉庫改私人的影響（D-537 ⑤⑥、D-538；01-05 前）— governance/MONTH_WITNESS_PRIVACY_OPINION.md r1 00740242c79e，待稽核部核
+- [ ] A AGENT_BRIEF 加「少推送」（D-538 ④(b)）— governance/AGENT_BRIEF.md 3ca8e4f0696b，待稽核部核，核過才生效並通知全隊
 - [ ] A 每日名單前推線的「月份完成紀錄」（補充協定 V3、K17；稽核部 MON_C4D_V210_CHECK.txt 第九節第 3 點）：2026-11 那個月最晚 **2027-02-25 當天**（條文期限 02-26 00:00）要有已推送的正式紀錄，過期作廢、補做不算；請總監定誰做、哪一天。該線禁讀，治理組不開檔
 - [ ] A 每日例行第 1 步能不能不抓官方月營收（條文查核；01-08 前定）— governance/STEP0_OFFICIAL_REV_NOTE.md r3 ad3f22130b60，待核差異；已裁照常抓（D-535 ②）
 - [x] A C4-D 主機停用通則（D-534 ④；01-06 前交稿）：候選稿 agents/c4d/PREREG_v2.10_CANDIDATE.txt 0632924f980c、RUNBOOK 與 snap.sh 逐字文字 agents/c4d/RUNBOOK_HOST_RULE_DRAFT.txt e0b826f402d4，稽核部已核（8e2171bf9）；已套用並核過（D-535 ①；51471a097、a66e2ef83） RUNBOOK、改 snap.sh（TWT53U 只在 21:50 抓），總監記決策列
