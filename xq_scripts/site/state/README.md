@@ -229,6 +229,11 @@
 - 「你的帳戶」只取 owner_orders 的動作與名稱，不寫股數、價格、金額。2027-02 若確定延長申報期限，改 `PENDING` 與期限例外表。2028 年日曆於 2027-12 接上。
 - 頁面版本：files/index.html 版本 20（同日把下單詳細步驟收進可點開的一段，出名單日與下單日自動展開；「環境溫度計」標題改為「飆股溫度計：現在暴漲的股票多不多（不是大盤漲跌）」，產品擁有者 12-26 詢問大盤大跌為何顯示熱）。
 
+## 20 年回測口徑（2026-12-31；資料集 `nav20`；D-528）
+- 頁面現行版：files/index.html 版本 27，`index.html` 雜湊 9cb9d3b8a644（回測圖、回撤圖、逐年表與風險提示改成 2006～2026）。上一版 261da102e790，圖不對就退回它，nav20 留著不影響。
+- `data/nav20.json`（6202dcde1697，線上 `datasets/nav20` 版本 1）**不在每日流程**：資料固定到 2026-10-22，只有 20 年回測更新時才用 research/tw_stock_selection/agents/data_ops/nav20/make_nav20.py 重產、稽核部核過後重傳。先傳資料集，再換頁面。
+- nav.json、yearly.json、risk.json 照舊每日產生，頁面折疊區還在用，不能停。
+
 ## 帳戶相關檔不進版控（2026-12-26，D-430）
 - GitHub 倉庫是公開的。`state/owner/` 全部與 `data/guide.json`、`data/guide_orders.json` 自本日起移出版控並列入 `.gitignore`，**不得再 git add（含 -f）**；`data/monthly.json` 進版控的版本不含「你的帳戶」。
 - 檔案照舊放在原路徑、程式照舊讀寫，只上傳網站（私人）。每次 `state/owner/` 有變動（下單表、成交紀錄、帳戶）後，由總監把整個資料夾加上兩個 guide 檔打包（path、sha256、base64）更新到網站資料庫文件 `private_backup/owner_state`。
