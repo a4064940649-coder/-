@@ -19,7 +19,7 @@ NOFETCH = {'2027-01-07', '2027-01-13'}
 
 def is_block(text):
     """一列 STOPPED_HOSTS 的說明，或一個狀態碼，算不算被擋。"""
-    return bool(re.search(r'\bwaf\b|\bblocked\b|(?:^|http=|HTTP )(?:403|429|3\d\d)\b', str(text)))
+    return bool(re.search(r'(?<![a-z])waf(?![a-z])|\bblocked\b|被擋|遇擋|(?:^|http=|HTTP )(?:403|429|3\d\d)\b', str(text), re.I))
 
 
 def rows(p):

@@ -33,6 +33,8 @@ t('08:52 回 525 或 curl_28 → 照連', case(man=(('525', '0'), ('curl_28', '0
 t('STOPPED_HOSTS 寫 waf http=200 → 不連', case(stopped=m.X + ' 2027-01-04T01:00:00Z a waf http=200\n')[:2] == (10, True))
 t('STOPPED_HOSTS 寫 http=403 → 不連', case(stopped=m.T + ' 2027-01-04T01:00:00Z a invalid http=403\n')[:2] == (10, True))
 t('STOPPED_HOSTS 寫 curl_92 或 525 → 照連', case(stopped=f'{m.X} 2027-01-04T01:00:00Z a invalid http=curl_92\n{m.T} z a invalid http=525\n')[:2] == (0, False))
+t('人手寫「回 WAF 頁…依遇擋即停該站」→ 不連', case(stopped=m.T + ' 今日 11:56（台北）v1 驗證時回 WAF 頁（見 MANIFEST 與 .rejected）；依遇擋即停該站，今晚不請求\n')[:2] == (10, True))
+t('人手寫「WAF頁」沒有空格也認得', case(stopped=m.X + ' 回WAF頁\n')[:2] == (10, True))
 t('別的主機（mopsfin）被擋 → 照連', case(stopped='mopsfin.twse.com.tw z a waf http=200\n')[:2] == (0, False))
 t('08:15 與 08:52 都沒有紀錄 → 不連', case(r0815=None, man=None)[:2] == (10, True)); t('只有 08:52 有紀錄且正常 → 照連', case(r0815=None)[:2] == (0, False))
 r = case(status='twse:ok/200 tpex:blocked/307 twt49u:skipped/'); t('比對自己被擋 → 記 STOPPED_HOSTS、結束碼 10', r[0] == 10 and r[2].startswith(m.X) and m.is_block(r[2]) and r[2].count('\n') == 1)
