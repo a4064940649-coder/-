@@ -110,8 +110,9 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [ ] A 每日例行第 1 步能不能不抓官方月營收（條文查核；01-08 前定）— governance/STEP0_OFFICIAL_REV_NOTE.md r2 699f1bb51c36，待核差異；已裁照常抓（D-535 ②）
-- [x] A C4-D 主機停用通則（D-534 ④；01-06 前交稿）：候選稿 agents/c4d/PREREG_v2.10_CANDIDATE.txt 0632924f980c、RUNBOOK 與 snap.sh 逐字文字 agents/c4d/RUNBOOK_HOST_RULE_DRAFT.txt e0b826f402d4，稽核部已核（8e2171bf9）；**已准套用（D-535 ①）：資料組 01-04 08:00 前套用，稽核部核雜湊** RUNBOOK、改 snap.sh（TWT53U 只在 21:50 抓），總監記決策列
+- [ ] A 每日名單前推線的「月份完成紀錄」（補充協定 V3、K17；稽核部 MON_C4D_V210_CHECK.txt 第九節第 3 點）：2026-11 那個月最晚 **2027-02-26** 要有已推送的正式紀錄，過期作廢、補做不算；請總監定誰做、哪一天。該線禁讀，治理組不開檔
+- [ ] A 每日例行第 1 步能不能不抓官方月營收（條文查核；01-08 前定）— governance/STEP0_OFFICIAL_REV_NOTE.md r3 ad3f22130b60，待核差異；已裁照常抓（D-535 ②）
+- [x] A C4-D 主機停用通則（D-534 ④；01-06 前交稿）：候選稿 agents/c4d/PREREG_v2.10_CANDIDATE.txt 0632924f980c、RUNBOOK 與 snap.sh 逐字文字 agents/c4d/RUNBOOK_HOST_RULE_DRAFT.txt e0b826f402d4，稽核部已核（8e2171bf9）；已套用並核過（D-535 ①；51471a097、a66e2ef83） RUNBOOK、改 snap.sh（TWT53U 只在 21:50 抓），總監記決策列
 - [x] A AGENT_BRIEF「推送被拒」移到最前面並加粗（總監 12-31 派工）— governance/AGENT_BRIEF.md 5d5cba01e209，稽核部已核（b54e0ac37）
 - [ ] A 20 年主要帳戶三項敏感度（agents/strict20_sens/PLAN.md r5 f5d14192ce0a（只改執行時間為 1/1～1/3；r4 稽核部已核 213ea301c））：試驗數已核定正式 N +0、N_upper +30（20 條路徑扣主跑 19、晚下單 10、不買最賺 5 筆 1；獨立複核最多再 +31）。稽核部核過程式、總監准跑後，**開跑前**入登記列；結案列與補計數字 01-13 前收齊、01-14 前入帳，趕不上就不跑。入帳後同步改登記草稿 7.1 示意值與明講清單第 24 項。登記列已擬：governance/STRICT20_append.py c5233419c7c7，代號 STRICT20-SENS，稽核部已核，**已入帳序 462（D-531）**；帳尾 N 6,892、N_upper 16,232；待跑（1/1～1/3）與結案列。**結案列要寫（D-532）**：獨立複核提早於 12-31 20:00 跑完，偏離 D-531 ② 字面，原因在總監派工；兩邊共用資料與規則引擎，他起跑前已和 replib 的名單比過；對外只用「名單與帳戶模擬由另一人自己寫程式重算；資料與規則引擎相同」；複核補計由治理組核定，最多 31
 - [x] A MIX-05 ERRATA 補 D-527 一節 — agents/mix05/ERRATA.txt 534d3eb97ca4，稽核部已核（429cdbb0c）
