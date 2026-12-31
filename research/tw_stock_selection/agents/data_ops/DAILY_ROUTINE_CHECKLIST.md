@@ -18,9 +18,9 @@
 |---|---|---|---|---|---|---|---|
 | 0 | 環境 | 容器被重置時先 `bash R/restore_env.sh`（state/README「容器被重置時」） | data_sources.txt、ext_vendor | — | 只在重置後 | 照 README；面板 N 不同屬已知 | github.com（clone 外部倉庫與上游） |
 | 1 | 前推線第 0 步 | `bash R/agents/o_forward_infra_live/daily_step0.sh`（一天只能跑一次，D-431 ④） | 它自己的兩份複本（和 `<tsd>` 是不同的上游） | R/agents/live_tracking/main_forward（禁讀） | 必做 | **結束碼 0 不代表 `<tsd>` 已更新**：這支完全不碰 `<tsd>`（D-512；STEP0_CLONE_20261229.md）。失敗時照它印的訊息報總監，不影響第 1b 步以後 | github.com（stevenhsiehsheng-ctrl/tw-stock-screener、jonatw/finlab-txd）；每月 9～20 日另抓官方月營收 |
-| 1b | **官方日 K 倉庫更新**（2026-12-29 起；D-512 ④） | 貼本檔「第 1b 步」那一段 | 上游 GitHub | `<tsd>` | 必做，每天都做 | **先核是不是真的沒有新資料**：git -C <tsd> ls-remote origin refs/heads/main 的版本和 <tsd> 的 HEAD 不同，就是複本沒更新，照 RUNBOOK_2027-01-12.md 第 1 段更新一次，再往下做。版本相同才是上游沒更新；當天 14:00、19:15 各再看一次，有了就補跑第 2、4～8b、11 步；daily_step0.sh 不重跑。<br>還沒到前一個交易日以前：第 3、9、10 步照跑；第 2、4～8、8b、11 步不跑、不上傳；回報第一行寫「日 K 未更新，網站停在 <日期>」 | github.com（jb7k6295r7-bot/tw-stock-data） |
+| 1b | **官方日 K 倉庫更新**（2026-12-29 起；D-512 ④） | 貼本檔「第 1b 步」那一段 | 上游 GitHub | `<tsd>` | 必做，每天都做 | **先核是不是真的沒有新資料**：git -C <tsd> ls-remote origin refs/heads/main 的版本和 <tsd> 的 HEAD 不同，就是複本沒更新，照 RUNBOOK_2027-01-12.md 第 1 段更新一次，再往下做。版本相同才是上游沒更新；當天 14:00、19:15 各再看一次，有了就補跑第 2、4～8b、11 步；daily_step0.sh 不重跑。<br>還沒到前一個交易日以前：第 9、10 步照跑；第 2、4～8、8b、11 步不跑、不上傳；回報第一行寫「日 K 未更新，網站停在 <日期>」 | github.com（jb7k6295r7-bot/tw-stock-data） |
 | 2 | 自有資料快照 | `python3 -I -B R/raw/tsd_extra/update_daily.py <tsd>` | `<tsd>` 的 git 目錄表與新檔（git cat-file） | raw/tsd_extra/（進版控；不是網站資料集） | state/README 每日追加第 1 步 | 回 1＝有類別失敗，只記錄、不影響其他例行 | 不連網（只讀本機 clone） |
-| 3 | **兩來源比對** | `python3 -I -B R/agents/eng_official_second_source/daily_source_check.py --tsd <tsd>` | 官方月營收（上市、上櫃）、近 30 日 TWT49U；`<tsd>`；raw/twt49u | R/agents/audit_daily/source_check_log.csv（不是網站資料集） | **state/README 每日追加第 2 步** | 程式永遠回 0，任何被擋或失敗只寫紀錄。不要另外手動 curl 官方網站：證交所主站一天第 4 次請求就會被擋 | **連網，每次 3 個請求**：openapi.twse.com.tw（t187ap05_L 上市營收）、www.tpex.org.tw（mopsfin_t187ap05_O 上櫃營收）、www.twse.com.tw（TWT49U）。照 D-278，遇 403、429、3xx 就停該站、不重試。<br>**2027-01-07、2027-01-13 兩天早上，指令最後加 `--no-fetch`**（D-512 ⑤）：把證交所主站留給 08:17 的處置名單。程式沒有只停一發的選項，所以那天三發都不連；紀錄會寫「未連網」，正常，不補跑。其他日子照舊 |
+| 3 | **兩來源比對**（**06:49 不做**；D-536；改由另一支排程在交易日 09:12 跑） | `python3 -I -B R/agents/data_ops/source_check_late/run_source_check.py --tsd <tsd>`（在 research/tw_stock_selection 下跑） | 官方月營收（上市、上櫃）、近 30 日 TWT49U；`<tsd>`；raw/twt49u；今天有沒有主機被擋 | R/agents/audit_daily/source_check_log.csv（不是網站資料集） | 交易日必做；非交易日不跑、不連網 | 0 做完；10 做完，但有主機被擋或今天沒連網（回報寫一句，不補跑）；9 非交易日；4 時間不對；1 沒有留下紀錄，報資料組。不要另外手動 curl 官方網站 | **連網，最多 3 個請求**：openapi.twse.com.tw、www.tpex.org.tw、www.twse.com.tw 各 1。任一台今天已被擋，三發都不連。2027-01-07、01-13 由程式自動不連網（D-512 ⑤） |
 | 4 | 環境溫度計 | `python3 -I -B X/make_thermo.py X/data/thermo.json <tsd> --check <暫存檔>` | `<tsd>`、`<raw>`、raw/twt49u、S83 研究存檔 | thermo | 必做（每日追加第 3 步；--reduce-fix 不帶） | rows 有變才上傳 | 不連網 |
 | 4b | **補做結算**（只有前一個交易日是下單日、當天還沒結算時才做；D-509） | `python3 -I -B R/agents/data_ops/settle_gate.py --month <名單月> --exec-date <下單日> && python3 -I -B X/monthly_rebalance.py settle --month <名單月> --tsd <tsd>` | R/agents/strategy_monthly_check/no_list/NO_LIST_LOG.csv 該月**最後一列**、當晚的名單檔、`<tsd>` | 段落表、換股後持股檔與現金檔（不是網站資料集；第 5 步會讀） | 有補做時才做；**前半沒有過，後半不得跑** | 「否」：不結算，永遠不補。「延後」：原日期不結算，新的下單日有交表才照新日期結算。**沒有這一列**：先查前一晚的交表訊息，23:30 前有交 → 補記、稽核部核過才結算；查不到 → 當成沒有交出。三種都不用 `--force`。「是」但記得太晚（記在出名單日隔天 00:00 以後；或同一個出名單日先記「否」、23:30 以後才改成「是」），或名單檔不見、和紀錄不同、日期對不起來：不跑，報總監。原因：settle 找不到當晚名單時不會停，會自己重算一份照樣換股 | 不連網 |
 | 5 | 網站資料 | `python3 -I -B X/build_site_data.py <月份 csv> <策略持股 csv> <月份 json> X/profit.json <今天> <下次訊號日> <下次執行日> X/data <tsd> X/state/segments.csv -`（state/README「網站資料」） | 名單 R/agents/s18_live_list/lists/（**沒交表的月份仍用上個月的名單檔**）、profit.json、`<tsd>`、段落表 | status、actions、holdings、nav、yearly、top20、risk、live、trades 等 | 必做 | 合計列總資產對不上就報錯、不寫檔 | 不連網 |
@@ -47,12 +47,13 @@ echo "複本 ${B:0:8}，上游 ${A:0:8}；日 K 最後一天 $L，前一個交�
 ```
 
 - **算通過**：印「過」（複本和上游同一版，而且日 K 最後一天不早於前一個交易日）。過了才做第 2 步以後。
-- **印「版本相同」但日 K 不夠新**：上游真的還沒更新。先做第 3、9、10 步，網站不更新；當天 14:00、19:15 各再貼一次，過了就補跑。
-- **補跑**：只做第 2、4～8b、11 步並上傳；第 3 步當天已連過網、第 9 步當天已 PASS，都不重跑；**daily_step0.sh 不重跑**。08:00～08:50、18:15～19:10 不跑。
+- **印「版本相同」但日 K 不夠新**：上游真的還沒更新。先做第 9、10 步，網站不更新；當天 14:00、19:15 各再貼一次，過了就補跑。
+- **補跑**：只做第 2、4～8b、11 步並上傳；第 3 步由 09:12 那支排程做、第 9 步當天已 PASS，都不重跑；**daily_step0.sh 不重跑**。08:00～08:50、18:15～19:10 不跑。
 - 連不上、更新結束碼不是 0：隔 10 分鐘再貼一次；還是不行就報總監，照「不夠新」處理。
 - **編號不同但結束碼是 0**：上游剛好在這幾秒又更新了，立刻再貼一次。
 - **遇到臨時休市（颱風等）**：前一天沒有開市，這段會一直印「不過」。先確認兩所公告，報總監同意後照「過」往下做。
 
+- **今天有沒有主機被擋，看 raw/official/openapi_daily/<今天>/STOPPED_HOSTS.txt（D-534）**：說明寫 waf（大小寫都算）、blocked、被擋、403、429 或任何 3xx 才算被擋，那台主機今天所有程式都不碰。`http=curl_` 開頭（逾時、斷線）或 5xx 不算被擋，只是那支快照自己停，其他程式照跑。沒有這個檔＝沒有人記過被擋，另看 agents/c4d/disp_openapi/MANIFEST.csv 今天的列。
 - 上傳網站資料集的方式照 state/README 末段（網站資料庫文件，帶 if_version），本清單不涉及。
 - **`nav20`（20 年回測圖）不在每日流程**，不用每天產生或上傳；回測更新才重傳（D-528）。頁面現行雜湊 d097964eab98（版本 29，D-530）；圖不對就退回 261da102e790。
 - 換股日另照 eng_official_second_source/FINDINGS.md「換股日時程」，以及 1/13 的 REBALANCE_0113_CHECKLIST_r3f.md（雜湊看 agents/mon_gov07c/MON_0113_READINESS.txt 第十節）。
@@ -111,7 +112,7 @@ echo "複本 ${B:0:8}，上游 ${A:0:8}；日 K 最後一天 $L，前一個交�
 
 ## 五、每日回報的完成欄（MON 建議 1）
 
-每天在回報裡逐步寫「0～11：做／沒做＋結束碼」，沒做的寫原因。例如「1 做 0；2 做 0；3 做 0；…；11 做 0（KY：無示警）」。這次兩步漏跑兩週沒人發現，有這一欄就看得出來。
+每天在回報裡逐步寫「0～11：做／沒做＋結束碼」，沒做的寫原因。例如「1 做 0；2 做 0；3 由 09:12 做；…；11 做 0（KY：無示警）」。這次兩步漏跑兩週沒人發現，有這一欄就看得出來。
 
 ## 六、月度步驟（2026-12-26 補，D-416 ②；同日依 D-420 ② 補「怎麼判斷今天是否到期」、M2 改用 c4b_health.py；再依稽核部 MON_C4B_CALENDAR_CHECK 改 M1 判斷、M2 提早到第 1 個交易日；D-422 加 M2 前提與停牌日檔；D-423 停牌檔註解改寫、新增 M2b。**此後已定版前推線的例行步驟變更，一律等總監記決策列才改（D-421 ②）**）
 

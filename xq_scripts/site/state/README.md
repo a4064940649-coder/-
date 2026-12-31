@@ -159,7 +159,7 @@
 
 ## 每日例行追加步驟（2026-11-21 起；接在官方日 K 倉庫 tsd 更新之後）
 1. 自有資料快照每日更新：`python3 -I -B research/tw_stock_selection/raw/tsd_extra/update_daily.py <tsd>`（日 K、月營收、法人、融資融券、借券、財報等，存進版控；回傳 0＝成功或無新資料，1＝有類別失敗，失敗只記錄、不影響其他例行）。
-2. 兩來源比對：`python3 -I -B research/tw_stock_selection/agents/eng_official_second_source/daily_source_check.py --tsd <tsd>`（官方月營收與近 30 日除權息對 GitHub 倉庫，結果記到 `research/tw_stock_selection/agents/audit_daily/source_check_log.csv`；**不要另外手動 curl 官方網站**，證交所主站一天第 4 次請求就會被擋）。
+2. 兩來源比對：**不在 06:49 做（D-536）**，改由另一支排程在交易日台北 09:12 跑 `python3 -I -B agents/data_ops/source_check_late/run_source_check.py --tsd <tsd>`（在 research/tw_stock_selection 下）。它先看今天有沒有主機被擋，再呼叫 daily_source_check.py；結果記到 `agents/audit_daily/source_check_log.csv`。非交易日不跑、不連網。**不要另外手動 curl 官方網站**。
 3. 環境溫度計：`python3 -I -B xq_scripts/site/make_thermo.py xq_scripts/site/data/thermo.json <tsd> --check <暫存檔>`，rows 有變就更新網站 datasets/thermo。
 4. 每日回測檢查：`python3 -I -B research/tw_stock_selection/agents/audit_daily/daily_check.py <今天>`（基準 48.86／34.46／381／46.42）。
 5. 磁碟：`df -h /home/user`；可用空間低於 1GB 時不要派會產生大檔的工作，並在回報第一行提醒。大型資料檔不要反覆改寫後提交（版控每次都多存一份）。
