@@ -87,3 +87,28 @@
  **減少推送只能延後，不能解決**：這條線要跑 24 個月以上，每次都從頭查。例如降到每天 30 次，也只多約 40 天。
    要長期可用，得改程式、另立版本；起算月會不會跟著往後，要治理組先查條文。
  時間表因此改成：**01-06 以前**做完第一次正式紀錄（2026-11）。第九節第 2 點的「1 月就做」改以本節為準。
+
+十一、查「帳本有沒有實際成交」的原始碼（agents/data_ops/month_witness/，commit 8bbeca0da；D-539 ③(a)、D-540；2026-12-31）
+ MONTH_WITNESS_CHECK.md 79d07d177a36：上次必改 2 處改對，通過。
+ **has_real.py 923c79a1b452：先不要跑，必改 2 處。** 照原樣跑，答案會不可靠：
+ - 帳本還有第四種類別 paper_disp（處置股的紙上成交，make_forward.py 第 464 行），程式不認得，有這種列就會誤報「有」。
+ - 實際成交是先登在同資料夾的 fills_input.csv，對不上交易日或代號的列**不會**進 trades.csv（第 499～505 行）。只看 trades.csv 可能漏掉。這個檔也在公開倉庫，屬 D-539 ③(a) 的前推帳本。
+ 整支換成下面這一版（7a0fcb49701b，我用假檔試過 4 種情況）；測試的呼叫方式跟著改成兩個檔。**換好、雜湊相同，就可以直接跑一次，不必再送我看。**
+ fills_input.csv 在 git 只提交過一次（11-02），之後沒有變過；所以現在沒有，就是歷史上也沒有。trades.csv 的舊版本沒有逐版查。
+ dry_run.sh、show_status.py：D-540 後試跑不做，沒有核完。
+----- has_real.py 開始 -----
+#!/usr/bin/env python3
+"""python3 -I -B has_real.py <trades.csv> <fills_input.csv>　只印帳本與成交登錄檔有沒有「實際成交」；不印筆數、代號、日期、價格。"""
+import csv, sys
+KNOWN = {'real', 'paper_whole', 'paper_odd', 'paper_disp'}
+def rows(p):
+    with open(p, encoding='utf-8-sig', newline='') as f: return [x for x in csv.reader(f) if any(v.strip() for v in x)]
+try:
+    T, F = rows(sys.argv[1]), rows(sys.argv[2]); k = T[0].index('kind'); F[0].index('fill_px')
+    v = {x[k].strip().lower() for x in T[1:]}; inp = len(F) > 1
+except Exception:                                  # 不印錯誤內容，免得帶出資料
+    print('讀不到或格式不對'); sys.exit(1)
+if v - KNOWN: print('有不認得的類別，當成有'); sys.exit(10)
+hit = 'real' in v or inp
+print('有' if hit else '沒有'); sys.exit(10 if hit else 0)
+----- has_real.py 結束 -----
