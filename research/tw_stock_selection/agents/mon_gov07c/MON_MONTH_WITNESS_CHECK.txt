@@ -112,3 +112,9 @@ if v - KNOWN: print('有不認得的類別，當成有'); sys.exit(10)
 hit = 'real' in v or inp
 print('有' if hit else '沒有'); sys.exit(10 if hit else 0)
 ----- has_real.py 結束 -----
+
+十二、第一次跑的結果與第二版（2026-12-31）
+ - 第一次（我改的 7a0fcb49701b）印「有不認得的類別，當成有」，**沒有得到答案，也不代表有實際成交**。
+   **是我漏列**：帳本還有 paper_disp_close（處置股收盤賣出的紙上成交，xlive.py 第 140 行）。我當時只看 make_forward.py，沒有追到它呼叫的 xlive.py。
+ - 照現行原始碼，trades.csv 每次整檔重寫，只有五種類別：paper_whole、paper_odd、paper_disp_close、paper_disp 是模擬；real 是實際，只從 fills_input.csv 來。實際成交不會用 paper_ 開頭，也沒有不帶 paper_ 的模擬類別。
+ - 第二版 has_real.py 6d466422a7ca（commit 64ffd8dd9）：通過，必改 0 處。三行各自獨立；「帳本」16 項測試我自己跑過，另用五種類別的假檔試過，都對。總監准再跑一次，由資料組跑。
