@@ -79,13 +79,13 @@ class T(unittest.TestCase):
 
     def ref(self):
         n, t, _ = L.simulate(self.P, self.sig(0)); I = self.P.IDX; x = X.block_from(t)[1]
-        return dict(nav=n, trades=t, cagr=L.cagr(n), maxdd=L.drawdown(n)['maxdd'], final=float(n.iloc[-1]), top5=[(r.code, str(I[r.ent_t].date()), str(I[r.exit_t].date())) for r in x.itertuples()])
+        return dict(nav=n, trades=t, cagr=L.cagr(n), maxdd=L.drawdown(n)['maxdd'], final=float(n.iloc[-1]), cagr_0050=L.cagr(pd.Series(self.P.E50, index=I).reindex(n.index)), top5=[(r.code, str(I[r.ent_t].date()), str(I[r.exit_t].date())) for r in x.itertuples()])
 
     def test_09_ref_ok_and_each_mismatch_stops_without_numbers(self):
         self.assertNotIsInstance(quiet(X.compute, L, self.P, self.sig, self.ref())[0], X.Stop)
         r = self.ref(); n = r['nav'].copy(); n.iloc[300] = np.nextafter(n.iloc[300], 0); t = r['trades'].copy(); t.loc[3, 'shares'] += 1
-        for k, v in (('nav', n), ('trades', t), ('cagr', r['cagr'] + 1e-15), ('final', r['final'] + 1e-6), ('maxdd', 0.0), ('top5', r['top5'][::-1])):
-            e, log = quiet(X.compute, L, self.P, self.sig, dict(r, **{k: v})); self.assertIsInstance(e, X.Stop, k)
+        for k, v in (('nav', n), ('trades', t), ('cagr', r['cagr'] + 1e-15), ('final', r['final'] + 1e-6), ('maxdd', 0.0), ('cagr_0050', r['cagr_0050'] - 1e-15), ('top5', r['top5'][::-1])):
+            hit = []; e, log = quiet(X.compute, L, self.P, self.sig, dict(r, **{k: v}), lambda: hit.append(1)); self.assertIsInstance(e, X.Stop, k); self.assertEqual(hit, [], k)
             self.assertNotIn('年化', log); self.assertNotIn('%', log)
 
     def test_10_bad_delay_is_caught(self):
@@ -114,6 +114,27 @@ class T(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as d: self.assertEqual(quiet(X.main, [d, d + '/o'])[0], 2); self.assertFalse(Path(d + '/o').exists())
         finally: X.registered, X.load_real = old, ol
+
+
+    def test_14_started_only_after_main_matches(self):
+        old, ol, od = X.registered, X.load_real, X.sim_delay; X.registered = lambda: True; good = self.ref(); bad = dict(good, final=good['final'] + 1)
+        load = lambda ref: (lambda c: (L, self.P, self.sig, ref, {'版本': {}}))
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                o = Path(d) / 'o'; X.load_real = load(bad); rc, log = quiet(X.main, [d, str(o)])
+                self.assertEqual(rc, 2); self.assertFalse(o.exists()); self.assertIn('不算用掉', log)                 # 主跑對不上：沒有記號，可以再試
+                X.load_real = load(good); rc, log = quiet(X.main, [d, str(o)]); self.assertEqual(rc, 0)
+                self.assertEqual({p.name for p in o.iterdir()}, {'STARTED.txt', 'navs.csv.gz', 'trades.csv.gz', 'results.json'})
+                self.assertEqual(quiet(X.main, [d, str(o)])[0], 2)
+                o = Path(d) / 'p'; X.sim_delay = lambda L_, P, SG, k, c: od(L_, P, SG, k + 1, c); rc, log = quiet(X.main, [d, str(o)])
+                self.assertEqual((rc, [p.name for p in o.iterdir()]), (2, ['STARTED.txt'])); self.assertIn('算用掉，先報總監', log); self.assertNotIn('年化', log)
+        finally: X.registered, X.load_real, X.sim_delay = old, ol, od
+
+    def test_15_extra_inputs_cover_replib(self):
+        src = (H.parent / 'rep_s154/replib.py').read_text()
+        for s in ('raw/twt49u/twse-exright/*/*.csv.gz', 'raw/twse_reduce/twse_reduce_events.csv', 'raw/rev_deadline_exceptions/deadline_exceptions.csv',
+                  'raw/rev_deadline_exceptions/ins15_list.csv', 'raw/tsd_extra/revenue_raw/first/early/revenue'): self.assertIn(s, src)
+        self.assertTrue(all(X.extra_inputs(X.RS).values())); self.assertFalse(any(X.extra_inputs(Path('/nonexistent')).values()))
 
 
 if __name__ == '__main__':

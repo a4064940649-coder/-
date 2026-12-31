@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """20 年主要帳戶（2006-10-20 開張）三項敏感度。定義見同資料夾 PLAN.md 第二節；引擎＝agents/rep_s154/replib.py（只 import、不改）。
 python3 -I -B strict20.py <快取資料夾> <輸出資料夾>
-關卡全過以前只印「過／不過」與日期；任一不過就停（結束碼 2），不留任何成績。輸出資料夾已有 STARTED.txt 就拒絕（正式只跑一次）。
+關卡全過以前只印「過／不過」與日期；任一不過就停（結束碼 2），不留任何成績。主跑對上之後、算第一條新序列之前寫 STARTED.txt；
+輸出資料夾已有這個檔就拒絕（正式只跑一次）。
 需要 governance/trial_registry.csv 已有登記列（題目代號＝STRICT20-SENS）。"""
-import sys, json, csv, hashlib, time
+import sys, json, csv, hashlib, time, platform
 from pathlib import Path
 import numpy as np, pandas as pd
 
@@ -80,8 +81,9 @@ def same_trades(a, b):
 
 
 # ------------------------------------------------------------ 關卡與計算
-def compute(L, P, sig, ref=None):
-    """sig(shift) → SG。ref＝主跑的存檔（nav、trades、cagr、maxdd、final、top5）；合成測試時可為 None。全部關卡過了才回傳成績。"""
+def compute(L, P, sig, ref=None, on_start=lambda: None):
+    """sig(shift) → SG。ref＝主跑的存檔（nav、trades、cagr、maxdd、final、cagr_0050、top5）；合成測試時可為 None。
+    on_start 在主跑各關都過、算第一條新序列之前呼叫一次。全部關卡過了才回傳成績。"""
     T, t0, I = P.T, P.t0, P.IDX
     S = {s: sig(s) for s in SHIFTS}; SG = S[0]; ks = sorted(SG)
     month = {k: v['month'] for k, v in SG.items()}
@@ -104,10 +106,12 @@ def compute(L, P, sig, ref=None):
         gate(same_nav(main, ref['nav']), '主跑每日淨值和存檔逐位相同')
         gate(same_trades(mtr, ref['trades']), '主跑交易明細和存檔相同', f'{len(mtr)} 筆')
         gate(L.cagr(main) == ref['cagr'] and dd['maxdd'] == ref['maxdd'] and float(main.iloc[-1]) == ref['final'], '主跑三個主要數字和存檔逐位相同')
+        gate(L.cagr(pd.Series(P.E50, index=I).reindex(main.index)) == ref['cagr_0050'], '0050 對照和存檔逐位相同')
     blk, top = block_from(mtr)
     five = [(str(r.code), str(I[r.ent_t].date()), str(I[r.exit_t].date())) for r in top.itertuples()]
     if ref is not None:
         gate(five == ref['top5'], '最賺 5 筆和 strict_stats 相同')
+    on_start()                                                      # 之後任何停止都算用掉一次，報總監
     for s in SHIFTS:
         for cap in CAPS:
             n, t, _ = L.simulate(P, S[s], capital=cap); run[name('s', s, cap)] = (n, t)
@@ -144,6 +148,14 @@ def compute(L, P, sig, ref=None):
     return res, run
 
 
+def extra_inputs(rs):
+    """replib 在 18 個檔以外還會讀的檔（同它的 glob 與路徑）。"""
+    one = lambda p: [p] if p.exists() else []
+    return dict(除權息=sorted((rs / 'raw/twt49u/twse-exright').glob('*/*.csv.gz')), 減資=one(rs / 'raw/twse_reduce/twse_reduce_events.csv'),
+                營收期限例外=one(rs / 'raw/rev_deadline_exceptions/deadline_exceptions.csv'), 期限15日名單=one(rs / 'raw/rev_deadline_exceptions/ins15_list.csv'),
+                早期營收=sorted((rs / 'raw/tsd_extra/revenue_raw/first/early/revenue').glob('*.csv.gz')))
+
+
 def load_real(cache):
     """核雜湊、組面板與名單；不模擬、不算任何報酬。"""
     rec = {}
@@ -156,6 +168,10 @@ def load_real(cache):
         gate(rec[str(q)] == v['sha256'], f'輸入檔雜湊 {Path(p).name}')
     for f in ('strict20.py', 'PLAN.md'):
         rec[f] = sha(HERE / f)
+    extra = extra_inputs(RS); gate(all(extra.values()), '引擎另外會讀的檔都在', '、'.join(f'{k} {len(v)} 個' for k, v in extra.items()))
+    for v in extra.values():
+        rec.update({str(p): sha(p) for p in v})                     # 只記錄；有沒有影響由主跑逐位相同擋
+    rec['版本'] = dict(python=platform.python_version(), numpy=np.__version__, pandas=pd.__version__)
     sys.path.insert(0, str(AG / 'rep_s154'))
     import replib as L
     L.OFF = cache
@@ -164,7 +180,7 @@ def load_real(cache):
     nav = pd.read_csv(AG / 'rep_s154c/nav_strict_2006_10_20.csv.gz', parse_dates=['date'], float_precision='round_trip').set_index('date')['strict_nav'].astype(float)
     tr = pd.read_csv(AG / 'rep_s154c/trades_strict.csv.gz', dtype={'code': str}, float_precision='round_trip')
     five = json.loads((AG / 'data_ops/strict_stats/result.json').read_text())['已出場']['最賺5筆']; s = strict['strict']
-    ref = dict(nav=nav, trades=tr, cagr=s['cagr'], maxdd=s['dd']['maxdd'], final=s['final'], top5=[tuple(x) for x in five])
+    ref = dict(nav=nav, trades=tr, cagr=s['cagr'], maxdd=s['dd']['maxdd'], final=s['final'], cagr_0050=s['cagr_0050'], top5=[tuple(x) for x in five])
     return L, P, (lambda s_: L.signals(P, Z, shift=s_)), ref, rec
 
 
@@ -189,10 +205,14 @@ def main(argv):
     try:
         gate(registered(), f'帳本已有登記列 {TASK}')
         L, P, sig, ref, rec = load_real(cache)
-        out.mkdir(parents=True, exist_ok=True); (out / 'STARTED.txt').write_text(pd.Timestamp.now(tz='UTC').isoformat() + '\n')   # 從這裡起會模擬，算開始過
-        res, run = compute(L, P, sig, ref)
+
+        def start():
+            out.mkdir(parents=True, exist_ok=True)
+            with open(out / 'STARTED.txt', 'x') as f:
+                f.write(pd.Timestamp.now(tz='UTC').isoformat() + '\n')
+        res, run = compute(L, P, sig, ref, start)
     except Stop as e:
-        print('停：關卡不過，沒有印出或存下任何成績：', e); return 2
+        print('停：關卡不過，沒有印出或存下任何成績：', e); print('這次', '算用掉，先報總監' if (out / 'STARTED.txt').exists() else '不算用掉（還沒算新序列）'); return 2
     save(out, res, run, rec); print(json.dumps(res, ensure_ascii=False, indent=1)); print(f'完成，{time.time() - t:.0f} 秒'); return 0
 
 
