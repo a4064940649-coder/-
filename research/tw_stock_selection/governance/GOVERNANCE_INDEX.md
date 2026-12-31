@@ -11,7 +11,7 @@
 - 本檔只是索引，不是規則。規則以各檔原文與 governance/DECISIONS.md 的生效列為準。
 - 雜湊會隨檔案追加而變；引用時請重新實測。
 
-**製表時帳尾**：序 462（STRICT20-SENS 登記列）、正式 N 6,892、N_upper 16,232（已知下界）；trial_registry.csv sha256 68ab3edc79c1…。
+**製表時帳尾**：序 463（STRICT20-SENS 結案列）、正式 N 6,892、N_upper 16,263（已知下界）；trial_registry.csv sha256 4b383b800138…。
 
 **讀法**：
 - 標「**現行**」的才是要遵守或引用的版本。
@@ -40,7 +40,7 @@
 ## 二、帳本與帳本操作
 | 檔案 | 用途 | 現行狀態 | sha256 前 12 碼 | 取代／被取代 |
 |---|---|---|---|---|
-| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | 68ab3edc79c1 | — |
+| `governance/trial_registry.csv` | 試驗帳本（只增不改；每列一題或一更正） | **現行**（帳尾見檔頭） | 4b383b800138 | — |
 | `governance/registry_chain.txt` | 帳本逐列鏈式雜湊 | **現行** | be83e6078ba9 | — |
 | `governance/FREEZE.sha256` | 帳本前綴與鏈的錨點（累加凍結） | **現行** | 2b3abdd79b54 | — |
 | `governance/gov03_registry.py` | 帳本程式：append_rows、verify、tail() | **現行**（不改） | 2e87bd1600ea | — |
@@ -162,8 +162,8 @@
 | `governance/GOV07c_RATE_BACKUP_CLAUSES.txt` | 確認題定存利率備用來源的條文稿（D-517 ③、D-518） | r3 稽核部已核；未寫入登記草稿 | c0ecc80dd1f4 | — |
 | `governance/MIX05_TRADING_DAYS_DECISION.md` | MIX-05 交易日清單停在 2026-12-03 怎麼辦（一頁） | 稽核部已核；已裁 D-527 | 0e7ebf263313 | — |
 | `governance/STRICT20_append.py` | STRICT20-SENS 登記列入帳程式（20 年主要帳戶三項敏感度） | 已入帳序 462（D-531），只供追溯 | c5233419c7c7 | — |
-| `governance/STRICT20_CLOSE_append.py` | STRICT20-SENS 結案列入帳程式（獨立複核補計 +31） | 稽核部已核；未入帳，待總監准許 | 68b4a8643b45 | — |
-| `governance/STRICT20_WEB_DECISION_DRAFT.md` | STRICT20-SENS 結案入帳與網站呈現的決策列草稿 | 稽核部已核；待總監記 | b436313fa6f4 | — |
+| `governance/STRICT20_CLOSE_append.py` | STRICT20-SENS 結案列入帳程式（獨立複核補計 +31） | 已入帳序 463（D-542），只供追溯 | 68b4a8643b45 | — |
+| `governance/STRICT20_WEB_DECISION_DRAFT.md` | STRICT20-SENS 結案入帳與網站呈現的決策列草稿 | 已記成 D-542，只供追溯 | b436313fa6f4 | — |
 | `governance/STEP0_OFFICIAL_REV_NOTE.md` | 每日例行第 1 步能不能不抓官方月營收（條文查核） | r3 待核差異；已裁照常抓（D-535 ②） | ad3f22130b60 | — |
 | `governance/MONTH_WITNESS_PRIVACY_OPINION.md` | 前推線月份完成紀錄能不能推上倉庫、倉庫改私人的影響 | r2 稽核部已核；已裁甲案（D-540） | a096431dede5 | — |
 | `governance/OWNER_CONFIRM_ONE_PAGE.md` | 給產品擁有者的十行白話頁（要不要驗證這套選股） | 稽核部已核 | 54e2ce06f3d8 | — |
@@ -173,7 +173,7 @@
 | `governance/GOV07c_REMAINING.txt` | 登記前剩餘事項與順延排程（辛節 v2） | 草稿或參考（以 DECISIONS 為準；12-25 起現況改看 GOV07c_COUNTDOWN） | 2bc85eab067d |  |
 | `governance/GOV07c_ITEM25_C4D_C4A_OPINION.txt` | OPEN_ITEMS 第 25 項書面意見 r3：C4-D、C4-A 的 k 與 N_FWD 因確認題登記要改的字（C4-D N_FWD 與 D-188 ③ 相反） | 稽核部已核；待總監裁（12-28 例會第 3 項） | d0abb51ccc2b | — |
 | `governance/GOVERNANCE_MD_QUOTA_ONCE_DRAFT.txt` | GOVERNANCE.md 新節「確認題名額一次」備稿 r1（第 19 項，併第 29 項） | 草稿（待稽核部審；登記時總監寫入） | e68f755563a8 | — |
-| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 8467390a6064 | — |
+| `governance/WORK_QUEUE.md` | 各職位的工作清單（做完自己接下一件、交件直接送稽核部） | **現行**（D-425；D-426 ①：只作清單，不作制度，與治理文件不同時以治理文件為準；常改，雜湊只代表製表當時） | 99a89b214628 | — |
 | `governance/WORK_QUEUE_ARCHIVE.md` | 工作佇列移出的已完成項目（每週） | 現行；只增列 | 19f9232720bc | — |
 | `governance/AGENT_BRIEF.md` | 接手須知一頁：禁讀路徑、連網、提交、時段、權限 | **現行**（D-426 ②；三處改字已照 D-428 ⑧ 寫入；MIX-05 期間凍結與 fetch 限制依 D-436 ②、D-437 ⑤ 加入） | bc9c0d608b04 | — |
 | `governance/WORK_QUEUE_CONFLICT_CHECK.txt` | 佇列規則、接手須知與既有治理文件的衝突檢查 r2（合併成一句位階加三處改字） | 草稿（待總監裁） | a1a8531505c5 | — |
