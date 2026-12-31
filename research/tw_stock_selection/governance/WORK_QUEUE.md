@@ -59,7 +59,7 @@
 - [ ] C make_list.py 說明文字的截止例子（1/13 後改）
 
 ### 交易研究員
-- [ ] A **01-06 前**演練稿最後一次改：① 記下 1/12 指令表最後核過的雜湊；② 「1/13 收盤後」那一列加資料組的試法（agents/data_ops/drill_list/README.md 第 5 節，結束碼依序 10、10、11；等稽核部核過 settle_gate.py）。改完送稽核部、新雜湊交總監
+- [ ] A **01-06 前**演練稿最後一次改：① 記下 1/12 指令表最後核過的雜湊；② 「1/13 收盤後」那一列加資料組的試法（agents/data_ops/drill_list/README.md 第 5 節，結束碼依序 10、10、11；等稽核部核過 settle_gate.py）；③ 1/7 06:49 那一列：兩來源比對移到 09:12（等總監記決策列編號；沒有套用就不改）。改完送稽核部、新雜湊交總監
 - [x] A 名下文件的舉例數字與用語改成與實際帳戶無關（D-505 ④、D-506 ③）— agents/trading/capital_scale/ 三份、drill_nolist 的假帳戶；結論與規則不變；稽核部已核（99b8e8ed6）；會議彙整兩列改措辭，稽核部已核
 - [ ] A 部分公司延長營收期限：給產品擁有者的一頁 agents/trading/2027-01/PARTIAL_DELAY_FOR_OWNER.md（D-500 ④），待稽核部核後總監問；他回覆前 1/12 照第四個交出條件不交表。換股流程「只有部分公司延長：報總監決定」一句，和寫入代理人同一版改（01-06 前）
 - [x] A 出不了名單的月份：紀錄、連續示警、健康表一列、部分公司延長期限要看的事實、網站草稿（總監 12-28 派工；1/6 前）— agents/strategy_monthly_check/no_list/README.md，稽核部已核（no_list_log.py 99502e546f64）；下單步驟那兩個缺口等產品擁有者，不寫
@@ -110,8 +110,8 @@
 - [ ] A 1/13 檢核表 MON_0113_READINESS 逐項推進
 
 ### 治理組
-- [ ] A 每日例行第 1 步能不能不抓官方月營收（條文查核；01-08 前定）— governance/STEP0_OFFICIAL_REV_NOTE.md r2 699f1bb51c36，待核差異、總監裁
-- [x] A C4-D 主機停用通則（D-534 ④；01-06 前交稿）：候選稿 agents/c4d/PREREG_v2.10_CANDIDATE.txt 0632924f980c、RUNBOOK 與 snap.sh 逐字文字 agents/c4d/RUNBOOK_HOST_RULE_DRAFT.txt e0b826f402d4，稽核部已核（8e2171bf9）；等總監記決策列後由資料組套用 RUNBOOK、改 snap.sh（TWT53U 只在 21:50 抓），總監記決策列
+- [ ] A 每日例行第 1 步能不能不抓官方月營收（條文查核；01-08 前定）— governance/STEP0_OFFICIAL_REV_NOTE.md r2 699f1bb51c36，待核差異；已裁照常抓（D-535 ②）
+- [x] A C4-D 主機停用通則（D-534 ④；01-06 前交稿）：候選稿 agents/c4d/PREREG_v2.10_CANDIDATE.txt 0632924f980c、RUNBOOK 與 snap.sh 逐字文字 agents/c4d/RUNBOOK_HOST_RULE_DRAFT.txt e0b826f402d4，稽核部已核（8e2171bf9）；**已准套用（D-535 ①）：資料組 01-04 08:00 前套用，稽核部核雜湊** RUNBOOK、改 snap.sh（TWT53U 只在 21:50 抓），總監記決策列
 - [x] A AGENT_BRIEF「推送被拒」移到最前面並加粗（總監 12-31 派工）— governance/AGENT_BRIEF.md 5d5cba01e209，稽核部已核（b54e0ac37）
 - [ ] A 20 年主要帳戶三項敏感度（agents/strict20_sens/PLAN.md r5 f5d14192ce0a（只改執行時間為 1/1～1/3；r4 稽核部已核 213ea301c））：試驗數已核定正式 N +0、N_upper +30（20 條路徑扣主跑 19、晚下單 10、不買最賺 5 筆 1；獨立複核最多再 +31）。稽核部核過程式、總監准跑後，**開跑前**入登記列；結案列與補計數字 01-13 前收齊、01-14 前入帳，趕不上就不跑。入帳後同步改登記草稿 7.1 示意值與明講清單第 24 項。登記列已擬：governance/STRICT20_append.py c5233419c7c7，代號 STRICT20-SENS，稽核部已核，**已入帳序 462（D-531）**；帳尾 N 6,892、N_upper 16,232；待跑（1/1～1/3）與結案列。**結案列要寫（D-532）**：獨立複核提早於 12-31 20:00 跑完，偏離 D-531 ② 字面，原因在總監派工；兩邊共用資料與規則引擎，他起跑前已和 replib 的名單比過；對外只用「名單與帳戶模擬由另一人自己寫程式重算；資料與規則引擎相同」；複核補計由治理組核定，最多 31
 - [x] A MIX-05 ERRATA 補 D-527 一節 — agents/mix05/ERRATA.txt 534d3eb97ca4，稽核部已核（429cdbb0c）
