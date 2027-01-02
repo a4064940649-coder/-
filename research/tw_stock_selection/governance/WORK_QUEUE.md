@@ -91,7 +91,7 @@
 - [ ] C N07b：**擱置，沒有任何成績**（D-485）；四個恢復條件與檔案現況見 agents/n07b_bear_contra_cap/STATUS.md 第零節；擱置期間不重鎖、不執行、不算任何真實報酬
 - [x] B 出不了名單的月份會怎樣（白話一頁，只寫現況與缺口）：agents/strategy_monthly_check/NO_LIST_MONTH_PLAIN.md r2，稽核部已核（3de8938e46db）；缺口 2、3 請總監 1/8 前問產品擁有者
 - [ ] B 每月檢核 X1～X9 第一次照表執行（1/12～1/13 換股時；X1 由獨立複核做）— 填表用 agents/strategy_monthly_check/CHECK_2027-01.md 已備
-- [ ] C 新方向：每週最多一題，先檢索、先寫事前登記（2026 第 53 週已交：降低超額波動，結論不提題，agents/strategy_monthly_check/NEW_DIRECTION_2026W53.md，治理組、稽核部都同意不提題；下一次 2027 第 1 週）
+- [ ] C 新方向：每週最多一題，先檢索、先寫事前登記（2026 第 53 週已交：降低超額波動，結論不提題，agents/strategy_monthly_check/NEW_DIRECTION_2026W53.md，治理組、稽核部都同意不提題；2027 第 1 週已交：名單早一天，結論不提題，agents/strategy_monthly_check/NEW_DIRECTION_2027W01.md，待稽核部核；下一次 2027 第 2 週）
 - [ ] B 警戒線用 2008 年起資料重驗誤報率（D-443 ③）：登記草稿 r3、程式、測試稽核部全部核過；登記已定版（PREREG.txt fb46dd602424，D-461 ③，稽核部已核；此檔不得再改字）；未執行；試驗數治理組已核 +0 — agents/long_s27b_alerts/PREREG_DRAFT.txt；門檻不動；執行排在確認題登記完成、帳本解凍之後（D-445 ④），另記決策列（理由：白話第 4 題，LONG-S27 寫明沒重算）
 - [ ] B 1/13 後第一次用真實成交算成本：由資料組執行程式；我的報告只寫紀錄完不完整，不寫帳戶數字；成本數字只放網站給產品擁有者（D-443 ②）— agents/strategy_monthly_check/QUEUE_TOPICS_202701.md 甲（理由：白話第 1 題）
 
